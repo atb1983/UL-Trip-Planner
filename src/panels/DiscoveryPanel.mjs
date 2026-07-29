@@ -333,16 +333,23 @@
     }
     html += '<div class="panel-featured">' +
       '<div class="panel-featured-title">Curated Spots</div>';
-    for (var k = 0; k < Math.min(places.length, 4); k++) {
-      var p = places[k];
+    // Sort by distance before picking the top 4
+    var sorted = places.slice().sort(function (a, b) {
+      return (a.dist || 99999) - (b.dist || 99999);
+    });
+    for (var k = 0; k < Math.min(sorted.length, 4); k++) {
+      var p = sorted[k];
       var feIco = CAT_EMOJI[p.category] || '🧭';
       var fImgSrc = p.image || _catImage(p.category, k);
       var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
-      html += '<div class="panel-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '">' +
+      html += '<div class="panel-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '">' +
         '<div class="panel-featured-ico' + (fImg ? ' panel-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
-        '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
-        '<div class="panel-featured-cat">' + _esc(p.region || p.category) + '</div>' +
+        '<div class="panel-featured-body">' +
+          '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
+          '<div class="panel-featured-cat">' + _esc(p.region || p.category) + '</div>' +
+        '</div>' +
         '<div class="panel-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
+        '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn-condensed" data-lat="' + (p.lat || '') + '" data-lon="' + (p.lon || '') + '" data-name="' + _esc(p.name) + '" aria-label="Plan trip to ' + _esc(p.name) + '">📍</button>' +
       '</div>';
     }
     html += '</div>';
@@ -1859,6 +1866,42 @@
           };
           document.addEventListener('click', closer);
         }, 0);
+      });
+    }
+
+    // ── Condensed plan trip buttons (Curated Spots) ────────────
+    var condPlanBtns = slotEl.querySelectorAll('.disc-plan-btn-condensed');
+    for (var cp = 0; cp < condPlanBtns.length; cp++) {
+      condPlanBtns[cp].addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        var name = this.getAttribute('data-name') || 'Curated Spot';
+        var lat = parseFloat(this.getAttribute('data-lat'));
+        var lon = parseFloat(this.getAttribute('data-lon'));
+
+        try { if (window.globalRightInspector) window.globalRightInspector.close(); } catch (_) {}
+        try { window.__tdPlanTripDestination = { name: name, lat: lat, lon: lon }; } catch (_) {}
+
+        var dbBtn = document.getElementById('dashboard-btn-plan-new');
+        if (dbBtn) { dbBtn.click(); return; }
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          try { window.globalShellMode.set('designing'); } catch (_) {}
+        }
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          window.globalMountTripDesignerView(canvas);
+        }
+        setTimeout(function () {
+          if (typeof window === 'undefined' || typeof window.tdSetField !== 'function') return;
+          var c = document.getElementById('shell-canvas');
+          if (!c) return;
+          window.tdSetField(c, 'tripName', name);
+          if (!isNaN(lat) && !isNaN(lon)) {
+            window.tdSetField(c, 'destination', { lat: lat, lon: lon, name: name });
+          }
+          if (typeof window.tdRefreshCompletion === 'function') window.tdRefreshCompletion();
+          try { delete window.__tdPlanTripDestination; } catch (_) {}
+        }, 600);
       });
     }
 

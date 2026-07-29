@@ -126,10 +126,17 @@
       + '</div>'
       + '<div class="gc-v2-header-actions">'
       +   '<button class="panel-btn panel-btn-primary gc-v2-open-full-btn" id="gear-closet-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Full Closet</button>'
-      +   '<div class="gc-v2-overflow-wrap" id="gc-overflow-wrap">'
-      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="gc-overflow-btn" type="button" aria-label="More options">⋯</button>'
-      +     '<div class="gc-v2-overflow-popover" id="gc-overflow-popover" hidden>'
-      +       '<button class="gc-v2-overflow-action" id="gc-refresh-btn" type="button">🔄 Refresh</button>'
+      +   '<div class="panel-overflow-wrap" id="gc-cond-overflow-wrap">'
+      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="gc-cond-overflow-btn" type="button" title="Sort & options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+      +     '<div class="panel-overflow-popover" id="gc-cond-overflow-popover" role="menu" hidden>'
+      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>'
+      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-cond-ov-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button><button class="panel-overflow-chk" id="gc-cond-ov-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button><button class="panel-overflow-chk" id="gc-cond-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button></div>'
+      +       '</div>'
+      +       '<div class="panel-overflow-divider"></div>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-export" role="menuitem">📤 Export CSV</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-cond-ov-refresh" role="menuitem">🔄 Refresh</button>'
       +     '</div>'
       +   '</div>'
       + '</div>'
@@ -249,31 +256,36 @@
       +   '<div class="gc-full-toolbar-sub"><span id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
       + '</div>'
       + '<div class="gc-full-toolbar-right">'
-      +   '<select id="gc-group-select" class="gc-group-select">'
-      +     '<option value="none">Group: None</option>'
-      +     '<option value="category">Group: Category</option>'
-      +     '<option value="type">Group: Weight Type</option>'
-      +   '</select>'
-      +   '<button type="button" class="btn gc-view-btn active" id="gc-btn-grid">🧩 Grid</button>'
-      +   '<button type="button" class="btn gc-view-btn" id="gc-btn-table">📋 Table</button>'
-      +   '<button type="button" class="btn gc-btn-add-item-full">➕ Add Item</button>'
-      +   '<button type="button" class="btn gc-btn-more" id="gc-more-options-btn" title="More options">···</button>'
-      // Dropdown menu
-      +   '<div id="gc-more-options-menu" class="gc-more-menu">'
-      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--import" id="gc-menu-import">📥 Import CSV</button>'
-      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--export" id="gc-menu-export">📤 Export CSV</button>'
-      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--defaults" id="gc-menu-defaults">✨ Load Defaults</button>'
+      +   '<button type="button" class="panel-btn panel-btn-primary gc-btn-add-item-full" id="gc-add-item-full">➕ Add Item</button>'
+      +   '<div class="panel-overflow-wrap" id="gc-overflow-wrap">'
+      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="gc-overflow-btn" type="button" title="View, sort & options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+      +     '<div class="panel-overflow-popover" id="gc-overflow-popover" role="menu" hidden>'
+      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>'
+      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="panel-overflow-chk" id="gc-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>'
+      +       '</div>'
+      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>'
+      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-ov-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button><button class="panel-overflow-chk" id="gc-ov-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button><button class="panel-overflow-chk" id="gc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button></div>'
+      +       '</div>'
+      +       '<div class="panel-overflow-section">'
+      +         '<button class="panel-overflow-row panel-overflow-toggle" id="gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by</button>'
+      +       '</div>'
+      +       '<div class="panel-overflow-divider"></div>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-export" role="menuitem">📤 Export CSV</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
+      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
+      +     '</div>'
       +   '</div>'
       + '</div>'
       + '</div>';
 
     if (totalItems > 0) {
       // 2. Stat Summary Strip (4 Metric Tiles)
-      html += '<div style="padding:12px 0;display:grid;grid-template-columns:repeat(auto-fit, minmax(100px, 1fr));gap:8px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.06));margin-bottom:14px;">'
-        + '<div style="padding:10px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);"><span style="font-size:10px;color:var(--text-secondary,#94a3b8);">Total Items</span><div style="font-size:18px;font-weight:850;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + totalItems + '</div></div>'
-        + '<div style="padding:10px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);"><span style="font-size:10px;color:var(--text-secondary,#94a3b8);">Total Weight</span><div style="font-size:18px;font-weight:850;color:var(--accent,#06b6d4);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + _fmtWeight(totalWeight) + '</div></div>'
-        + '<div style="padding:10px;background:rgba(6,182,212,0.05);border:1px solid rgba(6,182,212,0.2);border-radius:var(--radius-md,10px);"><span style="font-size:10px;color:var(--text-secondary,#94a3b8);">Base Pack</span><div style="font-size:18px;font-weight:850;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + _fmtWeight(packWeight) + '</div></div>'
-        + '<div style="padding:10px;background:rgba(167,139,250,0.05);border:1px solid rgba(167,139,250,0.2);border-radius:var(--radius-md,10px);"><span style="font-size:10px;color:var(--text-secondary,#94a3b8);">Worn Weight</span><div style="font-size:18px;font-weight:850;color:#a78bfa;font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + _fmtWeight(wornWeight) + '</div></div>'
+      html += '<div class="gc-stat-tiles">'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-label">Total Items</div><div class="gc-stat-tile-val">' + totalItems + '</div></div>'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-label">Total Weight</div><div class="gc-stat-tile-val gc-stat-tile-val--accent">' + _fmtWeight(totalWeight) + '</div></div>'
+        + '<div class="gc-stat-tile gc-stat-tile--accent"><div class="gc-stat-tile-label">Base Pack</div><div class="gc-stat-tile-val">' + _fmtWeight(packWeight) + '</div></div>'
+        + '<div class="gc-stat-tile gc-stat-tile--purple"><div class="gc-stat-tile-label">Worn Weight</div><div class="gc-stat-tile-val gc-stat-tile-val--purple">' + _fmtWeight(wornWeight) + '</div></div>'
         + '</div>';
 
       // 3. Search Bar & Horizontal Category Chips
@@ -295,39 +307,39 @@
 
       // 4. Visual Analytics Breakdown (2-Column Grid: Donut + Category Progress Bars)
       var ulBadge = packWeight < 4500
-        ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);white-space:nowrap;font-weight:700;">🟢 Super Ultralight (&lt;4.5kg)</span>'
+        ? '<span class="gc-ul-badge gc-ul-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
-          ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:var(--warning,#f59e0b);white-space:nowrap;font-weight:700;">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:var(--critical,#ef4444);white-space:nowrap;font-weight:700;">🔴 Traditional (&gt;9.0kg)</span>');
+          ? '<span class="gc-ul-badge gc-ul-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+          : '<span class="gc-ul-badge gc-ul-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
 
-      html += '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:12px;margin-bottom:16px;">'
+      html += '<div class="gc-analytics-grid">'
         // Card 1: Weight Type Donut
-        + '<div style="padding:14px;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);display:flex;align-items:center;gap:14px;">'
-        +   '<div class="mini-donut" style="flex:0 0 auto;width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
-        +     '<div style="width:58px;height:58px;border-radius:50%;background:rgba(15,23,42,0.95);display:flex;flex-direction:column;align-items:center;justify-content:center;">'
-        +       '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);">' + baseKg + '</div>'
-        +       '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);">kg base</div>'
+        + '<div class="gc-analytics-donut-card">'
+        +   '<div class="gc-analytics-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
+        +     '<div class="gc-analytics-donut-center">'
+        +       '<div class="gc-analytics-donut-val">' + baseKg + '</div>'
+        +       '<div class="gc-analytics-donut-label">kg base</div>'
         +     '</div>'
         +   '</div>'
-        +   '<div style="flex:1;min-width:0;">'
-        +     '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:850;font-size:14px;color:var(--text-primary,#f8fafc);">' + totalItems + ' items in closet</div>'
-        +     '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
-        +     '<div style="margin-top:6px;">' + ulBadge + '</div>'
+        +   '<div class="gc-analytics-donut-body">'
+        +     '<div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
+        +     '<div class="gc-analytics-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
+        +     '<div class="gc-analytics-donut-badge-wrap">' + ulBadge + '</div>'
         +   '</div>'
         + '</div>'
         // Card 2: Category Breakdown Bars
-        + '<div style="padding:12px 14px;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);">'
-        +   '<div style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">📊 Top Categories</div>';
+        + '<div class="gc-analytics-card">'
+        +   '<div class="gc-analytics-hdr">📊 Top Categories</div>';
 
       var maxCatW = categoryWeight[catByWeight[0]] || 1;
       for (var j = 0; j < Math.min(catByWeight.length, 4); j++) {
         var c = catByWeight[j];
         var pct = Math.round((categoryWeight[c] / maxCatW) * 100);
         var cIco = _getCatIcon(c);
-        html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:10px;">'
-          + '<span style="width:90px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + cIco + ' ' + _esc(c) + '</span>'
-          + '<div style="flex:1;height:6px;background:rgba(255,255,255,0.05);border-radius:999px;overflow:hidden;"><div style="width:' + pct + '%;height:100%;background:var(--accent,#06b6d4);border-radius:999px;"></div></div>'
-          + '<span style="font-weight:700;color:var(--text-primary,#f8fafc);width:45px;text-align:right;">' + _fmtWeight(categoryWeight[c]) + '</span>'
+        html += '<div class="gc-analytics-bar-row">'
+          + '<span class="gc-analytics-bar-label">' + cIco + ' ' + _esc(c) + '</span>'
+          + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:' + pct + '%"></div></div>'
+          + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c]) + '</span>'
           + '</div>';
       }
       html += '</div></div>';
@@ -490,11 +502,11 @@
       cta.addEventListener('click', openFull);
     });
 
-    // ── Overflow (⋯) menu wiring ──────────────────────────────
-    var ovWrap = slotEl.querySelector('#gc-overflow-wrap');
-    if (ovWrap) {
-      var ovBtn = slotEl.querySelector('#gc-overflow-btn');
-      var ovPopover = slotEl.querySelector('#gc-overflow-popover');
+    // ── Canonical overflow wiring (condensed + full) ────────────
+    var ovWraps = slotEl.querySelectorAll('#gc-overflow-wrap, #gc-cond-overflow-wrap');
+    ovWraps.forEach(function (ovWrap) {
+      var ovBtn = ovWrap.querySelector('[id$="-overflow-btn"]');
+      var ovPopover = ovWrap.querySelector('[id$="-overflow-popover"]');
       if (ovBtn && ovPopover) {
         ovBtn.addEventListener('click', function (e) {
           e.stopPropagation();
@@ -504,19 +516,149 @@
           if (ovPopover.hidden) return;
           if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
         });
-        var refreshBtn = slotEl.querySelector('#gc-refresh-btn');
-        if (refreshBtn) {
-          refreshBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            ovPopover.hidden = true;
-            slotEl._gearFetched = false;
-            mount(slotEl, props);
-          });
-        }
+        // Close popover on any action click
+        var actions = ovPopover.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]');
+        actions.forEach(function (a) {
+          a.addEventListener('click', function () { ovPopover.hidden = true; });
+        });
       }
+    });
+
+    // ── Overflow menu actions (shared IDs work for both condensed + full) ──
+    var sharedAction = function (sel, fn) {
+      var els = slotEl.querySelectorAll(sel);
+      els.forEach(function (el) { el.addEventListener('click', fn); });
+    };
+
+    // Import CSV
+    sharedAction('#gc-ov-import', function () {
+      if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+        window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+      } else if (typeof window.globalShowImportDialog === 'function') {
+        window.globalShowImportDialog();
+      } else if (typeof window.globalClickSelectFile === 'function') {
+        window.globalClickSelectFile();
+      }
+    });
+
+    // Export CSV
+    sharedAction('#gc-ov-export', function () {
+      if (typeof window.globalExportGearLibraryToCsv === 'function') {
+        window.globalExportGearLibraryToCsv();
+      }
+    });
+
+    // Load Defaults
+    sharedAction('#gc-ov-defaults', function () {
+      if (typeof window.globalImportDefaultGear === 'function') {
+        window.globalImportDefaultGear().then(function () {
+          slotEl._gearFetched = false;
+          mount(slotEl, props);
+        });
+      }
+    });
+
+    // Refresh
+    sharedAction('#gc-ov-refresh, #gc-cond-ov-refresh', function () {
+      slotEl._gearFetched = false;
+      mount(slotEl, props);
+    });
+
+    // ── View mode toggle (Grid vs Table) in overflow ───────────
+    var gridOvBtn = slotEl.querySelector('#gc-ov-grid');
+    var tableOvBtn = slotEl.querySelector('#gc-ov-table');
+    var gridContainer = slotEl.querySelector('#gc-view-grid-container');
+    var tableContainer = slotEl.querySelector('#gc-view-table-container');
+    if (gridOvBtn && tableOvBtn && gridContainer && tableContainer) {
+      var setView = function (grid) {
+        gridOvBtn.setAttribute('aria-checked', grid ? 'true' : 'false');
+        tableOvBtn.setAttribute('aria-checked', grid ? 'false' : 'true');
+        gridContainer.style.display = grid ? 'grid' : 'none';
+        tableContainer.style.display = grid ? 'none' : 'block';
+        try { window.localStorage.setItem('td_gc_view', grid ? 'grid' : 'table'); } catch (_) {}
+      };
+      gridOvBtn.addEventListener('click', function () { setView(true); });
+      tableOvBtn.addEventListener('click', function () { setView(false); });
+      // Restore persisted view
+      try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) {}
     }
 
-    // Attach Action Bar Handlers
+    // ── Sort actions ───────────────────────────────────────────
+    var sortOvNames = ['#gc-ov-sort-name', '#gc-cond-ov-sort-name'];
+    var sortOvWeights = ['#gc-ov-sort-weight', '#gc-cond-ov-sort-weight'];
+    var sortOvCats = ['#gc-ov-sort-cat', '#gc-cond-ov-sort-cat'];
+    var allSortBtns = sortOvNames.concat(sortOvWeights).concat(sortOvCats);
+
+    var setSort = function (activeIds, sortActive, sortKey) {
+      allSortBtns.forEach(function (s) {
+        var el = slotEl.querySelector(s);
+        if (el) el.setAttribute('aria-checked', activeIds.indexOf(s) >= 0 ? 'true' : 'false');
+      });
+      // Apply sort to grid & table
+      var cardsArr = gridContainer ? Array.prototype.slice.call(gridContainer.children) : [];
+      cardsArr.sort(function (a, b) {
+        var va = a.getAttribute(sortKey) || '';
+        var vb = b.getAttribute(sortKey) || '';
+        if (sortKey === 'data-weight') return parseFloat(va) - parseFloat(vb);
+        return va.localeCompare(vb);
+      });
+      cardsArr.forEach(function (c) { if (gridContainer) gridContainer.appendChild(c); });
+      var tbody = tableContainer ? tableContainer.querySelector('tbody') : null;
+      if (tbody) {
+        var rowsArr = Array.prototype.slice.call(tbody.children);
+        rowsArr.sort(function (a, b) {
+          var va = a.getAttribute(sortKey) || '';
+          var vb = b.getAttribute(sortKey) || '';
+          if (sortKey === 'data-weight') return parseFloat(va) - parseFloat(vb);
+          return va.localeCompare(vb);
+        });
+        rowsArr.forEach(function (r) { tbody.appendChild(r); });
+      }
+    };
+
+    sharedAction('#gc-ov-sort-name', function () { setSort(sortOvNames, true, 'data-name'); });
+    sharedAction('#gc-cond-ov-sort-name', function () { setSort(sortOvNames, true, 'data-name'); });
+    sharedAction('#gc-ov-sort-weight', function () { setSort(sortOvWeights, true, 'data-weight'); });
+    sharedAction('#gc-cond-ov-sort-weight', function () { setSort(sortOvWeights, true, 'data-weight'); });
+    sharedAction('#gc-ov-sort-cat', function () { setSort(sortOvCats, true, 'data-cat'); });
+    sharedAction('#gc-cond-ov-sort-cat', function () { setSort(sortOvCats, true, 'data-cat'); });
+
+    // ── Group-by toggle ────────────────────────────────────────
+    var groupByBtn = slotEl.querySelector('#gc-ov-groupby');
+    if (groupByBtn && gridContainer) {
+      groupByBtn.addEventListener('click', function () {
+        var checked = groupByBtn.getAttribute('aria-checked') === 'true';
+        groupByBtn.setAttribute('aria-checked', checked ? 'false' : 'true');
+        try { window.localStorage.setItem('td_gc_groupby', checked ? '0' : '1'); } catch (_) {}
+        // Re-sort on category or un-group
+        if (!checked) {
+          // Group by category: sort grid by data-cat
+          var cArr = Array.prototype.slice.call(gridContainer.children);
+          cArr.sort(function (a, b) {
+            return (a.getAttribute('data-cat') || '').localeCompare(b.getAttribute('data-cat') || '');
+          });
+          cArr.forEach(function (c) { gridContainer.appendChild(c); });
+        }
+      });
+      try { if (window.localStorage.getItem('td_gc_groupby') === '1') groupByBtn.setAttribute('aria-checked', 'true'); } catch (_) {}
+    }
+
+    // ── Add item button (full view) ────────────────────────────
+    var addItemBtn = slotEl.querySelector('#gc-add-item-full');
+    if (addItemBtn) {
+      addItemBtn.addEventListener('click', function () {
+        if (typeof window.globalShowAddGearModal === 'function') {
+          window.globalShowAddGearModal();
+        } else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
+          window.globalShowAddGearModalWithPrefilledCategory('');
+        } else if (typeof window.globalOpenGearClosetInline === 'function') {
+          window.globalOpenGearClosetInline();
+        }
+      });
+    }
+
+    // ── Condensed add item / import / defaults (button selector fallback) ──
+    // Legacy button class handlers kept for condensed view buttons
     var importBtns = slotEl.querySelectorAll('.gc-btn-import-csv');
     importBtns.forEach(function (b) {
       b.addEventListener('click', function () {
@@ -529,7 +671,6 @@
         }
       });
     });
-
     var addItemBtns = slotEl.querySelectorAll('.gc-btn-add-item');
     addItemBtns.forEach(function (b) {
       b.addEventListener('click', function (e) {
@@ -543,20 +684,6 @@
         }
       });
     });
-
-    var moreBtn = slotEl.querySelector('#gc-more-options-btn');
-    var moreMenu = slotEl.querySelector('#gc-more-options-menu');
-    if (moreBtn && moreMenu) {
-      moreBtn.addEventListener('click', function (e) {
-        if (e) e.stopPropagation();
-        var isHidden = moreMenu.style.display === 'none';
-        moreMenu.style.display = isHidden ? 'block' : 'none';
-      });
-      document.addEventListener('click', function () {
-        if (moreMenu) moreMenu.style.display = 'none';
-      });
-    }
-
     var exportBtns = slotEl.querySelectorAll('.gc-btn-export-csv');
     exportBtns.forEach(function (b) {
       b.addEventListener('click', function (e) {
@@ -566,7 +693,6 @@
         }
       });
     });
-
     var loadDefaultBtns = slotEl.querySelectorAll('.gc-btn-load-default');
     loadDefaultBtns.forEach(function (b) {
       b.addEventListener('click', function () {
@@ -579,84 +705,26 @@
       });
     });
 
-    // View Mode Toggle (Grid vs Table)
-    var btnGrid = slotEl.querySelector('#gc-btn-grid');
-    var btnTable = slotEl.querySelector('#gc-btn-table');
-    var gridContainer = slotEl.querySelector('#gc-view-grid-container');
-    var tableContainer = slotEl.querySelector('#gc-view-table-container');
-
-    if (btnGrid && btnTable && gridContainer && tableContainer) {
-      btnGrid.addEventListener('click', function () {
-        btnGrid.classList.add('active');
-        btnTable.classList.remove('active');
-        gridContainer.style.display = 'grid';
-        tableContainer.style.display = 'none';
-      });
-
-      btnTable.addEventListener('click', function () {
-        btnTable.classList.add('active');
-        btnGrid.classList.remove('active');
-        tableContainer.style.display = 'block';
-        gridContainer.style.display = 'none';
-      });
-    }
-
-    // Select All & Item Selection Counter
+    // ── Select All & Item Selection Counter ────────────────────
     var selectAllCb = slotEl.querySelector('#gc-select-all');
     var itemCheckboxes = slotEl.querySelectorAll('.gc-item-checkbox');
     var selectedCountEl = slotEl.querySelector('#gc-selected-count');
-
     var updateSelectedCount = function () {
       var checkedCount = 0;
-      itemCheckboxes.forEach(function (cb) {
-        if (cb.checked) checkedCount++;
-      });
+      itemCheckboxes.forEach(function (cb) { if (cb.checked) checkedCount++; });
       if (selectedCountEl) selectedCountEl.textContent = checkedCount;
     };
-
     if (selectAllCb) {
       selectAllCb.addEventListener('change', function () {
         var isChecked = selectAllCb.checked;
-        itemCheckboxes.forEach(function (cb) {
-          cb.checked = isChecked;
-        });
+        itemCheckboxes.forEach(function (cb) { cb.checked = isChecked; });
         updateSelectedCount();
       });
     }
+    itemCheckboxes.forEach(function (cb) { cb.addEventListener('change', updateSelectedCount); });
 
-    itemCheckboxes.forEach(function (cb) {
-      cb.addEventListener('change', updateSelectedCount);
-    });
-
-    // Group By Selector
+    // ── Group By via overflow (keep dropdown for backward compat ──
     var groupSelect = slotEl.querySelector('#gc-group-select');
-    if (groupSelect && gridContainer && tableContainer) {
-      groupSelect.addEventListener('change', function () {
-        var groupVal = groupSelect.value;
-        var cardsArr = Array.prototype.slice.call(gridContainer.children);
-        cardsArr.sort(function (a, b) {
-          var attr = groupVal === 'type' ? 'data-type' : (groupVal === 'category' ? 'data-cat' : '');
-          if (!attr) return 0;
-          var valA = a.getAttribute(attr) || '';
-          var valB = b.getAttribute(attr) || '';
-          return valA.localeCompare(valB);
-        });
-        cardsArr.forEach(function (c) { gridContainer.appendChild(c); });
-
-        var tbody = tableContainer.querySelector('tbody');
-        if (tbody) {
-          var rowsArr = Array.prototype.slice.call(tbody.children);
-          rowsArr.sort(function (a, b) {
-            var attr = groupVal === 'type' ? 'data-type' : (groupVal === 'category' ? 'data-cat' : '');
-            if (!attr) return 0;
-            var valA = a.getAttribute(attr) || '';
-            var valB = b.getAttribute(attr) || '';
-            return valA.localeCompare(valB);
-          });
-          rowsArr.forEach(function (r) { tbody.appendChild(r); });
-        }
-      });
-    }
 
     // Interactive Search Filtering (Grid Cards + Table Rows)
     var searchInput = slotEl.querySelector('#gc-panel-search');
