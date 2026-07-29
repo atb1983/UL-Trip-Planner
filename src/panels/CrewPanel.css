@@ -57,3 +57,49 @@
 .cv2-emoji-opt:hover{transform:scale(1.15)}
 @media(max-width:1100px){.crew-v2-grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:760px){.crew-v2-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* ── Grid layout classes ────────────────────────────────────────── */
+.crew-v2-grid-explorers{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.crew-v2-grid-partners{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+
+/* ── Mini stats (condensed) ────────────────────────────────────── */
+.cv2-mini-stats{display:flex;gap:6px;padding:0 14px 10px}
+.cv2-mini-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;text-align:center}
+.cv2-mini-stat-v{font-size:16px;font-weight:800;font-family:Outfit,sans-serif}
+.cv2-mini-stat-l{font-size:8px;color:var(--text-secondary,#94a3b8)}
+
+/* ── Full hero ─────────────────────────────────────────────────── */
+.cv2-full-hero{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
+.cv2-full-hero-content{flex:1}
+.cv2-full-hero-title{font-family:Outfit,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.2px}
+.cv2-full-hero-sub{color:var(--text-secondary,#94a3b8);font-size:12px;margin-top:2px}
+
+/* ── Full view padding wrapper ─────────────────────────────────── */
+.cv2-full-view-pad{padding:20px 24px}
+
+/* ── Stat row (full view) ──────────────────────────────────────── */
+.cv2-stat-val--accent{color:var(--accent,#06b6d4)}
+.cv2-stat-val--warn{color:var(--warning,#f59e0b)}
+
+/* ── Mini stat variations ──────────────────────────────────────── */
+.cv2-mini-stat-v--default{color:var(--text-primary,#f8fafc)}
+.cv2-mini-stat-v--accent{color:var(--accent,#06b6d4)}
+.cv2-kg-unit{font-size:10px;font-weight:600}
+
+/* ── View toggle alignment ─────────────────────────────────────── */
+.cv2-view-toggle-align{align-self:center}
+
+/* ── Button row ────────────────────────────────────────────────── */
+.cv2-action-row{display:flex;gap:10px;margin-top:10px}
+
+/* ── Table helpers ─────────────────────────────────────────────── */
+.cv2-tbl-td-text{font-weight:700;cursor:pointer}
+.cv2-tbl-td-role{color:var(--text-secondary,#94a3b8)}
+.cv2-tbl-td-weight{font-family:Outfit,sans-serif;font-weight:800}
+.cv2-tbl-active-ring-static{position:static}
+.cv2-tbl-arrow-ml{margin-left:2px}
+.cv2-tbl-btn-cell{width:50px}
+
+/* ── Appearance helpers ────────────────────────────────────────── */
+.cv2-appearance{display:grid;place-items:center;font-size:9px;width:100%;height:100%}
+.cv2-spacer{width:22px;display:inline-block}

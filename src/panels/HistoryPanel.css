@@ -30,6 +30,9 @@
 .hist-bar-fill { height:100%; background:var(--accent,#06b6d4); border-radius:999px; }
 .hist-bar-val { font-weight:700; color:var(--text-primary,#f8fafc); }
 
+/* ── Mini list (flex column) ──────────────────────────────────── */
+.hist-mini-list { display:flex; flex-direction:column; gap:8px; }
+
 /* ── Trip row (mini-list) ──────────────────────────────────────── */
 .hist-trip-row { display:flex; align-items:center; gap:12px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid var(--border-mockup,rgba(255,255,255,0.06)); border-radius:10px; cursor:pointer; transition:all 0.15s; }
 .hist-trip-day { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.25); flex-shrink:0; }
@@ -39,6 +42,7 @@
 .hist-trip-stats { font-size:10px; font-weight:700; color:var(--accent,#06b6d4); flex-shrink:0; }
 
 /* ── Detail subpanel ───────────────────────────────────────────── */
+.hist-detail-label { color:var(--text-primary,#f8fafc); }
 .hist-detail-wrap { padding:20px; font-family:'Inter',sans-serif; color:var(--text-primary,#f8fafc); }
 .hist-detail-hero { display:flex; align-items:center; gap:14px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); }
 .hist-detail-ico { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); flex-shrink:0; }
@@ -69,7 +73,9 @@
 .hist-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); padding-bottom:12px; }
 .hist-search-wrap { position:relative; flex:1; min-width:180px; }
 .hist-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text-tertiary,#64748b); pointer-events:none; z-index:1; }
-.hist-view-toggle { display:flex; gap:6px; align-items:center; flex-shrink:0; white-space:nowrap; }
+
+/* ── Overflow menu in toolbar — uses canonical .panel-overflow-* from _panel-primitives.css ── */
+.hist-toolbar .panel-overflow-wrap { flex-shrink:0; }
 
 /* ── Year filter chips ─────────────────────────────────────────── */
 .hist-filters { display:flex; flex-direction:row; gap:6px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:4px; align-items:center; }
@@ -117,7 +123,3 @@
 /* ── Chip active state (wired by JS) ───────────────────────────── */
 .hist-chip-active { background:rgba(6,182,212,0.18) !important; border-color:rgba(6,182,212,0.4) !important; color:var(--accent,#06b6d4) !important; }
 .hist-chip-inactive { background:rgba(255,255,255,0.03) !important; border-color:var(--border-mockup,rgba(255,255,255,0.08)) !important; color:var(--text-secondary,#94a3b8) !important; }
-
-/* ── View toggle buttons (canonical) ───────────────────────────── */
-.hist-toggle-active { border-color:rgba(6,182,212,0.4) !important; background:rgba(6,182,212,0.18) !important; color:var(--accent,#06b6d4) !important; }
-.hist-toggle-inactive { border-color:var(--border-mockup,rgba(255,255,255,0.08)) !important; background:rgba(255,255,255,0.04) !important; color:var(--text-secondary,#94a3b8) !important; }

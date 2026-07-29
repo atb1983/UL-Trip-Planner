@@ -97,9 +97,12 @@
     flex: 0 0 auto !important;
   }
 
-  /* Each tab button — 44×44px min touch target per AGENTS.md §6.2 /
-     WCAG 2.5.5. On desktop, tabs inherit height from the flex-distributed
-     <li> so they fill the rail height evenly (capped by the <li>
+  /* Each tab button — 44×44px min touch target on MOBILE per
+     AGENTS.md §6.2 / WCAG 2.5.5. On desktop, all tabs (pinned +
+     scrollable) are reduced to 34px to save vertical space. The
+     mobile breakpoint at 480px restores 44px for touch targets.
+     On desktop, tabs inherit height from the flex-distributed <li>
+     so they fill the rail height evenly (capped by the <li>
      max-height so a short tab list doesn't produce oversized buttons).
      On mobile, tabs keep a fixed 44px height and the rail scrolls. */
   #shell-rail .rail-tab {
@@ -123,15 +126,13 @@
     text-align: center !important;
   }
 
-  /* Desktop: reduce scrollable tab height so all tabs fit without
-     scrolling on a standard desktop viewport. The pinned top
-     (Dashboard) and bottom (Preferences) keep the full 44px height.
-     Only the middle scrollable section's tabs are compacted to
-     34px — just enough for the 20px emoji + padding. flex: 0 0 auto
-     keeps tabs at their natural height (no stretching). */
+  /* Desktop: compact sidebar tabs to 28px to save vertical space.
+     The icon container (24px) + 2px padding top/bottom = 28px.
+     On mobile, the 44px touch target is preserved by the @media
+     (max-width: 480px) breakpoint below. */
   @media (min-width: 481px) {
-    #shell-rail .rail-tablist-scroll .rail-tab {
-      min-height: 34px !important;
+    #shell-rail .rail-tab {
+      min-height: 28px !important;
     }
   }
 
@@ -249,17 +250,21 @@
 
   /* Visual divider between content tabs and the settings (Preferences) tab.
      Rendered as an empty <li class="rail-separator"> before tabs marked
-     with separator:true in DASHBOARD_TABS. role="separator" +
-     aria-orientation="horizontal" on the <li> tells screen readers this
-     is a horizontal divider (the role default would be vertical, which
-     misrepresents the orientation in a vertical tab list). pointer-events
-     none so the divider never intercepts clicks. */
+     with separator:true in DASHBOARD_TABS, and after the pinned-top
+     Dashboard button. role="separator" + aria-orientation="horizontal"
+     on the <li> tells screen readers this is a horizontal divider (the
+     role default would be vertical, which misrepresents the orientation
+     in a vertical tab list). pointer-events: none so the divider never
+     intercepts clicks.
+     background uses --border-mockup for a subtle visible line that's
+     distinct from the tab spacing. */
   #shell-rail .rail-separator {
     list-style: none;
     height: 1px;
     margin: 2px 12px;
     padding: 0;
     pointer-events: none;
+    background: var(--border-mockup, rgba(255,255,255,0.08)) !important;
   }
 
   /* Pinned-top section (Dashboard + its separator) — always visible at
@@ -295,18 +300,25 @@
     max-height: none !important;
   }
 
-  /* Icon sizing — consistent 28×28px container for all emoji icons.
-     Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs 🎒)
-     so a fixed-size flex wrapper ensures every icon renders at the
+  /* Icon sizing — consistent 24×24px container on desktop for compact
+     tabs. Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs
+     🎒) so a fixed-size flex wrapper ensures every icon renders at the
      same visual size regardless of the glyph's natural aspect ratio.
-     Applied to the bare <span aria-hidden="true"> inside each rail-tab. */
+     Applied to the bare <span aria-hidden="true"> inside each rail-tab.
+     On mobile, grows to 28px for better touch readability. */
   #shell-rail .rail-tab [aria-hidden="true"] {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 28px !important;
-    height: 28px !important;
+    width: 24px !important;
+    height: 24px !important;
     flex-shrink: 0 !important;
+  }
+  @media (max-width: 480px) {
+    #shell-rail .rail-tab [aria-hidden="true"] {
+      width: 28px !important;
+      height: 28px !important;
+    }
   }
 
   /* Bottom-pinned group (Preferences + separator) — stays at the rail
