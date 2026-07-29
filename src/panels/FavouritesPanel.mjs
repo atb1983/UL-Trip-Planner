@@ -342,220 +342,11 @@
   function _injectCss() {
     if (_cssInjected) return;
     _cssInjected = true;
-    // Inject shared panel CSS (view-toggle, open-full-btn, panel-header) first
+    // Inject shared panel CSS (view-toggle, open-full-btn, panel-header).
+    // Panel-specific CSS lives in src/panels/FavouritesPanel.css — included
+    // as a <style> tag in index-shell.html before this script loads.
     var S = window._sharedPanel;
     if (S && typeof S.injectSharedCss === 'function') S.injectSharedCss();
-    var s = document.createElement('style');
-    s.id = 'fav-v2-css';
-
-    // Only panel-specific CSS. Shared primitives (.panel-btn, .panel-card,
-    // .panel-field, .panel-empty, .panel-bulk-bar, .panel-icon-btn,
-    // .panel-loc-preview, .sr-only) live in
-    // src/styles/styles/_panel-primitives.css (synced via npm run sync:styles).
-    //
-    // The `.panel-del-confirm*` primitive in _panel-primitives.css became
-    // unused after this change (single + bulk delete now route through
-    // globalShowConfirmDialogV2 — see _confirmAndDeletePlace /
-    // _confirmAndDeletePlacesBatch below). Cleanup of the dead CSS rule is a
-    // separate follow-up so this PR stays scoped to the markup + JS change.
-    var css =
-      '@scope (.fav-v2-root) {' +
-      '.fav-v2-root{font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}' +
-
-      // ── Condensed view ─────────────────────────────────────────
-      '.fav-v2-condensed{padding:0}' +
-      '.fav-v2-condensed-header{padding:18px 20px 10px}' +
-      '.fav-v2-condensed-title{font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif}' +
-      '.fav-v2-condensed-sub{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px}' +
-      '.fav-v2-mini-stats{display:flex;gap:8px;padding:0 20px 12px}' +
-      '.fav-v2-mini-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center}' +
-      '.fav-v2-mini-stat .v{font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif}' +
-      '.fav-v2-mini-stat .l{font-size:10px;color:var(--text-secondary,#94a3b8)}' +
-      '.fav-v2-featured{padding:0 20px 10px}' +
-      '.fav-v2-featured-title{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px}' +
-      '.fav-v2-featured-item{display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;margin-bottom:8px}' +
-      '.fav-v2-featured-item:last-child{margin-bottom:0}' +
-      '.fav-v2-featured-item:hover{background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.25)}' +
-
-      // ── Full view ──────────────────────────────────────────────
-      '.fav-v2-full{padding:24px}' +
-      '.fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}' +
-      '.fav-v2-hero{background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(16,185,129,0.05));border:1px solid rgba(6,182,212,0.18);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}' +
-      '.fav-v2-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}' +
-      '.fav-v2-hero-body{flex:1;min-width:0}' +
-      '.fav-v2-hero-title{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-hero-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}' +
-      '.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px}' +
-      // View toggle CSS now lives in _panel-primitives.css (.panel-view-toggle, .panel-view-chip)
-      // via window._sharedPanel.buildViewToggle() — see _shared-panel.mjs
-
-
-      // ── Toolbar (search + sort) ─────────────────────────────────
-      '.fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap}' +
-      '.fav-v2-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}' +
-      '.fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}' +
-            // Search input uses canonical .search-input-canonical from _shared-ui.css
-      // (focus ring, placeholder, border, radius — all from the shared class).
-      // Height override keeps it at 36px to match the select-all + sort-seg.
-      '.fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}' +
-      // Sort control CSS now uses .fav-v2-sort-seg / .fav-v2-sort-seg-btn (see below)
-
-      // ── Category chips ──────────────────────────────────────────
-      '.fav-v2-cat-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-bottom:16px}' +
-      '.fav-v2-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content}' +
-      '.fav-v2-cat-chip.active{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4)}' +
-      '.fav-v2-cat-chip:hover:not(.active){background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.25);color:var(--text-primary,#f8fafc)}' +
-
-      // ── Grid ────────────────────────────────────────────────────
-      '.fav-v2-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}' +
-      '@media(max-width:1100px){.fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
-      '@media(max-width:860px){.fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
-      '@media(max-width:560px){.fav-v2-grid{grid-template-columns:1fr}}' +
-
-      // ── Table view ──────────────────────────────────────────────
-      '.fav-v2-table-wrap{width:100%;overflow-x:auto}' +
-      '.fav-v2-table{width:100%;border-collapse:collapse;font-size:13px}' +
-      '.fav-v2-table th{text-align:left;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:10px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.7px;font-weight:800}' +
-      '.fav-v2-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);vertical-align:middle}' +
-      '.fav-v2-table tbody tr{transition:background .15s ease}' +
-      '.fav-v2-table tbody tr:hover td{background:rgba(255,255,255,0.02)}' +
-      '.fav-v2-table-thumb{width:44px;height:44px;border-radius:10px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,0.10);display:inline-block;vertical-align:middle;margin-right:12px;background-color:rgba(255,255,255,0.04)}' +
-      '.fav-v2-table-name{font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-table-meta{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}' +
-      '.fav-v2-table-dist{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--accent,#06b6d4)}' +
-      '.fav-v2-table-cat{font-size:11px;color:var(--text-secondary,#94a3b8)}' +
-
-      // ── Hero stat accent colors ────────────────────────────────
-      '.fav-v2-hero-accent{color:var(--accent,#06b6d4)}' +
-      '.fav-v2-hero-warning{color:var(--warning,#f59e0b)}' +
-      '.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}' +
-      '.fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}' +
-
-      // ── Hero add button (inside fav-v2-hero, right edge) ──────
-      '.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid transparent;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}' +
-
-      // ── Toolbar element alignment overrides ────────────────────
-      // Override .panel-select-all-wrap (from _panel-primitives.css) to match
-      // the mockup's fp-select-all: 36px height, 12px padding, 8px gap.
-      // The primitive is 23px tall (padding 4px 8px, gap 5px) — too short for
-      // the toolbar row which uses 36px-tall sort-seg.
-      '.fav-v2-toolbar .panel-select-all-wrap{display:flex;align-items:center;height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0}' +
-
-      // ── Group headers (grid + table) ───────────────────────────
-      '.fav-v2-group-header{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);border-radius:var(--radius-sm,8px);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
-      '.fav-v2-group-header .fav-v2-group-count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
-      '.fav-v2-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.18);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
-      '.fav-v2-table-group-row .fav-v2-group-count{float:right;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
-
-      // ── Bulk bar override: match mockup fp-bulk-bar ─────────────
-      // The .panel-bulk-bar primitive uses red tint + display:none/.show.
-      // Override to match the mockup: glass background, sticky bottom, z-index.
-      '.fav-v2-full .panel-bulk-bar{position:sticky;bottom:16px;margin-top:16px;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}' +
-      '.fav-v2-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800;flex:1}' +
-      '.fav-v2-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;font-size:14px}' +
-
-      // ── Sort segmented control ─────────────────────────────────
-      '.fav-v2-sort-seg{display:inline-flex;align-items:center;gap:2px;height:36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0;box-sizing:border-box}' +
-      '.fav-v2-sort-seg-btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;font-family:inherit;white-space:nowrap}' +
-      '.fav-v2-sort-seg-btn:hover{color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-sort-seg-btn.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}' +
-
-
-      // ── Card selection checkbox ────────────────────────────────
-      '.fav-v2-card-chk{position:absolute;top:10px;left:10px;z-index:5;width:22px;height:22px;border-radius:6px;background:rgba(11,15,25,0.85);border:1px solid rgba(255,255,255,0.25);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:all .15s ease}' +
-      '.fav-v2-card-chk:hover{background:rgba(11,15,25,0.95);border-color:var(--accent,#06b6d4)}' +
-      '.fav-v2-card-chk.checked{background:var(--accent,#06b6d4);border-color:var(--accent,#06b6d4)}' +
-      '.fav-v2-card-chk input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}' +
-      '.fav-v2-card-chk .box{font-size:13px;color:transparent;line-height:1;font-weight:900}' +
-      '.fav-v2-card-chk.checked .box{color:#0b0f19}' +
-      '.fav-v2-card.has-cb .panel-card-badge--cat{left:42px}' +
-      // Reset the non-checkbox offset rule from below
-      '.fav-v2-card-item:not(.fav-v2-card) .panel-card-badge--cat{left:34px}' +
-
-      // ── Table row helpers ──────────────────────────────────────
-      // Drag handle CSS removed — table rows now use checkboxes (.fav-v2-card-chk)
-      '.fav-v2-table-cell{display:flex;align-items:center}' +
-      '.fav-v2-table-thumb-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:18px}' +
-      '.fav-v2-th-narrow{width:44px}' +
-      '.fav-v2-th-dist{width:110px}' +
-      '.fav-v2-th-actions{width:140px}' +
-      '.fav-v2-row-cb{width:44px}' +
-      '.fav-v2-row-cb .fav-v2-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12)}' +
-
-      // ── Empty state actions ────────────────────────────────────
-      '.fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
-
-      // ── Edit form container + two-step validate flow ───────────
-      '.fav-v2-edit-form{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
-      '.fav-v2-loc-preview-validated{border-color:var(--accent-green,#10b981)!important;box-shadow:0 0 0 2px rgba(16,185,129,0.35)!important}' +
-      '.fav-v2-loc-preview-has-img{display:block;text-indent:-9999px}' +
-      '.fav-v2-loc-preview-has-img .panel-loc-badge{text-indent:0}' +
-      '.fav-v2-loc-check{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--accent-green,#10b981);color:#0b0f19;font-size:16px;font-weight:900;display:none;place-items:center;box-shadow:0 4px 14px rgba(16,185,129,0.45)}' +
-      '.fav-v2-loc-preview-validated .fav-v2-loc-check{display:grid}' +
-      '.fav-v2-validate-btn{width:100%;margin-bottom:16px}' +
-      '.fav-v2-step-2{display:none}' +
-      '.fav-v2-step-2.revealed{display:block}' +
-      '.fav-v2-form-hint{font-size:11px;color:var(--text-tertiary,#64748b);margin:-6px 0 14px;line-height:1.45}' +
-      '.fav-v2-image-row{display:flex;gap:8px;align-items:stretch}' +
-      '.fav-v2-image-input{flex:1}' +
-      '.fav-v2-image-thumb{width:60px;min-height:44px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}' +
-      '.fav-v2-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}' +
-
-      // ── Condensed view extras ──────────────────────────────────
-      '.fav-v2-condensed-emoji{font-size:24px;margin-bottom:6px}' +
-      '.fav-v2-mini-stat .v--accent{color:var(--accent,#06b6d4)}' +
-      '.fav-v2-mini-stat .v--warning{color:var(--warning,#f59e0b)}' +
-      '.fav-v2-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}' +
-      '.fav-v2-featured-ico-img{border-color:rgba(6,182,212,0.35);background:transparent}' +
-      '.fav-v2-featured-wiki{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);transition:all .15s ease;color:var(--text-secondary,#94a3b8)}' +
-      '.fav-v2-featured-wiki:hover{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.30);color:var(--accent,#06b6d4)}' +
-      '.fav-v2-featured-body{flex:1;min-width:0}' +
-      '.fav-v2-featured-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.fav-v2-featured-cat{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.fav-v2-featured-dist{font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0}' +
-
-      // ── Open full button icon ──────────────────────────────────
-      '.fav-v2-open-full-ico{font-size:15px}' +
-
-      // ── Detail subpanel ────────────────────────────────────────
-      '.fav-v2-detail{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}' +
-      '.fav-v2-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}' +
-      '.fav-v2-detail-title{font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800}' +
-      '.fav-v2-detail-loc{font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px}' +
-      '.fav-v2-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}' +
-      '.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}' +
-      '.fav-v2-detail-stat-v{font-size:16px;font-weight:800;font-family:\'Outfit\',sans-serif}' +
-      '.fav-v2-detail-stat-v--accent{color:var(--accent,#06b6d4)}' +
-      '.fav-v2-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}' +
-      '.fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}' +
-      '.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-detail-actions{display:flex;gap:8px}' +
-
-      // ── Card checkbox offset removed — now handled by .fav-v2-card.has-cb above
-
-      // ── Layout modes ─────────────────────────────────────────────
-      '.fav-v2-layout-condensed .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}' +
-      '.fav-v2-layout-condensed .fav-v2-hero{min-width:0;width:100%}' +
-      '.fav-v2-layout-condensed .fav-v2-hero-home{display:none}' +
-      '.fav-v2-layout-condensed .fav-v2-grid{grid-template-columns:1fr}' +
-      '.fav-v2-layout-condensed .fav-v2-table-wrap{display:none}' +
-
-      '.fav-v2-layout-inspector .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}' +
-      '.fav-v2-layout-inspector .fav-v2-hero{min-width:0;width:100%}' +
-      '.fav-v2-layout-inspector .fav-v2-hero-home{display:none}' +
-      '.fav-v2-layout-inspector .fav-v2-grid{grid-template-columns:1fr}' +
-      '.fav-v2-layout-inspector .fav-v2-table-wrap{display:none}' +
-
-      '.fav-v2-layout-full .fav-v2-hero{min-width:260px}' +
-      '.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(3,1fr)}' +
-      '@media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
-      '@media(max-width:860px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
-      '@media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}}';
-
-    s.textContent = css;
-    document.head.appendChild(s);
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -602,14 +393,7 @@
         '<div class="fav-v2-hero-home-label">Home Base</div>' +
         '<b class="fav-v2-hero-home-val">' + _esc(home.name) + '</b>' +
       '</div>' +
-      '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
     '</div>';
-  }
-
-  // View toggle now renders standalone (geo-bar input removed).
-  function _buildViewToggleRow(viewMode) {
-    var S = window._sharedPanel;
-    return (S ? '<div style="display:flex;gap:8px;margin-bottom:14px;justify-content:flex-end">' + S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') + '</div>' : '');
   }
 
   function _buildToolbar(activeSort) {
@@ -865,17 +649,18 @@
     var S = window._sharedPanel;
     if (!S) console.warn('[FavouritesPanel] window._sharedPanel is undefined — view toggle will not render. Ensure _shared-panel.mjs is included before FavouritesPanel.mjs.');
 
-    var home = _readHomeLocation();
-    var catCount = _countCategories(places);
+    var viewToggleHtml = (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '');
+    var headerActionsHtml = '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto">' +
+        '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
+        (viewToggleHtml || '') +
+      '</div>';
 
     var html = '<div class="fav-v2-full">' +
-      // ── Header: hero banner (Add Location button now inside hero) ──
+      // ── Header: hero banner + add location + view toggle ──────────────
       '<div class="fav-v2-header">' +
         _buildHero(places) +
+        headerActionsHtml +
       '</div>' +
-
-      // ── Geo-bar (location lookup + view toggle) ───────────────
-      _buildViewToggleRow(viewMode) +
 
       // ── Toolbar (select-all + search + sort seg + group toggle) ─
       _buildToolbar(sortOrder) +

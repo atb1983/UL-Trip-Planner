@@ -1126,6 +1126,11 @@
   <?!= include('src/widgets/widget-renderer.mjs'); ?>
   <?!= include('src/components/WidgetsPanel'); ?>
 
+  <!-- FavouritesPanel CSS — loaded BEFORE the <script> block so it styles
+       elements rendered by the panel's .mjs.  Extracted from _injectCss()
+       per the CSS-extraction migration (see FavouritesPanel.css). -->
+  <style id="fav-v2-css"><?!= include('src/panels/FavouritesPanel.css'); ?></style>
+
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/AppEventBus.mjs'); ?>
