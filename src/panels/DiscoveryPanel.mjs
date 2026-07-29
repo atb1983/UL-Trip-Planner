@@ -297,7 +297,7 @@
       var feIco = CAT_EMOJI[p.category] || '🧭';
       var fImgSrc = p.image || _catImage(p.category, k);
       var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
-      html += '<div class="disc-featured-item disc-card-item" data-disc-idx="' + k + '">' +
+      html += '<div class="disc-featured-item disc-card-item" data-idx="' + k + '">' +
         '<div class="disc-featured-ico' + (fImg ? ' disc-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
         '<div class="disc-featured-name">' + _esc(p.name) + '</div>' +
         '<div class="disc-featured-cat">' + _esc(p.region || p.category) + '</div>' +
@@ -413,7 +413,7 @@
     var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
-    return '<tr class="disc-card-item" data-disc-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + (p.dist || 999) + '" data-id="' + (p.id || '') + '">' +
+    return '<tr class="disc-card-item" data-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + (p.dist || 999) + '" data-id="' + (p.id || '') + '">' +
       '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
@@ -680,8 +680,15 @@
 
   function _buildDetailView(place) {
     var ico = CAT_EMOJI[place.category] || '🧭';
+    var imgSrc = place.image || _catImage(place.category, 0);
+    var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
 
-    var subtitleHtml = place.region ? '<div class="disc-detail-stat-v--accent" style="font-size:12px">📍 ' + _esc(place.region) + '</div>' : '';
+    var subtitleHtml = place.region ? '<div class="disc-detail-region">📍 ' + _esc(place.region) + '</div>' : '';
+
+    // Landscape image (uses Unsplash fallback if no explicit image)
+    var imgHtml = hasImg
+      ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')"></div>'
+      : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + '</div>';
 
     var statsHtml = '<div class="disc-detail-stats">' +
       '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
@@ -694,7 +701,7 @@
       (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
       (place.lat != null && place.lon != null ? '<p><strong>Coordinates:</strong> ' + parseFloat(place.lat).toFixed(4) + ', ' + parseFloat(place.lon).toFixed(4) + '</p>' : '');
 
-    var actionsHtml = '<button class="panel-btn panel-btn-primary disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '" type="button">⭐ Save as favourite</button>';
+    var actionsHtml = '<button class="disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '" type="button">⭐ Save as favourite</button>';
 
     return S.buildDetailLayout({
       classPrefix: CP,
@@ -704,6 +711,7 @@
       statsHtml: statsHtml,
       descHtml: descHtml,
       metaHtml: metaHtml,
+      extraHtml: imgHtml,
       actionsHtml: actionsHtml
     });
   }
@@ -923,85 +931,6 @@
   var _locationUnsubscribe = null;
   function _clearHomePoll() {
     if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
-  }
-
-  /** Shared discovery runner — wires a button to call fetchNearbyLocations,
-   *  merge results with dedupe, save, and remount.
-   *  @param {Element} slotEl
-   *  @param {string} btnSelector — CSS selector for the button
-   *  @param {boolean} forceRefresh — pass true to bypass cache
-   *  @param {*} remountProps — props to pass to mount() after refresh */
-  function _wireDiscoveryButton(slotEl, btnSelector, forceRefresh, remountProps) {
-    var btn = slotEl.querySelector(btnSelector);
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      var home = _readHomeLocation();
-      if (!home.lat || !home.lon) {
-        if (typeof globalShowToast === 'function') globalShowToast('Set a home location first.', 'warning');
-        return;
-      }
-      var radiusPill = slotEl.querySelector('#disc-hero-radius .disc-hero-pill-val');
-      var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
-      var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
-      var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
-
-      btn.disabled = true;
-      var origLabel = btn.innerHTML;
-      btn.innerHTML = '<span aria-hidden="true">⏳</span>';
-
-      if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('fetchNearbyLocations', home.lat, home.lon, forceRefresh, radiusM, 'all')
-          .then(function (landmarks) {
-            if (!landmarks || !landmarks.length) {
-              if (typeof globalShowToast === 'function') globalShowToast('No landmarks found nearby.', 'info');
-              btn.disabled = false;
-              btn.innerHTML = origLabel;
-              return;
-            }
-            var existing = _readPlaces();
-            var seen = {};
-            for (var ei = 0; ei < existing.length; ei++) {
-              seen[existing[ei].id] = true;
-              if (existing[ei].lat != null && existing[ei].lon != null) {
-                seen[existing[ei].lat.toFixed(3) + ',' + existing[ei].lon.toFixed(3)] = true;
-              }
-            }
-            var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
-            var added = 0;
-            for (var li = 0; li < landmarks.length; li++) {
-              var lm = landmarks[li];
-              var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
-              if (seen[approxKey]) continue;
-              seen[approxKey] = true;
-              var cat = catMap[lm.category] || 'Other';
-              existing.push({
-                id: 'disc-' + (Date.now() + li),
-                name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
-                desc: lm.details || '', description: lm.details || '',
-                region: '', notes: '', saved: false, rating: null,
-                wikipedia: lm.wiki || '', image: _catImage(cat, existing.length + li)
-              });
-              added++;
-            }
-            _savePlaces(existing);
-            btn.disabled = false;
-            btn.innerHTML = origLabel;
-            if (typeof globalShowToast === 'function') {
-              globalShowToast((forceRefresh ? '🔄 ' : '📍 ') + added + ' new location' + (added !== 1 ? 's' : '') + ' ' + (forceRefresh ? 'refreshed' : 'discovered') + '!', 'success');
-            }
-            if (slotEl && slotEl.isConnected) mount(slotEl, remountProps);
-          })
-          .catch(function () {
-            btn.disabled = false;
-            btn.innerHTML = origLabel;
-            if (typeof globalShowToast === 'function') globalShowToast('Discovery failed — check your connection.', 'warning');
-          });
-      } else {
-        btn.disabled = false;
-        btn.innerHTML = origLabel;
-        if (typeof globalShowToast === 'function') globalShowToast('API not available in offline mode.', 'warning');
-      }
-    });
   }
 
   // ═════════════════════════════════════════════════════════════════════
