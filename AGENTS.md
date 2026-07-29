@@ -288,6 +288,128 @@ grep -oc '3498db\|2ecc71\|f1c40f\|00f2fe' public/index.html
 
 ---
 
+## Panel Development Best Practices
+
+Patterns learned from the FavouritesPanel migration (2026-07). Apply these to all
+new and existing panels (CrewPanel, DiscoveryPanel, GearOptimizerPanel, etc.).
+
+### 1. CSS Extraction — keep CSS in `.css` files, not JS strings
+
+**DON'T:** Inject CSS at runtime from a JS string inside `.mjs`:
+
+```js
+// Bad — no syntax highlighting, no linting, escaped quotes
+var css =
+  '.fav-v2-hero{font-family:\'Inter\',...}' +
+  '@media(max-width:560px){...}';
+s.textContent = css;
+document.head.appendChild(s);
+```
+
+**DO:** Extract to a separate `.css` file and include via `<style>` tag:
+
+```html
+<!-- index-shell.html -->
+<style id="panel-css"><?!= include('src/panels/YourPanel.css'); ?></style>
+<script type="module">
+  <?!= include('src/panels/YourPanel.mjs'); ?>
+</script>
+```
+
+Benefits: syntax highlighting, CSS linting, clean diffs, no escape-character bugs.
+The CSS loads before JS, eliminating FOUC. The `_injectCss()` function in `.mjs`
+can be simplified to just call `injectSharedCss()` (if needed) or removed entirely.
+
+### 2. CSS `@scope` — isolate panel rules from the global cascade
+
+**DON'T:** Write panel CSS that competes in the global cascade:
+
+```css
+/* Bad — a global button { width: 100% } elsewhere breaks this */
+.fav-v2-cat-chips{display:flex;flex-direction:row}
+.fav-v2-cat-chip{display:inline-flex}
+```
+
+**DO:** Wrap all panel rules in `@scope (.panel-root) { ... }`:
+
+```css
+@scope (.your-panel-root) {
+  .fav-v2-cat-chips{display:flex;flex-direction:row}
+  .fav-v2-cat-chip{display:inline-flex;width:fit-content}
+}
+```
+
+This prevents global selectors from leaking into the panel and panel selectors
+from leaking out. **Browser support:** Chrome 118+, Safari 17.4+, Firefox 128+
+(93%+ coverage by mid-2026). Unsupported browsers drop the entire block — the
+panel will render without panel-specific styles.
+
+### 3. Form-element margin reset — global in `_preamble.css`
+
+When flex children seem misaligned despite `display:flex; align-items:center`
+and matching `height`, the cause is almost always **browser user-agent margins**
+on form elements (`<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`).
+
+This was fixed globally in `src/styles/styles/_preamble.css`:
+
+```css
+/* Global form-element margin reset — standard CSS reset pattern */
+button, input, select, textarea, label, form { margin: 0; }
+```
+
+This is a standard CSS reset (included in Normalize / modern-css-reset). It sits
+alongside the existing `* { box-sizing: border-box; }` that was already there.
+All panels benefit — no per-panel fix needed.
+
+**Per-panel belt-and-suspenders** (optional): For specific flex rows, the
+`> *{margin-top:0;margin-bottom:0}` rule is still a good defensive pattern:
+
+```css
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.toolbar > *{margin-top:0;margin-bottom:0}
+```
+
+This catches any non-form-element child that might inherit margin from elsewhere.
+Per-panel form-element resets (`.toolbar button{margin:0}`) are now **redundant**
+and should be removed in favor of the global rule.
+
+### 4. Specificity — compound selectors beat shorthand collisions
+
+When a shared class like `.panel-btn` uses a shorthand (`border: 1px solid transparent`),
+it resets ALL four border sides. A panel-specific `border-left` on its own won't win.
+
+**DON'T:**
+```css
+.panel-add-btn{border-left:1px solid ...} /* Loses to .panel-btn's border shorthand */
+```
+
+**DO:** Use a compound selector with higher specificity:
+```css
+.panel-btn.panel-add-btn{border:1px solid transparent;border-left:1px solid ...}
+```
+
+### 5. Diagnostic — check computed styles in DevTools
+
+When CSS looks correct on paper but wrong in the browser, compute the actual values:
+
+```js
+// Check computed heights of flex children
+document.querySelectorAll('.toolbar > *').forEach(function(el) {
+  var cs = getComputedStyle(el);
+  console.log(el.className.substring(0,40),
+    'height:', cs.height,
+    'margin:', cs.marginTop, cs.marginBottom,
+    'display:', cs.display,
+    'alignItems:', cs.alignItems,
+    'boxSizing:', cs.boxSizing);
+});
+```
+
+This surfaces browser-default margins, wrong `box-sizing`, and specificity overlaps
+that aren't visible from the source code alone.
+
+---
+
 ### 5. Typography & Font Performance Standards
 * [ ] Self-Hosting Fonts: Custom web fonts hosted locally on the project server rather than
 linking to third-party CDNs to optimize DNS lookup times.

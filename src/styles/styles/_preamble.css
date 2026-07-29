@@ -6,3 +6,10 @@
    (privacy + offline). See assets/fonts/README.md for the SIL OFL
    attributions and verified SHA-256 hashes. */
 * { box-sizing: border-box; }
+
+/* Global form-element margin reset — browser user-agent stylesheets add default
+   margins to <button>, <input>, <select>, <textarea>, and <label> that push
+   flex children off-center even with align-items:center. This is part of the
+   standard CSS reset pattern (Normalize / modern-css-reset).
+   See AGENTS.md §Panel Development Best Practices > Form-element margin reset. */
+button, input, select, textarea, label, form { margin: 0; }
