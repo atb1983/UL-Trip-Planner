@@ -1128,8 +1128,11 @@
 
   <!-- FavouritesPanel CSS — loaded BEFORE the <script> block so it styles
        elements rendered by the panel's .mjs.  Extracted from _injectCss()
-       per the CSS-extraction migration (see FavouritesPanel.css). -->
-  <style id="fav-v2-css"><?!= include('src/panels/FavouritesPanel.css'); ?></style>
+       per the CSS-extraction migration (see FavouritesPanel.css). -->   <style id="fav-v2-css"><?!= include('src/panels/FavouritesPanel.css'); ?></style>
+   <!-- DiscoveryPanel.css — canonical list-panel styles with disc-* namespace.
+        Included BEFORE DiscoveryPanel.mjs so CSS is available at mount time,
+        per the CSS-extraction migration (see FavouritesPanel.css). -->
+   <style id="disc-v2-css"><?!= include('src/panels/DiscoveryPanel.css'); ?></style>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>

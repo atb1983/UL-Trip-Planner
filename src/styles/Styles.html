@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-28T15:20:25.333Z
+  Generated: 2026-07-29T09:25:38.697Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -22,6 +22,13 @@
    (privacy + offline). See assets/fonts/README.md for the SIL OFL
    attributions and verified SHA-256 hashes. */
 * { box-sizing: border-box; }
+
+/* Global form-element margin reset — browser user-agent stylesheets add default
+   margins to <button>, <input>, <select>, <textarea>, and <label> that push
+   flex children off-center even with align-items:center. This is part of the
+   standard CSS reset pattern (Normalize / modern-css-reset).
+   See AGENTS.md §Panel Development Best Practices > Form-element margin reset. */
+button, input, select, textarea, label, form { margin: 0; }
 </style>
 
 <!-- ── fonts ──────────────────────────────────── -->
@@ -7645,6 +7652,212 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
 /* ── Screen-reader only utility ──────────────────────────────────── */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Canonical edit form layout — 2-step (locate → details)
+ *  Used via window._sharedPanel.buildEditFormLayout()
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-edit-form {
+  padding: 20px;
+  font-family: 'Inter', sans-serif;
+  color: var(--text-primary, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.panel-edit-form .panel-field > * { margin-top: 0; margin-bottom: 0; }
+
+.panel-step-1 { /* visible by default */ }
+
+.panel-step-2 {
+  display: none;
+}
+.panel-step-2.revealed {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.panel-step-2-hint {
+  font-size: 11px;
+  color: var(--text-tertiary, #64748b);
+  margin: -6px 0 14px;
+  line-height: 1.45;
+}
+
+/* Sticky save/delete buttons at bottom of edit form */
+.panel-edit-form .panel-edit-actions {
+  flex-wrap: nowrap;
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  flex-shrink: 0;
+  background: var(--glass-strong, rgba(7,10,19,0.85));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 10px 0;
+  z-index: 2;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.panel-edit-form .panel-edit-actions .panel-btn-save,
+.panel-edit-form .panel-edit-actions .panel-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Location preview validated / image states */
+.panel-loc-preview-validated {
+  border-color: var(--accent-green, #10b981) !important;
+  box-shadow: 0 0 0 2px rgba(16,185,129,0.35) !important;
+}
+.panel-loc-preview-img {
+  display: block;
+  text-indent: -9999px;
+}
+.panel-loc-preview-img .panel-loc-badge { text-indent: 0; }
+.panel-loc-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-green, #10b981);
+  color: #0b0f19;
+  font-size: 16px;
+  font-weight: 900;
+  display: none;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(16,185,129,0.45);
+}
+.panel-loc-preview-validated .panel-loc-check { display: grid; }
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Shared table primitives — use by panels building table views
+ *  Panels should use these classes or their own prefixed variants
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-table-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255,255,255,0.10);
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 12px;
+  background-color: rgba(255,255,255,0.04);
+}
+.panel-table-thumb-fallback {
+  background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(59,130,246,0.06));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+.panel-table-cell {
+  display: flex;
+  align-items: center;
+}
+.panel-table-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary, #f8fafc);
+}
+.panel-table-meta {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 2px;
+}
+.panel-table-dist {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--accent, #06b6d4);
+}
+.panel-table-cat {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+}
+.panel-table-group-count {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: none;
+  letter-spacing: 0;
+  float: right;
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Shared card checkbox overlay — canonical select toggle
+ *  Used by buildCardWrapper() when showCheckbox is true
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-card-chk {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(11,15,25,0.85);
+  border: 1px solid rgba(255,255,255,0.25);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: all .15s ease;
+}
+.panel-card-chk:hover {
+  background: rgba(11,15,25,0.95);
+  border-color: var(--accent, #06b6d4);
+}
+.panel-card-chk.checked {
+  background: var(--accent, #06b6d4);
+  border-color: var(--accent, #06b6d4);
+}
+.panel-card-chk input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.panel-card-chk .box {
+  font-size: 13px;
+  color: transparent;
+  line-height: 1;
+  font-weight: 900;
+}
+.panel-card-chk.checked .box {
+  color: #0b0f19;
+}
+
+/* Show checkbox on card hover, keyboard focus, or when checked */
+.panel-card .panel-card-chk {
+  opacity: 0;
+  pointer-events: none;
+}
+.panel-card:hover .panel-card-chk,
+.panel-card:focus-within .panel-card-chk {
+  opacity: 1;
+  pointer-events: auto;
+}
+.panel-card .panel-card-chk.checked {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Selected card border when checkbox is checked */
+.panel-card:has(.panel-card-chk.checked) {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 1px rgba(6,182,212,0.30), 0 16px 40px rgba(6,182,212,0.18);
+}
 
 /* ═════════════════════════════════════════════════════════════════════
  *  Shared view toggle (grid/table segmented control)

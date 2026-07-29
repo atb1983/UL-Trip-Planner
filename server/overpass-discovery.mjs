@@ -71,6 +71,7 @@ export async function fetchNearbyLocations(
   radius = 10000,
   categoryFilter = 'all'
 ) {
+  console.log('[Overpass] 📡 fetchNearbyLocations called — lat:', lat, 'lon:', lon, 'radius:', radius, 'category:', categoryFilter, 'forceRefresh:', forceRefresh);
   // Argument validation (defensive — server/rpc-schemas.js currently
   // sets the entry to `permissive` so any caller shape lands here).
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) return [];
@@ -86,9 +87,11 @@ export async function fetchNearbyLocations(
 
   // Cache lookup. forceRefresh=true bypasses.
   const cacheKey = makeCacheKey(lat, lon, r, safeCategory);
+  console.log('[Overpass] 🔑 Cache key:', cacheKey);
   if (!forceRefresh) {
     const cached = _cacheGet(cacheKey);
-    if (cached) return cached;
+    if (cached) { console.log('[Overpass] 💾 Cache HIT — returning', cached.length, 'cached results'); return cached; }
+    console.log('[Overpass] ❌ Cache MISS — will query Overpass API');
   }
 
   // Build OSM bbox from lat/lon + radius
@@ -109,8 +112,13 @@ export async function fetchNearbyLocations(
   // and is identical to `out body` for nodes (which have lat/lon
   // natively). This collapses the element-mapper way/relation
   // branches to a one-liner.
-  const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox);
-  const query = `[out:json][timeout:25];(${qBody});out center 100;`;
+  // Join with ';' BETWEEN selectors, then append a trailing ';' — Overpass QL
+  // requires EVERY statement inside a union block to be semicolon-terminated,
+  // including the last one. Without it: "parse error: ';' expected - ')' found".
+  const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
+    const query = `[out:json][timeout:25];(${qBody});out center 100;`;
+    console.log('[Overpass] 🔨 Built query — selectors:', qSelectors.length, '| bbox:', bbox);
+    console.log('[Overpass] 📤 Full query:', query);
 
   try {
     const controller = new AbortController();
@@ -133,6 +141,10 @@ export async function fetchNearbyLocations(
     clearTimeout(timer);
 
     if (!resp.ok) {
+      console.error('[Overpass] ❌ HTTP error — status:', resp.status, 'statusText:', resp.statusText);
+      // Log the response body for debugging (Overpass returns helpful
+      // error messages like "parse error: ..." in the body on 400).
+      try { var errBody = await resp.text(); console.error('[Overpass] ❌ Response body:', errBody); } catch (_) {}
       console.warn(`[Phase 25] fetchNearbyLocations: Overpass HTTP ${resp.status}; returning cached/empty`);
       const cachedOnError = _cacheGet(cacheKey);
       if (cachedOnError) return cachedOnError;
@@ -140,11 +152,15 @@ export async function fetchNearbyLocations(
     }
 
     const data = await resp.json();
+    console.log('[Overpass] ✅ HTTP 200 — elements count:', data && data.elements ? data.elements.length : 'MISSING', '| data keys:', data ? Object.keys(data).join(',') : 'null');
     if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
+      console.warn('[Overpass] ⚠️ No elements in response — caching empty result and returning []');
       _cachePut(cacheKey, []);  // Cache empty results too — saves a re-fetch on identical re-scan
       return [];
     }
 
+    console.log('[Overpass] 🔄 Mapping', data.elements.length, 'elements to landmarks…');
+    var _namedCount = 0, _skippedNoName = 0, _skippedNoCoords = 0;
     const items = [];
     for (const el of data.elements) {
       // When the caller narrowed to a specific category, we already
@@ -156,21 +172,25 @@ export async function fetchNearbyLocations(
       // is actually meaningful.
       const assignedCategory = (safeCategory !== 'all') ? safeCategory : categorizeElement(el);
       const item = mapElementToItem(el, assignedCategory);
-      if (item) items.push(item);
+      if (item) { items.push(item); _namedCount++; } else if (!el.tags || !(el.tags.name || el.tags.operator || el.tags.ref)) _skippedNoName++; else _skippedNoCoords++;
       // Hard cap 100 results per scan — matches `out center 100;` cap
       // and keeps the dialog render snappy.
       if (items.length >= 100) break;
     }
+    console.log('[Overpass] 📊 Mapped — named:', _namedCount, '| skipped (no name):', _skippedNoName, '| skipped (no coords):', _skippedNoCoords, '| final items:', items.length);
     _cachePut(cacheKey, items);
     return items;
   } catch (e) {
     if (e && e.name === 'AbortError') {
+      console.error('[Overpass] ⏰ 12s timeout exceeded — AbortController fired');
       console.warn('[Phase 25] fetchNearbyLocations: Overpass 12s timeout exceeded');
     } else {
+      console.error('[Overpass] 💥 fetch failed:', e && e.message, '| name:', e && e.name);
       console.warn(`[Phase 25] fetchNearbyLocations: Overpass fetch failed: ${e?.message || e}`);
     }
     const cachedOnErr = _cacheGet(cacheKey);
-    if (cachedOnErr) return cachedOnErr;
+    if (cachedOnErr) { console.log('[Overpass] 💾 Falling back to cached result (', cachedOnErr.length, 'items)'); return cachedOnErr; }
+    console.warn('[Overpass] ⚠️ No cache fallback — returning []');
     return [];
   }
 }
@@ -205,12 +225,18 @@ function computeBbox(lat, lon, radiusMeters) {
   const latDelta = radiusMeters / 111320;
   const cosLat = Math.max(Math.cos((lat * Math.PI) / 180), 1e-6);
   const lonDelta = radiusMeters / (111320 * cosLat);
+  // Round to 6 decimal places (~0.1 m) — Overpass rejects queries with
+  // excessive floating-point precision (HTTP 400 Bad Request on bbox
+  // coords with 14+ decimal digits). 6 dp ≈ 11 cm at the equator, more
+  // than enough for POI discovery within a 200 km radius.
+  const rd = function (v) { return Math.round(v * 1e6) / 1e6; };
+  const s = rd(lat - latDelta);
+  const w = rd(lon - lonDelta);
+  const n = rd(lat + latDelta);
+  const e = rd(lon + lonDelta);
   return {
-    south: lat - latDelta,
-    west: lon - lonDelta,
-    north: lat + latDelta,
-    east: lon + lonDelta,
-    bbox: `${lat - latDelta},${lon - lonDelta},${lat + latDelta},${lon + lonDelta}`
+    south: s, west: w, north: n, east: e,
+    bbox: `${s},${w},${n},${e}`
   };
 }
 
