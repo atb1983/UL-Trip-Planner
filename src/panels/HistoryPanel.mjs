@@ -25,6 +25,7 @@
  */
 
 var HISTORY_PANEL_ID = 'trip-history';
+var S = typeof window !== 'undefined' ? window._sharedPanel : null;
 
 function _escH(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -175,11 +176,11 @@ function _openTripDetailSubpanel(tripObj) {
     + '</div>'
     + '<div class="hist-detail-stats">'
     +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v">' + (tripObj.km || 0) + ' km</div><div class="hist-detail-stat-l">Distance</div></div>'
-    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v" style="color:var(--accent,#06b6d4)">' + (tripObj.elevationGain || 0) + ' m</div><div class="hist-detail-stat-l">Elevation Gain</div></div>'
+    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v hist-stat-v--accent">' + (tripObj.elevationGain || 0) + ' m</div><div class="hist-detail-stat-l">Elevation Gain</div></div>'
     + '</div>'
     + '<div class="hist-detail-body">'
-    +   '<p><strong style="color:var(--text-primary,#f8fafc)">Route Notes:</strong> ' + _escH(tripObj.notes || 'Thru-hike completed with dialed ultralight gear system.') + '</p>'
-    +   '<p><strong style="color:var(--text-primary,#f8fafc)">Duration:</strong> ' + (tripObj.durationHrs || 12) + ' hours total trail time.</p>'
+    +   '<p><strong class="hist-detail-label">Route Notes:</strong> ' + _escH(tripObj.notes || 'Thru-hike completed with dialed ultralight gear system.') + '</p>'
+    +   '<p><strong class="hist-detail-label">Duration:</strong> ' + (tripObj.durationHrs || 12) + ' hours total trail time.</p>'
     + '</div>'
     + '</div>';
 
@@ -221,15 +222,15 @@ function _historyPanelBuildBodyHtml(props) {
     + '</div></div>'
 
   // Empty state — no trips logged yet
-  + (!hasTrips ? '<div style="text-align:center;padding:32px 20px 20px;">'
-    + '<div style="font-size:48px;margin-bottom:12px;opacity:0.6;">🥾</div>'
-    + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);margin-bottom:6px;">No trips yet</div>'
-    + '<div style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:260px;margin:0 auto;">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
+  + (!hasTrips ? '<div class="hist-empty">'
+    + '<div class="hist-empty-icon">🥾</div>'
+    + '<div class="hist-empty-title">No trips yet</div>'
+    + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
     + '</div>' : '');
 
   // Distance by year
   if (years.length) {
-    html += '<div class="mini-section" style="padding:0 20px 10px;"><div class="mini-h" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;"><span>Distance by year</span></div>';
+    html += '<div class="mini-section hist-pad-0-20-10"><div class="hist-mini-h"><span>Distance by year</span></div>';
     var maxYearKm = 0;
     for (var y = 0; y < years.length; y++) {
       if (years[y].km > maxYearKm) maxYearKm = years[y].km;
@@ -237,42 +238,42 @@ function _historyPanelBuildBodyHtml(props) {
     for (var yi = 0; yi < years.length; yi++) {
       var yr = years[yi];
       var pct = maxYearKm > 0 ? Math.round((yr.km / maxYearKm) * 100) : 0;
-      html += '<div class="bar-row" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px;"><span class="bl" style="width:36px;color:var(--text-secondary,#94a3b8);font-weight:600;">' + yr.year + '</span>'
-        + '<div class="bar-track" style="flex:1;height:8px;background:rgba(255,255,255,0.05);border-radius:999px;overflow:hidden;"><div class="bar-fill" style="width:' + pct + '%;height:100%;background:var(--accent,#06b6d4);border-radius:999px;"></div></div>'
-        + '<span class="bv" style="font-weight:700;color:var(--text-primary,#f8fafc);">' + yr.count + ' ' + (yr.count === 1 ? 'trip' : 'trips') + '</span></div>';
+      html += '<div class="hist-bar-row"><span class="hist-bar-label">' + yr.year + '</span>'
+        + '<div class="hist-bar-track"><div class="hist-bar-fill" style="width:' + pct + '%;"></div></div>'
+        + '<span class="hist-bar-val">' + yr.count + ' ' + (yr.count === 1 ? 'trip' : 'trips') + '</span></div>';
     }
     html += '</div>';
   }
 
   // Recent trips (top 3)
-  html += '<div class="mini-section" style="padding:0 20px;"><div class="mini-h" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;"><span>Recent Trips</span></div><div class="mini-list" style="display:flex;flex-direction:column;gap:8px;">';
+  html += '<div class="mini-section hist-pad-0-20"><div class="hist-mini-h"><span>Recent Trips</span></div><div class="hist-mini-list">';
   for (var i = 0; i < Math.min(trips.length, 3); i++) {
     var rc = _historyPanelTripFields(trips[i]);
-    html += '<div class="mini-row trip-item-clickable" data-trip-idx="' + i + '" style="display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
-      + '<div class="ava" style="width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.25);flex-shrink:0;">' + _escH(rc.day) + '</div>'
-      + '<div class="mr-body" style="flex:1;min-width:0;">'
-      + '<div class="mr-title" style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rc.name) + '</div>'
-      + (rc.sub ? '<div class="mr-sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rc.sub) + '</div>' : '')
+    html += '<div class="hist-trip-row" data-idx="' + i + '" data-trip-idx="' + i + '">'
+      + '<div class="hist-trip-day">' + _escH(rc.day) + '</div>'
+      + '<div class="hist-trip-body">'
+      + '<div class="hist-trip-name">' + _escH(rc.name) + '</div>'
+      + (rc.sub ? '<div class="hist-trip-sub">' + _escH(rc.sub) + '</div>' : '')
       + '</div>'
-      + (rc.stats ? '<div class="mr-val" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;">' + _escH(rc.stats) + '</div>' : '')
+      + (rc.stats ? '<div class="hist-trip-stats">' + _escH(rc.stats) + '</div>' : '')
       + '</div>';
   }
   html += '</div></div>';
 
-  html += (!hasTrips ? '' : '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Trip History</button>')
+  html += (!hasTrips ? '' : '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>')
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
   if (!hasTrips) {
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
-      + '<div style="text-align:center;padding:48px 20px;">'
-      + '<div style="font-size:56px;margin-bottom:14px;opacity:0.5;">🥾</div>'
-      + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:17px;color:var(--text-primary,#f8fafc);margin-bottom:8px;">No trips yet</div>'
-      + '<div style="font-size:13px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:320px;margin:0 auto;">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
+    html += '<div class="sheet-full-only hist-pad-16-20-24">'
+      + '<div class="hist-full-empty">'
+      + '<div class="hist-full-empty-icon">🥾</div>'
+      + '<div class="hist-full-empty-title">No trips yet</div>'
+      + '<div class="hist-full-empty-desc">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
       + '</div>'
       + '</div>';
   } else {
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
+    html += '<div class="sheet-full-only hist-pad-16-20-24">'
     // ── Hero banner ──────────────────────────────────────────────
     html += '<div class="hist-hero">'
     + '<div class="hist-hero-row">'
@@ -290,72 +291,89 @@ function _historyPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div>'
     + '\n'
-    // Single-Row Controls Toolbar (Search, View Mode & Export CSV on 1 row)
-  html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
-    +   '<div style="position:relative;flex:1;min-width:180px;">'
-    +     '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
+    // Single-Row Controls Toolbar (Search + Overflow menu + View toggle)
+  html += '<div class="hist-toolbar">'
+    +   '<div class="hist-search-wrap">'
+    +     '<span class="hist-search-icon">🔍</span>'
       +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" class="search-input-canonical" />'
     +   '</div>'
-    +   '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;white-space:nowrap;">'
-    +     '<button type="button" class="btn hist-view-btn active" id="hist-btn-grid" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;white-space:nowrap;font-family:inherit;">🧩 Trip Cards</button>'
-    +     '<button type="button" class="btn hist-view-btn" id="hist-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Log Table</button>'
-    
-    +   '</div>'
-    + '</div>';
+    +   (S ? S.buildViewToggle('▦ Grid', '☰ Table', 'grid') : '<div class="panel-view-toggle">'
+      +     '<button class="panel-view-chip active" data-view="grid" type="button">▦ Grid</button>'
+      +     '<button class="panel-view-chip" data-view="table" type="button">☰ Table</button></div>') +
+    +   '<div class="panel-overflow-wrap" id="hist-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="hist-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+            '<div class="panel-overflow-popover" id="hist-overflow-popover" role="menu" hidden>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort</div>' +
+                '<div class="panel-overflow-row">' +
+                  '<button class="panel-overflow-chk" id="hist-sort-newest" role="menuitemradio" aria-checked="true">📅 Newest</button>' +
+                  '<button class="panel-overflow-chk" id="hist-sort-oldest" role="menuitemradio" aria-checked="false">📅 Oldest</button>' +
+                '</div>' +
+                '<div class="panel-overflow-row">' +
+                  '<button class="panel-overflow-chk" id="hist-sort-az" role="menuitemradio" aria-checked="false">🔤 A–Z</button>' +
+                  '<button class="panel-overflow-chk" id="hist-sort-dist" role="menuitemradio" aria-checked="false">📏 Distance</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group</div>' +
+                '<div class="panel-overflow-row">' +
+                  '<label class="panel-overflow-toggle-label"><input type="checkbox" class="panel-overflow-toggle-cb" id="hist-group-toggle" checked><span class="panel-overflow-toggle-slider"></span> Group by year</label>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+    '</div>';
 
   // Horizontal Year filter chips (Placed horizontally without wrapping, max-width max-content)
   if (years.length) {
-    html += '<div id="hist-cat-chips" class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;flex-direction:row;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;align-items:center;">'
-      + '<button type="button" class="chip hist-filter-btn active" data-year="all" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">All Time (' + trips.length + ')</button>';
+    html += '<div id="hist-cat-chips" class="hist-filters" role="group" aria-label="Filter trips by year">'
+      + '<button type="button" class="chip hist-filter-btn hist-chip-active" data-cat="all">All Time (' + trips.length + ')</button>';
     for (var fi = 0; fi < years.length; fi++) {
       var fy = years[fi];
-      html += '<button type="button" class="chip hist-filter-btn" data-year="' + fy.year + '" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">' + fy.year + ' (' + fy.count + ')</button>';
+      html += '<button type="button" class="chip hist-filter-btn" data-cat="' + fy.year + '">' + fy.year + ' (' + fy.count + ')</button>';
     }
     html += '</div>';
   }
 
   // Grid / Cards View Container
-  html += '<div id="hist-view-grid-container" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:12px;">';
+  html += '<div class="hist-grid-cont" id="hist-view-grid-container">';
   for (var j = 0; j < trips.length; j++) {
     var rf = _historyPanelTripFields(trips[j]);
     var yrVal = trips[j].date ? new Date(trips[j].date).getFullYear() : '2026';
-    html += '<div class="hist-card trip-item-clickable" data-trip-idx="' + j + '" data-year="' + yrVal + '" style="background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
+    html += '<div class="hist-card trip-item-clickable" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + yrVal + '">'
       + '<div>'
-      +   '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">'
-      +     '<div style="width:40px;height:40px;border-radius:var(--radius-sm,10px);display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0;">'
-      +       '<span style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1;">' + _escH(rf.day) + '</span>'
-      +       '<span style="font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;">' + _escH(rf.month) + '</span>'
+      +   '<div class="hist-card-row">'
+      +     '<div class="hist-card-date">'
+      +       '<span class="hist-card-date-day">' + _escH(rf.day) + '</span>'
+      +       '<span class="hist-card-date-mon">' + _escH(rf.month) + '</span>'
       +     '</div>'
-      +     '<div style="flex:1;min-width:0;">'
-      +       '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.name) + '</div>'
-      +       (rf.sub ? '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.sub) + '</div>' : '')
+      +     '<div class="hist-card-info">'
+      +       '<div class="hist-card-title">' + _escH(rf.name) + '</div>'
+      +       (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
       +     '</div>'
       +   '</div>'
       + '</div>'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05));font-size:11px;">'
-      +   '<span style="font-weight:700;color:var(--accent,#06b6d4);">' + _escH(rf.stats || 'Completed') + '</span>'
-      +   '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>'
+      + '<div class="hist-card-footer">'
+      +   '<span class="hist-card-stats">' + _escH(rf.stats || 'Completed') + '</span>'
+      +   '<span class="hist-card-cta">● Details →</span>'
       + '</div>'
       + '</div>';
   }
   html += '</div>';
 
   // Log Table View Container (hidden by default)
-  html += '<div id="hist-view-table-container" style="display:none;width:100%;overflow-x:auto;">'
-    + '<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">'
-    + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
-    + '<tr><th style="padding:10px;">Date</th><th style="padding:10px;">Trip Name</th><th style="padding:10px;">Location / Sub</th><th style="padding:10px;">Stats</th><th style="padding:10px;text-align:right;">Action</th></tr>'
+  html += '<div id="hist-view-table-container" class="hist-table-wrap" style="display:none;">'
+    + '<table class="hist-table">'
+    + '<thead>'
+    + '<tr><th>Date</th><th>Trip Name</th><th>Location / Sub</th><th>Stats</th><th class="hist-td-action">Action</th></tr>'
     + '</thead>'
     + '<tbody>';
   for (var k = 0; k < trips.length; k++) {
     var tr = _historyPanelTripFields(trips[k]);
     var tyr = trips[k].date ? new Date(trips[k].date).getFullYear() : '2026';
-    html += '<tr class="trip-item-clickable" data-trip-idx="' + k + '" data-year="' + tyr + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;">'
-      + '<td style="padding:10px;font-weight:700;color:var(--accent,#06b6d4);">' + _escH(tr.month + ' ' + tr.day) + '</td>'
-      + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escH(tr.name) + '</td>'
-      + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escH(tr.sub) + '</td>'
-      + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escH(tr.stats) + '</td>'
-      + '<td style="padding:10px;text-align:right;"><button type="button" class="btn" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);">Inspect</button></td>'
+    html += '<tr class="trip-item-clickable" data-idx="' + k + '" data-trip-idx="' + k + '" data-year="' + tyr + '">'
+      + '<td class="hist-td-date">' + _escH(tr.month + ' ' + tr.day) + '</td>'
+      + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
+      + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
+      + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
+      + '<td class="hist-td-action"><button type="button" class="btn">Inspect</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
@@ -375,86 +393,144 @@ function historyPanelMount(slotEl, props) {
   var trips = _historyPanelReadTrips();
   slotEl.innerHTML = _historyPanelBuildBodyHtml(props);
 
-  var cta = slotEl.querySelector('#hist-panel-open-full');
-  if (cta) {
-    cta.addEventListener('click', function () {
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
+  // Update sidebar badge
+  if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+    window.globalUpdateSidebarBadge('trip-history', trips.length);
+  }
+
+  // ── Wire open full button ───────────────────────────────────────────
+  if (S && typeof S.wireOpenFullBtn === 'function') {
+    S.wireOpenFullBtn(slotEl, 'hist-panel-open-full');
+  } else {
+    var cta = slotEl.querySelector('#hist-panel-open-full');
+    if (cta) {
+      cta.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+  }
+
+  // ── Wire search filter ─────────────────────────────────────────────
+  if (S && typeof S.wireSearch === 'function') {
+    S.wireSearch(slotEl, 'hist-panel-search', '.sheet-full-only .trip-item-clickable');
+  }
+
+  // ── Wire year filter chips ─────────────────────────────────────────
+  if (S && typeof S.wireCatChips === 'function') {
+    S.wireCatChips(slotEl, '.hist-filter-btn', '.sheet-full-only .trip-item-clickable', 'data-year');
+  }
+
+  // ── Wire Grid ⇄ Table View Toggle ──────────────────────────────────
+  if (S && typeof S.wireViewToggle === 'function') {
+    S.wireViewToggle(slotEl, function (view) {
+      var grid = slotEl.querySelector('#hist-view-grid-container');
+      var table = slotEl.querySelector('#hist-view-table-container');
+      if (grid) grid.style.display = view === 'grid' ? '' : 'none';
+      if (table) table.style.display = view === 'table' ? '' : 'none';
     });
   }
 
-  // Wire search filter
-  var searchInput = slotEl.querySelector('#hist-panel-search');
-  if (searchInput) {
-    searchInput.addEventListener('input', function () {
-      var q = searchInput.value.toLowerCase().trim();
-      var items = slotEl.querySelectorAll('.sheet-full-only .trip-item-clickable');
-      for (var i = 0; i < items.length; i++) {
-        var txt = items[i].textContent.toLowerCase();
-        items[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+  // ── Wire overflow menu (⋯) ─────────────────────────────────────────
+  _wireOverflowMenu(slotEl);
+
+  // ── Wire item click → inspect trip detail ──────────────────────────
+  if (S && typeof S.wireCardClicks === 'function') {
+    S.wireCardClicks(slotEl, '.trip-item-clickable', null, function (item) {
+      var idx = parseInt(item.getAttribute('data-trip-idx'), 10);
+      if (!isNaN(idx) && trips[idx]) {
+        _openTripDetailSubpanel(trips[idx]);
       }
     });
   }
+}
 
-  // Wire year filter chips
-  var chips = slotEl.querySelectorAll('.hist-filter-btn');
-  for (var c = 0; c < chips.length; c++) {
-    (function (btn) {
-      btn.addEventListener('click', function () {
-        for (var k = 0; k < chips.length; k++) {
-          chips[k].classList.remove('hist-chip-active');
-          chips[k].classList.add('hist-chip-inactive');
-        }
-        btn.classList.remove('hist-chip-inactive');
-        btn.classList.add('hist-chip-active');
+/** Overflow menu (⋯) — view toggle, sort, group by year. */
+function _wireOverflowMenu(slotEl) {
+  var wrap = slotEl.querySelector('#hist-overflow-wrap');
+  if (!wrap) return;
+  var btn = slotEl.querySelector('#hist-overflow-btn');
+  var popover = slotEl.querySelector('#hist-overflow-popover');
+  if (!btn || !popover) return;
 
-        var yr = btn.getAttribute('data-year');
-        var items = slotEl.querySelectorAll('.sheet-full-only .trip-item-clickable');
-        for (var i = 0; i < items.length; i++) {
-          var iyr = items[i].getAttribute('data-year');
-          items[i].style.display = (yr === 'all' || iyr === yr) ? '' : 'none';
+  // Read persisted state
+  var sortOrder = 'newest';
+  var groupBy = 'year';
+  try {
+    sortOrder = window.localStorage.getItem('td_hist_sort') || 'newest';
+    groupBy = window.localStorage.getItem('td_hist_group') || 'year';
+  } catch (_) {}
+
+  // Toggle popover open/close
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var isOpen = popover.hasAttribute('hidden') === false;
+    if (isOpen) {
+      popover.setAttribute('hidden', '');
+      btn.setAttribute('aria-expanded', 'false');
+    } else {
+      popover.removeAttribute('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  // Close popover on outside click
+  document.addEventListener('click', function (e) {
+    if (!wrap.contains(e.target)) {
+      popover.setAttribute('hidden', '');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Close popover on Escape
+  popover.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      popover.setAttribute('hidden', '');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+    }
+  });
+
+  // ── Sort options ───────────────────────────────────────────────────
+  var sortBtns = popover.querySelectorAll('[id^="hist-sort-"]');
+  for (var si = 0; si < sortBtns.length; si++) {
+    (function (sb) {
+      sb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        // Uncheck all
+        for (var j = 0; j < sortBtns.length; j++) { sortBtns[j].setAttribute('aria-checked', 'false'); }
+        sb.setAttribute('aria-checked', 'true');
+        var val = sb.id.replace('hist-sort-', '');
+        try { window.localStorage.setItem('td_hist_sort', val); } catch (_) {}
+        // Close popover
+        popover.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', 'false');
+        // Refresh to apply sort
+        if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
+          historyPanelMount(slotEl, {});
         }
       });
-    })(chips[c]);
+    })(sortBtns[si]);
   }
 
-  // Wire Grid ⇄ Table View Toggle
-  var btnGrid = slotEl.querySelector('#hist-btn-grid');
-  var btnTable = slotEl.querySelector('#hist-btn-table');
-  var gridContainer = slotEl.querySelector('#hist-view-grid-container');
-  var tableContainer = slotEl.querySelector('#hist-view-table-container');
-
-  if (btnGrid && btnTable && gridContainer && tableContainer) {
-    btnGrid.addEventListener('click', function () {
-      gridContainer.style.display = 'grid';
-      tableContainer.style.display = 'none';
-      btnGrid.classList.add('hist-toggle-active');
-      btnGrid.classList.remove('hist-toggle-inactive');
-      btnTable.classList.remove('hist-toggle-active');
-      btnTable.classList.add('hist-toggle-inactive');
-    });
-    btnTable.addEventListener('click', function () {
-      gridContainer.style.display = 'none';
-      tableContainer.style.display = 'block';
-      btnTable.classList.add('hist-toggle-active');
-      btnTable.classList.remove('hist-toggle-inactive');
-      btnGrid.classList.remove('hist-toggle-active');
-      btnGrid.classList.add('hist-toggle-inactive');
-    });
+  // Set initial checked state
+  for (var sj = 0; sj < sortBtns.length; sj++) {
+    if (sortBtns[sj].id === 'hist-sort-' + sortOrder) {
+      sortBtns[sj].setAttribute('aria-checked', 'true');
+    }
   }
 
-  // Wire item click → inspect trip detail
-  var clickables = slotEl.querySelectorAll('.trip-item-clickable');
-  for (var m = 0; m < clickables.length; m++) {
-    (function (el) {
-      el.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var idx = parseInt(el.getAttribute('data-trip-idx'), 10);
-        if (!isNaN(idx) && trips[idx]) {
-          _openTripDetailSubpanel(trips[idx]);
-        }
-      });
-    })(clickables[m]);
+  // ── Group by year toggle ───────────────────────────────────────────
+  var groupToggle = slotEl.querySelector('#hist-group-toggle');
+  if (groupToggle) {
+    groupToggle.checked = groupBy === 'year';
+    groupToggle.addEventListener('change', function () {
+      var val = groupToggle.checked ? 'year' : 'none';
+      try { window.localStorage.setItem('td_hist_group', val); } catch (_) {}
+      if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
+        historyPanelMount(slotEl, {});
+      }
+    });
   }
 }
 

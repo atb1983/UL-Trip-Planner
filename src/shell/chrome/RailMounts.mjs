@@ -334,7 +334,7 @@ function globalMountRail(container) {
 
     // Tabs that use gray-only badges (stay gray even when selected).
     // These show informational counts without the cyan selected-state accent.
-    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'gear', 'gear-closet'];
+    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'gear', 'gear-closet', 'trip-history'];
 
     function _badgeClass(tabId) {
       return _GRAY_BADGE_TABS.indexOf(tabId) !== -1
@@ -750,6 +750,24 @@ const BADGE_SOURCES = {
       if (raw) {
         var places = JSON.parse(raw);
         return Array.isArray(places) ? places.length : 0;
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
+    return 0;
+  },
+  'trip-history': function () {
+    try {
+      if (typeof window !== 'undefined' && window.TripLogsRepository &&
+          typeof window.TripLogsRepository.getAll === 'function') {
+        var all = window.TripLogsRepository.getAll();
+        return Array.isArray(all) ? all.length : 0;
+      }
+    } catch (_) { /* TripLogsRepository may be unavailable */ }
+    // Fallback: localStorage cache
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.length : 0;
       }
     } catch (_) { /* localStorage may be unavailable */ }
     return 0;

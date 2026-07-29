@@ -258,7 +258,7 @@
 
     if (explorers.length) {
       html += '<div class="cv2-section-title">🧍 Explorers</div>';
-      html += '<div class="crew-v2-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px">';
+      html += '<div class="crew-v2-grid crew-v2-grid-explorers">';
       for (var i = 0; i < explorers.length; i++) {
         html += _buildCardHtml(explorers[i], i);
       }
@@ -267,7 +267,7 @@
 
     if (partners.length) {
       html += '<div class="cv2-section-title">🐾 Trail Partners</div>';
-      html += '<div class="crew-v2-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px">';
+      html += '<div class="crew-v2-grid crew-v2-grid-partners">';
       for (var j = 0; j < partners.length; j++) {
         html += _buildCardHtml(partners[j], -1);
       }
@@ -293,18 +293,18 @@
       var initials = avatarUrl ? '' : _initials(m.name);
 
       html += '<tr class="' + (isActive ? '' : 'cv2-card is-inactive') + '">' +
-        '<td style="width:50px">' +
-          (i > 0 ? '<button class="cv2-tbl-arrow" data-action="up" data-idx="' + i + '">↑</button>' : '<span style="width:22px;display:inline-block"></span>') +
-          (i < _allMembers.length - 1 ? '<button class="cv2-tbl-arrow" data-action="down" data-idx="' + i + '" style="margin-left:2px">↓</button>' : '') +
+        '<td class="cv2-tbl-btn-cell">' +
+          (i > 0 ? '<button class="cv2-tbl-arrow" data-action="up" data-idx="' + i + '">↑</button>' : '<span class="cv2-spacer"></span>') +
+          (i < _allMembers.length - 1 ? '<button class="cv2-tbl-arrow cv2-tbl-arrow-ml" data-action="down" data-idx="' + i + '">↓</button>' : '') +
         '</td>' +
         '<td>' +
-          '<span class="cv2-tbl-avatar" style="' + avatarStyle + '">' + (avatarUrl ? '' : '<span style="font-size:9px;display:grid;place-items:center;width:100%;height:100%">' + _esc(initials) + '</span>') + '</span>' +
-          '<span style="font-weight:700;cursor:pointer" data-action="edit" data-idx="' + i + '">' + _esc(m.name) + '</span>' +
+          '<span class="cv2-tbl-avatar" style="' + avatarStyle + '">' + (avatarUrl ? '' : '<span class="cv2-appearance">' + _esc(initials) + '</span>') + '</span>' +
+          '<span class="cv2-tbl-td-text" data-action="edit" data-idx="' + i + '">' + _esc(m.name) + '</span>' +
           (isPet && m.petSize ? ' <span class="cv2-pet-size">' + _esc(m.petSize) + '</span>' : '') +
         '</td>' +
-        '<td style="color:var(--text-secondary,#94a3b8)">' + _esc(m.role || (isPet ? 'Trail Partner' : 'Explorer')) + '</td>' +
-        '<td style="font-family:Outfit,sans-serif;font-weight:800">' + (m.weight || 75).toFixed(1) + ' kg</td>' +
-        '<td><div class="cv2-active-ring' + (isActive ? ' on' : '') + '" style="position:static" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(m.memberId) + '" tabindex="0"></div></td>' +
+        '<td class="cv2-tbl-td-role">' + _esc(m.role || (isPet ? 'Trail Partner' : 'Explorer')) + '</td>' +
+        '<td class="cv2-tbl-td-weight">' + (m.weight || 75).toFixed(1) + ' kg</td>' +
+        '<td><div class="cv2-active-ring' + (isActive ? ' on' : '') + ' cv2-tbl-active-ring-static" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(m.memberId) + '" tabindex="0"></div></td>' +
         '<td><button class="cv2-tbl-del" data-action="delete" data-idx="' + i + '">🗑</button></td>' +
         '</tr>';
     }
@@ -333,25 +333,25 @@
       '<div class="panel-condensed-sub">' + _explorers().length + ' explorers · ' + _partners().length + ' pet' + (_partners().length !== 1 ? 's' : '') + ' · ' + activeCount + ' active</div>' +
       '</div>';
 
-    html += '<div style="padding:0 14px 10px"><div style="display:flex;gap:6px">' +
-      '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;text-align:center"><div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif">' + activeCount + '</div><div style="font-size:8px;color:var(--text-secondary,#94a3b8)">Active</div></div>' +
-      '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;text-align:center"><div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:Outfit,sans-serif">' + totalWeight.toFixed(1) + '<span style="font-size:10px;font-weight:600">kg</span></div><div style="font-size:8px;color:var(--text-secondary,#94a3b8)">Body Weight</div></div>' +
+    html += '<div class="cv2-mini-stats">' +
+      '<div class="cv2-mini-stat"><div class="cv2-mini-stat-v cv2-mini-stat-v--default">' + activeCount + '</div><div class="cv2-mini-stat-l">Active</div></div>' +
+      '<div class="cv2-mini-stat"><div class="cv2-mini-stat-v cv2-mini-stat-v--accent">' + totalWeight.toFixed(1) + '<span class="cv2-kg-unit">kg</span></div><div class="cv2-mini-stat-l">Body Weight</div></div>' +
       '</div></div>';
 
     html += '</div>';
 
-    html += '<button type="button" class="panel-open-full-btn" id="crew-panel-open-full" style="margin-top:0">' +
-      '<span style="font-size:15px">⛶</span> Open Crew Manager</button>';
+    html += '<button type="button" class="panel-open-full-btn" id="crew-panel-open-full">' +
+      '<span class="panel-ico">⛶</span> Open Crew Manager</button>';
 
     // ═══ FULL VIEW ═════════════════════════════════════════════════
-    html += '<div class="sheet-full-only" style="padding:20px 24px">';
+    html += '<div class="sheet-full-only cv2-full-view-pad">';
 
-    html += '<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:20px">' +
-      '<div>' +
-        '<div style="font-family:Outfit,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.2px">Adventure Crew</div>' +
-        '<div style="color:var(--text-secondary,#94a3b8);font-size:12px;margin-top:2px">' + _explorers().length + ' explorers · ' + _partners().length + ' pet · ' + activeCount + ' active</div>' +
+    html += '<div class="cv2-full-hero">' +
+      '<div class="cv2-full-hero-content">' +
+        '<div class="cv2-full-hero-title">Adventure Crew</div>' +
+        '<div class="cv2-full-hero-sub">' + _explorers().length + ' explorers · ' + _partners().length + ' pet · ' + activeCount + ' active</div>' +
       '</div>' +
-      '<div class="panel-view-toggle" style="align-self:center">' +
+      '<div class="panel-view-toggle cv2-view-toggle-align">' +
         '<button class="panel-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
         '<button class="panel-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
       '</div>' +
@@ -359,8 +359,8 @@
 
     html += '<div class="cv2-stats">' +
       '<div class="cv2-stat"><div class="cv2-stat-val">' + activeCount + '</div><div class="cv2-stat-lbl">Active</div></div>' +
-      '<div class="cv2-stat"><div class="cv2-stat-val" style="color:var(--accent,#06b6d4)">' + totalWeight.toFixed(1) + '</div><div class="cv2-stat-lbl">Body Weight (kg)</div></div>' +
-      '<div class="cv2-stat"><div class="cv2-stat-val" style="color:var(--warning,#f59e0b)">' + (leader ? '👑' : '—') + '</div><div class="cv2-stat-lbl">Leader</div></div>' +
+      '<div class="cv2-stat"><div class="cv2-stat-val" class="cv2-stat-val--accent">' + totalWeight.toFixed(1) + '</div><div class="cv2-stat-lbl">Body Weight (kg)</div></div>' +
+      '<div class="cv2-stat"><div class="cv2-stat-val" class="cv2-stat-val--warn">' + (leader ? '👑' : '—') + '</div><div class="cv2-stat-lbl">Leader</div></div>' +
       '</div>';
 
     if (viewMode === 'table') {
@@ -369,7 +369,7 @@
       html += _buildGridView();
     }
 
-    html += '<div style="display:flex;gap:10px;margin-top:10px">' +
+    html += '<div class="cv2-action-row">' +
       '<button class="cv2-btn cv2-btn-primary" id="crew-add-btn" type="button"><span>＋</span> Add to Crew</button>' +
       '</div>';
 
