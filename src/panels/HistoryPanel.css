@@ -1,0 +1,123 @@
+/* ═══════════════════════════════════════════════════════════════════
+   HistoryPanel — canonical CSS classes replacing inline styles
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Layout spacers ────────────────────────────────────────────── */
+.hist-pad-18-20-10 { padding:18px 20px 10px; }
+.hist-pad-0-20-12 { padding:0 20px 12px; }
+.hist-pad-0-20-10 { padding:0 20px 10px; }
+.hist-pad-0-20 { padding:0 20px; }
+.hist-pad-16-20-24 { padding:16px 20px 24px; }
+.hist-pad-24-24-8 { padding:24px 24px 8px; }
+.hist-pad-12-24 { padding:12px 24px; }
+
+/* ── Mini section headers ──────────────────────────────────────── */
+.hist-mini-h { font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }
+
+/* ── Mini stats grid ───────────────────────────────────────────── */
+.hist-mini-stats { display:flex; gap:8px; }
+.hist-mini-stat { flex:1; background:rgba(255,255,255,0.03); border:1px solid var(--border-mockup,rgba(255,255,255,0.06)); border-radius:10px; padding:10px; text-align:center; }
+.hist-stat-v { font-size:18px; font-weight:800; font-family:'Outfit',sans-serif; }
+.hist-stat-v--default { color:var(--text-primary,#f8fafc); }
+.hist-stat-v--accent { color:var(--accent,#06b6d4); }
+.hist-stat-v--warn { color:var(--warning,#f59e0b); }
+.hist-stat-l { font-size:10px; color:var(--text-secondary,#94a3b8); }
+
+/* ── Bar chart rows ────────────────────────────────────────────── */
+.hist-bar-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:11px; }
+.hist-bar-label { width:36px; color:var(--text-secondary,#94a3b8); font-weight:600; }
+.hist-bar-track { flex:1; height:8px; background:rgba(255,255,255,0.05); border-radius:999px; overflow:hidden; }
+.hist-bar-fill { height:100%; background:var(--accent,#06b6d4); border-radius:999px; }
+.hist-bar-val { font-weight:700; color:var(--text-primary,#f8fafc); }
+
+/* ── Trip row (mini-list) ──────────────────────────────────────── */
+.hist-trip-row { display:flex; align-items:center; gap:12px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid var(--border-mockup,rgba(255,255,255,0.06)); border-radius:10px; cursor:pointer; transition:all 0.15s; }
+.hist-trip-day { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; background:rgba(6,182,212,0.12); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.25); flex-shrink:0; }
+.hist-trip-body { flex:1; min-width:0; }
+.hist-trip-name { font-size:12px; font-weight:800; color:var(--text-primary,#f8fafc); font-family:'Outfit',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hist-trip-sub { font-size:10px; color:var(--text-secondary,#94a3b8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hist-trip-stats { font-size:10px; font-weight:700; color:var(--accent,#06b6d4); flex-shrink:0; }
+
+/* ── Detail subpanel ───────────────────────────────────────────── */
+.hist-detail-wrap { padding:20px; font-family:'Inter',sans-serif; color:var(--text-primary,#f8fafc); }
+.hist-detail-hero { display:flex; align-items:center; gap:14px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); }
+.hist-detail-ico { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); flex-shrink:0; }
+.hist-detail-info { flex:1; }
+.hist-detail-trip-name { font-family:'Outfit',sans-serif; font-size:18px; font-weight:800; color:var(--text-primary,#f8fafc); }
+.hist-detail-trip-meta { font-size:12px; color:var(--accent,#06b6d4); font-weight:700; margin-top:2px; }
+.hist-detail-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.hist-detail-stat-card { background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:10px; text-align:center; }
+.hist-detail-stat-v { font-size:18px; font-weight:800; color:var(--text-primary,#f8fafc); font-family:'Outfit',sans-serif; }
+.hist-detail-stat-l { font-size:10px; color:var(--text-secondary,#94a3b8); }
+.hist-detail-body { display:flex; flex-direction:column; gap:12px; line-height:1.6; font-size:13px; color:var(--text-secondary,#94a3b8); }
+
+/* ── Full view hero banner ─────────────────────────────────────── */
+.hist-hero { display:flex; flex-direction:column; gap:10px; margin-bottom:18px; padding:16px 18px; background:radial-gradient(ellipse 120% 70% at 0% 50%,rgba(6,182,212,0.06) 0%,transparent 70%),var(--glass,rgba(15,23,42,0.5)); border:1px solid var(--border-mockup,rgba(255,255,255,0.08)); border-left:3px solid var(--accent,#06b6d4); border-radius:var(--radius,12px); }
+.hist-hero-row { display:flex; align-items:center; gap:10px; }
+.hist-hero-icon { width:36px; height:36px; border-radius:var(--radius-sm,8px); display:flex; align-items:center; justify-content:center; font-size:18px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.2); flex-shrink:0; }
+.hist-hero-text { flex:1; }
+.hist-hero-title { font-family:'Outfit',sans-serif; font-weight:800; font-size:15px; color:var(--text-primary,#f8fafc); letter-spacing:0.2px; }
+.hist-hero-sub { font-size:11.5px; color:var(--text-secondary,#94a3b8); margin-top:2px; }
+.hist-hero-chips { display:flex; gap:6px; flex-wrap:wrap; padding-top:10px; border-top:1px solid rgba(255,255,255,0.06); }
+.hist-chips-sep { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:6px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05); font-size:10px; font-weight:600; color:var(--text-secondary,#94a3b8); }
+.hist-chips-val { font-family:'Outfit',sans-serif; font-weight:800; font-size:12px; font-variant-numeric:tabular-nums; }
+.hist-chips-val--accent { color:var(--accent,#06b6d4); }
+.hist-chips-val--warn { color:var(--warning,#f59e0b); }
+.hist-chips-val--success { color:var(--success,#10b981); }
+
+/* ── Full view toolbar ─────────────────────────────────────────── */
+.hist-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); padding-bottom:12px; }
+.hist-search-wrap { position:relative; flex:1; min-width:180px; }
+.hist-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:13px; color:var(--text-tertiary,#64748b); pointer-events:none; z-index:1; }
+.hist-view-toggle { display:flex; gap:6px; align-items:center; flex-shrink:0; white-space:nowrap; }
+
+/* ── Year filter chips ─────────────────────────────────────────── */
+.hist-filters { display:flex; flex-direction:row; gap:6px; margin-bottom:16px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:4px; align-items:center; }
+
+/* ── Grid view cards ───────────────────────────────────────────── */
+.hist-grid-cont { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+.hist-card { background:var(--surface-card,rgba(255,255,255,0.03)); border:1px solid var(--border-mockup,rgba(255,255,255,0.08)); border-radius:var(--radius-md,12px); padding:14px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; transition:all 0.15s; }
+.hist-card:hover { border-color:rgba(6,182,212,0.4); }
+.hist-card-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.hist-card-date { width:40px; height:40px; border-radius:var(--radius-sm,10px); display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.25); flex-shrink:0; }
+.hist-card-date-day { font-size:14px; font-weight:800; color:var(--text-primary,#f8fafc); line-height:1; }
+.hist-card-date-mon { font-size:9px; color:var(--accent,#06b6d4); text-transform:uppercase; }
+.hist-card-info { flex:1; min-width:0; }
+.hist-card-title { font-family:'Outfit',sans-serif; font-weight:800; font-size:14px; color:var(--text-primary,#f8fafc); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hist-card-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hist-card-footer { display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05)); font-size:11px; }
+.hist-card-stats { font-weight:700; color:var(--accent,#06b6d4); }
+.hist-card-cta { font-size:10px; color:var(--success,#10b981); font-weight:700; }
+
+/* ── Table view ────────────────────────────────────────────────── */
+.hist-table-wrap { width:100%; overflow-x:auto; }
+.hist-table { width:100%; border-collapse:collapse; font-size:12px; text-align:left; }
+.hist-table thead { border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08)); color:var(--text-secondary,#94a3b8); font-size:11px; text-transform:uppercase; }
+.hist-table th { padding:10px; }
+.hist-table td { padding:10px; }
+.hist-td-date { font-weight:700; color:var(--accent,#06b6d4); }
+.hist-td-name { font-weight:700; color:var(--text-primary,#f8fafc); font-family:'Outfit',sans-serif; }
+.hist-td-sub { color:var(--text-secondary,#94a3b8); }
+.hist-td-stats { color:var(--text-secondary,#94a3b8); }
+.hist-td-action { text-align:right; }
+.hist-td-action button { padding:4px 8px; border-radius:6px; font-size:10px; font-weight:700; border:1px solid rgba(6,182,212,0.3); background:rgba(6,182,212,0.1); color:var(--accent,#06b6d4); cursor:pointer; }
+
+/* ── Empty states ──────────────────────────────────────────────── */
+.hist-empty { text-align:center; padding:32px 20px 20px; }
+.hist-empty-icon { font-size:48px; margin-bottom:12px; opacity:0.6; }
+.hist-empty-title { font-family:'Outfit',sans-serif; font-weight:800; font-size:15px; color:var(--text-primary,#f8fafc); margin-bottom:6px; }
+.hist-empty-desc { font-size:12px; color:var(--text-secondary,#94a3b8); line-height:1.5; max-width:260px; margin:0 auto; }
+
+/* ── Full empty state ──────────────────────────────────────────── */
+.hist-full-empty { text-align:center; padding:48px 20px; }
+.hist-full-empty-icon { font-size:56px; margin-bottom:14px; opacity:0.5; }
+.hist-full-empty-title { font-family:'Outfit',sans-serif; font-weight:800; font-size:17px; color:var(--text-primary,#f8fafc); margin-bottom:8px; }
+.hist-full-empty-desc { font-size:13px; color:var(--text-secondary,#94a3b8); line-height:1.5; max-width:320px; margin:0 auto; }
+
+/* ── Chip active state (wired by JS) ───────────────────────────── */
+.hist-chip-active { background:rgba(6,182,212,0.18) !important; border-color:rgba(6,182,212,0.4) !important; color:var(--accent,#06b6d4) !important; }
+.hist-chip-inactive { background:rgba(255,255,255,0.03) !important; border-color:var(--border-mockup,rgba(255,255,255,0.08)) !important; color:var(--text-secondary,#94a3b8) !important; }
+
+/* ── View toggle buttons (canonical) ───────────────────────────── */
+.hist-toggle-active { border-color:rgba(6,182,212,0.4) !important; background:rgba(6,182,212,0.18) !important; color:var(--accent,#06b6d4) !important; }
+.hist-toggle-inactive { border-color:var(--border-mockup,rgba(255,255,255,0.08)) !important; background:rgba(255,255,255,0.04) !important; color:var(--text-secondary,#94a3b8) !important; }

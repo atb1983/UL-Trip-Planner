@@ -239,46 +239,7 @@ function _buildBodyHtml() {
     +   headerHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
     +   (total > 0 ? '<div class="notif-feed-footer">' + total + ' total · ' + unread + ' unread</div>' : '')
-    +   '<style>'
-    +     '.notif-feed { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }'
 
-    // Header
-    +     '.notif-feed-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }'
-    +     '.notif-feed-title { font-family: \'Outfit\', sans-serif; font-size: 13px; font-weight: 800; }'
-    +     '.notif-feed-header-actions { display: flex; align-items: center; gap: 6px; }'
-    +     '.notif-feed-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); cursor: pointer; transition: all 0.15s ease; font-family: inherit; }'
-    +     '.notif-feed-btn:hover { background: rgba(255,255,255,0.1); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }'
-    +     '.notif-feed-btn:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }'
-    +     '.notif-feed-dismiss-all { color: #10b981; border-color: rgba(16,185,129,0.3); }'
-    +     '.notif-feed-dismiss-all:hover { background: rgba(16,185,129,0.12); color: #6ee7b7; border-color: rgba(16,185,129,0.5); }'
-
-    // List
-    +     '.notif-feed-list { max-height: 420px; overflow-y: auto; padding: 4px 0; }'
-
-    // Empty state
-    +     '.notif-feed-empty { text-align: center; padding: 40px 16px; }'
-    +     '.notif-feed-empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.6; }'
-    +     '.notif-feed-empty-title { font-family: \'Outfit\', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }'
-    +     '.notif-feed-empty-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5; max-width: 240px; margin: 0 auto; }'
-
-    // Item
-    +     '.notif-feed-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; border-radius: 10px; transition: background 0.15s ease; }'
-    +     '.notif-feed-item:hover { background: rgba(255,255,255,0.03); }'
-    +     '.notif-feed-item[data-notif-read="false"] { background: rgba(6,182,212,0.04); }'
-    +     '.notif-feed-item-icon { font-size: 16px; line-height: 1.4; flex-shrink: 0; margin-top: 1px; }'
-    +     '.notif-feed-item-body { flex: 1; min-width: 0; }'
-    +     '.notif-feed-item-title { font-family: \'Outfit\', sans-serif; font-size: 11.5px; font-weight: 800; color: var(--text-primary, #f8fafc); line-height: 1.3; }'
-    +     '.notif-feed-item-text { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.4; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }'
-    +     '.notif-feed-item-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600; }'
-    +     '.notif-feed-item-type { opacity: 0.7; }'
-    +     '.notif-feed-item-time { font-weight: 700; }'
-    +     '.notif-feed-item-dismiss { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: none; background: transparent; color: var(--text-tertiary, #64748b); font-size: 10px; cursor: pointer; flex-shrink: 0; margin-top: 2px; transition: all 0.15s ease; }'
-    +     '.notif-feed-item-dismiss:hover { background: rgba(239,68,68,0.15); color: #ef4444; }'
-    +     '.notif-feed-item-dismiss:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }'
-
-    // Footer
-    +     '.notif-feed-footer { font-size: 9px; color: var(--text-tertiary, #64748b); padding: 8px 4px 2px; border-top: 1px solid rgba(255,255,255,0.04); font-weight: 600; }'
-    +   '</style>'
     + '</div>';
 }
 

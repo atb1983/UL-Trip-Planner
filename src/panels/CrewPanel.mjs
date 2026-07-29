@@ -214,68 +214,8 @@
   // ═══ CSS ════════════════════════════════════════════════════════════════
 
   function _injectCss() {
-    if (document.getElementById('crew-v2-css')) return;
-    var style = document.createElement('style');
-    style.id = 'crew-v2-css';
-    style.textContent =
-      '@keyframes crewFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}' +
-      '@keyframes crownBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}' +
-      '.cv2-card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,0.04),rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:18px 14px 14px;text-align:center;cursor:pointer;transition:transform .25s,border-color .25s,box-shadow .25s;overflow:hidden;animation:crewFadeIn .3s ease-out backwards}' +
-      '.cv2-card::before{content:"";position:absolute;inset:0;background:radial-gradient(280px 180px at 50% 0%,rgba(6,182,212,0.10),transparent 70%);opacity:0;transition:opacity .3s;pointer-events:none}' +
-      '.cv2-card:hover{transform:translateY(-4px);border-color:rgba(6,182,212,0.35);box-shadow:0 16px 40px rgba(6,182,212,0.15)}' +
-      '.cv2-card:hover::before{opacity:1}' +
-      '.cv2-card.is-pet::before{background:radial-gradient(280px 180px at 50% 0%,rgba(167,139,250,0.10),transparent 70%)}' +
-      '.cv2-card.is-pet:hover{border-color:rgba(167,139,250,0.40);box-shadow:0 16px 40px rgba(167,139,250,0.12)}' +
-      '.cv2-card.is-inactive{opacity:0.45;filter:grayscale(0.55)}' +
-      '.cv2-avatar{width:96px;height:96px;border-radius:50%;margin:0 auto 10px;background-size:cover;background-position:center;border:3px solid rgba(6,182,212,0.35);box-shadow:0 12px 28px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);position:relative;display:grid;place-items:center;font-size:34px}' +
-      '.cv2-card.is-pet .cv2-avatar{border-color:rgba(167,139,250,0.40);box-shadow:0 12px 28px rgba(0,0,0,0.45),0 0 24px rgba(167,139,250,0.10)}' +
-      '.cv2-card.is-leader .cv2-avatar{border-color:rgba(241,196,15,0.6);box-shadow:0 0 24px rgba(241,196,15,0.25),0 12px 28px rgba(0,0,0,0.45)}' +
-      '.cv2-emoji-badge{position:absolute;bottom:-2px;right:-2px;width:26px;height:26px;border-radius:50%;background:rgba(11,15,25,0.85);border:2px solid rgba(255,255,255,0.25);display:grid;place-items:center;font-size:14px;backdrop-filter:blur(6px)}' +
-      '.cv2-crown{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:22px;filter:drop-shadow(0 6px 10px rgba(241,196,15,0.55));animation:crownBob 2.4s ease-in-out infinite}' +
-      '.cv2-name{font-family:Outfit,sans-serif;font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.cv2-role{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;font-weight:600;text-transform:uppercase;letter-spacing:0.6px}' +
-      '.cv2-card.is-leader .cv2-role{color:#f59e0b}' +
-      '.cv2-card.is-pet .cv2-role{color:#a78bfa}' +
-      '.cv2-weight{margin-top:8px;font-family:Outfit,sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc)}' +
-      '.cv2-card.is-leader .cv2-weight{color:#fbbf24}' +
-      '.cv2-card.is-pet .cv2-weight{color:#c4b5fd}' +
-      '.cv2-active-ring{position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.04);cursor:pointer;transition:all .2s;z-index:1}' +
-      '.cv2-active-ring.on{background:#10b981;border-color:#10b981;box-shadow:0 0 10px rgba(16,185,129,0.45)}' +
-      '.cv2-active-ring:hover{transform:scale(1.15)}' +
-      '.cv2-reorder{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:1px;z-index:1;opacity:0;transition:opacity .15s}' +
-      '.cv2-card:hover .cv2-reorder{opacity:1}' +
-      '.cv2-arrow{width:18px;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.45);color:var(--text-secondary,#94a3b8);font-size:9px;cursor:pointer;display:grid;place-items:center;line-height:1;transition:all .15s}' +
-      '.cv2-arrow:hover{background:rgba(6,182,212,0.3);color:var(--text-primary,#f8fafc);border-color:rgba(6,182,212,0.4)}' +
-      '.cv2-delete-btn{position:absolute;bottom:10px;right:10px;width:20px;height:20px;border-radius:4px;border:1px solid rgba(239,68,68,0.2);background:rgba(0,0,0,0.45);color:#fca5a5;font-size:10px;cursor:pointer;display:grid;place-items:center;opacity:0;transition:opacity .15s;z-index:1}' +
-      '.cv2-card:hover .cv2-delete-btn{opacity:1}' +
-      '.cv2-delete-btn:hover{background:rgba(239,68,68,0.25)}' +
-      '.cv2-pet-size{display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;background:rgba(167,139,250,0.12);color:#c4b5fd}' +
-      '.cv2-section-title{font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:1px;margin:6px 0 10px}' +
-      '.cv2-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}' +
-      '.cv2-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:14px;text-align:center}' +
-      '.cv2-stat-val{font-family:Outfit,sans-serif;font-weight:800;font-size:22px}' +
-      '.cv2-stat-lbl{font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-top:2px;font-weight:700}' +
-      '.cv2-table{width:100%;border-collapse:collapse;font-size:12px}' +
-      '.cv2-table th{text-align:left;padding:8px 12px;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;border-bottom:1px solid rgba(255,255,255,0.06)}' +
-      '.cv2-table td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle}' +
-      '.cv2-table tr:hover td{background:rgba(255,255,255,0.02)}' +
-      '.cv2-tbl-avatar{width:32px;height:32px;border-radius:50%;background-size:cover;background-position:center;border:2px solid rgba(255,255,255,0.15);display:inline-block;vertical-align:middle;margin-right:8px}' +
-      '.cv2-tbl-arrow{width:22px;height:22px;border-radius:4px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:10px;cursor:pointer;transition:all .15s}' +
-      '.cv2-tbl-arrow:hover{background:rgba(6,182,212,0.2);color:var(--text-primary,#f8fafc)}' +
-      '.cv2-tbl-del{width:22px;height:22px;border-radius:4px;border:1px solid rgba(239,68,68,0.15);background:rgba(239,68,68,0.05);color:#fca5a5;font-size:10px;cursor:pointer}' +
-      '.cv2-tbl-del:hover{background:rgba(239,68,68,0.2)}' +
-      '.cv2-btn{padding:8px 14px;border-radius:8px;font-size:11px;font-weight:800;border:1px solid transparent;cursor:pointer;transition:all .15s;font-family:inherit;display:inline-flex;align-items:center;gap:6px}' +
-      '.cv2-btn-primary{background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));border-color:rgba(6,182,212,0.40);color:var(--accent,#06b6d4)}' +
-      '.cv2-btn-primary:hover{box-shadow:0 8px 22px rgba(6,182,212,0.18);transform:translateY(-1px)}' +
-      '.cv2-btn-ghost{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:var(--text-secondary,#94a3b8)}' +
-      '.cv2-btn-ghost:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}' +
-      // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css
-      // View toggle button CSS now uses shared .panel-view-chip from _panel-primitives.css
-      '.cv2-emoji-opt{transition:all .15s}' +
-      '.cv2-emoji-opt:hover{transform:scale(1.15)}' +
-      '@media(max-width:1100px){.crew-v2-grid{grid-template-columns:repeat(4,1fr)}}' +
-      '@media(max-width:760px){.crew-v2-grid{grid-template-columns:repeat(2,1fr)}}';
-    document.head.appendChild(style);
+    // CSS is now loaded via src/panels/CrewPanel.css (inlined in index-shell.html)
+    // The CSS file includes all cv2-* classes, @keyframes, and media queries
   }
 
   // ═══ Build HTML ═════════════════════════════════════════════════════════

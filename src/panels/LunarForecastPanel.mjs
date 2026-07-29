@@ -421,7 +421,7 @@ function _openLunarNightDetail(nightIndex) {
       props: { html: detailHtml }
     });
   } else {
-    alert(phase + ' - ' + dateStr + '\nIllumination: ' + illum + '%');
+    console.warn('[LunarForecastPanel] Inspector subpanel unavailable:', phase, dateStr, illum);
   }
 }
 

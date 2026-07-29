@@ -290,31 +290,6 @@
 }
 
 /* ── Group select ────────────────────────────────────────────────── */
-.gc-group-select {
-    padding: 6px 10px;
-    background: var(--glass, rgba(15,23,42,0.85));
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    border-radius: var(--radius-sm, 8px);
-    color: var(--text-primary, #f8fafc);
-    font-size: 11px; font-weight: 600;
-    outline: none; cursor: pointer; font-family: inherit;
-}
-
-/* ── View toggle buttons (Grid / Table) ─────────────────────────── */
-.gc-view-btn {
-    padding: 6px 12px; border-radius: var(--radius-sm, 8px);
-    font-size: 11px; font-weight: 600; cursor: pointer;
-    white-space: nowrap; font-family: inherit;
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    background: var(--surface-card, rgba(255,255,255,0.04));
-    color: var(--text-secondary, #94a3b8);
-}
-.gc-view-btn.active {
-    border-color: rgba(6,182,212,0.4);
-    background: rgba(6,182,212,0.18);
-    color: var(--accent, #06b6d4);
-}
-
 /* ── Full view action buttons ────────────────────────────────────── */
 .gc-btn-add-item-full {
     padding: 6px 12px; border-radius: var(--radius-sm, 8px);
@@ -324,38 +299,6 @@
     color: var(--success, #10b981);
     cursor: pointer; white-space: nowrap; font-family: inherit;
 }
-
-.gc-btn-more {
-    padding: 6px 10px; border-radius: var(--radius-sm, 8px);
-    font-size: 14px; font-weight: 800;
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    background: var(--surface-card, rgba(255,255,255,0.04));
-    color: var(--text-secondary, #94a3b8);
-    cursor: pointer; line-height: 1;
-}
-
-/* ── More options dropdown ───────────────────────────────────────── */
-.gc-more-menu {
-    display: none; position: absolute; top: 100%; right: 0;
-    margin-top: 6px; width: 170px;
-    background: var(--glass, rgba(15,23,42,0.95));
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
-    border-radius: var(--radius-md, 10px);
-    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    z-index: 99; padding: 6px 0;
-    backdrop-filter: blur(12px);
-}
-.gc-more-menu-item {
-    width: 100%; text-align: left; padding: 8px 12px;
-    background: none; border: none;
-    font-size: 11px; font-weight: 600;
-    cursor: pointer; font-family: inherit;
-    display: flex; align-items: center; gap: 6px;
-}
-.gc-more-menu-item:hover { background: rgba(255,255,255,0.05); }
-.gc-more-menu-item--import { color: var(--accent, #06b6d4); }
-.gc-more-menu-item--export { color: var(--success, #10b981); }
-.gc-more-menu-item--defaults { color: var(--warning, #f59e0b); }
 
 /* ── Stat tiles grid ─────────────────────────────────────────────── */
 .gc-stat-tiles {
@@ -573,7 +516,8 @@
     font-size: 11px; text-transform: uppercase;
 }
 .gc-full-table th { padding: 10px; }
-.gc-full-table th:first-child { padding: 10px 6px; width: 30px; }
+.gc-full-table .gc-th-checkbox { padding: 10px 6px; width: 30px; }
+.gc-full-table .gc-th-actions { text-align: right; }
 .gc-full-table td { padding: 10px; }
 .gc-table-row { border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.04)); }
 .gc-table-row .gc-td-checkbox { padding: 10px 6px; }

@@ -165,19 +165,19 @@ function _openTripDetailSubpanel(tripObj) {
   var f = _historyPanelTripFields(tripObj);
   var title = f.name;
 
-  var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-    + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
-    +   '<div style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);">📚</div>'
-    +   '<div>'
-    +     '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _escH(f.name) + '</div>'
-    +     '<div style="font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px;">📅 ' + _escH(f.month + ' ' + f.day) + ' · ' + _escH(f.sub) + '</div>'
+  var detailHtml = '<div class="hist-detail-wrap">'
+    + '<div class="hist-detail-hero">'
+    +   '<div class="hist-detail-ico">📚</div>'
+    +   '<div class="hist-detail-info">'
+    +     '<div class="hist-detail-trip-name">' + _escH(f.name) + '</div>'
+    +     '<div class="hist-detail-trip-meta">📅 ' + _escH(f.month + ' ' + f.day) + ' · ' + _escH(f.sub) + '</div>'
     +   '</div>'
     + '</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">'
-    +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + (tripObj.km || 0) + ' km</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance</div></div>'
-    +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (tripObj.elevationGain || 0) + ' m</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elevation Gain</div></div>'
+    + '<div class="hist-detail-stats">'
+    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v">' + (tripObj.km || 0) + ' km</div><div class="hist-detail-stat-l">Distance</div></div>'
+    +   '<div class="hist-detail-stat-card"><div class="hist-detail-stat-v" style="color:var(--accent,#06b6d4)">' + (tripObj.elevationGain || 0) + ' m</div><div class="hist-detail-stat-l">Elevation Gain</div></div>'
     + '</div>'
-    + '<div style="display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);">'
+    + '<div class="hist-detail-body">'
     +   '<p><strong style="color:var(--text-primary,#f8fafc)">Route Notes:</strong> ' + _escH(tripObj.notes || 'Thru-hike completed with dialed ultralight gear system.') + '</p>'
     +   '<p><strong style="color:var(--text-primary,#f8fafc)">Duration:</strong> ' + (tripObj.durationHrs || 12) + ' hours total trail time.</p>'
     + '</div>'
@@ -190,7 +190,7 @@ function _openTripDetailSubpanel(tripObj) {
       props: { html: detailHtml, trip: tripObj }
     });
   } else {
-    alert(title + '\n' + f.sub + '\n' + f.stats);
+    console.warn('[HistoryPanel] Inspector subpanel unavailable:', title, f.sub, f.stats);
   }
 }
 
@@ -207,17 +207,17 @@ function _historyPanelBuildBodyHtml(props) {
 
   // ── Condensed view (drawer) ──
   var html = '<div class="sheet-condensed">';
-  html += '<div style="padding:18px 20px 10px;">'
+  html += '<div class="hist-pad-18-20-10">'
     + '<div class="panel-condensed-emoji">📚</div>'
     + '<div class="panel-condensed-title">Trip History</div>'
     + '<div class="panel-condensed-sub">' + stats.trips + ' completed adventure logs tracked</div>'
     + '</div>';
 
   // Lifetime mini-stats
-  html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
-    + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + stats.trips + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips</div></div>'
-    + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + stats.km + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance km</div></div>'
-    + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elev km</div></div>'
+  html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-mini-stats">'
+    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--default">' + stats.trips + '</div><div class="hist-stat-l">Trips</div></div>'
+    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--accent">' + stats.km + '</div><div class="hist-stat-l">Distance km</div></div>'
+    + '<div class="hist-mini-stat"><div class="hist-stat-v hist-stat-v--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="hist-stat-l">Elev km</div></div>'
     + '</div></div>'
 
   // Empty state — no trips logged yet
@@ -274,19 +274,19 @@ function _historyPanelBuildBodyHtml(props) {
   } else {
     html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
     // ── Hero banner ──────────────────────────────────────────────
-    html += '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding:16px 18px;background:radial-gradient(ellipse 120% 70% at 0% 50%,rgba(6,182,212,0.06) 0%,transparent 70%),var(--glass,rgba(15,23,42,0.5));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius,12px);">'
-    + '<div style="display:flex;align-items:center;gap:10px;">'
-    +   '<div style="width:36px;height:36px;border-radius:var(--radius-sm,8px);display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0;">📚</div>'
-    +   '<div>'
-    +     '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:0.2px;">Trip History</div>'
-    +     '<div style="font-size:11.5px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Your adventure log — every step tracked</div>'
+    html += '<div class="hist-hero">'
+    + '<div class="hist-hero-row">'
+    +   '<div class="hist-hero-icon">📚</div>'
+    +   '<div class="hist-hero-text">'
+    +     '<div class="hist-hero-title">Trip History</div>'
+    +     '<div class="hist-hero-sub">Your adventure log — every step tracked</div>'
     +   '</div>'
     + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">'
-    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.trips + '</span> trips</span>'
-    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.km + '</span> km</span>'
-    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--warning,#f59e0b);font-variant-numeric:tabular-nums;">' + (stats.elevation / 1000).toFixed(1) + 'k</span> elev</span>'
-    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--success,#10b981);font-variant-numeric:tabular-nums;">' + stats.hours + '</span> hrs</span>'
+    + '<div class="hist-hero-chips">'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.trips + '</span> trips</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--accent">' + stats.km + '</span> km</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--warn">' + (stats.elevation / 1000).toFixed(1) + 'k</span> elev</span>'
+    +   '<span class="hist-chips-sep"><span class="hist-chips-val hist-chips-val--success">' + stats.hours + '</span> hrs</span>'
     + '</div>'
     + '</div>'
     + '\n'
@@ -402,13 +402,11 @@ function historyPanelMount(slotEl, props) {
     (function (btn) {
       btn.addEventListener('click', function () {
         for (var k = 0; k < chips.length; k++) {
-          chips[k].style.background = 'rgba(255,255,255,0.03)';
-          chips[k].style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-          chips[k].style.color = 'var(--text-secondary,#94a3b8)';
+          chips[k].classList.remove('hist-chip-active');
+          chips[k].classList.add('hist-chip-inactive');
         }
-        btn.style.background = 'rgba(6,182,212,0.18)';
-        btn.style.borderColor = 'rgba(6,182,212,0.4)';
-        btn.style.color = 'var(--accent,#06b6d4)';
+        btn.classList.remove('hist-chip-inactive');
+        btn.classList.add('hist-chip-active');
 
         var yr = btn.getAttribute('data-year');
         var items = slotEl.querySelectorAll('.sheet-full-only .trip-item-clickable');
@@ -430,22 +428,18 @@ function historyPanelMount(slotEl, props) {
     btnGrid.addEventListener('click', function () {
       gridContainer.style.display = 'grid';
       tableContainer.style.display = 'none';
-      btnGrid.style.background = 'rgba(6,182,212,0.18)';
-      btnGrid.style.borderColor = 'rgba(6,182,212,0.4)';
-      btnGrid.style.color = 'var(--accent,#06b6d4)';
-      btnTable.style.background = 'rgba(255,255,255,0.04)';
-      btnTable.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-      btnTable.style.color = 'var(--text-secondary,#94a3b8)';
+      btnGrid.classList.add('hist-toggle-active');
+      btnGrid.classList.remove('hist-toggle-inactive');
+      btnTable.classList.remove('hist-toggle-active');
+      btnTable.classList.add('hist-toggle-inactive');
     });
     btnTable.addEventListener('click', function () {
       gridContainer.style.display = 'none';
       tableContainer.style.display = 'block';
-      btnTable.style.background = 'rgba(6,182,212,0.18)';
-      btnTable.style.borderColor = 'rgba(6,182,212,0.4)';
-      btnTable.style.color = 'var(--accent,#06b6d4)';
-      btnGrid.style.background = 'rgba(255,255,255,0.04)';
-      btnGrid.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-      btnGrid.style.color = 'var(--text-secondary,#94a3b8)';
+      btnTable.classList.add('hist-toggle-active');
+      btnTable.classList.remove('hist-toggle-inactive');
+      btnGrid.classList.remove('hist-toggle-active');
+      btnGrid.classList.add('hist-toggle-inactive');
     });
   }
 

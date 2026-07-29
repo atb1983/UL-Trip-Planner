@@ -252,12 +252,7 @@
 
   /* ── Inject CSS once ────────────────────────────────────────────── */
   function _injectStyles() {
-    if (_CSS_INJECTED || typeof document === 'undefined') return;
-    if (document.getElementById('sp-styles')) { _CSS_INJECTED = true; return; }
-    var style = document.createElement('style');
-    style.id = 'sp-styles';
-    style.textContent = _SP_CSS;
-    document.head.appendChild(style);
+    // CSS is now loaded via src/panels/StatsPanel.css (inlined in index-shell.html)
     _CSS_INJECTED = true;
   }
 
