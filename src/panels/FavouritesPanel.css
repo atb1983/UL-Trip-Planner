@@ -1,4 +1,3 @@
-@scope (.fav-v2-root) {
 .fav-v2-root{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
 
 
@@ -19,6 +18,8 @@
 
 .fav-v2-full{padding:24px}
 .fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}
+.fav-v2-header > *{margin-top:0;margin-bottom:0}
+.fav-v2-header button,.fav-v2-header input,.fav-v2-header label{margin:0}
 .fav-v2-hero{background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(16,185,129,0.05));border:1px solid rgba(6,182,212,0.18);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
 .fav-v2-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
 .fav-v2-hero-body{flex:1;min-width:0}
@@ -32,6 +33,7 @@
 
 .fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap}
 .fav-v2-toolbar > *{margin-top:0;margin-bottom:0}
+.fav-v2-toolbar button,.fav-v2-toolbar input,.fav-v2-toolbar label{margin:0}
 
 .fav-v2-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}
 .fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}
@@ -193,4 +195,4 @@
 .fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(3,1fr)}
 @media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}}
+@media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}
