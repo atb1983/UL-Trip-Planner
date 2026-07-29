@@ -267,6 +267,12 @@
     overflow-x: auto; scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
 }
+/* AGENTS.md margin resets */
+.gc-full-toolbar > * { margin-top: 0; margin-bottom: 0; }
+.gc-full-toolbar button,
+.gc-full-toolbar input,
+.gc-full-toolbar label,
+.gc-full-toolbar select { margin: 0; }
 .gc-full-toolbar-left { flex: 1; min-width: 140px; }
 .gc-full-toolbar-title {
     font-size: 16px; font-weight: 800;

@@ -94,51 +94,50 @@
 
       container.innerHTML =
         '<div class="wg-gallery">'
-        // ── Canonical Header: Hero + Actions ──
-        + '<div class="wp-v2-header">'
-        + '<div class="wp-v2-hero">'
-        + '<div class="wp-v2-hero-ico" aria-hidden="true">\ud83e\udde9</div>'
-        + '<div class="wp-v2-hero-body">'
-        + '<div class="wp-v2-hero-title">Widget Gallery</div>'
-        + '<div class="wp-v2-hero-stats">'
-        + '<span>\ud83d\udccb <strong>' + WIDGETS.length + '</strong> total</span>'
-        + '<span>\ud83d\udcc1 <strong class="wp-v2-hero-accent">' + categories.length + '</strong> categories</span>'
-        + '<span>\ud83d\udfe2 <strong class="wp-v2-hero-accent">' + visibleCount + '</strong> shown</span>'
+        // ── Hero banner ──
+        + '<div class="wg-hero">'
+        + '<div class="wg-hero-top">'
+        + '<div class="wg-hero-icon" aria-hidden="true">\ud83e\udde9</div>'
+        + '<div class="wg-hero-title">Widget Gallery</div>'
+        + '<div class="panel-overflow-wrap" id="wg-overflow-wrap">'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="wg-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">\u22ef</span></button>'
+        + '<div class="panel-overflow-popover" id="wg-overflow-popover" role="menu" hidden>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>'
+        + '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="wg-ov-grid" role="menuitemradio" aria-checked="' + (view === 'grid' ? 'true' : 'false') + '">\u229e Grid</button><button class="panel-overflow-chk" id="wg-ov-table" role="menuitemradio" aria-checked="' + (view === 'table' ? 'true' : 'false') + '">\u2630 Table</button></div>'
+        + '</div>'
+        + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Group By</div>'
+        + '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="wg-ov-grp-cat" role="menuitemradio" aria-checked="' + (groupBy === 'category' ? 'true' : 'false') + '">\ud83d\udcc2 Category</button><button class="panel-overflow-chk" id="wg-ov-grp-plugin" role="menuitemradio" aria-checked="' + (groupBy === 'plugin' ? 'true' : 'false') + '">\ud83d\udd0c Plugin</button><button class="panel-overflow-chk" id="wg-ov-grp-none" role="menuitemradio" aria-checked="' + (groupBy === 'none' ? 'true' : 'false') + '">\u229f Off</button></div>'
+        + '</div>'
+        + '<div class="panel-overflow-divider"></div>'
+        + '<button class="panel-overflow-action" id="wg-reset" role="menuitem">\u21ba Reset</button>'
         + '</div>'
         + '</div>'
         + '</div>'
-        + '<div class="wp-v2-header-actions">'
-        + '<div class="wp-v2-overflow-wrap" id="wg-overflow-wrap">'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-overflow-btn" type="button" aria-label="More options">\u22ef</button>'
-        + '<div class="wp-v2-overflow-popover" id="wg-overflow-popover" hidden>'
-        + '<div class="wp-v2-overflow-section">'
-        + '<div class="wp-v2-overflow-label">View</div>'
-        + '<button type="button" class="wp-v2-overflow-action' + (view === 'grid' ? ' active' : '') + '" data-wg-view-action="grid">\u229e Grid</button>'
-        + '<button type="button" class="wp-v2-overflow-action' + (view === 'table' ? ' active' : '') + '" data-wg-view-action="table">\u2630 Table</button>'
-        + '</div>'
-        + '<div class="wp-v2-overflow-divider"></div>'
-        + '<div class="wp-v2-overflow-section">'
-        + '<div class="wp-v2-overflow-label">Group By</div>'
-        + '<button type="button" class="wp-v2-overflow-action' + (groupBy === 'category' ? ' active' : '') + '" data-wg-group-action="category">\ud83d\udcc2 Category</button>'
-        + '<button type="button" class="wp-v2-overflow-action' + (groupBy === 'plugin' ? ' active' : '') + '" data-wg-group-action="plugin">\ud83d\udd0c Plugin</button>'
-        + '<button type="button" class="wp-v2-overflow-action' + (groupBy === 'none' ? ' active' : '') + '" data-wg-group-action="none">\u229f Off</button>'
-        + '</div>'
-        + '<div class="wp-v2-overflow-divider"></div>'
-        + '<div class="wp-v2-overflow-section">'
-        + '<button type="button" class="wp-v2-overflow-action" id="wg-select-all">\u2611 Select All</button>'
-        + '<button type="button" class="wp-v2-overflow-action" id="wg-reset">\u21ba Reset</button>'
-        + '<button type="button" class="wp-v2-overflow-action" id="wg-unselect-all">\u2610 Unselect All</button>'
+        + '<p class="wg-hero-desc">Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.</p>'
+        + '<div class="wg-hero-stats">'
+        + '<span class="wg-hero-stat">\ud83d\udccb <span class="wg-hero-stat-value">' + WIDGETS.length + '</span> total</span>'
+        + '<span class="wg-hero-stat">\ud83d\udcc1 <span class="wg-hero-stat-value">' + categories.length + '</span> categories</span>'
+        + '<span class="wg-hero-stat">\ud83d\udfe2 <span class="wg-hero-stat-value">' + visibleCount + '</span> shown</span>'
         + '</div>'
         + '</div>'
-        + '</div>'
-        + '</div>'
-        + '</div>'
-        // ── Search bar ──
-        + '<div class="wg-search-bar">'
+        // ── Toolbar: select-all + search ──
+        + '<div class="wg-toolbar">'
+        + '<label class="panel-select-all-wrap" for="wg-select-all-cb">'
+        + '<input type="checkbox" id="wg-select-all-cb">'
+        + '<span id="wg-select-all-cb-label">Select all</span>'
+        + '</label>'
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">\ud83d\udd0d</span>'
         + '<input type="text" class="search-input-canonical" id="wg-search" placeholder="Filter widgets\u2026" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '<button type="button" class="wg-search-clear is-hidden" id="wg-search-clear" aria-label="Clear search">\u2715</button>'
+        + '</div>'
+        + '</div>'
+        // ── Bulk action bar ──
+        + '<div class="panel-bulk-bar" id="wg-bulk-bar">'
+        + '<span class="panel-bulk-count"><span class="n" id="wg-bulk-count">0</span> selected</span>'
+        + '<div class="panel-bulk-actions">'
+        + '<button class="panel-btn panel-btn-danger panel-btn-sm" id="wg-bulk-hide" type="button">\ud83d\udeab Hide</button>'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-clear" type="button">\u2715 Clear</button>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -222,7 +221,8 @@
         var on = !!visState[w.id];
         var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
 
-        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget" title="Click to preview \u2022 Toggle to show/hide">'
+        return '<div class="wg-card wg-card-enter" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget" title="Click to preview \u2022 Toggle to show/hide">'
+          + '<div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="Select ' + _escHtml(w.label) + ' widget"></div>'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
@@ -250,6 +250,7 @@
 
       if (activeCat !== 'all') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
+          + '<th style="width:36px"><span class="sr-only">Select</span></th>'
           + '<th class="wg-th-icon"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -260,6 +261,7 @@
 
       if (groupBy === 'none') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
+          + '<th style="width:36px"><span class="sr-only">Select</span></th>'
           + '<th class="wg-th-icon"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -296,7 +298,7 @@
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="' + (showPluginCol ? 5 : 4) + '">'
+        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="' + (showPluginCol ? 6 : 5) + '">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
@@ -313,7 +315,8 @@
       var showPluginCol = !isGrouped;
       return widgets.map(function (w) {
         var on = !!visState[w.id];
-        return '<td class="wg-td-icon">' + w.icon + '</td>'
+        return '<td class="wg-td-chk"><div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="Select ' + _escHtml(w.label) + ' widget"></div></td>'
+          + '<td class="wg-td-icon">' + w.icon + '</td>'
           + '<td class="wg-td-name">' + w.label + '</td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + (PLUGIN_LABELS[w.pluginId] || w.pluginId || '') + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + (CAT_LABELS[w.category] || w.category) + '</span></td>'

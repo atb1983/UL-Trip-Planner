@@ -364,13 +364,13 @@
     var sky = _readSkyData();
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">'
+    var html = '<div class="sheet-condensed">'
       + _buildSkyStyle()
       + '<div style="padding:14px 16px 8px;position:relative;">'
       + '<div style="position:absolute;top:10px;right:14px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;">🌅 Skyline</div>'
-      + '<div style="font-size:20px;margin-bottom:2px">🌅</div>'
-      + '<div style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Skyline</div>'
-      + '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);margin-top:1px">Solar & lunar trajectories</div>'
+      + '<div class="panel-condensed-emoji">🌅</div>'
+      + '<div class="panel-condensed-title">Skyline</div>'
+      + '<div class="panel-condensed-sub">Solar & lunar trajectories</div>'
       + '</div>';
 
     // Day nav

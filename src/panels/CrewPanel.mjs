@@ -387,10 +387,10 @@
 
     // ═══ CONDENSED VIEW ══════════════════════════════════════════════
     html += '<div class="sheet-condensed">';
-    html += '<div style="padding:14px 16px 10px">' +
-      '<div style="font-size:22px;margin-bottom:4px">👥</div>' +
-      '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif">Adventure Crew</div>' +
-      '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px">' + _explorers().length + ' explorers · ' + _partners().length + ' pet' + (_partners().length !== 1 ? 's' : '') + ' · ' + activeCount + ' active</div>' +
+    html += '<div class="panel-condensed-header">' +
+      '<div class="panel-condensed-emoji">👥</div>' +
+      '<div class="panel-condensed-title">Adventure Crew</div>' +
+      '<div class="panel-condensed-sub">' + _explorers().length + ' explorers · ' + _partners().length + ' pet' + (_partners().length !== 1 ? 's' : '') + ' · ' + activeCount + ' active</div>' +
       '</div>';
 
     html += '<div style="padding:0 14px 10px"><div style="display:flex;gap:6px">' +

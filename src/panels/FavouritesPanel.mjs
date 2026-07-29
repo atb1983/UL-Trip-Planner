@@ -748,19 +748,19 @@
     }
     var distText = minDist != null ? (minDist + ' km') : '—';
 
-    var html = '<div class="fav-v2-condensed">' +
-      '<div class="fav-v2-condensed-header">' +
-        '<div class="fav-v2-condensed-emoji">⭐</div>' +
-        '<div class="fav-v2-condensed-title">Saved Favourites</div>' +
-        '<div class="fav-v2-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
+    var html = '<div class="panel-condensed">' +
+      '<div class="panel-condensed-header">' +
+        '<div class="panel-condensed-emoji">⭐</div>' +
+        '<div class="panel-condensed-title">Saved Favourites</div>' +
+        '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
       '</div>' +
-      '<div class="fav-v2-mini-stats">' +
-        '<div class="fav-v2-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +
-        '<div class="fav-v2-mini-stat"><div class="v v--accent">' + distText + '</div><div class="l">Nearest</div></div>' +
-        '<div class="fav-v2-mini-stat"><div class="v v--warning">' + _countCategories(places) + '</div><div class="l">Categories</div></div>' +
+      '<div class="panel-mini-stats">' +
+        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + distText + '</div><div class="l">Nearest</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--warning">' + _countCategories(places) + '</div><div class="l">Categories</div></div>' +
       '</div>' +
-      '<div class="fav-v2-featured">' +
-        '<div class="fav-v2-featured-title">Featured Places</div>';
+      '<div class="panel-featured">' +
+        '<div class="panel-featured-title">Featured Places</div>';
     for (var k = 0; k < Math.min(places.length, 4); k++) {
       var p = places[k];
       var ico = CAT_EMOJI[p.category] || '📍';
@@ -769,18 +769,18 @@
       var fIcoStyle = fHasImg
         ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"'
         : '';
-      html += '<div class="fav-v2-featured-item fav-v2-card-item" data-fav-idx="' + k + '">' +
-        '<div class="fav-v2-featured-ico' + (fHasImg ? ' fav-v2-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : ico) + '</div>' +
-        '<div class="fav-v2-featured-body">' +
-          '<div class="fav-v2-featured-name">' + _esc(p.name) + '</div>' +
-          '<div class="fav-v2-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
+      html += '<div class="panel-featured-item fav-v2-card-item" data-fav-idx="' + k + '">' +
+        '<div class="panel-featured-ico' + (fHasImg ? ' panel-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : ico) + '</div>' +
+        '<div class="panel-featured-body">' +
+          '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
+          '<div class="panel-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
         '</div>' +
         (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="Wikipedia: ' + _esc(p.name) + '" title="Wikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
-        '<div class="fav-v2-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
+        '<div class="panel-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span class="fav-v2-open-full-ico" aria-hidden="true">⤶</span> Open Favourites Gallery (' + total + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> Open Favourites Gallery (' + total + ')</button>' +
     '</div>';
     return html;
   }
