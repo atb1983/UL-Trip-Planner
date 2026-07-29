@@ -813,6 +813,7 @@
     var locPreview = container.querySelector('.panel-loc-preview');
     var locBadge = container.querySelector('.panel-loc-badge');
     var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
+    var _latestDescription = placeObj && placeObj.description ? placeObj.description : '';
 
     // ── Validate button: check name + coords, then reveal step 2 ──
     if (validateBtn) {
@@ -1225,7 +1226,34 @@
         typeof window.globalRightInspector.openSubPanel !== 'function') return;
 
     var ico = CAT_EMOJI[placeObj.category] || '📍';
+    var catLabel = placeObj.category && ALL_CATS.indexOf(placeObj.category) >= 1 ? placeObj.category : 'Other';
+    var catGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
+
+    var hasImage = (placeObj.image || placeObj.imgUrl) && String(placeObj.image || placeObj.imgUrl || '').indexOf('http') === 0;
+    var imageUrl = hasImage ? (placeObj.image || placeObj.imgUrl) : '';
+
+    // ── Image/location preview ──
+    var previewHtml;
+    if (hasImage) {
+      previewHtml = '<div class="panel-loc-preview fav-v2-loc-preview-has-img" style="background-image:url(\'' + _escUrl(imageUrl) + '\');background-size:cover;background-position:center;height:160px;margin-bottom:16px">' +
+        '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
+      '</div>';
+    } else {
+      previewHtml = '<div class="panel-loc-preview" style="background:' + catGrad + ';height:120px;margin-bottom:16px">' +
+        '<span>' + ico + '</span>' +
+        '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
+      '</div>';
+    }
+
+    // ── Wikipedia link (if available) ──
+    var wikipediaHtml = '';
+    if (placeObj.wikipedia && String(placeObj.wikipedia).indexOf('http') === 0) {
+      wikipediaHtml = '<a href="' + _esc(placeObj.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-detail-wiki-link">📖 Wikipedia: ' + _esc(placeObj.name) + '</a>';
+    }
+
     var detailHtml = '<div class="fav-v2-detail">' +
+      previewHtml +
+      // ── Header ──
       '<div class="fav-v2-detail-header">' +
         '<div class="fav-v2-detail-ico">' + ico + '</div>' +
         '<div>' +
@@ -1233,15 +1261,34 @@
           '<div class="fav-v2-detail-loc">📍 ' + _esc(placeObj.category || 'Other') + '</div>' +
         '</div>' +
       '</div>' +
+      // ── Stats: distance, category ──
       '<div class="fav-v2-detail-stats">' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">From Home Base</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">From Home</div></div>' +
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--accent">' + _esc(placeObj.category || 'Other') + '</div><div class="fav-v2-detail-stat-l">Category</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Latitude</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Longitude</div></div>' +
       '</div>' +
+      // ── Small map preview (clickable to open OSM) ──
+      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="Open on OpenStreetMap">' +
+        '<span class="fav-v2-detail-map-preview-ico" aria-hidden="true">🗺️</span>' +
+        '<span class="fav-v2-detail-map-preview-coords">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + ', ' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</span>' +
+        '<span class="fav-v2-detail-map-preview-hint">Click to open on OpenStreetMap</span>' +
+      '</a>' +
+      // ── Wikipedia link ──
+      wikipediaHtml +
+      // ── Notes ──
       '<div class="fav-v2-detail-notes">' +
         '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
       '</div>' +
+      // ── Actions: Map + Edit ──
       '<div class="fav-v2-detail-actions">' +
         '<button type="button" class="panel-btn panel-btn-primary fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
+        '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
+      '</div>' +
+      // ── Secondary actions: Plan trip + Delete ──
+      '<div class="fav-v2-detail-actions-sec">' +
+        '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
+        '<button type="button" class="panel-btn panel-btn-danger panel-btn-sm fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🗑️ Delete</button>' +
       '</div>' +
     '</div>';
 
@@ -1250,6 +1297,90 @@
       icon: ico,
       props: { html: detailHtml, place: placeObj }
     });
+
+    // Wire buttons inside the detail subpanel after DOM settles
+    // Retry once if the content isn't mounted yet (same pattern as _openEditPanel)
+    setTimeout(function _wireDetailBtns() {
+      var content = document.querySelector('[data-subpanel="fav-detail"] .inspector-subpanel-content') ||
+                    document.querySelector('[data-subpanel="fav-detail"]');
+      if (!content || !content.querySelector('.fav-edit-btn')) {
+        setTimeout(_wireDetailBtns, 150);
+        return;
+      }
+
+      // Map button
+      var mapBtn = content.querySelector('.fav-map-btn');
+      if (mapBtn) {
+        mapBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var lat = mapBtn.getAttribute('data-lat');
+          var lon = mapBtn.getAttribute('data-lon');
+          var name = mapBtn.getAttribute('data-name');
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
+          }
+        });
+      }
+
+      // Edit button
+      var editBtn = content.querySelector('.fav-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          _openEditPanel(null, null, false, placeObj);
+        });
+      }
+
+      // Plan trip button — uses globalOpenTripDesigner if available, otherwise toast
+      var planBtn = content.querySelector('.fav-plan-btn');
+      if (planBtn) {
+        planBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var name = planBtn.getAttribute('data-name') || 'location';
+          if (typeof window.globalOpenTripDesigner === 'function') {
+            window.globalOpenTripDesigner({ lat: planBtn.getAttribute('data-lat'), lon: planBtn.getAttribute('data-lon'), name: name });
+          } else if (typeof globalShowToast === 'function') {
+            globalShowToast('🗺️ Planning a trip to ' + name + '… (coming soon)', 'info');
+          }
+        });
+      }
+
+      // Delete button in detail subpanel
+      var delBtn = content.querySelector('.fav-del-btn-detail');
+      if (delBtn) {
+        delBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = delBtn.getAttribute('data-id');
+          var name = delBtn.getAttribute('data-name') || 'favourite';
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: 'Delete "' + name + '"?',
+              message: 'This favourite location will be removed from your saved places.',
+              confirmLabel: 'Delete',
+              cancelLabel: 'Cancel',
+              iconHtml: '🗑️',
+              type: 'danger',
+              onConfirm: function () {
+                _deletePlace(id, function (success) {
+                  if (success) {
+                    if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+                    // Close the detail subpanel
+                    if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+                      window.globalRightInspector.closeSubPanel();
+                    }
+                    // Remount main panel so the deleted card disappears
+                    // (_deletePlace already updated _allPlaces + localStorage)
+                    if (_slotEl) mount(_slotEl, _props);
+                  }
+                });
+              }
+            });
+          } else {
+            console.warn('[FavouritesPanel] globalShowConfirmDialogV2 unavailable — skipped delete from detail subpanel');
+          }
+        });
+      }
+    }, 80);
   }
 
   // ═════════════════════════════════════════════════════════════════════
