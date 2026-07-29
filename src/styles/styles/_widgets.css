@@ -943,6 +943,11 @@
     margin-bottom: 0;
 }
 
+/* ── Search bar below canonical header ──────────────────────────── */
+.wg-search-bar {
+    padding: 0 20px 10px;
+}
+
 /* Full-width CTA row — matches wp-list-section padding */
 .wp-v2-full-cta-row {
     padding: 0 20px 12px;
