@@ -702,9 +702,9 @@
           '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="Access notes, best season, water sources…">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
-          '<button class="panel-btn-save" id="fav-edit-save" type="button">Save</button>' +
-          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">Clear</button>' +
-          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">Delete</button>' : '') +
+          '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 Save</button>' +
+          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">✕ Clear</button>' +
+          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ Delete</button>' : '') +
         '</div>' +
       '</div>' +
     '</div>';
@@ -863,7 +863,7 @@
             SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
           '</select>' +
           '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button">🗑️ Delete</button>' +
-          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">Clear</button>' +
+          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">✕ Clear</button>' +
         '</div>' +
       '</div>' +
 
@@ -1476,15 +1476,15 @@
       '</div>' +
       // ── Sticky actions bar (2 rows: primary + secondary) ──
       '<div class="fav-v2-detail-actions">' +
-        // Row 1: primary CTAs
+        // Row 1: Plan trip (full) + icon-only actions
         '<div class="fav-v2-detail-actions-primary">' +
           '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Open on map">🗺️</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" aria-label="Share">🔗</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Set as home">🏠</button>' +
         '</div>' +
-        // Row 2: secondary + utility
+        // Row 2: Edit + Delete
         '<div class="fav-v2-detail-actions-secondary">' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '">🔗 Share</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🏠 Set as home</button>' +
           '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
           '<button type="button" class="panel-btn panel-btn-danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🗑️ Delete</button>' +
         '</div>' +
@@ -1634,13 +1634,38 @@
             if (typeof globalShowToast === 'function') globalShowToast('Cannot set home — invalid coordinates.', 'warning');
             return;
           }
-          try {
-            window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
-            if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
-          } catch (_) {
-            if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+          // Confirmation dialog before setting home
+          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+            var currentHome = _readHomeLocation();
+            var hasCurrent = currentHome && currentHome.lat != null && currentHome.name;
+            window.globalShowConfirmDialogV2({
+              title: hasCurrent ? 'Change home location?' : 'Set home location?',
+              message: hasCurrent
+                ? 'Replace current home "' + _esc(currentHome.name) + '" with "' + _esc(name) + '"?'
+                : 'Set "' + _esc(name) + '" as your home base?',
+              confirmLabel: hasCurrent ? 'Change' : 'Set home',
+              cancelLabel: 'Cancel',
+              iconHtml: '🏠',
+              type: 'primary',
+              onConfirm: function () {
+                _setHomeLocation(name, lat, lon);
+              }
+            });
+          } else {
+            // Fallback if dialog unavailable — save directly
+            _setHomeLocation(name, lat, lon);
           }
         });
+      }
+
+      // ── Helper: write home to localStorage + toast ──
+      function _setHomeLocation(name, lat, lon) {
+        try {
+          window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
+          if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
+        } catch (_) {
+          if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+        }
       }
 
       // Delete button in detail subpanel
