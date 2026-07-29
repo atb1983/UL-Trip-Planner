@@ -178,6 +178,10 @@ export async function fetchNearbyLocations(
           if (item) items.push(item);
           if (items.length >= 100) break;
         }
+
+        // Enrich first 5 items with wiki data for real images & descriptions
+        await _enrichWithWikipedia(items, 5);
+
         _cachePut(cacheKey, items);
         console.log('[Discovery] 🎉 SUCCESS — mapped', items.length, 'items, cached and returning');
         return items;
@@ -389,6 +393,40 @@ function categorizeElement(el) {
  * so we don't pre-compute them here (the renderer also runs during
  * filter / sort operations that change the reference).
  */
+/**
+ * Enrich up to `limit` items with Wikipedia thumbnail + extract.
+ * Only items that have a `wiki` URL and no existing `image` are enriched.
+ * Uses WikiService.getSummary() which has a 24h in-process cache,
+ * so repeated scans of the same location are near-instant.
+ */
+async function _enrichWithWikipedia(items, limit) {
+  if (!items || !items.length) return;
+  var enriched = 0;
+  for (var i = 0; i < items.length && enriched < limit; i++) {
+    var item = items[i];
+    if (item.image || !item.wiki) continue;
+    try {
+      // Extract page title from wiki URL (e.g. en.wikipedia.org/wiki/Mount_Everest)
+      var title = _wikiTitleFromUrl(item.wiki);
+      if (!title) continue;
+      var summary = await WikiService.getSummary(title);
+      if (summary) {
+        if (summary.thumbnail) item.image = summary.thumbnail;
+        if (summary.summary) item.desc = summary.summary;
+        enriched++;
+      }
+    } catch (_) { /* best-effort per item */ }
+  }
+}
+
+/** Extracts the Wikipedia page title from a wiki URL. */
+function _wikiTitleFromUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  var m = url.match(/\/wiki\/(.+?)(?:[?#]|$)/);
+  if (m) return decodeURIComponent(m[1]);
+  return null;
+}
+
 function mapElementToItem(el, category) {
   if (!el || !el.tags) return null;
   // No name → can't render meaningfully. Skip silently — Overpass
