@@ -1,17 +1,42 @@
 /**
  * _shared-panel.mjs — Shared helpers for inspector-slot panels.
  * ===============================================================
- * Eliminates the per-panel duplication of:
- *   - View toggle (grid/table) HTML + CSS + event wiring
- *   - "Open Full" button HTML + event wiring (fullscreen toggle)
- *   - Layout-mode detection (condensed / inspector / full breakpoints)
- *   - Panel header HTML (standardized icon + title + subtitle + actions)
+ * Canonical panel patterns extracted from FavouritesPanel v2 (July 2026).
+ * Every list-oriented panel (Favourites, Discovery, Crew, etc.) should use
+ * these builders instead of reinventing their own hero / toolbar / chips /
+ * search / checkbox / bulk-bar / edit-form.
+ *
+ * Export surface:
+ *   // Builders (return HTML strings)
+ *   S.buildViewToggle(label1, label2, activeView)
+ *   S.buildHeroBanner(opts)
+ *   S.buildPanelToolbar(opts)
+ *   S.buildCatChips(opts)
+ *   S.buildBulkBar(count, actionsHtml)
+ *   S.buildEmptyState(opts)
+ *   S.buildCardWrapper(opts)
+ *   S.buildTableRow(opts)
+ *   S.buildEditFormLayout(opts)
+ *   S.buildOpenFullBtn(btnId, label, icon)
+ *   S.buildPanelHeader(opts)
+ *
+ *   // Wiring (attach event listeners)
+ *   S.wireViewToggle(container, onChange)
+ *   S.wireOpenFullBtn(slotEl, btnId, afterToggle)
+ *   S.wireSearch(container, searchInputId, itemSelector, getSearchText)
+ *   S.wireCatChips(container, chipSelector, itemSelector, catAttr)
+ *   S.wireSelectAll(container, checkboxId, chkClass, itemSelectorFn)
+ *   S.wireCardClicks(container, itemSelector, buttonSelector, onClick)
+ *   S.wireSortSeg(container, segSelector, onChange)
+ *
+ *   // Layout
+ *   S.applyLayout(slotEl, rootSelector, baseClass)
+ *   S.injectSharedCss()   // no-op — CSS lives in _panel-primitives.css
  *
  * Usage in any panel .mjs:
  *   var S = window._sharedPanel;
- *   if (S) S.injectSharedCss();
- *   html += S.buildViewToggle('Grid', 'Table', viewMode);
- *   S.wireViewToggle(slotEl, function (view) { ... });
+ *   html += S.buildHeroBanner({ icon: '⭐', title: 'My Items', ... });
+ *   S.wireSearch(slotEl, 'my-search', '.my-card-item', function(el){...});
  *
  * NO import/export — GAS include-pipeline. Attached to window._sharedPanel.
  */
@@ -20,37 +45,32 @@
   'use strict';
 
   // ═════════════════════════════════════════════════════════════════════
-  // CSS injection — shared view-toggle + open-full-btn styles
+  // HTML escape helper (kept local, same pattern as panel-level _esc)
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
+  }
+
+  function _escUrl(s) {
+    return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // CSS injection (no-op — CSS lives in _panel-primitives.css)
   // ═════════════════════════════════════════════════════════════════════
 
   var _cssInjected = false;
 
-  /**
-   * injectSharedCss() is a no-op. The shared CSS classes (.panel-view-toggle,
-   * .panel-view-chip, .panel-open-full-btn, .panel-header, .panel-layout-*)
-   * live in src/styles/styles/_panel-primitives.css, which is synced into
-   * Styles.html and built into the page globally. There is no need to inject
-   * them again via a <style> tag — doing so would create a duplicate source
-   * of truth and reintroduce the drift this module was built to prevent.
-   *
-   * This function is kept for backward compatibility — panels that call it
-   * will not break, but it does nothing. The CSS is already available.
-   */
   function injectSharedCss() {
-    _cssInjected = true; // mark as done so repeated calls are no-ops
+    _cssInjected = true;
   }
 
   // ═════════════════════════════════════════════════════════════════════
   // View toggle — build + wire
   // ═════════════════════════════════════════════════════════════════════
 
-  /**
-   * Build a grid/table view toggle as an HTML string.
-   * @param {string} label1  — label for the first view (e.g. "▦ Grid")
-   * @param {string} label2  — label for the second view (e.g. "☰ Table")
-   * @param {string} activeView — which view is active ('grid' or 'table')
-   * @returns {string} HTML string
-   */
   function buildViewToggle(label1, label2, activeView) {
     var v = activeView || 'grid';
     return '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
@@ -59,11 +79,6 @@
     '</div>';
   }
 
-  /**
-   * Wire view toggle buttons inside a container.
-   * @param {Element} container — the slot or sub-container element
-   * @param {function} onChange — callback(view) where view is 'grid' or 'table'
-   */
   function wireViewToggle(container, onChange) {
     if (!container || typeof onChange !== 'function') return;
     var chips = container.querySelectorAll('.panel-view-chip');
@@ -83,13 +98,6 @@
   // Open Full button — build + wire
   // ═════════════════════════════════════════════════════════════════════
 
-  /**
-   * Build an "Open Full" button that toggles fullscreen on the rail-sheet-wrapper.
-   * @param {string} btnId — unique ID for the button
-   * @param {string} label — button text (e.g. "Open Favourites Gallery")
-   * @param {string} icon — icon character (e.g. "⛶" or "⤶")
-   * @returns {string} HTML string
-   */
   function buildOpenFullBtn(btnId, label, icon) {
     var ic = icon || '⛶';
     return '<button type="button" class="panel-open-full-btn" id="' + btnId + '">' +
@@ -97,12 +105,6 @@
     '</button>';
   }
 
-  /**
-   * Wire an "Open Full" button to toggle .fullscreen on the nearest .rail-sheet-wrapper.
-   * @param {Element} slotEl — the panel's slot element
-   * @param {string} btnId — the button's ID
-   * @param {function} [afterToggle] — optional callback after fullscreen is toggled
-   */
   function wireOpenFullBtn(slotEl, btnId, afterToggle) {
     if (!slotEl || !btnId) return;
     var btn = slotEl.querySelector('#' + btnId);
@@ -120,18 +122,6 @@
   // Layout mode detection
   // ═════════════════════════════════════════════════════════════════════
 
-  /**
-   * Detect the panel's layout mode from its container width and apply a
-   * layout class to the root element. Breakpoints:
-   *   < 500px  → panel-layout-condensed
-   *   < 860px  → panel-layout-inspector
-   *   >= 860px → panel-layout-full
-   *
-   * @param {Element} slotEl — the panel's slot/container element
-   * @param {string} rootSelector — CSS selector for the root element (default: first child)
-   * @param {string} baseClass — the panel's base root class (e.g. "fav-v2-root")
-   * @returns {string} the applied layout class name
-   */
   function applyLayout(slotEl, rootSelector, baseClass) {
     if (!slotEl) return '';
     var root = rootSelector ? slotEl.querySelector(rootSelector) : slotEl.firstElementChild;
@@ -149,15 +139,6 @@
   // Panel header — build
   // ═════════════════════════════════════════════════════════════════════
 
-  /**
-   * Build a standardized panel header.
-   * @param {object} opts
-   * @param {string} opts.icon — emoji or icon character
-   * @param {string} opts.title — header title
-   * @param {string} [opts.subtitle] — optional subtitle
-   * @param {string} [opts.actionsHtml] — optional HTML for action buttons
-   * @returns {string} HTML string
-   */
   function buildPanelHeader(opts) {
     opts = opts || {};
     var html = '<div class="panel-header">' +
@@ -176,10 +157,657 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════
+  // ── NEW: Canonical list-panel builders (extracted from FavouritesPanel)
+  // ═════════════════════════════════════════════════════════════════════
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildHeroBanner — shared hero stats banner
+  //
+  // @param {object} opts
+  //   opts.icon        — emoji for the hero icon
+  //   opts.title       — hero title text
+  //   opts.stats       — [{ label, value, icon?, accent?, warning? }]
+  //   opts.sidePill    — { label, value, id? } optional side info pill
+  //   opts.sidePill2   — { label, value, id? } optional second side pill
+  //   opts.syncBadge   — { id, icon } optional sync status badge
+  //   opts.classPrefix — CSS class prefix (e.g. "fav-v2" → ".fav-v2-hero")
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildHeroBanner(opts) {
+    if (!opts) return '';
+    var px = opts.classPrefix || '';
+    var cp = px ? px + '-' : '';  // "fav-v2-" or ""
+
+    var html = '<div class="' + cp + 'hero">' +
+      '<div class="' + cp + 'hero-ico" aria-hidden="true">' + (opts.icon || '📋') + '</div>' +
+      '<div class="' + cp + 'hero-body">' +
+        '<div class="' + cp + 'hero-title">' + (opts.title || '') + '</div>';
+
+    if (opts.stats && opts.stats.length) {
+      html += '<div class="' + cp + 'hero-stats">';
+      for (var si = 0; si < opts.stats.length; si++) {
+        var s = opts.stats[si];
+        var strongCls = '';
+        if (s.accent) strongCls = ' class="' + cp + 'hero-accent"';
+        else if (s.warning) strongCls = ' class="' + cp + 'hero-warning"';
+        html += '<span>' + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</span>';
+      }
+      html += '</div>';
+    }
+
+    html += '</div>'; // .hero-body
+
+    // Wrap pills in a container for flex layout (only if at least one pill exists)
+    if (opts.sidePill || opts.sidePill2) {
+      html += '<div class="' + cp + 'hero-pills">';
+    }
+
+    // Optional side pill (home base, scan radius, etc.)
+    if (opts.sidePill) {
+      var pillId = opts.sidePill.id ? ' id="' + opts.sidePill.id + '"' : '';
+      html += '<div class="' + cp + 'hero-pill"' + pillId + ' role="button" tabindex="0" aria-label="' + _esc(opts.sidePill.label || '') + '">' +
+        '<div class="' + cp + 'hero-pill-label">' + (opts.sidePill.label || '') + '</div>' +
+        '<b class="' + cp + 'hero-pill-val">' + _esc(String(opts.sidePill.value || '')) + '</b>' +
+      '</div>';
+    }
+
+    // Optional second side pill
+    if (opts.sidePill2) {
+      var pill2Id = opts.sidePill2.id ? ' id="' + opts.sidePill2.id + '"' : '';
+      var pill2Extra = opts.sidePill2.className ? ' ' + opts.sidePill2.className : '';
+      html += '<div class="' + cp + 'hero-pill' + pill2Extra + '"' + pill2Id + ' role="button" tabindex="0" aria-label="' + _esc(opts.sidePill2.label || '') + '">' +
+        '<div class="' + cp + 'hero-pill-label">' + (opts.sidePill2.label || '') + '</div>' +
+        '<b class="' + cp + 'hero-pill-val">' + _esc(String(opts.sidePill2.value || '')) + '</b>' +
+      '</div>';
+    }
+
+    if (opts.sidePill || opts.sidePill2) {
+      html += '</div>'; // .hero-pills
+    }
+
+    // Optional sync badge
+    if (opts.syncBadge) {
+      html += '<div class="' + cp + 'sync-badge" id="' + (opts.syncBadge.id || '') + '" title="' + (opts.syncBadge.title || 'Sync status') + '">' +
+        '<span class="' + cp + 'sync-badge-inner">' + (opts.syncBadge.icon || '☁️') + '</span>' +
+      '</div>';
+    }
+
+    html += '</div>'; // .hero
+    return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildPanelToolbar — shared toolbar (select-all + search + sort seg)
+  //
+  // @param {object} opts
+  //   opts.selectAllId     — ID for the select-all checkbox
+  //   opts.selectAllLabel  — label text (default "Select all")
+  //   opts.searchId        — ID for the search input
+  //   opts.searchPlaceholder — placeholder text
+  //   opts.sortOptions     — [{ value, label, icon }] for the sort seg
+  //   opts.sortActive      — currently active sort value
+  //   opts.sortSegClass    — CSS class for the sort segmented control
+  //   opts.extraRightHtml  — optional extra HTML to append after sort seg
+  //   opts.classPrefix     — CSS class prefix
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildPanelToolbar(opts) {
+    if (!opts) return '';
+    var px = opts.classPrefix || '';
+    var cp = px ? px + '-' : '';
+
+    var html = '<div class="' + cp + 'toolbar">';
+
+    // Select-all checkbox
+    if (opts.selectAllId) {
+      html += '<label class="panel-select-all-wrap" for="' + opts.selectAllId + '">' +
+        '<input type="checkbox" id="' + opts.selectAllId + '">' +
+        '<span id="' + opts.selectAllId + '-label">' + (opts.selectAllLabel || 'Select all') + '</span>' +
+      '</label>';
+    }
+
+    // Search input
+    if (opts.searchId) {
+      html += '<div class="' + cp + 'search-wrap">' +
+        '<span class="' + cp + 'search-ico" aria-hidden="true">🔍</span>' +
+        '<input class="search-input-canonical" type="text" id="' + opts.searchId + '" placeholder="' + _esc(opts.searchPlaceholder || 'Search…') + '" aria-label="' + _esc(opts.searchPlaceholder || 'Search') + '">' +
+        '<button type="button" class="' + cp + 'search-clear" id="' + opts.searchId + '-clear" aria-label="Clear search" style="display:none">✕</button>' +
+      '</div>';
+    }
+
+    // Sort segmented control
+    if (opts.sortOptions && opts.sortOptions.length) {
+      var activeSort = opts.sortActive || (opts.sortOptions[0] ? opts.sortOptions[0].value : '');
+      html += '<div class="' + (opts.sortSegClass || (cp + 'sort-seg')) + '" role="group" aria-label="Sort order">';
+      for (var so = 0; so < opts.sortOptions.length; so++) {
+        var opt = opts.sortOptions[so];
+        var isActive = activeSort === opt.value;
+        html += '<button class="' + cp + 'sort-seg-btn' + (isActive ? ' active' : '') + '" data-sort="' + opt.value + '" type="button" aria-pressed="' + (isActive ? 'true' : 'false') + '">' +
+          (opt.icon ? opt.icon + ' ' : '') + _esc(opt.label) +
+        '</button>';
+      }
+      html += '</div>';
+    }
+
+    // Extra right-aligned content
+    if (opts.extraRightHtml) {
+      html += opts.extraRightHtml;
+    }
+
+    html += '</div>'; // .toolbar
+    return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildCatChips — shared category filter chips
+  //
+  // @param {object} opts
+  //   opts.categories     — [{ id, emoji, label, count }]
+  //   opts.activeId       — currently active category id
+  //   opts.classPrefix    — CSS class prefix
+  //   opts.showEmpty      — if true, show cats with count=0
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildCatChips(opts) {
+    if (!opts) return '';
+    var px = opts.classPrefix || '';
+    var cp = px ? px + '-' : '';
+    var activeId = opts.activeId || 'all';
+
+    var html = '<div class="' + cp + 'cat-chips" role="group" aria-label="Category filter">' +
+      '<button class="' + cp + 'cat-chip' + (activeId === 'all' ? ' active' : '') + '" data-cat="all" type="button">All' +
+        (opts.total != null ? ' (' + opts.total + ')' : '') +
+      '</button>';
+
+    if (opts.categories) {
+      for (var ci = 0; ci < opts.categories.length; ci++) {
+        var cat = opts.categories[ci];
+        if (!opts.showEmpty && cat.count === 0 && activeId !== cat.id) continue;
+        html += '<button class="' + cp + 'cat-chip' + (activeId === cat.id ? ' active' : '') + '" data-cat="' + cat.id + '" type="button">' +
+          (cat.emoji ? cat.emoji + ' ' : '') + _esc(cat.label) +
+          (cat.count != null ? ' (' + cat.count + ')' : '') +
+        '</button>';
+      }
+    }
+
+    html += '</div>';
+    return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildBulkBar — shared sticky bulk-action bar
+  //
+  // @param {string} countId    — ID for the count span
+  // @param {string} actionsHtml — HTML for action buttons/selects
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildBulkBar(countId, actionsHtml) {
+    return '<div class="panel-bulk-bar" id="' + (countId || '') + '-bar">' +
+      '<span class="panel-bulk-count"><span class="n" id="' + (countId || 'bulk-count') + '">0</span> selected</span>' +
+      (actionsHtml ? '<div class="panel-bulk-actions">' + actionsHtml + '</div>' : '') +
+    '</div>';
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildEmptyState — shared empty state
+  //
+  // @param {object} opts
+  //   opts.icon        — emoji icon
+  //   opts.title       — heading text
+  //   opts.desc        — description paragraph
+  //   opts.actionHtml  — optional CTA button HTML
+  //   opts.id          — optional container ID
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildEmptyState(opts) {
+    if (!opts) return '';
+    return '<div class="panel-empty"' + (opts.id ? ' id="' + opts.id + '"' : '') + '>' +
+      '<div class="panel-empty-ico">' + (opts.icon || '📋') + '</div>' +
+      '<h3 class="panel-empty-title">' + (opts.title || '') + '</h3>' +
+      (opts.desc ? '<p class="panel-empty-desc">' + _esc(opts.desc) + '</p>' : '') +
+      (opts.actionHtml ? opts.actionHtml : '') +
+    '</div>';
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildCardWrapper — shared grid card with hero image, badges, checkbox
+  //
+  // @param {object} opts
+  //   opts.idx            — index in the data array
+  //   opts.itemId         — unique id for the data item
+  //   opts.category       — category string
+  //   opts.imageUrl       — image URL or empty
+  //   opts.fallbackEmoji  — emoji when no image
+  //   opts.distance       — distance in km or null
+  //   opts.topBadgesHtml  — extra badges HTML (e.g. rating)
+  //   opts.bodyHtml       — card body HTML (name, desc, notes)
+  //   opts.footerHtml     — card footer HTML (action buttons)
+  //   opts.showCheckbox   — if true, show checkbox overlay
+  //   opts.chkClass       — checkbox class (e.g. "fav-v2-card-chk")
+  //   opts.cardClass      — additional card class (e.g. "fav-v2-card")
+  //   opts.cardItemClass  — item selector class (e.g. "fav-v2-card-item")
+  //   opts.extraAttrs     — any extra data- attrs as a string
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildCardWrapper(opts) {
+    if (!opts) return '';
+    var hasImg = opts.imageUrl && opts.imageUrl.indexOf('http') === 0;
+    var cardCls = 'panel-card' + (opts.cardClass ? ' ' + opts.cardClass : '');
+    var itemCls = opts.cardItemClass || 'card-item-clickable';
+    var chkCls = opts.chkClass || 'card-chk';
+
+    var imgHtml;
+    if (hasImg) {
+      imgHtml = '<div class="panel-card-hero" style="background-image:url(\'' + _escUrl(opts.imageUrl) + '\')">';
+    } else {
+      imgHtml = '<div class="panel-card-hero panel-card-hero-fallback">' + (opts.fallbackEmoji || '📍') + '</div>';
+    }
+
+    // Category badge (left)
+    if (opts.category) {
+      imgHtml += '<div class="panel-card-badge panel-card-badge--cat">' + _esc(opts.category) + '</div>';
+    }
+
+    // Distance badge (right)
+    if (opts.distance != null) {
+      imgHtml += '<div class="panel-card-badge panel-card-badge--dist">📍 ' + opts.distance + ' km</div>';
+    }
+
+    // Extra badges
+    if (opts.topBadgesHtml) {
+      imgHtml += opts.topBadgesHtml;
+    }
+
+    imgHtml += '</div>'; // .panel-card-hero
+
+    // Checkbox overlay
+    var chkHtml = '';
+    if (opts.showCheckbox) {
+      chkHtml = '<div class="' + chkCls + '" data-chk-id="' + (opts.itemId || '') + '">' +
+        '<span class="box">✓</span>' +
+        '<input type="checkbox" aria-label="Select item">' +
+      '</div>';
+    }
+
+    var attrs = ' data-idx="' + opts.idx + '" data-cat="' + (opts.category || '') + '" data-id="' + (opts.itemId || '') + '"';
+    if (opts.extraAttrs) attrs += ' ' + opts.extraAttrs;
+
+    return '<div class="' + cardCls + ' ' + itemCls + (opts.showCheckbox ? ' has-cb' : '') + '"' + attrs + ' tabindex="0" role="button" aria-label="View item">' +
+      chkHtml +
+      imgHtml +
+      (opts.bodyHtml || '') +
+      (opts.footerHtml || '') +
+    '</div>';
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildTableRow — shared table row for list/table view
+  //
+  // @param {object} opts
+  //   opts.idx            — index in the data array
+  //   opts.itemId         — unique id for the data item
+  //   opts.category       — category string
+  //   opts.imageUrl       — image URL or empty
+  //   opts.fallbackEmoji  — emoji when no image
+  //   opts.distance       — distance in km or null
+  //   opts.cells          — [{ html, className, style }] for td content
+  //   opts.showCheckbox   — if true, show checkbox in first cell
+  //   opts.chkClass       — checkbox wrapper class
+  //   opts.itemClass      — item row class (e.g. "fav-v2-card-item")
+  //   opts.extraAttrs     — extra data- attrs string
+  //   opts.groupRow       — if true, render as a category group header row
+  //   opts.groupLabel     — label for group row
+  //   opts.groupCount     — count for group row
+  //   opts.groupColspan   — colspan for group row
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildTableRow(opts) {
+    if (!opts) return '';
+
+    // Group header row (for category grouping)
+    if (opts.groupRow) {
+      return '<tr class="' + (opts.itemClass || '') + '-group-row">' +
+        '<td colspan="' + (opts.groupColspan || 4) + '">' +
+          (opts.fallbackEmoji ? '<span aria-hidden="true">' + opts.fallbackEmoji + '</span> ' : '') +
+          _esc(opts.groupLabel || '') +
+          (opts.groupCount != null ? '<span class="table-group-count">' + opts.groupCount + '</span>' : '') +
+        '</td>' +
+      '</tr>';
+    }
+
+    var px = opts.classPrefix || '';
+    var cp = px ? px + '-' : '';
+    var chkCls = opts.chkClass || (cp + 'card-chk');
+    var itemCls = opts.itemClass || (cp + 'card-item');
+    var hasImg = opts.imageUrl && opts.imageUrl.indexOf('http') === 0;
+
+    var attrs = ' data-idx="' + opts.idx + '" data-cat="' + (opts.category || '') + '" data-id="' + (opts.itemId || '') + '"';
+    if (opts.extraAttrs) attrs += ' ' + opts.extraAttrs;
+
+    var html = '<tr class="' + itemCls + '"' + attrs + '>';
+
+    // Checkbox cell
+    if (opts.showCheckbox) {
+      html += '<td class="' + cp + 'row-cb"><div class="' + chkCls + '" data-chk-id="' + (opts.itemId || '') + '">' +
+        '<span class="box">✓</span><input type="checkbox" aria-label="Select item">' +
+      '</div></td>';
+    }
+
+    // Thumbnail + name cell (first data cell)
+    var thumbClass = hasImg ? (cp + 'table-thumb') : (cp + 'table-thumb ' + cp + 'table-thumb-fallback');
+    var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(opts.imageUrl) + '\')"' : '';
+    var thumbContent = hasImg ? '' : (opts.fallbackEmoji || '📍');
+
+    html += '<td><div class="' + cp + 'table-cell">' +
+      '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
+      '<div>' + (opts.cells && opts.cells[0] ? opts.cells[0].html : '') + '</div>' +
+    '</div></td>';
+
+    // Remaining cells
+    if (opts.cells) {
+      for (var ci = 1; ci < opts.cells.length; ci++) {
+        var cell = opts.cells[ci];
+        html += '<td' + (cell.className ? ' class="' + cell.className + '"' : '') + (cell.style ? ' style="' + cell.style + '"' : '') + '>' +
+          cell.html +
+        '</td>';
+      }
+    }
+
+    html += '</tr>';
+    return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // buildEditFormLayout — shared 2-step edit form (locate → details)
+  //
+  // @param {object} opts
+  //   opts.isNew              — true for "Add", false for "Edit"
+  //   opts.titleText          — form title
+  //   opts.subText            — form subtitle/description
+  //   opts.previewStyle       — inline style for the location preview
+  //   opts.previewEmoji       — emoji shown in preview when no image
+  //   opts.alreadyValidated   — if true, step 2 starts revealed
+  //   opts.categoryLabel      — label for preview badge
+  //   opts.hasImage           — if true, preview uses bg image
+  //   opts.step1Html          — HTML for step 1 (name, lat, lon fields + validate btn)
+  //   opts.step2Html          — HTML for step 2 (category, image, wiki, desc, notes fields)
+  //   opts.actionButtonsHtml  — HTML for save/clear/delete buttons
+  //   opts.previewClassExtra  — extra classes for .panel-loc-preview
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildEditFormLayout(opts) {
+    if (!opts) return '';
+    var alreadyValidated = opts.alreadyValidated === true;
+    var hasImage = opts.hasImage === true;
+
+    var previewExtra = '';
+    if (alreadyValidated) previewExtra += ' panel-loc-preview-validated';
+    if (hasImage) previewExtra += ' panel-loc-preview-img';
+
+    var formClass = 'panel-edit-form';
+    if (opts.formClassExtra) formClass += ' ' + opts.formClassExtra;
+
+    var html = '<div class="' + formClass + '">' +
+      '<div class="panel-edit-header" id="panel-edit-title">' + _esc(opts.titleText || '') + '</div>' +
+      '<div class="panel-edit-sub">' + (opts.subText || '') + '</div>' +
+      '<div class="panel-loc-preview' + previewExtra + '" id="panel-loc-preview" style="' + (opts.previewStyle || '') + '">' +
+        '<span>' + (hasImage ? '' : (opts.previewEmoji || '📍')) + '</span>' +
+        '<span class="panel-loc-check" aria-hidden="true">✓</span>' +
+        '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(opts.categoryLabel || 'Validated') : 'Unverified') + '</div>' +
+      '</div>';
+
+    // Step 1: Locate
+    html += '<div class="panel-step-1">' +
+      (opts.step1Html || '') +
+    '</div>';
+
+    // Step 2: Details (hidden until validated)
+    html += '<div class="panel-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="panel-step-2">' +
+      '<p class="panel-step-2-hint">Location confirmed — add the details below.</p>' +
+      (opts.step2Html || '') +
+      '<div class="panel-edit-actions">' +
+        (opts.actionButtonsHtml || '') +
+      '</div>' +
+    '</div>';
+
+    html += '</div>'; // .panel-edit-form
+    return html;
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // ── NEW: Canonical wiring helpers
+  // ═════════════════════════════════════════════════════════════════════
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireSearch — canonical search filtering
+  //
+  // @param {Element} container    — panel container
+  // @param {string} searchInputId — ID of the search input
+  // @param {string} itemSelector  — CSS selector for filterable items
+  // @param {function} getSearchText — function(el) returning text to match
+  // ───────────────────────────────────────────────────────────────────
+  function wireSearch(container, searchInputId, itemSelector, getSearchText) {
+    if (!container) return;
+    var input = container.querySelector('#' + searchInputId);
+    var clearBtn = input ? container.querySelector('#' + searchInputId + '-clear') : null;
+    if (!input) return;
+    if (!getSearchText) {
+      getSearchText = function (el) { return el.textContent || ''; };
+    }
+
+    function filter() {
+      var q = input.value.toLowerCase().trim();
+      // Show/hide clear button
+      if (clearBtn) { clearBtn.style.display = q ? '' : 'none'; }
+      var items = container.querySelectorAll(itemSelector);
+      for (var i = 0; i < items.length; i++) {
+        var txt = getSearchText(items[i]).toLowerCase();
+        items[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+      }
+    }
+
+    input.addEventListener('input', filter);
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        filter();
+        input.focus();
+      });
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireCatChips — canonical category chip filtering
+  //
+  // @param {Element} container  — panel container
+  // @param {string} chipSelector — CSS selector for chip buttons (e.g. ".fav-v2-cat-chip")
+  // @param {string} itemSelector — CSS selector for filterable items
+  // @param {string} catAttr      — data attr on items for category (default "data-cat")
+  // @param {function} onFilter   — optional callback(catId) after filtering
+  // ───────────────────────────────────────────────────────────────────
+  function wireCatChips(container, chipSelector, itemSelector, catAttr, onFilter) {
+    if (!container) return;
+    var chips = container.querySelectorAll(chipSelector);
+    if (!chips.length) return;
+    var attr = catAttr || 'data-cat';
+
+    for (var ci = 0; ci < chips.length; ci++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          for (var j = 0; j < chips.length; j++) { chips[j].classList.remove('active'); }
+          btn.classList.add('active');
+
+          var cat = btn.getAttribute('data-cat');
+          var items = container.querySelectorAll(itemSelector);
+          for (var ii = 0; ii < items.length; ii++) {
+            var itemCat = items[ii].getAttribute(attr);
+            items[ii].style.display = (cat === 'all' || itemCat === cat) ? '' : 'none';
+          }
+          if (typeof onFilter === 'function') onFilter(cat);
+        });
+      })(chips[ci]);
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireSelectAll — canonical select-all checkbox wiring
+  //
+  // @param {Element} container     — panel container
+  // @param {string} checkboxId     — ID of the select-all checkbox
+  // @param {string} chkClass       — class of item checkboxes (e.g. "fav-v2-card-chk")
+  // @param {function} itemSelectorFn — function(container) returning NodeList of items or null for auto
+  // @param {function} onUpdate     — callback(selectedCount, selectedIds[])
+  // ───────────────────────────────────────────────────────────────────
+  function wireSelectAll(container, checkboxId, chkClass, itemSelectorFn, onUpdate) {
+    if (!container) return;
+    var selectAllCb = container.querySelector('#' + checkboxId);
+    if (!selectAllCb) return;
+
+    function _getChkEls() {
+      // Try the provided function first, then auto-detect from .has-cb items
+      if (typeof itemSelectorFn === 'function') {
+        var items = itemSelectorFn(container);
+        if (items && items.length) {
+          var results = [];
+          for (var i = 0; i < items.length; i++) {
+            var chk = items[i].querySelector('.' + chkClass);
+            if (chk) results.push(chk);
+          }
+          return results;
+        }
+      }
+      // Auto-detect from all elements with the chk class
+      return container.querySelectorAll('.' + chkClass);
+    }
+
+    function _updateBulkUI() {
+      var chks = _getChkEls();
+      var selectedIds = [];
+      var count = 0;
+      for (var i = 0; i < chks.length; i++) {
+        if (chks[i].classList.contains('checked')) {
+          count++;
+          selectedIds.push(chks[i].getAttribute('data-chk-id'));
+        }
+      }
+      // Update select-all state
+      var total = chks.length;
+      if (count === 0) {
+        selectAllCb.checked = false;
+        selectAllCb.indeterminate = false;
+      } else if (count === total) {
+        selectAllCb.checked = true;
+        selectAllCb.indeterminate = false;
+      } else {
+        selectAllCb.checked = false;
+        selectAllCb.indeterminate = true;
+      }
+      if (typeof onUpdate === 'function') onUpdate(count, selectedIds);
+    }
+
+    // Select-all toggle
+    selectAllCb.addEventListener('change', function () {
+      var chks = _getChkEls();
+      for (var i = 0; i < chks.length; i++) {
+        if (selectAllCb.checked) {
+          chks[i].classList.add('checked');
+        } else {
+          chks[i].classList.remove('checked');
+        }
+      }
+      _updateBulkUI();
+    });
+
+    // Individual checkbox clicks
+    container.addEventListener('click', function (ev) {
+      var chk = ev.target.closest('.' + chkClass);
+      if (!chk) return;
+      ev.stopPropagation();
+      chk.classList.toggle('checked');
+      _updateBulkUI();
+    });
+
+    // Also handle Enter/Space on checkbox wrappers for keyboard a11y
+    container.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var chk = ev.target.closest('.' + chkClass);
+      if (!chk) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      chk.classList.toggle('checked');
+      _updateBulkUI();
+    });
+
+    // Initial UI update
+    _updateBulkUI();
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireCardClicks — canonical card-click → detail subpanel wiring
+  //
+  // @param {Element} container    — panel container
+  // @param {string} itemSelector  — CSS selector for clickable items
+  // @param {string} buttonSelector — CSS selector for buttons that should NOT trigger click
+  // @param {function} onClick     — callback(itemEl, idx) on card click
+  // ───────────────────────────────────────────────────────────────────
+  function wireCardClicks(container, itemSelector, buttonSelector, onClick) {
+    if (!container || typeof onClick !== 'function') return;
+    var items = container.querySelectorAll(itemSelector);
+    var btnSel = buttonSelector || 'button, a, input, select, label, [role="button"]';
+
+    for (var ii = 0; ii < items.length; ii++) {
+      (function (item) {
+        item.addEventListener('click', function (ev) {
+          // Don't fire if user clicked a button/link/input inside the card
+          if (ev.target && ev.target.closest(btnSel)) return;
+          var idx = parseInt(item.getAttribute('data-idx'), 10);
+          onClick(item, isNaN(idx) ? -1 : idx);
+        });
+
+        // Keyboard: Enter or Space on the card
+        item.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          // Don't fire if focus is on a button/link/input
+          if (ev.target && ev.target.closest(btnSel)) return;
+          ev.preventDefault();
+          var idx = parseInt(item.getAttribute('data-idx'), 10);
+          onClick(item, isNaN(idx) ? -1 : idx);
+        });
+      })(items[ii]);
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireSortSeg — canonical sort segmented control wiring
+  //
+  // @param {Element} container — panel container
+  // @param {string} segSelector — CSS selector for sort buttons (e.g. ".fav-v2-sort-seg-btn")
+  // @param {function} onChange — callback(sortValue)
+  // ───────────────────────────────────────────────────────────────────
+  function wireSortSeg(container, segSelector, onChange) {
+    if (!container || typeof onChange !== 'function') return;
+    var btns = container.querySelectorAll(segSelector);
+    for (var bi = 0; bi < btns.length; bi++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].classList.remove('active');
+            btns[j].setAttribute('aria-pressed', 'false');
+          }
+          btn.classList.add('active');
+          btn.setAttribute('aria-pressed', 'true');
+          onChange(btn.getAttribute('data-sort'));
+        });
+      })(btns[bi]);
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
   // Export to window
   // ═════════════════════════════════════════════════════════════════════
 
   window._sharedPanel = {
+    // Existing (backward-compatible)
     injectSharedCss: injectSharedCss,
     buildViewToggle: buildViewToggle,
     wireViewToggle: wireViewToggle,
@@ -187,8 +815,27 @@
     wireOpenFullBtn: wireOpenFullBtn,
     applyLayout: applyLayout,
     buildPanelHeader: buildPanelHeader,
+
+    // Canonical layout constants
     LAYOUT_CONDENSED: 'panel-layout-condensed',
     LAYOUT_INSPECTOR: 'panel-layout-inspector',
     LAYOUT_FULL: 'panel-layout-full',
+
+    // ── NEW: Canonical list-panel builders ──
+    buildHeroBanner: buildHeroBanner,
+    buildPanelToolbar: buildPanelToolbar,
+    buildCatChips: buildCatChips,
+    buildBulkBar: buildBulkBar,
+    buildEmptyState: buildEmptyState,
+    buildCardWrapper: buildCardWrapper,
+    buildTableRow: buildTableRow,
+    buildEditFormLayout: buildEditFormLayout,
+
+    // ── NEW: Canonical wiring helpers ──
+    wireSearch: wireSearch,
+    wireCatChips: wireCatChips,
+    wireSelectAll: wireSelectAll,
+    wireCardClicks: wireCardClicks,
+    wireSortSeg: wireSortSeg,
   };
 })();
