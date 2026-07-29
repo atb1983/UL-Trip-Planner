@@ -287,7 +287,7 @@
 
     if (!hasHome) {
       html += '<div class="disc-condensed-no-home">' +
-        '<p>🏠 <strong>Set your home base</strong> to discover nearby locations.</p>' +
+        '<button class="panel-btn panel-btn-warning panel-btn-sm disc-set-home-btn" id="disc-set-home-condensed" type="button">🏠 Set home base</button>' +
       '</div>';
     }
     html += '<div class="disc-featured">' +
@@ -380,14 +380,6 @@
       (p.desc ? '<div class="panel-card-desc">' + _esc(p.desc) + '</div>' : '') +
     '</div>';
 
-    var footerHtml = '<div class="panel-card-footer">' +
-      '<div class="panel-card-actions">' +
-        '<button class="panel-icon-btn-sm disc-save-btn' + (p.saved ? ' saved' : '') + '" data-id="' + p.id + '" aria-label="' + (p.saved ? 'Unsave' : 'Save') + '" type="button">' + (p.saved ? '★' : '☆') + '</button>' +
-        '<button class="panel-icon-btn-sm disc-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
-      '</div>' +
-      (p.rating ? '<div class="disc-card-rating">★ ' + p.rating + '</div>' : '') +
-    '</div>';
-
     return S.buildCardWrapper({
       idx: idx,
       itemId: p.id,
@@ -396,7 +388,7 @@
       fallbackEmoji: ico,
       distance: p.dist,
       bodyHtml: bodyHtml,
-      footerHtml: footerHtml,
+      footerHtml: '',
       showCheckbox: true,
       chkClass: 'panel-card-chk',
       cardClass: 'disc-card',
@@ -424,12 +416,6 @@
       '<td><span class="disc-table-cat">' + _esc(p.region || '—') + '</span></td>' +
       '<td><div class="disc-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
       '<td><div class="disc-table-rating">' + (p.rating ? '★ ' + p.rating : '—') + '</div></td>' +
-      '<td>' +
-        '<div class="panel-card-actions">' +
-          '<button class="panel-icon-btn-sm disc-save-btn' + (p.saved ? ' saved' : '') + '" data-id="' + p.id + '" aria-label="' + (p.saved ? 'Unsave' : 'Save') + '" type="button">' + (p.saved ? '★' : '☆') + '</button>' +
-          '<button class="panel-icon-btn-sm disc-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
-        '</div>' +
-      '</td>' +
     '</tr>';
   }
 
@@ -529,7 +515,7 @@
     html += '</div>' +
 
       // ── Table view ───────────────────────────────────────
-      '<div id="disc-table-container" class="disc-table-wrap" style="display:none">' +
+      '<div id="disc-table-container" class="disc-table-wrap disc-table-hidden">' +
         '<table class="disc-table"><thead><tr>' +
           '<th class="disc-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
           '<th scope="col">Spot</th>' +
@@ -537,14 +523,13 @@
           '<th scope="col">Region</th>' +
           '<th scope="col">Distance</th>' +
           '<th scope="col">Rating</th>' +
-          '<th scope="col">Actions</th>' +
         '</tr></thead><tbody>';
     var tFlatIdx = 0;
     for (var tgk = 0; tgk < groupOrder.length; tgk++) {
       var tgName = groupOrder[tgk];
       var tgItems = groups[tgName];
       var tgEmoji = CAT_EMOJI[tgName] || '🧭';
-      html += '<tr class="disc-table-group-row"><td colspan="7"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
+      html += '<tr class="disc-table-group-row"><td colspan="6"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
       for (var tri = 0; tri < tgItems.length; tri++) {
         html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
       }
@@ -961,8 +946,8 @@
     var gridContainer = slotEl.querySelector('#disc-grid-container');
     var tableContainer = slotEl.querySelector('#disc-table-container');
     S.wireViewToggle(slotEl, function (view) {
-      if (gridContainer) gridContainer.style.display = view === 'grid' ? '' : 'none';
-      if (tableContainer) tableContainer.style.display = view === 'table' ? '' : 'none';
+      if (gridContainer) gridContainer.classList.toggle('disc-grid-hidden', view !== 'grid');
+      if (tableContainer) tableContainer.classList.toggle('disc-table-hidden', view !== 'table');
     });
 
     // ── Search ─────────────────────────────────────────────────
@@ -1272,6 +1257,30 @@
           window.globalRightInspector.mountPanel('set-location');
           // Poll _readHomeLocation() (which reads canonical GlobalLocationStore)
           // to detect when the user sets their home location.
+          _clearHomePoll();
+          var prevHome = JSON.stringify(_readHomeLocation());
+          _homePollTimer = setInterval(function () {
+            var curHome = JSON.stringify(_readHomeLocation());
+            if (curHome !== prevHome) {
+              _clearHomePoll();
+              if (slotEl && slotEl.isConnected) mount(slotEl, props);
+              return;
+            }
+            if (!document.querySelector('[data-subpanel="set-location"]')) {
+              _clearHomePoll();
+            }
+          }, 500);
+        }
+      });
+    }
+
+    // ── Condensed view Set Home button → open set-location panel ─
+    var condensedHomeBtn = slotEl.querySelector('#disc-set-home-condensed');
+    if (condensedHomeBtn) {
+      condensedHomeBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
           _clearHomePoll();
           var prevHome = JSON.stringify(_readHomeLocation());
           _homePollTimer = setInterval(function () {

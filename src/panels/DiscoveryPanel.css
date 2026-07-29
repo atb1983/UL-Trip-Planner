@@ -1,29 +1,26 @@
-/* DiscoveryPanel.css — canonical list-panel styles with disc-* namespace prefix.
- * Included via <style> tag in index-shell.html before DiscoveryPanel.mjs loads.
- * All selectors consume var(--token) design tokens from _tokens.css.
- *
- * Mirrors FavouritesPanel.css structure but with disc-* prefix.
- * Uses shared primitives from _panel-primitives.css (.panel-card, .panel-btn, etc.)
+/* DiscoveryPanel.css — matches proposal/discovery_panel_mockup.html design.
+ * All class names use disc-* prefix (what shared builders output from _shared-panel.mjs).
+ * Design tokens from mockup: gradient, padding, font sizing, shadow, spacing.
  */
 
 .disc-root{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
 
 /* ── Condensed drawer view ─────────────────────────────────────────── */
-.disc-condensed{padding:0}
-.disc-condensed-header{padding:18px 20px 10px}
-.disc-condensed-emoji{font-size:24px;margin-bottom:6px}
-.disc-condensed-title{font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
-.disc-condensed-sub{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px}
-.disc-mini-stats{display:flex;gap:8px;padding:0 20px 12px}
-.disc-mini-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center}
-.disc-mini-stat .v{font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
-.disc-mini-stat .l{font-size:10px;color:var(--text-secondary,#94a3b8)}
+.disc-condensed{padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:32px 20px}
+.disc-condensed-header{padding:0}
+.disc-condensed-emoji{font-size:40px;margin-bottom:4px}
+.disc-condensed-title{font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
+.disc-condensed-sub{font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:0}
+.disc-mini-stats{display:flex;gap:20px;padding:0;margin:10px 0}
+.disc-mini-stat{flex:1;background:none;border:none;border-radius:0;padding:0;text-align:center}
+.disc-mini-stat .v{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
+.disc-mini-stat .l{font-size:10px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px}
 .disc-mini-stat .v--accent{color:var(--accent,#06b6d4)}
 .disc-mini-stat .v--success{color:var(--accent-green,#10b981)}
 
-.disc-featured{padding:0 20px 10px}
+.disc-featured{padding:0}
 .disc-featured-title{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px}
-.disc-featured-item{display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;margin-bottom:8px}
+.disc-featured-item{display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;cursor:pointer;transition:all 0.15s;margin-bottom:8px}
 .disc-featured-item:last-child{margin-bottom:0}
 .disc-featured-item:hover{background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.25)}
 .disc-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}
@@ -32,18 +29,21 @@
 .disc-featured-cat{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .disc-featured-dist{font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0}
 .disc-featured-body{flex:1;min-width:0}
-
-/* Match panel-open-full-btn width to condensed container */
 .disc-condensed .panel-open-full-btn{width:calc(100% - 40px);margin-left:20px;margin-right:20px;box-sizing:border-box}
+.disc-condensed-spots{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+.disc-condensed-no-home{padding:12px 0;font-size:13px;color:var(--text-secondary,#94a3b8)}
 
-/* ── Full view (matches mockup dp-root-inner spacing) ───────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   FULL VIEW
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-full{padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px}
 
-/* ── Header: hero + actions (stacked per mockup) ──────────────────── */
-.disc-header{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+/* ── Header: hero + actions (side-by-side row) ────────────────── */
+.disc-header{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
+.disc-header .disc-hero{flex:1}
 
 /* ── Hero banner (matches mockup dp-hero) ──────────────────────────── */
-.disc-hero{background:linear-gradient(135deg,rgba(6,182,212,0.10),rgba(16,185,129,0.06));border:1px solid rgba(6,182,212,0.16);border-radius:var(--radius-lg,16px);padding:14px 18px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px;flex-wrap:wrap}
+.disc-hero{background:linear-gradient(135deg,rgba(6,182,212,0.10),rgba(16,185,129,0.06));border:1px solid rgba(6,182,212,0.16);border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px;flex-wrap:wrap}
 .disc-hero-ico{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(16,185,129,0.14));display:grid;place-items:center;font-size:26px;flex-shrink:0;box-shadow:0 0 28px rgba(6,182,212,0.14)}
 .disc-hero-body{flex:1;min-width:0}
 .disc-hero-title{font-family:'Outfit',sans-serif;font-weight:850;font-size:17px;margin-bottom:5px;color:var(--text-primary,#f8fafc)}
@@ -52,84 +52,107 @@
 .disc-hero-accent{color:var(--accent,#06b6d4)}
 .disc-hero-warning{color:var(--warning,#f59e0b)}
 
-/* Hero pills container — row layout matching mockup dp-hero-pills */
+/* ── Hero pills — row layout (matches mockup dp-hero-pills) ────────── */
 .disc-hero-pills{display:flex;gap:8px;flex-shrink:0}
 
-.disc-hero-pill{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;border:1px solid transparent}
+/* Generic pill — used by both Scan Radius and Home Base (shared builder output) */
+.disc-hero-pill{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;border:1px solid transparent;line-height:1.5;display:flex;flex-direction:column;align-items:flex-end}
 .disc-hero-pill:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.18)}
 .disc-hero-pill:active{transform:scale(0.97)}
 .disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .disc-hero-pill-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
 
-/* Scan radius pill — uses ID for styling (JS outputs .disc-hero-pill with id=disc-hero-radius) */
-#disc-hero-radius{padding:4px 8px;border:1px solid transparent;border-radius:8px;line-height:1.5}
+/* Scan radius pill — subtle hover (matches mockup dp-hero-radius:hover) */
 #disc-hero-radius:hover{background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.15)}
+/* Ensure disc-hero-radius inherits pill base styles via .disc-hero-pill */
+#disc-hero-radius.disc-hero-pill{display:flex;flex-direction:column;align-items:flex-end}
 
-/* ── Toolbar (select-all + search + sort seg) ──────────────────────── */
+/* Home base pill — unset state (dashed amber border) */
+.disc-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
+.disc-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
+.disc-hero-home-unset .disc-hero-pill-val{color:var(--warning,#f59e0b)}
+
+/* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
+.disc-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}
+/* Match mockup button heights: primary 38px, ghost-sm 32px (vs primitives 44px/36px) */
+.disc-header-actions .panel-btn{height:38px;font-size:12px;padding:0 14px}
+.disc-header-actions .panel-btn-sm{height:32px;font-size:11px;padding:0 10px}
+.panel-btn.disc-hero-add-btn{flex-shrink:0;width:auto}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TOOLBAR (select-all + search + sort)
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-.disc-toolbar > *{margin-top:0;margin-bottom:0}
+.disc-toolbar>*{margin-top:0;margin-bottom:0}
 .disc-toolbar button,.disc-toolbar input,.disc-toolbar label{margin:0}
-.disc-toolbar .panel-select-all-wrap{display:flex;align-items:center;height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0;box-sizing:border-box}
+.disc-toolbar .panel-select-all-wrap{display:flex;align-items:center;height:36px;padding:0 12px;gap:8px;border-radius:8px;background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0;box-sizing:border-box}
 
-/* ── Sort segmented control ────────────────────────────────────────── */
-.disc-sort-seg{display:inline-flex;align-items:center;gap:2px;height:36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0;box-sizing:border-box}
+/* Sort segmented control */
+.disc-sort-seg{display:inline-flex;align-items:center;gap:2px;height:36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:8px;padding:3px;flex-shrink:0;box-sizing:border-box}
 .disc-sort-seg-btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;font-family:inherit;white-space:nowrap}
 .disc-sort-seg-btn:hover{color:var(--text-primary,#f8fafc)}
 .disc-sort-seg-btn.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}
 
-/* ── Search ────────────────────────────────────────────────────────── */
+/* Search input */
 .disc-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}
 .disc-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}
 .disc-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px;padding-right:32px}
-
-/* Search clear button */
 .disc-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:6px;border:none;background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s ease;z-index:2;padding:0;line-height:1}
 .disc-search-clear:hover{background:rgba(255,255,255,0.14);color:var(--text-primary,#f8fafc)}
 
-/* ── Radius popover (from hero pill) ────────────────────────────────── */
-.disc-radius-popover{background:var(--card,#111a2e);border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:6px;min-width:140px;animation:discPopoverIn .15s ease}
-.disc-radius-popover-item{display:block;width:100%;padding:8px 14px;border-radius:var(--radius-sm,8px);border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px;cursor:pointer;text-align:left;transition:all .12s ease;font-family:inherit}
+/* ═══════════════════════════════════════════════════════════════════
+   RADIUS POPOVER
+   ═══════════════════════════════════════════════════════════════════ */
+.disc-radius-popover{background:var(--card,#111a2e);border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:6px;min-width:140px;animation:discPopoverIn .15s ease}
+.disc-radius-popover-item{display:block;width:100%;padding:8px 14px;border-radius:8px;border:none;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px;cursor:pointer;text-align:left;transition:all .12s ease;font-family:inherit}
 .disc-radius-popover-item:hover{background:rgba(6,182,212,0.10);color:var(--text-primary,#f8fafc)}
 .disc-radius-popover-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
 @keyframes discPopoverIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 
-/* ── Category chips ────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   CATEGORY CHIPS
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-cat-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
 .disc-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content}
 .disc-cat-chip.active{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4)}
 .disc-cat-chip:hover:not(.active){background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.25);color:var(--text-primary,#f8fafc)}
 
-/* ── Grid view ─────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   GRID + CARDS
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-@media(max-width:1100px){.disc-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:560px){.disc-grid{grid-template-columns:1fr}}
+/* Full-view grid always gets proper columns regardless of applyLayout mode */
+.disc-full .disc-grid{grid-template-columns:repeat(3,1fr)}
+.disc-grid-hidden{display:none}
+.disc-table-hidden{display:none}
+@media(max-width:1100px){.disc-full .disc-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.disc-full .disc-grid{grid-template-columns:1fr}}
 
-/* ── Card hover glow (matches mockup dp-card) ──────────────────────── */
-.disc-card{overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s}
-.disc-card::before{content:'';position:absolute;inset:0;background:radial-gradient(240px 160px at 50% 0%,rgba(6,182,212,0.10),transparent 70%);opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:0}
-.disc-card:hover{transform:translateY(-4px);border-color:rgba(6,182,212,0.35);box-shadow:0 16px 40px rgba(6,182,212,0.15)}
-.disc-card:hover::before{opacity:1}
-/* Card image — match mockup 132px */
-.disc-card .panel-card-hero{height:132px}
-/* Card icon buttons — 32px */
+/* Card — matches mockup dp-card (panel-card primitives provide base styles) */
+/* Override primitives: always-visible checkbox, tighter padding, smaller hero */
+.disc-card .panel-card-hero{height:132px;position:relative;z-index:1}
+.disc-card .panel-card-body{padding:12px 14px}
 .disc-card .panel-icon-btn-sm{width:32px;height:32px;border-radius:8px}
-
-.disc-card .panel-card-chk{/* inherits from _panel-primitives.css */}
+/* Always-visible checkbox — mockup shows it, primitives hide until hover */
+.disc-card .panel-card-chk{opacity:1;pointer-events:auto}
 .disc-card.has-cb .panel-card-badge--cat{left:42px}
+.disc-card-rating{font-size:12px;font-weight:700;color:var(--warning,#f59e0b)}
+.disc-card .panel-card-desc{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
 
-/* ── Card rating badge ─────────────────────────────────────────────── */
-.disc-card-rating{font-size:12px;font-weight:800;color:var(--warning,#f59e0b)}
+/* Group headers — matches mockup dp-group-hdr */
+.disc-group-header{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.14);border-radius:8px;font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}
+.disc-group-header .disc-group-count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}
 
-/* ── Table view ────────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   TABLE VIEW
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-table-wrap{width:100%;overflow-x:auto}
 .disc-table{width:100%;border-collapse:collapse;font-size:13px}
 .disc-table th{text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:10px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.7px;font-weight:800}
 .disc-table td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);vertical-align:middle}
 .disc-table tbody tr{transition:background .15s ease}
 .disc-table tbody tr:hover td{background:rgba(255,255,255,0.02)}
-
-/* Table thumbnail (uses shared .panel-table-thumb pattern) */
 .disc-table-thumb{width:42px;height:42px;border-radius:10px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,0.10);display:inline-block;vertical-align:middle;margin-right:12px;background-color:rgba(255,255,255,0.04);flex-shrink:0}
 .disc-table-thumb-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:20px}
 .disc-table-name{font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc)}
@@ -140,44 +163,36 @@
 .disc-table-cell{display:flex;align-items:center}
 .disc-th-narrow{width:44px}
 .disc-row-cb{width:44px}
-.disc-row-cb .panel-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12)}
-
-/* ── Category group headers (grid) ──────────────────────────────────── */
-.disc-group-header{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);border-radius:var(--radius-sm,8px);font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}
-.disc-group-header .disc-group-count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}
-
-/* ── Group headers (table) ─────────────────────────────────────────── */
-.disc-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.18);font-family:'Outfit',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}
+/* Table row checkbox — always visible, matches mockup dp-card-cb in table */
+.disc-row-cb .panel-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12);opacity:1;pointer-events:auto}
+.disc-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.05);border-bottom:1px solid rgba(6,182,212,0.16);font-family:'Outfit',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}
 .disc-table-group-row .disc-group-count{float:right;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}
 
-/* ── No results state ──────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   NO RESULTS · EMPTY STATES
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-no-results{padding:40px 20px;text-align:center}
 .disc-no-results-inner{max-width:320px;margin:0 auto}
 .disc-no-results-ico{font-size:36px;margin-bottom:10px;opacity:0.5}
 .disc-no-results-title{font-family:'Outfit',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);margin:0 0 6px}
 .disc-no-results-desc{font-size:13px;color:var(--text-secondary,#94a3b8);margin:0;line-height:1.5}
-
-/* ── Empty state actions ───────────────────────────────────────────── */
 .disc-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.disc-full-empty.disc-full .disc-hero-pill{display:flex}
 
-/* ── Header actions (add btn + map btn + view toggle) ──────────────── */
-.disc-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-
-/* ── Add button in header ──────────────────────────────────────────── */
-.panel-btn.disc-hero-add-btn{flex-shrink:0;width:auto}
-
-/* ── Bulk action bar (sticky) ──────────────────────────────────────── */
-.disc-full .panel-bulk-bar{position:sticky;bottom:16px;margin-top:16px;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}
+/* ═══════════════════════════════════════════════════════════════════
+   BULK BAR
+   ═══════════════════════════════════════════════════════════════════ */
+/* Override primitives red-tinted bulk bar with glassmorphism (mockup dp-bulk-bar) */
+.disc-full .panel-bulk-bar{position:sticky;bottom:16px;margin-bottom:0;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}
 .disc-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800;flex:1}
 .disc-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;font-size:14px}
 
-/* ── Detail subpanel view ──────────────────────────────────────────── */
-/* ── Favourite button (amber gradient, matches mockup dp-detail-fav-btn) ── */
+/* ═══════════════════════════════════════════════════════════════════
+   DETAIL SUBPANEL
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-detail-fav-btn{flex:1;height:42px;border-radius:8px;background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.08));border:1px solid rgba(245,158,11,0.35);color:var(--warning,#f59e0b);font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all .15s ease;font-family:inherit}
 .disc-detail-fav-btn:hover{box-shadow:0 8px 22px rgba(245,158,11,0.16);transform:translateY(-1px)}
 .disc-detail-fav-btn:active{transform:scale(0.97)}
-
-/* ── Detail subpanel view ──────────────────────────────────────────── */
 .disc-detail{padding:20px 20px 6px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
 .insp-subpanel-overlay[data-subpanel="disc-detail"] .insp-subpanel-body,
 .insp-subpanel-overlay[data-subpanel="disc-edit"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
@@ -185,8 +200,7 @@
 .disc-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}
 .disc-detail-title{font-family:'Outfit',sans-serif;font-size:18px;font-weight:800}
 .disc-detail-region{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}
-/* ── Detail landscape image ──────────────────────────────────── */
-.disc-detail-img{width:100%;height:160px;border-radius:var(--radius,12px);background-size:cover;background-position:center;margin-bottom:14px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background-color:rgba(255,255,255,0.03)}
+.disc-detail-img{width:100%;height:160px;border-radius:12px;background-size:cover;background-position:center;margin-bottom:14px;border:1px solid rgba(255,255,255,0.08);background-color:rgba(255,255,255,0.03)}
 .disc-detail-img--gradient{display:flex;align-items:center;justify-content:center;font-size:48px}
 .disc-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .disc-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}
@@ -194,15 +208,17 @@
 .disc-detail-stat-v--accent{color:var(--accent,#06b6d4)}
 .disc-detail-stat-v--success{color:var(--accent-green,#10b981)}
 .disc-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}
-.disc-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
+.disc-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
 .disc-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
 .disc-detail-notes strong{color:var(--text-primary,#f8fafc)}
-.disc-detail-actions{display:flex;flex-direction:column;gap:0;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:var(--glass-strong,rgba(7,10,19,0.85));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0;z-index:2;border-top:1px solid rgba(255,255,255,0.06)}
+.disc-detail-actions{display:flex;flex-direction:column;gap:0;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:rgba(7,10,19,0.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0;z-index:2;border-top:1px solid rgba(255,255,255,0.06)}
 .disc-detail-actions-primary{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px;margin-bottom:6px}
 .disc-detail-actions-secondary{display:flex;flex-wrap:nowrap;gap:4px;padding:0 20px}
 .disc-detail-actions-secondary .panel-btn{font-size:10px;padding:4px 8px;min-width:0;justify-content:center}
 
-/* ── Edit form specific ────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   EDIT FORM
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-edit-form .panel-loc-preview{height:180px}
 .disc-edit-form .panel-field{margin-bottom:14px}
 .disc-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -210,48 +226,34 @@
 .disc-desc-input:not(:placeholder-shown){color:var(--text-primary,#f8fafc);font-style:normal}
 .disc-image-row{display:flex;gap:8px;align-items:stretch}
 .disc-image-input{flex:1}
-.disc-image-thumb{width:60px;min-height:44px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}
+.disc-image-thumb{width:60px;min-height:44px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}
 .disc-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}
 .disc-validate-btn{width:100%;margin-bottom:16px}
 
-/* ── Layout breakpoints ────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   LAYOUT BREAKPOINTS
+   ═══════════════════════════════════════════════════════════════════ */
 .panel-layout-condensed .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
 .panel-layout-condensed .disc-header-actions{width:100%;justify-content:flex-start}
 .panel-layout-condensed .disc-hero{min-width:0;width:100%}
 .panel-layout-condensed .disc-hero-pill{display:none}
-.panel-layout-condensed .disc-grid{grid-template-columns:1fr}
 .panel-layout-condensed .disc-table-wrap{display:none}
 
 .panel-layout-inspector .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
 .panel-layout-inspector .disc-header-actions{width:100%;justify-content:flex-start}
 .panel-layout-inspector .disc-hero{min-width:0;width:100%}
 .panel-layout-inspector .disc-hero-pill{display:none}
-.panel-layout-inspector .disc-grid{grid-template-columns:1fr}
 .panel-layout-inspector .disc-table-wrap{display:none}
 
 .panel-layout-full .disc-hero{min-width:260px}
-.panel-layout-full .disc-grid{grid-template-columns:repeat(3,1fr)}
-@media(max-width:1100px){.panel-layout-full .disc-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:560px){.panel-layout-full .disc-grid{grid-template-columns:1fr}}
 
-/* ── Empty state overrides — keep hero pills visible for discovery ── */
-.disc-full-empty.disc-full .disc-hero-pill{display:block}
-
-/* ── No-home-base prompt pill — accent to draw attention ──────────── */
-.disc-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
-.disc-hero-home-unset .disc-hero-pill-val{color:var(--warning,#f59e0b)}
-.disc-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.6)}
-
-/* ── Card description in body ──────────────────────────────────────── */
-.disc-card .panel-card-desc{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.45;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
-
-/* ── Loading skeleton ──────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   LOADING · SYNC BADGE
+   ═══════════════════════════════════════════════════════════════════ */
 .disc-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center}
 .disc-loading-spinner{font-size:32px;margin-bottom:12px;animation:discLoadingPulse 1.2s ease-in-out infinite}
 .disc-loading-text{font-size:13px;color:var(--text-secondary,#94a3b8);font-family:'Inter',sans-serif}
 @keyframes discLoadingPulse{0%,100%{opacity:0.4;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
-
-/* ── Sync badge ────────────────────────────────────────────────────── */
 .disc-sync-badge{flex-shrink:0;display:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;cursor:pointer;transition:all .2s ease;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-left:8px}
 .disc-sync-badge:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18)}
 .disc-sync-badge-inner{font-size:16px}
