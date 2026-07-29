@@ -194,20 +194,18 @@ var WIDGET_PANEL_ID = 'widgets';
           '</div>' +
         '</div>' +
         '<div class="wp-v2-header-actions">' +
-          '<button class="panel-btn panel-btn-primary wp-v2-open-full-btn" id="widget-panel-open-full" type="button"><span class="wg-panel-full-icon">⛶</span> Open Full (' + totalCount + ')</button>' +
           '<div class="wp-v2-overflow-wrap" id="wp-overflow-wrap">' +
             '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wp-overflow-btn" type="button" aria-label="More options">⋯</button>' +
             '<div class="wp-v2-overflow-popover" id="wp-overflow-popover" hidden>' +
-              '<div class="wp-v2-overflow-section">' +
-                '<div class="wp-v2-overflow-label">Sort by</div>' +
-                '<button class="wp-v2-overflow-action active" data-wp-sort="name" type="button">🔤 Name</button>' +
-                '<button class="wp-v2-overflow-action" data-wp-sort="category" type="button">📁 Category</button>' +
-              '</div>' +
-              '<div class="wp-v2-overflow-divider"></div>' +
               '<button class="wp-v2-overflow-action" id="wp-refresh-btn" type="button">🔄 Refresh</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
+      '</div>';
+
+    // Full-width Open Full button — matches wp-list-section padding (20px)
+    html += '<div class="wp-v2-full-cta-row">' +
+      '<button class="panel-btn panel-btn-primary wp-v2-open-full-btn" id="widget-panel-open-full" type="button"><span class="wg-panel-full-icon">⛶</span> Open Full Widget Gallery (' + totalCount + ')</button>' +
       '</div>';
 
     // Widget list (kept as-is — canonical card design)
@@ -228,6 +226,9 @@ var WIDGET_PANEL_ID = 'widgets';
     }
     html += '</div></div>';
 
+    // Close the sheet-condensed wrapper so sheet-full-only is a sibling, not a child
+    html += '</div>';
+
     return html;
   }
 
@@ -247,7 +248,7 @@ var WIDGET_PANEL_ID = 'widgets';
     if (!slotEl) return;
     if (!props) props = {};
 
-    var html = _buildCondensedHtml(props) + '<div class="sheet-full-only"><div id="widget-panel-full-body" style="min-height:100%"></div></div>';
+    var html = _buildCondensedHtml(props) + '<div class="sheet-full-only"><div id="widget-panel-full-body" class="wp-full-body"></div></div>';
     slotEl.innerHTML = html;
 
     var cta = slotEl.querySelector('#widget-panel-open-full');
@@ -256,6 +257,34 @@ var WIDGET_PANEL_ID = 'widgets';
         var wrapper = slotEl.closest('.rail-sheet-wrapper');
         if (wrapper) wrapper.classList.add('fullscreen');
       });
+    }
+
+    // ── Overflow (⋯) menu wiring ──────────────────────────────
+    var ovWrap = slotEl.querySelector('#wp-overflow-wrap');
+    if (ovWrap) {
+      var ovBtn = slotEl.querySelector('#wp-overflow-btn');
+      var ovPopover = slotEl.querySelector('#wp-overflow-popover');
+      if (ovBtn && ovPopover) {
+        ovBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var isOpen = !ovPopover.hidden;
+          ovPopover.hidden = isOpen;
+        });
+        document.addEventListener('click', function closePopover(e) {
+          if (ovPopover.hidden) return;
+          if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
+        });
+
+        // Refresh button
+        var refreshBtn = slotEl.querySelector('#wp-refresh-btn');
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ovPopover.hidden = true;
+            mount(slotEl, props);
+          });
+        }
+      }
     }
 
     // C2: use the same catalogue instance the list was built from

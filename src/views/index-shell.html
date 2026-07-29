@@ -1133,6 +1133,10 @@
         Included BEFORE DiscoveryPanel.mjs so CSS is available at mount time,
         per the CSS-extraction migration (see FavouritesPanel.css). -->
    <style id="disc-v2-css"><?!= include('src/panels/DiscoveryPanel.css'); ?></style>
+   <!-- CelestialOutlookPanel.css — extracted inline styles per CSS-extraction migration -->
+   <style id="cel-v2-css"><?!= include('src/panels/CelestialOutlookPanel.css'); ?></style>
+   <!-- GearClosetPanel.css — extracted inline styles per CSS-extraction migration -->
+   <style id="gc-v2-css"><?!= include('src/panels/GearClosetPanel.css'); ?></style>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>

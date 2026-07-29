@@ -108,52 +108,70 @@
     var baseKg = (packWeight / 1000).toFixed(2);
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed" style="font-family:var(--font-inter,\'Inter\',sans-serif);">';
-    html += '<div style="padding:16px 20px 8px">'
-      + '<div style="font-size:22px;margin-bottom:6px">📦</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">Gear Closet</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px">'
-      + totalItems + ' item' + (totalItems !== 1 ? 's' : '') + ' · ' + _fmtWeight(totalWeight)
-      + '</div></div>';
+    var html = '<div class="sheet-condensed gc-v2-condensed">';
+
+    // Canonical header: hero + actions
+    var baseKgShort = (packWeight / 1000).toFixed(1);
+    html += '<div class="gc-v2-header">'
+      + '<div class="gc-v2-hero">'
+      +   '<div class="gc-v2-hero-ico" aria-hidden="true">📦</div>'
+      +   '<div class="gc-v2-hero-body">'
+      +     '<div class="gc-v2-hero-title">Gear Closet</div>'
+      +     '<div class="gc-v2-hero-stats">'
+      +       '<span>🎒 <strong class="gc-v2-hero-accent">' + totalItems + '</strong> items</span>'
+      +       '<span>⚖️ <strong class="gc-v2-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
+      +       '<span>📦 <strong>' + baseKgShort + ' kg</strong> base</span>'
+      +     '</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="gc-v2-header-actions">'
+      +   '<button class="panel-btn panel-btn-primary gc-v2-open-full-btn" id="gear-closet-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Full Closet</button>'
+      +   '<div class="gc-v2-overflow-wrap" id="gc-overflow-wrap">'
+      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="gc-overflow-btn" type="button" aria-label="More options">⋯</button>'
+      +     '<div class="gc-v2-overflow-popover" id="gc-overflow-popover" hidden>'
+      +       '<button class="gc-v2-overflow-action" id="gc-refresh-btn" type="button">🔄 Refresh</button>'
+      +     '</div>'
+      +   '</div>'
+      + '</div>'
+      + '</div>';
 
     if (totalItems > 0) {
       // Donut + ultralight classification legend
       var ulBadge = packWeight < 4500
-        ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);white-space:nowrap;font-weight:700;">🟢 Super Ultralight (&lt;4.5kg)</span>'
+        ? '<span class="gc-ul-badge gc-ul-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
-          ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:var(--warning,#f59e0b);white-space:nowrap;font-weight:700;">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#ef4444;white-space:nowrap;font-weight:700;">🔴 Traditional (&gt;9.0kg)</span>');
+          ? '<span class="gc-ul-badge gc-ul-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+          : '<span class="gc-ul-badge gc-ul-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
 
-      html += '<div class="mini-section" style="display:flex;align-items:center;gap:16px;padding:8px 20px 12px;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);margin:0 20px 14px;">'
-        + '<div class="mini-donut" style="flex:0 0 auto;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;'
-        + 'background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
-        + '<div style="width:60px;height:60px;border-radius:50%;background:rgba(15,23,42,0.95);display:flex;flex-direction:column;align-items:center;justify-content:center;">'
-        + '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">' + baseKg + '</div>'
-        + '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);">kg base</div></div></div>'
-        + '<div style="flex:1;min-width:0;">'
-        + '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);">' + totalItems + ' items in closet</div>'
-        + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
-        + '<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap;">'
+      html += '<div class="gc-donut-card">'
+        + '<div class="gc-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
+        + '<div class="gc-donut-center">'
+        + '<div class="gc-donut-val">' + baseKg + '</div>'
+        + '<div class="gc-donut-label">kg base</div></div></div>'
+        + '<div class="gc-donut-body">'
+        + '<div class="gc-donut-title">' + totalItems + ' items in closet</div>'
+        + '<div class="gc-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
+        + '<div class="gc-donut-badges">'
         + ulBadge
-        + '<span style="font-size:10px;padding:3px 9px;border-radius:var(--radius-full,20px);border:1px solid var(--border-mockup,rgba(255,255,255,0.12));color:var(--text-secondary,#cbd5e1);white-space:nowrap;">' + catList.length + ' categories</span>'
+        + '<span class="gc-cat-badge">' + catList.length + ' categories</span>'
         + '</div></div></div>';
 
       // Base weight by category graph
       if (catByWeight.length) {
-        html += '<div class="mini-section" style="padding:12px 16px;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);margin:0 20px 14px;">'
-          + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">'
+        html += '<div class="gc-bars-section">'
+          + '<div class="gc-bars-header">'
           + '<span>📊 Category Weight Breakdown</span>'
-          + '<span style="font-size:10px;color:var(--accent,#06b6d4);">' + _fmtWeight(packWeight) + ' total base</span>'
+          + '<span class="gc-bars-total">' + _fmtWeight(packWeight) + ' total base</span>'
           + '</div>';
         var maxCatW = categoryWeight[catByWeight[0]] || 1;
         for (var j = 0; j < Math.min(catByWeight.length, 6); j++) {
           var c = catByWeight[j];
           var pct = Math.round((categoryWeight[c] / maxCatW) * 100);
           var cIco = _getCatIcon(c);
-          html += '<div class="bar-row" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;">'
-            + '<span class="bl" style="width:120px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">' + cIco + ' ' + _esc(c) + '</span>'
-            + '<div class="bar-track" style="flex:1;height:8px;background:rgba(255,255,255,0.05);border-radius:999px;overflow:hidden;"><div class="bar-fill" style="width:' + pct + '%;height:100%;background:linear-gradient(90deg, var(--accent,#06b6d4), #3b82f6);border-radius:999px;"></div></div>'
-            + '<span class="bv" style="font-weight:700;color:var(--text-primary,#f8fafc);width:60px;text-align:right;">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
+          html += '<div class="gc-bars-row">'
+            + '<span class="gc-bars-label">' + cIco + ' ' + _esc(c) + '</span>'
+            + '<div class="gc-bars-track"><div class="gc-bars-fill" style="width:' + pct + '%"></div></div>'
+            + '<span class="gc-bars-val">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
         }
         html += '</div>';
       }
@@ -164,64 +182,62 @@
       }).sort(function (a, b) { return b.weight - a.weight; }).slice(0, 3);
 
       if (heaviest.length) {
-        html += '<div class="mini-section" style="padding:12px 16px;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);margin:0 20px 14px;">'
-          + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;"><span>⚖️ Top 3 Heaviest Gear Items</span></div>'
-          + '<div style="display:flex;flex-direction:column;gap:6px;">';
+        html += '<div class="gc-heavy-section">'
+          + '<div class="gc-heavy-header"><span>⚖️ Top 3 Heaviest Gear Items</span></div>'
+          + '<div class="gc-heavy-list">';
         for (var h = 0; h < heaviest.length; h++) {
           var hItem = heaviest[h];
           var hIco = _getCatIcon(hItem.category);
           var itemPct = packWeight > 0 ? Math.round((hItem.weight / packWeight) * 100) : 0;
-          html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:var(--radius-sm,8px);font-size:11px;">'
-            + '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">'
-            +   '<span style="font-size:14px;">' + hIco + '</span>'
-            +   '<div style="min-width:0;flex:1;">'
-            +     '<div style="font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(hItem.name || hItem.displayName || 'Item') + '</div>'
-            +     '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);">' + _esc(hItem.brand || hItem.category || 'Gear') + ' · ' + itemPct + '% of pack</div>'
+          html += '<div class="gc-heavy-row">'
+            + '<div class="gc-heavy-left">'
+            +   '<span class="gc-heavy-ico">' + hIco + '</span>'
+            +   '<div class="gc-heavy-body">'
+            +     '<div class="gc-heavy-name">' + _esc(hItem.name || hItem.displayName || 'Item') + '</div>'
+            +     '<div class="gc-heavy-sub">' + _esc(hItem.brand || hItem.category || 'Gear') + ' · ' + itemPct + '% of pack</div>'
             +   '</div>'
             + '</div>'
-            + '<span style="color:var(--warning,#f59e0b);font-weight:800;margin-left:8px;">' + _fmtWeight(hItem.weight) + '</span>'
+            + '<span class="gc-heavy-weight">' + _fmtWeight(hItem.weight) + '</span>'
             + '</div>';
         }
         html += '</div></div>';
       }
 
       // Gear Closet Inventory Table (Condensed View)
-      html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-h" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;"><span>Gear Items (' + totalItems + ')</span></div>'
-        + '<div style="width:100%;overflow-x:auto;">'
-        + '<table style="width:100%;border-collapse:collapse;font-size:11px;text-align:left;">'
-        + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:10px;text-transform:uppercase;">'
-        + '<tr><th style="padding:6px 4px;">Item</th><th style="padding:6px 4px;">Category</th><th style="padding:6px 4px;text-align:right;">Weight</th></tr>'
+      html += '<div class="gc-cond-table-section"><div class="gc-cond-table-title"><span>Gear Items (' + totalItems + ')</span></div>'
+        + '<div class="gc-cond-table-wrap">'
+        + '<table class="gc-cond-table">'
+        + '<thead>'
+        + '<tr><th>Item</th><th>Category</th><th style="text-align:right">Weight</th></tr>'
         + '</thead>'
         + '<tbody>';
       for (var p = 0; p < Math.min(items.length, 8); p++) {
         var prevItem = items[p];
         var pW = (typeof prevItem.weight === 'number' && isFinite(prevItem.weight)) ? prevItem.weight : 0;
         var pIco = _getCatIcon(prevItem.category);
-        html += '<tr style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,.04));">'
-          + '<td style="padding:6px 4px;color:var(--text-primary,#f8fafc);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">' + pIco + ' ' + _esc(prevItem.name || prevItem.displayName || 'Item') + '</td>'
-          + '<td style="padding:6px 4px;color:var(--accent,#06b6d4);">' + _esc(prevItem.category || 'Other') + '</td>'
-          + '<td style="padding:6px 4px;text-align:right;color:var(--text-secondary,#94a3b8);font-weight:700;">' + _fmtWeight(pW) + '</td>'
+        html += '<tr>'
+          + '<td class="gc-ctd-name">' + pIco + ' ' + _esc(prevItem.name || prevItem.displayName || 'Item') + '</td>'
+          + '<td class="gc-ctd-cat">' + _esc(prevItem.category || 'Other') + '</td>'
+          + '<td class="gc-ctd-wt">' + _fmtWeight(pW) + '</td>'
           + '</tr>';
       }
       html += '</tbody></table></div></div>';
     } else {
       // Clean Empty State in Condensed View
-      html += '<div style="padding:24px 20px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1.6;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,12px);margin:0 20px 14px;">'
-        + '<div style="width:48px;height:48px;border-radius:50%;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px;">📦</div>'
-        + '<strong style="color:var(--text-primary,#f8fafc);font-size:14px;font-weight:800;display:block;margin-bottom:4px;font-family:var(--font-outfit,\'Outfit\',sans-serif);">Gear closet is empty</strong>'
-        + '<p style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-bottom:14px;">Import gear from a CSV file, add items manually, or load default sample gear.</p>'
-        + '<div style="display:flex;flex-direction:column;gap:8px;">'
-        +   '<button type="button" class="btn gc-btn-add-item" style="width:100%;padding:8px 14px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.4);border-radius:var(--radius-sm,8px);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">➕ Add New Item</button>'
-        +   '<div style="display:flex;gap:6px;">'
-        +     '<button type="button" class="btn gc-btn-import-csv" style="flex:1;padding:7px 10px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">📥 Import CSV</button>'
-        +     '<button type="button" class="btn gc-btn-load-default" style="flex:1;padding:7px 10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:var(--radius-sm,8px);color:var(--warning,#f59e0b);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">✨ Defaults</button>'
+      html += '<div class="gc-empty-condensed">'
+        + '<div class="gc-empty-ico">📦</div>'
+        + '<strong class="gc-empty-title">Gear closet is empty</strong>'
+        + '<p class="gc-empty-desc">Import gear from a CSV file, add items manually, or load default sample gear.</p>'
+        + '<div class="gc-empty-actions">'
+        +   '<button type="button" class="gc-btn-add-item gc-btn-add-item-condensed">➕ Add New Item</button>'
+        +   '<div class="gc-empty-actions-row">'
+        +     '<button type="button" class="gc-btn-import-csv gc-btn-import-csv-condensed">📥 Import CSV</button>'
+        +     '<button type="button" class="gc-btn-load-default gc-btn-load-default-condensed">✨ Defaults</button>'
         +   '</div>'
         + '</div></div>';
     }
 
-    // CTA
-html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Gear Closet</button>'
-      + '</div>';
+    html += '</div>';  // close sheet-condensed
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
@@ -267,12 +283,12 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
         + '</div>';
 
       if (catList.length) {
-        html += '<div id="gc-cat-chips" style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;align-items:center;">'
-          + '<button type="button" class="chip gc-cat-chip active" data-cat="all" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;white-space:nowrap;flex:0 0 auto;cursor:pointer;font-family:inherit;">All Items (' + totalItems + ')</button>';
+        html += '<div id="gc-cat-chips" class="gc-cat-chips">'
+          + '<button type="button" class="gc-cat-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
         for (var k = 0; k < catList.length; k++) {
           var cName = catList[k];
           var cIco = _getCatIcon(cName);
-          html += '<button type="button" class="chip gc-cat-chip" data-cat="' + _esc(cName) + '" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;white-space:nowrap;flex:0 0 auto;cursor:pointer;font-family:inherit;">' + cIco + ' ' + _esc(cName) + ' (' + categories[cName] + ')</button>';
+          html += '<button type="button" class="gc-cat-chip" data-cat="' + _esc(cName) + '">' + cIco + ' ' + _esc(cName) + ' (' + categories[cName] + ')</button>';
         }
         html += '</div>';
       }
@@ -282,7 +298,7 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
         ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);white-space:nowrap;font-weight:700;">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
           ? '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:var(--warning,#f59e0b);white-space:nowrap;font-weight:700;">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#ef4444;white-space:nowrap;font-weight:700;">🔴 Traditional (&gt;9.0kg)</span>');
+          : '<span style="font-size:10px;padding:3px 10px;border-radius:var(--radius-full,20px);background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:var(--critical,#ef4444);white-space:nowrap;font-weight:700;">🔴 Traditional (&gt;9.0kg)</span>');
 
       html += '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:12px;margin-bottom:16px;">'
         // Card 1: Weight Type Donut
@@ -325,7 +341,7 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
         var isW = git.isWorn === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 1);
         var isC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
         var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
-        var typeColor = isW ? '#a78bfa' : (isC ? '#f59e0b' : 'var(--accent,#06b6d4)');
+        var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
         var catAttr = _esc(git.category || 'Other');
         var gIco = _getCatIcon(git.category);
 
@@ -375,7 +391,7 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
         var isW = gItem.isWorn === true || (typeof gItem.markedAsWeightType === 'number' && gItem.markedAsWeightType === 1);
         var isC = gItem.isConsumable === true || (typeof gItem.markedAsWeightType === 'number' && gItem.markedAsWeightType === 2);
         var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
-        var typeColor = isW ? '#a78bfa' : (isC ? '#f59e0b' : 'var(--accent,#06b6d4)');
+        var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
         var catAttr = _esc(gItem.category || 'Other');
         var tIco = _getCatIcon(gItem.category);
 
@@ -474,6 +490,32 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
       cta.addEventListener('click', openFull);
     });
 
+    // ── Overflow (⋯) menu wiring ──────────────────────────────
+    var ovWrap = slotEl.querySelector('#gc-overflow-wrap');
+    if (ovWrap) {
+      var ovBtn = slotEl.querySelector('#gc-overflow-btn');
+      var ovPopover = slotEl.querySelector('#gc-overflow-popover');
+      if (ovBtn && ovPopover) {
+        ovBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          ovPopover.hidden = !ovPopover.hidden;
+        });
+        document.addEventListener('click', function closePopover(e) {
+          if (ovPopover.hidden) return;
+          if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
+        });
+        var refreshBtn = slotEl.querySelector('#gc-refresh-btn');
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ovPopover.hidden = true;
+            slotEl._gearFetched = false;
+            mount(slotEl, props);
+          });
+        }
+      }
+    }
+
     // Attach Action Bar Handlers
     var importBtns = slotEl.querySelectorAll('.gc-btn-import-csv');
     importBtns.forEach(function (b) {
@@ -546,30 +588,14 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
     if (btnGrid && btnTable && gridContainer && tableContainer) {
       btnGrid.addEventListener('click', function () {
         btnGrid.classList.add('active');
-        btnGrid.style.background = 'rgba(6,182,212,0.18)';
-        btnGrid.style.borderColor = 'rgba(6,182,212,0.4)';
-        btnGrid.style.color = 'var(--accent,#06b6d4)';
-
         btnTable.classList.remove('active');
-        btnTable.style.background = 'var(--surface-card,rgba(255,255,255,0.04))';
-        btnTable.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-        btnTable.style.color = 'var(--text-secondary,#94a3b8)';
-
         gridContainer.style.display = 'grid';
         tableContainer.style.display = 'none';
       });
 
       btnTable.addEventListener('click', function () {
         btnTable.classList.add('active');
-        btnTable.style.background = 'rgba(6,182,212,0.18)';
-        btnTable.style.borderColor = 'rgba(6,182,212,0.4)';
-        btnTable.style.color = 'var(--accent,#06b6d4)';
-
         btnGrid.classList.remove('active');
-        btnGrid.style.background = 'var(--surface-card,rgba(255,255,255,0.04))';
-        btnGrid.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-        btnGrid.style.color = 'var(--text-secondary,#94a3b8)';
-
         tableContainer.style.display = 'block';
         gridContainer.style.display = 'none';
       });
@@ -655,14 +681,8 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
     var catChips = slotEl.querySelectorAll('.gc-cat-chip');
     catChips.forEach(function (chip) {
       chip.addEventListener('click', function () {
-        catChips.forEach(function (c) {
-          c.style.background = 'var(--surface-card,rgba(255,255,255,0.03))';
-          c.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-          c.style.color = 'var(--text-secondary,#94a3b8)';
-        });
-        chip.style.background = 'rgba(6,182,212,0.18)';
-        chip.style.borderColor = 'rgba(6,182,212,0.4)';
-        chip.style.color = 'var(--accent,#06b6d4)';
+        catChips.forEach(function (c) { c.classList.remove('active'); });
+        chip.classList.add('active');
 
         var selectedCat = chip.getAttribute('data-cat');
         var cards = slotEl.querySelectorAll('.gc-item-card');
