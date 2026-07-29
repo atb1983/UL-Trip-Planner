@@ -583,17 +583,10 @@
       imgHtml +
       '<div class="panel-card-body">' +
         '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
+        (p.description ? '<div class="panel-card-desc">' + _esc(p.description.slice(0, 180)) + '</div>' : '') +
         (p.notes ? '<div class="panel-card-notes">' + _esc(p.notes) + '</div>' : '') +
       '</div>' +
-      '<div class="panel-card-footer">' +
-        '<div class="panel-card-actions">' +
-          '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
-          (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
-          '<button class="panel-icon-btn fav-share-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" data-wiki="' + (p.wikipedia ? _esc(p.wikipedia) : '') + '" aria-label="Share location" type="button">🔗</button>' +
-          '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
-          '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
-        '</div>' +
-      '</div>' +
+
     '</div>';
   }
 
@@ -609,19 +602,12 @@
       '<td class="fav-v2-row-cb"><div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="fav-v2-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
-        '<div><div class="fav-v2-table-name">' + _esc(p.name) + '</div><div class="fav-v2-table-meta">' + _esc((p.notes || '').slice(0, 60)) + '</div></div>' +
-      '</div></td>' +
+        '<div><div class="fav-v2-table-name">' + _esc(p.name) + '</div>' +
+          (p.description ? '<div class="fav-v2-table-meta fav-v2-table-meta--desc">' + _esc(p.description.slice(0, 100)) + '</div>' : '') +
+          (p.notes ? '<div class="fav-v2-table-meta">' + _esc((p.notes || '').slice(0, 60)) + '</div>' : '') +
+        '</div></td>' +
       '<td><span class="fav-v2-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
       '<td><div class="fav-v2-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
-      '<td>' +
-        '<div class="panel-card-actions">' +
-          '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
-          (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
-          '<button class="panel-icon-btn fav-share-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" data-wiki="' + (p.wikipedia ? _esc(p.wikipedia) : '') + '" aria-label="Share location" type="button">🔗</button>' +
-          '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
-          '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
-        '</div>' +
-      '</td>' +
     '</tr>';
   }
 
@@ -646,8 +632,10 @@
       : 'Update location details, notes, or category.';
 
     var catOptions = '';
-    for (var c = 1; c < ALL_CATS.length; c++) {
-      catOptions += '<option value="' + ALL_CATS[c] + '"' + (place.category === ALL_CATS[c] ? ' selected' : '') + '>' + (CAT_EMOJI[ALL_CATS[c]] || '') + ' ' + ALL_CATS[c] + '</option>';
+    var sortedCats = ALL_CATS.slice(1).sort();
+    var selectedCat = place.category && ALL_CATS.indexOf(place.category) >= 1 ? place.category : 'Other';
+    for (var c = 0; c < sortedCats.length; c++) {
+      catOptions += '<option value="' + sortedCats[c] + '"' + (selectedCat === sortedCats[c] ? ' selected' : '') + '>' + (CAT_EMOJI[sortedCats[c]] || '') + ' ' + sortedCats[c] + '</option>';
     }
 
     var catLabel = place.category && ALL_CATS.indexOf(place.category) >= 1 ? place.category : 'Other';
@@ -705,13 +693,17 @@
           '<input class="panel-field-input" id="fav-field-wikipedia" type="text" placeholder="https://en.wikipedia.org/wiki/..." value="' + _esc(place.wikipedia || '') + '" autocomplete="off">' +
         '</div>' +
         '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-description">Wikipedia Description</label>' +
+          '<textarea class="panel-field-input panel-field-textarea fav-v2-desc-input" id="fav-field-description" placeholder="Auto-filled from Wikipedia on validation…" rows="3">' + _esc(place.description || '') + '</textarea>' +
+        '</div>' +
+        '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
           '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="Access notes, best season, water sources…">' + _esc(place.notes || '') + '</textarea>' +
         '</div>' +
         '<div class="panel-edit-actions">' +
-          '<button class="panel-btn-save" id="fav-edit-save" type="button">' + (isNew ? 'Save Location' : 'Update Location') + '</button>' +
-          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">Delete</button>' : '') +
+          '<button class="panel-btn-save" id="fav-edit-save" type="button">Save</button>' +
           '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">Clear</button>' +
+          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">Delete</button>' : '') +
         '</div>' +
       '</div>' +
     '</div>';
@@ -824,7 +816,7 @@
           '<th scope="col">Location</th>' +
           '<th scope="col">Category</th>' +
           '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
-          '<th class="fav-v2-th-actions" scope="col">Actions</th>' +
+
         '</tr></thead><tbody>';
     // Always group table rows by category
       var tGroups = {};
@@ -840,7 +832,7 @@
         var tgName = tGroupOrder[tg];
         var tgItems = tGroups[tgName];
         var tgEmoji = CAT_EMOJI[tgName] || '📍';
-        html += '<tr class="fav-v2-table-group-row"><td colspan="5"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+        html += '<tr class="fav-v2-table-group-row"><td colspan="4"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
         for (var tri = 0; tri < tgItems.length; tri++) {
           html += _buildTableRow(tgItems[tri], tFlatIdx++);
         }
@@ -1057,9 +1049,9 @@
           if (wikipediaEl && resolvedWikipedia && String(resolvedWikipedia).indexOf('http') === 0) {
             wikipediaEl.value = String(resolvedWikipedia);
           }
-          var notesEl = container.querySelector('#fav-field-notes');
-          if (notesEl && resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
-            notesEl.value = resolvedDescription.trim();
+          var descEl = container.querySelector('#fav-field-description');
+          if (descEl && resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
+            descEl.value = resolvedDescription.trim();
           }
           if (resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
             _latestDescription = resolvedDescription.trim();
@@ -1268,7 +1260,7 @@
           lat: parseFloat((container.querySelector('#fav-field-lat') || {}).value) || 0,
           lon: parseFloat((container.querySelector('#fav-field-lon') || {}).value) || 0,
           notes: (container.querySelector('#fav-field-notes') || {}).value || '',
-          description: _latestDescription
+          description: (container.querySelector('#fav-field-description') || {}).value || _latestDescription
         };
 
         // ── Duplicate detection ───────────────────────────────────────
@@ -1325,7 +1317,7 @@
 
     if (clearBtn) {
       clearBtn.addEventListener('click', function () {
-        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes', 'fav-field-image', 'fav-field-wikipedia'].forEach(function (id) {
+        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes', 'fav-field-image', 'fav-field-wikipedia', 'fav-field-description'].forEach(function (id) {
           var el = container.querySelector('#' + id);
           if (el) el.value = '';
         });
@@ -1543,6 +1535,19 @@
           // Close the detail subpanel
           if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
             try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          }
+
+          // Close the Favourites full panel (rail-sheet-wrapper fullscreen)
+          var wrapper = document.querySelector('.rail-sheet-wrapper.fullscreen');
+          if (wrapper) wrapper.classList.remove('fullscreen');
+
+          // Fully close the right inspector panel — removes the
+          // inspector-open class from #shell-inspector, collapsing it.
+          // close() is the standard pattern (used by ActiveTripView + CrewPanel).
+          // unmountCurrent() is NOT used because it only clears content but
+          // leaves the rail-sheet chrome visible (empty shell still open).
+          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            try { window.globalRightInspector.close(); } catch (_) {}
           }
 
           // Check shell mode + trip designer are available
@@ -1801,30 +1806,140 @@
       });
     }
 
-    // ── Hero home base click → open set-location panel ───────────────
-    // Mirrors the ChromeMounts.mjs topbar-location pattern:
-    //   window.globalRightInspector.mountPanel('set-location')
-    //   → fallback to legacy sheet if inspector unavailable
+    // ── Hero home base click → open set-location subpanel ──────────
+    // Opens as a subpanel overlay on TOP of the Favourites panel so the
+    // Favourites panel stays mounted underneath. Uses openSubPanel rather
+    // than mountPanel (which would replace the panel in the inspector).
+    // sheet-set-location does NOT exist in source HTML — only in mockups.
     var heroHome = slotEl.querySelector('#fav-hero-home');
     if (heroHome) {
       heroHome.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('set-location');
-          return;
+        // Open set-location as a subpanel overlay on TOP of the Favourites
+        // panel, keeping the Favourites panel visible underneath.
+        // Don't use mountPanel('set-location') — that replaces the current
+        // panel in the inspector slot, which would close the favourites.
+        // Don't use the sheet overlay (doesn't exist in source HTML).
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.openSubPanel === 'function') {
+          _openSetLocationSubpanel();
         }
-        // Fallback: show legacy sheet
-        try {
-          var sheet = document.getElementById('sheet-set-location');
-          if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
-        } catch (_) {}
       });
       heroHome.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          heroHome.click();
+        if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.openSubPanel === 'function') {
+          _openSetLocationSubpanel();
         }
       });
+    }
+
+    // ──────── helper: build + open set-location subpanel ────────
+    function _openSetLocationSubpanel() {
+      var home = _readHomeLocation();
+      var hasLocation = home.lat != null;
+      var latStr = hasLocation ? home.lat.toFixed(4) : '';
+      var lonStr = hasLocation ? home.lon.toFixed(4) : '';
+      var nameStr = home.name || '';
+
+      var html =
+        '<div class="fav-v2-detail" style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+          // ── Current home location info ──
+          (hasLocation ?
+            '<div style="padding:14px;border-radius:12px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.20);margin-bottom:16px;display:flex;align-items:center;gap:12px;">' +
+              '<span style="font-size:20px;">📍</span>' +
+              '<div>' +
+                '<div style="font-weight:700;font-size:14px;">' + _esc(nameStr) + '</div>' +
+                '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);font-family:\'Outfit\',monospace;">' + latStr + ', ' + lonStr + '</div>' +
+              '</div>' +
+              '<span style="margin-left:auto;font-size:10px;color:var(--accent-green,#10b981);font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.12);">Active</span>' +
+            '</div>' :
+            '<div style="padding:14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.12);margin-bottom:16px;text-align:center;font-size:12px;color:var(--text-secondary,#94a3b8);">📍 No home location set yet</div>'
+          ) +
+          // ── Use current location button ──
+          '<button type="button" id="fav-setloc-gps" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.32);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(6,182,212,0.06));color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;margin-bottom:16px;">📡 Use current location</button>' +
+          // ── Manual inputs ──
+          '<div style="margin-bottom:12px;">' +
+            '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Location name</label>' +
+            '<input id="fav-setloc-name" type="text" value="' + _esc(nameStr) + '" placeholder="e.g., Madrid" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">' +
+            '<div>' +
+              '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Latitude</label>' +
+              '<input id="fav-setloc-lat" type="number" step="any" value="' + latStr + '" placeholder="38.9839" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
+            '</div>' +
+            '<div>' +
+              '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Longitude</label>' +
+              '<input id="fav-setloc-lon" type="number" step="any" value="' + lonStr + '" placeholder="-3.9306" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
+            '</div>' +
+          '</div>' +
+          // ── Save button ──
+          '<button type="button" id="fav-setloc-save" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.35);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));color:#06b6d4;font-size:13px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;">' + (hasLocation ? 'Update home location' : 'Set home location') + '</button>' +
+        '</div>';
+
+      var sub = window.globalRightInspector.openSubPanel('fav-setloc', {
+        title: 'Home Base',
+        icon: '📍',
+        props: { html: html }
+      });
+      if (!sub) {
+        // Subpanel already open or inspector unavailable — use mountPanel as last resort
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+        }
+        return;
+      }
+
+      // Wire buttons after DOM settles
+      setTimeout(function () {
+        var gpsBtn = document.querySelector('#fav-setloc-gps');
+        var saveBtn = document.querySelector('#fav-setloc-save');
+        if (gpsBtn) {
+          gpsBtn.addEventListener('click', function () {
+            if (typeof window.globalRequestHomeLocation === 'function') {
+              window.globalRequestHomeLocation();
+              if (typeof globalShowToast === 'function') {
+                globalShowToast('📍 Getting your location…', 'info');
+              }
+              // GPS is async — give it time to respond before closing
+              // the subpanel and remounting with fresh data
+              setTimeout(function () {
+                if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+                  window.globalRightInspector.closeSubPanel();
+                }
+                if (_slotEl) mount(_slotEl, _props);
+              }, 2000);
+            } else {
+              if (typeof globalShowToast === 'function') globalShowToast('Geolocation is not available.', 'warning');
+            }
+          });
+        }
+        if (saveBtn) {
+          saveBtn.addEventListener('click', function () {
+            var nameEl = document.querySelector('#fav-setloc-name');
+            var latEl = document.querySelector('#fav-setloc-lat');
+            var lonEl = document.querySelector('#fav-setloc-lon');
+            var newName = nameEl ? String(nameEl.value || '').trim() : '';
+            var newLat = latEl ? parseFloat(latEl.value) : NaN;
+            var newLon = lonEl ? parseFloat(lonEl.value) : NaN;
+            if (!newName || isNaN(newLat) || isNaN(newLon)) {
+              if (typeof globalShowToast === 'function') globalShowToast('Please enter a valid name, latitude, and longitude.', 'warning');
+              return;
+            }
+            try {
+              window.localStorage.setItem('td_home_location', JSON.stringify({ name: newName, lat: newLat, lon: newLon }));
+              if (typeof globalShowToast === 'function') globalShowToast('📍 Home location updated.', 'success');
+            } catch (_) {
+              if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+            }
+            if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+              window.globalRightInspector.closeSubPanel();
+            }
+            if (_slotEl) mount(_slotEl, _props);
+          });
+        }
+      }, 60);
     }
 
     // Open full button (condensed → fullscreen)
@@ -2160,20 +2275,6 @@
       card.style.display = (cat === 'all' || cardCat === cat) ? '' : 'none';
     });
     _updateNoResults(slotEl);
-  }
-    // Use the data-cat attribute (set in _buildCatChips), NOT textContent —
-    // textContent includes the emoji prefix (e.g. "⛰️ Peak (2)") so the old
-    // textContent.replace() approach produced "⛰️ Peak" which never matched
-    // the card's data-cat value of "Peak".
-    var activeChip = slotEl.querySelector('.fav-v2-cat-chip.active');
-    if (!activeChip) return;
-    var cat = activeChip.getAttribute('data-cat') || 'all';
-
-    var cards = slotEl.querySelectorAll('.fav-v2-card-item');
-    cards.forEach(function (card) {
-      var cardCat = card.getAttribute('data-cat') || 'Other';
-      card.style.display = (cat === 'all' || cardCat === cat) ? '' : 'none';
-    });
   }
 
   // ═════════════════════════════════════════════════════════════════════

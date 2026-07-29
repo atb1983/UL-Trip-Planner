@@ -46,16 +46,9 @@
 .fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}
 
 
-.fav-v2-card .panel-card-footer{padding:6px 12px;justify-content:flex-end;gap:4px;border-top-color:rgba(255,255,255,0.04)}
-
-/* Hide action buttons by default, reveal on hover/focus — same pattern as checkbox */
-.fav-v2-card .panel-card-footer .panel-card-actions{opacity:0;pointer-events:none;transition:opacity .15s ease}
-
-.fav-v2-edit-form .panel-edit-actions{flex-wrap:nowrap}
-.fav-v2-edit-form .panel-btn-save{flex:1;min-width:0}
-.fav-v2-edit-form .panel-edit-actions .panel-btn{flex-shrink:1;min-width:0}
-.fav-v2-card:hover .panel-card-footer .panel-card-actions,
-.fav-v2-card:focus-within .panel-card-footer .panel-card-actions{opacity:1;pointer-events:auto}
+.fav-v2-edit-form .panel-edit-actions{flex-wrap:nowrap;margin-top:auto;flex-shrink:0}
+.fav-v2-edit-form .panel-edit-actions .panel-btn-save,
+.fav-v2-edit-form .panel-edit-actions .panel-btn{flex:1;min-width:0}
 
 
 
@@ -90,7 +83,7 @@
 .fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
 
 
-.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid transparent;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}
+.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(6,182,212,0.30);padding-left:14px}
 
 
 /* ── Sync status badge ────────────────────────────────────────────── */
@@ -162,7 +155,6 @@
 .fav-v2-table-thumb-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:18px}
 .fav-v2-th-narrow{width:44px}
 .fav-v2-th-dist{width:110px}
-.fav-v2-th-actions{width:140px}
 .fav-v2-row-cb{width:44px}
 .fav-v2-row-cb .fav-v2-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12)}
 
@@ -176,16 +168,25 @@
 .fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 
-.fav-v2-edit-form{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
+.fav-v2-edit-form{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
+.fav-v2-edit-form .panel-field > *{margin-top:0;margin-bottom:0}
+.fav-v2-edit-form .panel-field-label{margin-bottom:6px}
 .fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fav-v2-loc-preview-validated{border-color:var(--accent-green,#10b981)!important;box-shadow:0 0 0 2px rgba(16,185,129,0.35)!important}
 .fav-v2-loc-preview-has-img{display:block;text-indent:-9999px}
 .fav-v2-loc-preview-has-img .panel-loc-badge{text-indent:0}
 .fav-v2-loc-check{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--accent-green,#10b981);color:#0b0f19;font-size:16px;font-weight:900;display:none;place-items:center;box-shadow:0 4px 14px rgba(16,185,129,0.45)}
 .fav-v2-loc-preview-validated .fav-v2-loc-check{display:grid}
+.fav-v2-desc-input{font-style:italic;color:var(--text-secondary,#94a3b8)}
+.fav-v2-desc-input:not(:placeholder-shown){color:var(--text-primary,#f8fafc);font-style:normal}
+
+/* ── Description in card body (line-clamped preview) ──────────────── */
+.fav-v2-card .panel-card-desc{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.45;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
+.fav-v2-card-item .fav-v2-table-meta--desc{font-size:11px;color:var(--text-tertiary,#64748b);font-style:italic;line-height:1.4}
+
 .fav-v2-validate-btn{width:100%;margin-bottom:16px}
 .fav-v2-step-2{display:none}
-.fav-v2-step-2.revealed{display:block}
+.fav-v2-step-2.revealed{display:flex;flex-direction:column;flex:1;min-height:0}
 .fav-v2-form-hint{font-size:11px;color:var(--text-tertiary,#64748b);margin:-6px 0 14px;line-height:1.45}
 .fav-v2-image-row{display:flex;gap:8px;align-items:stretch}
 .fav-v2-image-input{flex:1}
@@ -213,7 +214,22 @@
 .fav-v2-condensed .panel-open-full-btn{width:calc(100% - 40px);margin-left:20px;margin-right:20px;box-sizing:border-box}
 
 
-.fav-v2-detail{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
+/* ── Detail subpanel (viewing a saved location) ──────────────── */
+/* The .insp-subpanel-body gets its height from flex:1 on its parent
+   (.insp-subpanel-panel).  height:100% on .fav-v2-detail does NOT
+   reliably resolve in that context because the parent's height comes
+   from flex distribution, not an explicit CSS height.  Instead we
+   make .insp-subpanel-body a flex column and .fav-v2-detail fills
+   it via flex:1 — the subpanel body handles scrolling. */
+.fav-v2-detail{padding:20px 20px 6px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
+
+/* Make the subpanel body for the Favourites subpanels a flex column
+   so .fav-v2-detail can use flex:1 to fill it.  Remove the body's
+   own padding (fav-v2-detail has its own).  Do NOT set overflow:
+   hidden — .fav-v2-detail's overflow-y:auto handles scrolling. */
+.insp-subpanel-overlay[data-subpanel="fav-detail"] .insp-subpanel-body,
+.insp-subpanel-overlay[data-subpanel="fav-edit"] .insp-subpanel-body,
+.insp-subpanel-overlay[data-subpanel="fav-setloc"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
 .fav-v2-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
 .fav-v2-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}
 .fav-v2-detail-title{font-family:'Outfit',sans-serif;font-size:18px;font-weight:800}
@@ -226,9 +242,9 @@
 .fav-v2-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
 .fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
 .fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}
-.fav-v2-detail-actions{display:flex;gap:8px;margin-bottom:6px}
+.fav-v2-detail-actions{display:flex;gap:8px;margin-top:auto;flex-shrink:0}
 .fav-v2-detail-actions .fav-share-btn{font-size:12px}
-.fav-v2-detail-actions-sec{display:flex;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);margin-top:4px}
+.fav-v2-detail-actions-sec{display:flex;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);margin-top:4px;flex-shrink:0}
 .fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.20);color:var(--accent,#06b6d4);font-weight:700;font-size:12px;text-decoration:none;transition:all .15s ease;font-family:'Inter',sans-serif}
 .fav-v2-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
 .fav-v2-detail-map-preview{position:relative;display:block;height:140px;margin-bottom:14px;border-radius:var(--radius,12px);background-size:cover;background-position:center;border:1px solid rgba(6,182,212,0.20);overflow:hidden;text-decoration:none;transition:all .2s ease;cursor:pointer}
