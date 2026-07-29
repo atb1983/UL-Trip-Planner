@@ -746,12 +746,12 @@ const BADGE_SOURCES = {
   },
   'discovery': function () {
     try {
-      if (typeof window !== 'undefined' && window.appDataStore &&
-          typeof window.appDataStore.getFavourites === 'function') {
-        var favs = window.appDataStore.getFavourites();
-        return Array.isArray(favs) ? favs.length : 0;
+      var raw = window.localStorage && window.localStorage.getItem('td_discovery_places');
+      if (raw) {
+        var places = JSON.parse(raw);
+        return Array.isArray(places) ? places.length : 0;
       }
-    } catch (_) { /* appDataStore may be unavailable */ }
+    } catch (_) { /* localStorage may be unavailable */ }
     return 0;
   },
   'gear-optimizer': function () {
