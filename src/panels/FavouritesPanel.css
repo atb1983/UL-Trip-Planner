@@ -288,3 +288,10 @@
 @media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}
+
+/* ── Empty/no-home state — keep hero home pill visible ────────────── */
+.fav-v2-full-empty.fav-v2-full .fav-v2-hero-home{display:block}
+
+/* ── No-home-base prompt pill — warning accent to draw attention ──── */
+.fav-v2-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.4)}
+.fav-v2-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.6)}

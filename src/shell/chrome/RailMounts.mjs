@@ -811,6 +811,22 @@ const BADGE_SOURCES = {
     } catch (_) { /* AchievementsService may be unavailable */ }
     return 0;
   },
+  'widgets': function () {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_widget_visibility');
+        if (raw) {
+          var vis = JSON.parse(raw);
+          var count = 0;
+          for (var key in vis) {
+            if (Object.prototype.hasOwnProperty.call(vis, key) && vis[key]) count++;
+          }
+          return count;
+        }
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
+    return 0;
+  },
 };
 
 /**

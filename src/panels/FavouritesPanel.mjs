@@ -110,16 +110,34 @@
     return Math.round(R * c);
   }
 
+  /** Returns {lat, lon, name} — all null/empty when no home is set.
+   *  Reads canonical globalLocationStore (getHomeLocationFlat),
+   *  falls back to legacy td_home_location. No hardcoded default. */
   function _readHomeLocation() {
-    var home = { name: 'Ciudad Real, ES', lat: 38.9839, lon: -3.9306 };
+    // Canonical store (writes user_location_coords + user_location_name)
+    try {
+      var store = window.globalLocationStore;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var loc = store.getHomeLocationFlat();
+        if (loc && loc.lat != null) {
+          return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
+        }
+      }
+    } catch (_) {}
+    // Legacy fallback
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_home_location');
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.lat != null) home = parsed;
+        if (parsed && parsed.lat != null) return parsed;
       }
     } catch (_) {}
-    return home;
+    return { name: '', lat: null, lon: null };
+  }
+
+  function _hasHomeLocation() {
+    var h = _readHomeLocation();
+    return h.lat != null && h.lon != null;
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -499,6 +517,7 @@
       }
     }
     var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
     var distText = minDist != null ? (minDist + ' km') : '—';
 
     return '<div class="fav-v2-hero">' +
@@ -511,9 +530,9 @@
           '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> categories</span>' +
         '</div>' +
       '</div>' +
-      '<div class="fav-v2-hero-home" id="fav-hero-home" role="button" tabindex="0" aria-label="Change home base">' +
+      '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
         '<div class="fav-v2-hero-home-label">Home Base</div>' +
-        '<b class="fav-v2-hero-home-val">' + _esc(home.name) + '</b>' +
+        '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : 'Set home →') + '</b>' +
       '</div>' +
       '<div class="fav-v2-sync-badge" id="fav-sync-badge" title="Sync status">' +
         '<span class="fav-v2-sync-badge-inner">☁️</span>' +
@@ -712,6 +731,7 @@
 
   function _buildCondensedView(places, total) {
     var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
     var minDist = null;
     for (var i = 0; i < places.length; i++) {
       if (places[i].dist != null && (minDist == null || places[i].dist < minDist)) {
@@ -724,7 +744,7 @@
       '<div class="fav-v2-condensed-header">' +
         '<div class="fav-v2-condensed-emoji">⭐</div>' +
         '<div class="fav-v2-condensed-title">Saved Favourites</div>' +
-        '<div class="fav-v2-condensed-sub">📍 ' + _esc(home.name) + ' · ' + total + ' saved locations</div>' +
+        '<div class="fav-v2-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
       '</div>' +
       '<div class="fav-v2-mini-stats">' +
         '<div class="fav-v2-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +
@@ -759,21 +779,44 @@
 
   function _buildFullView(places) {
     var total = places.length;
-    if (total === 0) {
-      return _buildEmptyState();
-    }
+    var hasHome = _hasHomeLocation();
 
     var sortOrder = _getSortOrder();
     var viewMode = _getViewMode();
     var S = window._sharedPanel;
-    if (!S) console.warn('[FavouritesPanel] window._sharedPanel is undefined — view toggle will not render. Ensure _shared-panel.mjs is included before FavouritesPanel.mjs.');
+    if (!S && total > 0) console.warn('[FavouritesPanel] window._sharedPanel is undefined — view toggle will not render. Ensure _shared-panel.mjs is included before FavouritesPanel.mjs.');
 
-    var viewToggleHtml = (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '');
+    var viewToggleHtml = (total > 0 && S) ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '';
     var headerActionsHtml = '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto">' +
-        '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
-        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' +
+        (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' : '') +
+        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
         (viewToggleHtml || '') +
       '</div>';
+
+    // No home base set — show a dedicated prompt to set one.
+    if (!hasHome) {
+      return '<div class="fav-v2-full fav-v2-full-empty">' +
+        '<div class="fav-v2-header">' +
+          _buildHero(places) +
+          headerActionsHtml +
+        '</div>' +
+        '<div class="panel-empty" id="fav-empty-state">' +
+          '<div class="panel-empty-ico">🏠</div>' +
+          '<h3 class="panel-empty-title">Set your home base</h3>' +
+          '<p class="panel-empty-desc">Tap the Home Base pill above to set your location, then add favourite places.</p>' +
+        '</div>' +
+      '</div>';
+    }
+
+    if (total === 0) {
+      return '<div class="fav-v2-full fav-v2-full-empty">' +
+        '<div class="fav-v2-header">' +
+          _buildHero(places) +
+          headerActionsHtml +
+        '</div>' +
+        _buildEmptyState() +
+      '</div>';
+    }
 
     var html = '<div class="fav-v2-full">' +
       // ── Header: hero banner + add location + view toggle ──────────────
@@ -1766,6 +1809,7 @@
   var _props = null;
   var _cloudSynced = false;  // tracks whether getFavouritePlaces RPC has run
   var _onlineWired = false;   // guards against duplicate 'online' listeners
+  var _locationUnsubscribe = null;  // app event bus subscription cleanup
 
   // ═════════════════════════════════════════════════════════════════════
   // Sync status helpers
@@ -1846,6 +1890,17 @@
     _props = props;
     if (!slotEl) return;
 
+    // Subscribe to location changes so the panel auto-refreshes when the
+    // user sets/updates their home location from anywhere in the app.
+    if (!_locationUnsubscribe && window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+      _locationUnsubscribe = window.globalAppEventBus.on('location:changed', function () {
+        // Re-read data and remount — _allPlaces is stale when home changes
+        // because distances need to be recalculated.
+        _allPlaces = null;
+        if (_slotEl && _slotEl.isConnected) mount(_slotEl, _props);
+      });
+    }
+
     // First mount — show loading skeleton while cloud data loads.
     // Previously this rendered with localStorage data first, then
     // re-rendered 500ms later when cloud data arrived, causing an ugly
@@ -1863,6 +1918,11 @@
     // Subsequent mounts — _allPlaces is already populated (or use localStorage fallback)
     var places = _enrichPlaces(_allPlaces || _loadFromLocal() || []);
     slotEl.innerHTML = _buildHtml(places);
+
+    // Update sidebar badge
+    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+      window.globalUpdateSidebarBadge('favourites', places.length);
+    }
 
     // Update sync badge on mount (reflects any pending changes from previous page loads)
     _updateSyncBadge();
@@ -2435,6 +2495,10 @@
     _props = null;
     _cloudSynced = false;
     _allPlaces = null;
+    if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
+      _locationUnsubscribe();
+      _locationUnsubscribe = null;
+    }
   }
 
   function refresh(slotEl, props) {
