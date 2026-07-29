@@ -179,26 +179,38 @@ var WIDGET_PANEL_ID = 'widgets';
       ? Object.keys(window.__WIDGET_CAT_LABELS).length
       : 0;
 
-    var html = '<div class="sheet-condensed wp-sheet">';
-    html += '<div class="wp-header">'
-      + '<div class="wp-header-icon">🧩</div>'
-      + '<div class="wp-header-title">Widget Gallery</div>'
-      + '<div class="wp-header-sub">Dashboard widgets & floating interactive cards</div>'
-      + '</div>';
+    // ── Canonical header: hero + actions ────────────────────────────
+    var html = '<div class="sheet-condensed wp-sheet">' +
+      '<div class="wp-v2-header">' +
+        '<div class="wp-v2-hero">' +
+          '<div class="wp-v2-hero-ico" aria-hidden="true">🧩</div>' +
+          '<div class="wp-v2-hero-body">' +
+            '<div class="wp-v2-hero-title">Widget Gallery</div>' +
+            '<div class="wp-v2-hero-stats">' +
+              '<span>🟢 <strong class="wp-v2-hero-accent">' + activeCount + '</strong> Active</span>' +
+              '<span>📋 <strong>' + totalCount + '</strong> Available</span>' +
+              '<span>📁 <strong class="wp-v2-hero-accent">' + catCount + '</strong> Categories</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="wp-v2-header-actions">' +
+          '<button class="panel-btn panel-btn-primary wp-v2-open-full-btn" id="widget-panel-open-full" type="button"><span class="wg-panel-full-icon">⛶</span> Open Full (' + totalCount + ')</button>' +
+          '<div class="wp-v2-overflow-wrap" id="wp-overflow-wrap">' +
+            '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wp-overflow-btn" type="button" aria-label="More options">⋯</button>' +
+            '<div class="wp-v2-overflow-popover" id="wp-overflow-popover" hidden>' +
+              '<div class="wp-v2-overflow-section">' +
+                '<div class="wp-v2-overflow-label">Sort by</div>' +
+                '<button class="wp-v2-overflow-action active" data-wp-sort="name" type="button">🔤 Name</button>' +
+                '<button class="wp-v2-overflow-action" data-wp-sort="category" type="button">📁 Category</button>' +
+              '</div>' +
+              '<div class="wp-v2-overflow-divider"></div>' +
+              '<button class="wp-v2-overflow-action" id="wp-refresh-btn" type="button">🔄 Refresh</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
 
-    // Mini Stats
-    html += '<div class="wp-mini-stats"><div class="wp-mini-stat">'
-      + '<div class="wp-mini-stat-value">' + activeCount + '</div>'
-      + '<div class="wp-mini-stat-label">Active</div>'
-      + '</div><div class="wp-mini-stat">'
-      + '<div class="wp-mini-stat-value wp-mini-stat-value--accent">' + totalCount + '</div>'
-      + '<div class="wp-mini-stat-label">Available</div>'
-      + '</div><div class="wp-mini-stat">'
-      + '<div class="wp-mini-stat-value wp-mini-stat-value--success">' + catCount + '</div>'
-      + '<div class="wp-mini-stat-label">Categories</div>'
-      + '</div></div>';
-
-    // Widget list
+    // Widget list (kept as-is — canonical card design)
     html += '<div class="wp-list-section"><div class="wp-list-title">Active Widgets</div>'
       + '<div class="wp-list">';
     for (var i = 0; i < Math.min(enabledCat.length, 5); i++) {
@@ -215,12 +227,6 @@ var WIDGET_PANEL_ID = 'widgets';
         + '</div>';
     }
     html += '</div></div>';
-
-    // C3: button icon size via CSS class, not inline style
-    html += '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full">'
-      + '<span class="wg-panel-full-icon">⛶</span> Open Full Widget Gallery (' + totalCount + ')'
-      + '</button>'
-      + '</div>';
 
     return html;
   }

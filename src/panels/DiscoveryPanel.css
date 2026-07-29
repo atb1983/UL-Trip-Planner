@@ -40,42 +40,42 @@
    ═══════════════════════════════════════════════════════════════════ */
 .disc-full{padding:16px 20px 24px;display:flex;flex-direction:column;gap:14px;position:relative}
 
-/* ── Header: hero on top, actions below ──────────────────────── */
-.disc-header{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+/* ── Header: hero on top, actions below (Discovery has more actions than Favourites) ── */
+.disc-header{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-bottom:14px}
+.disc-header > *{margin-top:0;margin-bottom:0}
+.disc-header button,.disc-header input,.disc-header label{margin:0}
 .disc-header .disc-hero{flex:0 0 auto;width:100%}
 
-/* ── Hero banner (matches mockup dp-hero) ──────────────────────────── */
-.disc-hero{background:linear-gradient(135deg,rgba(6,182,212,0.10),rgba(16,185,129,0.06));border:1px solid rgba(6,182,212,0.16);border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px;flex-wrap:wrap;position:relative}
-.disc-hero-ico{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(16,185,129,0.14));display:grid;place-items:center;font-size:26px;flex-shrink:0;box-shadow:0 0 28px rgba(6,182,212,0.14)}
+/* ── Hero banner (matches FavouritesPanel canonical .fav-v2-hero) ──── */
+.disc-hero{background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(16,185,129,0.05));border:1px solid rgba(6,182,212,0.18);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}
+.disc-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}
 .disc-hero-body{flex:1;min-width:0}
-.disc-hero-title{font-family:'Outfit',sans-serif;font-weight:850;font-size:17px;margin-bottom:5px;color:var(--text-primary,#f8fafc)}
-.disc-hero-stats{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}
+.disc-hero-title{font-family:'Outfit',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
+.disc-hero-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}
 .disc-hero-stats strong{color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
 .disc-hero-accent{color:var(--accent,#06b6d4)}
 .disc-hero-warning{color:var(--warning,#f59e0b)}
 
-/* ── Hero pills — row layout (matches mockup dp-hero-pills) ────────── */
-.disc-hero-pills{display:flex;gap:8px;flex-shrink:0}
-
-/* Generic pill — used by both Scan Radius and Home Base (shared builder output) */
-.disc-hero-pill{font-size:11px;color:var(--text-secondary,#94a3b8);text-align:right;flex-shrink:0;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 8px;border:1px solid rgba(6,182,212,0.15);line-height:1.5;display:flex;flex-direction:column;align-items:flex-end;background:rgba(6,182,212,0.05)}
-.disc-hero-pill:hover{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.25)}
-.disc-hero-pill:active{transform:scale(0.97)}
-.disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-secondary,#94a3b8)}
-.disc-hero-pill-val{color:var(--accent,#06b6d4);font-weight:700;font-size:12px}
-
-/* Scan radius pill — now in header actions row next to Search Near By */
-.disc-hero-pill--inline{flex-direction:row;align-items:center;gap:6px;align-self:stretch;padding:0 12px;text-align:left;white-space:nowrap;font-size:11px}
-.disc-hero-pill--inline .disc-hero-pill-label{margin-bottom:0}
-
-/* Scan radius pill in header actions */
-#disc-hero-radius:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.30)}
+/* ── Home base pill — matches Favourites .fav-v2-hero-home pattern ── */
+.disc-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0}
+.disc-hero-home:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}
+.disc-hero-home:active{transform:scale(0.97)}
+.disc-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
+.disc-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
 
 /* Home base pill — unset state (dashed amber border) */
 .disc-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
 .disc-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
-.disc-hero-home-unset .disc-hero-pill-val{color:var(--warning,#f59e0b)}
+.disc-hero-home-unset .disc-hero-home-val{color:var(--warning,#f59e0b)}
+
+/* ── Scan radius pill — inline in header actions row (separate from hero home pill) ── */
+.disc-hero-pill{font-size:11px;color:var(--text-secondary,#94a3b8);flex-shrink:0;cursor:pointer;transition:all .15s ease;border-radius:8px;border:1px solid rgba(6,182,212,0.15);line-height:1.5;background:rgba(6,182,212,0.05);display:flex;flex-direction:row;align-items:center;gap:6px;align-self:stretch;padding:0 12px;text-align:left;white-space:nowrap}
+.disc-hero-pill:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.30)}
+.disc-hero-pill:active{transform:scale(0.97)}
+.disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:0;color:var(--text-secondary,#94a3b8)}
+.disc-hero-pill-val{color:var(--accent,#06b6d4);font-weight:700;font-size:12px}
 
 /* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
@@ -190,7 +190,8 @@
 .disc-row-cb{width:44px}
 /* Table row checkbox — always visible, matches mockup dp-card-cb in table */
 .disc-row-cb .panel-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12);opacity:1;pointer-events:auto}
-.disc-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.05);border-bottom:1px solid rgba(6,182,212,0.16);font-family:'Outfit',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px;cursor:pointer;transition:background .15s ease}
+/* Table group row — matches Favourites .fav-v2-table-group-row */
+.disc-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.18);font-family:'Outfit',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px;cursor:pointer;transition:background .15s ease}
 .disc-table-group-row td:hover{background:rgba(6,182,212,0.10)}
 .disc-table-group-row.collapsed td{background:rgba(255,255,255,0.02);border-bottom-color:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}
 .disc-table-group-row.collapsed td:hover{background:rgba(255,255,255,0.04)}
@@ -207,6 +208,7 @@
 .disc-no-results-title{font-family:'Outfit',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);margin:0 0 6px}
 .disc-no-results-desc{font-size:13px;color:var(--text-secondary,#94a3b8);margin:0;line-height:1.5}
 .disc-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.disc-full-empty.disc-full .disc-hero-home{display:block}
 .disc-full-empty.disc-full .disc-hero-pill{display:flex}
 
 /* ═══════════════════════════════════════════════════════════════════
