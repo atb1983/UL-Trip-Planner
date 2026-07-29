@@ -43,6 +43,14 @@
 .fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}
 
 
+.fav-v2-card .panel-card-footer{padding:6px 12px;justify-content:flex-end;gap:4px;border-top-color:rgba(255,255,255,0.04)}
+
+/* Hide action buttons by default, reveal on hover/focus — same pattern as checkbox */
+.fav-v2-card .panel-card-footer .panel-card-actions{opacity:0;pointer-events:none;transition:opacity .15s ease}
+.fav-v2-card:hover .panel-card-footer .panel-card-actions,
+.fav-v2-card:focus-within .panel-card-footer .panel-card-actions{opacity:1;pointer-events:auto}
+
+
 
 .fav-v2-cat-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 .fav-v2-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content}
@@ -111,7 +119,17 @@
 .fav-v2-card-chk input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .fav-v2-card-chk .box{font-size:13px;color:transparent;line-height:1;font-weight:900}
 .fav-v2-card-chk.checked .box{color:#0b0f19}
-.fav-v2-card.has-cb .panel-card-badge--cat{left:42px}
+.fav-v2-card .panel-card-badge--cat{left:42px}
+.fav-v2-card.has-cb .panel-card-badge--cat{left:46px}
+
+/* Show checkbox on card hover, keyboard focus, or when checked */
+.fav-v2-card .fav-v2-card-chk{opacity:0;pointer-events:none}
+.fav-v2-card:hover .fav-v2-card-chk,
+.fav-v2-card:focus-within .fav-v2-card-chk{opacity:1;pointer-events:auto}
+.fav-v2-card .fav-v2-card-chk.checked{opacity:1;pointer-events:auto}
+
+/* Selected card border when checkbox is checked */
+.fav-v2-card:has(.fav-v2-card-chk.checked){border-color:var(--accent,#06b6d4);box-shadow:0 0 0 1px rgba(6,182,212,0.30),0 16px 40px rgba(6,182,212,0.18)}
 
 .fav-v2-card-item:not(.fav-v2-card) .panel-card-badge--cat{left:34px}
 
