@@ -352,23 +352,29 @@
     return html;
   }
 
+  /** Canonical hero banner — matches FavouritesPanel _buildHero() pattern.
+   *  Manual HTML (not S.buildHeroBanner) so the home pill gets its own
+   *  dedicated .disc-hero-home class with border-left separator. */
   function _buildHeroBanner(places) {
     var total = places.length;
     var savedCount = _countSaved(places);
     var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
 
-    var stats = [
-      { icon: '🧭', value: total, label: 'discovered' },
-      { icon: '⭐', value: savedCount, label: 'saved', warning: true }
-    ];
-
-    return S.buildHeroBanner({
-      icon: '🧭',
-      title: 'Discovery Feed',
-      stats: stats,
-      sidePill2: { label: 'Home Base', value: (home.lat != null ? home.name : 'Set home →'), id: 'disc-hero-home', className: (home.lat == null ? 'disc-hero-home-unset' : '') },
-      classPrefix: CP
-    });
+    return '<div class="disc-hero">' +
+      '<div class="disc-hero-ico" aria-hidden="true">🧭</div>' +
+      '<div class="disc-hero-body">' +
+        '<div class="disc-hero-title">Discovery Feed</div>' +
+        '<div class="disc-hero-stats">' +
+          '<span>🧭 <strong>' + total + '</strong> discovered</span>' +
+          '<span>⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> saved</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
+        '<div class="disc-hero-home-label">Home Base</div>' +
+        '<b class="disc-hero-home-val">' + _esc(hasHome ? home.name : 'Set home →') + '</b>' +
+      '</div>' +
+    '</div>';
   }
 
   function _buildToolbar() {
@@ -457,6 +463,7 @@
   function _buildFullView(places) {
     var total = places.length;
     var hasHome = _hasHomeLocation();
+    var home = _readHomeLocation();
     // Build the inner header (hero + actions) — shared by empty & non-empty.
     // Overflow menu (⋯) lives inside the actions row, right-aligned.
     var overflowHtml = (total > 0 ? '<div class="disc-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
@@ -478,8 +485,8 @@
       '<div class="disc-header">' +
         _buildHeroBanner(places) +
       '<div class="disc-header-actions">' +
-          (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By</button>' : '') +
-          (hasHome ? '<div class="disc-hero-pill disc-hero-pill--inline" id="disc-hero-radius" role="button" tabindex="0" aria-label="Scan Radius"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">Scan Radius</div><b class="disc-hero-pill-val">50 km</b></div>' : '') +
+          (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' : '') +
+          (hasHome ? '<div class="disc-hero-pill" id="disc-hero-radius" role="button" tabindex="0" aria-label="Scan Radius"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">Scan Radius</div><b class="disc-hero-pill-val">50 km</b></div>' : '') +
           (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
           overflowHtml +
         '</div>' +
@@ -514,8 +521,6 @@
         }) +
         '</div>';
     }
-
-    var home = _readHomeLocation();
 
     // Sort places per persisted sort order (mutates in-place so caller sees the order)
     var sortOrder = 'az';
