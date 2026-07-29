@@ -44,6 +44,7 @@
   };
 
   var ALL_CATS = ['All', 'Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'];
+  var SORTED_CATS = ALL_CATS.slice(1).sort();
 
   // SAMPLE_IMAGES fallback when no image URL is set
   var SAMPLE_IMAGES = [
@@ -531,12 +532,13 @@
       '<div class="fav-v2-search-wrap">' +
         '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
         '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
+        '<button type="button" class="fav-search-clear" id="fav-search-clear" aria-label="Clear search" style="display:none">✕</button>' +
       '</div>' +
       // Sort segmented control
       '<div class="fav-v2-sort-seg" role="group" aria-label="Sort order">' +
-        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'az' ? ' active' : '') + '" data-sort="az" type="button" aria-pressed="' + (activeSort === 'az') + '">🔤 A–Z</button>' +
-        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'recent' ? ' active' : '') + '" data-sort="recent" type="button" aria-pressed="' + (activeSort === 'recent') + '">🆕 Recent</button>' +
-        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'nearby' ? ' active' : '') + '" data-sort="nearby" type="button" aria-pressed="' + (activeSort === 'nearby') + '">📍 Nearby</button>' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'az' ? ' active' : '') + '" data-sort="az" type="button" aria-pressed="' + (activeSort === 'az' ? 'true' : 'false') + '">🔤 A–Z</button>' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'recent' ? ' active' : '') + '" data-sort="recent" type="button" aria-pressed="' + (activeSort === 'recent' ? 'true' : 'false') + '">🆕 Recent</button>' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'nearby' ? ' active' : '') + '" data-sort="nearby" type="button" aria-pressed="' + (activeSort === 'nearby' ? 'true' : 'false') + '">📍 Nearby</button>' +
       '</div>' +
     '</div>';
     return html;
@@ -552,8 +554,8 @@
     var total = places.length;
     var html = '<div class="fav-v2-cat-chips" role="group" aria-label="Category filter">' +
       '<button class="fav-v2-cat-chip' + (activeCat === 'All' ? ' active' : '') + '" data-cat="all" type="button">All (' + total + ')</button>';
-    for (var c = 1; c < ALL_CATS.length; c++) {
-      var cn = ALL_CATS[c];
+    for (var cs = 0; cs < SORTED_CATS.length; cs++) {
+      var cn = SORTED_CATS[cs];
       var cnt = counts[cn] || 0;
       if (cnt === 0 && activeCat !== cn) continue;
       html += '<button class="fav-v2-cat-chip' + (activeCat === cn ? ' active' : '') + '" data-cat="' + cn + '" type="button">' + (CAT_EMOJI[cn] || '📍') + ' ' + cn + (cnt > 0 ? ' (' + cnt + ')' : '') + '</button>';
@@ -632,13 +634,12 @@
       : 'Update location details, notes, or category.';
 
     var catOptions = '';
-    var sortedCats = ALL_CATS.slice(1).sort();
     var selectedCat = place.category && ALL_CATS.indexOf(place.category) >= 1 ? place.category : 'Other';
-    for (var c = 0; c < sortedCats.length; c++) {
-      catOptions += '<option value="' + sortedCats[c] + '"' + (selectedCat === sortedCats[c] ? ' selected' : '') + '>' + (CAT_EMOJI[sortedCats[c]] || '') + ' ' + sortedCats[c] + '</option>';
+    for (var c = 0; c < SORTED_CATS.length; c++) {
+      catOptions += '<option value="' + SORTED_CATS[c] + '"' + (selectedCat === SORTED_CATS[c] ? ' selected' : '') + '>' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
     }
 
-    var catLabel = place.category && ALL_CATS.indexOf(place.category) >= 1 ? place.category : 'Other';
+    var catLabel = selectedCat;
     var previewEmoji = CAT_EMOJI[catLabel] || '📍';
     var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
     var alreadyValidated = !isNew && place.lat != null && place.lon != null;
@@ -770,6 +771,7 @@
     var viewToggleHtml = (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '');
     var headerActionsHtml = '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto">' +
         '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
+        '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' +
         (viewToggleHtml || '') +
       '</div>';
 
@@ -803,6 +805,8 @@
         var gItems = groups[gName];
         var gEmoji = CAT_EMOJI[gName] || '📍';
         html += '<div class="fav-v2-group-header"><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></div>';
+        // Sort items within group by name
+        gItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
         for (var gii = 0; gii < gItems.length; gii++) {
           html += _buildGridCard(gItems[gii], flatIdx++);
         }
@@ -833,6 +837,8 @@
         var tgItems = tGroups[tgName];
         var tgEmoji = CAT_EMOJI[tgName] || '📍';
         html += '<tr class="fav-v2-table-group-row"><td colspan="4"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+        // Sort items within group by name
+        tgItems.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
         for (var tri = 0; tri < tgItems.length; tri++) {
           html += _buildTableRow(tgItems[tri], tFlatIdx++);
         }
@@ -852,6 +858,10 @@
       '<div class="panel-bulk-bar" id="fav-bulk-bar">' +
         '<span class="panel-bulk-count"><span class="n" id="fav-bulk-count">0</span> selected</span>' +
         '<div class="panel-bulk-actions">' +
+          '<select class="panel-field-select fav-bulk-cat-select" id="fav-bulk-category" aria-label="Change category">' +
+            '<option value="">Change category…</option>' +
+            SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+          '</select>' +
           '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button">🗑️ Delete</button>' +
           '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">Clear</button>' +
         '</div>' +
@@ -863,6 +873,15 @@
 
   function _buildHtml(places) {
     _injectCss();
+    if (!places) {
+      // Loading skeleton — shown while data is being fetched
+      return '<div class="fav-v2-root">' +
+        '<div class="fav-v2-loading">' +
+          '<div class="fav-v2-loading-spinner">⏳</div>' +
+          '<div class="fav-v2-loading-text">Loading your favourites…</div>' +
+        '</div>' +
+      '</div>';
+    }
     var sorted = _sortPlaces(places);
 
     return '<div class="fav-v2-root">' +
@@ -1455,16 +1474,20 @@
       '<div class="fav-v2-detail-notes">' +
         '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
       '</div>' +
-      // ── Actions: Map + Edit + Share ──
+      // ── Sticky actions bar (2 rows: primary + secondary) ──
       '<div class="fav-v2-detail-actions">' +
-        '<button type="button" class="panel-btn panel-btn-primary fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
-        '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
-        '<button type="button" class="panel-btn panel-btn-ghost fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '">🔗 Share</button>' +
-      '</div>' +
-      // ── Secondary actions: Plan trip + Delete ──
-      '<div class="fav-v2-detail-actions-sec">' +
-        '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
-        '<button type="button" class="panel-btn panel-btn-danger panel-btn-sm fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🗑️ Delete</button>' +
+        // Row 1: primary CTAs
+        '<div class="fav-v2-detail-actions-primary">' +
+          '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
+        '</div>' +
+        // Row 2: secondary + utility
+        '<div class="fav-v2-detail-actions-secondary">' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '">🔗 Share</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🏠 Set as home</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
+          '<button type="button" class="panel-btn panel-btn-danger fav-del-btn fav-del-btn-detail" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">🗑️ Delete</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -1596,6 +1619,27 @@
               }
             }, 150);
           }, 100);
+        });
+      }
+
+      // Set as home button in detail subpanel
+      var setHomeBtn = content.querySelector('.fav-set-home-btn');
+      if (setHomeBtn) {
+        setHomeBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var lat = parseFloat(setHomeBtn.getAttribute('data-lat'));
+          var lon = parseFloat(setHomeBtn.getAttribute('data-lon'));
+          var name = setHomeBtn.getAttribute('data-name') || 'Home';
+          if (isNaN(lat) || isNaN(lon)) {
+            if (typeof globalShowToast === 'function') globalShowToast('Cannot set home — invalid coordinates.', 'warning');
+            return;
+          }
+          try {
+            window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
+            if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
+          } catch (_) {
+            if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
+          }
         });
       }
 
@@ -1777,22 +1821,23 @@
     _props = props;
     if (!slotEl) return;
 
-    // Use cached cloud data if available, otherwise localStorage
-    var places = _enrichPlaces(_allPlaces || _loadFromLocal() || []);
-
-    slotEl.innerHTML = _buildHtml(places);
-
-    // ── Wire events ──────────────────────────────────────────────────
-
-    // Async cloud load on first mount — fetches from getFavouritePlaces RPC
-    // and re-renders if cloud data differs from localStorage. On subsequent
-    // mounts, _allPlaces is already cached so this is a no-op.
+    // First mount — show loading skeleton while cloud data loads.
+    // Previously this rendered with localStorage data first, then
+    // re-rendered 500ms later when cloud data arrived, causing an ugly
+    // flash where elements appeared at full width then snapped to the
+    // correct layout. Now we wait for data before rendering content.
     if (!_cloudSynced) {
       _cloudSynced = true;
+      slotEl.innerHTML = _buildHtml(null);  // loading skeleton
       _loadPlaces(function () {
         if (_slotEl === slotEl) mount(slotEl, props);
       });
+      return;
     }
+
+    // Subsequent mounts — _allPlaces is already populated (or use localStorage fallback)
+    var places = _enrichPlaces(_allPlaces || _loadFromLocal() || []);
+    slotEl.innerHTML = _buildHtml(places);
 
     // Update sync badge on mount (reflects any pending changes from previous page loads)
     _updateSyncBadge();
@@ -1979,17 +2024,33 @@
       });
     }
 
-    // ── Search filter ────────────────────────────────────────────────
+    // ── Search filter + clear button ────────────────────────────────
     var searchInput = slotEl.querySelector('#fav-panel-search');
+    var searchClear = slotEl.querySelector('#fav-search-clear');
+    function _applySearchFilter() {
+      var q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+      var cards = slotEl.querySelectorAll('.fav-v2-card-item');
+      for (var i = 0; i < cards.length; i++) {
+        var txt = cards[i].textContent.toLowerCase();
+        cards[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+      }
+      _updateNoResults(slotEl);
+      // Toggle clear button visibility
+      if (searchClear) {
+        searchClear.style.display = q ? '' : 'none';
+      }
+    }
     if (searchInput) {
-      searchInput.addEventListener('input', function () {
-        var q = searchInput.value.toLowerCase().trim();
-        var cards = slotEl.querySelectorAll('.fav-v2-card-item');
-        for (var i = 0; i < cards.length; i++) {
-          var txt = cards[i].textContent.toLowerCase();
-          cards[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+      searchInput.addEventListener('input', _applySearchFilter);
+      searchInput.addEventListener('search', _applySearchFilter);  // handle native clear
+    }
+    if (searchClear) {
+      searchClear.addEventListener('click', function () {
+        if (searchInput) {
+          searchInput.value = '';
+          searchInput.focus();
         }
-        _updateNoResults(slotEl);
+        _applySearchFilter();
       });
     }
 
@@ -2177,6 +2238,72 @@
           var inp = ch.querySelector('input'); if (inp) inp.checked = false;
         });
         _updateBulkBar(slotEl);
+      });
+    }
+
+    // ── Map all button — opens the map panel showing all locations ──
+    var mapAllBtn = slotEl.querySelector('#fav-map-all-btn');
+    if (mapAllBtn) {
+      mapAllBtn.addEventListener('click', function () {
+        var places = _allPlaces || _loadFromLocal();
+        if (!places.length) {
+          if (typeof globalShowToast === 'function') globalShowToast('No locations to show on map.', 'info');
+          return;
+        }
+        // Find the first place with valid coords to center the map.
+        var center = null;
+        for (var mi = 0; mi < places.length; mi++) {
+          if (places[mi].lat != null && places[mi].lon != null) {
+            center = places[mi];
+            break;
+          }
+        }
+        if (!center) {
+          if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'info');
+          return;
+        }
+        if (typeof window.globalOpenMapView === 'function') {
+          window.globalOpenMapView(center.lat, center.lon, center.name);
+        } else if (typeof globalShowToast === 'function') {
+          globalShowToast('Map view is not available.', 'warning');
+        }
+      });
+    }
+
+    // ── Bulk category change ─────────────────────────────────────────
+    var bulkCatSelect = slotEl.querySelector('#fav-bulk-category');
+    if (bulkCatSelect) {
+      bulkCatSelect.addEventListener('change', function () {
+        var newCat = bulkCatSelect.value;
+        if (!newCat) return;
+        var ids = Object.keys(_selectedIds);
+        if (!ids.length) return;
+        var places = _allPlaces || _loadFromLocal();
+        var changed = false;
+        for (var bi = 0; bi < places.length; bi++) {
+          if (_selectedIds[places[bi].id]) {
+            places[bi].category = newCat;
+            changed = true;
+          }
+        }
+        if (changed) {
+          _allPlaces = places;
+          _saveLocal(places);
+          // Mark as pending sync for each changed place
+          for (var si = 0; si < places.length; si++) {
+            if (_selectedIds[places[si].id]) {
+              _removePendingChange('save', places[si].id);
+              _addPendingChange('save', places[si]);
+            }
+          }
+          _updateSyncBadge();
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('📁 Category updated for ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '.', 'success');
+          }
+          _deselectAll();
+          if (_slotEl) mount(_slotEl, _props);
+        }
+        bulkCatSelect.value = '';
       });
     }
 
