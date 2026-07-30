@@ -130,7 +130,7 @@ function _celestialPanelReadEvents() {
       var ev = raw[i];
       if (!ev) continue;
       var d = _celDate(ev.date || ev.timestamp || ev.eventDate);
-      if (d && d.getTime() < now - 86400000) continue;
+      if (d && d.getTime() < now) continue;
       events.push({
         name: ev.name || ev.title || 'Celestial Event',
         type: ev.type || ev.category || 'meteor',
@@ -479,30 +479,30 @@ function _celestialPanelBuildBodyHtml(props) {
   // Table View Container (grouped by month, hidden by default)
   var tableMonthGroups = _groupEventsByMonth(events);
   html += '<div id="cel-view-table-container" style="display:none;width:100%;overflow-x:auto;">'
-    + '<table id="cel-view-table" style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">'
+    + '<table id="cel-view-table" class="cel-table">'
     + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
     + '<tr>'
-    + '<th class="cel-sort-th" data-sort="name" style="padding:10px;width:40px;cursor:pointer;user-select:none;">Icon</th>'
-    + '<th class="cel-sort-th" data-sort="name" style="padding:10px;cursor:pointer;user-select:none;">Event Name ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="type" style="padding:10px;cursor:pointer;user-select:none;">Category ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="date" style="padding:10px;cursor:pointer;user-select:none;">Date ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="desc" style="padding:10px;cursor:pointer;user-select:none;">Peak / Info ⇅</th>'
-    + '<th style="padding:10px;text-align:right;">Action</th>'
+    + '<th class="cel-th-icon">Icon</th>'
+    + '<th class="cel-sort-th" data-sort="name">Event Name ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="type">Category ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="date">Date ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="desc">Peak / Info ⇅</th>'
+    + '<th class="cel-td-action">Action</th>'
     + '</tr>'
     + '</thead>'
     + '<tbody>';
   for (var tmg = 0; tmg < tableMonthGroups.length; tmg++) {
     var tmgp = tableMonthGroups[tmg];
-    html += '<tr><td colspan="6" style="padding:8px 10px;font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.01);">📅 ' + _escCele(tmgp.label) + ' (' + tmgp.items.length + ')</td></tr>';
+    html += '<tr class="cel-group-row"><td colspan="6">📅 ' + _escCele(tmgp.label) + ' (' + tmgp.items.length + ')</td></tr>';
     for (var tmk = 0; tmk < tmgp.items.length; tmk++) {
       var etm = tmgp.items[tmk];
-      html += '<tr class="cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;">'
-        + '<td style="padding:10px;font-size:18px;">' + _celIcon(etm.type) + '</td>'
-        + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escCele(etm.name) + '</td>'
-        + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);text-transform:capitalize;">' + _escCele(etm.type) + '</td>'
-        + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;white-space:nowrap;">' + (etm.date ? _celDateLabel(etm.date) : 'UPCOMING') + '</td>'
-        + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escCele(_celDesc(etm)) + '</td>'
-        + '<td style="padding:10px;text-align:right;"><button type="button" class="btn" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);">Inspect</button></td>'
+      html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '">'
+        + '<td class="cel-td-icon">' + _celIcon(etm.type) + '</td>'
+        + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
+        + '<td class="cel-td-cat">' + _escCele(etm.type) + '</td>'
+        + '<td class="cel-td-date">' + (etm.date ? _celDateLabel(etm.date) : 'UPCOMING') + '</td>'
+        + '<td class="cel-td-desc">' + _escCele(_celDesc(etm)) + '</td>'
+        + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">Inspect</button></td>'
         + '</tr>';
     }
   }
@@ -632,7 +632,7 @@ function celestialPanelMount(slotEl, props) {
       var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
       for (var i = 0; i < items.length; i++) {
         var txt = items[i].textContent.toLowerCase();
-        items[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+        items[i].classList.toggle('cel-filter-hidden', !!(q && txt.indexOf(q) === -1));
       }
     });
   }
@@ -651,7 +651,7 @@ function celestialPanelMount(slotEl, props) {
         var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
         for (var i = 0; i < items.length; i++) {
           var icat = items[i].getAttribute('data-cat');
-          items[i].style.display = (cat === 'all' || icat === cat) ? '' : 'none';
+          items[i].classList.toggle('cel-filter-hidden', cat !== 'all' && icat !== cat);
         }
       });
     })(chips[c]);
@@ -736,13 +736,13 @@ function celestialPanelMount(slotEl, props) {
       for (var i = 0; i < grp.items.length; i++) {
         var et = grp.items[i];
         var idx = events.indexOf(et);
-        html += '<tr class="cel-item-clickable" data-event-idx="' + idx + '" data-cat="' + _escCele(et.type) + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;">'
-          + '<td style="padding:10px;font-size:18px;">' + _celIcon(et.type) + '</td>'
-          + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escCele(et.name) + '</td>'
-          + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);text-transform:capitalize;">' + _escCele(et.type) + '</td>'
-          + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;">' + (et.date ? _celDateLabel(et.date) : 'UPCOMING') + '</td>'
-          + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escCele(_celDesc(et)) + '</td>'
-          + '<td style="padding:10px;text-align:right;"><button type="button" class="btn" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);">Inspect</button></td>'
+        html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + idx + '" data-cat="' + _escCele(et.type) + '">'
+          + '<td class="cel-td-icon">' + _celIcon(et.type) + '</td>'
+          + '<td class="cel-td-name">' + _escCele(et.name) + '</td>'
+          + '<td class="cel-td-cat">' + _escCele(et.type) + '</td>'
+          + '<td class="cel-td-date">' + (et.date ? _celDateLabel(et.date) : 'UPCOMING') + '</td>'
+          + '<td class="cel-td-desc">' + _escCele(_celDesc(et)) + '</td>'
+          + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">Inspect</button></td>'
           + '</tr>';
       }
     }
@@ -827,8 +827,8 @@ if (typeof window !== 'undefined') {
 
    window._planTripFromEvent = function (btn) {
      if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
-     if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-       try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+     if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+       try { window.globalRightInspector.close(); } catch (_) {}
      }
      var name = btn.getAttribute('data-event-name') || 'Celestial Trip';
     var dateTs = btn.getAttribute('data-event-date');
