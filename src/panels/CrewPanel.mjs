@@ -414,58 +414,98 @@
       : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
-    return '<div class="cv2-form-root" style="padding:18px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)">' +
+    var html = '<div class="cv2-form-root">' +
 
+      // Type toggle
       '<div class="cv2-form-type-grid">' +
         '<button id="edit-type-explorer" data-edit-type="explorer" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 Human</button>' +
         '<button id="edit-type-partner" data-edit-type="partner" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 Pet</button>' +
       '</div>' +
 
-      '<div id="edit-avatar-preview" style="width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + avatarStyle + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px">' +
-        (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
-      '</div>' +
-
-      '<div style="text-align:center;margin-bottom:12px"><div class="cv2-form-label" style="margin-bottom:6px">Avatar Emoji</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center" id="edit-emoji-picker">' +
-          EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" style="width:30px;height:30px;border-radius:6px;border:1px solid ' + (m.emoji === e ? 'rgba(6,182,212,0.5)' : 'rgba(255,255,255,0.08)') + ';background:' + (m.emoji === e ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)') + ';font-size:14px;cursor:pointer;display:grid;place-items:center">' + e + '</button>'; }).join('') +
+      // Avatar with pencil overlay → toggles Image URL section
+      '<div style="text-align:center;margin:14px 0 6px">' +
+        '<div class="cv2-avatar-edit-wrap" style="width:80px;height:80px;margin:0 auto;position:relative;display:inline-block">' +
+          '<div id="edit-avatar-preview" style="width:80px;height:80px;border-radius:50%;' + avatarStyle + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px">' +
+            (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
+          '</div>' +
+          '<button class="cv2-avatar-pencil" data-edit-toggle="edit-img-section" aria-label="Change image" type="button">✏️</button>' +
         '</div>' +
       '</div>' +
 
-      '<div class="cv2-form-field"><label class="cv2-form-label">Image URL</label>' +
-        '<div class="cv2-form-input-wrap">' +
-          '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-form-input" style="flex:1;min-width:0">' +
-          '<button id="edit-random-img" class="cv2-form-rand-btn">🎲 Random</button>' +
+      // Image URL — collapsed by default
+      '<div id="edit-img-section" class="cv2-edit-collapsible collapsed" style="margin-bottom:10px">' +
+        '<div class="cv2-form-field"><label class="cv2-form-label">Image URL</label>' +
+          '<div class="cv2-form-input-wrap">' +
+            '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-form-input" style="flex:1;min-width:0">' +
+            '<button id="edit-random-img" class="cv2-form-rand-btn" type="button">🎲 Random</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
+      // Emoji display with pencil → toggles picker
+      '<div style="text-align:center;margin-bottom:4px">' +
+        '<div class="cv2-emoji-edit-wrap">' +
+          '<span id="edit-emoji-display" class="cv2-emoji-display' + (m.emoji ? ' cv2-emoji-sel-highlight' : '') + '">' + (m.emoji || '😀') + '</span>' +
+          '<button class="cv2-emoji-pencil" data-edit-toggle="edit-emoji-section" aria-label="Change emoji" type="button">✏️</button>' +
+        '</div>' +
+      '</div>' +
+
+      // Emoji picker — collapsed by default
+      '<div id="edit-emoji-section" class="cv2-edit-collapsible collapsed">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding:4px 0" id="edit-emoji-picker">' +
+          EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" style="width:30px;height:30px;border-radius:6px;border:1px solid ' + (m.emoji === e ? 'rgba(6,182,212,0.5)' : 'rgba(255,255,255,0.08)') + ';background:' + (m.emoji === e ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)') + ';font-size:14px;cursor:pointer;display:grid;place-items:center" type="button">' + e + '</button>'; }).join('') +
+        '</div>' +
+      '</div>' +
+
+      // Name (always visible)
       '<div class="cv2-form-field"><label class="cv2-form-label">Name</label>' +
         '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="e.g., Jordan Smith" class="cv2-form-input"></div>' +
 
+      // Role (always visible)
       '<div class="cv2-form-field"><label class="cv2-form-label">' + (isPet ? 'Species' : 'Role') + '</label>' +
         '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" class="cv2-form-input"></div>' +
 
+      // Weight (always visible)
       '<div class="cv2-form-field"><label class="cv2-form-label">Body Weight: <span id="edit-weight-val" style="color:var(--accent,#06b6d4)">' + (m.weight || 75) + ' kg</span></label>' +
         '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" class="cv2-form-slider"></div>' +
 
-      // Pet size section — always rendered but hidden if explorer
-      '<div id="edit-pet-section" class="cv2-form-field" style="display:' + (isPet ? '' : 'none') + '"><label class="cv2-form-label">Size</label>' +
-        '<div style="display:flex;gap:6px" id="edit-pet-size">' +
-          PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" style="flex:1;padding:8px;border-radius:8px;border:1px solid ' + (m.petSize === s ? 'rgba(167,139,250,0.45)' : 'rgba(255,255,255,0.1)') + ';background:' + (m.petSize === s ? 'rgba(167,139,250,0.12)' : 'rgba(255,255,255,0.03)') + ';color:' + (m.petSize === s ? '#c4b5fd' : 'var(--text-secondary,#94a3b8)') + ';font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;text-transform:capitalize">' + s + '</button>'; }).join('') +
-        '</div>' +
-        '<input type="range" id="edit-pet-size-slider" min="0" max="2" value="' + PET_SIZES.indexOf(m.petSize || 'medium') + '" step="1" class="cv2-form-slider cv2-form-slider--purple" style="margin-top:6px">' +
-        '<div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-tertiary,#64748b);margin-top:2px">' +
-          PET_SIZES.map(function (s) { return '<span>' + PET_SIZE_LABELS[s] + '</span>'; }).join('') +
+      // Pet Size — section toggle
+      '<div id="edit-pet-section" style="display:' + (isPet ? '' : 'none') + '">' +
+        '<button class="cv2-section-toggle" data-edit-toggle="edit-pet-body" type="button">' +
+          '<span>Size</span>' +
+          '<span class="cv2-toggle-arrow">›</span>' +
+        '</button>' +
+        '<div id="edit-pet-body" class="cv2-edit-collapsible collapsed">' +
+          '<div style="display:flex;gap:6px" id="edit-pet-size">' +
+            PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" style="flex:1;padding:8px;border-radius:8px;border:1px solid ' + (m.petSize === s ? 'rgba(167,139,250,0.45)' : 'rgba(255,255,255,0.1)') + ';background:' + (m.petSize === s ? 'rgba(167,139,250,0.12)' : 'rgba(255,255,255,0.03)') + ';color:' + (m.petSize === s ? '#c4b5fd' : 'var(--text-secondary,#94a3b8)') + ';font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;text-transform:capitalize" type="button">' + s + '</button>'; }).join('') +
+          '</div>' +
+          '<input type="range" id="edit-pet-size-slider" min="0" max="2" value="' + PET_SIZES.indexOf(m.petSize || 'medium') + '" step="1" class="cv2-form-slider cv2-form-slider--purple" style="margin-top:6px">' +
+          '<div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-tertiary,#64748b);margin-top:2px">' +
+            PET_SIZES.map(function (s) { return '<span>' + PET_SIZE_LABELS[s] + '</span>'; }).join('') +
+          '</div>' +
         '</div>' +
       '</div>' +
 
-      '<div class="cv2-form-field"><label class="cv2-form-label">Notes</label>' +
-        '<textarea id="edit-notes" rows="2" placeholder="Dietary needs, gear sharing, favorites..." class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
+      // Notes — section toggle
+      '<div id="edit-notes-section">' +
+        '<button class="cv2-section-toggle" data-edit-toggle="edit-notes-body" type="button">' +
+          '<span>Notes</span>' +
+          '<span class="cv2-toggle-arrow">›</span>' +
+        '</button>' +
+        '<div id="edit-notes-body" class="cv2-edit-collapsible collapsed">' +
+          '<div class="cv2-form-field"><label class="cv2-form-label">Notes</label>' +
+            '<textarea id="edit-notes" rows="2" placeholder="Dietary needs, gear sharing, favorites..." class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
+        '</div>' +
+      '</div>' +
 
+      // Action buttons
       '<div style="display:flex;gap:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)">' +
-        '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary">' + (isNew ? '＋ Add' : '✓ Save') + '</button>' +
-        (!isNew ? '<button id="edit-delete-btn" class="cv2-form-btn--danger">🗑 Delete</button>' : '') +
+        '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ Add' : '✓ Save') + '</button>' +
+        (!isNew ? '<button id="edit-delete-btn" class="cv2-form-btn--danger" type="button">🗑 Delete</button>' : '') +
       '</div>' +
+
       '</div>';
+    return html;
   }
 
   function _openEditPanel(member) {
@@ -543,12 +583,35 @@
       });
     }
 
+    // Toggle collapsible sections
+    var toggles = document.querySelectorAll('[data-edit-toggle]');
+    for (var t = 0; t < toggles.length; t++) {
+      toggles[t].addEventListener('click', function () {
+        var targetId = this.getAttribute('data-edit-toggle');
+        var target = document.getElementById(targetId);
+        if (!target) return;
+        var isCollapsed = target.classList.contains('collapsed');
+        target.classList.toggle('collapsed', !isCollapsed);
+        target.classList.toggle('expanded', isCollapsed);
+        var arrow = this.querySelector('.cv2-toggle-arrow');
+        if (arrow) arrow.classList.toggle('open', isCollapsed);
+        if (isCollapsed && targetId === 'edit-img-section') {
+          setTimeout(function () {
+            var input = document.getElementById('edit-img-url');
+            if (input) input.focus();
+          }, 150);
+        }
+      });
+    }
+
     // Emoji picker
     var emojiOpts = document.querySelectorAll('.cv2-emoji-opt');
     for (var e = 0; e < emojiOpts.length; e++) {
       emojiOpts[e].addEventListener('click', function () {
         for (var ei = 0; ei < emojiOpts.length; ei++) emojiOpts[ei].classList.remove('cv2-emoji-sel');
         this.classList.add('cv2-emoji-sel');
+        var display = document.getElementById('edit-emoji-display');
+        if (display) display.textContent = this.getAttribute('data-emoji');
       });
     }
 
@@ -740,6 +803,12 @@
       if (!action && target.closest) {
         var actionEl = target.closest('[data-action]');
         action = actionEl ? actionEl.getAttribute('data-action') : null;
+      }
+      if (!action) {
+        var cardEl = target.closest ? target.closest('.cv2-card') : null;
+        if (cardEl && !target.closest('button, [role="switch"], .cv2-delete-btn, .cv2-arrow, .cv2-reorder, .cv2-active-ring')) {
+          action = 'edit';
+        }
       }
       if (!action) return;
 

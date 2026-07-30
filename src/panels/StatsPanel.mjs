@@ -325,9 +325,9 @@
 
     // Mini metrics (3-across)
     html += '<div class="stats-condensed-metrics">'
-      + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val" style="color:var(--accent,#06b6d4);">' + stats.tripsCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
-      + '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val" style="color:var(--success,#10b981);">' + stats.totalDistance + '</div><div class="stats-cm-lbl">' + _t('panel.stats.km', 'Km') + '</div></div>'
-      + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val" style="color:var(--warning,#f59e0b);">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-cm-lbl">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
+      + '<div class="stats-condensed-metric stats-cm-cyan"><div class="stats-cm-val stats-cm-val-cyan">' + stats.tripsCount + '</div><div class="stats-cm-lbl">' + _t('panel.stats.trips', 'Trips') + '</div></div>'
+      + '<div class="stats-condensed-metric stats-cm-green"><div class="stats-cm-val stats-cm-val-green">' + stats.totalDistance + '</div><div class="stats-cm-lbl">' + _t('panel.stats.km', 'Km') + '</div></div>'
+      + '<div class="stats-condensed-metric stats-cm-amber"><div class="stats-cm-val stats-cm-val-amber">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-cm-lbl">' + _t('panel.stats.baseWt', 'Base kg') + '</div></div>'
       + '</div>';
 
     // Progress donut
@@ -364,9 +364,9 @@
     }
 
     // CTA
-    html += '<div class="sp-cta-row" style="padding:8px 16px 16px;">'
+    html += '<div class="stats-cta-row">'
       + '<button type="button" class="panel-open-full-btn" id="stats-panel-open-full">'
-      + '<span style="font-size:15px">\u26B6</span> ' + _t('panel.stats.openFull', 'Open Full Stats') + ''
+      + '<span>\u26B6</span> ' + _t('panel.stats.openFull', 'Open Full Stats') + ''
       + '</button></div>'
       + '</div>'; // end condensed
 

@@ -136,3 +136,23 @@
 .cv2-tbl-btn-cell{width:50px}
 .cv2-appearance{display:grid;place-items:center;font-size:9px;width:100%;height:100%}
 .cv2-spacer{width:22px;display:inline-block}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EDIT FORM — collapsible sections + inline edit affordances
+   ═══════════════════════════════════════════════════════════════════ */
+.cv2-form-root{padding:18px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)}
+.cv2-edit-collapsible{overflow:hidden;transition:max-height .25s ease-out,opacity .2s ease-out}
+.cv2-edit-collapsible.collapsed{max-height:0;opacity:0}
+.cv2-edit-collapsible.expanded{max-height:500px;opacity:1}
+.cv2-section-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 2px;background:none;border:none;color:var(--text-secondary,#94a3b8);cursor:pointer;font-family:inherit;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;transition:color .15s}
+.cv2-section-toggle:hover{color:var(--text-primary,#f8fafc)}
+.cv2-toggle-arrow{font-size:13px;transition:transform .2s;display:inline-block}
+.cv2-toggle-arrow.open{transform:rotate(90deg)}
+.cv2-avatar-edit-wrap{position:relative;display:inline-block}
+.cv2-avatar-pencil{position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;border:2px solid var(--card,#111a2e);background:var(--accent,#06b6d4);color:#fff;font-size:10px;cursor:pointer;display:grid;place-items:center;padding:0;transition:transform .15s;line-height:1}
+.cv2-avatar-pencil:hover{transform:scale(1.15)}
+.cv2-emoji-edit-wrap{position:relative;display:inline-flex;align-items:center}
+.cv2-emoji-pencil{position:absolute;top:-4px;right:-8px;width:20px;height:20px;border-radius:50%;border:2px solid var(--card,#111a2e);background:var(--accent,#06b6d4);color:#fff;font-size:10px;cursor:pointer;display:grid;place-items:center;padding:0;transition:transform .15s;line-height:1}
+.cv2-emoji-pencil:hover{transform:scale(1.15)}
+.cv2-emoji-display{font-size:30px;line-height:1;padding:2px 6px}
+.cv2-emoji-sel-highlight{border:2px solid rgba(6,182,212,0.5);border-radius:10px;padding:4px 10px;background:rgba(6,182,212,0.08)}
