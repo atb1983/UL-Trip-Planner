@@ -14,6 +14,9 @@
    NAVIGATION
    ═══════════════════════════════════════════════════════════════════ */
 .sky-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;padding:4px}
+/* Margin reset per AGENTS.md §4 — browser UA margins on <button> break flex alignment */
+.sky-nav > *{margin-top:0;margin-bottom:0}
+.sky-nav button,.sky-nav input,.sky-nav label{margin:0;box-sizing:border-box}
 .sky-nav-btn{padding:5px 10px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:3px}
 .sky-nav-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}
 .sky-nav-btn.active{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.15)}
@@ -127,16 +130,54 @@
 .sky-detail-time{font-size:12px;color:var(--warning,#f59e0b);font-weight:700;margin-top:2px}
 .sky-detail-body{line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8)}
 
-/* ── Home base CTA (canonical — matches LunarForecastPanel pattern) ── */
-.sky-home-cta{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;margin-top:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;cursor:pointer;transition:all 0.2s;width:100%;box-sizing:border-box}
-.sky-home-cta:hover{background:rgba(6,182,212,0.1);border-color:rgba(6,182,212,0.3)}
-.sky-home-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.sky-home-cta--unset{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)}
-.sky-home-cta--unset:hover{border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1)}
-.sky-home-cta-icon{font-size:16px;flex-shrink:0}
-.sky-home-cta-label{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px}
-.sky-home-cta-value{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;margin-top:1px}
-.sky-home-cta--unset .sky-home-cta-value{color:var(--warning,#f59e0b)}
+/* ── Home base pill (canonical — matches .disc-hero-home / .lunar-hero-home pattern) ── */
+.sky-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0}
+.sky-hero .sky-hero-home{border-left:1px solid rgba(255,255,255,0.06);padding-left:14px}
+.sky-hero-home:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}
+.sky-hero-home:active{transform:scale(0.97)}
+.sky-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.sky-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
+.sky-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
+.sky-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
+.sky-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
+.sky-hero-home-unset .sky-hero-home-val{color:var(--warning,#f59e0b)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DETAIL SUBPANEL — ENHANCED (images, links, buttons)
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-detail-hdr-v2{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
+.sky-detail-type-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);margin-top:4px;white-space:nowrap}
+
+.sky-detail-image-wrap{width:100%;height:120px;border-radius:12px;overflow:hidden;margin-bottom:12px;position:relative;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06))}
+.sky-detail-image-container{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.sky-detail-image-loading{font-size:24px;opacity:0.4;animation:lunarFloat 2s ease-in-out infinite}
+.sky-detail-image{width:100%;height:100%;object-fit:cover}
+
+.sky-detail-body-v2{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8)}
+.sky-detail-body-v2 strong{color:var(--text-primary,#f8fafc)}
+
+/* Resource links (matches celestial/lunar pattern) */
+.sky-detail-resources{margin-top:16px;padding-top:12px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
+.sky-detail-resources-toggle{font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);cursor:pointer;background:none;border:none;padding:0;font-family:inherit;transition:color 0.2s}
+.sky-detail-resources-toggle:hover{color:var(--accent,#06b6d4)}
+.sky-detail-resources-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.sky-detail-resource-link{font-size:11px;color:var(--text-secondary,#94a3b8);text-decoration:none;padding:4px 8px;border-radius:6px;transition:all 0.2s;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02)}
+.sky-detail-resource-link:hover{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.2);transform:translateX(4px)}
+
+/* Action buttons */
+.sky-detail-cta,.sky-detail-plan{width:100%;padding:10px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;border:none;font-family:inherit}
+.sky-detail-cta{background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);color:var(--accent,#06b6d4)}
+.sky-detail-cta:hover{background:rgba(6,182,212,0.2);border-color:rgba(6,182,212,0.4)}
+.sky-detail-plan{background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);color:var(--success,#10b981)}
+.sky-detail-plan:hover{background:rgba(16,185,129,0.2);border-color:rgba(16,185,129,0.4)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   STARGAZING QUALITY INDICATOR
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-hero-sq{display:flex;align-items:center;gap:8px;margin-top:4px}
+.sky-sq-label{font-size:10px;font-weight:800;font-family:'Outfit',sans-serif;white-space:nowrap;flex-shrink:0}
+.sky-sq-track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;min-width:40px;max-width:100px}
+.sky-sq-fill{height:100%;border-radius:2px;transition:width 0.6s ease-out}
 
 /* ── Location warning chip ── */
 .sky-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}
