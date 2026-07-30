@@ -365,6 +365,20 @@ function _groupEventsByMonth(events) {
   return result;
 }
 
+/** Build the view toggle button markup for the overflow popover (Date / Grid / Table). */
+function _buildCelViewButtons(S, activeIdx) {
+  var views = [
+    { id: 'date',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.dateView', '\uD83D\uDCC5 Date') : '\uD83D\uDCC5 Date' },
+    { id: 'grid',  label: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') : '\uD83E\uDDE9 Grid' },
+    { id: 'table', label: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') : '\uD83D\uDCCB Table' }
+  ];
+  var html = '';
+  for (var v = 0; v < views.length; v++) {
+    html += '<button class="panel-overflow-chk' + (v === (activeIdx || 0) ? ' active' : '') + '" data-view="' + views[v].id + '" type="button">' + views[v].label + '</button>';
+  }
+  return html;
+}
+
 /** Build the group mode toggle button markup for the overflow popover. */
 function _buildCelGroupButtons(S) {
   var current = _getCelGroupMode();
@@ -497,13 +511,11 @@ function _celestialPanelBuildBodyHtml(props) {
     +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
     +     '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
     +       '<div class="panel-overflow-section">'
-    +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
-    +         '<div class="panel-overflow-row">'
-    +           '<button class="panel-overflow-chk active" data-view="date" type="button">' + S.t('panel.celestial.dateView', '\uD83D\uDCC5 Date') + '</button>'
-    +           '<button class="panel-overflow-chk" data-view="grid" type="button">' + S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') + '</button>'
-    +           '<button class="panel-overflow-chk" data-view="table" type="button">' + S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') + '</button>'
-    +         '</div>'
-    +       '</div>'
+    +      '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
+        +         '<div class="panel-overflow-row">'
+        +           _buildCelViewButtons(S, 0)
+        +         '</div>'
+        +       '</div>'
     +       '<div class="panel-overflow-divider"></div>'
     +       '<div class="panel-overflow-section">'
     +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.range', 'Range') + '</div>'
