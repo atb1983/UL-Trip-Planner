@@ -4,10 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stats & Achievements — Visual Mockup</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
+    @font-face {
+      font-family: 'Inter';
+      src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Outfit';
+      src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
     :root {
       --bg: #0b0f19;
       --card: #111a2e;
@@ -44,12 +56,16 @@
       min-height: 100vh;
     }
 
+    /* Mockup chrome */
     .mockup-shell { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
     .mockup-chrome { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
     .mockup-chip { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); }
     .mockup-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.08); }
     .mockup-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.06); }
+    .mockup-chip-180 { width: 180px; }
+    .mockup-chip-90 { width: 90px; }
 
+    /* Layout */
     .stats-manager { display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start; }
     .stats-main {
       background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
@@ -70,7 +86,19 @@
       top: 20px;
     }
 
+    /* Focus visible — interactive elements */
+    .view-chip:focus-visible,
+    .cat-chip:focus-visible,
+    .badge-card:focus-visible,
+    .btn:focus-visible,
+    .search-input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Header */
     .stats-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; gap: 16px; flex-wrap: wrap; }
+    .header-aside { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .stats-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.2px; }
     .stats-sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
 
@@ -81,6 +109,7 @@
       padding: 18px;
       display: flex; align-items: center; gap: 16px;
     }
+    .hero-banner--compact { margin: 0; padding: 12px 16px; flex: 1; min-width: 260px; }
     .hero-icon {
       width: 50px; height: 50px; border-radius: 14px;
       background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(16,185,129,0.12));
@@ -91,14 +120,18 @@
     .hero-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
     .hero-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
     .hero-stats strong { color: var(--text-primary); }
+    .status-earned { color: var(--success); }
+    .hero-accent { color: var(--accent); }
+    .hero-warning { color: var(--warning); }
 
+    /* View toggle */
     .view-toggle {
       display: inline-flex; align-items: center; gap: 4px;
       background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm);
       padding: 4px; font-family: inherit;
     }
     .view-chip {
-      height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent;
+      min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid transparent;
       background: transparent; color: var(--text-secondary); font-weight: 800; font-size: 11px; cursor: pointer;
       display: inline-flex; align-items: center; gap: 6px; transition: all .15s ease;
     }
@@ -107,7 +140,8 @@
       box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
     }
 
-    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    /* Toolbar */
+    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
     .search-wrap { position: relative; flex: 1; min-width: 180px; }
     .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-tertiary); }
     .search-input {
@@ -119,61 +153,30 @@
     .search-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
     .search-input::placeholder { color: var(--text-tertiary); }
 
+    .btn {
+      height: 44px; border-radius: var(--radius-sm); padding: 0 14px; font-weight: 800; font-size: 12px;
+      border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
+      font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn--refresh { height: 44px; padding: 0 12px; font-size: 11px; }
+    .btn--full { flex: 1; }
+    .btn-primary { background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent); }
+    .btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
+    .btn-ghost { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); color: var(--text-secondary); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+
+    /* Category chips */
     .cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
     .cat-chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
+      min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
       background: rgba(255,255,255,0.03); color: var(--text-secondary); font-weight: 700; font-size: 11px;
       cursor: pointer; white-space: nowrap; transition: all .15s ease; font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
     }
     .cat-chip.active { border-color: rgba(6,182,212,0.45); background: rgba(6,182,212,0.10); color: var(--accent); }
     .cat-chip .count { font-size: 10px; opacity: 0.9; }
 
-    /* ---- GRID VIEW (ACHIEVEMENT BADGES) ---- */
-    .badge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .badge-card {
-      position: relative;
-      background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
-      border: 1px solid var(--border-mockup);
-      border-radius: var(--radius-lg);
-      padding: 20px 16px;
-      text-align: center;
-      cursor: pointer;
-      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
-    }
-    .badge-card.earned {
-      background: linear-gradient(160deg, rgba(245,158,11,0.12), rgba(245,158,11,0.04));
-      border-color: rgba(245,158,11,0.25);
-    }
-    .badge-card.locked {
-      opacity: 0.7;
-    }
-    .badge-card:hover { transform: translateY(-4px); }
-    .badge-card.earned:hover { box-shadow: 0 16px 40px rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); }
-    .badge-card.locked:hover { border-color: rgba(255,255,255,0.18); box-shadow: var(--shadow-hover); }
-    .badge-emoji { font-size: 36px; margin-bottom: 10px; display: block; transition: transform .25s ease; }
-    .badge-card:hover .badge-emoji { transform: scale(1.12); }
-    .badge-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; margin-bottom: 4px; color: var(--text-primary); }
-    .badge-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .badge-status {
-      display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px;
-      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
-    }
-    .badge-status.earned { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.30); }
-    .badge-status.locked { background: rgba(255,255,255,0.04); color: var(--text-tertiary); border: 1px solid rgba(255,255,255,0.06); }
-
-    /* ---- DATE/TABLE VIEW (TRIP STATS) ---- */
-    .stats-table { width: 100%; border-collapse: collapse; display: none; }
-    .stats-table th, .stats-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; vertical-align: middle; }
-    .stats-table th { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
-    .stats-table tbody tr { transition: background .15s ease; }
-    .stats-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
-    .trip-icon { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); }
-    .trip-name { font-weight: 700; color: var(--text-primary); font-family: 'Outfit', sans-serif; font-size: 13px; }
-    .trip-date { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
-    .trip-stat-label { font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
-    .trip-stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary); }
-
-    /* ---- MINI TILES ---- */
+    /* Mini tiles */
     .mini-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
     .mini-tile {
       padding: 14px 10px; text-align: center;
@@ -195,7 +198,59 @@
     .mini-tile-value { font-family: 'Outfit', sans-serif; font-size: 19px; font-weight: 850; line-height: 1.1; }
     .mini-tile-label { font-size: 9px; color: var(--text-secondary); margin-top: 2px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
 
-    /* ---- PROGRESS RING & NEXT BADGE ---- */
+    /* Badge grid */
+    .badge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .badge-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-lg);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+    }
+    .badge-card.earned {
+      background: linear-gradient(160deg, rgba(245,158,11,0.12), rgba(245,158,11,0.04));
+      border-color: rgba(245,158,11,0.25);
+    }
+    .badge-card.locked { opacity: 0.7; }
+    .badge-card:hover { transform: translateY(-4px); }
+    .badge-card.earned:hover { box-shadow: 0 16px 40px rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); }
+    .badge-card.locked:hover { border-color: rgba(255,255,255,0.18); box-shadow: var(--shadow-hover); }
+    .badge-emoji { font-size: 36px; margin-bottom: 10px; display: block; transition: transform .25s ease; }
+    .badge-card:hover .badge-emoji { transform: scale(1.12); }
+    .badge-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; margin-bottom: 4px; color: var(--text-primary); }
+    .badge-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .badge-status {
+      display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px;
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .badge-status.earned { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid rgba(16,185,129,0.30); }
+    .badge-status.locked { background: rgba(255,255,255,0.04); color: var(--text-tertiary); border: 1px solid rgba(255,255,255,0.06); }
+    .badge-status--no-margin { margin: 0; }
+
+    /* Table view */
+    .stats-table { width: 100%; border-collapse: collapse; display: none; }
+    .stats-table th, .stats-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; vertical-align: middle; }
+    .stats-table th { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
+    .stats-table tbody tr { transition: background .15s ease; }
+    .stats-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+    .row-drag {
+      width: 20px; height: 20px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10);
+      display: grid; place-items: center; font-size: 10px; cursor: grab; color: var(--text-tertiary);
+    }
+    .row-flex-align { display: flex; align-items: center; gap: 10px; }
+    .trip-icon {
+      width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 16px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    }
+    .trip-name { font-weight: 700; color: var(--text-primary); font-family: 'Outfit', sans-serif; font-size: 13px; }
+    .trip-date { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .trip-stat-label { font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+    .trip-stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary); }
+
+    /* Progress ring */
     .progress-card {
       margin-bottom: 14px; padding: 16px;
       border-radius: var(--radius);
@@ -228,10 +283,9 @@
     .progress-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
     .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--warning)); transition: width .6s ease; }
 
-    /* ---- SIDE PANEL ---- */
+    /* Side panel */
     .side-header { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
     .side-sub { font-size: 11px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.45; }
-
     .badge-preview {
       width: 100%; height: 130px; border-radius: var(--radius);
       background: radial-gradient(circle at 50% 30%, rgba(245,158,11,0.20), rgba(245,158,11,0.05));
@@ -249,34 +303,21 @@
       position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 2;
       padding: 4px 12px; border-radius: 999px;
       background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
-      font-size: 11px; font-weight: 800; color: #6ee7b7; backdrop-filter: blur(8px);
+      font-size: 11px; font-weight: 800; color: var(--success); backdrop-filter: blur(8px);
     }
-
     .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 12px; }
+    .col-num { width: 44px; }
     .detail-row:last-child { border-bottom: none; }
     .detail-key { color: var(--text-secondary); font-weight: 600; }
     .detail-value { color: var(--text-primary); font-weight: 700; text-align: right; max-width: 60%; }
     .detail-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.55; margin: 14px 0; padding: 12px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.06); }
-
     .actions { display: flex; gap: 8px; margin-top: 8px; }
-    .btn {
-      height: 44px; border-radius: var(--radius-sm); padding: 0 14px; font-weight: 800; font-size: 12px;
-      border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
-      font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn:hover { transform: translateY(-1px); }
-    .btn-primary { flex: 1; background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent); }
-    .btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
-    .btn-ghost { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); color: var(--text-secondary); }
-    .btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
-
     .toast-strip {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: var(--glass-strong); border: 1px solid var(--border-strong); padding: 10px 14px;
       border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-primary);
       box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: none; z-index: 50;
     }
-
     .chart-placeholder {
       width: 100%; height: 140px; border-radius: var(--radius); margin-top: 10px;
       background: linear-gradient(180deg, rgba(6,182,212,0.06), rgba(6,182,212,0.01));
@@ -285,18 +326,24 @@
       font-size: 12px; color: var(--text-tertiary); font-weight: 600;
     }
 
+    /* Motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      .badge-card, .mini-tile, .btn, .view-chip, .cat-chip { transition: none; }
+      .badge-card:hover, .mini-tile:hover { transform: none; }
+    }
+
     @media (max-width: 1100px) { .stats-manager { grid-template-columns: 1fr; } }
     @media (max-width: 860px) { .badge-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 560px) { .badge-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="mockup-shell">
+  <main class="mockup-shell">
     <div class="mockup-chrome" aria-hidden="true">
       <div class="mockup-dot"></div>
-      <div class="mockup-bar" style="width:180px"></div>
-      <div class="mockup-chip" style="flex:1"></div>
-      <div class="mockup-chip" style="width:90px"></div>
+      <div class="mockup-bar mockup-chip-180"></div>
+      <div class="mockup-chip"></div>
+      <div class="mockup-chip mockup-chip-90"></div>
     </div>
 
     <div class="stats-manager">
@@ -307,15 +354,15 @@
             <div class="stats-title" id="stats-title">Stats & Achievements</div>
             <div class="stats-sub">🏆 9 of 18 badges · Level 12 · Trailblazer</div>
           </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <div class="hero-banner" style="margin:0; padding:12px 16px; flex:1; min-width:260px;">
+          <div class="header-aside">
+            <div class="hero-banner hero-banner--compact">
               <div class="hero-icon" aria-hidden="true">🏆</div>
               <div class="hero-body">
                 <div class="hero-title">Trailblazer Level</div>
                 <div class="hero-stats">
                   <span>🗺️ <strong>23</strong> trips</span>
-                  <span>📏 <strong style="color:var(--accent)">1,847</strong> km</span>
-                  <span>⛰️ <strong style="color:var(--warning)">24.5k</strong> m elev</span>
+                  <span>📏 <strong class="hero-accent">1,847</strong> km</span>
+                  <span>⛰️ <strong class="hero-warning">24.5k</strong> m elev</span>
                 </div>
               </div>
             </div>
@@ -332,7 +379,7 @@
             <span class="search-icon" aria-hidden="true">🔍</span>
             <input class="search-input" type="text" placeholder="Search achievements and trip stats…" aria-label="Search stats and achievements" />
           </div>
-          <button class="btn btn-ghost" id="refresh-btn" type="button" style="height:36px; padding:0 12px; font-size:11px;"><span aria-hidden="true">🔄</span> Refresh</button>
+          <button class="btn btn-ghost btn--refresh" id="refresh-btn" type="button"><span aria-hidden="true">🔄</span> Refresh</button>
         </div>
 
         <!-- Category chips -->
@@ -439,11 +486,11 @@
         </div>
 
         <!-- TABLE VIEW -->
-        <div id="trips-view" style="display:none;">
+        <div id="trips-view" class="view-hidden">
           <table class="stats-table">
             <thead>
               <tr>
-                <th style="width:44px">#</th>
+                <th class="col-num">#</th>
                 <th>Trip</th>
                 <th>Date</th>
                 <th>Distance</th>
@@ -454,40 +501,40 @@
             </thead>
             <tbody>
               <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div style="display:flex;align-items:center;gap:10px;"><div class="trip-icon">🏔️</div><div><div class="trip-name">Sierra Nevada Traverse</div><div class="trip-date">Andalucía, ES</div></div></div></td>
+                <td><div class="row-drag" aria-label="Drag to reorder">⋮⋮</div></td>
+                <td><div class="row-flex-align"><div class="trip-icon">🏔️</div><div><div class="trip-name">Sierra Nevada Traverse</div><div class="trip-date">Andalucía, ES</div></div></div></td>
                 <td><div class="trip-stat-label">Start</div><div class="trip-stat-value">Jul 12</div></td>
                 <td><div class="trip-stat-value">86 km</div></td>
                 <td><div class="trip-stat-value">2,140 m</div></td>
                 <td><div class="trip-stat-value">3.4 kg</div></td>
-                <td><span class="badge-status earned" style="margin:0;">✓ 2</span></td>
+                <td><span class="badge-status earned badge-status--no-margin">✓ 2</span></td>
               </tr>
               <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div style="display:flex;align-items:center;gap:10px;"><div class="trip-icon">⛺</div><div><div class="trip-name">El Campillo Overnight</div><div class="trip-date">Madrid, ES</div></div></div></td>
+                <td><div class="row-drag" aria-label="Drag to reorder">⋮⋮</div></td>
+                <td><div class="row-flex-align"><div class="trip-icon">⛺</div><div><div class="trip-name">El Campillo Overnight</div><div class="trip-date">Madrid, ES</div></div></div></td>
                 <td><div class="trip-stat-label">Start</div><div class="trip-stat-value">Jun 28</div></td>
                 <td><div class="trip-stat-value">32 km</div></td>
                 <td><div class="trip-stat-value">540 m</div></td>
                 <td><div class="trip-stat-value">4.1 kg</div></td>
-                <td><span class="badge-status earned" style="margin:0;">✓ 1</span></td>
+                <td><span class="badge-status earned badge-status--no-margin">✓ 1</span></td>
               </tr>
               <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div style="display:flex;align-items:center;gap:10px;"><div class="trip-icon">🌊</div><div><div class="trip-name">Lake Banyoles Loop</div><div class="trip-date">Catalonia, ES</div></div></div></td>
+                <td><div class="row-drag" aria-label="Drag to reorder">⋮⋮</div></td>
+                <td><div class="row-flex-align"><div class="trip-icon">🌊</div><div><div class="trip-name">Lake Banyoles Loop</div><div class="trip-date">Catalonia, ES</div></div></div></td>
                 <td><div class="trip-stat-label">Start</div><div class="trip-stat-value">Jun 10</div></td>
                 <td><div class="trip-stat-value">54 km</div></td>
                 <td><div class="trip-stat-value">820 m</div></td>
                 <td><div class="trip-stat-value">3.2 kg</div></td>
-                <td><span class="badge-status locked" style="margin:0;">0</span></td>
+                <td><span class="badge-status locked badge-status--no-margin">0</span></td>
               </tr>
               <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div style="display:flex;align-items:center;gap:10px;"><div class="trip-icon">🥾</div><div><div class="trip-name">Camino de Santiago</div><div class="trip-date">Galicia, ES</div></div></div></td>
+                <td><div class="row-drag" aria-label="Drag to reorder">⋮⋮</div></td>
+                <td><div class="row-flex-align"><div class="trip-icon">🥾</div><div><div class="trip-name">Camino de Santiago</div><div class="trip-date">Galicia, ES</div></div></div></td>
                 <td><div class="trip-stat-label">Start</div><div class="trip-stat-value">May 22</div></td>
                 <td><div class="trip-stat-value">210 km</div></td>
                 <td><div class="trip-stat-value">3,400 m</div></td>
                 <td><div class="trip-stat-value">3.6 kg</div></td>
-                <td><span class="badge-status earned" style="margin:0;">✓ 3</span></td>
+                <td><span class="badge-status earned badge-status--no-margin">✓ 3</span></td>
               </tr>
             </tbody>
           </table>
@@ -505,7 +552,7 @@
         </div>
 
         <div class="detail-row"><span class="detail-key">Badge</span><span class="detail-value" id="detail-name">First Steps</span></div>
-        <div class="detail-row"><span class="detail-key">Status</span><span class="detail-value" id="detail-status" style="color:#6ee7b7;">Earned</span></div>
+        <div class="detail-row"><span class="detail-key">Status</span><span class="detail-value status-earned" id="detail-status">Earned</span></div>
         <div class="detail-row"><span class="detail-key">Unlocked</span><span class="detail-value" id="detail-date">Jan 5, 2025</span></div>
         <div class="detail-row"><span class="detail-key">Category</span><span class="detail-value">Milestone</span></div>
 
@@ -514,14 +561,14 @@
         </div>
 
         <div class="actions">
-          <button class="btn btn-primary" type="button" style="flex:1;"><span aria-hidden="true">📤</span> Share</button>
+          <button class="btn btn-primary btn--full" type="button"><span aria-hidden="true">📤</span> Share</button>
           <button class="btn btn-ghost" type="button" aria-label="Close details"><span aria-hidden="true">✕</span></button>
         </div>
 
         <div id="toast" class="toast-strip" role="status" aria-live="polite"></div>
       </aside>
     </div>
-  </div>
+  </main>
 
   <script>
     (function () {
@@ -584,7 +631,7 @@
         const statusTextEl = document.getElementById('badge-status-text');
         if (data.status === 'earned') {
           statusEl.textContent = 'Earned';
-          statusEl.style.color = '#6ee7b7';
+          statusEl.style.color = 'var(--success)';
           statusTextEl.textContent = 'UNLOCKED';
         } else {
           statusEl.textContent = data.progress || 'Not yet unlocked';
@@ -595,7 +642,6 @@
 
       badgeCards.forEach(card => {
         const badgeId = card.getAttribute('aria-label').replace('Inspect ', '').replace(' badge', '').toLowerCase().replace(/ /g, '_');
-        // Map display name to key
         let mapKey = null;
         for (const k in badgeData) {
           if (badgeData[k].name.toLowerCase().replace(/[^a-z0-9]+/g, '_') === badgeId) {
@@ -617,7 +663,6 @@
         });
       });
 
-      // Set default detail
       updateDetailPanel('first_trip');
     })();
   </script>
