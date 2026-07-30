@@ -6,7 +6,7 @@
  *
  * Scans the project for `.mjs` + `.js` mirror pairs that share a
  * basename (e.g.  `src/components/GearLogicManagerComponent.mjs` + `.js`,
- * `Component_Inspiration.mjs` + `.js`). Reads each pair's line count
+ * `src/legacy/Component_Inspiration.mjs` + `.js`). Reads each pair's line count
  * and fails CI if the drift between them exceeds `--tolerance`.
  *
  * Usage:

@@ -136,8 +136,7 @@ export default [
 
   // 4. GAS HtmlService scripts (root *.js) + browser code (public/js/*.js)
   //    — these use neither CommonJS nor ESM; sourceType is 'script'.
-  //    `max-lines` ceiling: 2,000 LOC. The remaining dead-mirror
-  //    classic .js GAS files (Component_Inspiration.js, etc.) sit
+  //    `max-lines` ceiling: 2,000 LOC. The remaining dead-mirror    //    classic .js GAS files (src/legacy/Component_Inspiration.js, etc.) sit
   //    below this; new growth above it gets a warning.
   //    §10.5: `no-restricted-globals` rule bans bare `localStorage.foo(...)`
   //    calls. Exception list above exempts the Storage abstraction +

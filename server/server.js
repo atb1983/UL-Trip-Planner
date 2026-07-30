@@ -1368,10 +1368,10 @@ async function startServer() {
     // Phase 106 PR-N — unified path map (name → relative path from project root).
     // Files still at project root keep bare names; files moved to src/ carry their full subpath.
     const MIGRATED_FILES_MAP = {
-      // Project-root files (not restructured)
-      'loader-tips-content':       'loader-tips-content.mjs',
-      'Component_Inspiration':     'Component_Inspiration.mjs',
-      'AllGearManagerComponent':   'AllGearManagerComponent.mjs',
+      // src/legacy/ — moved from project root (Phase 167 cleanup)
+      'loader-tips-content':       'src/legacy/loader-tips-content.mjs',
+      'Component_Inspiration':     'src/legacy/Component_Inspiration.mjs',
+      'AllGearManagerComponent':   'src/legacy/AllGearManagerComponent.mjs',
       'ApiKeyManager':             'ApiKeyManager.mjs',
       // src/presenters/
       'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
@@ -3010,7 +3010,7 @@ try {
           // respects globalThis.currentUser.id via _scopeFilter-style
           // filtering on the userId column.
           const items = await context.GearRepositoryInstance.getGearLibraryFull();
-          // AllGearManagerComponent.js (the classic-script file)
+          // src/legacy/AllGearManagerComponent.js (the classic-script file)
           // declares its top-level identifier as `Component_AllGearManager`
           // — an old name kept for AppGlobals.js's pre-GAS-migration
           // references. The VM-context binding matches the file's

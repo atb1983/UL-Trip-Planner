@@ -20,7 +20,7 @@
  * Cross-reference: ARCHITECTURE.md §11.1 P7.6 PR-N row.
  */
 /**
- * Component_Inspiration: Isolated logic for mission ideas and travel estimates.
+ * src/legacy/Component_Inspiration: Isolated logic for mission ideas and travel estimates.
  */
 (function() {
   // Phase 6a §2.3 extension — read inspiration imagery from the canonical
@@ -48,7 +48,7 @@
   // functions are still defined. The card renders "no ideas match"
   // instead of a JS error storm.
   if (!window.UNSPLASH_ASSETS) {
-    console.error('[Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Falling back to empty pools; inspiration card will render with no ideas.');
+    console.error('[src/legacy/Component_Inspiration] window.UNSPLASH_ASSETS missing — build pipeline did not inline fixtures/unsplash-assets.json5. Re-run `npm run build:legacy`. Falling back to empty pools; inspiration card will render with no ideas.');
     window.UNSPLASH_ASSETS = {};
   }
   // _UAL is the spec-sheet read path; the rest of this IIFE consumes
@@ -536,7 +536,7 @@
   // PREFERENCES_NAV[id=inspiration] + renderInspirationPanel). The settings
   // read/write the same localStorage.insp_<key> namespace the dashboard's
   // picker / generate functions already consult, so no bridge code is needed.
-  // The gear icon in Component_Inspiration.js now opens Preferences and lands
+  // The gear icon in src/legacy/Component_Inspiration.js now opens Preferences and lands
   // on sec-inspiration instead of mounting this dialog.
 
   window.globalGenerateInspiration = function(hasLastAdventure, force = false, forceCategory = null, onChoice) {

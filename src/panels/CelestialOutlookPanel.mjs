@@ -31,6 +31,29 @@ function _escCele(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Range options for the celestial events timeline. */
+var _DAYS_AHEAD_OPTIONS = [
+  { label: '1 Month', days: 30 },
+  { label: '3 Months', days: 90 },
+  { label: '6 Months', days: 180 },
+  { label: '12 Months', days: 365 }
+];
+
+/** Read the user's preferred range from localStorage (default 180 = 6 months). */
+function _getCelRange() {
+  try {
+    var val = parseInt(window.localStorage.getItem('cel_range_days'), 10);
+    if (val > 0) return val;
+  } catch (_) {}
+  return 180;
+}
+
+/** Persist the user's preferred range and return the new value. */
+function _setCelRange(days) {
+  try { window.localStorage.setItem('cel_range_days', String(days)); } catch (_) {}
+  return days;
+}
+
 /** Canonical event-type → emoji (mirrors CelestialOutlookPanel.html#_getIcon). */
 function _celIcon(type) {
   switch (type) {
@@ -143,6 +166,12 @@ function _celestialPanelReadEvents() {
       var ta = a.date ? a.date.getTime() : Infinity;
       var tb = b.date ? b.date.getTime() : Infinity;
       return ta - tb;
+    });
+
+    // Apply user-configured range filter (default 180 days = ~6 months)
+    var rangeCutoff = now + _getCelRange() * 86400000;
+    events = events.filter(function (ev) {
+      return ev.date ? ev.date.getTime() <= rangeCutoff : true;
     });
   } catch (_) { /* fall through — empty */ }
   return events;
@@ -308,6 +337,17 @@ function _groupEventsByMonth(events) {
   return result;
 }
 
+/** Build the range selector button markup for the overflow popover. */
+function _buildCelRangeButtons() {
+  var current = _getCelRange();
+  var html = '';
+  for (var r = 0; r < _DAYS_AHEAD_OPTIONS.length; r++) {
+    var opt = _DAYS_AHEAD_OPTIONS[r];
+    html += '<button class="panel-overflow-chk cel-range-option' + (opt.days === current ? ' active' : '') + '" data-range-days="' + opt.days + '" type="button">' + opt.label + '</button>';
+  }
+  return html;
+}
+
 /**
  * Build the panel body HTML string. Extracted from mount() so `getContent()`
  * (called by `globalShowPanel('celestial')`) can return the same markup
@@ -418,6 +458,13 @@ function _celestialPanelBuildBodyHtml(props) {
     +           '<button class="panel-overflow-chk active" data-view="date" type="button">📅 Date</button>'
     +           '<button class="panel-overflow-chk" data-view="grid" type="button">🧩 Grid</button>'
     +           '<button class="panel-overflow-chk" data-view="table" type="button">📋 Table</button>'
+    +         '</div>'
+    +       '</div>'
+    +       '<div class="panel-overflow-divider"></div>'
+    +       '<div class="panel-overflow-section">'
+    +         '<div class="panel-overflow-section-label">Range</div>'
+    +         '<div class="panel-overflow-row panel-overflow-row--wrap" id="cel-range-row">'
+    +           _buildCelRangeButtons()
     +         '</div>'
     +       '</div>'
     +       '<div class="panel-overflow-divider"></div>'
@@ -619,6 +666,22 @@ function celestialPanelMount(slotEl, props) {
           } else {
             if (window.globalShowToast) window.globalShowToast('Celestial data refreshed', 'success');
           }
+        });
+      }
+
+      // Wire range option buttons
+      var rangeRow = slotEl.querySelector('#cel-range-row');
+      if (rangeRow) {
+        rangeRow.addEventListener('click', function (e) {
+          var btn = e.target && e.target.closest && e.target.closest('.cel-range-option');
+          if (!btn) return;
+          e.stopPropagation();
+          var days = parseInt(btn.getAttribute('data-range-days'), 10);
+          if (isNaN(days) || days <= 0) return;
+          _setCelRange(days);
+          ovPopover.hidden = true;
+          // Re-mount to re-render with the new range
+          celestialPanelMount(slotEl, props);
         });
       }
     }
@@ -827,8 +890,16 @@ if (typeof window !== 'undefined') {
 
    window._planTripFromEvent = function (btn) {
      if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
-     if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-       try { window.globalRightInspector.close(); } catch (_) {}
+     // Close any open sub-panel first (e.g. event detail overlay), then
+     // close the inspector slot so the canvas has full viewport space
+     // for the Trip Designer view.
+     if (window.globalRightInspector) {
+       if (typeof window.globalRightInspector.closeSubPanel === 'function') {
+         try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+       }
+       if (typeof window.globalRightInspector.close === 'function') {
+         try { window.globalRightInspector.close(); } catch (_) {}
+       }
      }
      var name = btn.getAttribute('data-event-name') || 'Celestial Trip';
     var dateTs = btn.getAttribute('data-event-date');
