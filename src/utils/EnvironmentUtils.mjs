@@ -12,36 +12,48 @@ export const EnvironmentUtils = {
   /**
    * Standard math for calculating lunar phase (0-1) from a unix timestamp.
    * The calculation uses modulo operation to get the phase within a lunar cycle.
-   * @param {number} dt - Unix timestamp representing the date and time
+   * Delegates to LunarUtils for the canonical synodic-month model.
+   * Accepts dt in seconds (legacy API). Converts to ms for the shared utility.
+   * @param {number} dt - Unix timestamp in seconds representing the date and time
    * @returns {number} A value between 0 and 1 representing the lunar phase
    */
   calculateMoonPhase(dt) {
+    // Fall back to legacy math if LunarUtils isn't loaded yet
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarFrac) {
+      return window.LunarUtils.lunarFrac(dt * 1000);
+    }
     return (dt % 2551443) / 2551443;
   },
 
   /**
    * Returns a moon emoji based on the phase (0-1).
-   * The phase determines which emoji is most appropriate to display.
+   * Delegates to LunarUtils for canonical glyph mapping.
    * @param {number} p - Lunar phase value between 0 and 1
    * @returns {string} Moon phase emoji
    */
   getMoonEmoji(p) {
-    if (p < 0.05 || p > 0.95) return "🌑";  // New Moon
-    if (p < 0.25) return "🌒";              // Waxing Crescent
-    if (p < 0.45) return "🌓";              // First Quarter
-    if (p < 0.55) return "🌕";              // Full Moon
-    if (p < 0.75) return "🌖";              // Waning Gibbous
-    if (p < 0.95) return "🌘";              // Last Quarter
-    return "🌑";                            // New Moon (fallback)
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarGlyph) {
+      return window.LunarUtils.lunarGlyph(p);
+    }
+    if (p < 0.05 || p > 0.95) return "🌑";
+    if (p < 0.25) return "🌒";
+    if (p < 0.45) return "🌓";
+    if (p < 0.55) return "🌕";
+    if (p < 0.75) return "🌖";
+    if (p < 0.95) return "🌘";
+    return "🌑";
   },
 
   /**
    * Returns the standardized name of the moon phase.
-   * Maps the phase value to common astronomical terminology.
+   * Delegates to LunarUtils for canonical phase names.
    * @param {number} p - Lunar phase value between 0 and 1
    * @returns {string} Name of the moon phase
    */
   getMoonPhaseName(p) {
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarPhaseName) {
+      return window.LunarUtils.lunarPhaseName(p);
+    }
     if (p < 0.05 || p > 0.95) return "New Moon";
     if (p < 0.25) return "Waxing Crescent";
     if (p < 0.45) return "First Quarter";
@@ -110,8 +122,12 @@ export const EnvironmentUtils = {
 
   /**
    * Approximates moonrise and moonset times based on phase.
+   * Delegates to LunarUtils for canonical rise/set calculation.
    */
   getMoonTimes(phase) {
+    if (typeof window !== 'undefined' && window.LunarUtils && window.LunarUtils.lunarRiseSet) {
+      return window.LunarUtils.lunarRiseSet(phase);
+    }
     const riseHour = (6 + (phase * 24)) % 24;
     const setHour = (riseHour + 12) % 24;
     const format = (h) => {
