@@ -82,6 +82,24 @@
     color: var(--text-tertiary, #64748b);
 }
 .cel-toolbar-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+.cel-view-label {
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 32px; padding: 0 10px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 11px; font-weight: 700;
+    border: 1px solid rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.12);
+    color: var(--accent, #06b6d4);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.15s;
+    line-height: 1;
+}
+.cel-view-label:hover {
+    background: rgba(6,182,212,0.2);
+    border-color: rgba(6,182,212,0.45);
+}
 .cel-view-btn {
     padding: 14px 12px;
     border-radius: var(--radius-sm, 8px);
@@ -292,7 +310,82 @@
 .cel-detail-ava { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
 .cel-detail-title { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .cel-detail-date { font-size: 12px; color: var(--accent, #06b6d4); font-weight: 700; margin-top: 2px; }
+.cel-detail-type-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 4px; padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 10px; font-weight: 700;
+    background: rgba(6,182,212,0.12);
+    border: 1px solid rgba(6,182,212,0.3);
+    color: var(--accent, #06b6d4);
+    letter-spacing: 0.3px;
+}
+.cel-detail-image-wrap {
+    width: 100%; height: 120px;
+    border-radius: 12px; overflow: hidden;
+    margin-bottom: 14px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    position: relative;
+}
+.cel-detail-image-container {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+}
+.cel-detail-image-loading {
+    font-size: 24px; animation: lunarFloat 2s ease-in-out infinite;
+    opacity: 0.4;
+}
+.cel-detail-image {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    border-radius: 12px;
+}
+.cel-detail-ext-link {
+    display: block; margin-bottom: 14px; padding: 8px 12px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(6,182,212,0.08);
+    border: 1px solid rgba(6,182,212,0.2);
+    color: var(--accent, #06b6d4);
+    font-size: 11px; font-weight: 700;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+.cel-detail-ext-link:hover {
+    background: rgba(6,182,212,0.15);
+    border-color: rgba(6,182,212,0.4);
+}
 .cel-detail-body { display: flex; flex-direction: column; gap: 12px; line-height: 1.6; font-size: 13px; color: var(--text-secondary, #94a3b8); }
+/* Resource links (matches lunar-resources pattern) */
+.cel-detail-resources {
+    margin-top: 16px; padding-top: 12px;
+    border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+.cel-detail-resources-toggle {
+    font-size: 11px; font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer; background: none; border: none;
+    padding: 0; font-family: inherit;
+    transition: color 0.2s;
+}
+.cel-detail-resources-toggle:hover { color: var(--accent, #06b6d4); }
+.cel-detail-resources-list {
+    display: flex; flex-direction: column; gap: 6px;
+    margin-top: 8px;
+}
+.cel-detail-resource-link {
+    font-size: 11px; color: var(--text-secondary, #94a3b8);
+    text-decoration: none; padding: 4px 8px;
+    border-radius: 6px; transition: all 0.2s;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+}
+.cel-detail-resource-link:hover {
+    color: var(--accent, #06b6d4);
+    background: rgba(6,182,212,0.08);
+    border-color: rgba(6,182,212,0.2);
+    transform: translateX(4px);
+}
 .cel-detail-cta {
     width: 100%; margin-top: 20px; padding: 12px;
     border-radius: var(--radius-sm, 8px);

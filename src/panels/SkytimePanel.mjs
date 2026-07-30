@@ -36,16 +36,26 @@
     return h + min / 60;
   }
 
-  function _hasHomeLocation() {
+  function _readHomeLocation() {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return false;
-      var raw = window.localStorage.getItem('user_location_coords');
-      if (raw) {
-        var c = JSON.parse(raw);
-        if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return true;
+      var store = window.globalLocationStore;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var loc = store.getHomeLocationFlat();
+        if (loc && loc.lat != null) return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
       }
     } catch (_) {}
-    return true;
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_home_location');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.lat != null) return parsed;
+      }
+    } catch (_) {}
+    return { name: '', lat: null, lon: null };
+  }
+  function _hasHomeLocation() {
+    var h = _readHomeLocation();
+    return h.lat != null && h.lon != null;
   }
 
   function _readSkyData() {
@@ -97,6 +107,18 @@
         }
       }
     } catch (_) {}
+
+    // Fall back to LunarUtils for moon phase if still empty
+    if (out.moonPhase === '—' && typeof window !== 'undefined' && window.LunarUtils) {
+      var LU = window.LunarUtils;
+      var now = Date.now();
+      var frac = LU.lunarFrac(now);
+      out.moonPhase = LU.lunarPhaseName(frac);
+      out.moonIllum = LU.lunarIllum(frac);
+      var rs = LU.lunarRiseSet(frac);
+      if (out.moonrise === '—') out.moonrise = rs.moonrise;
+      if (out.moonset === '—') out.moonset = rs.moonset;
+    }
 
     if (out.sunrise && out.sunset) {
       var riseH = _parseTimeToHours(out.sunrise);
@@ -277,39 +299,6 @@
       + '</div>';
   }
 
-  function _exportSkyICS(sky) {
-    var events = [
-      { title: '🌅 Sunrise', time: sky.sunrise, desc: 'Sun disk appears over the horizon' },
-      { title: '☀️ Solar Noon', time: sky.solarNoon, desc: 'Peak solar elevation' },
-      { title: '🌇 Sunset', time: sky.sunset, desc: 'Sun disk drops below horizon' },
-      { title: '✨ Golden Hour', time: sky.goldenHour, desc: 'Optimal warm light for photography' },
-      { title: '🌙 Moonrise', time: sky.moonrise, desc: 'Moon above horizon · ' + sky.moonPhase },
-      { title: '🌙 Moonset', time: sky.moonset, desc: 'Moon drops below horizon' }
-    ];
-    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UL Trip Planner//Skyline//EN'];
-    for (var i = 0; i < events.length; i++) {
-      var ev = events[i];
-      var h = _parseTimeToHours(ev.time);
-      if (isNaN(h)) continue;
-      var dt = new Date();
-      dt.setHours(Math.floor(h), Math.round((h - Math.floor(h)) * 60), 0, 0);
-      var dtStr = dt.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      ics.push('BEGIN:VEVENT');
-      ics.push('SUMMARY:' + ev.title);
-      ics.push('DESCRIPTION:' + ev.desc);
-      ics.push('DTSTART:' + dtStr);
-      ics.push('DTEND:' + dtStr);
-      ics.push('END:VEVENT');
-    }
-    ics.push('END:VCALENDAR');
-    var blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8;' });
-    var link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute('download', 'skyline_events.ics');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }
 
   function _openSkyDetailSubpanel(evtTitle, evtTime, evtDesc) {
     var detailHtml = '<div class="sky-detail">'
@@ -341,13 +330,16 @@
     var sky = _readSkyData();
 
     // ── Condensed view ──
+    var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
     var html = '<div class="sheet-condensed">'
       + '<div class="sky-condensed-section">'
       + '<div class="sky-condensed-badge">🌅 Skyline</div>'
       + '<div class="panel-condensed-emoji">🌅</div>'
       + '<div class="panel-condensed-title">Skyline</div>'
       + '<div class="panel-condensed-sub">Solar & lunar trajectories</div>'
-      + '</div>';
+      + '</div>'
+      + (hasHome ? '' : '<div class="sky-loc-warning" role="status" aria-live="polite">⚠️ Using generic skyline calculation — set home location for accurate times</div>');
 
     // Day nav
     html += '<div class="sky-nav sky-pad-12">'
@@ -362,6 +354,11 @@
       + '<div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">Rise</div></div>'
       + '<div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Set</div></div>'
       + '<div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">Moon</div></div>'
+      + '</div></div>'
+      + '<div class="sky-pad-12-8"><div class="sky-home-cta' + (hasHome ? '' : ' sky-home-cta--unset') + '" id="sky-home-cta-condensed" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
+      + '<span class="sky-home-cta-icon" aria-hidden="true">📍</span>'
+      + '<div><div class="sky-home-cta-label">Home Base</div>'
+      + '<div class="sky-home-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</div></div>'
       + '</div></div>';
 
     // Sun + Moon arc
@@ -386,10 +383,38 @@
       + '</div>';
 
     // ── Full-only view ──
+    var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
     html += '<div class="sheet-full-only sky-full">'
-      + '<div class="sky-full-header">'
-      + '<h3 class="sky-full-title">🌅 Skyline</h3>'
-      + '<button class="sky-cal-btn" id="sky-export-cal">📅 Export</button>'
+      // Hero card
+      + '<div class="sky-hero">'
+      + '<div class="sky-hero-glyph" aria-hidden="true">☀️</div>'
+      + '<div style="flex:1;min-width:0;">'
+      + '<div class="sky-hero-title">Skyline</div>'
+      + (hasHome ? '' : '<div class="sky-loc-warning" style="margin-bottom:8px;" role="status" aria-live="polite">⚠️ Generic calculation — set home location for accurate sun/moon times</div>')
+      + '<div class="sky-hero-stats">'
+      + '<span>🌅 Rise <strong>' + _esc(sky.sunrise) + '</strong></span>'
+      + '<span class="sky-hero-stat-sep">·</span>'
+      + '<span>🌇 Set <strong>' + _esc(sky.sunset) + '</strong></span>'
+      + '<span class="sky-hero-stat-sep">·</span>'
+      + '<span>☀️ <strong>' + _esc(sky.daylightHrs) + '</strong></span>'
+      + '</div>'
+      + '<div class="sky-hero-moon">'
+      + '<span>' + _esc(sky.moonPhase) + ' · Rise ' + _esc(sky.moonrise) + ' · Set ' + _esc(sky.moonset) + '</span>'
+      + '</div>'
+      + '<div class="sky-home-cta' + (hasHome ? '' : ' sky-home-cta--unset') + '" id="sky-home-cta" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
+      + '<span class="sky-home-cta-icon" aria-hidden="true">📍</span>'
+      + '<div><div class="sky-home-cta-label">Home Base</div>'
+      + '<div class="sky-home-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</div></div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="sky-hero-ring" aria-label="Moon phase: ' + _esc(sky.moonPhase) + '">'
+      + '<svg viewBox="0 0 56 56">'
+      + '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>'
+      + '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.72" stroke-dashoffset="' + (150.72 - (sky.moonIllum / 100) * 150.72) + '" style="transition:stroke-dashoffset 1s ease-out"/>'
+      + '</svg>'
+      + '<div class="sky-hero-ring-val">' + sky.moonIllum + '%</div>'
+      + '</div>'
       + '</div>';
 
     // Day nav full
@@ -460,6 +485,29 @@
 
   var _locationUnsub = function() {};
   var _currentDayOffset = 0;
+  var _homePollTimer = null;
+
+  function _openSetLocationSubpanel(slotEl, props) {
+    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
+      _clearHomePoll();
+      var prevHome = JSON.stringify(_readHomeLocation());
+      _homePollTimer = setInterval(function () {
+        var curHome = JSON.stringify(_readHomeLocation());
+        if (curHome !== prevHome) {
+          _clearHomePoll();
+          if (slotEl && slotEl.isConnected) mount(slotEl, props);
+          return;
+        }
+        if (!document.querySelector('[data-subpanel="set-location"]')) {
+          _clearHomePoll();
+        }
+      }, 500);
+    }
+  }
+  function _clearHomePoll() {
+    if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
+  }
   function mount(slotEl, props) {
     if (!slotEl) return;
     _locationUnsub();
@@ -478,11 +526,22 @@
       });
     }
 
-    var calBtn = slotEl.querySelector('#sky-export-cal');
-    if (calBtn) {
-      calBtn.addEventListener('click', function () {
-        _exportSkyICS(_readSkyData());
-      });
+    // ── Home base CTA → open set-location panel ────────────────────
+    var homeCtas = slotEl.querySelectorAll('#sky-home-cta, #sky-home-cta-condensed');
+    for (var h = 0; h < homeCtas.length; h++) {
+      (function (homeEl) {
+        homeEl.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          _openSetLocationSubpanel(slotEl, props);
+        });
+        homeEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            _openSetLocationSubpanel(slotEl, props);
+          }
+        });
+      })(homeCtas[h]);
     }
 
     var evClickables = slotEl.querySelectorAll('.sky-ev-clickable');
@@ -544,7 +603,7 @@
 
   var SkytimePanel = {
     mount: mount,
-    unmount: function () { _locationUnsub(); },
+    unmount: function () { _locationUnsub(); _clearHomePoll(); },
     refresh: mount,
     getContent: function (props) { return _buildHtml(props); }
   };

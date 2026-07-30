@@ -68,38 +68,71 @@
 .cv2-mini-stat-v{font-size:16px;font-weight:800;font-family:Outfit,sans-serif}
 .cv2-mini-stat-l{font-size:8px;color:var(--text-secondary,#94a3b8)}
 
-/* ── Full hero ─────────────────────────────────────────────────── */
-.cv2-full-hero{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
-.cv2-full-hero-content{flex:1}
-.cv2-full-hero-title{font-family:Outfit,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.2px}
-.cv2-full-hero-sub{color:var(--text-secondary,#94a3b8);font-size:12px;margin-top:2px}
+/* ═══════════════════════════════════════════════════════════════════
+   HERO CARD
+   ═══════════════════════════════════════════════════════════════════ */
+.cv2-hero{
+  position:relative;display:flex;align-items:center;gap:16px;padding:18px;
+  background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(99,102,241,0.06));
+  border:1px solid rgba(6,182,212,0.2);border-radius:14px;margin-bottom:14px;
+  animation:fadeInUp 0.5s ease-out
+}
+.cv2-hero-glyph{
+  font-size:42px;line-height:1;width:60px;height:60px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);flex-shrink:0
+}
+.cv2-hero-title{font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;line-height:1.2;margin-bottom:4px}
+.cv2-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}
+.cv2-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Outfit',sans-serif}
+.cv2-hero-sep{color:var(--text-tertiary,#64748b);font-size:9px}
+.cv2-hero-meta{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:4px}
+.cv2-hero-meta strong{color:var(--text-primary,#f8fafc);font-weight:700}
+.cv2-hero-ring{position:relative;width:48px;height:48px;flex-shrink:0}
+.cv2-hero-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.cv2-hero-ring-val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif}
 
-/* ── Full view padding wrapper ─────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   FULL VIEW — FORM ELEMENTS
+   ═══════════════════════════════════════════════════════════════════ */
+.cv2-form-field{margin-bottom:12px}
+.cv2-form-label{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px}
+.cv2-form-input{width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;box-sizing:border-box;transition:border-color 0.15s}
+.cv2-form-input:focus{border-color:rgba(6,182,212,0.4)}
+.cv2-form-input-wrap{display:flex;gap:6px}
+.cv2-form-textarea{width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;resize:vertical;box-sizing:border-box}
+.cv2-form-textarea:focus{border-color:rgba(6,182,212,0.4)}
+.cv2-form-slider{width:100%;accent-color:var(--accent,#06b6d4)}
+.cv2-form-slider--purple{accent-color:#a78bfa}
+.cv2-form-btn{flex:1;height:44px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all 0.15s}
+.cv2-form-btn:active{transform:translateY(1px)}
+.cv2-form-btn--primary{border:1px solid rgba(6,182,212,0.40);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));color:var(--accent,#06b6d4)}
+.cv2-form-btn--primary:hover{box-shadow:0 4px 16px rgba(6,182,212,0.2)}
+.cv2-form-btn--danger{height:44px;padding:0 14px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(239,68,68,0.30);background:rgba(239,68,68,0.10);color:#fca5a5;cursor:pointer;font-family:inherit}
+.cv2-form-btn--danger:hover{background:rgba(239,68,68,0.18)}
+.cv2-form-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.cv2-form-type-btn{padding:10px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;text-align:center;font-family:inherit;transition:all 0.15s}
+.cv2-form-type-btn--active{background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.45);color:var(--accent,#06b6d4)}
+.cv2-form-type-btn--inactive{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.10);color:var(--text-secondary,#94a3b8)}
+.cv2-form-type-btn--pet-active{background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.45);color:#a78bfa}
+
+.cv2-form-rand-btn{padding:7px 10px;border-radius:6px;border:1px solid rgba(167,139,250,0.3);background:rgba(167,139,250,0.1);color:#a78bfa;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;transition:all 0.15s}
+.cv2-form-rand-btn:hover{background:rgba(167,139,250,0.18)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BUTTON ROW & PADDING
+   ═══════════════════════════════════════════════════════════════════ */
+.cv2-action-row{display:flex;gap:10px;margin-top:10px}
 .cv2-full-view-pad{padding:20px 24px}
 
-/* ── Stat row (full view) ──────────────────────────────────────── */
-.cv2-stat-val--accent{color:var(--accent,#06b6d4)}
-.cv2-stat-val--warn{color:var(--warning,#f59e0b)}
-
-/* ── Mini stat variations ──────────────────────────────────────── */
-.cv2-mini-stat-v--default{color:var(--text-primary,#f8fafc)}
-.cv2-mini-stat-v--accent{color:var(--accent,#06b6d4)}
-.cv2-kg-unit{font-size:10px;font-weight:600}
-
-/* ── View toggle alignment ─────────────────────────────────────── */
-.cv2-view-toggle-align{align-self:center}
-
-/* ── Button row ────────────────────────────────────────────────── */
-.cv2-action-row{display:flex;gap:10px;margin-top:10px}
-
-/* ── Table helpers ─────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════════
+   TABLE HELPERS
+   ═══════════════════════════════════════════════════════════════════ */
 .cv2-tbl-td-text{font-weight:700;cursor:pointer}
 .cv2-tbl-td-role{color:var(--text-secondary,#94a3b8)}
 .cv2-tbl-td-weight{font-family:Outfit,sans-serif;font-weight:800}
 .cv2-tbl-active-ring-static{position:static}
 .cv2-tbl-arrow-ml{margin-left:2px}
 .cv2-tbl-btn-cell{width:50px}
-
-/* ── Appearance helpers ────────────────────────────────────────── */
 .cv2-appearance{display:grid;place-items:center;font-size:9px;width:100%;height:100%}
 .cv2-spacer{width:22px;display:inline-block}
