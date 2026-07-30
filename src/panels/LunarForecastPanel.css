@@ -8,7 +8,7 @@
 @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 @keyframes starTwinkle{0%,100%{opacity:0.4}50%{opacity:1}}
 
-:root{--lunar-text-dark:#0f172a;--lunar-text-light:#e2e8f0}
+:root{--lunar-text-dark:#0f172a;--lunar-text-light:#e2e8f0;--lunar-cell-bg:rgb(226,232,240)}
 
 /* ═════════════════════════════════════════════════════════════════════
    Hero card
@@ -174,3 +174,40 @@
 .lunar-detail-body{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:4px}
 .lunar-detail-body p{margin:0}
 .lunar-detail-body strong{color:var(--text-primary,#f8fafc)}
+.lunar-detail-wrapper{font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
+
+/* ═════════════════════════════════════════════════════════════════════
+   P0 additions: table-row hover, inspect btn, moonrise/set, cal btn
+   ═════════════════════════════════════════════════════════════════════ */
+.lunar-table-row{cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.04);transition:background 0.2s}
+.lunar-table-row:hover{background:rgba(255,255,255,0.03)}
+.lunar-inspect-btn{padding:4px 10px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.2s;font-family:inherit}
+.lunar-inspect-btn:hover{background:rgba(6,182,212,0.2)}
+.lunar-hero-rise-set{margin-top:2px;font-size:11px;color:var(--accent,#06b6d4)}
+.lunar-cal-ev-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}
+.lunar-cal-ev-btn:hover{background:rgba(16,185,129,0.2)}
+
+/* ═════════════════════════════════════════════════════════════════════
+   60-day pagination nav
+   ═════════════════════════════════════════════════════════════════════ */
+.lunar-page-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
+.lunar-page-btn{padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:700;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;white-space:nowrap;font-family:inherit}
+.lunar-page-btn:hover:not(:disabled){background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4)}
+.lunar-page-btn--disabled,.lunar-page-btn:disabled{opacity:0.35;cursor:default}
+.lunar-page-label{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px}
+
+/* ═════════════════════════════════════════════════════════════════════
+   prefers-reduced-motion (AGENTS.md §5)
+   ═════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .lunar-hero-glyph,
+  .lunar-hero-glyph::after,
+  .lunar-cell,
+  .lunar-dark-sky-card,
+  .lunar-detail-glyph,
+  .lunar-detail-glyph::after,
+  .lunar-hero {
+    animation: none !important;
+    transition: none !important;
+  }
+}

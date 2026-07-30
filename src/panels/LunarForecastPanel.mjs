@@ -10,101 +10,42 @@
  *   - Full: hero phase card + 30-day lunar cycle grid with hover animations +
  *     dark-sky callout cards.
  *
- * All values are derived from a synodic-month model (reference new moon
- * 2024-01-11T11:57Z, period 29.53059 days) so the panel is self-contained and
- * needs no server round-trip.
+ * All values are derived from a synodic-month model via LunarUtils
+ * (reference new moon 2024-01-11T11:57Z, period 29.53059 days).
  *
  * P.1: Removed auto-call to globalOpenLunarForecastInline. Content now renders
  * in the inspector slot using the CSS dual-pane pattern.
+ * P0: Consolidated math into LunarUtils, removed inline CSS, fixed date sorting,
+ *     added moonrise/moonset, replaced inline onmouseenter/onmouseleave.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
 
 var LUNAR_FORECAST_PANEL_ID = 'lunar';
+var LU = function () { return window.LunarUtils; };
+
+// ── Pagination state (60-day window, persisted) ────────────────────
+var _lunarPageDays = 60; // Default; overridden by _getLunarDays() at runtime
+var _lunarPageKey = 'lunar_page_offset';
+var _lunarDaysKey = 'lunar_page_days';
+function _getLunarPageOffset() {
+  try { return parseInt(localStorage.getItem(_lunarPageKey), 10) || 0; } catch (_) { return 0; }
+}
+function _setLunarPageOffset(v) {
+  try { localStorage.setItem(_lunarPageKey, String(v)); } catch (_) {}
+}
+function _getLunarDays() {
+  try { var v = parseInt(localStorage.getItem(_lunarDaysKey), 10); return (v === 28 || v === 60) ? v : 60; } catch (_) { return 60; }
+}
+function _setLunarDays(v) {
+  try { localStorage.setItem(_lunarDaysKey, String(v)); } catch (_) {}
+}
 
 function _esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-var _LUNAR_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-var _LUNAR_REF_NEW_MOON = Date.UTC(2024, 0, 11, 11, 57, 0); // 2024-01-11T11:57Z
-var _LUNAR_SYNODIC_MS = 29.53059 * 24 * 3600 * 1000;
-
-/** Fractional age (0..1) of the moon at a given epoch ms. 0 = new, 0.5 = full. */
-function _lunarFrac(ms) {
-  var f = ((ms - _LUNAR_REF_NEW_MOON) % _LUNAR_SYNODIC_MS) / _LUNAR_SYNODIC_MS;
-  if (f < 0) f += 1;
-  return f;
-}
-
-/** Illumination percent (0..100) for a fractional age. */
-function _lunarIllum(frac) {
-  return Math.round((1 - Math.cos(2 * Math.PI * frac)) / 2 * 100);
-}
-
-/** Phase name for a fractional age. */
-function _lunarPhaseName(frac) {
-  var names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
-    'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
-  return names[Math.round(frac * 8) % 8];
-}
-
-/** Emoji glyph for a fractional age. */
-function _lunarGlyph(frac) {
-  var glyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
-  return glyphs[Math.round(frac * 8) % 8];
-}
-
-/** Short CSS-ish phase class name for the mini strip cells. */
-function _lunarCellClass(frac) {
-  var classes = ['new', 'wax-cres', 'first-q', 'wax-gib', 'full', 'wan-gib', 'last-q', 'wan-cres'];
-  return classes[Math.round(frac * 8) % 8];
-}
-
-/** Background tint for a strip cell based on illumination. */
-function _lunarCellBg(illum) {
-  // brighter = lighter fill; new-moon = dark accent.
-  var a = 0.10 + (illum / 100) * 0.55;
-  return 'rgba(226,232,240,' + a.toFixed(2) + ')';
-}
-
-/**
- * Compute the next N New-Moon dates from now (best dark-sky windows).
- * @returns {Array<Date>}
- */
-function _lunarNextNewMoons(count) {
-  var out = [];
-  var cyclesSince = (Date.now() - _LUNAR_REF_NEW_MOON) / _LUNAR_SYNODIC_MS;
-  var nextCycle = Math.ceil(cyclesSince);
-  for (var i = 0; i < count; i++) {
-    out.push(new Date(_LUNAR_REF_NEW_MOON + (nextCycle + i) * _LUNAR_SYNODIC_MS));
-  }
-  return out;
-}
-
-/** Next full-moon date from now. */
-function _lunarNextFullMoon() {
-  var cyclesSince = (Date.now() - _LUNAR_REF_NEW_MOON) / _LUNAR_SYNODIC_MS;
-  var cycleFrac = cyclesSince - Math.floor(cyclesSince);
-  var nextFullCycle = Math.floor(cyclesSince) + (cycleFrac > 0.5 ? 1.5 : 0.5);
-  return new Date(_LUNAR_REF_NEW_MOON + nextFullCycle * _LUNAR_SYNODIC_MS);
-}
-
-function _lunarDateLabel(d) {
-  return _LUNAR_MONTHS[d.getMonth()] + ' ' + d.getDate();
-}
-
-/** Range label for a dark-sky window centred on a new moon (±2 nights). */
-function _lunarWindowLabel(newMoon) {
-  var start = new Date(newMoon.getTime() - 2 * 86400000);
-  var end = new Date(newMoon.getTime() + 2 * 86400000);
-  if (start.getMonth() === end.getMonth()) {
-    return _LUNAR_MONTHS[start.getMonth()] + ' ' + start.getDate() + '\u2013' + end.getDate();
-  }
-  return _lunarDateLabel(start) + ' \u2013 ' + _lunarDateLabel(end);
+    .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 }
 
 /**
@@ -114,72 +55,24 @@ function _lunarWindowLabel(newMoon) {
  * @returns {string} HTML markup
  */
 function _lunarForecastPanelBuildBodyHtml(props) {
+  var L = LU();
+  if (!L) return '<div class="sheet-condensed"><div class="panel-condensed"><div class="panel-condensed-title">🌙 Lunar Forecast</div><div class="panel-condensed-sub">Lunar data unavailable</div></div></div>';
+
   var now = Date.now();
-  var frac = _lunarFrac(now);
-  var illum = _lunarIllum(frac);
-  var phase = _lunarPhaseName(frac);
-  var glyph = _lunarGlyph(frac);
-  var nextFull = _lunarNextFullMoon();
-  var newMoons = _lunarNextNewMoons(2);
-
-  var hint = illum >= 60
-    ? 'Bright moonlight — great for night hiking'
-    : (illum <= 20
-      ? 'Dark skies — ideal for stargazing & astrophotography'
-      : 'Partial moonlight — mixed visibility conditions');
-
-  var lunarStyle = '<style>'
-    + '@keyframes lunarPulse{0%,100%{box-shadow:0 0 20px rgba(6,182,212,0.25),0 0 60px rgba(6,182,212,0.1)}50%{box-shadow:0 0 30px rgba(6,182,212,0.45),0 0 80px rgba(6,182,212,0.2)}}'
-    + '@keyframes lunarFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}'
-    + '@keyframes fadeInUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}'
-    + '@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}'
-    + '@keyframes starTwinkle{0%,100%{opacity:0.4}50%{opacity:1}}'
-    + '.lunar-hero{position:relative;display:flex;align-items:center;gap:20px;padding:24px;background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(99,102,241,0.06));border:1px solid rgba(6,182,212,0.2);border-radius:16px;margin-bottom:18px;animation:fadeInUp 0.5s ease-out}'
-    + '.lunar-hero-glyph{font-size:72px;line-height:1;width:88px;height:88px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);animation:lunarPulse 3s ease-in-out infinite, lunarFloat 4s ease-in-out infinite;position:relative;flex-shrink:0}'
-    + '.lunar-hero-glyph::after{content:"";position:absolute;inset:-8px;border-radius:24px;background:radial-gradient(circle,rgba(6,182,212,0.15),transparent 70%);z-index:-1;animation:lunarPulse 3s ease-in-out infinite}'
-    + '.lunar-hero-phase{font-size:22px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;line-height:1.2}'
-    + '.lunar-hero-illum{font-size:32px;font-weight:800;color:var(--accent,#06b6d4);font-family:"Outfit",sans-serif;margin-top:2px}'
-    + '.lunar-hero-meta{font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:6px;line-height:1.5}'
-    + '.lunar-hero-hint{font-size:12px;color:var(--success,#10b981);font-weight:700;padding:4px 10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:999px;display:inline-block}'
-    + '.lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}'
-    + '.lunar-calendar-btn{padding:4px 8px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;line-height:1.2;width:auto;flex-shrink:0}'
-    + '.lunar-calendar-btn:hover{background:rgba(16,185,129,0.2)}'
-    + '.lunar-section-title{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:8px}'
-    + '.lunar-section-title::before{content:"";display:inline-block;width:3px;height:12px;background:var(--accent,#06b6d4);border-radius:2px}'
-    + '.lunar-cell{position:relative;border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all 0.25s cubic-bezier(0.4,0,0.2,1);overflow:hidden}'
-    + '.lunar-cell::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(255,255,255,0.03));opacity:0;transition:opacity 0.25s}'
-    + '.lunar-cell:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 8px 24px rgba(0,0,0,0.3)}'
-    + '.lunar-cell:hover::before{opacity:1}'
-    + '.lunar-cell.new{background:linear-gradient(135deg,rgba(15,23,42,0.9),rgba(30,41,59,0.7));border:1px solid rgba(6,182,212,0.35)}'
-    + '.lunar-cell.full{background:linear-gradient(135deg,rgba(226,232,240,0.2),rgba(203,213,225,0.15));border:1px solid rgba(226,232,240,0.3)}'
-    + '.lunar-cell .lunar-cell-glyph{font-size:18px;line-height:1;transition:transform 0.3s}'
-    + '.lunar-cell:hover .lunar-cell-glyph{transform:scale(1.2)}'
-    + '.lunar-cell .lunar-cell-day{font-size:9px;font-weight:700;margin-top:3px;opacity:0.8}'
-    + '.lunar-cell .lunar-cell-bar{position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--accent,#06b6d4);border-radius:0 0 10px 10px;opacity:0.7;transition:height 0.3s}'
-    + '.lunar-cell:hover .lunar-cell-bar{height:5px;opacity:1}'
-    + ':root{--lunar-text-dark:#0f172a;--lunar-text-light:#e2e8f0}'
-    + '.lunar-dark-sky-card{position:relative;padding:14px 16px;background:linear-gradient(135deg,rgba(6,182,212,0.1),rgba(99,102,241,0.06));border:1px solid rgba(6,182,212,0.25);border-radius:12px;overflow:hidden;animation:fadeInUp 0.6s ease-out backwards;cursor:pointer;transition:all 0.3s}'
-    + '.lunar-dark-sky-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.4)}'
-    + '.lunar-dark-sky-card::before{content:"";position:absolute;top:-50%;right:-30%;width:120px;height:120px;background:radial-gradient(circle,rgba(6,182,212,0.2),transparent 70%);border-radius:50%;pointer-events:none}'
-    + '.lunar-dark-sky-card .lunar-dark-sky-label{font-size:10px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}'
-    + '.lunar-dark-sky-card .lunar-dark-sky-range{font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}'
-    + '.lunar-dark-sky-card .lunar-dark-sky-desc{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}'
-    + '.lunar-star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:starTwinkle 2s ease-in-out infinite}'
-    + '.lunar-illum-ring{position:relative;width:56px;height:56px;flex-shrink:0}'
-    + '.lunar-illum-ring svg{width:100%;height:100%;transform:rotate(-90deg)}'
-    + '.lunar-illum-ring .lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}'     // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css
-    + '.lunar-stat-pill{display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;transition:all 0.25s}'
-    + '.lunar-stat-pill:hover{background:rgba(255,255,255,0.05);border-color:rgba(6,182,212,0.2);transform:translateY(-1px)}'
-    + '.lunar-stat-pill .lunar-stat-icon{font-size:22px;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0}'
-    + '.lunar-stat-pill .lunar-stat-label{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px}'
-    + '.lunar-stat-pill .lunar-stat-value{font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;margin-top:1px}'
-    
-    + '</style>';
+  var frac = L.lunarFrac(now);
+  var illum = L.lunarIllum(frac);
+  var phase = L.lunarPhaseName(frac);
+  var glyph = L.lunarGlyph(frac);
+  var nextFull = L.lunarNextFullMoon();
+  var newMoons = L.lunarNextNewMoons(2);
+  var hint = L.lunarHint(illum);
+  var sq = L.stargazingLabel(illum);
+  var rs = L.lunarRiseSet(frac);
 
   function heroPhaseCard(showCalendar, planMoonTs) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
     var calendarBtn = showCalendar
-      ? '<button type="button" class="lunar-calendar-btn" onclick="_exportLunarICS()">📅 Add to Calendar</button>'
+      ? '<button type="button" class="lunar-calendar-btn lunar-cal-ev-btn">📅 Add to Calendar</button>'
       : '';
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '">🧭 Plan Trip</button>'
@@ -191,7 +84,8 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div style="flex:1;min-width:0;">'
       + '<div class="lunar-hero-phase">' + phase + '</div>'
       + '<div class="lunar-hero-illum">' + illum + '% Illuminated</div>'
-      + '<div class="lunar-hero-meta">Next full moon · ' + _lunarDateLabel(nextFull) + '</div>'
+      + '<div class="lunar-hero-meta">Next full moon · ' + L.lunarDateLabel(nextFull) + '</div>'
+      + '<div class="lunar-hero-meta lunar-hero-rise-set">🌅 Rise ' + rs.moonrise + ' · Set ' + rs.moonset + '</div>'
       + '<div class="lunar-hero-actions">'
       + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
       + planTripBtn
@@ -210,22 +104,25 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '</div>';
   }
 
-  function illumStrip(days) {
+  function illumStrip(days, startDay) {
+    startDay = typeof startDay === 'number' ? startDay : 0;
     var s = '<div class="lunar-grid">';
-    for (var i = 0; i < days; i++) {
+    for (var i = startDay; i < startDay + days; i++) {
       var d = new Date(now + i * 86400000);
-      var f = _lunarFrac(d.getTime());
-      var il = _lunarIllum(f);
-      var gl = _lunarGlyph(f);
-      var pname = _lunarPhaseName(f);
-      var isNew = _lunarCellClass(f) === 'new';
-      var isFull = _lunarCellClass(f) === 'full';
-      var cellBg = isNew ? 'linear-gradient(135deg,rgba(15,23,42,0.9),rgba(30,41,59,0.7))' : (isFull ? 'linear-gradient(135deg,rgba(226,232,240,0.2),rgba(203,213,225,0.15))' : _lunarCellBg(il));
+      var cellIdx = i - startDay;
+      var f = L.lunarFrac(d.getTime());
+      var il = L.lunarIllum(f);
+      var gl = L.lunarGlyph(f);
+      var pname = L.lunarPhaseName(f);
+      var isNew = L.lunarCellClass(f) === 'new';
+      var isFull = L.lunarCellClass(f) === 'full';
+      var cellBg = isNew ? 'linear-gradient(135deg,rgba(15,23,42,0.9),rgba(30,41,59,0.7))' : (isFull ? 'linear-gradient(135deg,rgba(226,232,240,0.2),rgba(203,213,225,0.15))' : L.lunarCellBg(il));
       var borderColor = isNew ? 'rgba(6,182,212,0.35)' : (isFull ? 'rgba(226,232,240,0.3)' : 'rgba(255,255,255,0.08)');
       var txtColor = (il > 55 || isFull) ? 'var(--lunar-text-dark)' : 'var(--lunar-text-light)';
-      s += '<div class="lunar-cell lunar-night-clickable ' + _lunarCellClass(f) + (i === 0 ? ' lunar-cell-today' : '') + '" data-night-idx="' + i + '" data-phase="' + _lunarCellClass(f) + '" title="' + _lunarDateLabel(d) + ' · ' + pname + ' · ' + il + '%" '
-        + 'style="background:' + cellBg + ';border:1px solid ' + borderColor + ';color:' + txtColor + ';animation:fadeInUp 0.4s ease-out backwards;animation-delay:' + (i * 25) + 'ms;" '
-        + 'aria-label="' + _lunarDateLabel(d) + ' ' + pname + ' ' + il + '%">'
+      var todayClass = (cellIdx === 0 && startDay === 0) ? ' lunar-cell-today' : '';
+      s += '<div class="lunar-cell lunar-night-clickable ' + L.lunarCellClass(f) + todayClass + '" data-night-idx="' + i + '" data-phase="' + L.lunarCellClass(f) + '" title="' + L.lunarDateLabel(d) + ' · ' + pname + ' · ' + il + '%" '
+        + 'style="background:' + cellBg + ';border:1px solid ' + borderColor + ';color:' + txtColor + ';animation:fadeInUp 0.4s ease-out backwards;animation-delay:' + (cellIdx * 25) + 'ms;" '
+        + 'aria-label="' + L.lunarDateLabel(d) + ' ' + pname + ' ' + il + '%" tabindex="0" role="gridcell">'
         + '<span class="lunar-cell-glyph">' + gl + '</span>'
         + '<span class="lunar-cell-day">' + d.getDate() + '</span>'
         + '<div class="lunar-cell-bar" style="height:' + Math.max(3, (il / 100) * 10) + 'px;opacity:' + (0.4 + (il / 100) * 0.6) + '"></div>'
@@ -235,13 +132,15 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     return s;
   }
 
+  var lunarDays = _getLunarDays();
+  var pageOffset = (props && typeof props.pageOffset === 'number') ? props.pageOffset : _getLunarPageOffset();
+
   // ── Condensed view ──
   var html = '<div class="sheet-condensed">';
-  html += lunarStyle;
   html += '<div style="padding:14px 16px 8px;position:relative;">'
     + '<div style="font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite">🌙</div>'
     + '<div class="panel-condensed-title">Lunar Forecast</div>'
-    + '<div class="panel-condensed-sub">28-day moon phases, illumination & dark-sky windows</div>'
+    + '<div class="panel-condensed-sub">' + lunarDays + '-day moon phases, illumination & dark-sky windows</div>'
     + '</div>';
 
   html += heroPhaseCard();
@@ -253,17 +152,17 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
     + '<div class="lunar-dark-sky-card" style="flex:1;min-width:140px;animation-delay:0.1s">'
     + '<div class="lunar-dark-sky-label">🌑 New Moon</div>'
-    + '<div class="lunar-dark-sky-range">' + _lunarWindowLabel(newMoons[0]) + '</div>'
+    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'
     + '<div class="lunar-dark-sky-desc">±2 night dark-sky window</div>'
     + '</div>'
     + '<div class="lunar-dark-sky-card" style="flex:1;min-width:140px;animation-delay:0.2s">'
     + '<div class="lunar-dark-sky-label">🌑 New Moon</div>'
-    + '<div class="lunar-dark-sky-range">' + _lunarWindowLabel(newMoons[1]) + '</div>'
+    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[1]) + '</div>'
     + '<div class="lunar-dark-sky-desc">±2 night dark-sky window</div>'
     + '</div>'
     + '</div></div>';
 
-  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full 28-Day Forecast</button>'
+  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full ' + lunarDays + '-Day Forecast</button>'
     + '</div>';
 
   // ── Full-only view ──
@@ -286,52 +185,72 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<div class="panel-overflow-row">'
     + '<button class="panel-overflow-chk active" data-view="grid" type="button">🧩 Grid</button>'
     + '<button class="panel-overflow-chk" data-view="table" type="button">📋 Table</button>'
+    + '<div class="panel-overflow-section">'
+    + '<div class="panel-overflow-section-label">Days</div>'
+    + '<div class="panel-overflow-row">'
+    + '<button class="panel-overflow-chk' + (lunarDays === 28 ? ' active' : '') + '" data-days="28" type="button">📅 28 Days</button>'
+    + '<button class="panel-overflow-chk' + (lunarDays === 60 ? ' active' : '') + '" data-days="60" type="button">📅 60 Days</button>'
     + '</div>'
     + '</div>'
     + '</div>'
     + '</div>'
+    + '</div>';
+
+  // Pagination nav bar
+  var navLeftDisabled = pageOffset <= 0;
+  var navRightLabel = 'Next ' + lunarDays + ' Days →';
+  html += '<div class="lunar-page-nav">'
+    + '<button class="lunar-page-btn' + (navLeftDisabled ? ' lunar-page-btn--disabled' : '') + '" id="lunar-page-prev" type="button"' + (navLeftDisabled ? ' disabled' : '') + '>← Prev ' + lunarDays + ' Days</button>'
+    + '<span class="lunar-page-label">' + (pageOffset === 0 ? 'Current' : (pageOffset > 0 ? '+' + pageOffset + ' days' : pageOffset + ' days')) + '</span>'
+    + '<button class="lunar-page-btn" id="lunar-page-next" type="button">' + navRightLabel + '</button>'
     + '</div>';
 
   // Stat pills row
   html += '<div class="lunar-stat-grid">'
-    + '<div class="lunar-stat-pill"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">Next New Moon</div><div class="lunar-stat-value">' + _lunarDateLabel(newMoons[0]) + '</div></div></div>'
-    + '<div class="lunar-stat-pill"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">Next Full Moon</div><div class="lunar-stat-value">' + _lunarDateLabel(nextFull) + '</div></div></div>'
+    + '<div class="lunar-stat-pill"><div class="lunar-stat-icon">🌑</div><div><div class="lunar-stat-label">Next New Moon</div><div class="lunar-stat-value">' + L.lunarDateLabel(newMoons[0]) + '</div></div></div>'
+    + '<div class="lunar-stat-pill"><div class="lunar-stat-icon">🌕</div><div><div class="lunar-stat-label">Next Full Moon</div><div class="lunar-stat-value">' + L.lunarDateLabel(nextFull) + '</div></div></div>'
     + '<div class="lunar-stat-pill"><div class="lunar-stat-icon">✨</div><div><div class="lunar-stat-label">Current Phase</div><div class="lunar-stat-value" style="font-size:14px">' + phase + '</div></div></div>'
     + '</div>';
 
   // Filter chips
-  html += '<div class="lunar-filters" style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;">'
-    + '<button class="chip lunar-filter-btn active" data-phase="all" style="padding:6px 14px;border-radius:999px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🌑 All 28 Nights</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="new" style="padding:6px 14px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">🌑 Dark-Sky Windows</button>'
-    + '<button class="chip lunar-filter-btn" data-phase="full" style="padding:6px 14px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">🌕 Full Moons</button>'
+  html += '<div class="lunar-filters">'
+    + '<button class="chip lunar-filter-btn active" data-phase="all">🌑 All ' + lunarDays + ' Nights</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="new">🌑 Dark-Sky Windows</button>'
+    + '<button class="chip lunar-filter-btn" data-phase="full">🌕 Full Moons</button>'
     + '</div>';
 
-  // 28-Day Grid
+  // Grid
   html += '<div id="lunar-view-grid-container" style="display:block;margin-bottom:16px;">'
-    + '<div class="lunar-section-title"><span>28-Day Lunar Cycle</span></div>'
-    + illumStrip(28)
+    + '<div class="lunar-section-title"><span>' + lunarDays + '-Day Lunar Cycle</span></div>'
+    + '<div role="grid" aria-label="' + lunarDays + '-day lunar cycle">' + illumStrip(lunarDays, pageOffset) + '</div>'
     + '</div>';
 
   // Table
   html += '<div class="lunar-table-wrap" id="lunar-view-table-container">'
     + '<table class="lunar-table">'
     + '<thead>'
-    + '<tr><th style="padding:10px;width:36px;"></th><th class="lunar-sort-th" data-sort="date" style="padding:10px;">Date ⇅</th><th class="lunar-sort-th" data-sort="phase" style="padding:10px;">Phase Name ⇅</th><th class="lunar-sort-th" data-sort="illum" style="padding:10px;">Illumination ⇅</th><th class="lunar-sort-th" data-sort="vis" style="padding:10px;">Visibility ⇅</th><th style="padding:10px;text-align:right;">Action</th></tr>'
+    + '<tr><th style="padding:10px;width:36px;"></th>'
+    + '<th class="lunar-sort-th" data-sort="date" style="padding:10px;" aria-sort="none">Date ⇅</th>'
+    + '<th class="lunar-sort-th" data-sort="phase" style="padding:10px;" aria-sort="none">Phase Name ⇅</th>'
+    + '<th class="lunar-sort-th" data-sort="illum" style="padding:10px;" aria-sort="none">Illumination ⇅</th>'
+    + '<th class="lunar-sort-th" data-sort="vis" style="padding:10px;" aria-sort="none">Visibility ⇅</th>'
+    + '<th style="padding:10px;text-align:right;">Action</th></tr>'
     + '</thead><tbody>';
-  for (var k = 0; k < 28; k++) {
+  for (var k = pageOffset; k < pageOffset + lunarDays; k++) {
     var td = new Date(now + k * 86400000);
-    var tf = _lunarFrac(td.getTime());
-    var til = _lunarIllum(tf);
-    var tgl = _lunarGlyph(tf);
-    var tpname = _lunarPhaseName(tf);
+    var tf = L.lunarFrac(td.getTime());
+    var til = L.lunarIllum(tf);
+    var tgl = L.lunarGlyph(tf);
+    var tpname = L.lunarPhaseName(tf);
     var trat = til <= 20 ? '🌌 Ideal Stargazing' : (til >= 70 ? '🌕 Bright Moonlight' : '🌓 Moderate Sky');
-    html += '<tr class="lunar-night-clickable ' + _lunarCellClass(tf) + '" data-night-idx="' + k + '" data-phase="' + _lunarCellClass(tf) + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:background 0.2s;" onmouseenter="this.style.background=\'rgba(255,255,255,0.03)\'" onmouseleave="this.style.background=\'transparent\'">'
+    var epochMs = td.getTime();
+    html += '<tr class="lunar-night-clickable lunar-table-row ' + L.lunarCellClass(tf) + '" data-night-idx="' + k + '" data-phase="' + L.lunarCellClass(tf) + '">'
       + '<td style="padding:10px;font-size:18px;">' + tgl + '</td>'
-      + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _lunarDateLabel(td) + '</td>'
+      + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-epoch-ms="' + epochMs + '">' + L.lunarDateLabel(td) + '</td>'
       + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + tpname + '</td>'
       + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;">' + til + '%</td>'
       + '<td style="padding:10px;color:' + (til <= 20 ? 'var(--success,#10b981)' : 'var(--text-secondary,#94a3b8)') + ';font-weight:600;">' + trat + '</td>'
-      + '<td style="padding:10px;text-align:right;"><button type="button" class="btn" style="padding:4px 10px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.2s;" onmouseenter="this.style.background=\'rgba(6,182,212,0.2)\'" onmouseleave="this.style.background=\'rgba(6,182,212,0.1)\'">Inspect</button></td>'
+      + '<td style="padding:10px;text-align:right;"><button type="button" class="lunar-inspect-btn">Inspect</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
@@ -340,13 +259,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   html += '<div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;">'
     + '<div class="lunar-dark-sky-card" style="flex:1;min-width:200px;animation-delay:0.1s">'
     + '<div class="lunar-dark-sky-label">🌑 Upcoming Dark-Sky Window</div>'
-    + '<div class="lunar-dark-sky-range">' + _lunarWindowLabel(newMoons[0]) + '</div>'
+    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'
     + '<div class="lunar-dark-sky-desc">New moon ±2 nights — best for stargazing</div>'
     + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[0].getTime() + '">🧭 Plan Trip</button></div>'
     + '</div>'
     + '<div class="lunar-dark-sky-card" style="flex:1;min-width:200px;animation-delay:0.2s">'
     + '<div class="lunar-dark-sky-label">🌑 Next Dark-Sky Window</div>'
-    + '<div class="lunar-dark-sky-range">' + _lunarWindowLabel(newMoons[1]) + '</div>'
+    + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[1]) + '</div>'
     + '<div class="lunar-dark-sky-desc">New moon ±2 nights — plan astro trips here</div>'
     + '<div class="lunar-dark-sky-actions"><button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + newMoons[1].getTime() + '">🧭 Plan Trip</button></div>'
     + '</div>'
@@ -358,50 +277,35 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
 /** Open detail subpanel overlay for a selected lunar night. */
 function _openLunarNightDetail(nightIndex) {
+  var L = LU();
+  if (!L) return;
   var now = Date.now();
   var d = new Date(now + nightIndex * 86400000);
-  var f = _lunarFrac(d.getTime());
-  var illum = _lunarIllum(f);
-  var phase = _lunarPhaseName(f);
-  var glyph = _lunarGlyph(f);
-  var dateStr = _lunarDateLabel(d);
-  var nextFull = _lunarNextFullMoon();
+  var f = L.lunarFrac(d.getTime());
+  var illum = L.lunarIllum(f);
+  var phase = L.lunarPhaseName(f);
+  var glyph = L.lunarGlyph(f);
+  var dateStr = L.lunarDateLabel(d);
+  var nextFull = L.lunarNextFullMoon();
+  var hint = L.lunarHint(illum);
+  var rs = L.lunarRiseSet(f);
+  var sq = L.stargazingLabel(illum);
 
-  var hint = illum >= 60
-    ? 'Bright moonlight — great for night hiking'
-    : (illum <= 20
-      ? 'Dark skies — ideal for stargazing & astrophotography'
-      : 'Partial moonlight — mixed visibility conditions');
-
-  var detailStyle = '<style>'
-    + '@keyframes lunarPulse{0%,100%{box-shadow:0 0 20px rgba(6,182,212,0.25),0 0 60px rgba(6,182,212,0.1)}50%{box-shadow:0 0 30px rgba(6,182,212,0.45),0 0 80px rgba(6,182,212,0.2)}}'
-    + '@keyframes lunarFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}'
-    + '@keyframes fadeInUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}'
-    + '.lunar-detail-hero{position:relative;display:flex;align-items:center;gap:20px;padding:24px;background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(99,102,241,0.06));border:1px solid rgba(6,182,212,0.2);border-radius:16px;margin-bottom:18px;animation:fadeInUp 0.5s ease-out}'
-    + '.lunar-detail-glyph{font-size:72px;line-height:1;width:88px;height:88px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);animation:lunarPulse 3s ease-in-out infinite, lunarFloat 4s ease-in-out infinite;position:relative;flex-shrink:0}'
-    + '.lunar-detail-glyph::after{content:"";position:absolute;inset:-8px;border-radius:24px;background:radial-gradient(circle,rgba(6,182,212,0.15),transparent 70%);z-index:-1;animation:lunarPulse 3s ease-in-out infinite}'
-    + '.lunar-detail-phase{font-size:22px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;line-height:1.2}'
-    + '.lunar-detail-illum{font-size:32px;font-weight:800;color:var(--accent,#06b6d4);font-family:"Outfit",sans-serif;margin-top:2px}'
-    + '.lunar-detail-meta{font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:6px;line-height:1.5}'
-    + '.lunar-detail-hint{font-size:12px;color:var(--success,#10b981);font-weight:700;margin-top:8px;padding:6px 12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:999px;display:inline-block}'
-    + '.lunar-detail-ring{position:relative;width:56px;height:56px;flex-shrink:0}'
-    + '.lunar-detail-ring svg{width:100%;height:100%;transform:rotate(-90deg)}'
-    + '.lunar-detail-ring .lunar-detail-ring-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}'
-    + '.lunar-detail-body{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-top:4px}'
-    + '.lunar-detail-body p{margin:0}'
-    + '.lunar-detail-body strong{color:var(--text-primary,#f8fafc)}'
-    + '</style>';
+  // Compute yyyy-mm-dd for plan trip button
+  var pYy = d.getFullYear();
+  var pMm = String(d.getMonth() + 1).padStart(2, '0');
+  var pDd = String(d.getDate()).padStart(2, '0');
+  var planDateStr = pYy + '-' + pMm + '-' + pDd;
 
   var circumference = 2 * Math.PI * 24;
   var dashOffset = circumference - (illum / 100) * circumference;
-  var detailHtml = detailStyle
-    + '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+  var detailHtml = '<div class="lunar-detail-wrapper" style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
     + '<div class="lunar-detail-hero">'
     + '<div class="lunar-detail-glyph" aria-hidden="true">' + glyph + '</div>'
     + '<div style="flex:1;min-width:0;">'
     + '<div class="lunar-detail-phase">' + phase + '</div>'
     + '<div class="lunar-detail-illum">' + illum + '% Illuminated</div>'
-    + '<div class="lunar-detail-meta">📅 ' + dateStr + '<br>Next full moon · ' + _lunarDateLabel(nextFull) + '</div>'
+    + '<div class="lunar-detail-meta">📅 ' + dateStr + '<br>Next full moon · ' + L.lunarDateLabel(nextFull) + '<br>🌅 Rise ' + rs.moonrise + ' · Set ' + rs.moonset + '</div>'
     + '<div class="lunar-detail-hint">' + hint + '</div>'
     + '</div>'
     + '<div class="lunar-detail-ring" aria-label="' + illum + '% illuminated">'
@@ -414,8 +318,12 @@ function _openLunarNightDetail(nightIndex) {
     + '</div>'
     + '<div class="lunar-detail-body">'
     + '<p><strong>Visibility & Trail Lighting:</strong> ' + (illum >= 60 ? 'Bright lunar illumination. Minimal headlamp required on open trails.' : 'Low illumination. Full headlamp required for safe navigation.') + '</p>'
-    + '<p><strong>Astrophotography Rating:</strong> ' + (illum <= 20 ? '🌟 Excellent (Bortle 1–4 dark sky suitability)' : '🌖 Moderate to Poor (Moon glare washes out faint nebulae)') + '</p>'
-    + '<button type="button" class="lunar-calendar-btn" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + phase + ' · ' + dateStr + '\', \'' + _esc(hint) + '\')" style="align-self:flex-end;">📅 Calendar</button>'
+    + '<p><strong>Astrophotography Rating:</strong> <span style="color:' + sq.color + ';font-weight:700;">' + sq.label + '</span> ' + (illum <= 20 ? '(Bortle 1–4 dark sky suitability)' : '(Moon glare washes out faint nebulae)') + '</p>'
+    + '<p><strong>Moonrise / Moonset:</strong> ⬆️ ' + rs.moonrise + ' · ⬇️ ' + rs.moonset + '</p>'
+    + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">'
+    + '<button type="button" class="lunar-plan-btn" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 Plan Trip</button>'
+    + '<button type="button" class="lunar-calendar-btn" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + phase + ' \u00B7 ' + dateStr + '\', \'' + _esc(hint) + '\')">📅 Calendar</button>'
+    + '</div>'
     + '</div>'
     + '</div>';
 
@@ -427,6 +335,19 @@ function _openLunarNightDetail(nightIndex) {
     });
   } else {
     console.warn('[LunarForecastPanel] Inspector subpanel unavailable:', phase, dateStr, illum);
+  }
+}
+
+/** Open trip designer for a specific date (yyyy-mm-dd). */
+function _planTripFromDate(dateStr) {
+  if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+    window.globalShellMode.set('designing');
+    setTimeout(function () {
+      var canvas = document.getElementById('shell-canvas');
+      if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+        window.globalMountTripDesignerView(canvas, { startDateOverride: dateStr });
+      }
+    }, 50);
   }
 }
 
@@ -450,7 +371,9 @@ function _exportLunarICS(eventDate, eventTitle, eventDesc) {
     return;
   }
 
-  var newMoons = _lunarNextNewMoons(3);
+  var L = LU();
+  if (!L) return;
+  var newMoons = L.lunarNextNewMoons(3);
   var icsData = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UL Trip Planner//Lunar Forecast//EN'];
   for (var i = 0; i < newMoons.length; i++) {
     var nm = newMoons[i];
@@ -474,6 +397,7 @@ function _exportLunarICS(eventDate, eventTitle, eventDesc) {
 
 if (typeof window !== 'undefined') {
   window._exportLunarICS = _exportLunarICS;
+  window._planTripFromDate = _planTripFromDate;
 }
 
 /**
@@ -485,6 +409,9 @@ function lunarForecastPanelMount(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = _lunarForecastPanelBuildBodyHtml(props);
 
+  var L = LU();
+  if (!L) return;
+
   var cta = slotEl.querySelector('#lunar-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -495,9 +422,10 @@ function lunarForecastPanelMount(slotEl, props) {
 
   // Wire overflow (⋯) menu — view toggle + refresh
   var ovWrap = slotEl.querySelector('#lunar-overflow-wrap');
+  var ovPopover = null;
   if (ovWrap) {
     var ovBtn = slotEl.querySelector('#lunar-overflow-btn');
-    var ovPopover = slotEl.querySelector('#lunar-overflow-popover');
+    ovPopover = slotEl.querySelector('#lunar-overflow-popover');
     if (ovBtn && ovPopover) {
       ovBtn.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -562,13 +490,9 @@ function lunarForecastPanelMount(slotEl, props) {
     (function (btn) {
       btn.addEventListener('click', function () {
         for (var k = 0; k < filterChips.length; k++) {
-          filterChips[k].style.background = 'rgba(255,255,255,0.03)';
-          filterChips[k].style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-          filterChips[k].style.color = 'var(--text-secondary,#94a3b8)';
+          filterChips[k].classList.remove('active');
         }
-        btn.style.background = 'rgba(6,182,212,0.18)';
-        btn.style.borderColor = 'rgba(6,182,212,0.4)';
-        btn.style.color = 'var(--accent,#06b6d4)';
+        btn.classList.add('active');
 
         var phase = btn.getAttribute('data-phase');
         var items = slotEl.querySelectorAll('.lunar-night-clickable');
@@ -580,7 +504,7 @@ function lunarForecastPanelMount(slotEl, props) {
     })(filterChips[f]);
   }
 
-  // Wire night cell clicks → open detail subpanel
+  // Wire night cell clicks → open detail subpanel (click + keyboard)
   var clickables = slotEl.querySelectorAll('.lunar-night-clickable');
   for (var m = 0; m < clickables.length; m++) {
     (function (el) {
@@ -591,13 +515,23 @@ function lunarForecastPanelMount(slotEl, props) {
           _openLunarNightDetail(idx);
         }
       });
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          var idx = parseInt(el.getAttribute('data-night-idx'), 10);
+          if (!isNaN(idx)) {
+            _openLunarNightDetail(idx);
+          }
+        }
+      });
     })(clickables[m]);
   }
 
-  // Wire hero calendar buttons
-  var calBtns = slotEl.querySelectorAll('.lunar-calendar-btn');
-  for (var c = 0; c < calBtns.length; c++) {
-    calBtns[c].addEventListener('click', function (ev) {
+  // Wire hero calendar buttons (by class, handles re-renders)
+  var calEvBtns = slotEl.querySelectorAll('.lunar-cal-ev-btn');
+  for (var c = 0; c < calEvBtns.length; c++) {
+    calEvBtns[c].addEventListener('click', function (ev) {
       ev.stopPropagation();
       _exportLunarICS();
     });
@@ -627,7 +561,46 @@ function lunarForecastPanelMount(slotEl, props) {
     });
   }
 
-  // Wire sortable table headers
+  // Wire day-range chips from overflow menu
+  var dayChips = slotEl.querySelectorAll('.panel-overflow-chk[data-days]');
+  for (var dc = 0; dc < dayChips.length; dc++) {
+    (function (chip) {
+      chip.addEventListener('click', function () {
+        var days = parseInt(chip.getAttribute('data-days'), 10);
+        if (days === 28 || days === 60) {
+          _setLunarDays(days);
+          if (ovPopover) ovPopover.hidden = true;
+          _setLunarPageOffset(0);
+          lunarForecastPanelMount(slotEl, props);
+        }
+      });
+    })(dayChips[dc]);
+  }
+
+  // Wire pagination prev/next buttons
+  var prevBtn = slotEl.querySelector('#lunar-page-prev');
+  var nextBtn = slotEl.querySelector('#lunar-page-next');
+  var _lunarNavDays = _getLunarDays();
+  if (prevBtn) {
+    prevBtn.addEventListener('click', function () {
+      var curr = _getLunarPageOffset();
+      _setLunarPageOffset(Math.max(0, curr - _getLunarDays()));
+      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+      if (wrapper) wrapper.classList.add('fullscreen');
+      lunarForecastPanelMount(slotEl, props);
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', function () {
+      var curr = _getLunarPageOffset();
+      _setLunarPageOffset(curr + _getLunarDays());
+      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+      if (wrapper) wrapper.classList.add('fullscreen');
+      lunarForecastPanelMount(slotEl, props);
+    });
+  }
+
+  // Wire sortable table headers — uses data-epoch-ms for correct numeric date sorting
   var lunarTableBody = slotEl.querySelector('.lunar-table tbody');
   var lunarSortThs = slotEl.querySelectorAll('.lunar-sort-th');
 
@@ -635,13 +608,13 @@ function lunarForecastPanelMount(slotEl, props) {
     if (!lunarTableBody) return;
     var rows = Array.prototype.slice.call(lunarTableBody.querySelectorAll('tr'));
     if (!rows.length) return;
-    // Remove any group-header rows (they span all columns)
     var dataRows = rows.filter(function (r) { return r.querySelector('td') && !r.querySelector('td[colspan]'); });
     dataRows.sort(function (a, b) {
       var va, vb;
       if (column === 'date') {
-        va = a.cells[1] ? a.cells[1].textContent.trim() : '';
-        vb = b.cells[1] ? b.cells[1].textContent.trim() : '';
+        // Use data-epoch-ms for reliable numeric date sorting
+        va = parseInt(a.cells[1] ? a.cells[1].getAttribute('data-epoch-ms') : '0', 10);
+        vb = parseInt(b.cells[1] ? b.cells[1].getAttribute('data-epoch-ms') : '0', 10);
       } else if (column === 'phase') {
         va = a.cells[2] ? a.cells[2].textContent.trim() : '';
         vb = b.cells[2] ? b.cells[2].textContent.trim() : '';
@@ -652,12 +625,18 @@ function lunarForecastPanelMount(slotEl, props) {
         va = a.cells[4] ? a.cells[4].textContent.trim() : '';
         vb = b.cells[4] ? b.cells[4].textContent.trim() : '';
       } else { return 0; }
-      if (column === 'illum') {
+
+      // Update aria-sort on headers
+      for (var si = 0; si < lunarSortThs.length; si++) {
+        var col = lunarSortThs[si].getAttribute('data-sort');
+        lunarSortThs[si].setAttribute('aria-sort', col === column ? (asc ? 'ascending' : 'descending') : 'none');
+      }
+
+      if (column === 'date' || column === 'illum') {
         return asc ? va - vb : vb - va;
       }
       return asc ? (va < vb ? -1 : va > vb ? 1 : 0) : (va < vb ? 1 : va > vb ? -1 : 0);
     });
-    // Re-append sorted rows
     for (var sr = 0; sr < dataRows.length; sr++) {
       lunarTableBody.appendChild(dataRows[sr]);
     }
