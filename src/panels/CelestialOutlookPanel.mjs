@@ -218,6 +218,21 @@ function _celDesc(ev) {
   return 'Celestial event';
 }
 
+/** Translated event description using S.t() — used in HTML rendering. */
+function _celDescTranslated(S, ev) {
+  if (!S || typeof S.t !== 'function') return _celDesc(ev);
+  if (ev.type === 'meteor') {
+    return ev.zhr
+      ? S.t('panel.celestial.eventMeteorZHR', 'Meteor shower \u00B7 ~{n}/hr at peak').replace('{n}', ev.zhr)
+      : S.t('panel.celestial.eventMeteor', 'Meteor shower');
+  }
+  if (ev.type === 'eclipse') return S.t('panel.celestial.eventEclipse', 'Eclipse \u00B7 visible with clear skies');
+  if (ev.type === 'moon') return S.t('panel.celestial.eventMoon', 'Lunar event \u00B7 photography-friendly');
+  if (ev.type === 'planet') return S.t('panel.celestial.eventPlanet', 'Planetary event \u00B7 naked-eye visible');
+  if (ev.type === 'neo') return S.t('panel.celestial.eventNeo', 'Near-Earth object flyby');
+  return S.t('panel.celestial.eventOther', 'Celestial event');
+}
+
 /**
  * Resolve the canonical location/coordinates for the current mission.
  * Priority: lastApiResult.weather -> localStorage.user_location_coords
@@ -338,12 +353,20 @@ function _groupEventsByMonth(events) {
 }
 
 /** Build the range selector button markup for the overflow popover. */
-function _buildCelRangeButtons() {
+function _buildCelRangeButtons(S) {
   var current = _getCelRange();
   var html = '';
   for (var r = 0; r < _DAYS_AHEAD_OPTIONS.length; r++) {
     var opt = _DAYS_AHEAD_OPTIONS[r];
-    html += '<button class="panel-overflow-chk cel-range-option' + (opt.days === current ? ' active' : '') + '" data-range-days="' + opt.days + '" type="button">' + opt.label + '</button>';
+    var translatedLabel = opt.label;
+    // Translate range labels using the i18n dict keys
+    if (S && typeof S.t === 'function') {
+      if (opt.days === 30) translatedLabel = S.t('panel.celestial.range1m', '1 Month');
+      else if (opt.days === 90) translatedLabel = S.t('panel.celestial.range3m', '3 Months');
+      else if (opt.days === 180) translatedLabel = S.t('panel.celestial.range6m', '6 Months');
+      else if (opt.days === 365) translatedLabel = S.t('panel.celestial.range12m', '12 Months');
+    }
+    html += '<button class="panel-overflow-chk cel-range-option' + (opt.days === current ? ' active' : '') + '" data-range-days="' + opt.days + '" type="button">' + translatedLabel + '</button>';
   }
   return html;
 }
@@ -383,36 +406,36 @@ function _celestialPanelBuildBodyHtml(props) {
   // Canonical header: emoji + title + subtitle
   html += '<div class="panel-condensed-header">'
     + '<div class="panel-condensed-emoji">🔭</div>'
-    + '<div class="panel-condensed-title">Celestial Outlook</div>'
-    + '<div class="panel-condensed-sub">' + events.length + ' Events &middot; ' + daysToNext + ' Days to next &middot; ' + meteorCount + ' Showers</div>'
+    + '<div class="panel-condensed-title">' + S.t('panel.celestial.title', 'Celestial Outlook') + '</div>'
+    + '<div class="panel-condensed-sub">' + events.length + ' ' + S.t('panel.celestial.events', 'Events') + ' &middot; ' + daysToNext + ' ' + S.t('panel.celestial.daysToNext', 'Days to next') + ' &middot; ' + meteorCount + ' ' + S.t('panel.celestial.showers', 'Showers') + '</div>'
     + '</div>';
 
   // Mini stats (3 columns)
   html += '<div class="panel-mini-stats">'
-    + '<div class="panel-mini-stat"><div class="v v--accent">' + events.length + '</div><div class="l">Events</div></div>'
-    + '<div class="panel-mini-stat"><div class="v">' + daysToNext + '</div><div class="l">Days to next</div></div>'
-    + '<div class="panel-mini-stat"><div class="v v--warning">' + meteorCount + '</div><div class="l">Showers</div></div>'
+    + '<div class="panel-mini-stat"><div class="v v--accent">' + events.length + '</div><div class="l">' + S.t('panel.celestial.events', 'Events') + '</div></div>'
+    + '<div class="panel-mini-stat"><div class="v">' + daysToNext + '</div><div class="l">' + S.t('panel.celestial.daysToNext', 'Days to next') + '</div></div>'
+    + '<div class="panel-mini-stat"><div class="v v--warning">' + meteorCount + '</div><div class="l">' + S.t('panel.celestial.showers', 'Showers') + '</div></div>'
     + '</div>';
 
   // Next Up — featured list
-  html += '<div class="panel-featured"><div class="panel-featured-title">Next Up</div>';
+  html += '<div class="panel-featured"><div class="panel-featured-title">' + S.t('panel.celestial.nextUp', 'Next Up') + '</div>';
   if (hasEvents) {
     for (var i = 0; i < Math.min(events.length, 4); i++) {
       var e = events[i];
       html += '<div class="panel-featured-item cel-item-clickable" data-event-idx="' + i + '">'
         + '<div class="panel-featured-ico" style="background:' + _celAva(e.type) + '">' + _celIcon(e.type) + '</div>'
-        + '<div class="panel-featured-body"><div class="panel-featured-name">' + _escCele(e.name) + '</div><div class="panel-featured-cat">' + _escCele(_celDesc(e)) + '</div></div>'
+        + '<div class="panel-featured-body"><div class="panel-featured-name">' + _escCele(e.name) + '</div><div class="panel-featured-cat">' + _escCele(_celDescTranslated(S, e)) + '</div></div>'
         + (e.date ? '<div class="panel-featured-dist">' + _celDateLabel(e.date) + '</div>' : '')
         + '</div>';
     }
   } else {
-    html += '<div class="panel-featured-item" style="cursor:default"><div class="panel-featured-name" style="font-size:11px;color:var(--text-secondary,#94a3b8)">No upcoming celestial events.</div></div>';
+    html += '<div class="panel-featured-item" style="cursor:default"><div class="panel-featured-name" style="font-size:11px;color:var(--text-secondary,#94a3b8)">' + S.t('panel.celestial.empty', 'No upcoming celestial events.') + '</div></div>';
   }
   html += '</div>';  // close panel-featured
 
   // Tonight's Sky (condensed tiles) — supplementary block inside condensed
   if (sunRows.length) {
-    html += '<div class="panel-featured" style="padding-top:2px"><div class="panel-featured-title">Tonight\u2019s Sky</div>'
+    html += '<div class="panel-featured" style="padding-top:2px"><div class="panel-featured-title">' + S.t('panel.celestial.tonightSky', 'Tonight\u2019s Sky') + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:6px">';
     for (var s = 0; s < sunRows.length; s++) {
       html += '<div style="flex:1;min-width:80px;padding:6px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;text-align:center">'
@@ -424,7 +447,7 @@ function _celestialPanelBuildBodyHtml(props) {
   }
 
   // Open full button
-  html += '<button class="panel-btn panel-btn-primary panel-open-full-btn" id="celestial-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Celestial Outlook</button>';
+  html += '<button class="panel-btn panel-btn-primary panel-open-full-btn" id="celestial-panel-open-full" type="button"><span aria-hidden="true">⛶</span> ' + S.t('panel.celestial.openFull', 'Open Celestial Outlook') + '</button>';
 
   html += '</div></div>';  // close panel-condensed + sheet-condensed
 
@@ -435,11 +458,11 @@ function _celestialPanelBuildBodyHtml(props) {
   html += S.buildHeroBanner({
     classPrefix: 'cel',
     icon: '🔭',
-    title: 'Celestial Outlook',
+    title: S.t('panel.celestial.title', 'Celestial Outlook'),
     stats: [
-      { value: events.length, label: 'Events', icon: '🌌', accent: true },
-      { value: daysToNext, label: 'Days to next', icon: '⏳' },
-      { value: meteorCount, label: 'Showers', icon: '🌠', warning: true }
+      { value: events.length, label: S.t('panel.celestial.events', 'Events'), icon: '🌌', accent: true },
+      { value: daysToNext, label: S.t('panel.celestial.daysToNext', 'Days to next'), icon: '⏳' },
+      { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true }
     ]
   });
 
@@ -447,28 +470,28 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '<div class="cel-full-toolbar">'
     +   '<div class="cel-search-wrap">'
     +     '<span class="cel-search-icon" aria-hidden="true">🔍</span>'
-    +     '<input type="text" id="cel-panel-search" placeholder="Search events, meteors, eclipses…" class="search-input-canonical" />'
+    +     '<input type="text" id="cel-panel-search" placeholder="' + S.t('panel.celestial.search', 'Search events, meteors, eclipses\u2026') + '" class="search-input-canonical" />'
     +   '</div>'
     +   '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
-    +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-label="More options">⋯</button>'
+    +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
     +     '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
     +       '<div class="panel-overflow-section">'
-    +         '<div class="panel-overflow-section-label">View</div>'
+    +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
     +         '<div class="panel-overflow-row">'
-    +           '<button class="panel-overflow-chk active" data-view="date" type="button">📅 Date</button>'
-    +           '<button class="panel-overflow-chk" data-view="grid" type="button">🧩 Grid</button>'
-    +           '<button class="panel-overflow-chk" data-view="table" type="button">📋 Table</button>'
+    +           '<button class="panel-overflow-chk active" data-view="date" type="button">' + S.t('panel.celestial.dateView', '\uD83D\uDCC5 Date') + '</button>'
+    +           '<button class="panel-overflow-chk" data-view="grid" type="button">' + S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') + '</button>'
+    +           '<button class="panel-overflow-chk" data-view="table" type="button">' + S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') + '</button>'
     +         '</div>'
     +       '</div>'
     +       '<div class="panel-overflow-divider"></div>'
     +       '<div class="panel-overflow-section">'
-    +         '<div class="panel-overflow-section-label">Range</div>'
+    +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.range', 'Range') + '</div>'
     +         '<div class="panel-overflow-row panel-overflow-row--wrap" id="cel-range-row">'
-    +           _buildCelRangeButtons()
+    +           _buildCelRangeButtons(S)
     +         '</div>'
     +       '</div>'
     +       '<div class="panel-overflow-divider"></div>'
-    +       '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">🔄 Refresh</button>'
+    +       '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
     +     '</div>'
     +   '</div>'
     + '</div>';
@@ -487,10 +510,10 @@ function _celestialPanelBuildBodyHtml(props) {
 
   // Category Filter Chips
    html += '<div class="cel-filters">'
-    + '<button class="chip cel-filter-chip active" data-cat="all">🌌 All (' + events.length + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="meteor">🌠 Meteors (' + meteorCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="moon">🌙 Moon (' + moonCount + ')</button>'
-    + '<button class="chip cel-filter-chip" data-cat="eclipse">🌑 Eclipses (' + eclipseCount + ')</button>'
+    + '<button class="chip cel-filter-chip active" data-cat="all">🌌 ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>'
+    + '<button class="chip cel-filter-chip" data-cat="meteor">🌠 ' + S.t('panel.celestial.meteors', 'Meteors') + ' (' + meteorCount + ')</button>'
+    + '<button class="chip cel-filter-chip" data-cat="moon">🌙 ' + S.t('panel.celestial.moon', 'Moon') + ' (' + moonCount + ')</button>'
+    + '<button class="chip cel-filter-chip" data-cat="eclipse">🌑 ' + S.t('panel.celestial.eclipses', 'Eclipses') + ' (' + eclipseCount + ')</button>'
     + '</div>';
 
   // Grid View Container (grouped by month)
@@ -501,7 +524,7 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '<div class="cel-group-header">📅 ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
     for (var mj = 0; mj < mgrp.items.length; mj++) {
       var ef = mgrp.items[mj];
-      var dateStr = ef.date ? _celDateLabel(ef.date) : 'UPCOMING';
+      var dateStr = ef.date ? _celDateLabel(ef.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
       html += '<div class="cel-card cel-item-clickable" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '">'
         + '<div>'
         +   '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
@@ -509,7 +532,7 @@ function _celestialPanelBuildBodyHtml(props) {
         +       '<div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:' + _celAva(ef.type) + '">' + _celIcon(ef.type) + '</div>'
         +       '<div>'
         +         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;">' + _escCele(ef.name) + '</div>'
-        +         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + _escCele(_celDesc(ef)) + '</div>'
+        +         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + _escCele(_celDescTranslated(S, ef)) + '</div>'
         +       '</div>'
         +     '</div>'
         +   '</div>'
@@ -529,12 +552,12 @@ function _celestialPanelBuildBodyHtml(props) {
     + '<table id="cel-view-table" class="cel-table">'
     + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
     + '<tr>'
-    + '<th class="cel-th-icon">Icon</th>'
-    + '<th class="cel-sort-th" data-sort="name">Event Name ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="type">Category ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="date">Date ⇅</th>'
-    + '<th class="cel-sort-th" data-sort="desc">Peak / Info ⇅</th>'
-    + '<th class="cel-td-action">Action</th>'
+    + '<th class="cel-th-icon">' + S.t('panel.celestial.tableIcon', 'Icon') + '</th>'
+    + '<th class="cel-sort-th" data-sort="name">' + S.t('panel.celestial.tableName', 'Event Name') + ' ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="type">' + S.t('panel.celestial.tableCategory', 'Category') + ' ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="date">' + S.t('panel.celestial.tableDate', 'Date') + ' ⇅</th>'
+    + '<th class="cel-sort-th" data-sort="desc">' + S.t('panel.celestial.tableInfo', 'Peak / Info') + ' ⇅</th>'
+    + '<th class="cel-td-action">' + S.t('panel.celestial.tableAction', 'Action') + '</th>'
     + '</tr>'
     + '</thead>'
     + '<tbody>';
@@ -547,9 +570,9 @@ function _celestialPanelBuildBodyHtml(props) {
         + '<td class="cel-td-icon">' + _celIcon(etm.type) + '</td>'
         + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
         + '<td class="cel-td-cat">' + _escCele(etm.type) + '</td>'
-        + '<td class="cel-td-date">' + (etm.date ? _celDateLabel(etm.date) : 'UPCOMING') + '</td>'
-        + '<td class="cel-td-desc">' + _escCele(_celDesc(etm)) + '</td>'
-        + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">Inspect</button></td>'
+        + '<td class="cel-td-date">' + (etm.date ? _celDateLabel(etm.date) : S.t('panel.celestial.upcoming', 'UPCOMING')) + '</td>'
+        + '<td class="cel-td-desc">' + _escCele(_celDescTranslated(S, etm)) + '</td>'
+        + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">' + S.t('panel.celestial.inspect', 'Inspect') + '</button></td>'
         + '</tr>';
     }
   }
@@ -565,12 +588,12 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '<div style="display:flex;flex-direction:column;gap:6px;">';
     for (var di = 0; di < dgrp.items.length; di++) {
       var ed = dgrp.items[di];
-      var dateStrD = ed.date ? _celDateLabel(ed.date) : 'UPCOMING';
+      var dateStrD = ed.date ? _celDateLabel(ed.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
       html += '<div class="cel-item-clickable" data-event-idx="' + (events.indexOf(ed)) + '" data-cat="' + _escCele(ed.type) + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
         + '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + _celAva(ed.type) + ';flex-shrink:0;">' + _celIcon(ed.type) + '</div>'
         + '<div style="flex:1;min-width:0;">'
         + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed.name) + '</div>'
-        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDesc(ed)) + '</div></div>'
+        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDescTranslated(S, ed)) + '</div></div>'
         + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD + '</div>'
         + '</div>';
     }
@@ -586,9 +609,10 @@ function _celestialPanelBuildBodyHtml(props) {
 /** Open detail subpanel overlay for a selected event. */
 function _openCelestialEventDetail(eventObj) {
   if (!eventObj) return;
+  var S = window._sharedPanel;
   var title = eventObj.name;
   var icon = _celIcon(eventObj.type);
-  var dateStr = eventObj.date ? _celDateLabel(eventObj.date) : 'Upcoming';
+  var dateStr = eventObj.date ? _celDateLabel(eventObj.date) : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming');
   
   var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
     + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
@@ -599,12 +623,12 @@ function _openCelestialEventDetail(eventObj) {
     +   '</div>'
     + '</div>'
     + '<div style="display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);">'
-    +   '<p><strong style="color:var(--text-primary,#f8fafc)">Description:</strong> ' + _escCele(_celDesc(eventObj)) + '</p>'
-    +   '<p><strong style="color:var(--text-primary,#f8fafc)">Dark-Sky Recommendation:</strong> Best viewed in Bortle 1–4 zones away from city light pollution. Peak viewing between midnight and twilight.</p>'
-    +   (eventObj.zhr ? '<p><strong style="color:var(--text-primary,#f8fafc)">Zenithal Hourly Rate (ZHR):</strong> Approx. ' + eventObj.zhr + ' meteors per hour at peak under clear skies.</p>' : '')
+    +   '<p><strong style="color:var(--text-primary,#f8fafc)">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDescription', 'Description:') : 'Description:') + '</strong> ' + _escCele(_celDescTranslated(S, eventObj)) + '</p>'
+    +   '<p><strong style="color:var(--text-primary,#f8fafc)">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSky', 'Dark-Sky Recommendation:') : 'Dark-Sky Recommendation:') + '</strong> ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailDarkSkyBody', 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') : 'Best viewed in Bortle 1\u20134 zones away from city light pollution. Peak viewing between midnight and twilight.') + '</p>'
+    +   (eventObj.zhr ? '<p><strong style="color:var(--text-primary,#f8fafc)">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailZHR', 'Zenithal Hourly Rate (ZHR):') : 'Zenithal Hourly Rate (ZHR):') + '</strong> ' + (S && typeof S.t === 'function' ? S.t('panel.celestial.detailZHBody', 'Approx. {n} meteors per hour at peak under clear skies.').replace('{n}', eventObj.zhr) : 'Approx. ' + eventObj.zhr + ' meteors per hour at peak under clear skies.') + '</p>' : '')
     + '</div>'
-    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_openCelestialGoogleCalendar(this)" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">📅 Add to Google Calendar</button>'
-    + '<button type="button" id="cel-detail-plan-trip" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_planTripFromEvent(this)" style="width:100%;margin-top:8px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.15);border:1px solid rgba(6,182,212,0.3);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">🧭 Plan Trip</button>'
+    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_openCelestialGoogleCalendar(this)" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.addCalendar', '\uD83D\uDCC5 Add to Google Calendar') : '\uD83D\uDCC5 Add to Google Calendar') + '</button>'
+    + '<button type="button" id="cel-detail-plan-trip" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_planTripFromEvent(this)" style="width:100%;margin-top:8px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.15);border:1px solid rgba(6,182,212,0.3);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">' + (S && typeof S.t === 'function' ? S.t('panel.celestial.planTrip', '\uD83E\uDDED Plan Trip') : '\uD83E\uDDED Plan Trip') + '</button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -614,7 +638,7 @@ function _openCelestialEventDetail(eventObj) {
       props: { html: detailHtml, event: eventObj }
     });
   } else {
-    if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast(title + ' — ' + _celDesc(eventObj) + ' (' + dateStr + ')', 'info');
+    if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast(title + ' — ' + _celDescTranslated(S, eventObj) + ' (' + dateStr + ')', 'info');
   }
 }
 
@@ -803,9 +827,9 @@ function celestialPanelMount(slotEl, props) {
           + '<td class="cel-td-icon">' + _celIcon(et.type) + '</td>'
           + '<td class="cel-td-name">' + _escCele(et.name) + '</td>'
           + '<td class="cel-td-cat">' + _escCele(et.type) + '</td>'
-          + '<td class="cel-td-date">' + (et.date ? _celDateLabel(et.date) : 'UPCOMING') + '</td>'
-          + '<td class="cel-td-desc">' + _escCele(_celDesc(et)) + '</td>'
-          + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">Inspect</button></td>'
+          + '<td class="cel-td-date">' + (et.date ? _celDateLabel(et.date) : S.t('panel.celestial.upcoming', 'UPCOMING')) + '</td>'
+          + '<td class="cel-td-desc">' + _escCele(_celDescTranslated(S, et)) + '</td>'
+          + '<td class="cel-td-action"><button type="button" class="cel-inspect-btn">' + S.t('panel.celestial.inspect', 'Inspect') + '</button></td>'
           + '</tr>';
       }
     }
