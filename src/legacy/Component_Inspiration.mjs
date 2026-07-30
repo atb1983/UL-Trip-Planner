@@ -32,7 +32,7 @@
 
 // ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
 
-import { FavoritePlacesRepository } from './src/repositories/FavoritePlacesRepository.mjs';
+import { FavoritePlacesRepository } from '../repositories/FavoritePlacesRepository.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
 // The class is also mirrored onto globalThis by server.js, but we
