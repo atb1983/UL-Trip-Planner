@@ -210,7 +210,7 @@ function _historyPanelBuildBodyHtml(props) {
   var html = '<div class="sheet-condensed">';
   html += '<div class="hist-pad-18-20-10">'
     + '<div class="panel-condensed-emoji">📚</div>'
-    + '<div class="panel-condensed-title">Trip History</div>'
+    + '<div class="panel-condensed-title">' + S.t('panel.history.title', 'Trip History') + '</div>'
     + '<div class="panel-condensed-sub">' + stats.trips + ' completed adventure logs tracked</div>'
     + '</div>';
 
@@ -224,7 +224,7 @@ function _historyPanelBuildBodyHtml(props) {
   // Empty state — no trips logged yet
   + (!hasTrips ? '<div class="hist-empty">'
     + '<div class="hist-empty-icon">🥾</div>'
-    + '<div class="hist-empty-title">No trips yet</div>'
+    + '<div class="hist-empty-title">' + S.t('panel.history.empty', 'No trips yet') + '</div>'
     + '<div class="hist-empty-desc">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
     + '</div>' : '');
 
@@ -279,7 +279,7 @@ function _historyPanelBuildBodyHtml(props) {
     + '<div class="hist-hero-row">'
     +   '<div class="hist-hero-icon">📚</div>'
     +   '<div class="hist-hero-text">'
-    +     '<div class="hist-hero-title">Trip History</div>'
+    +     '<div class="hist-hero-title">' + S.t('panel.history.title', 'Trip History') + '</div>'
     +     '<div class="hist-hero-sub">Your adventure log — every step tracked</div>'
     +   '</div>'
     + '</div>'
@@ -443,6 +443,9 @@ function historyPanelMount(slotEl, props) {
       }
     });
   }
+
+  // Apply i18n to all [data-i18n] elements in the panel
+  if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
 }
 
 /** Overflow menu (⋯) — view toggle, sort, group by year. */

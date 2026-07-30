@@ -1,46 +1,52 @@
-/**
- * _shared-panel.mjs — Shared helpers for inspector-slot panels.
- * ===============================================================
- * Canonical panel patterns extracted from FavouritesPanel v2 (July 2026).
- * Every list-oriented panel (Favourites, Discovery, Crew, etc.) should use
- * these builders instead of reinventing their own hero / toolbar / chips /
- * search / checkbox / bulk-bar / edit-form.
- *
- * Export surface:
- *   // Builders (return HTML strings)
- *   S.buildViewToggle(label1, label2, activeView)
- *   S.buildHeroBanner(opts)
- *   S.buildPanelToolbar(opts)
- *   S.buildCatChips(opts)
- *   S.buildBulkBar(count, actionsHtml)
- *   S.buildEmptyState(opts)
- *   S.buildCardWrapper(opts)
- *   S.buildTableRow(opts)
- *   S.buildEditFormLayout(opts)
- *   S.buildOpenFullBtn(btnId, label, icon)
- *   S.buildPanelHeader(opts)
- *
- *   // Wiring (attach event listeners)
- *   S.wireViewToggle(container, onChange)
- *   S.wireOpenFullBtn(slotEl, btnId, afterToggle)
- *   S.wireSearch(container, searchInputId, itemSelector, getSearchText)
- *   S.wireCatChips(container, chipSelector, itemSelector, catAttr)
- *   S.wireSelectAll(container, checkboxId, chkClass, itemSelectorFn)
- *   S.wireCardClicks(container, itemSelector, buttonSelector, onClick)
- *   S.wireSortSeg(container, segSelector, onChange)
- *
- *   // Layout
- *   S.applyLayout(slotEl, rootSelector, baseClass)
- *   S.injectSharedCss()   // no-op — CSS lives in _panel-primitives.css
- *
- * Usage in any panel .mjs:
- *   var S = window._sharedPanel;
- *   html += S.buildHeroBanner({ icon: '⭐', title: 'My Items', ... });
- *   S.wireSearch(slotEl, 'my-search', '.my-card-item', function(el){...});
- *
- * NO import/export — GAS include-pipeline. Attached to window._sharedPanel.
- */
+<!--
+  _shared-panel.mjs — Shared helpers for inspector-slot panels.
+  ================================================================
+  Canonical panel patterns extracted from FavouritesPanel v2 (July 2026).
+  Every list-oriented panel (Favourites, Discovery, Crew, etc.) should use
+  these builders instead of reinventing their own hero / toolbar / chips /
+  search / checkbox / bulk-bar / edit-form.
 
+  Export surface:
+    // Builders (return HTML strings)
+    S.buildViewToggle(label1, label2, activeView)
+    S.buildHeroBanner(opts)
+    S.buildPanelToolbar(opts)
+    S.buildCatChips(opts)
+    S.buildBulkBar(count, actionsHtml)
+    S.buildEmptyState(opts)
+    S.buildCardWrapper(opts)
+    S.buildTableRow(opts)
+    S.buildEditFormLayout(opts)
+    S.buildOpenFullBtn(btnId, label, icon)
+    S.buildPanelHeader(opts)
+
+    // Wiring (attach event listeners)
+    S.wireViewToggle(container, onChange)
+    S.wireOpenFullBtn(slotEl, btnId, afterToggle)
+    S.wireSearch(container, searchInputId, itemSelector, getSearchText)
+    S.wireCatChips(container, chipSelector, itemSelector, catAttr)
+    S.wireSelectAll(container, checkboxId, chkClass, itemSelectorFn)
+    S.wireCardClicks(container, itemSelector, buttonSelector, onClick)
+    S.wireSortSeg(container, segSelector, onChange)
+
+    // Layout
+    S.applyLayout(slotEl, rootSelector, baseClass)
+    S.injectSharedCss()   // no-op — CSS lives in _panel-primitives.css
+
+    Usage in any panel .mjs:
+      var S = window._sharedPanel;
+      html += S.buildHeroBanner({ icon: '\u2b50', title: 'My Items', ... });
+      S.wireSearch(slotEl, 'my-search', '.my-card-item', function(el){...});
+
+    Phase 167 PR-N: Added <script> wrapper so the browser executes the IIFE.
+    The file is included via bare <?!= include('src/panels/_shared-panel.mjs'); ?>
+    in index-shell.html (no outer <script> wrapper) — without the self-contained
+    <script> tags, the raw JS lands as HTML text and is never evaluated.
+
+    NO import/export — GAS include-pipeline. Attached to window._sharedPanel.
+-->
+
+<script>
 (function () {
   'use strict';
 
@@ -886,6 +892,39 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════
+  // i18n helpers
+  // ═════════════════════════════════════════════════════════════════════
+
+  /** Translate a key with fallback. Wraps window.globalT when available. */
+  function t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+    return fallback || key;
+  }
+
+  /** Walk [data-i18n] elements in a container and resolve translations. */
+  function applyI18n(container) {
+    if (!container) return;
+    if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+      // Use the global walker when available
+      window.globalReapplyI18n();
+      return;
+    }
+    // Fallback: walk just this container
+    var els = container.querySelectorAll('[data-i18n]');
+    for (var ei = 0; ei < els.length; ei++) {
+      var el = els[ei];
+      var key = el.getAttribute('data-i18n');
+      if (key) {
+        var val = t(key, el.textContent);
+        if (val !== key) el.textContent = val;
+      }
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
   // Export to window
   // ═════════════════════════════════════════════════════════════════════
 
@@ -922,5 +961,10 @@
     wireSelectAll: wireSelectAll,
     wireCardClicks: wireCardClicks,
     wireSortSeg: wireSortSeg,
+
+    // ── i18n helpers ──
+    t: t,
+    applyI18n: applyI18n,
   };
 })();
+</script>

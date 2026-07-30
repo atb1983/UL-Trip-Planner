@@ -19,6 +19,7 @@
     var WIDGETS = window.__WIDGETS_CATALOGUE || [];
     var CAT_LABELS = window.__WIDGET_CAT_LABELS || {};
     var PLUGIN_LABELS = window.__WIDGET_PLUGIN_LABELS || {};
+    var S = window._sharedPanel;
 
     var VIS_KEY = 'td_widget_visibility';
     window.__WG_VIS_KEY = VIS_KEY;
@@ -132,12 +133,12 @@
       }, 1500);
     }
 
-    /** Update the visible-count footer text. */
+    /** Update the visible-count footer text (i18n via S.t()). */
     function _updateCounts(container) {
       var vis = _loadVis();
       var count = WIDGETS.filter(function (w) { return !!vis[w.id]; }).length;
       var cntEl = container.querySelector('#wg-count');
-      if (cntEl) cntEl.textContent = count + ' / ' + WIDGETS.length + ' visible';
+      if (cntEl) cntEl.textContent = count + ' / ' + WIDGETS.length + ' ' + (S && S.t ? S.t('widget.gallery.visible', 'visible') : 'visible');
     }
 
     /** Apply floating-widget visibility to live DOM. */
@@ -152,8 +153,35 @@
       });
     }
 
-    /** Build dynamic category list from WIDGETS. */
-    function _buildCategories() {
+    /** Build dynamic category/plugin list from WIDGETS, respecting the
+     *  active group-by mode. When groupBy is 'plugin', chips show plugin
+     *  IDs/labels instead of widget categories. When 'none', only 'All'
+     *  is shown. Defaults to 'category'. */
+    function _buildCategories(groupBy) {
+      groupBy = groupBy || 'category';
+      // Group-by Off — only 'All' chip
+      if (groupBy === 'none') {
+        return [{ id: 'all', label: 'All', count: WIDGETS.length }];
+      }
+      // Group by plugin — build chips from plugin IDs
+      if (groupBy === 'plugin') {
+        var seenP = {};
+        var catsP = [{ id: 'all', label: 'All', count: WIDGETS.length }];
+        WIDGETS.forEach(function (w) {
+          var key = w.pluginId || 'standalone';
+          if (!seenP[key]) {
+            seenP[key] = true;
+            catsP.push({ id: key, label: PLUGIN_LABELS[key] || key, count: 0 });
+          }
+        });
+        WIDGETS.forEach(function (w) {
+          var key = w.pluginId || 'standalone';
+          var cat = catsP.find(function (c) { return c.id === key; });
+          if (cat) cat.count++;
+        });
+        return catsP;
+      }
+      // Default: group by widget category
       var seen = {};
       var cats = [{ id: 'all', label: 'All', count: WIDGETS.length }];
       WIDGETS.forEach(function (w) {

@@ -371,15 +371,15 @@
     return '<div class="disc-hero">' +
       '<div class="disc-hero-ico" aria-hidden="true">🧭</div>' +
       '<div class="disc-hero-body">' +
-        '<div class="disc-hero-title">Discovery Feed</div>' +
+        '<div class="disc-hero-title">' + S.t('panel.discovery.title', 'Discovery Feed') + '</div>' +
         '<div class="disc-hero-stats">' +
-          '<span>🧭 <strong>' + total + '</strong> discovered</span>' +
-          '<span>⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> saved</span>' +
+          '<span>🧭 <strong>' + total + '</strong> ' + S.t('panel.discovery.discovered', 'discovered') + '</span>' +
+          '<span>⭐ <strong class="disc-hero-warning">' + savedCount + '</strong> ' + S.t('panel.discovery.savedStar', 'saved') + '</span>' +
         '</div>' +
       '</div>' +
       '<div class="disc-hero-home' + (hasHome ? '' : ' disc-hero-home-unset') + '" id="disc-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
-        '<div class="disc-hero-home-label">Home Base</div>' +
-        '<b class="disc-hero-home-val">' + _esc(hasHome ? home.name : 'Set home →') + '</b>' +
+        '<div class="disc-hero-home-label">' + S.t('panel.discovery.home', 'Home Base') + '</div>' +
+        '<b class="disc-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.discovery.setHome', 'Set home →')) + '</b>' +
       '</div>' +
     '</div>';
   }
@@ -387,9 +387,9 @@
   function _buildToolbar() {
     return S.buildPanelToolbar({
       selectAllId: 'disc-select-all-cb',
-      selectAllLabel: 'Select all',
+      selectAllLabel: S.t('panel.discovery.selectAll', 'Select all'),
       searchId: 'disc-filter-input',
-      searchPlaceholder: 'Filter discovered locations…',
+      searchPlaceholder: S.t('panel.discovery.search', 'Filter discovered locations…'),
       sortOptions: [],  // sort moves to overflow menu — no inline seg
       sortActive: '',
       classPrefix: CP
@@ -1566,6 +1566,9 @@
     });
 
     // ── Refresh + map all now handled by overflow menu ─────────
+
+    // Apply i18n to all [data-i18n] elements in the panel
+    if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
 
     // ── Map all button → open map view ───────────────────────
     var mapAllBtn = slotEl.querySelector('#disc-map-all-btn');

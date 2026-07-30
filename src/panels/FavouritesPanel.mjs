@@ -20,6 +20,7 @@
 (function () {
   'use strict';
 
+  var S = window._sharedPanel;
   // ═════════════════════════════════════════════════════════════════════
   // Constants
   // ═════════════════════════════════════════════════════════════════════
@@ -525,16 +526,16 @@
     return '<div class="fav-v2-hero">' +
       '<div class="fav-v2-hero-ico" aria-hidden="true">⭐</div>' +
       '<div class="fav-v2-hero-body">' +
-        '<div class="fav-v2-hero-title">Your Favourite Locations</div>' +
+        '<div class="fav-v2-hero-title">' + S.t('panel.favourites.title', 'Your Favourite Locations') + '</div>' +
         '<div class="fav-v2-hero-stats">' +
-          '<span>📍 <strong>' + total + '</strong> saved</span>' +
-          '<span>📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> nearest</span>' +
-          '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> categories</span>' +
+          '<span>📍 <strong>' + total + '</strong> ' + S.t('panel.favourites.saved', 'saved') + '</span>' +
+          '<span>📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> ' + S.t('panel.favourites.nearest', 'nearest') + '</span>' +
+          '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> ' + S.t('panel.favourites.categories', 'categories') + '</span>' +
         '</div>' +
       '</div>' +
-      '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Change home base' : 'Set home base') + '">' +
-        '<div class="fav-v2-hero-home-label">Home Base</div>' +
-        '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : 'Set home →') + '</b>' +
+      '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.favourites.changeHome', 'Change home base') : S.t('panel.favourites.setHomeBase', 'Set home base')) + '">' +
+        '<div class="fav-v2-hero-home-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>' +
+        '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.favourites.setHome', 'Set home →')) + '</b>' +
       '</div>' +
       '<div class="fav-v2-sync-badge" id="fav-sync-badge" title="Sync status">' +
         '<span class="fav-v2-sync-badge-inner">☁️</span>' +
@@ -562,9 +563,9 @@
     }
     return S.buildPanelToolbar({
       selectAllId: 'fav-select-all-cb',
-      selectAllLabel: 'Select all',
+      selectAllLabel: S.t('panel.favourites.selectAll', 'Select all'),
       searchId: 'fav-panel-search',
-      searchPlaceholder: 'Search saved locations…',
+      searchPlaceholder: S.t('panel.favourites.search', 'Search saved locations…'),
       sortOptions: [],  // sort moves to overflow menu
       sortActive: '',
       classPrefix: 'fav-v2'
@@ -643,7 +644,7 @@
   function _buildEmptyState() {
     return '<div class="panel-empty" id="fav-empty-state">' +
       '<div class="panel-empty-ico">⭐</div>' +
-      '<h3 class="panel-empty-title">No favourites saved yet</h3>' +
+      '<h3 class="panel-empty-title">' + S.t('panel.favourites.empty', 'No favourites saved yet') + '</h3>' +
       '<p class="panel-empty-desc">Click the ＋ Add button above to save your first favourite location.</p>' +
       '<div class="fav-v2-empty-actions">' +
         '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> Add your first location</button>' +
@@ -751,7 +752,7 @@
     var html = '<div class="panel-condensed">' +
       '<div class="panel-condensed-header">' +
         '<div class="panel-condensed-emoji">⭐</div>' +
-        '<div class="panel-condensed-title">Saved Favourites</div>' +
+'<div class="panel-condensed-title">' + S.t('panel.favourites.condensedTitle', 'Saved Favourites') + '</div>' +
         '<div class="panel-condensed-sub">' + (hasHome ? '📍 ' + _esc(home.name) + ' · ' + total + ' saved locations' : 'Set your home base to add favourites') + '</div>' +
       '</div>' +
       '<div class="panel-mini-stats">' +
@@ -2406,6 +2407,9 @@
     });
 
     // ── Delete confirmation Yes/No ───────────────────────────────────
+    // Apply i18n to all [data-i18n] elements in the panel
+    if (S && typeof S.applyI18n === 'function') S.applyI18n(slotEl);
+
     // ── Delete confirmation ────────────────────────────────────────────
     // Per-card delete now flows through the shared globalShowConfirmDialogV2
     // via _confirmAndDeletePlace() above. The previous inline
@@ -2593,9 +2597,9 @@
     var labelSpan = slotEl.querySelector('#fav-select-all-label');
     if (labelSpan) {
       if (count > 0 && count === (slotEl.querySelectorAll('.fav-v2-card-chk').length || 0)) {
-        labelSpan.textContent = 'Deselect all';
+        labelSpan.textContent = S.t('panel.favourites.deselectAll', 'Deselect all');
       } else {
-        labelSpan.textContent = 'Select all';
+        labelSpan.textContent = S.t('panel.favourites.selectAll', 'Select all');
       }
     }
   }

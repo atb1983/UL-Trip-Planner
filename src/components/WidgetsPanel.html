@@ -149,6 +149,24 @@
     border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     margin-bottom: 14px;
   }
+  /* Margin reset per AGENTS.md §4 — consistent vertical alignment */
+  .wg-toolbar > * { margin-top: 0; margin-bottom: 0; }
+  .wg-toolbar button,
+  .wg-toolbar input,
+  .wg-toolbar label { margin: 0; }
+  /* Select-all wrap inside toolbar — explicit 36px height to match search */
+  .wg-toolbar .panel-select-all-wrap {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 12px;
+    gap: 8px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
 
   .wg-search-wrap {
     position: relative;
@@ -156,7 +174,7 @@
     min-width: 180px;
     display: flex;
     align-items: center;
-    height: 44px;
+    height: 36px;
   }
 
   /* The search input fills its wrapper */
@@ -664,8 +682,8 @@
 
   /* Table column widths (extracted from inline styles) */
   .wg-th-icon { width: 36px; }
-  .wg-th-on { width: 50px; }
-  .wg-td-chk { width: 36px; text-align: center; vertical-align: middle; position: relative; }
+  .wg-th-on { width: 44px; }
+  .wg-td-chk { width: 40px; text-align: center; vertical-align: middle; position: relative; }
 
   .wg-card-info {
     flex: 1;
@@ -970,11 +988,18 @@
   .wg-group-head .wg-group-cnt {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
-    font-weight: 600;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 2px 8px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
     margin-left: auto;
     letter-spacing: 0;
     vertical-align: middle;
     margin-right: 6px;
+    flex-shrink: 0;
+    box-sizing: border-box;
   }
 
   .wg-group-head .wg-sec-chevron {
@@ -1692,9 +1717,16 @@
   .wg-plugin-group-head .wg-group-cnt {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
-    font-weight: 600;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 2px 8px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
     margin-left: 6px;
     letter-spacing: 0;
+    flex-shrink: 0;
+    box-sizing: border-box;
   }
 
   .wg-size-badge {
@@ -1783,6 +1815,10 @@
     window.__wgRender_postRender = function (container, opts) {
       _buildPreviewOverlay();
       _bindEvents(container, opts);
+      // Apply i18n translations to all [data-i18n] elements inside the gallery
+      if (window._sharedPanel && typeof window._sharedPanel.applyI18n === 'function') {
+        window._sharedPanel.applyI18n(container);
+      }
     };
 
     var _previewOverlayEl = null;
@@ -1794,7 +1830,7 @@
         _previewOverlayEl = document.createElement('div');
         _previewOverlayEl.className = 'wg-preview-overlay';
         _previewOverlayEl.setAttribute('role', 'dialog');
-        _previewOverlayEl.setAttribute('aria-label', 'Widget preview');
+        _previewOverlayEl.setAttribute('aria-label', (window._sharedPanel && window._sharedPanel.t ? window._sharedPanel.t('widget.gallery.previewLabel', 'Widget preview') : 'Widget preview'));
         _previewOverlayEl.innerHTML = '<div class="wg-preview-modal" id="wg-preview-modal">'
           + '<div class="wg-preview-modal-header">'
           + '<div class="wg-preview-modal-icon" id="wg-pv-modal-icon"></div>'
@@ -1806,7 +1842,7 @@
           + '<div class="wg-preview-modal-body" id="wg-pv-modal-body">'
           + '<div class="wg-pv-loading" id="wg-pv-loading" style="display:none;">'
           + '<div class="wg-pv-spinner"></div>'
-          + '<div class="wg-pv-loading-text">Loading widget…</div>'
+          + '<div class="wg-pv-loading-text">' + (window._sharedPanel && window._sharedPanel.t ? window._sharedPanel.t('widget.gallery.loading', 'Loading widget\u2026') : 'Loading widget\u2026') + '</div>'
           + '</div>'
           + '<div class="wg-preview-dashboard-grid" id="wg-pv-grid" style="display:none;"></div>'
           + '<div class="wg-pv-full-grid" id="wg-pv-full-grid"></div>'
@@ -2635,6 +2671,12 @@
       function _setGroup(val) {
         if (val === window._wgGroupBy) return;
         window._wgGroupBy = val;
+        // Reset category filter when group-by changes — plugin IDs and
+        // category IDs are different namespaces, so a stale activeCat
+        // would match nothing in the new group-by mode.
+        opts.category = 'all';
+        _persistedCategory = 'all';
+        try { localStorage.setItem(CATEGORY_KEY, 'all'); } catch (_) { }
         var catBtn = container.querySelector('#wg-ov-grp-cat');
         var pluginBtn = container.querySelector('#wg-ov-grp-plugin');
         var noneBtn = container.querySelector('#wg-ov-grp-none');
