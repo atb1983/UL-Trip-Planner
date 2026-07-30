@@ -4,7 +4,7 @@
  * Phase 138 PR-N: Full rewrite based on crew_manager_full_mockup.html.
  *
  * Features:
- *   - Grid view (big cards like mockup) + Table view toggle
+ *   - Grid view (big cards like mockup)
  *   - Arrow buttons (↑ ↓) for reordering
  *   - Weight slider for body weight (1–300 kg)
  *   - Pet size chips (small/medium/large) + slider
@@ -23,14 +23,27 @@
 (function () {
   'use strict';
 
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+
+  function _t(key, fallback) {
+    if (typeof S.t === 'function') return S.t(key, fallback || key);
+    return fallback || key;
+  }
+
   // ═══ Constants ═════════════════════════════════════════════════════════
 
   var STORAGE_KEY_EXPLORERS = 'crew_explorers_list';
   var STORAGE_KEY_PARTNERS = 'crew_partners_list';
-  var VIEW_MODE_KEY = 'td_crew_view_mode';
+  var USER_MEMBER_ID = '__self__';
 
   var PET_SIZES = ['small', 'medium', 'large'];
-  var PET_SIZE_LABELS = { small: 'Small (<15kg)', medium: 'Medium (15–30kg)', large: 'Large (>30kg)' };
+  var PET_WEIGHT_PRESETS = { small: 8, medium: 25, large: 50 };
+  function _derivePetSize(weight) {
+    if (weight < PET_SIZE_THRESHOLDS.small) return 'small';
+    if (weight < PET_SIZE_THRESHOLDS.medium) return 'medium';
+    return 'large';
+  }
+  var PET_SIZE_THRESHOLDS = { small: 15, medium: 40 }; // small <15, medium <40, large >=40
 
   var RANDOM_IMAGES = [
     'https://images.unsplash.com/photo-1506794778202-cad84cf45f15?w=300&h=300&fit=crop&crop=face',
@@ -44,13 +57,42 @@
   ];
 
   var RANDOM_DOGS = [
-    'https://images.unsplash.com/photo-1583511655857-b6948de363d1?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1552053831-71594a27632d?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop&crop=face',
-    'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=300&h=300&fit=crop&crop=face',
+    'https://images.unsplash.com/photo-1583511655857-b6948de363d1?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1552053831-71594a27632d?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1544568100-847a948585b9?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=300&h=300&fit=crop',
+    'https://images.unsplash.com/photo-1598875706250-21faaf804361?w=300&h=300&fit=crop',
   ];
 
   var EMOJI_OPTIONS = ['👤','👑','🧭','⛑️','📷','🎒','🏕️','🔥','🧗','🚵','🎣','🗺️','🩺','🔧','📡','🐕','🐕‍🦺','🐩','🐾','🐶','🦮'];
+
+  var ROLE_PRESETS = {
+    explorer: [
+      { icon: '👑', name: 'Trip Leader' },
+      { icon: '🧭', name: 'Navigator' },
+      { icon: '⛑️', name: 'Medic' },
+      { icon: '🍳', name: 'Cook' },
+      { icon: '📷', name: 'Photographer' },
+      { icon: '🔭', name: 'Scout' },
+      { icon: '🎒', name: 'Gear Master' },
+      { icon: '🧹', name: 'Sweep' },
+      { icon: '🏃', name: 'Pacer' },
+      { icon: '🚐', name: 'Driver' },
+      { icon: '🦺', name: 'Safety Officer' },
+      { icon: '🌲', name: 'Wilderness Guide' },
+    ],
+    partner: [
+      { icon: '🐕', name: 'Trail Dog' },
+      { icon: '👃', name: 'Scent Hound' },
+      { icon: '📦', name: 'Pack Animal' },
+      { icon: '🛡️', name: 'Guardian' },
+      { icon: '🐾', name: 'Mascot' },
+      { icon: '🦮', name: 'Service Animal' },
+      { icon: '🐕‍🦺', name: 'Tracking Dog' },
+    ]
+  };
 
   // ═══ Helpers ════════════════════════════════════════════════════════════
 
@@ -73,6 +115,26 @@
 
   function _uid(prefix) {
     return (prefix || 'exp-') + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function _getUserIdentity() {
+    // Return { name, avatarUrl } from the user's profile so the default
+    // member card matches the topbar pill. Falls back to 'You' / ''.
+    try {
+      if (typeof window === 'undefined') return { name: 'You', avatarUrl: '' };
+      var src = window.__userIdentity || window.currentUser;
+      if (src) {
+        var name = src.displayName || src.name || src.email || '';
+        var avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
+        return { name: (name && name.trim()) ? name.trim() : 'You', avatarUrl: avatarUrl };
+      }
+      var stored = window.localStorage && window.localStorage.getItem('td_user_profile');
+      if (stored) {
+        var parsed = JSON.parse(stored);
+        if (parsed && parsed.name && parsed.name.trim()) return { name: parsed.name.trim(), avatarUrl: '' };
+      }
+    } catch (_) {}
+    return { name: 'You', avatarUrl: '' };
   }
 
   // ═══ Data layer ════════════════════════════════════════════════════════
@@ -107,28 +169,74 @@
     } catch (_) {}
   }
 
-  function _defaultExplorers() {
-    return [
-      { memberId: 'exp-1', type: 'explorer', name: 'Alex Rivera', role: 'Trip Leader', emoji: '👑', weight: 74, isActive: true, sortOrder: 0 },
-      { memberId: 'exp-2', type: 'explorer', name: 'Elena Torres', role: 'Navigator', emoji: '🧭', weight: 62, isActive: true, sortOrder: 1 },
-      { memberId: 'exp-3', type: 'explorer', name: 'Marc Vance', role: 'First Aid', emoji: '⛑️', weight: 81, isActive: true, sortOrder: 2 },
-      { memberId: 'exp-4', type: 'explorer', name: 'Sofia Chen', role: 'Photographer', emoji: '📷', weight: 58, isActive: false, sortOrder: 3 },
-    ];
+  function _ensureDefaultUser(members) {
+    // Always ensure the default user ("You") is present at index 0
+    var hasSelf = false;
+    for (var si = 0; si < members.length; si++) {
+      if (members[si].memberId === USER_MEMBER_ID) { hasSelf = true; break; }
+    }
+    if (!hasSelf) {
+      var identity = _getUserIdentity();
+      members.unshift({
+        memberId: USER_MEMBER_ID,
+        type: 'explorer',
+        name: identity.name,
+        imgUrl: identity.avatarUrl,
+        role: 'Trip Leader',
+        emoji: '👤',
+        weight: 75,
+        isActive: true,
+        sortOrder: 0
+      });
+    }
+    return members;
   }
 
-  function _defaultPartners() {
-    return [
-      { memberId: 'prt-1', type: 'partner', name: 'Kona', role: 'Trail Dog', emoji: '🐕', weight: 24, petSize: 'large', isActive: true, sortOrder: 0, notes: 'Carries own kibble & folding bowl' },
-    ];
-  }
-
-  function _loadFromLocalWithDefaults() {
+  function _loadFromLocal() {
     var explorers = _readLocalExplorers();
     var partners = _readLocalPartners();
-    if (!explorers.length) explorers = _defaultExplorers();
-    if (!partners.length) partners = _defaultPartners();
-    _allMembers = explorers.concat(partners).sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+
+    // One-time migration: clear stale hardcoded default data that was
+    // saved to localStorage before the dummy-data fix. Old defaults
+    // used memberIds exp-1..exp-4 and prt-1. Any member matching these
+    // IDs is stale and should be removed so the panel starts fresh.
+    var STALE_IDS = ['exp-1','exp-2','exp-3','exp-4','prt-1'];
+    explorers = explorers.filter(function (m) { return STALE_IDS.indexOf(m.memberId) === -1; });
+    partners = partners.filter(function (m) { return STALE_IDS.indexOf(m.memberId) === -1; });
+
+    explorers = _ensureDefaultUser(explorers);
+
+    // Sort within each group, then keep explorers before partners (never interleave).
+    explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    partners.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    _allMembers = explorers.concat(partners);
     _initialLoadDone = true;
+
+    // If any stale data was removed, write the clean state back to localStorage
+    _saveLocal(explorers, partners);
+  }
+
+  /** Navigate to trip designer with the crew context. */
+  function _planCrewTrip() {
+    if (typeof window === 'undefined') return;
+    if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+      try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+    }
+    if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+      try { window.globalRightInspector.close(); } catch (_) {}
+    }
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('🧭 Opening trip designer with your crew…', 'info');
+    }
+    if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('designing');
+      setTimeout(function () {
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          window.globalMountTripDesignerView(canvas, {});
+        }
+      }, 50);
+    }
   }
 
   function _loadMembers(callback) {
@@ -136,25 +244,29 @@
       window.API.rpc('getCrewMembers').then(function (members) {
         if (members && members.length) {
           _allMembers = members;
+          // Ensure the default user is always present
+          var explorers = _ensureDefaultUser(_allMembers.filter(function (m) { return m.type === 'explorer'; }));
+          var partners = _allMembers.filter(function (m) { return m.type === 'partner'; });
+          // Sort within each group, then keep explorers before partners.
+          explorers.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+          partners.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+          _allMembers = explorers.concat(partners);
           // Persist server data to localStorage as cache
-          _saveLocal(
-            _allMembers.filter(function (m) { return m.type === 'explorer'; }),
-            _allMembers.filter(function (m) { return m.type === 'partner'; })
-          );
+          _saveLocal(explorers, partners);
           _initialLoadDone = true;
           // BUGFIX: trigger re-render so server data actually appears in the UI
           _softRefresh();
           if (callback) callback();
         } else {
-          _loadFromLocalWithDefaults();
+          _loadFromLocal();
           if (callback) callback();
         }
       }).catch(function () {
-        _loadFromLocalWithDefaults();
+        _loadFromLocal();
         if (callback) callback();
       });
     } else {
-      _loadFromLocalWithDefaults();
+      _loadFromLocal();
       if (callback) callback();
     }
   }
@@ -208,10 +320,43 @@
   function _explorers() { return _allMembers.filter(function (m) { return m.type === 'explorer'; }); }
   function _partners() { return _allMembers.filter(function (m) { return m.type === 'partner'; }); }
   function _activeCount() { return _allMembers.filter(function (m) { return m.isActive !== false; }).length; }
-  function _getViewMode() { try { return window.localStorage && window.localStorage.getItem(VIEW_MODE_KEY) || 'grid'; } catch (_) { return 'grid'; } }
-  function _setViewMode(mode) { try { if (window.localStorage) window.localStorage.setItem(VIEW_MODE_KEY, mode); } catch (_) {} }
 
-  // ═══ CSS ════════════════════════════════════════════════════════════════
+  /** Read global trip stats from UserStatsRepository or localStorage. */
+  function _readStats() {
+    var tripsCount = 0, totalKm = 0, totalElev = 0;
+    // Fast path: UserStatsRepository
+    if (typeof window !== 'undefined' && window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function') {
+      try {
+        var data = window.UserStatsRepository.get();
+        if (data && typeof data === 'object') {
+          tripsCount = data.tripsCount || 0;
+          totalKm = data.totalDistance || data.totalKm || 0;
+          totalElev = data.totalElevation || 0;
+        }
+      } catch (_) {}
+    }
+    // Fallback: iterate localStorage arrays directly
+    if (!tripsCount) {
+      try {
+        for (var ki = 0; ki < 2; ki++) {
+          var key = ki === 0 ? 'td_trips' : 'td_trip_logs';
+          var raw = window.localStorage && window.localStorage.getItem(key);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              tripsCount += parsed.length;
+              for (var pi = 0; pi < parsed.length; pi++) {
+                var lg = parsed[pi];
+                totalKm += (typeof lg.km === 'number') ? lg.km : (typeof lg.distanceKm === 'number' ? lg.distanceKm : 0);
+                totalElev += (typeof lg.elevationGain === 'number') ? lg.elevationGain : 0;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return { tripsCount: tripsCount, totalKm: Math.round(totalKm), totalElevation: Math.round(totalElev) };
+  }
 
   function _injectCss() {
     // CSS is now loaded via src/panels/CrewPanel.css (inlined in index-shell.html)
@@ -220,35 +365,131 @@
 
   // ═══ Build HTML ═════════════════════════════════════════════════════════
 
+  function _isSelf(member) { return member && member.memberId === USER_MEMBER_ID; }
+
   function _buildCardHtml(member, explorerIdx) {
     var isPet = member.type === 'partner';
     // BUGFIX: use explorer sub-array index so leader badge survives reordering
     var isLeader = !isPet && explorerIdx === 0;
+    var isSelf = _isSelf(member);
     var isActive = member.isActive !== false;
     var avatarUrl = member.imgUrl || '';
     var avatarStyle = avatarUrl
-      ? 'background-image:url(' + _escAttr(avatarUrl) + ');'
-      : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+      ? 'background-image:url(' + _escAttr(avatarUrl) + ')'
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
     var initials = avatarUrl ? '' : _initials(member.name);
     var idx = _allMembers.indexOf(member);
 
-    return '<div class="cv2-card' + (isPet ? ' is-pet' : '') + (isLeader ? ' is-leader' : '') + (isActive ? '' : ' is-inactive') + '" data-idx="' + idx + '" data-member-id="' + _escAttr(member.memberId) + '" style="animation-delay:' + (idx * 40) + 'ms">' +
+    return '<div class="cv2-card' + (isPet ? ' is-pet' : '') + (isLeader ? ' is-leader' : '') + (isActive ? '' : ' is-inactive') + (isSelf ? ' is-self' : '') + ' cv2-card-delay-' + (idx % 12) + '" data-idx="' + idx + '" data-member-id="' + _escAttr(member.memberId) + '">' +
       (isLeader ? '<div class="cv2-crown" aria-hidden="true">👑</div>' : '') +
+      (isSelf ? '<div class="cv2-self-label" aria-hidden="true">YOU</div>' : '') +
+      '<div class="cv2-pos-badge" title="Position #' + (idx + 1) + ' in _allMembers (sortOrder: ' + (member.sortOrder != null ? member.sortOrder : '?') + ')">#' + (idx + 1) + '</div>' +
       '<div class="cv2-active-ring' + (isActive ? ' on' : '') + '" title="' + (isActive ? 'Active' : 'Away') + '" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(member.memberId) + '" tabindex="0"></div>' +
-      '<div class="cv2-reorder">' +
-        (idx > 0 ? '<button class="cv2-arrow" data-action="up" data-idx="' + idx + '" title="Move up">↑</button>' : '') +
-        (idx < _allMembers.length - 1 ? '<button class="cv2-arrow" data-action="down" data-idx="' + idx + '" title="Move down">↓</button>' : '') +
-      '</div>' +
-      '<div class="cv2-avatar" style="' + avatarStyle + '" data-action="edit" data-idx="' + idx + '">' +
+      '<div class="cv2-avatar cv2-avatar-' + (isPet ? 'pet' : 'human') + '-grad" style="' + avatarStyle + '" data-action="view-details" data-idx="' + idx + '">' +
         (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
         '<div class="cv2-emoji-badge" aria-hidden="true">' + _esc(member.emoji || (isPet ? '🐕' : '👤')) + '</div>' +
       '</div>' +
       '<div class="cv2-name">' + _esc(member.name) + '</div>' +
-      '<div class="cv2-role">' + _esc(isLeader ? 'Trip Leader' : (member.role || (isPet ? 'Trail Partner' : 'Explorer'))) + '</div>' +
+      '<div class="cv2-role">' + _esc(isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (member.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')))) + '</div>' +
       (isPet && member.petSize ? '<div class="cv2-pet-size">' + _esc(member.petSize) + '</div>' : '') +
       '<div class="cv2-weight">' + (member.weight || 75).toFixed(1) + ' kg</div>' +
-      '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="Delete">🗑</button>' +
+      // Reorder arrows: show left arrow only if member can move left within their group,
+      // show right arrow only if member can move right within their group.
+      // Explorers stay within explorer section, partners within partner section.
+      (function () {
+        var canLeft = false, canRight = false;
+        var expCount = _explorers().length;
+        var lastExpIdx = expCount - 1;
+        var firstPtnIdx = expCount;
+        if (isPet) {
+          // Partner can move left within partner section (not into explorers)
+          canLeft = idx > firstPtnIdx;
+          canRight = idx < _allMembers.length - 1;
+        } else {
+          // Explorer can move left if not first/self, right if not last explorer or self
+          canLeft = idx > 0 && !isSelf;
+          canRight = idx < lastExpIdx && !isSelf;
+        }
+        return (canLeft ? '<div class="cv2-reorder-left"><button class="cv2-arrow" data-action="left" data-idx="' + idx + '" title="Move left">←</button></div>' : '')
+          + (canRight ? '<div class="cv2-reorder"><button class="cv2-arrow" data-action="right" data-idx="' + idx + '" title="Move right">→</button></div>' : '');
+      })() +
+      (isSelf ? '' : '<button class="cv2-delete-btn" data-action="delete" data-idx="' + idx + '" title="Delete">🗑</button>') +
       '</div>';
+  }
+
+  function _buildAddCard() {
+    return '<div class="cv2-add-card">' +
+      '<div class="cv2-add-card-title">' + _t('panel.crew.addMember', 'Add Member') + '</div>' +
+      '<div class="cv2-add-card-btns">' +
+        '<button class="cv2-add-btn" data-action="add-human" type="button">' +
+          '<span class="cv2-add-btn-ico" aria-hidden="true">🧍</span>' +
+          '<span class="cv2-add-btn-lbl">' + _t('panel.crew.human', 'Human') + '</span>' +
+        '</button>' +
+        '<button class="cv2-add-btn cv2-add-btn--pet" data-action="add-pet" type="button">' +
+          '<span class="cv2-add-btn-ico" aria-hidden="true">🐾</span>' +
+          '<span class="cv2-add-btn-lbl">' + _t('panel.crew.pet', 'Pet') + '</span>' +
+        '</button>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function _buildCondensedMembersStrip() {
+    var explorers = _explorers();
+    var partners = _partners();
+    var total = explorers.length + partners.length;
+    if (!total) return '';
+    var html = '<div class="cv2-condensed-strip" id="crew-condensed-strip">';
+    var maxShow = 6;
+    var shown = 0;
+    // Show explorers first, then partners — matching the full grid view order
+    function _renderCSCard(m, idx) {
+      var isPet = m.type === 'partner';
+      var isSelf = _isSelf(m);
+      var isActive = m.isActive !== false;
+      var isLeader = !isPet && idx === 0;
+      var avatarUrl = m.imgUrl || '';
+      var bg = avatarUrl
+        ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center'
+        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
+      var initials = avatarUrl ? '' : _initials(m.name);
+      var roleDisplay = isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')));
+      // Condensed cards should only open the full panel, not trigger edit/details
+      html += '<div class="cv2-cs-card' + (isActive ? '' : ' cv2-cs-card--inactive') + (isPet ? ' cv2-cs-card--pet' : '') + '" data-idx="' + idx + '" data-member-id="' + _escAttr(m.memberId) + '" data-action="open-full" title="' + _escAttr(m.name) + ' · ' + roleDisplay + '">' +
+        '<div class="cv2-cs-avatar-wrap">' +
+          '<div class="cv2-cs-avatar" style="' + bg + '">' +
+            (avatarUrl ? '' : '<span class="cv2-cs-initials">' + _esc(initials) + '</span>') +
+          '</div>' +
+          '<div class="cv2-cs-dot' + (isActive ? ' on' : '') + '"></div>' +
+          (isLeader ? '<div class="cv2-cs-crown" aria-hidden="true">👑</div>' : '') +
+        '</div>' +
+        '<div class="cv2-cs-info">' +
+          '<div class="cv2-cs-name">' + (isSelf ? _esc(m.name) + ' <span class="cv2-cs-you">(You)</span>' : _esc(m.name)) + '</div>' +
+          '<div class="cv2-cs-role-trunc">' + _esc(roleDisplay) + '</div>' +
+        '</div>' +
+        '<div class="cv2-cs-status">' +
+          '<span class="cv2-cs-status-pill ' + (isActive ? 'active' : 'away') + '">' + (isActive ? '●' : '○') + '</span>' +
+        '</div>' +
+        '</div>';
+    }
+    // Iterate explorers first, then partners (matches full grid order)
+    for (var ei = 0; ei < explorers.length && shown < maxShow; ei++) { _renderCSCard(explorers[ei], ei); shown++; }
+    for (var pj = 0; pj < partners.length && shown < maxShow; pj++) { _renderCSCard(partners[pj], -1); shown++; }
+    // "More" card if we couldn't show everyone
+    var remaining = total - shown;
+    if (remaining > 0) {
+      html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + remaining + ' more crew members">' +
+        '<div class="cv2-cs-more-icon">+' + remaining + '</div>' +
+        '<div class="cv2-cs-info"><div class="cv2-cs-role-trunc">' + _t('panel.crew.more', 'More') + '</div></div>' +
+        '</div>';
+    } else {
+      // Always show a "View all" card at the end so users know there's more to explore
+      html += '<div class="cv2-cs-card cv2-cs-card--more" data-action="open-full" title="' + _t('panel.crew.openFull', 'Open Crew Manager') + '">' +
+        '<div class="cv2-cs-more-icon">⛶</div>' +
+        '<div class="cv2-cs-info"><div class="cv2-cs-role-trunc">' + _t('panel.crew.all', 'All') + '</div></div>' +
+        '</div>';
+    }
+    html += '</div>';
+    return html;
   }
 
   function _buildGridView() {
@@ -256,66 +497,33 @@
     var partners = _partners();
     var html = '';
 
-    if (explorers.length) {
-      html += '<div class="cv2-section-title">🧍 Explorers</div>';
-      html += '<div class="crew-v2-grid crew-v2-grid-explorers">';
-      for (var i = 0; i < explorers.length; i++) {
-        html += _buildCardHtml(explorers[i], i);
-      }
-      html += '</div>';
+    // Single combined row — all members + one add card at the end
+    html += '<div class="crew-v2-grid crew-v2-grid-all">';
+    for (var i = 0; i < explorers.length; i++) {
+      html += _buildCardHtml(explorers[i], i);
     }
-
-    if (partners.length) {
-      html += '<div class="cv2-section-title">🐾 Trail Partners</div>';
-      html += '<div class="crew-v2-grid crew-v2-grid-partners">';
-      for (var j = 0; j < partners.length; j++) {
-        html += _buildCardHtml(partners[j], -1);
-      }
-      html += '</div>';
+    for (var j = 0; j < partners.length; j++) {
+      html += _buildCardHtml(partners[j], -1);
     }
+    html += _buildAddCard();
+    html += '</div>';
 
     return html;
   }
 
-  function _buildTableView() {
-    var html = '<table class="cv2-table"><thead><tr>' +
-      '<th></th><th>Member</th><th>Role</th><th>Weight</th><th>Active</th><th></th>' +
-      '</tr></thead><tbody>';
 
-    for (var i = 0; i < _allMembers.length; i++) {
-      var m = _allMembers[i];
-      var isPet = m.type === 'partner';
-      var isActive = m.isActive !== false;
-      var avatarUrl = m.imgUrl || '';
-      var avatarStyle = avatarUrl
-        ? 'background-image:url(' + _escAttr(avatarUrl) + ');'
-        : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
-      var initials = avatarUrl ? '' : _initials(m.name);
-
-      html += '<tr class="' + (isActive ? '' : 'cv2-card is-inactive') + '">' +
-        '<td class="cv2-tbl-btn-cell">' +
-          (i > 0 ? '<button class="cv2-tbl-arrow" data-action="up" data-idx="' + i + '">↑</button>' : '<span class="cv2-spacer"></span>') +
-          (i < _allMembers.length - 1 ? '<button class="cv2-tbl-arrow cv2-tbl-arrow-ml" data-action="down" data-idx="' + i + '">↓</button>' : '') +
-        '</td>' +
-        '<td>' +
-          '<span class="cv2-tbl-avatar" style="' + avatarStyle + '">' + (avatarUrl ? '' : '<span class="cv2-appearance">' + _esc(initials) + '</span>') + '</span>' +
-          '<span class="cv2-tbl-td-text" data-action="edit" data-idx="' + i + '">' + _esc(m.name) + '</span>' +
-          (isPet && m.petSize ? ' <span class="cv2-pet-size">' + _esc(m.petSize) + '</span>' : '') +
-        '</td>' +
-        '<td class="cv2-tbl-td-role">' + _esc(m.role || (isPet ? 'Trail Partner' : 'Explorer')) + '</td>' +
-        '<td class="cv2-tbl-td-weight">' + (m.weight || 75).toFixed(1) + ' kg</td>' +
-        '<td><div class="cv2-active-ring' + (isActive ? ' on' : '') + ' cv2-tbl-active-ring-static" role="switch" aria-checked="' + isActive + '" data-action="toggle" data-member-id="' + _escAttr(m.memberId) + '" tabindex="0"></div></td>' +
-        '<td><button class="cv2-tbl-del" data-action="delete" data-idx="' + i + '">🗑</button></td>' +
-        '</tr>';
-    }
-
-    html += '</tbody></table>';
-    return html;
-  }
 
   function _buildHtml(props) {
     _injectCss();
-    var viewMode = _getViewMode();
+    // Safety sort: ensure _allMembers is always in correct sortOrder
+    // before rendering either condensed or full view. This prevents
+    // stale or drift-caused ordering mismatches between the two views.
+    // Sort within each group first, then keep explorers before partners.
+    // Sorting globally by sortOrder can interleave explorers with partners
+    // if their sortOrders overlap (e.g., a pet added before an explorer).
+    var _ex = _explorers().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    var _pt = _partners().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+    _allMembers = _ex.concat(_pt);
     var activeCount = _activeCount();
     var totalWeight = 0;
     for (var i = 0; i < _allMembers.length; i++) {
@@ -331,22 +539,26 @@
     // Hero card
     html += '<div class="cv2-hero">' +
       '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
-      '<div style="flex:1;min-width:0;">' +
-      '<div class="cv2-hero-title">Adventure Crew</div>' +
+      '<div class="cv2-hero-body">' +
+      '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
       '<div class="cv2-hero-stats">' +
-      '<span><strong>' + activeCount + '</strong> active</span>' +
+      '<span><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _explorers().length + '</strong> explorers</span>' +
+      '<span><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
       '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + totalWeight.toFixed(1) + '</strong> kg</span>' +
+      '<span><strong>' + totalWeight.toFixed(1) + '</strong> ' + 'kg' + '</span>' +
       '</div>' +
+      '<button type="button" class="cv2-plan-btn" id="crew-condensed-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
       '</div>' +
       '</div>'
 
-    html += '</div>';
+    // Members strip
+    html += _buildCondensedMembersStrip();
 
     html += '<button type="button" class="panel-open-full-btn" id="crew-panel-open-full">' +
-      '<span class="panel-ico">⛶</span> Open Crew Manager</button>';
+      '<span aria-hidden="true">⛶</span> ' + _t('panel.crew.openFull', 'Open Crew Manager') + '</button>';
+
+    html += '</div>';
 
     // ═══ FULL VIEW ═════════════════════════════════════════════════
     html += '<div class="sheet-full-only cv2-full-view-pad">';
@@ -354,22 +566,23 @@
     // Hero card
     html += '<div class="cv2-hero cv2-hero--full">' +
       '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
-      '<div style="flex:1;min-width:0;">' +
-      '<div class="cv2-hero-title">Adventure Crew</div>' +
+      '<div class="cv2-hero-body">' +
+      '<div class="cv2-hero-title">' + _t('panel.crew.title', 'Adventure Crew') + '</div>' +
       '<div class="cv2-hero-stats">' +
-      '<span><strong>' + activeCount + '</strong> active</span>' +
+      '<span><strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase() + '</span>' +
       '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _explorers().length + '</strong> explorers</span>' +
+      '<span><strong>' + _explorers().length + '</strong> ' + _t('panel.crew.explorers', 'Explorers').toLowerCase() + '</span>' +
       '<span class="cv2-hero-sep">·</span>' +
-      '<span><strong>' + _partners().length + '</strong> pet' + (_partners().length !== 1 ? 's' : '') + '</span>' +
+      '<span><strong>' + _partners().length + '</strong> ' + _t('panel.crew.partners', 'Trail Partners').toLowerCase() + '</span>' +
       '</div>' +
       '<div class="cv2-hero-meta">' +
-      '<span>Total weight <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
+      '<span>' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '<span class="cv2-hero-sep">·</span>' +
-      '<span>Leader ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
+      '<span>' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
+      '<button type="button" class="cv2-plan-btn" id="crew-full-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
       '</div>' +
-      '<div class="cv2-hero-ring" aria-label="' + activeCount + ' active members">' +
+      '<div class="cv2-hero-ring" aria-label="' + activeCount + ' ' + _t('panel.crew.active', 'active') + ' ' + _t('panel.crew.members', 'members') + '">' +
       '<svg viewBox="0 0 56 56">' +
       '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>' +
       '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.72" stroke-dashoffset="' + (150.72 - (activeCount / Math.max(_allMembers.length, 1)) * 150.72) + '" style="transition:stroke-dashoffset 1s ease-out"/>' +
@@ -378,23 +591,7 @@
       '</div>' +
       '</div>';
 
-    // View toggle below hero
-    html += '<div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:16px;gap:10px;">' +
-      '<div class="panel-view-toggle">' +
-        '<button class="panel-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
-        '<button class="panel-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
-      '</div>' +
-      '</div>';
-
-    if (viewMode === 'table') {
-      html += _buildTableView();
-    } else {
-      html += _buildGridView();
-    }
-
-    html += '<div class="cv2-action-row">' +
-      '<button class="cv2-btn cv2-btn-primary" id="crew-add-btn" type="button"><span>＋</span> Add to Crew</button>' +
-      '</div>';
+    html += _buildGridView();
 
     html += '</div>';
     html += '</div>';
@@ -405,115 +602,166 @@
   // ═══ Edit form ═════════════════════════════════════════════════════════
 
   function _buildEditForm(member) {
-    var isNew = !member;
+    var isNew = !member || !member.memberId;
     var m = member || { type: 'explorer', memberId: '', name: '', role: '', emoji: '👤', imgUrl: '', weight: 75, petSize: 'medium', notes: '', isActive: true };
     var isPet = m.type === 'partner';
     var avatarUrl = m.imgUrl || '';
     var avatarStyle = avatarUrl
       ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
-      : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
-    var html = '<div class="cv2-form-root">' +
+    var html = '<div class="cv2-form-root"><div class="cv2-form-scroll">' +
 
       // Type toggle
       '<div class="cv2-form-type-grid">' +
-        '<button id="edit-type-explorer" data-edit-type="explorer" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 Human</button>' +
-        '<button id="edit-type-partner" data-edit-type="partner" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 Pet</button>' +
+        '<button id="edit-type-explorer" data-edit-type="explorer" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 ' + _t('panel.crew.human', 'Human') + '</button>' +
+        '<button id="edit-type-partner" data-edit-type="partner" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
       '</div>' +
 
-      // Avatar with pencil overlay → toggles Image URL section
-      '<div style="text-align:center;margin:14px 0 6px">' +
-        '<div class="cv2-avatar-edit-wrap" style="width:80px;height:80px;margin:0 auto;position:relative;display:inline-block">' +
-          '<div id="edit-avatar-preview" style="width:80px;height:80px;border-radius:50%;' + avatarStyle + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px">' +
+      // Avatar with pencil overlay → toggles image URL popover
+      '<div class="cv2-avatar-section">' +
+        '<div class="cv2-avatar-edit-wrap">' +
+          '<div id="edit-avatar-preview" class="cv2-edit-avatar-preview cv2-edit-avatar-preview--' + (isPet ? 'pet' : 'human') + '" style="' + avatarStyle + '">' +
             (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
           '</div>' +
-          '<button class="cv2-avatar-pencil" data-edit-toggle="edit-img-section" aria-label="Change image" type="button">✏️</button>' +
-        '</div>' +
-      '</div>' +
-
-      // Image URL — collapsed by default
-      '<div id="edit-img-section" class="cv2-edit-collapsible collapsed" style="margin-bottom:10px">' +
-        '<div class="cv2-form-field"><label class="cv2-form-label">Image URL</label>' +
-          '<div class="cv2-form-input-wrap">' +
-            '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-form-input" style="flex:1;min-width:0">' +
-            '<button id="edit-random-img" class="cv2-form-rand-btn" type="button">🎲 Random</button>' +
+          '<button class="cv2-avatar-pencil" id="cv2-avatar-pencil-btn" aria-label="' + _t('panel.crew.changeImage', 'Change image') + '" type="button">✏️</button>' +
+          // Popover for image URL — appears when pencil is clicked
+          '<div class="cv2-avatar-popover" id="cv2-avatar-popover">' +
+            '<div class="cv2-popover-arrow"></div>' +
+            '<div class="cv2-popover-label">' + _t('panel.crew.imageUrl', 'Image URL') + '</div>' +
+            '<div class="cv2-form-input-wrap">' +
+              '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-popover-input" spellcheck="false">' +
+              '<button id="edit-random-img" class="cv2-popover-rand-btn" type="button" title="' + _t('panel.crew.random', 'Random') + '">🎲</button>' +
+            '</div>' +
+            '<div class="cv2-popover-hint">Paste an image URL or click 🎲 for a random photo</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
 
-      // Emoji display with pencil → toggles picker
-      '<div style="text-align:center;margin-bottom:4px">' +
+      // Emoji display with pencil → toggles emoji popover
+      '<div class="cv2-emoji-section">' +
         '<div class="cv2-emoji-edit-wrap">' +
           '<span id="edit-emoji-display" class="cv2-emoji-display' + (m.emoji ? ' cv2-emoji-sel-highlight' : '') + '">' + (m.emoji || '😀') + '</span>' +
-          '<button class="cv2-emoji-pencil" data-edit-toggle="edit-emoji-section" aria-label="Change emoji" type="button">✏️</button>' +
-        '</div>' +
-      '</div>' +
-
-      // Emoji picker — collapsed by default
-      '<div id="edit-emoji-section" class="cv2-edit-collapsible collapsed">' +
-        '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding:4px 0" id="edit-emoji-picker">' +
-          EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" style="width:30px;height:30px;border-radius:6px;border:1px solid ' + (m.emoji === e ? 'rgba(6,182,212,0.5)' : 'rgba(255,255,255,0.08)') + ';background:' + (m.emoji === e ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)') + ';font-size:14px;cursor:pointer;display:grid;place-items:center" type="button">' + e + '</button>'; }).join('') +
+          '<button class="cv2-emoji-pencil" id="cv2-emoji-pencil-btn" aria-label="' + _t('panel.crew.changeEmoji', 'Change emoji') + '" type="button">✏️</button>' +
+          // Popover for emoji picker — appears when pencil/emoji is clicked
+          '<div class="cv2-emoji-popover" id="cv2-emoji-popover">' +
+            '<div class="cv2-popover-arrow"></div>' +
+            '<div class="cv2-popover-label">' + _t('panel.crew.changeEmoji', 'Choose Emoji') + '</div>' +
+            '<div class="cv2-emoji-picker" id="edit-emoji-picker">' +
+              EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" type="button">' + e + '</button>'; }).join('') +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
       // Name (always visible)
-      '<div class="cv2-form-field"><label class="cv2-form-label">Name</label>' +
-        '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="e.g., Jordan Smith" class="cv2-form-input"></div>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.name', 'Name') + '</label>' +
+        '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="' + 'e.g., Jordan Smith' + '" class="cv2-form-input"></div>' +
 
-      // Role (always visible)
-      '<div class="cv2-form-field"><label class="cv2-form-label">' + (isPet ? 'Species' : 'Role') + '</label>' +
-        '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" class="cv2-form-input"></div>' +
-
-      // Weight (always visible)
-      '<div class="cv2-form-field"><label class="cv2-form-label">Body Weight: <span id="edit-weight-val" style="color:var(--accent,#06b6d4)">' + (m.weight || 75) + ' kg</span></label>' +
-        '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" class="cv2-form-slider"></div>' +
-
-      // Pet Size — section toggle
-      '<div id="edit-pet-section" style="display:' + (isPet ? '' : 'none') + '">' +
-        '<button class="cv2-section-toggle" data-edit-toggle="edit-pet-body" type="button">' +
-          '<span>Size</span>' +
-          '<span class="cv2-toggle-arrow">›</span>' +
-        '</button>' +
-        '<div id="edit-pet-body" class="cv2-edit-collapsible collapsed">' +
-          '<div style="display:flex;gap:6px" id="edit-pet-size">' +
-            PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" style="flex:1;padding:8px;border-radius:8px;border:1px solid ' + (m.petSize === s ? 'rgba(167,139,250,0.45)' : 'rgba(255,255,255,0.1)') + ';background:' + (m.petSize === s ? 'rgba(167,139,250,0.12)' : 'rgba(255,255,255,0.03)') + ';color:' + (m.petSize === s ? '#c4b5fd' : 'var(--text-secondary,#94a3b8)') + ';font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;text-transform:capitalize" type="button">' + s + '</button>'; }).join('') +
-          '</div>' +
-          '<input type="range" id="edit-pet-size-slider" min="0" max="2" value="' + PET_SIZES.indexOf(m.petSize || 'medium') + '" step="1" class="cv2-form-slider cv2-form-slider--purple" style="margin-top:6px">' +
-          '<div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-tertiary,#64748b);margin-top:2px">' +
-            PET_SIZES.map(function (s) { return '<span>' + PET_SIZE_LABELS[s] + '</span>'; }).join('') +
+      // Role — pill + popover with presets
+      '<div class="cv2-form-field">' +
+        '<label class="cv2-form-label">' + (isPet ? _t('panel.crew.species', 'Species') : _t('panel.crew.role', 'Role')) + '</label>' +
+        '<div class="cv2-role-edit-wrap">' +
+          '<button id="cv2-role-pill" class="cv2-role-pill" type="button">' +
+            '<span id="edit-role-display">' + _esc(m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'))) + '</span>' +
+            '<span class="cv2-role-chevron">▾</span>' +
+          '</button>' +
+          // Popover with role presets
+          '<div class="cv2-role-popover" id="cv2-role-popover">' +
+            '<div class="cv2-popover-arrow"></div>' +
+            '<div class="cv2-popover-label">' + _t('panel.crew.chooseRole', 'Choose a role') + '</div>' +
+            '<div class="cv2-role-presets" id="edit-role-presets">' +
+              (isPet ? ROLE_PRESETS.partner : ROLE_PRESETS.explorer).map(function (r) { return '<button class="cv2-role-chip' + (m.role === r.name ? ' cv2-role-chip--sel' : '') + '" data-role="' + _escAttr(r.name) + '" type="button"><span class="cv2-role-chip-icon">' + r.icon + '</span>' + _esc(r.name) + '</button>'; }).join('') +
+            '</div>' +
+            '<div class="cv2-role-custom-wrap">' +
+              '<span class="cv2-role-custom-label">' + _t('panel.crew.customRole', 'Or type a custom role') + '</span>' +
+              '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" class="cv2-role-input" spellcheck="false">' +
+            '</div>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+
+      // Weight — hidden for pets (size slider covers body weight), shown for humans
+      '<div id="edit-weight-section"' + (isPet ? ' class="cv2-hidden"' : '') + '><div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.weight', 'Body Weight') + ': <span id="edit-weight-val" class="cv2-edit-weight-val">' + (m.weight || 75) + ' kg</span></label>' +
+        '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" class="cv2-form-slider"></div></div>' +
+
+      // Pet Size — shown directly for pets, hidden for humans
+      '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
+        '<label class="cv2-form-label" style="margin-bottom:8px;">' + _t('panel.crew.size', 'Size') + ': <span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + ((isPet ? m.weight : 25) || 25).toFixed(1) + ' kg</span></label>' +
+        '<div class="cv2-pet-chips" id="edit-pet-size">' +
+          PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" type="button">' + s + '</button>'; }).join('') +
+        '</div>' +
+        '<input type="range" id="edit-pet-size-slider" min="1" max="100" value="' + ((isPet ? m.weight : 25) || 25) + '" step="0.5" class="cv2-form-slider cv2-form-slider--purple cv2-pet-slider">' +
       '</div>' +
 
       // Notes — section toggle
       '<div id="edit-notes-section">' +
         '<button class="cv2-section-toggle" data-edit-toggle="edit-notes-body" type="button">' +
-          '<span>Notes</span>' +
+          '<span>' + _t('panel.crew.notes', 'Notes') + '</span>' +
           '<span class="cv2-toggle-arrow">›</span>' +
         '</button>' +
         '<div id="edit-notes-body" class="cv2-edit-collapsible collapsed">' +
-          '<div class="cv2-form-field"><label class="cv2-form-label">Notes</label>' +
-            '<textarea id="edit-notes" rows="2" placeholder="Dietary needs, gear sharing, favorites..." class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
+          '<div class="cv2-form-field"><label class="cv2-form-label">' + _t('panel.crew.notes', 'Notes') + '</label>' +
+            '<textarea id="edit-notes" rows="2" placeholder="' + 'Dietary needs, gear sharing, favorites...' + '" class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
         '</div>' +
       '</div>' +
 
-      // Action buttons
-      '<div style="display:flex;gap:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)">' +
-        '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ Add' : '✓ Save') + '</button>' +
-        (!isNew ? '<button id="edit-delete-btn" class="cv2-form-btn--danger" type="button">🗑 Delete</button>' : '') +
+      // Active/Away toggle
+      '<div class="cv2-form-toggle-row">' +
+        '<div class="cv2-form-toggle-label">' + (m.isActive !== false ? '🟢 ' : '⚪ ') + (m.isActive !== false ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) + '</div>' +
+        '<button type="button" id="edit-active-toggle" role="switch" aria-checked="' + (m.isActive !== false) + '" class="cv2-form-toggle-btn' + (m.isActive !== false ? ' on' : '') + '" aria-label="' + _t('panel.crew.toggleActive', 'Toggle active status') + '">' +
+          '<span class="cv2-form-toggle-knob"></span>' +
+        '</button>' +
+      '</div>' +
+
+      '</div>' +
+
+      // Action buttons — hide delete for the default user ("You")
+      '<div class="cv2-form-actions">' +
+        '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary" type="button">' + (isNew ? '＋ ' + _t('panel.crew.add', 'Add') : '✓ ' + _t('panel.common.save', 'Save')) + '</button>' +
+        (!isNew && !_isSelf(m) ? '<button id="edit-delete-btn" class="cv2-form-btn--danger" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
       '</div>' +
 
       '</div>';
     return html;
   }
 
-  function _openEditPanel(member) {
+  function _openEditPanel(member, preferredType) {
     if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') {
       if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast('Edit panel unavailable.', 'error');
       return;
     }
     var isNew = !member;
+    if (isNew) {
+      // Pre-fill new member data so adding is quicker: random image,
+      // sequential name ("Member 1", "Member 2"...), random role + emoji.
+      var isPet = preferredType === 'partner';
+      var existingCount = _allMembers.length + 1;
+      var images = isPet ? RANDOM_DOGS : RANDOM_IMAGES;
+      var rolePresets = isPet ? ROLE_PRESETS.partner : ROLE_PRESETS.explorer;
+      var memberNum = existingCount;
+      // Pick sequential name / unique number
+      var usedNames = {};
+      for (var ni = 0; ni < _allMembers.length; ni++) {
+        var nm = _allMembers[ni].name || '';
+        var match = nm.match(/^Member (\d+)$/);
+        if (match) usedNames[parseInt(match[1], 10)] = true;
+      }
+      while (usedNames[memberNum]) memberNum++;
+      member = {
+        type: isPet ? 'partner' : 'explorer',
+        memberId: null,
+        name: 'Member ' + memberNum,
+        role: rolePresets[Math.floor(Math.random() * rolePresets.length)].name,
+        emoji: EMOJI_OPTIONS[Math.floor(Math.random() * EMOJI_OPTIONS.length)],
+        imgUrl: images[Math.floor(Math.random() * images.length)],
+        weight: isPet ? 25 : 75,
+        petSize: 'medium',
+        notes: '',
+        isActive: true
+      };
+    }
     var html = _buildEditForm(member);
 
     window.globalRightInspector.openSubPanel('crew-edit', {
@@ -527,8 +775,179 @@
     }, 60);
   }
 
+  function _showMemberDetails(member) {
+    if (!member || typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') {
+      return;
+    }
+    var isPet = member.type === 'partner';
+    var avatarUrl = member.imgUrl || '';
+    var bg = avatarUrl
+      ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
+    var initials = avatarUrl ? '' : _initials(member.name);
+    var isActive = member.isActive !== false;
+    var isSelf = _isSelf(member);
+    var isLeader = !isPet && _explorers().length > 0 && _explorers()[0].memberId === member.memberId;
+
+    // Compute some display stats from available data
+    var crewRank = _allMembers.filter(function (m) { return (m.weight || 75) > (member.weight || 75); }).length + 1;
+
+    // Read trip stats for crew participation metrics
+    var stats = _readStats();
+    var activeWeight = 0;
+    for (var wi = 0; wi < _allMembers.length; wi++) {
+      if (_allMembers[wi].isActive !== false) activeWeight += (_allMembers[wi].weight || 75);
+    }
+    var weightShare = activeWeight > 0 ? ((member.weight || 75) / activeWeight * 100) : 0;
+    var weightShareStr = weightShare < 1 ? '<1' : weightShare.toFixed(0);
+
+    var html = '<div class="cv2-detail-root">' +
+
+      // ═══ Scrollable content ═════════════════════════════════════
+      '<div class="cv2-detail-scroll">' +
+
+      // Avatar section
+      '<div class="cv2-detail-avatar-section">' +
+        '<div class="cv2-detail-avatar" style="' + bg + '">' +
+          (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
+          '<div class="cv2-detail-emoji-badge">' + _esc(member.emoji || (isPet ? '🐕' : '👤')) + '</div>' +
+        '</div>' +
+        '<div class="cv2-detail-name">' + _esc(member.name) + '</div>' +
+        '<div class="cv2-detail-role">' + _esc(isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (member.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')))) + '</div>' +
+
+        // Status badge
+        '<div class="cv2-detail-status ' + (isActive ? 'active' : 'away') + '">' +
+          '<span class="cv2-detail-status-dot"></span>' +
+          (isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away')) +
+        '</div>' +
+      '</div>' +
+
+      // ═══ Stats grid ═════════════════════════════════════════════
+      '<div class="cv2-detail-stats-grid">' +
+
+        '<div class="cv2-detail-stat">' +
+          '<div class="cv2-detail-stat-val">' + (isPet ? '🐾' : '🧍') + '</div>' +
+          '<div class="cv2-detail-stat-lbl">' + (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')) + '</div>' +
+        '</div>' +
+
+        '<div class="cv2-detail-stat">' +
+          '<div class="cv2-detail-stat-val accent">' + (member.weight || 75).toFixed(1) + '</div>' +
+          '<div class="cv2-detail-stat-lbl">' + _t('panel.crew.weight', 'Weight') + ' (kg)</div>' +
+        '</div>' +
+
+        '<div class="cv2-detail-stat">' +
+          '<div class="cv2-detail-stat-val purple">#' + crewRank + '</div>' +
+          '<div class="cv2-detail-stat-lbl">' + _t('panel.crew.rank', 'Crew Rank') + '</div>' +
+        '</div>' +
+
+        '<div class="cv2-detail-stat">' +
+          '<div class="cv2-detail-stat-val">' + (member.role || (isPet ? '🐾' : '🧭')).substring(0, 3).toUpperCase() + '</div>' +
+          '<div class="cv2-detail-stat-lbl">' + _t('panel.crew.role', 'Role') + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      // ═══ Trip participation stats ═══════════════════════════════
+      '<div class="cv2-detail-trip-stats">' +
+        '<div class="cv2-detail-section-label cv2-detail-trip-label">🧭 ' + _t('panel.crew.participation', 'Trip Participation') + '</div>' +
+        '<div class="cv2-detail-trip-grid">' +
+          '<div class="cv2-detail-trip-stat">' +
+            '<div class="cv2-detail-trip-val">' + stats.tripsCount + '</div>' +
+            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.trips', 'Trips') + '</div>' +
+          '</div>' +
+          '<div class="cv2-detail-trip-stat">' +
+            '<div class="cv2-detail-trip-val accent">' + stats.totalKm + '</div>' +
+            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.kmAbbr', 'Km') + '</div>' +
+          '</div>' +
+          '<div class="cv2-detail-trip-stat">' +
+            '<div class="cv2-detail-trip-val purple">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</div>' +
+            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.elevAbbr', 'Elev m') + '</div>' +
+          '</div>' +
+          '<div class="cv2-detail-trip-stat">' +
+            '<div class="cv2-detail-trip-val amber">' + weightShareStr + '%</div>' +
+            '<div class="cv2-detail-trip-lbl">' + _t('panel.crew.weightShare', 'Weight Share') + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      // ═══ Pet size section (if partner) ══════════════════════════
+      (isPet && member.petSize ? '<div class="cv2-detail-section">' +
+        '<div class="cv2-detail-section-label">' + _t('panel.crew.size', 'Size') + '</div>' +
+        '<div class="cv2-detail-section-value purple">' + _esc(member.petSize.charAt(0).toUpperCase() + member.petSize.slice(1)) + '</div>' +
+      '</div>' : '') +
+
+      // ═══ Notes section ══════════════════════════════════════════
+      (member.notes ? '<div class="cv2-detail-notes">' +
+        '<div class="cv2-detail-section-label">' + _t('panel.crew.notes', 'Notes') + '</div>' +
+        '<div class="cv2-detail-notes-text">' + _esc(member.notes) + '</div>' +
+      '</div>' : '') +
+
+      // Leader badge for Trip Leader
+      (isLeader ? '<div class="cv2-detail-leader-badge">👑 ' + _t('panel.crew.tripLeader', 'Trip Leader') + '</div>' : '') +
+
+      '</div>' +  // end scrollable
+
+      // ═══ Sticky footer ══════════════════════════════════════════
+      '<div class="cv2-detail-footer">' +
+        '<button class="cv2-form-btn cv2-form-btn--primary" id="detail-edit-btn" type="button">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>' +
+        (!isSelf ? '<button class="cv2-form-btn--danger" id="detail-delete-btn" type="button">🗑 ' + _t('panel.crew.delete', 'Delete') + '</button>' : '') +
+      '</div>' +
+
+      '</div>';  // end root
+
+    window.globalRightInspector.openSubPanel('crew-detail', {
+      title: member.name || 'Member',
+      icon: member.emoji || (isPet ? '🐕' : '👤'),
+      props: { html: html }
+    });
+
+    // Wire buttons after DOM injection
+    setTimeout(function () {
+      var editBtn = document.getElementById('detail-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', function () {
+          // Open the edit subpanel in-place without closing the
+          // crew panel — the user asked to keep the full panel open.
+          _openEditPanel(member);
+        });
+      }
+      var delBtn = document.getElementById('detail-delete-btn');
+      if (delBtn) {
+        delBtn.addEventListener('click', function () {
+          var memberName = member.name || 'this member';
+          if (typeof window.globalShowDeleteConfirmModal === 'function') {
+            window.globalShowDeleteConfirmModal({
+              title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?',
+              message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.'),
+              confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
+              cancelText: _t('panel.crew.confirmCancel', 'Keep'),
+              onConfirm: function () {
+                var idx = _allMembers.indexOf(member);
+                if (idx >= 0) {
+                  _deleteMember(idx);
+                  // Close the detail panel after deleting
+                  if (window.globalRightInspector && window.globalRightInspector.close) {
+                    setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
+                  }
+                }
+              }
+            });
+          } else {
+            // Fallback: direct delete if modal helper not available
+            var idx = _allMembers.indexOf(member);
+            if (idx >= 0) {
+              _deleteMember(idx);
+              if (window.globalRightInspector && window.globalRightInspector.close) {
+                setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 100);
+              }
+            }
+          }
+        });
+      }
+    }, 60);
+  }
+
   function _wireEditForm(member) {
-    var isNew = !member;
+    var isNew = !member || !member.memberId;
     var currentType = member ? member.type : 'explorer';
 
     function _updatePreview() {
@@ -542,7 +961,7 @@
       var isPet = currentType === 'partner';
       var bg = imgUrl
         ? 'background-image:url(' + imgUrl + ');background-size:cover;background-position:center;'
-        : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
       preview.style.cssText = 'width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
       preview.innerHTML = imgUrl ? '' : '<span>' + _esc(initials) + '</span>';
     }
@@ -556,7 +975,7 @@
         var currentName = (document.getElementById('edit-name') || {}).value || '';
         var currentRole = (document.getElementById('edit-role') || {}).value || '';
         var currentImg = (document.getElementById('edit-img-url') || {}).value || '';
-        var currentWeight = parseFloat((document.getElementById('edit-weight') || {}).value) || 75;
+        var currentWeight = parseFloat((document.getElementById('edit-weight') || {}).value) || (currentType === 'partner' ? 1 : 75);
         var currentNotes = (document.getElementById('edit-notes') || {}).value || '';
         var selEmoji = document.querySelector('.cv2-emoji-sel');
         var currentEmoji = selEmoji ? selEmoji.getAttribute('data-emoji') : (member ? member.emoji : (currentType === 'partner' ? '🐕' : '👤'));
@@ -570,20 +989,20 @@
           weight: currentWeight,
           petSize: member ? member.petSize : 'medium',
           notes: currentNotes || (member ? member.notes : ''),
-          isActive: member ? member.isActive !== false : true
+          isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true)
         };
         if (member) { tmpMember.memberId = member.memberId; tmpMember.sortOrder = member.sortOrder; }
-        // Re-render the edit form
-        var newHtml = _buildEditForm(isNew ? null : tmpMember);
+        // Re-render the edit form — pass tmpMember so isPet/isNew are correct
+        var newHtml = _buildEditForm(tmpMember);
         var subpanelContent = document.querySelector('.inspector-subpanel-content') || document.getElementById('crew-edit-content');
         if (subpanelContent) {
           subpanelContent.innerHTML = newHtml;
-          _wireEditForm(isNew ? null : tmpMember);
+          _wireEditForm(tmpMember);
         }
       });
     }
 
-    // Toggle collapsible sections
+    // Toggle collapsible sections (notes, pet size)
     var toggles = document.querySelectorAll('[data-edit-toggle]');
     for (var t = 0; t < toggles.length; t++) {
       toggles[t].addEventListener('click', function () {
@@ -595,24 +1014,181 @@
         target.classList.toggle('expanded', isCollapsed);
         var arrow = this.querySelector('.cv2-toggle-arrow');
         if (arrow) arrow.classList.toggle('open', isCollapsed);
-        if (isCollapsed && targetId === 'edit-img-section') {
+        if (isCollapsed && targetId === 'edit-notes-body') {
           setTimeout(function () {
-            var input = document.getElementById('edit-img-url');
+            var input = document.getElementById('edit-notes');
             if (input) input.focus();
           }, 150);
         }
       });
     }
 
-    // Emoji picker
-    var emojiOpts = document.querySelectorAll('.cv2-emoji-opt');
-    for (var e = 0; e < emojiOpts.length; e++) {
-      emojiOpts[e].addEventListener('click', function () {
-        for (var ei = 0; ei < emojiOpts.length; ei++) emojiOpts[ei].classList.remove('cv2-emoji-sel');
-        this.classList.add('cv2-emoji-sel');
-        var display = document.getElementById('edit-emoji-display');
-        if (display) display.textContent = this.getAttribute('data-emoji');
-      });
+    // ── Avatar popover toggle (guarded: only wire once per form mount) ──
+    var popoverRoot = document.querySelector('#cv2-avatar-popover');
+    if (popoverRoot && !popoverRoot.dataset.popoverWired) {
+      popoverRoot.dataset.popoverWired = '1';
+      var pencilBtn = document.getElementById('cv2-avatar-pencil-btn');
+      var popover = popoverRoot;
+      if (pencilBtn && popover) {
+        function _togglePopover(e) {
+          e.stopPropagation();
+          var isOpen = popover.classList.contains('open');
+          if (isOpen) {
+            popover.classList.remove('open');
+          } else {
+            popover.classList.add('open');
+            setTimeout(function () {
+              var input = document.getElementById('edit-img-url');
+              if (input) input.focus();
+            }, 100);
+          }
+        }
+        pencilBtn.addEventListener('click', _togglePopover);
+        // Also open popover when clicking the avatar preview itself
+        var avatarPreview = document.getElementById('edit-avatar-preview');
+        if (avatarPreview) avatarPreview.addEventListener('click', _togglePopover);
+        // Close popover when clicking outside
+        var _closeHandler = function (e) {
+          if (!popover.classList.contains('open')) return;
+          if (popover.contains(e.target) || pencilBtn.contains(e.target)) return;
+          popover.classList.remove('open');
+        };
+        var _escHandler = function (e) {
+          if (e.key === 'Escape' && popover.classList.contains('open')) {
+            popover.classList.remove('open');
+          }
+        };
+        document.addEventListener('click', _closeHandler);
+        document.addEventListener('keydown', _escHandler);
+        // Clean up on disconnect
+        var observer = new MutationObserver(function () {
+          if (!document.body.contains(popover)) {
+            document.removeEventListener('click', _closeHandler);
+            document.removeEventListener('keydown', _escHandler);
+            observer.disconnect();
+          }
+        });
+        if (popover.parentNode) observer.observe(popover.parentNode, { childList: true });
+      }
+    }
+
+    // ── Emoji popover toggle (guarded: only wire once per form mount) ──
+    var emojiPopoverRoot = document.querySelector('#cv2-emoji-popover');
+    if (emojiPopoverRoot && !emojiPopoverRoot.dataset.popoverWired) {
+      emojiPopoverRoot.dataset.popoverWired = '1';
+      var emojiPencilBtn = document.getElementById('cv2-emoji-pencil-btn');
+      var emojiPopover = emojiPopoverRoot;
+      var emojiDisplay = document.getElementById('edit-emoji-display');
+      if (emojiPencilBtn && emojiPopover) {
+        function _toggleEmojiPopover(e) {
+          e.stopPropagation();
+          var isOpen = emojiPopover.classList.contains('open');
+          if (isOpen) {
+            emojiPopover.classList.remove('open');
+          } else {
+            emojiPopover.classList.add('open');
+          }
+        }
+        emojiPencilBtn.addEventListener('click', _toggleEmojiPopover);
+        if (emojiDisplay) emojiDisplay.addEventListener('click', _toggleEmojiPopover);
+        // Close popover when clicking outside
+        var _emojiCloseHandler = function (e) {
+          if (!emojiPopover.classList.contains('open')) return;
+          if (emojiPopover.contains(e.target) || emojiPencilBtn.contains(e.target) || (emojiDisplay && emojiDisplay.contains(e.target))) return;
+          emojiPopover.classList.remove('open');
+        };
+        var _emojiEscHandler = function (e) {
+          if (e.key === 'Escape' && emojiPopover.classList.contains('open')) {
+            emojiPopover.classList.remove('open');
+          }
+        };
+        document.addEventListener('click', _emojiCloseHandler);
+        document.addEventListener('keydown', _emojiEscHandler);
+        // Select an emoji → update display + close popover
+        var emojiOpts = emojiPopover.querySelectorAll('.cv2-emoji-opt');
+        for (var eo = 0; eo < emojiOpts.length; eo++) {
+          emojiOpts[eo].addEventListener('click', function () {
+            for (var ei = 0; ei < emojiOpts.length; ei++) emojiOpts[ei].classList.remove('cv2-emoji-sel');
+            this.classList.add('cv2-emoji-sel');
+            if (emojiDisplay) emojiDisplay.textContent = this.getAttribute('data-emoji');
+            emojiPopover.classList.remove('open');
+          });
+        }
+        // Clean up on disconnect
+        var emojiObserver = new MutationObserver(function () {
+          if (!document.body.contains(emojiPopover)) {
+            document.removeEventListener('click', _emojiCloseHandler);
+            document.removeEventListener('keydown', _emojiEscHandler);
+            emojiObserver.disconnect();
+          }
+        });
+        if (emojiPopover.parentNode) emojiObserver.observe(emojiPopover.parentNode, { childList: true });
+      }
+    }
+
+    // ── Role popover toggle (guarded: only wire once per form mount) ──
+    var rolePopoverRoot = document.querySelector('#cv2-role-popover');
+    if (rolePopoverRoot && !rolePopoverRoot.dataset.popoverWired) {
+      rolePopoverRoot.dataset.popoverWired = '1';
+      var rolePillBtn = document.getElementById('cv2-role-pill');
+      var rolePopover = rolePopoverRoot;
+      var roleDisplay = document.getElementById('edit-role-display');
+      var roleInput = document.getElementById('edit-role');
+      if (rolePillBtn && rolePopover) {
+        function _toggleRolePopover(e) {
+          e.stopPropagation();
+          var isOpen = rolePopover.classList.contains('open');
+          rolePopover.classList.toggle('open', !isOpen);
+          var chevron = rolePillBtn.querySelector('.cv2-role-chevron');
+          if (chevron) chevron.classList.toggle('open', !isOpen);
+          if (!isOpen && roleInput) {
+            setTimeout(function () { roleInput.focus(); }, 100);
+          }
+        }
+        rolePillBtn.addEventListener('click', _toggleRolePopover);
+        // Close popover when clicking outside
+        var _roleCloseHandler = function (e) {
+          if (!rolePopover.classList.contains('open')) return;
+          if (rolePopover.contains(e.target) || rolePillBtn.contains(e.target)) return;
+          rolePopover.classList.remove('open');
+        };
+        var _roleEscHandler = function (e) {
+          if (e.key === 'Escape' && rolePopover.classList.contains('open')) {
+            rolePopover.classList.remove('open');
+          }
+        };
+        document.addEventListener('click', _roleCloseHandler);
+        document.addEventListener('keydown', _roleEscHandler);
+        // Select a role chip → update display + hidden input + close
+        var roleChips = rolePopover.querySelectorAll('.cv2-role-chip');
+        for (var rc = 0; rc < roleChips.length; rc++) {
+          roleChips[rc].addEventListener('click', function () {
+            var role = this.getAttribute('data-role');
+            for (var rci = 0; rci < roleChips.length; rci++) roleChips[rci].classList.remove('cv2-role-chip--sel');
+            this.classList.add('cv2-role-chip--sel');
+            if (roleDisplay) roleDisplay.textContent = role;
+            if (roleInput) { roleInput.value = role; }
+            rolePopover.classList.remove('open');
+          });
+        }
+        // Typing in custom input updates the pill display
+        if (roleInput) {
+          roleInput.addEventListener('input', function () {
+            if (roleDisplay) roleDisplay.textContent = this.value.trim() || (currentType === 'partner' ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer'));
+            // Deselect any selected chip
+            for (var rci2 = 0; rci2 < roleChips.length; rci2++) roleChips[rci2].classList.remove('cv2-role-chip--sel');
+          });
+        }
+        // Clean up on disconnect
+        var roleObserver = new MutationObserver(function () {
+          if (!document.body.contains(rolePopover)) {
+            document.removeEventListener('click', _roleCloseHandler);
+            document.removeEventListener('keydown', _roleEscHandler);
+            roleObserver.disconnect();
+          }
+        });
+        if (rolePopover.parentNode) roleObserver.observe(rolePopover.parentNode, { childList: true });
+      }
     }
 
     // Random image
@@ -630,6 +1206,27 @@
     var nameInput = document.getElementById('edit-name');
     if (nameInput) nameInput.addEventListener('input', _updatePreview);
 
+    // Active/Away toggle — updates isActive state on member before save
+    var activeToggle = document.getElementById('edit-active-toggle');
+    var toggleLabel = document.querySelector('.cv2-form-toggle-label');
+    if (activeToggle) {
+      activeToggle.addEventListener('click', function () {
+        // Respect the "at least one active" guard
+        var currentlyActive = activeToggle.getAttribute('aria-checked') === 'true';
+        if (currentlyActive && _activeCount() <= 1) {
+          if (window.globalShowToast) window.globalShowToast('At least one crew member must remain active.', 'warning');
+          return;
+        }
+        // Toggle the visual and aria state
+        var newState = !currentlyActive;
+        activeToggle.setAttribute('aria-checked', newState);
+        activeToggle.classList.toggle('on', newState);
+        if (toggleLabel) {
+          toggleLabel.innerHTML = (newState ? '🟢 ' : '⚪ ') + (newState ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away'));
+        }
+      });
+    }
+
     // Weight slider
     var weightSlider = document.getElementById('edit-weight');
     var weightVal = document.getElementById('edit-weight-val');
@@ -639,22 +1236,35 @@
       });
     }
 
-    // Pet size slider + chips
+    // Pet size slider — continuous kg range + pill presets
     var petSlider = document.getElementById('edit-pet-size-slider');
     var petChips = document.querySelectorAll('.cv2-pet-chip');
+    var petWeightVal = document.getElementById('edit-pet-weight-val');
     if (petSlider && petChips.length) {
-      petSlider.addEventListener('input', function () {
-        var idx = parseInt(this.value, 10);
-        for (var pi = 0; pi < petChips.length; pi++) {
-          petChips[pi].classList.toggle('active', pi === idx);
+      function _updateNearestPill(weight) {
+        var nearestIdx = 1;
+        var nearestDiff = Infinity;
+        var pVals = [PET_WEIGHT_PRESETS.small, PET_WEIGHT_PRESETS.medium, PET_WEIGHT_PRESETS.large];
+        for (var p = 0; p < pVals.length; p++) {
+          var diff = Math.abs(weight - pVals[p]);
+          if (diff < nearestDiff) { nearestDiff = diff; nearestIdx = p; }
         }
+        for (var pj = 0; pj < petChips.length; pj++) petChips[pj].classList.toggle('active', pj === nearestIdx);
+      }
+      petSlider.addEventListener('input', function () {
+        var val = parseFloat(this.value) || 25;
+        if (petWeightVal) petWeightVal.textContent = val.toFixed(1) + ' kg';
+        _updateNearestPill(val);
       });
+      // Initial sync
+      _updateNearestPill(parseFloat(petSlider.value) || 25);
       for (var pc = 0; pc < petChips.length; pc++) {
         petChips[pc].addEventListener('click', function () {
           var size = this.getAttribute('data-size');
-          var sIdx = PET_SIZES.indexOf(size);
-          if (petSlider) petSlider.value = sIdx;
-          for (var pj = 0; pj < petChips.length; pj++) petChips[pj].classList.toggle('active', pj === sIdx);
+          var w = PET_WEIGHT_PRESETS[size] || 25;
+          if (petSlider) petSlider.value = w;
+          if (petWeightVal) petWeightVal.textContent = w.toFixed(1) + ' kg';
+          for (var pj = 0; pj < petChips.length; pj++) petChips[pj].classList.toggle('active', pj === PET_SIZES.indexOf(size));
         });
       }
     }
@@ -682,11 +1292,19 @@
           role: roleEl ? roleEl.value.trim() : '',
           emoji: selEmoji ? selEmoji.getAttribute('data-emoji') : (member ? member.emoji : (currentType === 'partner' ? '🐕' : '👤')),
           imgUrl: imgEl ? imgEl.value.trim() : '',
-          weight: weightEl ? parseFloat(weightEl.value) || 75 : 75,
-          petSize: currentType === 'partner' ? PET_SIZES[parseInt((document.getElementById('edit-pet-size-slider') || {}).value || 1)] : '',
+          weight: (function () {
+            if (currentType === 'partner') {
+              var pv = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
+              var petW = isNaN(pv) ? 25 : pv;
+              // petSize is derived from weight via _derivePetSize() in the saved object
+              return petW;
+            }
+            return weightEl ? parseFloat(weightEl.value) || 75 : 75;
+          })(),
+          petSize: currentType === 'partner' ? _derivePetSize(parseFloat((document.getElementById('edit-pet-size-slider') || {}).value) || 25) : '',
           notes: notesEl ? notesEl.value.trim() : '',
-          isActive: member ? member.isActive !== false : true,
-          sortOrder: member ? member.sortOrder : _allMembers.length
+          isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true),
+          sortOrder: member ? (member.sortOrder != null ? member.sortOrder : _allMembers.length) : _allMembers.length
         };
 
         if (isNew) {
@@ -700,8 +1318,27 @@
         _persistMember(saved, function () {
           _saveLocal(_explorers(), _partners());
           if (window.globalShowToast) window.globalShowToast(isNew ? 'Member added.' : 'Member updated.');
+          // Sync the topbar user pill when the self member is edited.
+          // Update window.__userIdentity directly (avoids a server round-trip),
+          // then call globalRefreshTopbarData to repaint the topbar pill.
+          if (_isSelf(saved) && typeof window !== 'undefined') {
+            var identity = window.__userIdentity;
+            if (identity) {
+              identity.displayName = saved.name;
+              if (saved.imgUrl) identity.avatarUrl = saved.imgUrl;
+            }
+            if (typeof window.globalRefreshTopbarData === 'function') {
+              try { window.globalRefreshTopbarData(); } catch (_) {}
+            }
+          }
           _softRefresh();
-          if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
+          // Close the edit subpanel after save/add and show a brief toast
+          if (window.globalShowToast) {
+            window.globalShowToast(isNew ? '＋ ' + (saved.name || 'Member') + ' added to crew!' : '✓ Member updated.', 'success');
+          }
+          if (window.globalRightInspector && window.globalRightInspector.close) {
+            setTimeout(function () { try { window.globalRightInspector.close(); } catch (_) {} }, 200);
+          }
         });
       });
     }
@@ -711,13 +1348,33 @@
     if (delBtn) {
       delBtn.addEventListener('click', function () {
         if (!member) return;
-        _allMembers = _allMembers.filter(function (m) { return m.memberId !== member.memberId; });
-        _deleteServerMember(member.memberId, function () {
-          _saveLocal(_explorers(), _partners());
-          if (window.globalShowToast) window.globalShowToast('Member removed.');
-          _softRefresh();
-          if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
-        });
+        var memberName = member.name || 'this member';
+        if (typeof window.globalShowDeleteConfirmModal === 'function') {
+          window.globalShowDeleteConfirmModal({
+            title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + memberName + '?',
+            message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', memberName) + ' ' + _t('panel.crew.confirmRemoveMsgDetail', 'Their stats and gear assignments will be lost.'),
+            confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
+            cancelText: _t('panel.crew.confirmCancel', 'Keep'),
+            onConfirm: function () {
+              _allMembers = _allMembers.filter(function (m) { return m.memberId !== member.memberId; });
+              _deleteServerMember(member.memberId, function () {
+                _saveLocal(_explorers(), _partners());
+                if (window.globalShowToast) window.globalShowToast('Member removed.');
+                _softRefresh();
+                if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
+              });
+            }
+          });
+        } else {
+          // Fallback: direct delete if modal helper not available
+          _allMembers = _allMembers.filter(function (m) { return m.memberId !== member.memberId; });
+          _deleteServerMember(member.memberId, function () {
+            _saveLocal(_explorers(), _partners());
+            if (window.globalShowToast) window.globalShowToast('Member removed.');
+            _softRefresh();
+            if (window.globalRightInspector && window.globalRightInspector.close) window.globalRightInspector.close();
+          });
+        }
       });
     }
   }
@@ -727,6 +1384,91 @@
   function _updateCrewBadge() {
     if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
       window.globalUpdateSidebarBadge('crew', _allMembers.length);
+    }
+  }
+
+  /** Targeted UI refresh — updates only the card class + hero badge instead of
+   *  rebuilding the entire DOM. Eliminates the flicker caused by innerHTML swap. */
+  function _refreshActiveUI(memberId) {
+    if (!_slotEl || !_slotEl.isConnected) return;
+    var member = null;
+    var memberIdx = -1;
+    for (var ri = 0; ri < _allMembers.length; ri++) {
+      if (_allMembers[ri].memberId === memberId) { member = _allMembers[ri]; memberIdx = ri; break; }
+    }
+    if (!member) return;
+    var isActive = member.isActive !== false;
+
+    // Update the grid card class + ring via precise data-member-id selector
+    var card = _slotEl.querySelector('.cv2-card[data-member-id="' + memberId + '"]');
+    if (card) {
+      card.classList.toggle('is-inactive', !isActive);
+      var ring = card.querySelector('.cv2-active-ring');
+      if (ring) {
+        ring.classList.toggle('on', isActive);
+        ring.setAttribute('aria-checked', isActive);
+        ring.setAttribute('title', isActive ? 'Active' : 'Away');
+      }
+    }
+
+    // Update the condensed strip card via precise data-member-id selector
+    var csCard = _slotEl.querySelector('.cv2-cs-card[data-member-id="' + memberId + '"]');
+    if (csCard) {
+      csCard.classList.toggle('cv2-cs-card--inactive', !isActive);
+      var dot = csCard.querySelector('.cv2-cs-dot');
+      if (dot) dot.classList.toggle('on', isActive);
+      var pill = csCard.querySelector('.cv2-cs-status-pill');
+      if (pill) {
+        pill.className = 'cv2-cs-status-pill ' + (isActive ? 'active' : 'away');
+        pill.textContent = isActive ? '●' : '○';
+      }
+    }
+
+    // Recalculate activeCount + totalWeight from active members
+    var activeCount = _activeCount();
+    var totalWeight = 0;
+    for (var wi = 0; wi < _allMembers.length; wi++) {
+      if (_allMembers[wi].isActive !== false) totalWeight += (_allMembers[wi].weight || 75);
+    }
+
+    // Update hero activeCount (both condensed and full — first span)
+    var heroStats = _slotEl.querySelectorAll('.cv2-hero-stats');
+    for (var hs = 0; hs < heroStats.length; hs++) {
+      var firstSpan = heroStats[hs].querySelector('span:first-child');
+      if (firstSpan) firstSpan.innerHTML = '<strong>' + activeCount + '</strong> ' + _t('panel.crew.active', 'active').toLowerCase();
+    }
+
+    // Update condensed hero weight (last stat on the same row — different from
+    // full hero where the last stat is partner count, NOT weight).
+    var condWeightSpan = _slotEl.querySelector('.sheet-condensed .cv2-hero-stats span:last-child');
+    if (condWeightSpan) condWeightSpan.innerHTML = '<strong>' + totalWeight.toFixed(1) + '</strong> kg';
+
+    // Update full hero meta weight (separate .cv2-hero-meta row)
+    var heroMetas = _slotEl.querySelectorAll('.cv2-hero-meta');
+    for (var hm = 0; hm < heroMetas.length; hm++) {
+      var firstMetaSpan = heroMetas[hm].querySelector('span:first-child');
+      if (firstMetaSpan) firstMetaSpan.innerHTML = _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong>';
+    }
+
+    // Update the hero ring (SVG + text)
+    var rings = _slotEl.querySelectorAll('.cv2-hero-ring');
+    var total = _allMembers.length;
+    for (var hri = 0; hri < rings.length; hri++) {
+      var svgCircle = rings[hri].querySelector('circle:last-child');
+      if (svgCircle) {
+        var dashoffset = 150.72 - (activeCount / Math.max(total, 1)) * 150.72;
+        svgCircle.setAttribute('stroke-dashoffset', dashoffset);
+      }
+      var ringVal = rings[hri].querySelector('.cv2-hero-ring-val');
+      if (ringVal) ringVal.textContent = activeCount + '/' + total;
+    }
+
+    _updateCrewBadge();
+
+    // Brief success toast so user knows the toggle worked
+    if (typeof window !== 'undefined' && window.globalShowToast) {
+      var status = isActive ? _t('panel.crew.active', 'Active') : _t('panel.crew.inactive', 'Away');
+      window.globalShowToast(member.name + ' is now ' + status, 'success');
     }
   }
 
@@ -740,25 +1482,44 @@
 
   function _moveMember(idx, direction) {
     if (idx < 0 || idx >= _allMembers.length) return;
+    var member = _allMembers[idx];
+    // Self member (the user) cannot be moved
+    if (member.memberId === USER_MEMBER_ID) return;
+    var isPet = member.type === 'partner';
     var newIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (newIdx < 0 || newIdx >= _allMembers.length) return;
+    var expCount = _explorers().length;
+    var lastExpIdx = expCount - 1;
+    // Prevent cross-boundary moves: explorers can't move past the last explorer,
+    // partners can't move before the first partner.
+    if (!isPet && newIdx > lastExpIdx) return;
+    if (isPet && newIdx < expCount) return;
     var tmp = _allMembers[idx];
     _allMembers[idx] = _allMembers[newIdx];
     _allMembers[newIdx] = tmp;
     for (var i = 0; i < _allMembers.length; i++) _allMembers[i].sortOrder = i;
+    // Refresh immediately so arrows update for the new positions
+    _softRefresh();
+    // Persist asynchronously in the background
     _persistOrder(function () {
       _saveLocal(_explorers(), _partners());
-      _softRefresh();
     });
   }
 
   function _toggleActive(memberId) {
     for (var i = 0; i < _allMembers.length; i++) {
       if (_allMembers[i].memberId === memberId) {
+        // Don't allow deactivating the last active member — at least one
+        // crew member must always be active (e.g. the user themselves).
+        if (_allMembers[i].isActive !== false && _activeCount() <= 1) {
+          if (window.globalShowToast) window.globalShowToast('At least one crew member must remain active.', 'warning');
+          return;
+        }
         _allMembers[i].isActive = !_allMembers[i].isActive;
+        // Update UI instantly — no full DOM rebuild, no flickering.
+        _refreshActiveUI(memberId);
         _persistMember(_allMembers[i], function () {
           _saveLocal(_explorers(), _partners());
-          _softRefresh();
         });
         break;
       }
@@ -768,6 +1529,11 @@
   function _deleteMember(idx) {
     if (idx < 0 || idx >= _allMembers.length) return;
     var member = _allMembers[idx];
+    // Prevent deleting the default user ("You")
+    if (_isSelf(member)) {
+      if (window.globalShowToast) window.globalShowToast('You cannot remove yourself from the crew.', 'error');
+      return;
+    }
     _allMembers.splice(idx, 1);
     for (var i = 0; i < _allMembers.length; i++) _allMembers[i].sortOrder = i;
     _deleteServerMember(member.memberId, function () {
@@ -786,16 +1552,41 @@
       });
     }
 
-    var viewBtns = slotEl.querySelectorAll('[data-view]');
-    for (var v = 0; v < viewBtns.length; v++) {
-      viewBtns[v].addEventListener('click', function () {
-        _setViewMode(this.getAttribute('data-view'));
-        _softRefresh();
+    // Wire Plan Trip buttons (condensed + full hero)
+    var planTripBtns = slotEl.querySelectorAll('#crew-condensed-plan-trip, #crew-full-plan-trip');
+    for (var ptb = 0; ptb < planTripBtns.length; ptb++) {
+      planTripBtns[ptb].addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        _planCrewTrip();
       });
     }
 
-    var addBtn = slotEl.querySelector('#crew-add-btn');
-    if (addBtn) addBtn.addEventListener('click', function () { _openEditPanel(null); });
+    // Wire the condensed strip "⛶ All" and "+N more" cards
+    var openFullCards = slotEl.querySelectorAll('[data-action="open-full"]');
+    for (var ofc = 0; ofc < openFullCards.length; ofc++) {
+      openFullCards[ofc].addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+
+    // Wire the + Add Member card clicks — Human and Pet versions
+    var addHumanBtns = slotEl.querySelectorAll('[data-action="add-human"]');
+    for (var ah = 0; ah < addHumanBtns.length; ah++) {
+      addHumanBtns[ah].addEventListener('click', function (e) {
+        e.stopPropagation();
+        _openEditPanel(null);  // default type is explorer
+      });
+    }
+    var addPetBtns = slotEl.querySelectorAll('[data-action="add-pet"]');
+    for (var ap = 0; ap < addPetBtns.length; ap++) {
+      addPetBtns[ap].addEventListener('click', function (e) {
+        e.stopPropagation();
+        // Pass a minimal member object with type='partner' so the form
+        // defaults to pet mode
+        _openEditPanel(null, 'partner');
+      });
+    }
 
     slotEl.addEventListener('click', function (e) {
       var target = e.target;
@@ -807,7 +1598,7 @@
       if (!action) {
         var cardEl = target.closest ? target.closest('.cv2-card') : null;
         if (cardEl && !target.closest('button, [role="switch"], .cv2-delete-btn, .cv2-arrow, .cv2-reorder, .cv2-active-ring')) {
-          action = 'edit';
+          action = 'view-details';
         }
       }
       if (!action) return;
@@ -822,21 +1613,35 @@
       e.stopPropagation();
 
       switch (action) {
-        case 'edit':
-          var idx = parseInt(idxAttr, 10);
-          if (!isNaN(idx) && idx >= 0 && idx < _allMembers.length) _openEditPanel(_allMembers[idx]);
+        case 'view-details':
+          var vdx = parseInt(idxAttr, 10);
+          if (!isNaN(vdx) && vdx >= 0 && vdx < _allMembers.length) _showMemberDetails(_allMembers[vdx]);
           break;
         case 'toggle':
           if (memberId) _toggleActive(memberId);
           break;
-        case 'up':
+        case 'left':
           _moveMember(parseInt(idxAttr, 10), 'up');
           break;
-        case 'down':
+        case 'right':
           _moveMember(parseInt(idxAttr, 10), 'down');
           break;
         case 'delete':
-          _deleteMember(parseInt(idxAttr, 10));
+          var delIdx = parseInt(idxAttr, 10);
+          if (isNaN(delIdx) || delIdx < 0 || delIdx >= _allMembers.length) break;
+          var delMember = _allMembers[delIdx];
+          var delName = delMember ? (delMember.name || 'this member') : 'this member';
+          if (typeof window.globalShowDeleteConfirmModal === 'function') {
+            window.globalShowDeleteConfirmModal({
+              title: _t('panel.crew.confirmRemoveTitle', 'Remove') + ' ' + delName + '?',
+              message: _t('panel.crew.confirmRemoveMsg', 'This will permanently remove {name} from your crew.').replace('{name}', delName),
+              confirmText: '🗑 ' + _t('panel.crew.confirmRemove', 'Remove'),
+              cancelText: _t('panel.crew.confirmCancel', 'Keep'),
+              onConfirm: function () { _deleteMember(delIdx); }
+            });
+          } else {
+            _deleteMember(delIdx);
+          }
           break;
       }
     });
@@ -851,8 +1656,7 @@
 
     _injectCss();
     _loadMembers(function () {
-      // After initial load completes, render
-      if (!_allMembers.length) _loadFromLocalWithDefaults();
+      // After initial load completes, render (empty state if no members)
       slotEl.innerHTML = _buildHtml(props);
       _bindEvents(slotEl, props);
       _updateCrewBadge();
