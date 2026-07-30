@@ -3,15 +3,15 @@
 // =============================================================================
 //
 //  This file is the single source of truth for the 3 hand-picked fallback
-//  destinations used by `Component_Inspiration.mjs:InspirationComponent
+//  destinations used by `src/legacy/Component_Inspiration.mjs:InspirationComponent
 //  .selectLocation` when the user has zero favourites AND zero recent
 //  locations cached. Before this PR these 3 entries lived as an inline
-//  `const fallbacks = [...]` array inside Component_Inspiration.mjs. After
+//  `const fallbacks = [...]` array inside src/legacy/Component_Inspiration.mjs. After
 //  this PR they're a SOT — edit here, no JS rewrite required.
 //
 //  DUAL-MODE NOTE
 //  --------------
-//  This file is read ONLY in Node (server-side) by Component_Inspiration.mjs
+//  This file is read ONLY in Node (server-side) by src/legacy/Component_Inspiration.mjs
 //  via the shared `config-loader.mjs#loadJson5Config()` helper. It is
 //  intentionally NOT inlined into the browser bundle via
 //  `inlineJSON5Config` because nothing in the browser consumes it directly
@@ -39,10 +39,10 @@
     description: "3 curated fallback destinations for new-user inspiration picks (server-only SOT).",
     schemaVersion: "0.1.0",
     consumedBy: [
-      "Component_Inspiration.mjs (InspirationComponent.selectLocation)",
+      "src/legacy/Component_Inspiration.mjs (InspirationComponent.selectLocation)",
     ],
     seeAlso: "fixtures/unsplash-assets.json5 — sibling fixture for inspiration imagery CDN",
-    behaviourParity: "1.0.0 byte-for-byte equivalent to pre-extraction inline `fallbacks` array literal in Component_Inspiration.mjs.selectLocation.",
+    behaviourParity: "1.0.0 byte-for-byte equivalent to pre-extraction inline `fallbacks` array literal in src/legacy/Component_Inspiration.mjs.selectLocation.",
   },
 
   // ── LOCATIONS ────────────────────────────────────────────────────────────

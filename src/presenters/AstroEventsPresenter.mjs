@@ -26,7 +26,7 @@ import { AstroEventsService } from '../services/AstroEventsService.mjs';
  * lived in AppGlobals.js and provided small string/array utilities.
  * We only need `stripEmojis` for the astro events dialog. The regex
  * matches the same emoji ranges used elsewhere in the project (see
- * Component_Inspiration.mjs for the canonical version).
+ * src/legacy/Component_Inspiration.mjs for the canonical version).
  */
 const CommonUtils = {
   stripEmojis(s) {
