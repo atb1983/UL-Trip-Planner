@@ -245,35 +245,50 @@
     var statusCls = badgeObj.earned ? 'earned' : 'locked';
     var statusLabel = badgeObj.earned ? _t('panel.stats.earned', 'Earned') : (badgeObj.progress || _t('panel.stats.locked', 'Locked'));
     var catLabel = badgeObj.cat || 'milestone';
+    var dateStr = badgeObj.earned ? (badgeObj.date || badgeObj.earnedAt || '\u2014') : '\u2014';
 
-    // Use side panel in full view, or inspector subpanel if side panel not visible
-    var sidePanel = document.getElementById('stats-detail-panel');
-    if (sidePanel && sidePanel.offsetParent !== null) {
-      document.getElementById('stats-bp-emoji').textContent = emoji;
-      document.getElementById('stats-bp-status').textContent = badgeObj.earned ? _t('panel.stats.unlocked', 'Unlocked').toUpperCase() : _t('panel.stats.locked', 'Locked').toUpperCase();
-      document.getElementById('stats-detail-name').textContent = title;
-      var ds = document.getElementById('stats-detail-status');
-      ds.textContent = statusLabel;
-      ds.className = 'stats-detail-value ' + statusCls;
-      document.getElementById('stats-detail-date').textContent = badgeObj.earned ? (badgeObj.date || badgeObj.earnedAt || '\u2014') : '\u2014';
-      document.getElementById('stats-detail-cat').textContent = catLabel;
-      document.getElementById('stats-detail-desc').textContent = badgeObj.desc || _t('panel.stats.noDesc', 'Complete trail achievements to unlock.');
-    } else {
-      var detailHtml = '<div class="sp-detail-wrap">'
-        + '<div class="sp-detail-hero">'
-        +   '<div class="sp-detail-ico">' + emoji + '</div>'
-        +   '<div>'
-        +     '<div class="sp-detail-name">' + _esc(title) + '</div>'
-        +     '<div class="sp-detail-status sp-detail-status-' + statusCls + '">' + statusText + '</div>'
-        +   '</div>'
-        + '</div>'
-        + '<div class="sp-detail-body">'
-        +   '<p><strong>' + _t('panel.stats.criteria', 'Criteria:') + '</strong> ' + _esc(badgeObj.desc || _t('panel.stats.noDesc', 'Complete trail achievements to unlock.')) + '</p>'
-        + '</div>'
-        + '</div>';
-      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-        window.globalRightInspector.openSubPanel('badge-detail', { title: title, icon: emoji, props: { html: detailHtml, badge: badgeObj } });
-      }
+    // Build a rich detail panel matching the canon CrewPanel/LunarForecast pattern
+    var detailHtml = '<div class="sp-detail-wrap">'
+      + '<div class="sp-detail-hero">'
+      +   '<div class="sp-detail-ico">' + emoji + '</div>'
+      +   '<div>'
+      +     '<div class="sp-detail-name">' + _esc(title) + '</div>'
+      +     '<div class="sp-detail-status sp-detail-status-' + statusCls + '">' + statusText + '</div>'
+      +   '</div>'
+      + '</div>'
+      // Detail rows: status, category, date, criteria
+      + '<div class="sp-detail-rows">'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.status', 'Status') + '</span><span class="sp-detail-val sp-detail-val-' + statusCls + '">' + statusLabel + '</span></div>'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.category', 'Category') + '</span><span class="sp-detail-val">' + _esc(catLabel) + '</span></div>'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.date', 'Date') + '</span><span class="sp-detail-val">' + dateStr + '</span></div>'
+      + '</div>'
+      + '<div class="sp-detail-desc">'
+      +   '<div class="sp-detail-desc-label">' + _t('panel.stats.criteria', 'Criteria') + '</div>'
+      +   '<div class="sp-detail-desc-text">' + _esc(badgeObj.desc || _t('panel.stats.noDesc', 'Complete trail achievements to unlock.')) + '</div>'
+      + '</div>'
+      // Share action
+      + '<div class="sp-detail-actions">'
+      +   '<button class="stats-btn stats-btn-primary" id="stats-inspector-share-btn" type="button"><span aria-hidden="true">\u{1F4E4}</span> ' + _t('panel.stats.share', 'Share') + '</button>'
+      + '</div>'
+      + '</div>';
+
+    if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('badge-detail', { title: title, icon: emoji, props: { html: detailHtml, badge: badgeObj } });
+
+      // Wire share button after DOM injection
+      setTimeout(function () {
+        var shareBtn = document.getElementById('stats-inspector-share-btn');
+        if (shareBtn) {
+          shareBtn.addEventListener('click', function () {
+            if (typeof navigator.share === 'function') {
+              var shareTemplate = _t('panel.stats.shareText', 'I earned the {name} badge on UL Trip Planner!').replace('{name}', title);
+              navigator.share({ title: title, text: shareTemplate }).catch(function () {});
+            } else if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('\u{1F4E4} ' + _t('panel.stats.shareHint', 'Copy your badge URL or take a screenshot to share!'), 'info');
+            }
+          });
+        }
+      }, 60);
     }
   }
 
@@ -410,7 +425,7 @@
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="stats-search" placeholder="' + _t('panel.stats.search', 'Search achievements and trip stats\u2026') + '" aria-label="' + _t('panel.stats.search', 'Search stats and achievements') + '">'
       + '</div>'
-      + '<button class="stats-btn stats-btn-ghost" id="stats-refresh-btn" type="button"><span aria-hidden="true">\u{1F504}</span> ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
+      + '<button class="stats-btn stats-btn-ghost" id="stats-refresh-btn" type="button" title="' + _t('panel.stats.refresh', 'Refresh stats') + '" aria-label="' + _t('panel.stats.refresh', 'Refresh stats') + '">\u{1F504}</button>'
       + '</div>';
 
     // Category chips (for badge view)
@@ -530,25 +545,6 @@
 
     html += '</div>'; // end stats-main
 
-    // ── SIDE PANEL: Badge Details ──
-    var defaultBadge = badges.length > 0 ? badges[0] : null;
-    html += '<aside class="stats-side" id="stats-detail-panel" aria-labelledby="stats-side-title">'
-      + '<div class="stats-side-header" id="stats-side-title">' + _t('panel.stats.badgeDetails', 'Badge Details') + '</div>'
-      + '<div class="stats-side-sub">' + _t('panel.stats.badgeDetailsSub', 'Tap any badge to view criteria, progress, and unlock history.') + '</div>'
-      + '<div class="stats-badge-preview" id="stats-badge-preview">'
-      +   '<span class="stats-badge-preview-emoji" id="stats-bp-emoji">' + (defaultBadge ? (defaultBadge.earned ? defaultBadge.emoji : '\u{1F512}') : '\u{1F3C5}') + '</span>'
-      +   '<div class="stats-badge-preview-status" id="stats-bp-status">' + (defaultBadge && defaultBadge.earned ? _t('panel.stats.unlocked', 'Unlocked').toUpperCase() : _t('panel.stats.locked', 'Locked').toUpperCase()) + '</div>'
-      + '</div>'
-      + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.badge', 'Badge') + '</span><span class="stats-detail-value" id="stats-detail-name">' + (defaultBadge ? _esc(defaultBadge.name || defaultBadge.id) : '\u2014') + '</span></div>'
-      + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.status', 'Status') + '</span><span class="stats-detail-value ' + (defaultBadge && defaultBadge.earned ? 'earned' : '') + '" id="stats-detail-status">' + (defaultBadge && defaultBadge.earned ? _t('panel.stats.earned', 'Earned') : _t('panel.stats.locked', 'Locked')) + '</span></div>'
-      + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.date', 'Date') + '</span><span class="stats-detail-value" id="stats-detail-date">' + (defaultBadge && defaultBadge.earned ? (defaultBadge.date || defaultBadge.earnedAt || '\u2014') : '\u2014') + '</span></div>'
-      + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.category', 'Category') + '</span><span class="stats-detail-value" id="stats-detail-cat">' + (defaultBadge ? (defaultBadge.cat || 'milestone') : '\u2014') + '</span></div>'
-      + '<div class="stats-detail-desc" id="stats-detail-desc">' + (defaultBadge ? _esc(defaultBadge.desc || _t('panel.stats.noDesc', 'Complete trail achievements to unlock.')) : '') + '</div>'
-      + '<div class="stats-actions">'
-      +   '<button class="stats-btn stats-btn-primary" id="stats-share-btn" type="button"><span aria-hidden="true">\u{1F4E4}</span> ' + _t('panel.stats.share', 'Share') + '</button>'
-      + '</div>'
-      + '</aside>';
-
     html += '</div></div>'; // end stats-manager / sheet-full-only
     return html;
   }
@@ -664,19 +660,7 @@
       })(badgeCards[bc]);
     }
 
-    // Share button
-    var shareBtn = slotEl.querySelector('#stats-share-btn');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', function () {
-        var name = document.getElementById('stats-detail-name');
-        if (name && name.textContent && typeof navigator.share === 'function') {
-          var shareTemplate = _t('panel.stats.shareText', 'I earned the {name} badge on UL Trip Planner!').replace('{name}', name.textContent);
-          navigator.share({ title: name.textContent, text: shareTemplate }).catch(function () {});
-        } else if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('\u{1F4E4} ' + _t('panel.stats.shareHint', 'Copy your badge URL or take a screenshot to share!'), 'info');
-        }
-      });
-    }
+    // Share button is now wired per-badge in _openBadgeDetailSubpanel via #stats-inspector-share-btn
 
     // Chart tooltip logic
     var tooltip = null;
