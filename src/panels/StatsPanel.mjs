@@ -368,7 +368,7 @@
     // CTA
     html += '<div class="stats-cta-row">'
       + '<button type="button" class="panel-open-full-btn" id="stats-panel-open-full">'
-      + '<span>\u26B6</span> ' + _t('panel.stats.openFull', 'Open Full Stats') + ''
+      + '<span aria-hidden="true">\u26B6</span> ' + _t('panel.stats.openFull', 'Open Full Stats') + ''
       + '</button></div>'
       + '</div>'; // end condensed
 
