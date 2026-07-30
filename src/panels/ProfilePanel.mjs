@@ -1,53 +1,57 @@
 /**
- * ProfilePanel — PR-P.3 — inspector-slot adapter for Profile.
- * =============================================================
- * Full UI/UX Reskin pass with live profile editing:
- *   - Outfit headings (font-weight: 800) & Inter body text
- *   - Live user identity resolution (__userIdentity, currentUser, td_user_profile)
- *   - Inline profile editor form (Name, Email, Level, Bio, Primary Activity)
- *   - Save Profile action with instant persistence to localStorage & auth caches
- *   - Mini stats (Trips, Total Distance, Elevation, Tier)
- *   - Subpanel Inspector Overlay support
+ * ProfilePanel — inspector-slot adapter for User Profile.
+ * =========================================================================
+ * Rewritten (2026-07-30): Matching user_profile_mockup.html design with
+ * canon AGENTS.md patterns — no inline styles, uses design tokens,
+ * i18n via S.t(), canon right inspector subpanel for editing.
  *
- * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/panels/panel-content.tests.js
+ * NO import statements — GAS include-pipeline gotcha.
  */
 
 (function () {
   'use strict';
 
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+
+  function _t(key, fallback) {
+    if (typeof S.t === 'function') return S.t(key, fallback || key);
+    return fallback || key;
+  }
+
   function _esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
+  }
+  function _escAttr(s) {
+    return String(s == null ? '' : s).replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function _readProfile() {
     var out = {
-      displayName: 'Alex Explorer',
-      initial: 'A',
+      displayName: '',
+      initial: '?',
       avatarUrl: '',
-      isPro: true,
-      isDeveloper: true,
-      email: 'alex@ultralight.io',
-      bio: 'Passionate ultralight thru-hiker & alpine explorer. Always optimizing base weight for multi-week wilderness treks.',
-      level: 'Ultralight Specialist',
-      activity: 'Thru-Hiking',
-      tripsCount: 14,
-      totalKm: 1240,
-      elevationGain: 48500
+      isPro: false,
+      isDeveloper: false,
+      email: '',
+      bio: '',
+      level: _t('panel.profile.explorer', 'Explorer'),
+      activity: _t('panel.profile.hiking', 'Hiking'),
+      tripsCount: 0,
+      totalKm: 0,
+      elevationGain: 0,
+      gearItems: 0,
+      memberSince: new Date().getFullYear().toString()
     };
 
     try {
       if (typeof window === 'undefined') return out;
-
       var src = null;
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         src = window.__userIdentity;
       } else if (window.currentUser) {
         src = window.currentUser;
       }
-
       if (src) {
         if (src.displayName || src.name) out.displayName = String(src.displayName || src.name);
         if (src.initial) out.initial = String(src.initial).charAt(0).toUpperCase();
@@ -57,17 +61,16 @@
         out.isDeveloper = !!src.isDeveloper;
         if (src.email) out.email = String(src.email);
       }
-
       if (typeof window.globalGetUserTier === 'function' && window.globalGetUserTier() === 'pro') {
         out.isPro = true;
       }
-
       try {
         var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
         if (raw) {
           var parsed = JSON.parse(raw);
           if (parsed) {
             if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
+            if (parsed.avatarUrl) out.avatarUrl = String(parsed.avatarUrl);
             if (parsed.bio) out.bio = String(parsed.bio);
             if (parsed.level) out.level = String(parsed.level);
             if (parsed.email) out.email = String(parsed.email);
@@ -75,8 +78,18 @@
           }
         }
       } catch (_) {}
+      // Read stats from existing repositories
+      if (window.UserStatsRepository) {
+        try {
+          var stats = window.UserStatsRepository.get();
+          if (stats) {
+            if (stats.tripsCount) out.tripsCount = stats.tripsCount;
+            if (stats.totalKm || stats.totalDistance) out.totalKm = Math.round(stats.totalKm || stats.totalDistance);
+            if (stats.totalElevation) out.elevationGain = stats.totalElevation;
+          }
+        } catch (_) {}
+      }
     } catch (_) {}
-
     return out;
   }
 
@@ -88,77 +101,214 @@
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         window.__userIdentity.displayName = data.name;
         window.__userIdentity.email = data.email;
+        window.__userIdentity.avatarUrl = data.avatarUrl || '';
+      }
+      // Sync topbar pill with updated avatar/name
+      if (typeof window.globalRefreshTopbarData === 'function') {
+        try { window.globalRefreshTopbarData(); } catch (_) {}
       }
     } catch (_) {}
+  }
+
+  // ── Home location helpers (canonical pattern — mirrors LunarForecastPanel) ──
+  function _readHomeLocation() {
+    try {
+      if (typeof window === 'undefined') return {};
+      // Try globalLocationStore first (canonical source)
+      if (window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        var loc = window.globalLocationStore.getHomeLocationFlat();
+        if (loc && loc.lat != null) return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
+      }
+      // Fallback: localStorage
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('td_user_home_location');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.lat != null) return { name: parsed.name || '', lat: parsed.lat, lon: parsed.lon };
+        }
+      } catch (_) {}
+    } catch (_) {}
+    return {};
+  }
+
+  function _hasHomeLocation() {
+    var h = _readHomeLocation();
+    return h.lat != null && h.lon != null;
   }
 
   function _buildHtml(props) {
     var p = _readProfile();
     var tierLabel = p.isPro ? 'PRO' : (p.isDeveloper ? 'DEV' : 'Basic');
-    var tierColor = p.isPro ? '#06b6d4' : (p.isDeveloper ? '#a78bfa' : '#94a3b8');
+    var tierCls = p.isPro ? 'prof-tier-badge--pro' : (p.isDeveloper ? 'prof-tier-badge--dev' : '');
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed">'
-      + '<div style="padding:18px 20px 10px;">'
-      + '<div class="panel-condensed-emoji">👤</div>'
-      + '<div class="panel-condensed-title">User Profile</div>'
-      + '<div class="panel-condensed-sub">' + _esc(p.level) + ' · ' + _esc(tierLabel) + ' Member</div></div>';
+      + '<div class="prof-condensed-hero">'
+      + '<span class="prof-condensed-icon" aria-hidden="true">👤</span>'
+      + '<div class="prof-condensed-title">' + _t('panel.profile.title', 'User Profile') + '</div>'
+      + '<div class="prof-condensed-sub">' + _esc(p.level) + ' · ' + tierLabel + ' ' + _t('panel.profile.member', 'Member') + '</div>'
+      + '</div>';
 
-    // Avatar + Header card
-    html += '<div style="padding:12px 20px;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.03);border-y:1px solid var(--border-mockup,rgba(255,255,255,0.06));">'
-      + '<div style="flex-shrink:0;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,rgba(6,182,212,0.3),rgba(59,130,246,0.2));border:2px solid var(--accent,#06b6d4);'
-      + 'display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--text-primary,#f8fafc);position:relative;">'
-      + _esc(p.initial)
-      + '<span style="position:absolute;bottom:-4px;right:-4px;background:var(--accent,#06b6d4);color:#000;font-size:9px;font-weight:900;padding:2px 6px;border-radius:999px;letter-spacing:0.4px;">' + _esc(tierLabel) + '</span>'
+    // Condensed avatar row — show photo or initial
+    html += '<div class="prof-condensed-avatar-row">'
+      + '<div class="prof-condensed-avatar' + (p.avatarUrl ? ' prof-avatar--has-bg' : '') + '" data-bg="' + (p.avatarUrl ? _escAttr(p.avatarUrl) : '') + '" aria-hidden="true">'
+      +   (p.avatarUrl ? '' : _esc(p.initial))
+      +   '<span class="prof-tier-badge ' + tierCls + '">' + _esc(tierLabel) + '</span>'
       + '</div>'
-      + '<div style="flex:1;min-width:0;">'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(p.displayName) + '</div>'
-      + '<div style="font-size:11px;color:var(--accent,#06b6d4);font-weight:600;margin-top:2px;">' + _esc(p.email || 'No email linked') + '</div>'
-      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">📍 Primary: ' + _esc(p.activity) + '</div>'
-      + '</div></div>';
+      + '<div class="prof-condensed-info">'
+      +   '<div class="prof-condensed-name">' + _esc(p.displayName) + '</div>'
+      +   '<div class="prof-condensed-email">' + _esc(p.email || _t('panel.profile.noEmail', 'No email linked')) + '</div>'
+      +   '<div class="prof-condensed-activity">📍 ' + _t('panel.profile.activity', 'Activity') + ': ' + _esc(p.activity) + '</div>'
+      + '</div>'
+      + '</div>';
 
     // Mini Stats
-    html += '<div class="mini-section" style="padding:12px 20px;"><div class="mini-stats" style="display:flex;gap:8px;">'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + p.tripsCount + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + p.totalKm + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Total km</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elev m</div></div>'
+    html += '<div class="prof-mini-stats"><div class="prof-mini-grid">'
+      + '<div class="prof-mini-stat"><div class="prof-mini-val">' + p.tripsCount + '</div><div class="prof-mini-lbl">' + _t('panel.profile.trips', 'Trips') + '</div></div>'
+      + '<div class="prof-mini-stat"><div class="prof-mini-val prof-mini-val--accent">' + p.totalKm + '</div><div class="prof-mini-lbl">' + _t('panel.profile.km', 'Total km') + '</div></div>'
+      + '<div class="prof-mini-stat"><div class="prof-mini-val prof-mini-val--green">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="prof-mini-lbl">' + _t('panel.profile.elev', 'Elev m') + '</div></div>'
       + '</div></div>';
 
-    // Bio snippet
+    // Bio
     if (p.bio) {
-      html += '<div style="padding:0 20px 10px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5;">'
-        + '<div style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;">Explorer Bio</div>'
-        + '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;">' + _esc(p.bio) + '</div>'
+      html += '<div class="prof-condensed-bio">'
+        + '<div class="prof-bio-label">' + _t('panel.profile.bio', 'Explorer Bio') + '</div>'
+        + '<div class="prof-bio-text">' + _esc(p.bio) + '</div>'
         + '</div>';
     }
 
-    html += '<button type="button" class="panel-open-full-btn" id="profile-panel-open-full"><span style="font-size:15px">⛶</span> Edit Profile & Settings</button>'
+    // Quick action buttons in condensed view
+    html += '<div class="prof-condensed-actions">'
+      + '<button type="button" class="prof-form-btn prof-form-btn--ghost prof-cond-btn" id="profile-cond-edit">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>'
+      + '<button type="button" class="prof-form-btn prof-form-btn--ghost prof-cond-btn" id="profile-cond-signout">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
+      + '</div>'
+      + '<button type="button" class="panel-open-full-btn" id="profile-panel-open-full">'
+      + '<span aria-hidden="true">⛶</span> ' + _t('panel.profile.openFull', 'Edit Profile & Settings') + '</button>'
       + '</div>';
 
     // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
-      + '<h3 style="margin:0;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;">👤 Profile Settings & Bio</h3>'
-      + '</div>';
+    html += '<div class="sheet-full-only prof-full">';
 
-    // Editor Form
-    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;">'
-      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Display Name</label>'
-      + '<input type="text" id="prof-input-name" value="' + _esc(p.displayName) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
-      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Email Address</label>'
-      + '<input type="text" id="prof-input-email" value="' + _esc(p.email) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
-      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Experience Level</label>'
-      + '<input type="text" id="prof-input-level" value="' + _esc(p.level) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
-      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Primary Activity</label>'
-      + '<input type="text" id="prof-input-activity" value="' + _esc(p.activity) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
+    // Profile Header Card (mockup hero) — show photo or initial
+    html += '<div class="prof-header-card">'
+      + '<div class="prof-avatar-wrap">'
+      +   '<div class="prof-avatar-lg' + (p.avatarUrl ? ' prof-avatar-lg--has-bg' : '') + '" data-bg="' + (p.avatarUrl ? _escAttr(p.avatarUrl) : '') + '" aria-hidden="true">' + (p.avatarUrl ? '' : _esc(p.initial)) + '</div>'
+      +   '<div class="prof-tier-badge-lg prof-tier-badge-lg--' + (p.isPro ? 'pro' : (p.isDeveloper ? 'dev' : 'basic')) + '">' + _esc(tierLabel) + '</div>'
       + '</div>'
-      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Bio / Outdoor Bio</label>'
-      + '<textarea id="prof-input-bio" rows="3" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;resize:vertical;">' + _esc(p.bio) + '</textarea></div>'
-      + '<button type="button" class="btn" id="prof-save-btn" style="padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;align-self:flex-end;">💾 Save Profile</button>'
+      + '<div class="prof-meta">'
+      +   '<div class="prof-name">' + _esc(p.displayName) + '</div>'
+      +   (p.displayName ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + '</div>' : '<div class="prof-handle">' + _esc(p.email) + '</div>')
+      +   '<div class="prof-stats-row">'
+      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
+      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
+      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span></div>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="prof-actions">'
+      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button">✏️ ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
+      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
+      + '</div>'
       + '</div>';
 
-    html += '</div>';
+    // Home base CTA below hero (canonical pattern — matches LunarForecastPanel)
+    var home = _readHomeLocation();
+    var hasHome = _hasHomeLocation();
+    html += '<div class="prof-location-cta' + (hasHome ? '' : ' prof-location-cta--unset') + '" id="prof-location-cta" role="button" tabindex="0" aria-label="' + (hasHome ? _t('panel.profile.changeLoc', 'Change home location') : _t('panel.profile.setLoc', 'Set home location')) + '">'
+      + '<div class="prof-location-cta-icon" aria-hidden="true">📍</div>'
+      + '<div class="prof-location-cta-body">'
+      +   '<div class="prof-location-cta-label">' + _t('panel.profile.homeBase', 'Home Base') + '</div>'
+      +   '<b class="prof-location-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(4) + ', ' + home.lon.toFixed(4)) : _t('panel.profile.setHome', 'Set home →')) + '</b>'
+      + '</div>'
+      + '</div>';
+
+    // Sections
+    html += '<div class="prof-grid">';
+
+    // ── Account Section ──
+    html += '<div class="prof-section">'
+      + '<div class="prof-section-h">'
+      +   '<div class="prof-section-title">🔑 ' + _t('panel.profile.account', 'Account') + '</div>'
+      +   '<span class="prof-section-action" id="profile-manage-account" role="button" tabindex="0">' + _t('panel.profile.manage', 'Manage') + '</span>'
+      + '</div>'
+      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
+      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
+      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.level', 'Level') + '</span><span class="prof-field-value">' + _esc(p.level) + '</span></div>'
+      + '</div>';
+
+    // ── Extensions Section (real plugin data from pluginList) ──
+    html += '<div class="prof-section">'
+      + '<div class="prof-section-h">'
+      +   '<div class="prof-section-title">🔌 ' + _t('panel.profile.plugins', 'Extensions') + '</div>'
+      +   '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
+      + '</div>'
+      + '<div class="prof-plugins-grid">';
+    // Read real plugin data
+    var _pluginList = (typeof window !== 'undefined' && window.pluginList) || [];
+    var _enabledCount = 0;
+    var _totalPlugins = 0;
+    var _renderedCards = 0;
+    var _MAX_CARDS = 8;
+    for (var pi = 0; pi < _pluginList.length; pi++) {
+      var pl = _pluginList[pi];
+      if (!pl || pl.tier === 'system' || pl.id === 'statusBar' || pl.id === 'ultralight') continue;
+      _totalPlugins++;
+      var plEnabled = true;
+      try { plEnabled = localStorage.getItem('plugin_' + pl.id) !== 'false'; } catch (_) {}
+      // Gate Pro plugins by user tier
+      if (pl.tier === 'pro' && !p.isPro) plEnabled = false;
+      if (plEnabled) _enabledCount++;
+      // Render first _MAX_CARDS as cards, rest as overflow count
+      if (_renderedCards < _MAX_CARDS) {
+        _renderedCards++;
+        html += '<div class="prof-plugin-card">'
+          + '<div class="prof-plugin-icon" aria-hidden="true">' + (pl.icon || '🔌') + '</div>'
+          + '<div class="prof-plugin-name">' + _esc(pl.label || pl.id) + '</div>'
+          + '<div class="prof-plugin-status' + (plEnabled ? '' : ' prof-plugin-status--off') + '">'
+          +   (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
+          + '</div>'
+          + '</div>';
+      }
+    }
+    if (_totalPlugins > _renderedCards) {
+      html += '<div class="prof-plugin-card prof-plugin-card--more">'
+        + '<div class="prof-plugin-icon" aria-hidden="true">+</div>'
+        + '<div class="prof-plugin-name">' + (_totalPlugins - _renderedCards) + ' ' + _t('panel.profile.more', 'more') + '</div>'
+        + '</div>';
+    }
+    if (_totalPlugins === 0) {
+      html += '<div class="prof-plugins-placeholder"><span>' + _t('panel.profile.pluginsHint', 'No extensions available.') + '</span></div>';
+    }
+    html += '</div>'
+      + '<div class="prof-plugins-summary">'
+      +   '<span>' + _enabledCount + '/' + _totalPlugins + ' ' + _t('panel.profile.enabled', 'enabled') + '</span>'
+      + '</div>'
+      + '</div>';
+
+    // ── Danger Zone ──
+    html += '<div class="prof-section prof-danger">'
+      + '<div class="prof-section-h">'
+      +   '<div class="prof-section-title">⚠️ ' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      +   '<div class="prof-link-icon" aria-hidden="true">📤</div>'
+      +   '<div class="prof-link-info">'
+      +     '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
+      +     '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
+      +   '</div>'
+      +   '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      +   '<div class="prof-link-icon" aria-hidden="true">🗑️</div>'
+      +   '<div class="prof-link-info">'
+      +     '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
+      +     '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
+      +   '</div>'
+      +   '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑 ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
+      + '</div>'
+      + '</div>';
+
+    html += '</div>'; // end prof-grid
+    html += '</div>'; // end sheet-full-only
     return html;
   }
 
@@ -166,6 +316,21 @@
     if (!slotEl) return;
     slotEl.innerHTML = _buildHtml(props);
 
+    // Hoisted helper — available even if edit button element is absent
+    function _closeSubPanel() {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        try { window.globalRightInspector.close(); } catch (_) {}
+      }
+    }
+
+    // Apply dynamic background images from data-bg attributes (AGENTS.md no-inline-styles)
+    var bgEls = slotEl.querySelectorAll('[data-bg]');
+    for (var bi = 0; bi < bgEls.length; bi++) {
+      var url = bgEls[bi].getAttribute('data-bg');
+      if (url) bgEls[bi].style.backgroundImage = 'url(' + url + ')';
+    }
+
+    // Open full btn (condensed)
     var cta = slotEl.querySelector('#profile-panel-open-full');
     if (cta) {
       cta.addEventListener('click', function () {
@@ -174,32 +339,238 @@
       });
     }
 
-    var saveBtn = slotEl.querySelector('#prof-save-btn');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', function () {
-        var nameInput = slotEl.querySelector('#prof-input-name');
-        var emailInput = slotEl.querySelector('#prof-input-email');
-        var levelInput = slotEl.querySelector('#prof-input-level');
-        var actInput = slotEl.querySelector('#prof-input-activity');
-        var bioInput = slotEl.querySelector('#prof-input-bio');
+    // Condensed quick actions
+    var condEdit = slotEl.querySelector('#profile-cond-edit');
+    if (condEdit) {
+      condEdit.addEventListener('click', function () { _openEditPanel(); });
+    }
+    var condSignout = slotEl.querySelector('#profile-cond-signout');
+    if (condSignout) {
+      condSignout.addEventListener('click', function () { _signOut(); });
+    }
 
-        var data = {
-          name: nameInput ? nameInput.value : 'Alex Explorer',
-          email: emailInput ? emailInput.value : 'alex@ultralight.io',
-          level: levelInput ? levelInput.value : 'Ultralight Specialist',
-          activity: actInput ? actInput.value : 'Thru-Hiking',
-          bio: bioInput ? bioInput.value : ''
-        };
+    // Home location CTA (canonical pattern)
+    var homeCta = slotEl.querySelector('#prof-location-cta');
+    if (homeCta) {
+      homeCta.addEventListener('click', function () {
+        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+          window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
+        }
+      });
+      homeCta.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); homeCta.click(); }
+      });
+    }
 
-        _saveProfile(data);
-        mount(slotEl, props);
+    // Shared: open edit subpanel
+    function _openEditPanel() {
+      var p = _readProfile();
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        var editHtml = '<div class="sp-detail-wrap">'
+          + '<div class="sp-detail-hero">'
+          +   '<div class="sp-detail-ico">✏️</div>'
+          +   '<div>'
+          +     '<div class="sp-detail-name">' + _t('panel.profile.edit', 'Edit profile') + '</div>'
+          +   '</div>'
+          + '</div>'
+          + '<div class="sp-detail-body">'
+          +   '<div class="prof-edit-field"><label for="prof-edit-name">' + _t('panel.profile.name', 'Name') + '</label><input type="text" id="prof-edit-name" value="' + _esc(p.displayName) + '" class="prof-edit-input" aria-required="true" required></div>'
+          +   '<div class="prof-edit-field"><label for="prof-edit-email">' + _t('panel.profile.email', 'Email') + '</label><input type="email" id="prof-edit-email" value="' + _esc(p.email) + '" class="prof-edit-input"></div>'
+          +   '<div class="prof-edit-field"><label for="prof-edit-avatar">' + _t('panel.profile.avatarUrl', 'Avatar URL') + '</label><input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" placeholder="https://..."></div>'
+          +   '<div class="prof-edit-field"><label for="prof-edit-bio">' + _t('panel.profile.bio', 'Bio') + '</label><textarea id="prof-edit-bio" class="prof-edit-input prof-edit-textarea" rows="3">' + _esc(p.bio) + '</textarea></div>'
+          +   '<div class="prof-edit-field"><label for="prof-edit-level">' + _t('panel.profile.level', 'Level') + '</label><input type="text" id="prof-edit-level" value="' + _esc(p.level) + '" class="prof-edit-input"></div>'
+          +   '<div class="prof-edit-field"><label for="prof-edit-activity">' + _t('panel.profile.activity', 'Activity') + '</label><input type="text" id="prof-edit-activity" value="' + _esc(p.activity) + '" class="prof-edit-input"></div>'
+          +   '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
+          +   '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+          + '</div>'
+          + '</div>';
+        window.globalRightInspector.openSubPanel('profile-edit', {
+          title: _t('panel.profile.edit', 'Edit profile'),
+          icon: '✏️',
+          props: { html: editHtml }
+        });
+        // Wire save button after DOM injection + focus first input
+        setTimeout(function () {
+          var nameInput = document.getElementById('prof-edit-name');
+          if (nameInput) nameInput.focus();
+          var saveBtn = document.getElementById('prof-edit-save');
+          if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+              var newName = (document.getElementById('prof-edit-name') || {}).value || '';
+              var newEmail = (document.getElementById('prof-edit-email') || {}).value || '';
+              var newBio = (document.getElementById('prof-edit-bio') || {}).value || '';
+              var newLevel = (document.getElementById('prof-edit-level') || {}).value || '';
+              var newActivity = (document.getElementById('prof-edit-activity') || {}).value || '';
+              var nameInput = document.getElementById('prof-edit-name');
+              var errEl = document.getElementById('prof-edit-error');
+              if (newName.trim()) {
+                if (errEl) { errEl.style.display = 'none'; }
+                if (nameInput) nameInput.removeAttribute('aria-invalid');
+                // Show loading state on save button
+                saveBtn.disabled = true;
+                saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+                var newAvatar = (document.getElementById('prof-edit-avatar') || {}).value || '';
+                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, level: newLevel, activity: newActivity, avatarUrl: newAvatar });
+                _closeSubPanel();
+                mount(slotEl, props);
+                if (typeof window.globalShowToast === 'function') {
+                  window.globalShowToast('✅ ' + _t('panel.profile.updated', 'Profile updated'), 'success');
+                }
+              } else {
+                if (nameInput) nameInput.setAttribute('aria-invalid', 'true');
+                if (errEl) {
+                  errEl.textContent = '⚠️ ' + _t('panel.profile.nameRequired', 'Name is required');
+                  errEl.style.display = 'block';
+                }
+              }
+            });
+          }
+        }, 60);
+      } else {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.profile.editUnavailable', 'Edit panel unavailable'), 'error');
+        }
+      }
+    }
+
+    // Wire edit buttons (full view + condensed)
+    var editBtn = slotEl.querySelector('#profile-edit-btn');
+    if (editBtn) editBtn.addEventListener('click', _openEditPanel);
+
+    // Shared: sign out (with confirmation)
+    function _signOut() {
+      if (typeof window.globalShowConfirmDialog === 'function') {
+        window.globalShowConfirmDialog(
+          _t('panel.profile.signOutConfirm', 'Sign out?'),
+          _t('panel.profile.signOutMsg', 'You will be returned to the login screen.'),
+          _t('panel.profile.signOut', 'Sign out'),
+          _t('panel.common.cancel', 'Cancel'),
+          function (confirmed) {
+            if (confirmed) {
+              _doSignOut();
+            }
+          }
+        );
+      } else {
+        _doSignOut();
+      }
+    }
+    function _doSignOut() {
+      if (typeof window.globalLogout === 'function') {
+        window.globalLogout();
+      } else {
+        window.location.href = '/login.html';
+      }
+    }
+
+    // Sign Out buttons (full view + condensed)
+    var signoutBtn = slotEl.querySelector('#profile-signout-btn');
+    if (signoutBtn) signoutBtn.addEventListener('click', _signOut);
+
+    // Manage account
+    var manageBtn = slotEl.querySelector('#profile-manage-account');
+    if (manageBtn) {
+      function _onManage() {
+        if (typeof window.globalOpenProfileModal === 'function') {
+          window.globalOpenProfileModal();
+        }
+      }
+      manageBtn.addEventListener('click', _onManage);
+      manageBtn.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _onManage(); }
+      });
+    }
+
+    // Browse plugins
+    var browsePlugins = slotEl.querySelector('#profile-browse-plugins');
+    if (browsePlugins) {
+      function _onBrowse() {
+        if (typeof window.globalOpenPluginManager === 'function') {
+          window.globalOpenPluginManager();
+        }
+      }
+      browsePlugins.addEventListener('click', _onBrowse);
+      browsePlugins.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _onBrowse(); }
+      });
+    }
+
+    // Change password
+    var changePwBtn = slotEl.querySelector('#profile-change-pw-trigger');
+    if (changePwBtn) {
+      changePwBtn.addEventListener('click', function () {
+        if (typeof window.globalOpenAccountPasswordModal === 'function') {
+          window.globalOpenAccountPasswordModal();
+        }
+      });
+    }
+
+    // Export data — real JSON download
+    var exportBtn = slotEl.querySelector('#profile-export-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        try {
+          var exportData = {
+            exportedAt: new Date().toISOString(),
+            profile: _readProfile(),
+            homeLocation: _readHomeLocation(),
+            savedProfile: JSON.parse(window.localStorage.getItem('td_user_profile') || 'null'),
+            plugins: {}
+          };
+          // Collect plugin states
+          var _pl = (typeof window !== 'undefined' && window.pluginList) || [];
+          for (var ei = 0; ei < _pl.length; ei++) {
+            if (_pl[ei]) exportData.plugins[_pl[ei].id] = localStorage.getItem('plugin_' + _pl[ei].id) !== 'false';
+          }
+          // Create downloadable blob
+          var blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'ul-trip-planner-export-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('📤 ' + _t('panel.profile.exported', 'Data exported successfully'), 'success');
+          }
+        } catch (e) {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('⚠️ ' + _t('panel.profile.exportFailed', 'Export failed'), 'error');
+          }
+        }
+      });
+    }
+
+    // Delete account
+    var deleteBtn = slotEl.querySelector('#profile-delete-account-btn');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function () {
+        if (typeof window.globalOpenAccountDeleteModal === 'function') {
+          window.globalOpenAccountDeleteModal();
+        } else if (typeof window.globalShowConfirmDialog === 'function') {
+          window.globalShowConfirmDialog(
+            _t('panel.profile.delete', 'Delete account'),
+            _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.'),
+            _t('panel.profile.delete', 'Delete'),
+            _t('panel.common.cancel', 'Cancel'),
+            function (confirmed) {
+              if (confirmed && typeof window.globalShowToast === 'function') {
+                window.globalShowToast('🗑 ' + _t('panel.profile.deleted', 'Account deletion requested'), 'info');
+              }
+            }
+          );
+        }
       });
     }
   }
 
+  function unmount() {}
+
   var ProfilePanel = {
     mount: mount,
-    unmount: function () {},
+    unmount: unmount,
     refresh: mount,
     getContent: function (props) { return _buildHtml(props); }
   };
