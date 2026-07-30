@@ -417,9 +417,13 @@
       var hum = weather.humidity != null ? parseFloat(weather.humidity) : null;
       setText('conditions-humidity', (hum != null && !isNaN(hum)) ? Math.round(hum) + '%' : '—');
 
-      // ── Min/max: scan all hourly forecast slots for real daily range ──
+      // ── Min/max: prefer explicit current-weather bounds, then hourly scan ──
       var high = null, low = null;
-      if (fc && fc.days && fc.days.length > 0) {
+      if (weather) {
+        if (typeof weather.tempMin === 'number') low = weather.tempMin;
+        if (typeof weather.tempMax === 'number') high = weather.tempMax;
+      }
+      if ((high === null || low === null) && fc && fc.days && fc.days.length > 0) {
         var d0 = fc.days[0];
         if (d0.hourly && d0.hourly.length > 0) {
           for (var hi = 0; hi < d0.hourly.length; hi++) {
@@ -432,10 +436,10 @@
           }
         }
       }
+      if (high === null && typeof temp === 'number') high = temp;
+      if (low === null && typeof temp === 'number') low = temp;
       if (high !== null && low !== null) {
         setText('conditions-temp-range', Math.round(low) + '° / ' + Math.round(high) + '°');
-      } else if (typeof temp === 'number') {
-        setText('conditions-temp-range', '— / —');
       } else {
         setText('conditions-temp-range', '— / —');
       }

@@ -1,129 +1,95 @@
 /**
  * TodayWeatherFullWidget.mjs — Extended Current Weather inspector panel.
+ * ======================================================================
+ *
  * Visual reskin:
- *   - Big hero emoji + temperature
- *   - Condition text
- *   - 2x3 metric grid
+ *   - Hero emoji + temperature + condition
+ *   - Feels like + min/max temperature range
+ *   - 3x2 metric grid (humidity, wind, UV, visibility, pressure, sunset)
  *   - Hourly forecast row
  *   - Weather alerts
  *
- * Data fetching mirrors TodayWeatherWidget: uses cachedRpc for main
- * display data (works without OpenWeatherMap API key via server-side
- * proxy), and getWeatherData for optional forecast data (min/max,
- * hourly). Both data shapes are handled in _renderCfw.
+ * Mount contract:
+ *   window.mountTodayWeatherFull(slotEl, props)
+ *   window.unmountTodayWeatherFull(slotEl)
+ *
+ * NO `import` statements — GAS include-pipeline gotcha.
  */
+
 (function () {
   'use strict';
 
-  function setBind(slotEl, key, value) {
-    if (!slotEl || !key || value == null) return;
-    try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
-  }
+  // ─── Self-contained widget CSS ─────────────────────────────────
+  var CFW_CSS = ''
+    + '.cfw-panel{display:flex;flex-direction:column;gap:12px;padding:4px 0 0;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);}'
+    + '.cfw-hero{display:flex;align-items:center;gap:14px;padding:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius,12px);}'
+    + '.cfw-hero-ico{font-size:44px;line-height:1;flex-shrink:0;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.04);border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.07);}'
+    + '.cfw-hero-body{flex:1;min-width:0;}'
+    + '.cfw-hero-temp{font-family:Outfit,sans-serif;font-weight:850;font-size:32px;line-height:1.1;letter-spacing:-0.5px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;transition:color 0.3s ease;display:inline-flex;align-items:baseline}'
+    + '.cfw-hero-temp[data-temp-grade="freezing"]{color:#7dd3fc}'
+    + '.cfw-hero-temp[data-temp-grade="cold"]{color:#60a5fa}'
+    + '.cfw-hero-temp[data-temp-grade="mild"]{color:#2dd4bf}'
+    + '.cfw-hero-temp[data-temp-grade="warm"]{color:#fbbf24}'
+    + '.cfw-hero-temp[data-temp-grade="hot"]{color:#f87171}'
+    + '.cfw-hero-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:3px;letter-spacing:0.2px;text-transform:capitalize;}'
+    + '.cfw-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;}'
+    + '.cfw-meta-left{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;}'
+    + '.cfw-meta-left b{color:var(--text-primary,#f8fafc);font-weight:700;}'
+    + '.cfw-range{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.cfw-range b{color:var(--text-primary,#f8fafc);font-weight:800;}'
+    + '.cfw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}'
+    + '.cfw-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;background:rgba(255,255,255,0.025);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);transition:background 0.15s ease,border-color 0.15s ease;}'
+    + '.cfw-cell:hover{background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.2);}'
+    + '.cfw-cell-ico{font-size:18px;line-height:1;}'
+    + '.cfw-cell-k{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;}'
+    + '.cfw-cell-v{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
+    + '.cfw-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;}'
+    + '.cfw-hourly{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;}'
+    + '.cfw-hourly-card{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;}'
+    + '.cfw-hourly-time{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;}'
+    + '.cfw-hourly-ico{font-size:16px;line-height:1;}'
+    + '.cfw-hourly-temp{font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);}'
+    + '.cfw-alert{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--radius-sm,8px);}'
+    + '.cfw-alert-ico{font-size:14px;line-height:1;flex-shrink:0;}'
+    + '.cfw-alert-body{flex:1;min-width:0;}'
+    + '.cfw-alert-title{font-size:10px;font-weight:700;}'
+    + '.cfw-alert-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-top:2px;}'
+    + '.cfw-alert.ok{background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(5,150,105,0.04));border:1px solid rgba(16,185,129,0.15);}'
+    + '.cfw-alert.ok .cfw-alert-title{color:var(--success,#10b981);}'
+    + '.cfw-alert.warn{background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(217,119,6,0.04));border:1px solid rgba(245,158,11,0.15);}'
+    + '.cfw-alert.warn .cfw-alert-title{color:var(--warning,#f59e0b);}'
+    + '.cfw-alert.crit{background:linear-gradient(135deg,rgba(239,68,68,0.08),rgba(220,38,38,0.04));border:1px solid rgba(239,68,68,0.15);}'
+    + '.cfw-alert.crit .cfw-alert-title{color:var(--critical,#ef4444);}'
+    + '.cfw-empty{padding:18px 0;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;}'
+    + '@media (prefers-reduced-motion:reduce){.cfw-hero,.cfw-cell{transition:none!important}}';
 
-  // ── Icon map: condition → emoji ──
+  // ── Icon map ──────────────────────────────────────────────────
   var ICON_MAP = {
     'Clear': '☀️', 'Clouds': '☁️', 'Rain': '🌧️', 'Drizzle': '🌦️',
     'Thunderstorm': '⛈️', 'Snow': '❄️', 'Mist': '🌫️', 'Fog': '🌫️',
     'Haze': '🌫️', 'Smoke': '🌫️', 'Dust': '🌫️', 'Sand': '🌫️'
   };
 
-  // ── Render: handles BOTH data shapes ──
-  //   weather (from cachedRpc): flat keys { temp, feelsLike, feel, condition, desc, wind, humidity, ... }
-  //   forecastData (from getWeatherData): nested { current, days: [{ hourly: [{ slot, time }] }], sunset }
-  // Either can be null — the function degrades gracefully.
-  function _renderCfw(slotEl, weather, forecastData) {
-    if (!slotEl) return;
-    if (!weather) { /* no data — keep initial '--' placeholders */ return; }
-
-    var cond = weather.condition || weather.desc || 'Clear';
-    var iconEmoji = ICON_MAP[cond] || '☀️';
-
-    // ── Temperature ──
-    var tempVal = weather.temp;
-    setBind(slotEl, 'cfw-temp', (tempVal != null && typeof tempVal === 'number') ? Math.round(tempVal) + '°' : '--');
-    setBind(slotEl, 'cfw-desc', cond);
-    setBind(slotEl, 'cfw-icon', iconEmoji);
-
-    // ── Feels like: cachedRpc → feelsLike (number); formatSlot → feel (string like "14°C") ──
-    var feelVal = (weather.feel != null) ? weather.feel : weather.feelsLike;
-    var feelNum;
-    if (typeof feelVal === 'number') feelNum = feelVal;
-    else if (typeof feelVal === 'string') feelNum = parseFloat(feelVal.replace(/°[CF]?/i, '').trim());
-    else feelNum = feelVal;
-    setBind(slotEl, 'cfw-feels', (feelNum != null && !isNaN(feelNum)) ? Math.round(feelNum) + '°' : '--');
-
-    // ── Humidity ──
-    var hum = weather.humidity;
-    setBind(slotEl, 'cfw-humidity', (hum != null ? hum : '--') + '%');
-
-    // ── Wind ──
-    var wind = weather.wind;
-    setBind(slotEl, 'cfw-wind', (wind != null ? wind : '--') + ' km/h');
-
-    // ── UV index (only in formatSlot / forecastData.current) ──
-    var uvVal = (weather.uvi != null) ? weather.uvi : (forecastData && forecastData.current ? forecastData.current.uvi : null);
-    setBind(slotEl, 'cfw-uv', uvVal != null ? String(uvVal) : '--');
-
-    // ── Visibility & pressure (not available in either data shape) ──
-    setBind(slotEl, 'cfw-visibility', 'N/A');
-    setBind(slotEl, 'cfw-pressure', 'N/A');
-
-    // ── Sunset: from cachedRpc top level or forecastData top level ──
-    var sunsetVal = weather.sunset || (forecastData ? forecastData.sunset : null) || weather.sunsetRaw;
-    setBind(slotEl, 'cfw-sunset', sunsetVal || '--');
-
-    // ── Min/max from forecast hourly data ──
-    var low = null, high = null;
-    if (forecastData && forecastData.days && forecastData.days.length > 0) {
-      var d0 = forecastData.days[0];
-      if (d0.hourly && d0.hourly.length > 0) {
-        for (var dhi = 0; dhi < d0.hourly.length; dhi++) {
-          var hs = d0.hourly[dhi];
-          if (hs.slot && typeof hs.slot.temp === 'number') {
-            var ht = hs.slot.temp;
-            if (low === null || ht < low) low = ht;
-            if (high === null || ht > high) high = ht;
-          }
-        }
-      }
-    }
-    setBind(slotEl, 'cfw-low', low != null ? Math.round(low) + '°' : '--');
-    setBind(slotEl, 'cfw-high', high != null ? Math.round(high) + '°' : '--');
-
-    // ── Hourly forecast ──
-    var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
-    var hourlyData = (forecastData && forecastData.days && forecastData.days[0] && forecastData.days[0].hourly) || [];
-    if (hourlyGrid) {
-      if (hourlyData.length > 0) {
-        var hh = '';
-        var maxH = Math.min(hourlyData.length, 8);
-        for (var hi = 0; hi < maxH; hi++) {
-          var h = hourlyData[hi];
-          var hTemp = h.slot && h.slot.temp;
-          var hCond = (h.slot && h.slot.condition) || '';
-          var hIcon = ICON_MAP[hCond] || '⛅';
-          hh += '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:8px;">' +
-            '<div style="font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:2px;">' + (h.time || (hi + 1) + 'h') + '</div>' +
-            '<div style="font-size:16px;margin-bottom:2px;">' + hIcon + '</div>' +
-            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;">' + (hTemp != null ? Math.round(hTemp) + '°' : '--') + '</div>' +
-          '</div>';
-        }
-        hourlyGrid.innerHTML = hh;
-      } else {
-        hourlyGrid.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:8px;">No hourly data available.</div>';
-      }
-    }
-
-    // ── Weather alerts ──
-    var alertsList = slotEl.querySelector('#cfw-alerts-list');
-    if (alertsList) {
-      alertsList.innerHTML = '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);padding:6px 0;">\u2705 No active weather alerts for this location.</div>';
-    }
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
-  // ── Resolve home location (shared logic) ──
+  function _tempGrade(t) {
+    if (typeof t !== 'number' || !isFinite(t)) return 'mild';
+    if (t <= 0) return 'freezing';
+    if (t <= 10) return 'cold';
+    if (t <= 20) return 'mild';
+    if (t <= 30) return 'warm';
+    return 'hot';
+  }
+
+  function _formatTemp(t) {
+    if (typeof t !== 'number' || !isFinite(t)) return '—';
+    return Math.round(t) + '°';
+  }
+
   function _resolveLocation(props) {
-    // Prefer props.location, then GlobalLocationStore flat
     var loc = props && props.location ? props.location : null;
     if (!loc) {
       try {
@@ -147,7 +113,6 @@
     return loc;
   }
 
-  // ── Resolve location name for display ──
   function _resolveLocationName() {
     try {
       if (typeof window !== 'undefined' && window.globalLocationStore &&
@@ -160,77 +125,49 @@
     return '';
   }
 
+  // ─── Mount ─────────────────────────────────────────────────────
   function mountTodayWeatherFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML =
-      '<div class="cfw-panel" style="padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);">' +
-        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
-          '<span style="font-size:22px;">\uD83C\uDF1B\uFE0F</span>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:Outfit,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Current Conditions</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="cfw-location">\uD83D\uDCCD --</div>' +
+
+    slotEl.innerHTML = '<style>' + CFW_CSS + '</style>' +
+      '<div class="cfw-panel">' +
+        '<div class="cfw-hero" id="cfw-hero">' +
+          '<div class="cfw-hero-ico" id="cfw-hero-ico">🌡️</div>' +
+          '<div class="cfw-hero-body">' +
+            '<div class="cfw-hero-temp" data-temp-grade="mild" id="cfw-hero-temp">--°</div>' +
+            '<div class="cfw-hero-desc" id="cfw-hero-desc">--</div>' +
           '</div>' +
         '</div>' +
 
-        '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:12px;">' +
-          '<span data-bind="cfw-icon" style="font-size:36px;line-height:1;flex-shrink:0;">\u2600\uFE0F</span>' +
-          '<div>' +
-            '<div data-bind="cfw-temp" style="font-family:Outfit,sans-serif;font-size:28px;font-weight:850;line-height:1.1;">--\u00B0</div>' +
-            '<div data-bind="cfw-desc" style="font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:2px;">--</div>' +
-          '</div>' +
+        '<div class="cfw-meta-row">' +
+          '<span class="cfw-meta-left">Feels like <b id="cfw-feels">--</b></span>' +
+          '<span class="cfw-range">Low <b id="cfw-low">--</b> / High <b id="cfw-high">--</b></span>' +
         '</div>' +
 
-        '<div style="display:flex;gap:8px;margin-bottom:12px;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
-          '<span>Feels like <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-feels">--</strong></span>' +
-          '<span style="margin-left:auto;">Min: <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-low">--</strong> / Max: <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-high">--</strong></span>' +
-        '</div>' +
-
-        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Humidity</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-humidity">--</div>' +
-          '</div>' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Wind</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-wind">--</div>' +
-          '</div>' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">UV Index</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-uv">--</div>' +
-          '</div>' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Visibility</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-visibility">--</div>' +
-          '</div>' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Pressure</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-pressure">--</div>' +
-          '</div>' +
-          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
-            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Sunset</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-sunset">--</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div style="margin-bottom:14px;">' +
-          '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Hourly Forecast</div>' +
-          '<div id="cfw-hourly-grid" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;"></div>' +
+        '<div class="cfw-grid" id="cfw-metrics">' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">💧</span><span class="cfw-cell-v" id="cfw-humidity">--%</span><span class="cfw-cell-k">Humidity</span></div>' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">💨</span><span class="cfw-cell-v" id="cfw-wind">--</span><span class="cfw-cell-k">Wind</span></div>' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">☀️</span><span class="cfw-cell-v" id="cfw-uv">--</span><span class="cfw-cell-k">UV Index</span></div>' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">👁️</span><span class="cfw-cell-v" id="cfw-vis">--</span><span class="cfw-cell-k">Visibility</span></div>' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">🔵</span><span class="cfw-cell-v" id="cfw-pressure">--</span><span class="cfw-cell-k">Pressure</span></div>' +
+          '<div class="cfw-cell"><span class="cfw-cell-ico">🌅</span><span class="cfw-cell-v" id="cfw-sunset">--</span><span class="cfw-cell-k">Sunset</span></div>' +
         '</div>' +
 
         '<div>' +
-          '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;">Weather Alerts</div>' +
-          '<div id="cfw-alerts-list"></div>' +
+          '<div class="cfw-section-title">Hourly Forecast</div>' +
+          '<div class="cfw-hourly" id="cfw-hourly-grid"></div>' +
         '</div>' +
 
+        '<div>' +
+          '<div class="cfw-section-title">Weather Alerts</div>' +
+          '<div id="cfw-alerts-list"><div class="cfw-empty">Loading…</div></div>' +
+        '</div>' +
       '</div>';
 
-    // ── Resolve location ──
     var loc = _resolveLocation(props);
 
-    // ── Main render: uses cachedRpc response (flat keys) + optional forecast data ──
     var _fetchAndRender = function() {
-      // Step 1: try getWeatherData for forecast data (synchronous, may return null)
       var forecastData = null;
       try {
         if (loc && typeof loc.lat === 'number' && typeof window !== 'undefined' &&
@@ -239,14 +176,11 @@
         }
       } catch (_) {}
 
-      // Step 2: fetch main display data via cachedRpc (like TodayWeatherWidget)
       if (loc && typeof loc.lat === 'number' && typeof window !== 'undefined' &&
           typeof window.cachedRpc === 'function') {
         window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false)
           .then(function(weather) {
             if (!slotEl || !slotEl.isConnected) return;
-            // Retry forecast data after cachedRpc warms the RPC cache
-            // (getWeatherData may have its own cache to warm)
             var fc = forecastData;
             if (!fc || !fc.days) {
               try {
@@ -259,23 +193,157 @@
           })
           .catch(function() {
             if (!slotEl || !slotEl.isConnected) return;
-            // Fallback: use forecastData.current if available
             _renderCfw(slotEl, forecastData ? forecastData.current : null, forecastData);
           });
       } else {
-        // No cachedRpc — render whatever getWeatherData gave us
         _renderCfw(slotEl, forecastData ? forecastData.current : null, forecastData);
       }
     };
 
     _fetchAndRender();
 
-    // ── Location label ──
     var locName = '';
     if (props && typeof props.location === 'object' && props.location.name) locName = props.location.name;
     else if (typeof props.location === 'string') locName = props.location;
     else locName = _resolveLocationName();
-    setBind(slotEl, 'cfw-location', '\uD83D\uDCCD ' + (locName || 'Unknown'));
+
+    var locEl = slotEl.querySelector('#cfw-location');
+    if (locEl) locEl.textContent = '📍 ' + (locName || 'Unknown');
+  }
+
+  function _renderCfw(slotEl, weather, forecastData) {
+    if (!slotEl) return;
+    if (!weather) {
+      var alertsList = slotEl.querySelector('#cfw-alerts-list');
+      if (alertsList) alertsList.innerHTML = '<div class="cfw-empty">Weather data unavailable.</div>';
+      return;
+    }
+
+    var cond = weather.condition || weather.desc || 'Clear';
+    var iconEmoji = ICON_MAP[cond] || '⛅';
+
+    // ── Temperature ──
+    var tempVal = weather.temp;
+    var tempEl = slotEl.querySelector('#cfw-hero-temp');
+    if (tempEl) {
+      tempEl.textContent = (tempVal != null && typeof tempVal === 'number') ? Math.round(tempVal) + '°' : '--°';
+      if (typeof tempVal === 'number') tempEl.setAttribute('data-temp-grade', _tempGrade(tempVal));
+    }
+
+    var descEl = slotEl.querySelector('#cfw-hero-desc');
+    if (descEl) descEl.textContent = cond;
+
+    var icoEl = slotEl.querySelector('#cfw-hero-ico');
+    if (icoEl) icoEl.textContent = iconEmoji;
+
+    // ── Feels like ──
+    var feelVal = weather.feel != null ? weather.feel : weather.feelsLike;
+    var feelNum;
+    if (typeof feelVal === 'number') feelNum = feelVal;
+    else if (typeof feelVal === 'string') feelNum = parseFloat(feelVal.replace(/°[CF]?/i, '').trim());
+    else feelNum = feelVal;
+    var feelsEl = slotEl.querySelector('#cfw-feels');
+    if (feelsEl) feelsEl.textContent = (feelNum != null && !isNaN(feelNum)) ? Math.round(feelNum) + '°' : '--';
+
+    // ── Min/max from forecast hourly data ──
+    var low = null, high = null;
+    if (forecastData && forecastData.days && forecastData.days.length > 0) {
+      var d0 = forecastData.days[0];
+      if (d0.hourly && d0.hourly.length > 0) {
+        for (var dhi = 0; dhi < d0.hourly.length; dhi++) {
+          var hs = d0.hourly[dhi];
+          if (hs.slot && typeof hs.slot.temp === 'number') {
+            var ht = hs.slot.temp;
+            if (low === null || ht < low) low = ht;
+            if (high === null || ht > high) high = ht;
+          }
+        }
+      }
+    }
+    if (high === null && typeof tempVal === 'number') high = tempVal;
+    if (low === null && typeof tempVal === 'number') low = tempVal;
+    var lowEl = slotEl.querySelector('#cfw-low');
+    var highEl = slotEl.querySelector('#cfw-high');
+    if (lowEl) lowEl.textContent = low != null ? Math.round(low) + '°' : '--';
+    if (highEl) highEl.textContent = high != null ? Math.round(high) + '°' : '--';
+
+    // ── Metrics ──
+    var hum = weather.humidity;
+    var wind = weather.wind;
+    var uv = weather.uvi;
+    var vis = weather.visibility;
+    var press = weather.pressure;
+    var sunset = weather.sunset || (forecastData ? forecastData.sunset : null) || weather.sunsetRaw;
+
+    var bind = function(id, val) {
+      var el = slotEl.querySelector('#' + id);
+      if (el) el.textContent = val;
+    };
+    bind('cfw-humidity', (hum != null ? hum : '--') + '%');
+    bind('cfw-wind', (wind != null ? wind : '--') + ' km/h');
+    bind('cfw-uv', uv != null ? String(uv) : '--');
+    bind('cfw-vis', vis != null ? String(vis) : 'N/A');
+    bind('cfw-pressure', press != null ? String(press) : 'N/A');
+    bind('cfw-sunset', sunset || '--');
+
+    // ── Hourly forecast ──
+    var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
+    var hourlyData = (forecastData && forecastData.days && forecastData.days[0] && forecastData.days[0].hourly) || [];
+    if (hourlyGrid) {
+      if (hourlyData.length > 0) {
+        var hh = '';
+        var maxH = Math.min(hourlyData.length, 8);
+        for (var hi = 0; hi < maxH; hi++) {
+          var h = hourlyData[hi];
+          var hTemp = h.slot && h.slot.temp;
+          var hCond = (h.slot && h.slot.condition) || '';
+          var hIcon = ICON_MAP[hCond] || '⛅';
+          var hTime = h.time || (hi + 1) + 'h';
+          hh += '<div class="cfw-hourly-card">' +
+            '<div class="cfw-hourly-time">' + _esc(hTime) + '</div>' +
+            '<div class="cfw-hourly-ico">' + hIcon + '</div>' +
+            '<div class="cfw-hourly-temp">' + (hTemp != null ? Math.round(hTemp) + '°' : '--') + '</div>' +
+          '</div>';
+        }
+        hourlyGrid.innerHTML = hh;
+      } else {
+        hourlyGrid.innerHTML = '<div class="cfw-empty">No hourly data available.</div>';
+      }
+    }
+
+    // ── Weather alerts ──
+    var alertsList = slotEl.querySelector('#cfw-alerts-list');
+    if (alertsList) {
+      var windVal = (typeof wind === 'number') ? wind : 0;
+      var uviVal = (typeof uv === 'number') ? uv : 0;
+      var rainVal = (typeof weather.rain === 'number') ? weather.rain : 0;
+      var warnings = [];
+      if (windVal > 25) warnings.push({ icon: '⚠️', title: 'High wind', sub: windVal + ' km/h gusts expected.' });
+      if (uviVal > 6) warnings.push({ icon: '☀️', title: 'High UV', sub: 'Index ' + uviVal + ' — use protection.' });
+      if (rainVal > 40) warnings.push({ icon: '🌧️', title: 'Rain likely', sub: rainVal + '% probability.' });
+
+      if (warnings.length === 0) {
+        alertsList.innerHTML = '' +
+          '<div class="cfw-alert ok">' +
+            '<span class="cfw-alert-ico">✅</span>' +
+            '<div class="cfw-alert-body">' +
+              '<div class="cfw-alert-title">All clear</div>' +
+              '<div class="cfw-alert-sub">Conditions look favorable.</div>' +
+            '</div>' +
+          '</div>';
+      } else {
+        var cls = 'warn';
+        if (windVal > 35 || rainVal > 70) cls = 'crit';
+        alertsList.innerHTML = '' +
+          '<div class="cfw-alert ' + cls + '">' +
+            '<span class="cfw-alert-ico">' + warnings[0].icon + '</span>' +
+            '<div class="cfw-alert-body">' +
+              '<div class="cfw-alert-title">' + warnings.length + ' alert' + (warnings.length !== 1 ? 's' : '') + '</div>' +
+              '<div class="cfw-alert-sub">' + warnings.map(function(w) { return w.sub; }).join(' · ') + '</div>' +
+            '</div>' +
+          '</div>';
+      }
+    }
   }
 
   function unmountTodayWeatherFull(slotEl) {
