@@ -707,6 +707,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.stats.cat.weather': 'Weather',
     'panel.stats.cat.social': 'Social',
     'panel.stats.cat.time': 'Time',
+    'panel.stats.badgeCount': 'Badges',
+    'panel.stats.badgeSelected': 'Badge selected: {name}',
+    'panel.stats.shareText': 'I earned the {name} badge on UL Trip Planner!',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -1374,6 +1377,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.stats.cat.weather': 'Clima',
     'panel.stats.cat.social': 'Social',
     'panel.stats.cat.time': 'Tiempo',
+    'panel.stats.badgeCount': 'Insignias',
+    'panel.stats.badgeSelected': 'Insignia seleccionada: {name}',
+    'panel.stats.shareText': '\u00a1Gan\u00e9 la insignia {name} en UL Trip Planner!',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

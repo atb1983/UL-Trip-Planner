@@ -31,16 +31,17 @@
 .stats-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.2px; color: var(--text-primary, #f8fafc); }
 .stats-sub { color: var(--text-secondary, #94a3b8); font-size: 11px; margin-top: 2px; }
 
-/* ── Hero banner ────────────────────────────────────────────────── */
-.stats-hero-banner {
+/* ── Canon hero banner (via S.buildHeroBanner) ─────────────────── */
+.stats-hero {
   background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05));
   border: 1px solid rgba(6,182,212,0.18);
   border-radius: var(--radius-lg, 16px);
-  padding: 18px;
+  padding: 12px 16px;
   display: flex; align-items: center; gap: 16px;
+  flex: 1; min-width: 220px;
+  margin: 0;
 }
-.stats-hero-banner--compact { margin: 0; padding: 12px 16px; flex: 1; min-width: 220px; }
-.stats-hero-icon {
+.stats-hero-ico {
   width: 44px; height: 44px; border-radius: 14px;
   background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(16,185,129,0.12));
   display: grid; place-items: center; font-size: 22px; flex-shrink: 0;
@@ -60,11 +61,14 @@
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm, 8px);
   padding: 4px; font-family: inherit;
 }
+/* Margin reset per AGENTS.md §3 — consistent vertical alignment */
+.stats-view-toggle > * { margin-top: 0; margin-bottom: 0; }
+.stats-view-toggle button { margin: 0; }
 .stats-view-chip {
   min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid transparent;
   background: transparent; color: var(--text-secondary, #94a3b8); font-weight: 800; font-size: 11px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; transition: all .15s ease;
-  font-family: inherit;
+  font-family: inherit; box-sizing: border-box;
 }
 .stats-view-chip.active {
   background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.35);
@@ -73,22 +77,26 @@
 .stats-view-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
 /* ── Toolbar ────────────────────────────────────────────────────── */
-.stats-toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+.stats-toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: nowrap; align-items: center; }
+/* Margin reset per AGENTS.md §3 — consistent vertical alignment */
+.stats-toolbar > * { margin-top: 0; margin-bottom: 0; }
+.stats-toolbar button,
+.stats-toolbar input { margin: 0; }
 .stats-search-wrap { position: relative; flex: 1; min-width: 160px; display: flex; align-items: center; }
 .stats-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-tertiary, #64748b); pointer-events: none; }
 .stats-search-input {
   width: 100%; padding: 10px 12px 10px 34px; background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm, 8px);
   color: var(--text-primary, #f8fafc); font-size: 13px; font-family: inherit; outline: none;
-  transition: border-color .15s ease, box-shadow .15s ease;
+  transition: border-color .15s ease, box-shadow .15s ease; box-sizing: border-box;
 }
 .stats-search-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
 .stats-search-input::placeholder { color: var(--text-tertiary, #64748b); }
 .stats-btn {
-  height: 44px; border-radius: var(--radius-sm, 8px); padding: 0 14px; font-weight: 800; font-size: 12px;
+  border-radius: var(--radius-sm, 8px); padding: 10px 14px; font-weight: 800; font-size: 12px;
   border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
   font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  white-space: nowrap;
+  white-space: nowrap; box-sizing: border-box;
 }
 .stats-btn:hover { transform: translateY(-1px); }
 .stats-btn-primary { background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent, #06b6d4); }
@@ -203,6 +211,9 @@
 /* ── Trip log table ─────────────────────────────────────────────── */
 .stats-table { width: 100%; border-collapse: collapse; }
 .stats-table th, .stats-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 12px; vertical-align: middle; }
+.stats-th-num { width: 30px; }
+.stats-th-badges { width: 72px; text-align: center; }
+.stats-badge-cell { text-align: center; font-weight: 700; font-size: 12px; color: var(--accent, #06b6d4); }
 .stats-table th { font-size: 10px; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
 .stats-table tbody tr { transition: background .15s ease; }
 .stats-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
