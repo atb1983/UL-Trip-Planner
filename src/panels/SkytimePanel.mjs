@@ -36,6 +36,17 @@
     return h + min / 60;
   }
 
+  function _formatTimeFromHours(decimalHr) {
+    if (decimalHr == null || isNaN(decimalHr)) return '—';
+    var h = Math.floor(decimalHr);
+    var m = Math.round((decimalHr - h) * 60);
+    if (m >= 60) { h += 1; m -= 60; }
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+  }
+
   function _readHomeLocation() {
     try {
       var store = window.globalLocationStore;
@@ -71,7 +82,9 @@
       solarNoon: '—',
       moonrise: '—',
       moonset: '—',
-      hasHome: _hasHomeLocation()
+      hasHome: _hasHomeLocation(),
+      stargazingQuality: 0,
+      stargazingLabel: '—'
     };
 
     try {
@@ -108,6 +121,38 @@
       }
     } catch (_) {}
 
+    // Fall back to lastApiResult.weather (populated by the trip API)
+    try {
+      var lar = window.lastApiResult;
+      if (lar && lar.weather) {
+        var day0 = lar.weather.days && lar.weather.days[0];
+        if (day0) {
+          if (out.sunrise === '—' && day0.sunrise) out.sunrise = day0.sunrise;
+          if (out.sunset === '—' && day0.sunset) out.sunset = day0.sunset;
+          if (out.moonrise === '—' && day0.moonrise) out.moonrise = day0.moonrise;
+          if (out.moonset === '—' && day0.moonset) out.moonset = day0.moonset;
+        }
+        // Also check current weather for sunrise/sunset
+        var cur = lar.weather.current;
+        if (cur) {
+          if (out.sunrise === '—' && cur.sunrise) out.sunrise = cur.sunrise;
+          if (out.sunset === '—' && cur.sunset) out.sunset = cur.sunset;
+        }
+        // Golden hour: try to compute from sunset
+        if (out.sunset !== '—' && out.goldenHour === '—') {
+          var ghH = _parseTimeToHours(out.sunset);
+          if (!isNaN(ghH)) {
+            // Golden hour typically starts ~1 hour before sunset
+            var ghStartH = ghH - 1;
+            var ghHr = Math.floor(ghStartH);
+            var ghMin = Math.round((ghStartH - ghHr) * 60);
+            if (ghHr < 0) ghHr += 24;
+            out.goldenHour = ghHr + ':' + (ghMin < 10 ? '0' : '') + ghMin;
+          }
+        }
+      }
+    } catch (_) {}
+
     // Fall back to LunarUtils for moon phase if still empty
     if (out.moonPhase === '—' && typeof window !== 'undefined' && window.LunarUtils) {
       var LU = window.LunarUtils;
@@ -129,8 +174,40 @@
         var hrs = Math.floor(diff);
         var mins = Math.round((diff - hrs) * 60);
         out.daylightHrs = hrs + 'h ' + (mins < 10 ? '0' : '') + mins + 'm';
+
+        // ── Compute derived values from sunrise/sunset ──
+        if (out.dawn === '—') out.dawn = _formatTimeFromHours(riseH - 0.5);
+        if (out.dusk === '—') out.dusk = _formatTimeFromHours(setH + 0.5);
+        if (out.solarNoon === '—') out.solarNoon = _formatTimeFromHours((riseH + setH) / 2);
+        if (out.goldenHour === '—') out.goldenHour = _formatTimeFromHours(setH - 1.0);
       }
     }
+
+    // ── Stargazing quality ──
+    // Compute a sky-quality score (0-100) based on moon illumination and time of day.
+    // Lower moon illumination = better for stargazing.
+    // Nighttime = better than daytime.
+    var nowH = new Date().getHours() + new Date().getMinutes() / 60;
+    var sunriseH = _parseTimeToHours(out.sunrise);
+    var sunsetH = _parseTimeToHours(out.sunset);
+    var isNight = true;
+    if (!isNaN(sunriseH) && !isNaN(sunsetH)) {
+      isNight = (nowH < sunriseH || nowH > sunsetH);
+    }
+    // Base quality: moon illumination (inverted, weighted 70%)
+    var moonScore = 100 - (out.moonIllum || 0);
+    // Day/night bonus: night adds up to 30 points
+    var timeBonus = isNight ? 30 : 0;
+    var rawScore = Math.round(moonScore * 0.7 + timeBonus);
+    out.stargazingQuality = Math.max(0, Math.min(100, rawScore));
+    if (out.stargazingQuality >= 85) out.stargazingLabel = 'Excellent';
+    else if (out.stargazingQuality >= 65) out.stargazingLabel = 'Good';
+    else if (out.stargazingQuality >= 40) out.stargazingLabel = 'Fair';
+    else out.stargazingLabel = 'Poor';
+    out.stargazingColor = out.stargazingLabel === 'Excellent' ? '#10b981'
+      : out.stargazingLabel === 'Good' ? '#06b6d4'
+      : out.stargazingLabel === 'Fair' ? '#f59e0b' : '#ef4444';
+
     return out;
   }
 
@@ -300,26 +377,107 @@
   }
 
 
-  function _openSkyDetailSubpanel(evtTitle, evtTime, evtDesc) {
-    var detailHtml = '<div class="sky-detail">'
-      + '<div class="sky-detail-header">'
-      +   '<div class="sky-detail-ico">🌇</div>'
-      +   '<div>'
-      +     '<div class="sky-detail-title">' + _esc(evtTitle) + '</div>'
-      +     '<div class="sky-detail-time">⏰ ' + _esc(evtTime) + '</div>'
+  function _openSkyDetailSubpanel(evtTitle, evtTime, evtDesc, evtType, evtPhase) {
+    if (!evtTitle) return;
+    // Build an ISO date string for the calendar button using _parseTimeToHours
+    var now = new Date();
+    var todayStr = now.toISOString().slice(0, 10);
+    var hrDecimal = evtTime ? _parseTimeToHours(evtTime) : null;
+    var eventHh, eventMm;
+    if (hrDecimal != null && !isNaN(hrDecimal)) {
+      eventHh = String(Math.floor(hrDecimal)).padStart(2, '0');
+      eventMm = String(Math.round((hrDecimal - Math.floor(hrDecimal)) * 60)).padStart(2, '0');
+    } else {
+      eventHh = '12'; eventMm = '00';
+    }
+    var eventIso = todayStr + 'T' + eventHh + ':' + eventMm + ':00Z';
+
+    // Map event type → icon + description
+    var typeInfo = {
+      dawn:     { icon: '🌄', desc: 'First light illuminates the sky — ideal for pre-dawn starts.' },
+      sunrise:  { icon: '🌅', desc: 'Sun disk crests the horizon — golden light for photography.' },
+      golden:   { icon: '✨', desc: 'Warm golden hour light — best for landscape photography.' },
+      noon:     { icon: '☀️', desc: 'Sun at peak elevation — shortest shadows, harshest light.' },
+      sunset:   { icon: '🌇', desc: 'Sun disk dips below horizon — spectacular evening colors.' },
+      dusk:     { icon: '🌆', desc: 'Twilight fades to darkness — stars begin to appear.' },
+      moonrise: { icon: '🌙', desc: 'Moon crests the horizon — plan night hikes around moon phase.' },
+      moonset:  { icon: '🌙', desc: 'Moon dips below horizon — darkest skies for stargazing.' }
+    };
+    var ti = typeInfo[evtType] || { icon: '🌇', desc: 'Sky transition window for photography and trail navigation.' };
+    var desc = evtDesc || ti.desc;
+    var icon = ti.icon;
+
+    // Compute type pill label
+    var typePill = evtPhase || evtType ? (evtType === 'moonrise' || evtType === 'moonset' ? '🌙 ' + evtType.charAt(0).toUpperCase() + evtType.slice(1) : (ti.icon + ' ' + (evtTitle || '').replace(/[🌄🌅✨☀️🌇🌆🌙]/g, '').trim())) : '🌇 Sky Event';
+    if (!typePill || typePill === ' ') typePill = '🌇 Sky Event';
+
+    // Resource links
+    var wikiQuery = encodeURIComponent((evtTitle || 'Sun') + ' ' + (evtType || 'sunrise') + ' astronomy');
+    var resourceLinks = [
+      { icon: '📖', label: 'Wikipedia', url: 'https://en.wikipedia.org/w/index.php?search=' + wikiQuery + '&title=Special%3ASearch' },
+      { icon: '🚀', label: 'NASA', url: 'https://science.nasa.gov/solar-system/skywatching/' },
+      { icon: '📅', label: 'Time & Date', url: 'https://www.timeanddate.com/sun/' },
+      { icon: '🔭', label: 'Heavens-Above', url: 'https://www.heavens-above.com/' }
+    ];
+
+    var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+      // ── Header: avatar + title + time + type pill ──
+      + '<div class="sky-detail-header sky-detail-hdr-v2">'
+      +   '<div class="sky-detail-ico">' + icon + '</div>'
+      +   '<div style="flex:1;min-width:0;">'
+      +     '<div class="sky-detail-title">' + _esc(evtTitle || 'Sky Event') + '</div>'
+      +     '<div class="sky-detail-time">⏰ ' + _esc(evtTime || '—') + '</div>'
+      +     '<span class="sky-detail-type-pill">' + typePill + '</span>'
       +   '</div>'
       + '</div>'
-      + '<div class="sky-detail-body">'
-      +   '<p>' + _esc(evtDesc || 'Sky transition window for photography and trail navigation.') + '</p>'
+      // ── Unsplash image (async-filled) ──
+      + '<div class="sky-detail-image-wrap"><div class="sky-detail-image-container" id="sky-detail-img-' + (evtTime ? evtTime.replace(/[^\w]/g, '') : 'now') + '"><div class="sky-detail-image-loading">🔄</div></div></div>'
+      // ── Description body ──
+      + '<div class="sky-detail-body sky-detail-body-v2">'
+      +   '<p><strong>Description:</strong> ' + _esc(desc) + '</p>'
+      +   '<p><strong>Best for:</strong> ' + (evtType === 'sunrise' || evtType === 'golden' ? 'Photography, morning hikes, trail running' : evtType === 'sunset' || evtType === 'dusk' ? 'Evening walks, photography, camp setup' : evtType === 'moonrise' ? 'Night hiking, lunar photography, nocturnal wildlife' : evtType === 'moonset' ? 'Stargazing, astrophotography, dark-sky observation' : evtType === 'dawn' ? 'Alpine starts, pre-dawn navigation, birdwatching' : 'Outdoor activities, navigation planning') + '</p>'
       + '</div>'
+      // ── Resource links (collapsible) ──
+      + '<div class="sky-detail-resources">'
+      + '<button class="sky-detail-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">📚 Learn more about ' + _esc(evtTitle || 'this event') + '</button>'
+      + '<div class="sky-detail-resources-list" hidden>';
+    for (var ri = 0; ri < resourceLinks.length; ri++) {
+      detailHtml += '<a href="' + resourceLinks[ri].url + '" target="_blank" rel="noopener" class="sky-detail-resource-link">' + resourceLinks[ri].icon + ' ' + resourceLinks[ri].label + '</a>';
+    }
+    detailHtml += '</div></div>'
+      // ── Action buttons ──
+      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_openSkyGoogleCalendar(this)" class="sky-detail-cta">📅 Add to Google Calendar</button>'
+      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_planSkyTrip(this)" class="sky-detail-plan">🧭 Plan Trip</button>'
       + '</div>';
 
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('sky-event-detail', {
-        title: evtTitle,
-        icon: '🌇',
+        title: evtTitle || 'Sky Event',
+        icon: icon,
         props: { html: detailHtml }
       });
+      // Async Unsplash image
+      if (typeof window.cachedRpc === 'function' && evtTitle) {
+        window.__skyUnsplashCache = window.__skyUnsplashCache || {};
+        var cacheKey = 'skyimg_' + evtTitle.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 60);
+        setTimeout(function () {
+          var imgId = 'sky-detail-img-' + (evtTime ? evtTime.replace(/[^\w]/g, '') : 'now');
+          var cached = window.__skyUnsplashCache[cacheKey];
+          if (cached) {
+            var container = document.getElementById(imgId);
+            if (container) container.innerHTML = '<img src="' + _esc(cached) + '" alt="' + _esc(evtTitle) + '" class="sky-detail-image" loading="lazy" onerror="this.style.display=\'none\'" />';
+            return;
+          }
+          window.cachedRpc('searchUnsplash', evtTitle + ' sky landscape')
+            .then(function (imgUrl) {
+              if (!imgUrl || typeof imgUrl !== 'string') return;
+              window.__skyUnsplashCache[cacheKey] = imgUrl;
+              var container = document.getElementById(imgId);
+              if (container) container.innerHTML = '<img src="' + _esc(imgUrl) + '" alt="' + _esc(evtTitle) + '" class="sky-detail-image" loading="lazy" onerror="this.style.display=\'none\'" />';
+            })
+            .catch(function () {});
+        }, 200);
+      }
     } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       window.globalShowToast('🌅 ' + evtTitle + ' (' + evtTime + ')', 'info');
     }
@@ -355,10 +513,9 @@
       + '<div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Set</div></div>'
       + '<div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">Moon</div></div>'
       + '</div></div>'
-      + '<div class="sky-pad-12-8"><div class="sky-home-cta' + (hasHome ? '' : ' sky-home-cta--unset') + '" id="sky-home-cta-condensed" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
-      + '<span class="sky-home-cta-icon" aria-hidden="true">📍</span>'
-      + '<div><div class="sky-home-cta-label">Home Base</div>'
-      + '<div class="sky-home-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</div></div>'
+      + '<div class="sky-pad-12-8"><div class="sky-hero-home' + (hasHome ? '' : ' sky-hero-home-unset') + '" id="sky-hero-home-condensed" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
+      + '<div class="sky-hero-home-label">Home Base</div>'
+      + '<b class="sky-hero-home-val">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</b>'
       + '</div></div>';
 
     // Sun + Moon arc
@@ -402,13 +559,15 @@
       + '<div class="sky-hero-moon">'
       + '<span>' + _esc(sky.moonPhase) + ' · Rise ' + _esc(sky.moonrise) + ' · Set ' + _esc(sky.moonset) + '</span>'
       + '</div>'
-      + '<div class="sky-home-cta' + (hasHome ? '' : ' sky-home-cta--unset') + '" id="sky-home-cta" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
-      + '<span class="sky-home-cta-icon" aria-hidden="true">📍</span>'
-      + '<div><div class="sky-home-cta-label">Home Base</div>'
-      + '<div class="sky-home-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</div></div>'
+      + '<div class="sky-hero-sq">'
+      + '<span class="sky-sq-label" style="color:' + sky.stargazingColor + '">★ ' + _esc(sky.stargazingLabel) + '</span>'
+      + '<div class="sky-sq-track"><div class="sky-sq-fill" style="width:' + sky.stargazingQuality + '%;background:' + sky.stargazingColor + ';"></div></div>'
       + '</div>'
       + '</div>'
-      + '<div class="sky-hero-ring" aria-label="Moon phase: ' + _esc(sky.moonPhase) + '">'
+      + '<div class="sky-hero-home' + (hasHome ? '' : ' sky-hero-home-unset') + '" id="sky-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? 'Home base: ' + (home.name || '') : 'Set home base') + '">'
+      + '<div class="sky-hero-home-label">Home Base</div>'
+      + '<b class="sky-hero-home-val">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : 'Set home →') + '</b>'
+      + '</div>'+      '<div class="sky-hero-ring" title="Moon illumination: ' + sky.moonIllum + '% — phase: ' + _esc(sky.moonPhase) + '. The ring arc shows how brightly the moon lights the night sky." aria-label="Moon phase: ' + _esc(sky.moonPhase) + '">'
       + '<svg viewBox="0 0 56 56">'
       + '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>'
       + '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.72" stroke-dashoffset="' + (150.72 - (sky.moonIllum / 100) * 150.72) + '" style="transition:stroke-dashoffset 1s ease-out"/>'
@@ -465,9 +624,12 @@
       ['🌆 Dusk', sky.dusk, '#818cf8', 'Darkness', 'Night starts'],
       ['🌙 Moonset', sky.moonset, '#a78bfa', 'Moon down', 'Below horizon']
     ];
+    var skyTypes = ['dawn','sunrise','golden','noon','moonrise','sunset','dusk','moonset'];
     for (var i = 0; i < rows.length; i++) {
       var c = rows[i][2];
-      html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" style="animation-delay:' + (i * 40) + 'ms;">'
+      var evtType = skyTypes[i] || '';
+      var evtPhase = (i >= 4 && i <= 7) ? (rows[i][4] || '') : '';
+      html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" data-evt-type="' + evtType + '" data-evt-phase="' + _esc(evtPhase) + '" style="animation-delay:' + (i * 40) + 'ms;">'
         + '<div class="sky-event-card">'
         + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + rows[i][0].split(' ')[0] + '</div>'
         + '<div class="sky-event-body">'
@@ -527,7 +689,7 @@
     }
 
     // ── Home base CTA → open set-location panel ────────────────────
-    var homeCtas = slotEl.querySelectorAll('#sky-home-cta, #sky-home-cta-condensed');
+    var homeCtas = slotEl.querySelectorAll('#sky-hero-home, #sky-hero-home-condensed');
     for (var h = 0; h < homeCtas.length; h++) {
       (function (homeEl) {
         homeEl.addEventListener('click', function (ev) {
@@ -551,7 +713,9 @@
           var t = item.getAttribute('data-evt-title');
           var tm = item.getAttribute('data-evt-time');
           var d = item.getAttribute('data-evt-desc');
-          _openSkyDetailSubpanel(t, tm, d);
+          var ty = item.getAttribute('data-evt-type') || '';
+          var ph = item.getAttribute('data-evt-phase') || '';
+          _openSkyDetailSubpanel(t, tm, d, ty, ph);
         });
       })(evClickables[e]);
     }
@@ -610,5 +774,43 @@
 
   if (typeof window !== 'undefined') {
     window.SkytimePanel = SkytimePanel;
+
+    window._openSkyGoogleCalendar = function (btn) {
+      if (!btn) return;
+      var name = btn.getAttribute('data-event-name') || 'Sky Event';
+      var dateStr = btn.getAttribute('data-event-date');
+      var dt = new Date(dateStr || Date.now());
+      var yyyy = dt.getFullYear();
+      var mm = String(dt.getMonth() + 1).padStart(2, '0');
+      var dd = String(dt.getDate()).padStart(2, '0');
+      var hh = String(dt.getHours()).padStart(2, '0');
+      var mi = String(dt.getMinutes()).padStart(2, '0');
+      var start = yyyy + mm + dd + 'T' + hh + mi + '00Z';
+      var endH = String((dt.getHours() + 1) % 24).padStart(2, '0');
+      var end = yyyy + mm + dd + 'T' + endH + mi + '00Z';
+      var url = 'https://www.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(name) + '&dates=' + start + '/' + end + '&details=' + encodeURIComponent('Sky event from UL Trip Planner');
+      window.open(url, '_blank', 'noopener');
+    };
+
+    window._planSkyTrip = function (btn) {
+      if (!btn) return;
+      var name = btn.getAttribute('data-event-name') || 'Sky Event';
+      // Close any open sub-panel first
+      if (window.globalRightInspector) {
+        if (typeof window.globalRightInspector.closeSubPanel === 'function') {
+          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+        }
+        if (typeof window.globalRightInspector.close === 'function') {
+          try { window.globalRightInspector.close(); } catch (_) {}
+        }
+      }
+      // Navigate to Trip Designer with the event name as context
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('designer'); } catch (_) {}
+      }
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('🧭 Planning trip: "' + name + '" — set your dates and gear', 'info');
+      }
+    };
   }
 })();
