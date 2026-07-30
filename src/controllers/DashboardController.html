@@ -307,6 +307,7 @@ window.addEventListener('load', function() {
 
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
+  if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
   window.API.rpc('getLastMissionState')
     .then(function(state) {
       const showDashboard = true;
@@ -638,6 +639,7 @@ window.addEventListener('load', function() {
       clearInterval(bootInterval);
       window.globalHandleGlobalError && window.globalHandleGlobalError(err);
     });
+  } // closes `if (typeof window.API !== 'undefined' ...)` guard
 });
 
 /**

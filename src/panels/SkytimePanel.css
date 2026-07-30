@@ -39,10 +39,6 @@
 .sky-ev{background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:all 0.2s;animation:fadeInUp 0.35s ease-out backwards}
 .sky-ev:hover{background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.3);transform:translateY(-1px)}
 
-/* ── Calendar export button ──────────────────────────────────────── */
-.sky-cal-btn{padding:3px 8px;border-radius:var(--radius-sm,8px);font-size:9px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;flex-shrink:0}
-.sky-cal-btn:hover{background:rgba(16,185,129,0.2)}
-
 /* ═══════════════════════════════════════════════════════════════════
    STAT PILLS
    ═══════════════════════════════════════════════════════════════════ */
@@ -67,9 +63,6 @@
    FULL VIEW — LAYOUT & HEADER
    ═══════════════════════════════════════════════════════════════════ */
 .sky-full{padding:12px 16px 20px;font-family:'Inter',sans-serif}
-.sky-full-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:10px}
-.sky-full-title{margin:0;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-size:16px;font-weight:800}
-
 /* ── Legend row ──────────────────────────────────────────────────── */
 .sky-legend{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 4px;font-size:9px;color:var(--text-secondary,#94a3b8)}
 .sky-legend-swatch{display:inline-block;width:8px;height:8px;border-radius:2px;vertical-align:middle}
@@ -101,6 +94,30 @@
 .sky-pad-12-8{padding:0 12px 8px}
 
 /* ═══════════════════════════════════════════════════════════════════
+   HERO CARD
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-hero{
+  position:relative;display:flex;align-items:center;gap:20px;padding:20px;
+  background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(6,182,212,0.06));
+  border:1px solid rgba(6,182,212,0.2);border-radius:16px;margin-bottom:16px;
+  animation:fadeInUp 0.5s ease-out
+}
+.sky-hero-glyph{
+  font-size:56px;line-height:1;width:72px;height:72px;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);
+  animation:skyPulse 3s ease-in-out infinite;position:relative;flex-shrink:0
+}
+.sky-hero-title{font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;line-height:1.2;margin-bottom:6px}
+.sky-hero-stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:4px}
+.sky-hero-stats strong{color:var(--accent,#06b6d4);font-weight:800;font-family:'Outfit',sans-serif}
+.sky-hero-stat-sep{color:var(--text-tertiary,#64748b);font-size:10px}
+.sky-hero-moon{font-size:12px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:4px}
+.sky-hero-ring{position:relative;width:48px;height:48px;flex-shrink:0}
+.sky-hero-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.sky-hero-ring-val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif}
+
+/* ═══════════════════════════════════════════════════════════════════
    DETAIL SUBPANEL
    ═══════════════════════════════════════════════════════════════════ */
 .sky-detail{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
@@ -109,3 +126,17 @@
 .sky-detail-title{font-family:'Outfit',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc)}
 .sky-detail-time{font-size:12px;color:var(--warning,#f59e0b);font-weight:700;margin-top:2px}
 .sky-detail-body{line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8)}
+
+/* ── Home base CTA (canonical — matches LunarForecastPanel pattern) ── */
+.sky-home-cta{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;margin-top:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;cursor:pointer;transition:all 0.2s;width:100%;box-sizing:border-box}
+.sky-home-cta:hover{background:rgba(6,182,212,0.1);border-color:rgba(6,182,212,0.3)}
+.sky-home-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.sky-home-cta--unset{border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06)}
+.sky-home-cta--unset:hover{border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1)}
+.sky-home-cta-icon{font-size:16px;flex-shrink:0}
+.sky-home-cta-label{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px}
+.sky-home-cta-value{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;margin-top:1px}
+.sky-home-cta--unset .sky-home-cta-value{color:var(--warning,#f59e0b)}
+
+/* ── Location warning chip ── */
+.sky-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}

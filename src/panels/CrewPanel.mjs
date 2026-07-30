@@ -327,16 +327,21 @@
 
     // ═══ CONDENSED VIEW ══════════════════════════════════════════════
     html += '<div class="sheet-condensed">';
-    html += '<div class="panel-condensed-header">' +
-      '<div class="panel-condensed-emoji">👥</div>' +
-      '<div class="panel-condensed-title">Adventure Crew</div>' +
-      '<div class="panel-condensed-sub">' + _explorers().length + ' explorers · ' + _partners().length + ' pet' + (_partners().length !== 1 ? 's' : '') + ' · ' + activeCount + ' active</div>' +
-      '</div>';
 
-    html += '<div class="cv2-mini-stats">' +
-      '<div class="cv2-mini-stat"><div class="cv2-mini-stat-v cv2-mini-stat-v--default">' + activeCount + '</div><div class="cv2-mini-stat-l">Active</div></div>' +
-      '<div class="cv2-mini-stat"><div class="cv2-mini-stat-v cv2-mini-stat-v--accent">' + totalWeight.toFixed(1) + '<span class="cv2-kg-unit">kg</span></div><div class="cv2-mini-stat-l">Body Weight</div></div>' +
-      '</div></div>';
+    // Hero card
+    html += '<div class="cv2-hero">' +
+      '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
+      '<div style="flex:1;min-width:0;">' +
+      '<div class="cv2-hero-title">Adventure Crew</div>' +
+      '<div class="cv2-hero-stats">' +
+      '<span><strong>' + activeCount + '</strong> active</span>' +
+      '<span class="cv2-hero-sep">·</span>' +
+      '<span><strong>' + _explorers().length + '</strong> explorers</span>' +
+      '<span class="cv2-hero-sep">·</span>' +
+      '<span><strong>' + totalWeight.toFixed(1) + '</strong> kg</span>' +
+      '</div>' +
+      '</div>' +
+      '</div>'
 
     html += '</div>';
 
@@ -346,21 +351,39 @@
     // ═══ FULL VIEW ═════════════════════════════════════════════════
     html += '<div class="sheet-full-only cv2-full-view-pad">';
 
-    html += '<div class="cv2-full-hero">' +
-      '<div class="cv2-full-hero-content">' +
-        '<div class="cv2-full-hero-title">Adventure Crew</div>' +
-        '<div class="cv2-full-hero-sub">' + _explorers().length + ' explorers · ' + _partners().length + ' pet · ' + activeCount + ' active</div>' +
+    // Hero card
+    html += '<div class="cv2-hero cv2-hero--full">' +
+      '<div class="cv2-hero-glyph" aria-hidden="true">👥</div>' +
+      '<div style="flex:1;min-width:0;">' +
+      '<div class="cv2-hero-title">Adventure Crew</div>' +
+      '<div class="cv2-hero-stats">' +
+      '<span><strong>' + activeCount + '</strong> active</span>' +
+      '<span class="cv2-hero-sep">·</span>' +
+      '<span><strong>' + _explorers().length + '</strong> explorers</span>' +
+      '<span class="cv2-hero-sep">·</span>' +
+      '<span><strong>' + _partners().length + '</strong> pet' + (_partners().length !== 1 ? 's' : '') + '</span>' +
       '</div>' +
-      '<div class="panel-view-toggle cv2-view-toggle-align">' +
-        '<button class="panel-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
-        '<button class="panel-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
+      '<div class="cv2-hero-meta">' +
+      '<span>Total weight <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
+      '<span class="cv2-hero-sep">·</span>' +
+      '<span>Leader ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
+      '</div>' +
+      '</div>' +
+      '<div class="cv2-hero-ring" aria-label="' + activeCount + ' active members">' +
+      '<svg viewBox="0 0 56 56">' +
+      '<circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>' +
+      '<circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.72" stroke-dashoffset="' + (150.72 - (activeCount / Math.max(_allMembers.length, 1)) * 150.72) + '" style="transition:stroke-dashoffset 1s ease-out"/>' +
+      '</svg>' +
+      '<div class="cv2-hero-ring-val">' + activeCount + '/' + _allMembers.length + '</div>' +
       '</div>' +
       '</div>';
 
-    html += '<div class="cv2-stats">' +
-      '<div class="cv2-stat"><div class="cv2-stat-val">' + activeCount + '</div><div class="cv2-stat-lbl">Active</div></div>' +
-      '<div class="cv2-stat"><div class="cv2-stat-val" class="cv2-stat-val--accent">' + totalWeight.toFixed(1) + '</div><div class="cv2-stat-lbl">Body Weight (kg)</div></div>' +
-      '<div class="cv2-stat"><div class="cv2-stat-val" class="cv2-stat-val--warn">' + (leader ? '👑' : '—') + '</div><div class="cv2-stat-lbl">Leader</div></div>' +
+    // View toggle below hero
+    html += '<div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:16px;gap:10px;">' +
+      '<div class="panel-view-toggle">' +
+        '<button class="panel-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
+        '<button class="panel-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
+      '</div>' +
       '</div>';
 
     if (viewMode === 'table') {
@@ -391,56 +414,56 @@
       : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
-    return '<div style="padding:18px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)">' +
+    return '<div class="cv2-form-root" style="padding:18px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc)">' +
 
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">' +
-        '<button id="edit-type-explorer" data-edit-type="explorer" style="padding:10px;border-radius:8px;border:1px solid ' + (isPet ? 'rgba(255,255,255,0.10)' : 'rgba(6,182,212,0.45)') + ';background:' + (isPet ? 'rgba(255,255,255,0.03)' : 'rgba(6,182,212,0.10)') + ';color:' + (isPet ? 'var(--text-secondary,#94a3b8)' : 'var(--accent,#06b6d4)') + ';font-weight:700;font-size:12px;cursor:pointer;text-align:center;font-family:inherit;transition:all .15s">🧍 Human</button>' +
-        '<button id="edit-type-partner" data-edit-type="partner" style="padding:10px;border-radius:8px;border:1px solid ' + (isPet ? 'rgba(167,139,250,0.45)' : 'rgba(255,255,255,0.10)') + ';background:' + (isPet ? 'rgba(167,139,250,0.10)' : 'rgba(255,255,255,0.03)') + ';color:' + (isPet ? '#a78bfa' : 'var(--text-secondary,#94a3b8)') + ';font-weight:700;font-size:12px;cursor:pointer;text-align:center;font-family:inherit;transition:all .15s">🐾 Pet</button>' +
+      '<div class="cv2-form-type-grid">' +
+        '<button id="edit-type-explorer" data-edit-type="explorer" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 Human</button>' +
+        '<button id="edit-type-partner" data-edit-type="partner" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 Pet</button>' +
       '</div>' +
 
       '<div id="edit-avatar-preview" style="width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + avatarStyle + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px">' +
         (avatarUrl ? '' : '<span>' + _esc(initials) + '</span>') +
       '</div>' +
 
-      '<div style="text-align:center;margin-bottom:12px"><div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px">Avatar Emoji</div>' +
+      '<div style="text-align:center;margin-bottom:12px"><div class="cv2-form-label" style="margin-bottom:6px">Avatar Emoji</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center" id="edit-emoji-picker">' +
           EMOJI_OPTIONS.map(function (e) { return '<button class="cv2-emoji-opt' + (m.emoji === e ? ' cv2-emoji-sel' : '') + '" data-emoji="' + e + '" style="width:30px;height:30px;border-radius:6px;border:1px solid ' + (m.emoji === e ? 'rgba(6,182,212,0.5)' : 'rgba(255,255,255,0.08)') + ';background:' + (m.emoji === e ? 'rgba(6,182,212,0.15)' : 'rgba(255,255,255,0.03)') + ';font-size:14px;cursor:pointer;display:grid;place-items:center">' + e + '</button>'; }).join('') +
         '</div>' +
       '</div>' +
 
-      '<div style="margin-bottom:10px"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px">Image URL</label>' +
-        '<div style="display:flex;gap:6px">' +
-          '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;min-width:0">' +
-          '<button id="edit-random-img" style="padding:7px 10px;border-radius:6px;border:1px solid rgba(167,139,250,0.3);background:rgba(167,139,250,0.1);color:#a78bfa;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit">🎲 Random</button>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">Image URL</label>' +
+        '<div class="cv2-form-input-wrap">' +
+          '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-form-input" style="flex:1;min-width:0">' +
+          '<button id="edit-random-img" class="cv2-form-rand-btn">🎲 Random</button>' +
         '</div>' +
       '</div>' +
 
-      '<div style="margin-bottom:10px"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px">Name</label>' +
-        '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="e.g., Jordan Smith" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;box-sizing:border-box"></div>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">Name</label>' +
+        '<input type="text" id="edit-name" value="' + _escAttr(m.name) + '" placeholder="e.g., Jordan Smith" class="cv2-form-input"></div>' +
 
-      '<div style="margin-bottom:10px"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px">' + (isPet ? 'Species' : 'Role') + '</label>' +
-        '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;box-sizing:border-box"></div>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">' + (isPet ? 'Species' : 'Role') + '</label>' +
+        '<input type="text" id="edit-role" value="' + _escAttr(m.role || '') + '" placeholder="' + (isPet ? 'e.g., Trail Dog' : 'e.g., Medic · Navigator') + '" class="cv2-form-input"></div>' +
 
-      '<div style="margin-bottom:10px"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px">Body Weight: <span id="edit-weight-val" style="color:var(--accent,#06b6d4)">' + (m.weight || 75) + ' kg</span></label>' +
-        '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" style="width:100%;accent-color:var(--accent,#06b6d4)"></div>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">Body Weight: <span id="edit-weight-val" style="color:var(--accent,#06b6d4)">' + (m.weight || 75) + ' kg</span></label>' +
+        '<input type="range" id="edit-weight" min="1" max="300" value="' + (m.weight || 75) + '" step="0.5" class="cv2-form-slider"></div>' +
 
       // Pet size section — always rendered but hidden if explorer
-      '<div id="edit-pet-section" style="margin-bottom:10px;display:' + (isPet ? '' : 'none') + '"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px">Size</label>' +
+      '<div id="edit-pet-section" class="cv2-form-field" style="display:' + (isPet ? '' : 'none') + '"><label class="cv2-form-label">Size</label>' +
         '<div style="display:flex;gap:6px" id="edit-pet-size">' +
           PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" style="flex:1;padding:8px;border-radius:8px;border:1px solid ' + (m.petSize === s ? 'rgba(167,139,250,0.45)' : 'rgba(255,255,255,0.1)') + ';background:' + (m.petSize === s ? 'rgba(167,139,250,0.12)' : 'rgba(255,255,255,0.03)') + ';color:' + (m.petSize === s ? '#c4b5fd' : 'var(--text-secondary,#94a3b8)') + ';font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;text-transform:capitalize">' + s + '</button>'; }).join('') +
         '</div>' +
-        '<input type="range" id="edit-pet-size-slider" min="0" max="2" value="' + PET_SIZES.indexOf(m.petSize || 'medium') + '" step="1" style="width:100%;margin-top:6px;accent-color:#a78bfa">' +
+        '<input type="range" id="edit-pet-size-slider" min="0" max="2" value="' + PET_SIZES.indexOf(m.petSize || 'medium') + '" step="1" class="cv2-form-slider cv2-form-slider--purple" style="margin-top:6px">' +
         '<div style="display:flex;justify-content:space-between;font-size:8px;color:var(--text-tertiary,#64748b);margin-top:2px">' +
           PET_SIZES.map(function (s) { return '<span>' + PET_SIZE_LABELS[s] + '</span>'; }).join('') +
         '</div>' +
       '</div>' +
 
-      '<div style="margin-bottom:12px"><label style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px">Notes</label>' +
-        '<textarea id="edit-notes" rows="2" placeholder="Dietary needs, gear sharing, favorites..." style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;resize:vertical;box-sizing:border-box">' + _esc(m.notes || '') + '</textarea></div>' +
+      '<div class="cv2-form-field"><label class="cv2-form-label">Notes</label>' +
+        '<textarea id="edit-notes" rows="2" placeholder="Dietary needs, gear sharing, favorites..." class="cv2-form-textarea">' + _esc(m.notes || '') + '</textarea></div>' +
 
       '<div style="display:flex;gap:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)">' +
-        '<button id="edit-save-btn" style="flex:1;height:44px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(6,182,212,0.40);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px">' + (isNew ? '＋ Add' : '✓ Save') + '</button>' +
-        (!isNew ? '<button id="edit-delete-btn" style="height:44px;padding:0 14px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(239,68,68,0.30);background:rgba(239,68,68,0.10);color:#fca5a5;cursor:pointer;font-family:inherit">🗑 Delete</button>' : '') +
+        '<button id="edit-save-btn" class="cv2-form-btn cv2-form-btn--primary">' + (isNew ? '＋ Add' : '✓ Save') + '</button>' +
+        (!isNew ? '<button id="edit-delete-btn" class="cv2-form-btn--danger">🗑 Delete</button>' : '') +
       '</div>' +
       '</div>';
   }

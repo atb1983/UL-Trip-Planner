@@ -155,6 +155,18 @@ function lunarRiseSet(frac) {
   return { moonrise: fmt(riseHour), moonset: fmt(setHour) };
 }
 
+/**
+ * Peak viewing / transit time (when the moon is highest in the sky)
+ * based on fractional age. Returns a string in "HH:MM" format.
+ * New moon transits at ~12:00 (noon), full moon at ~00:00 (midnight).
+ */
+function lunarTransitTime(frac) {
+  var transitHour = (12 + (frac * 24)) % 24;
+  var hh = Math.floor(transitHour);
+  var mm = Math.round((transitHour - hh) * 60);
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+
 // ── Exports ──────────────────────────────────────────────────────────
 
 var LunarUtils = {
@@ -172,6 +184,7 @@ var LunarUtils = {
   stargazingLabel: stargazingLabel,
   lunarHint: lunarHint,
   lunarRiseSet: lunarRiseSet,
+  lunarTransitTime: lunarTransitTime,
   LUNAR_MONTHS: LUNAR_MONTHS,
   STARGAZING_THRESHOLDS: STARGAZING_THRESHOLDS,
   LUNAR_REF_NEW_MOON: LUNAR_REF_NEW_MOON,
