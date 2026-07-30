@@ -50,7 +50,7 @@
   // Override DEFAULT_TTL per-method. Keys are RPC method names.
   // Values are TTL in seconds. 0 = never cache.
   var METHOD_TTLS = {
-    getCurrentWeather:   21600,    // 15m — weather changes fast
+    getCurrentWeather:   21600,    // 6h — weather changes slowly enough to avoid rate limits
     getAstroEventsData: 43200,  // 12h — celestial events are stable
     reverseGeocode:     21600,  // 6h — location names rarely change
     getGearLibraryFull:  3600,  // 1h — gear library is admin-controlled

@@ -159,7 +159,7 @@ export const APP_CONSTANTS = {
   },
   WEATHER: {
     CACHE_VERSION: 'weather_v9',
-    CACHE_TTL: 900 // 15 mins
+    CACHE_TTL: 21600 // 6 hours
   },
   ASTRO: {
     CACHE_TTL: 43200 // 12 hours

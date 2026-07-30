@@ -313,6 +313,9 @@ export const WeatherInteractor = {
         if (f < minFeel) { minFeel = f; coldBlock = b; }
       });
 
+      const actualHigh = blocks.length > 0 ? Math.max(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
+      const actualLow = blocks.length > 0 ? Math.min(...blocks.map(b => b.main ? b.main.temp : (b.temp || 0))) : null;
+
       // Anchor the startSlot to the earliest available block of the day.
       const peakWithDt = peakBlock ? { ...provider.formatSlot(peakBlock), dt: peakBlock.dt } : provider.formatSlot(current, true);
       const coldWithDt = coldBlock ? { ...provider.formatSlot(coldBlock), dt: coldBlock.dt } : provider.formatSlot(current, true);
@@ -338,6 +341,8 @@ export const WeatherInteractor = {
         peakTime: peakBlock ? this._getFormattedTime(peakBlock.dt, tzOffset) : "Now",
         cold: coldWithDt,
         coldTime: coldBlock ? this._getFormattedTime(coldBlock.dt, tzOffset) : "Now",
+        actualHigh: actualHigh,
+        actualLow: actualLow,
         start: provider.formatSlot(startSlot || current),
         startTime: startSlot ? this._getFormattedTime(startSlot.dt, tzOffset) : "Now",
         hourly: hourlySource.slice(0, 24).map(b => ({

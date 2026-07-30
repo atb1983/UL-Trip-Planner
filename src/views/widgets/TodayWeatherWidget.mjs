@@ -222,7 +222,7 @@
     try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
-  function getWeather(loc) {
+  function getWeather(loc, forceRefresh) {
     if (typeof window === 'undefined' || !loc) return Promise.resolve(null);
     if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
       return Promise.resolve(null);
@@ -231,7 +231,7 @@
       ? { lat: loc.lat, lon: loc.lon, name: loc.name || '' }
       : (loc.name || loc);
     return Promise.resolve(
-      window.cachedRpc('getCurrentWeather', args, 'live', false)
+      window.cachedRpc('getCurrentWeather', args, 'live', false, { forceRefresh: !!forceRefresh })
     ).then(function (res) {
       if (res === null || typeof res !== 'object' || res.error) return null;
       return res;
@@ -328,8 +328,8 @@
     if (!slotEl) return;
     props = props || {};
     const locale = props.locale || detectLocale();
-
     const homeLocation = props.homeLocation || getHomeLocation();
+    var forceRefresh = !!props.forceRefresh;
 
     if (!homeLocation || typeof homeLocation.lat !== 'number' || (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
       slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
@@ -400,7 +400,7 @@
       try {
         if (typeof window !== 'undefined' && window.__tdWeatherService &&
             typeof window.__tdWeatherService.getWeatherData === 'function' && homeLocation) {
-          fc = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+          fc = window.__tdWeatherService.getWeatherData(homeLocation, forceRefresh, 'live');
         }
       } catch (_) {}
 
@@ -417,24 +417,11 @@
       var hum = weather.humidity != null ? parseFloat(weather.humidity) : null;
       setText('conditions-humidity', (hum != null && !isNaN(hum)) ? Math.round(hum) + '%' : '—');
 
-      // ── Min/max: prefer explicit current-weather bounds, then hourly scan ──
       var high = null, low = null;
-      if (weather) {
-        if (typeof weather.tempMin === 'number') low = weather.tempMin;
-        if (typeof weather.tempMax === 'number') high = weather.tempMax;
-      }
-      if ((high === null || low === null) && fc && fc.days && fc.days.length > 0) {
+      if (fc && fc.days && fc.days.length > 0) {
         var d0 = fc.days[0];
-        if (d0.hourly && d0.hourly.length > 0) {
-          for (var hi = 0; hi < d0.hourly.length; hi++) {
-            var hs = d0.hourly[hi];
-            if (hs.slot && typeof hs.slot.temp === 'number') {
-              var ht = hs.slot.temp;
-              if (high === null || ht > high) high = ht;
-              if (low === null || ht < low) low = ht;
-            }
-          }
-        }
+        if (typeof d0.actualHigh === 'number') high = d0.actualHigh;
+        if (typeof d0.actualLow === 'number') low = d0.actualLow;
       }
       if (high === null && typeof temp === 'number') high = temp;
       if (low === null && typeof temp === 'number') low = temp;
@@ -503,7 +490,7 @@
     if (weather) {
       renderWeather(weather);
     } else {
-      getWeather(homeLocation).then(function (w) {
+      getWeather(homeLocation, forceRefresh).then(function (w) {
         if (w) renderWeather(w);
         else setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
       }).catch(function () { /* swallow */ });
@@ -516,9 +503,10 @@
 
   function refreshTodayWeatherWidget(slotEl, data) {
     if (!slotEl) return;
-    const props = {};
+    var props = {};
     if (data && data.weather) props.weather = data.weather;
     if (data && data.homeLocation) props.homeLocation = data.homeLocation;
+    props.forceRefresh = true;
     mountTodayWeatherWidget(slotEl, props);
   }
 

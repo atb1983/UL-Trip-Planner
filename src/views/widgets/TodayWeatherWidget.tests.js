@@ -214,7 +214,7 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="conditions-condition"]').textContent === 'Rainy',
       'condition rendered as Rainy');
     t.assert(slot.querySelector('[data-bind="conditions-temp-range"]').textContent === '18° / 18°',
-      'temp range falls back to current temp when no forecast data');
+      'temp range falls back to current temp as both min and max when no forecast data');
     t.assert(slot.querySelector('[data-bind="conditions-wind"]').textContent === '18 km/h',
       'wind rendered as 18 km/h');
     t.assert(slot.querySelector('[data-bind="conditions-rain"]').textContent === '12%',
