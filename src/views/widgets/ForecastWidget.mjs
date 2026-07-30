@@ -175,15 +175,19 @@
     if (days.length > 0) {
       var d0 = days[0];
       var mpHigh = null, mpLow = null, mpEmoji = '⛅';
+      if (typeof d0.actualHigh === 'number') mpHigh = d0.actualHigh;
+      if (typeof d0.actualLow === 'number') mpLow = d0.actualLow;
       if (d0.hourly && d0.hourly.length > 0) {
         for (var mphi = 0; mphi < d0.hourly.length; mphi++) {
           var mphs = d0.hourly[mphi];
-          if (mphs.slot && typeof mphs.slot.temp === 'number') {
-            if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
-            if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
-          }
-          if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpEmoji === '⛅') {
-            mpEmoji = _conditionEmoji(mphs.slot.condition);
+          if (mphs.slot) {
+            if (typeof mphs.slot.temp === 'number') {
+              if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
+              if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
+            }
+            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpEmoji === '⛅') {
+              mpEmoji = _conditionEmoji(mphs.slot.condition);
+            }
           }
         }
       }
@@ -197,6 +201,9 @@
       if (!day) continue;
 
       var high = null, low = null;
+      if (typeof day.actualHigh === 'number') high = day.actualHigh;
+      if (typeof day.actualLow === 'number') low = day.actualLow;
+
       var maxRain = 0;
       var middayCond = '';
       if (day.hourly && day.hourly.length > 0) {
@@ -210,9 +217,9 @@
             if (typeof hs.slot.rain === 'number' && hs.slot.rain > maxRain) {
               maxRain = hs.slot.rain;
             }
-          }
-          if (hi >= 11 && hi <= 13 && hs.slot && hs.slot.condition && !middayCond) {
-            middayCond = hs.slot.condition;
+            if (hi >= 11 && hi <= 13 && hs.slot && hs.slot.condition && !middayCond) {
+              middayCond = hs.slot.condition;
+            }
           }
         }
       }
@@ -236,6 +243,7 @@
     if (!slotEl) return;
 
     var homeLocation = props.homeLocation || getHomeLocation();
+    var forceRefresh = !!props.forceRefresh;
 
     // Only show "Set location" when location is truly missing
     if (!homeLocation || typeof homeLocation.lat !== 'number' ||
@@ -269,7 +277,7 @@
       try {
         if (typeof window !== 'undefined' && window.__tdWeatherService &&
             typeof window.__tdWeatherService.getWeatherData === 'function') {
-          var weather = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+          var weather = window.__tdWeatherService.getWeatherData(homeLocation, forceRefresh, 'live');
           if (weather && weather.days && weather.days.length > 0) {
             _renderData(slotEl, weather);
             return;
@@ -282,7 +290,7 @@
         try {
           if (typeof window !== 'undefined' && window.__tdWeatherService &&
               typeof window.__tdWeatherService.getWeatherData === 'function') {
-            var retry = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+            var retry = window.__tdWeatherService.getWeatherData(homeLocation, forceRefresh, 'live');
             _renderData(slotEl, retry);
           }
         } catch (_) {}
@@ -294,7 +302,8 @@
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
         window.cachedRpc('getCurrentWeather',
           { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
-          'live', false
+          'live', false,
+          { forceRefresh: forceRefresh }
         ).then(function () {
           doFetch();
         }).catch(function () {
@@ -343,6 +352,7 @@
       if (data.weather) props.weather = data.weather;
       if (data.homeLocation) props.homeLocation = data.homeLocation;
     }
+    props.forceRefresh = true;
     mountForecastWidget(slotEl, props);
   }
 

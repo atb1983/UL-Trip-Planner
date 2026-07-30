@@ -129,6 +129,7 @@
   function mountTodayWeatherFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    var forceRefresh = !!props.forceRefresh;
 
     slotEl.innerHTML = '<style>' + CFW_CSS + '</style>' +
       '<div class="cfw-panel">' +
@@ -172,20 +173,20 @@
       try {
         if (loc && typeof loc.lat === 'number' && typeof window !== 'undefined' &&
             window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-          forecastData = window.__tdWeatherService.getWeatherData(loc, false, 'live');
+          forecastData = window.__tdWeatherService.getWeatherData(loc, forceRefresh, 'live');
         }
       } catch (_) {}
 
       if (loc && typeof loc.lat === 'number' && typeof window !== 'undefined' &&
           typeof window.cachedRpc === 'function') {
-        window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false)
+        window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false, { forceRefresh: forceRefresh })
           .then(function(weather) {
             if (!slotEl || !slotEl.isConnected) return;
             var fc = forecastData;
             if (!fc || !fc.days) {
               try {
                 if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-                  fc = window.__tdWeatherService.getWeatherData(loc, false, 'live');
+                  fc = window.__tdWeatherService.getWeatherData(loc, forceRefresh, 'live');
                 }
               } catch (_) {}
             }
@@ -209,6 +210,17 @@
 
     var locEl = slotEl.querySelector('#cfw-location');
     if (locEl) locEl.textContent = '📍 ' + (locName || 'Unknown');
+  }
+
+  function refreshTodayWeatherFull(slotEl, data) {
+    if (!slotEl) return;
+    var props = {};
+    if (data) {
+      if (data.weather) props.weather = data.weather;
+      if (data.homeLocation) props.homeLocation = data.homeLocation;
+    }
+    props.forceRefresh = true;
+    mountTodayWeatherFull(slotEl, props);
   }
 
   function _renderCfw(slotEl, weather, forecastData) {
@@ -245,20 +257,13 @@
     var feelsEl = slotEl.querySelector('#cfw-feels');
     if (feelsEl) feelsEl.textContent = (feelNum != null && !isNaN(feelNum)) ? Math.round(feelNum) + '°' : '--';
 
-    // ── Min/max from forecast hourly data ──
+    // ── Min/max: use full day peak/cold from forecastData (includes past + future blocks),
+    //    then fall back to hourly scan, then current temp ──
     var low = null, high = null;
     if (forecastData && forecastData.days && forecastData.days.length > 0) {
       var d0 = forecastData.days[0];
-      if (d0.hourly && d0.hourly.length > 0) {
-        for (var dhi = 0; dhi < d0.hourly.length; dhi++) {
-          var hs = d0.hourly[dhi];
-          if (hs.slot && typeof hs.slot.temp === 'number') {
-            var ht = hs.slot.temp;
-            if (low === null || ht < low) low = ht;
-            if (high === null || ht > high) high = ht;
-          }
-        }
-      }
+      if (typeof d0.actualLow === 'number') low = d0.actualLow;
+      if (typeof d0.actualHigh === 'number') high = d0.actualHigh;
     }
     if (high === null && typeof tempVal === 'number') high = tempVal;
     if (low === null && typeof tempVal === 'number') low = tempVal;
@@ -354,6 +359,7 @@
     window.TodayWeatherFullTemplate = null;
     window.mountTodayWeatherFull = mountTodayWeatherFull;
     window.unmountTodayWeatherFull = unmountTodayWeatherFull;
+    window.refreshTodayWeatherFull = refreshTodayWeatherFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('TodayWeatherFull', { mount: mountTodayWeatherFull, unmount: unmountTodayWeatherFull });
     }
