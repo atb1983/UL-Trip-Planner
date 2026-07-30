@@ -752,6 +752,10 @@
     }
 
     .up-danger .btn:hover {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .up-danger .btn:hover {
       background: rgba(239, 68, 68, 0.10);
     }
 
@@ -980,8 +984,6 @@
             <span class="up-section-action">Manage</span>
           </div>
           <div class="up-field"><span class="label">Email</span><span class="value">alex.hikes@example.com</span></div>
-          <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span
-                class="pill">changed 14d ago</span></span></div>
           <div class="up-field"><span class="label">Sessions</span><span class="value">3 active devices</span></div>
           <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span class="pill">changed 14d ago</span> <button class="pill up-change-pw-trigger" type="button">Change</button></span></div>
         </div>
@@ -1027,7 +1029,7 @@
             <div class="up-link-desc">Download a complete archive of trips, gear, journal entries, and preferences as
               JSON</div>
           </div>
-          <button class="btn">Export</button>
+          <button class="up-form-btn up-form-btn--primary" type="button">⬇ Export Data</button>
         </div>
         <div class="up-link-row">
           <div class="up-link-icon" aria-hidden="true">🗑️</div>
@@ -1036,7 +1038,7 @@
             <div class="up-link-desc">Permanently delete your account and all associated data. This action cannot be
               undone.</div>
           </div>
-          <button class="btn">Delete</button>
+          <button class="up-form-btn up-form-btn--danger" type="button">⚠️ Delete Account</button>
         </div>
       </div>
     </main>
