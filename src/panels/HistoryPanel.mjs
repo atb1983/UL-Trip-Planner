@@ -260,7 +260,7 @@ function _historyPanelBuildBodyHtml(props) {
   }
   html += '</div></div>';
 
-  html += (!hasTrips ? '' : '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>')
+  html += '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span class="panel-ico">⛶</span> Open Full Trip History</button>'
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
