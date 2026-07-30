@@ -344,7 +344,7 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <div id="slot-todayweather" data-widget="TodayWeather" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
-      <div id="slot-forecast" data-widget="Forecast" class="grid-span-2" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
