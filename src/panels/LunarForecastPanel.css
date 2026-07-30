@@ -195,6 +195,22 @@
 .lunar-table .lunar-td-action button:hover{background:rgba(6,182,212,0.2)}
 
 /* ═════════════════════════════════════════════════════════════════════
+   Illumination curve SVG (toggleable via overflow menu)
+   ═════════════════════════════════════════════════════════════════════ */
+.lunar-illum-curve-wrap{
+  margin-bottom:14px;
+  padding:10px 12px;
+  background:rgba(6,182,212,0.03);
+  border:1px solid rgba(6,182,212,0.12);
+  border-radius:var(--radius,12px);
+  transition:opacity 0.3s ease;
+}
+.lunar-illum-curve-wrap.hidden{display:none}
+.lunar-illum-curve-svg{width:100%;height:auto;overflow:visible;display:block}
+.lunar-illum-pt{transition:r 0.15s ease}
+.lunar-illum-pt:hover{r:6;filter:brightness(1.3)}
+
+/* ═════════════════════════════════════════════════════════════════════
    Detail subpanel
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-detail-root{padding:20px;font-family:'Inter',sans-serif;color:var(--text-primary,#f8fafc)}
@@ -257,7 +273,8 @@
   .lunar-dark-sky-card,
   .lunar-detail-glyph,
   .lunar-detail-glyph::after,
-  .lunar-hero {
+  .lunar-hero,
+  .lunar-illum-pt {
     animation: none !important;
     transition: none !important;
   }

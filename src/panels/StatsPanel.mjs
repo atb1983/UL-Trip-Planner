@@ -160,8 +160,8 @@
   function _renderDistanceSvgChart(monthlyData) {
     var data = (monthlyData && monthlyData.length) ? monthlyData : [18, 34, 42, 68, 85, 92, 45];
     var maxVal = Math.max.apply(null, data) || 100;
-    var width = 360, height = 120, padLeft = 30, padBottom = 20;
-    var chartW = width - padLeft - 10, chartH = height - padBottom - 10;
+    var width = 340, height = 80, padLeft = 28, padBottom = 16;
+    var chartW = width - padLeft - 8, chartH = height - padBottom - 6;
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
     var points = [];
     for (var i = 0; i < data.length; i++) {
@@ -175,19 +175,19 @@
       pathD += ' C ' + cx + ' ' + points[j - 1].y + ', ' + cx + ' ' + points[j].y + ', ' + points[j].x + ' ' + points[j].y;
     }
     var areaD = pathD + ' L ' + points[points.length - 1].x + ' ' + (height - padBottom) + ' L ' + points[0].x + ' ' + (height - padBottom) + ' Z';
+    var uid = '_d' + Math.random().toString(36).slice(2, 6);
     var svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" style="width:100%;height:auto;overflow:visible;">'
-      + '<defs><linearGradient id="distGrad" x1="0" y1="0" x2="0" y2="1">'
-      +   '<stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>'
-      +   '<stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0"/>'
+      + '<defs><linearGradient id="g' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+      +   '<stop offset="0%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.28"/>'
+      +   '<stop offset="100%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.0"/>'
       + '</linearGradient></defs>'
-      + '<line x1="' + padLeft + '" y1="' + (height - padBottom) + '" x2="' + width + '" y2="' + (height - padBottom) + '" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>'
-      + '<line x1="' + padLeft + '" y1="10" x2="' + width + '" y2="10" stroke="rgba(255,255,255,0.04)" stroke-dasharray="3,3" stroke-width="1"/>'
-      + '<path d="' + areaD + '" fill="url(#distGrad)"/>'
-      + '<path d="' + pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2.5" stroke-linecap="round"/>';
+      + '<line x1="' + padLeft + '" y1="' + (height - padBottom) + '" x2="' + width + '" y2="' + (height - padBottom) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
+      + '<path d="' + areaD + '" fill="url(#g' + uid + ')"/>'
+      + '<path d="' + pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     for (var k = 0; k < points.length; k++) {
       var pt = points[k];
-      svg += '<circle class="sp-chart-dp" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3.5" fill="var(--card,#111a2e)" stroke="var(--accent,#06b6d4)" stroke-width="2" style="cursor:pointer;transition:r 0.15s ease;"/>'
-        + '<text x="' + pt.x + '" y="' + (height - 4) + '" font-size="9" fill="var(--text-secondary,#94a3b8)" text-anchor="middle" font-family="Inter,sans-serif">' + pt.label + '</text>';
+      svg += '<circle class="sp-chart-dp" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3" fill="var(--accent,#06b6d4)" stroke="var(--card,#111a2e)" stroke-width="1.5" style="cursor:pointer;"/>'
+        + '<text x="' + pt.x + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" text-anchor="middle" font-family="Inter,sans-serif" font-weight="500">' + pt.label + '</text>';
     }
     svg += '</svg>';
     return svg;
@@ -196,21 +196,23 @@
   function _renderElevationSvgBars(monthlyElev) {
     var data = (monthlyElev && monthlyElev.length) ? monthlyElev : [240, 480, 620, 950, 1100, 1260, 500];
     var maxVal = Math.max.apply(null, data) || 1500;
-    var width = 360, height = 100, padLeft = 20, padBottom = 18;
+    var width = 340, height = 80, padLeft = 16, padBottom = 16;
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
-    var chartW = width - padLeft - 10, chartH = height - padBottom - 10;
-    var barW = (chartW / data.length) - 6;
+    var chartW = width - padLeft - 8, chartH = height - padBottom - 6;
+    var barW = Math.max(10, (chartW / data.length) - 5);
+    var uid = '_e' + Math.random().toString(36).slice(2, 6);
     var svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" style="width:100%;height:auto;overflow:visible;">'
-      + '<defs><linearGradient id="elevGrad" x1="0" y1="0" x2="0" y2="1">'
-      +   '<stop offset="0%" stop-color="var(--warning,#f59e0b)" stop-opacity="0.9"/>'
-      +   '<stop offset="100%" stop-color="var(--warning,#d97706)" stop-opacity="0.3"/>'
-      + '</linearGradient></defs>';
+      + '<defs><linearGradient id="g' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+      +   '<stop offset="0%" stop-color="var(--warning,#f59e0b)" stop-opacity="0.85"/>'
+      +   '<stop offset="100%" stop-color="var(--warning,#d97706)" stop-opacity="0.25"/>'
+      + '</linearGradient></defs>'
+      + '<line x1="' + padLeft + '" y1="' + (height - padBottom) + '" x2="' + width + '" y2="' + (height - padBottom) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>';
     for (var i = 0; i < data.length; i++) {
-      var x = padLeft + i * (barW + 6);
+      var x = padLeft + i * (barW + 5);
       var barH = (data[i] / maxVal) * chartH;
       var y = (height - padBottom) - barH;
-      svg += '<rect class="sp-chart-bar" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="4" fill="url(#elevGrad)" style="cursor:pointer;transition:opacity 0.15s ease;" opacity="0.9"/>'
-        + '<text x="' + (x + barW / 2) + '" y="' + (y - 4) + '" font-size="8" fill="var(--warning,#f59e0b)" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif">' + data[i] + 'm</text>';
+      svg += '<rect class="sp-chart-bar" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" style="cursor:pointer;"/>'
+        + '<text x="' + (x + barW / 2) + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" font-weight="500" text-anchor="middle" font-family="Inter,sans-serif">' + months[i] + '</text>';
     }
     svg += '</svg>';
     return svg;
