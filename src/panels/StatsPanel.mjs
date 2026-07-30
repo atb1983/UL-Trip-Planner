@@ -237,7 +237,7 @@
     return best;
   }
 
-  function _openBadgeDetailSubpanel(badgeObj, badges) {
+  function _openBadgeDetailSubpanel(badgeObj) {
     if (!badgeObj) return;
     var title = badgeObj.name || badgeObj.id;
     var emoji = badgeObj.emoji || '\u{1F3C5}';
@@ -250,7 +250,7 @@
     var sidePanel = document.getElementById('stats-detail-panel');
     if (sidePanel && sidePanel.offsetParent !== null) {
       document.getElementById('stats-bp-emoji').textContent = emoji;
-      document.getElementById('stats-bp-status').textContent = badgeObj.earned ? 'UNLOCKED' : 'LOCKED';
+      document.getElementById('stats-bp-status').textContent = badgeObj.earned ? _t('panel.stats.unlocked', 'Unlocked').toUpperCase() : _t('panel.stats.locked', 'Locked').toUpperCase();
       document.getElementById('stats-detail-name').textContent = title;
       var ds = document.getElementById('stats-detail-status');
       ds.textContent = statusLabel;
@@ -378,24 +378,25 @@
     // ── MAIN ──
     html += '<div class="stats-main stats-main-content">';
 
-    // Header with hero banner + view toggle
+    // Header with title, canon hero banner + view toggle
+    // Uses S.buildHeroBanner() for canon pattern
+    var heroHtml = (typeof S.buildHeroBanner === 'function') ? S.buildHeroBanner({
+      classPrefix: 'stats',
+      icon: '\u{1F3C6}',
+      title: _esc(level) + ' ' + _t('panel.stats.level', 'Level'),
+      stats: [
+        { icon: '\u{1F5FA}', value: stats.tripsCount, label: _t('panel.stats.trips', 'trips') },
+        { icon: '\u{1F4CF}', value: stats.totalDistance, label: 'km', accent: true },
+        { icon: '\u26F0', value: (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation), label: 'm', warning: true }
+      ]
+    }) : '';
     html += '<div class="stats-header">'
       + '<div>'
       +   '<div class="stats-title">' + _t('panel.stats.title', 'Stats & Achievements') + '</div>'
       +   '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + ' \u00B7 ' + _esc(level) + '</div>'
       + '</div>'
       + '<div class="header-aside">'
-      +   '<div class="stats-hero-banner stats-hero-banner--compact">'
-      +     '<div class="stats-hero-icon" aria-hidden="true">\u{1F3C6}</div>'
-      +     '<div class="stats-hero-body">'
-      +       '<div class="stats-hero-title">' + _esc(level) + ' ' + _t('panel.stats.level', 'Level') + '</div>'
-      +       '<div class="stats-hero-stats">'
-      +         '<span>\u{1F5FA} <strong>' + stats.tripsCount + '</strong> ' + _t('panel.stats.trips', 'trips') + '</span>'
-      +         '<span>\u{1F4CF} <strong class="stats-hero-accent">' + stats.totalDistance + '</strong> km</span>'
-      +         '<span>\u26F0 <strong class="stats-hero-warning">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> m</span>'
-      +       '</div>'
-      +     '</div>'
-      +   '</div>'
+      +   heroHtml
       +   '<div class="stats-view-toggle" role="group" aria-label="View mode">'
       +     '<button class="stats-view-chip active" data-view="grid" type="button">\u{1F3C6} ' + _t('panel.stats.badges', 'Badges') + '</button>'
       +     '<button class="stats-view-chip" data-view="trips" type="button">\u{1F4CB} ' + _t('panel.stats.tripLog', 'Trip Log') + '</button>'
@@ -477,12 +478,13 @@
     if (trips.length > 0) {
       html += '<table class="stats-table">'
         + '<thead><tr>'
-        + '<th style="width:30px;">#</th>'
+        + '<th class="stats-th-num">#</th>'
         + '<th>' + _t('panel.stats.trip', 'Trip') + '</th>'
         + '<th>' + _t('panel.stats.date', 'Date') + '</th>'
         + '<th>' + _t('panel.stats.distance', 'Distance') + '</th>'
         + '<th>' + _t('panel.stats.elevation', 'Elevation') + '</th>'
         + '<th>' + _t('panel.stats.baseWt', 'Base Wt') + '</th>'
+        + '<th class="stats-th-badges">' + _t('panel.stats.badgeCount', 'Badges') + '</th>'
         + '</tr></thead><tbody>';
       for (var tr = 0; tr < trips.length; tr++) {
         var t = trips[tr];
@@ -501,6 +503,7 @@
           + '<td><div class="stats-trip-stat-value">' + (tKm ? tKm + ' km' : '\u2014') + '</div></td>'
           + '<td><div class="stats-trip-stat-value">' + (tElev ? tElev + ' m' : '\u2014') + '</div></td>'
           + '<td><div class="stats-trip-stat-value">' + (tWt ? tWt + ' kg' : '\u2014') + '</div></td>'
+          + '<td><div class="stats-badge-cell">' + (t.badgeCount || t.earnedBadges || '\u2014') + '</div></td>'
           + '</tr>';
       }
       html += '</tbody></table>';
@@ -534,7 +537,7 @@
       + '<div class="stats-side-sub">' + _t('panel.stats.badgeDetailsSub', 'Tap any badge to view criteria, progress, and unlock history.') + '</div>'
       + '<div class="stats-badge-preview" id="stats-badge-preview">'
       +   '<span class="stats-badge-preview-emoji" id="stats-bp-emoji">' + (defaultBadge ? (defaultBadge.earned ? defaultBadge.emoji : '\u{1F512}') : '\u{1F3C5}') + '</span>'
-      +   '<div class="stats-badge-preview-status" id="stats-bp-status">' + (defaultBadge && defaultBadge.earned ? 'UNLOCKED' : 'LOCKED') + '</div>'
+      +   '<div class="stats-badge-preview-status" id="stats-bp-status">' + (defaultBadge && defaultBadge.earned ? _t('panel.stats.unlocked', 'Unlocked').toUpperCase() : _t('panel.stats.locked', 'Locked').toUpperCase()) + '</div>'
       + '</div>'
       + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.badge', 'Badge') + '</span><span class="stats-detail-value" id="stats-detail-name">' + (defaultBadge ? _esc(defaultBadge.name || defaultBadge.id) : '\u2014') + '</span></div>'
       + '<div class="stats-detail-row"><span class="stats-detail-key">' + _t('panel.stats.status', 'Status') + '</span><span class="stats-detail-value ' + (defaultBadge && defaultBadge.earned ? 'earned' : '') + '" id="stats-detail-status">' + (defaultBadge && defaultBadge.earned ? _t('panel.stats.earned', 'Earned') : _t('panel.stats.locked', 'Locked')) + '</span></div>'
@@ -636,7 +639,12 @@
         card.addEventListener('click', function () {
           var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
           if (!isNaN(idx) && badges[idx]) {
-            _openBadgeDetailSubpanel(badges[idx], badges);
+            _openBadgeDetailSubpanel(badges[idx]);
+            if (typeof window.globalShowToast === 'function') {
+              var name = badges[idx].name || badges[idx].id;
+              var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+              window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
+            }
           }
         });
         card.addEventListener('keydown', function (ev) {
@@ -644,7 +652,12 @@
             ev.preventDefault();
             var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
             if (!isNaN(idx) && badges[idx]) {
-              _openBadgeDetailSubpanel(badges[idx], badges);
+              _openBadgeDetailSubpanel(badges[idx]);
+              if (typeof window.globalShowToast === 'function') {
+                var name = badges[idx].name || badges[idx].id;
+                var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+                window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
+              }
             }
           }
         });
@@ -657,7 +670,8 @@
       shareBtn.addEventListener('click', function () {
         var name = document.getElementById('stats-detail-name');
         if (name && name.textContent && typeof navigator.share === 'function') {
-          navigator.share({ title: name.textContent, text: 'I earned the ' + name.textContent + ' badge on UL Trip Planner!' }).catch(function () {});
+          var shareTemplate = _t('panel.stats.shareText', 'I earned the {name} badge on UL Trip Planner!').replace('{name}', name.textContent);
+          navigator.share({ title: name.textContent, text: shareTemplate }).catch(function () {});
         } else if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('\u{1F4E4} ' + _t('panel.stats.shareHint', 'Copy your badge URL or take a screenshot to share!'), 'info');
         }
