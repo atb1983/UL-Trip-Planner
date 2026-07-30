@@ -6,13 +6,22 @@
   <meta name="viewport" content="width=1280" />
   <title>Trip Dialed — User Profile Mockup</title>
   <!-- Fonts from other mockups -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap"
-    rel="stylesheet">
   <style>
-    /* Base styles from dashboard_mockup.html */
+    @font-face {
+      font-family: 'Inter';
+      src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Sora';
+      src: url('/assets/fonts/Sora-Variable.woff2') format('woff2-variations');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
     :root {
       --bg-dark: hsl(210, 10%, 8%);
       --bg-mid: hsl(210, 15%, 12%);
@@ -61,16 +70,14 @@
       overflow-x: hidden;
     }
 
-    /* Layout from dashboard_mockup.html */
+    /* Layout — only canvas + inspector; no sidebar/toolbar/footer */
     .app {
       display: grid;
-      grid-template-rows: 28px auto 1fr 28px;
-      grid-template-columns: 56px 1fr 420px;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 1fr 420px;
       grid-template-areas:
-        "topbar topbar topbar"
-        "header  header  header"
-        "rail    canvas  inspector"
-        "footer  footer  footer";
+        "header  header"
+        "canvas  inspector";
       height: 100vh;
       max-width: 1440px;
       margin: 0 auto;
@@ -99,7 +106,7 @@
       width: 22px;
       height: 22px;
       border-radius: 6px;
-      background: linear-gradient(135deg, #4facfe 0%, #1d4ed8 100%);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-blue) 100%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -129,7 +136,7 @@
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: linear-gradient(135deg, rgba(167,139,250,1) 0%, rgba(167,139,250,0.7) 100%);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -156,8 +163,10 @@
     }
 
     .rail-icon {
-      width: 40px;
-      height: 40px;
+      min-width: 44px;
+      min-height: 44px;
+      width: 44px;
+      height: 44px;
       border-radius: 10px;
       display: flex;
       align-items: center;
@@ -172,6 +181,14 @@
     .rail-icon:hover {
       background: rgba(255, 255, 255, 0.05);
       color: var(--text-primary);
+    }
+
+    .rail-icon:focus-visible,
+    .qa-btn:focus-visible,
+    .ach:focus-visible,
+    .pill:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     .rail-icon.active {
@@ -459,7 +476,7 @@
       width: 84px;
       height: 84px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #06b6d4, #a78bfa);
+      background: linear-gradient(135deg, var(--accent), rgba(167,139,250,0.9));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -486,8 +503,8 @@
     }
 
     .up-tier-badge.pro {
-      background: linear-gradient(135deg, #f1c40f, #e67e22);
-      color: #1a1a1a;
+      background: linear-gradient(135deg, var(--warning) 0%, rgba(245,158,11,0.85) 100%);
+      color: var(--bg-dark);
     }
 
     .up-meta {
@@ -557,10 +574,11 @@
       transition: all 0.15s ease;
     }
 
-    .qa-btn:hover {
-      color: var(--text-primary);
-      border-color: rgba(255, 255, 255, 0.18);
-    }
+.qa-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+}
 
     .up-grid {
       display: grid;
@@ -573,6 +591,10 @@
       border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 14px;
       padding: 18px;
+    }
+
+    .up-section + .up-section {
+      margin-top: 12px;
     }
 
     .up-section-h {
@@ -697,7 +719,7 @@
 
     .up-connected-name {
       font-size: 10px;
-      color: #cbd5e1;
+      color: var(--text-primary);
       font-weight: 700;
     }
 
@@ -721,11 +743,11 @@
     }
 
     .up-danger .up-section-title {
-      color: #fca5a5;
+      color: var(--critical);
     }
 
     .up-danger .btn {
-      color: #fca5a5;
+      color: var(--critical);
       border-color: rgba(239, 68, 68, 0.30);
     }
 
@@ -745,28 +767,187 @@
       color: var(--text-secondary);
       cursor: pointer;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ach, .qa-btn, .rail-icon, .up-connected { transition: none; }
+      .ach:hover, .up-connected:hover { transform: none; }
+      .pulse { animation: none; }
+    }
+
+    /* ═══ Modals ══════════════════════════════════════════════════════════ */
+    .up-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      backdrop-filter: blur(4px);
+    }
+
+    .up-modal-overlay.open {
+      display: flex;
+    }
+
+    .up-modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      animation: modalIn 0.2s ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .up-modal-h {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .up-modal-title {
+      font-family: 'Sora', sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .up-modal-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-size: 14px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s ease;
+    }
+
+    .up-modal-close:hover {
+      background: rgba(255, 255, 255, 0.10);
+      color: var(--text-primary);
+    }
+
+    .up-modal-close:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .up-form-group {
+      margin-bottom: 12px;
+    }
+
+    .up-form-label {
+      display: block;
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+    }
+
+    .up-form-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      box-sizing: border-box;
+      transition: border-color 0.15s ease;
+    }
+
+    .up-form-input:focus {
+      border-color: rgba(6, 182, 212, 0.55);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+    }
+
+    .up-form-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .up-form-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .up-form-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      font-weight: 800;
+      font-size: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .up-form-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .up-form-btn--primary {
+      background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08));
+      border-color: rgba(6,182,212,0.40);
+      color: var(--accent);
+    }
+
+    .up-form-btn--primary:hover {
+      box-shadow: 0 8px 22px rgba(6,182,212,0.18);
+    }
+
+    .up-form-btn--ghost {
+      background: rgba(255,255,255,0.04);
+      border-color: rgba(255,255,255,0.10);
+      color: var(--text-secondary);
+    }
+
+    .up-form-btn--ghost:hover {
+      background: rgba(255,255,255,0.08);
+      color: var(--text-primary);
+    }
+
+    .up-form-btn--danger {
+      background: rgba(239,68,68,0.10);
+      border-color: rgba(239,68,68,0.30);
+      color: var(--critical);
+    }
+
+    .up-form-btn--danger:hover {
+      background: rgba(239,68,68,0.18);
+    }
+
+    .up-divider {
+      height: 1px;
+      background: rgba(255,255,255,0.06);
+      margin: 12px 0;
+    }
   </style>
 </head>
 
 <body>
   <div class="app">
-    <!-- Topbar -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">🏔️</div>
-        <span>TRIP DIALED</span>
-      </div>
-      <div class="topbar-right">
-        <span>☀️ 6:20 sunrise</span>
-        <span>·</span>
-        <span>📍 Mt Whitney, CA · 18°C</span>
-        <span>·</span>
-        <div class="user-pill">
-          <div class="av">A</div><span class="name">Alex</span>
-        </div>
-      </div>
-    </header>
-
     <!-- Header -->
     <section class="profile-header">
       <div class="profile-card">
@@ -784,32 +965,11 @@
           </div>
         </div>
         <div class="up-actions">
-          <button class="qa-btn">✏️ Edit profile</button>
+          <button class="qa-btn up-edit-profile-trigger" type="button">✏️ Edit profile</button>
           <button class="qa-btn">🚪 Sign out</button>
         </div>
       </div>
     </section>
-
-    <!-- Rail -->
-    <aside class="rail" role="navigation" aria-label="Dashboard rail navigation">
-      <div class="rail-icon" role="button" tabindex="0" onclick="window.location.href='dashboard_mockup.html'">
-        🏠
-        <span class="rail-tooltip">Dashboard</span>
-      </div>
-      <div class="rail-icon" role="button" tabindex="0" onclick="window.location.href='trip_designer_mockup.html'">
-        🗺️
-        <span class="rail-tooltip">Trip Designer</span>
-      </div>
-      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
-        👤
-        <span class="rail-tooltip">Profile</span>
-      </div>
-      <div class="rail-spacer"></div>
-      <div class="rail-icon">
-        ⚙️
-        <span class="rail-tooltip">Preferences</span>
-      </div>
-    </aside>
 
     <!-- Canvas -->
     <main class="canvas">
@@ -822,15 +982,15 @@
           <div class="up-field"><span class="label">Email</span><span class="value">alex.hikes@example.com</span></div>
           <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span
                 class="pill">changed 14d ago</span></span></div>
-          <div class="up-field"><span class="label">Two-factor auth</span><span class="value">✅ Enabled</span></div>
           <div class="up-field"><span class="label">Sessions</span><span class="value">3 active devices</span></div>
+          <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span class="pill">changed 14d ago</span> <button class="pill up-change-pw-trigger" type="button">Change</button></span></div>
         </div>
       </div>
 
-      <div class="up-section" style="margin-top: 12px;">
+      <div class="up-section">
         <div class="up-section-h">
-          <div class="up-section-title">🔗 Connected Services</div>
-          <span class="up-section-action">+ Connect more</span>
+          <div class="up-section-title">🔌 Enabled Plugins</div>
+          <span class="up-section-action">+ Browse plugins</span>
         </div>
         <div class="up-connected-grid">
           <div class="up-connected">
@@ -881,52 +1041,97 @@
       </div>
     </main>
 
-    <!-- Inspector -->
-    <aside class="inspector" role="complementary">
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h"><span class="emoji">🏆</span><span class="title">Lifetime Stats</span></div>
-          <span class="ic">Pathfinder</span>
+    <!-- Modals -->
+    <div id="modal-edit-profile" class="up-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
+      <div class="up-modal">
+        <div class="up-modal-h">
+          <div class="up-modal-title" id="edit-profile-title">✏️ Edit Profile</div>
+          <button class="up-modal-close" data-modal-close="modal-edit-profile" aria-label="Close">✕</button>
         </div>
-        <div class="stat-row"><span class="lbl">Trips completed</span><span class="val">14<span
-              class="trend up">+3</span></span></div>
-        <div class="stat-row"><span class="lbl">Total distance</span><span class="val">287<span
-              class="u">km</span></span></div>
-        <div class="stat-row"><span class="lbl">Total elevation</span><span class="val">18,420<span
-              class="u">m</span></span></div>
-        <div class="stat-row"><span class="lbl">Longest trip</span><span class="val">5<span class="u">d ·
-              85km</span></span></div>
-      </div>
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h"><span class="emoji">🏅</span><span class="title">Achievements</span></div>
-          <span class="ic">7 of 12</span>
+        <div class="up-form-group">
+          <label class="up-form-label">Name</label>
+          <input class="up-form-input" type="text" value="Alex" placeholder="Your name" />
         </div>
-        <div class="ach-grid" role="list">
-          <div class="ach earned" role="listitem" aria-label="First Trip earned" title="First Trip">🥾</div>
-          <div class="ach earned" role="listitem" aria-label="10 Trips earned" title="10 Trips">🔟</div>
-          <div class="ach earned" role="listitem" aria-label="100km earned" title="100km Club">💯</div>
-          <div class="ach earned" role="listitem" aria-label="UL Pioneer earned" title="UL Pioneer · sub-5kg base">⚡
-          </div>
-          <div class="ach earned" role="listitem" aria-label="Pathfinder earned" title="Pathfinder · 5+ trips">🧭</div>
-          <div class="ach earned" role="listitem" aria-label="Multi-day earned" title="Multi-day · 3+ day trip">🌙</div>
-          <div class="ach earned" role="listitem" aria-label="Storm Watcher earned"
-            title="Storm Watcher · bad weather trip">⛈️</div>
-          <div class="ach locked" role="listitem" aria-label="Pioneer locked" title="Pioneer · 15+ trips">🔒</div>
+        <div class="up-form-group">
+          <label class="up-form-label">Email</label>
+          <input class="up-form-input" type="email" value="alex.hikes@example.com" placeholder="you@example.com" />
+        </div>
+        <div class="up-form-group">
+          <label class="up-form-label">Image URL</label>
+          <input class="up-form-input" type="text" value="" placeholder="https://... (leave empty for initials)" />
+        </div>
+        <div class="up-form-actions">
+          <button class="up-form-btn up-form-btn--ghost" data-modal-close="modal-edit-profile">Cancel</button>
+          <button class="up-form-btn up-form-btn--primary" data-modal-close="modal-edit-profile">✓ Save Changes</button>
         </div>
       </div>
-    </aside>
+    </div>
 
-    <!-- Footer -->
-    <footer class="footer">
-      <div class="left">
-        <span class="live"><span class="pulse"></span> PROFILE</span>
+    <div id="modal-change-password" class="up-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="change-pw-title">
+      <div class="up-modal">
+        <div class="up-modal-h">
+          <div class="up-modal-title" id="change-pw-title">🔒 Change Password</div>
+          <button class="up-modal-close" data-modal-close="modal-change-password" aria-label="Close">✕</button>
+        </div>
+        <div class="up-form-group">
+          <label class="up-form-label">Current Password</label>
+          <input class="up-form-input" type="password" placeholder="Enter current password" />
+        </div>
+        <div class="up-divider"></div>
+        <div class="up-form-group">
+          <label class="up-form-label">New Password</label>
+          <input class="up-form-input" type="password" placeholder="Min 8 characters" />
+        </div>
+        <div class="up-form-group">
+          <label class="up-form-label">Confirm New Password</label>
+          <input class="up-form-input" type="password" placeholder="Re-enter new password" />
+        </div>
+        <div class="up-form-actions">
+          <button class="up-form-btn up-form-btn--ghost" data-modal-close="modal-change-password">Cancel</button>
+          <button class="up-form-btn up-form-btn--danger" data-modal-close="modal-change-password">🗑 Reset Password</button>
+        </div>
       </div>
-      <div class="right">
-        <span>⌘, Preferences</span>
-      </div>
-    </footer>
-  </div>
-</body>
+    </div>
+
+    <script>
+      (function () {
+        var editBtn = document.querySelector('.up-edit-profile-trigger');
+        var changePwBtn = document.querySelector('.up-change-pw-trigger');
+        var closeButtons = document.querySelectorAll('[data-modal-close]');
+
+        function openModal(id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.classList.add('open');
+          var firstInput = el.querySelector('.up-form-input');
+          if (firstInput) setTimeout(function () { firstInput.focus(); }, 80);
+        }
+
+        function closeModal(id) {
+          var el = document.getElementById(id);
+          if (el) el.classList.remove('open');
+        }
+
+        if (editBtn) editBtn.addEventListener('click', function () { openModal('modal-edit-profile'); });
+        if (changePwBtn) changePwBtn.addEventListener('click', function () { openModal('modal-change-password'); });
+
+        closeButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () { closeModal(this.getAttribute('data-modal-close')); });
+        });
+
+        document.querySelectorAll('.up-modal-overlay').forEach(function (overlay) {
+          overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) closeModal(overlay.id);
+          });
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            document.querySelectorAll('.up-modal-overlay.open').forEach(function (m) { closeModal(m.id); });
+          }
+        });
+      })();
+    </script>
+  </body>
 
 </html>
