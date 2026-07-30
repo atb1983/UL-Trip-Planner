@@ -176,10 +176,13 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     
     + '</style>';
 
-  function heroPhaseCard(showCalendar) {
+  function heroPhaseCard(showCalendar, planMoonTs) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
     var calendarBtn = showCalendar
       ? '<button type="button" class="lunar-calendar-btn" onclick="_exportLunarICS()">📅 Add to Calendar</button>'
+      : '';
+    var planTripBtn = showCalendar && planMoonTs
+      ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '">🧭 Plan Trip</button>'
       : '';
     var circumference = 2 * Math.PI * 24;
     var dashOffset = circumference - (illum / 100) * circumference;
@@ -190,8 +193,11 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + '<div class="lunar-hero-illum">' + illum + '% Illuminated</div>'
       + '<div class="lunar-hero-meta">Next full moon · ' + _lunarDateLabel(nextFull) + '</div>'
       + '<div class="lunar-hero-actions">'
-      + '<div class="lunar-hero-hint">' + hint + '</div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
+      + planTripBtn
       + calendarBtn
+      + '</div>'
+      + '<div class="lunar-hero-hint">' + hint + '</div>'
       + '</div>'
       + '</div>'
       + '<div class="lunar-illum-ring" aria-label="' + illum + '% illuminated">'
@@ -233,7 +239,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var html = '<div class="sheet-condensed">';
   html += lunarStyle;
   html += '<div style="padding:14px 16px 8px;position:relative;">'
-    + '<div style="position:absolute;top:10px;right:14px;font-size:10px;color:var(--text-tertiary,#64748b);font-weight:600;">🌙 Lunar</div>'
     + '<div style="font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite">🌙</div>'
     + '<div class="panel-condensed-title">Lunar Forecast</div>'
     + '<div class="panel-condensed-sub">28-day moon phases, illumination & dark-sky windows</div>'
@@ -265,7 +270,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
 
   // Hero phase card (above toolbar — canonical order)
-  html += heroPhaseCard(true);
+  html += heroPhaseCard(true, newMoons.length > 0 ? newMoons[0].getTime() : null);
 
   // Toolbar: search + overflow (⋯) menu
   html += '<div class="lunar-full-toolbar">'
