@@ -61,7 +61,7 @@
   gap: 12px; padding: 14px 18px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
   background: rgba(15,23,42,0.85); backdrop-filter: blur(16px);
-  flex-shrink: 0; flex-wrap: wrap;
+  flex-shrink: 0; flex-wrap: wrap; position: relative; z-index: 10;
 }
 .mp-header-title {
   font-family: 'Outfit', sans-serif; font-weight: 800;
@@ -112,7 +112,7 @@
 .mp-popover {
   position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
   background: rgba(15,23,42,0.95); border: 1px solid rgba(255,255,255,0.12);
-  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 100;
+  border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
   box-shadow: 0 12px 30px rgba(0,0,0,0.5);
   backdrop-filter: blur(16px);
 }
@@ -188,17 +188,17 @@
 
 /* ── Search bar in sidebar ──────────────────────────────────────── */
 .mp-search-wrap {
-  display: flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: var(--radius-sm, 8px);
+  display: flex; align-items: center; gap: 3px; height: 26px;
+  padding: 0 6px; border-radius: 5px;
   background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   transition: border-color 0.15s;
 }
 .mp-search-wrap:focus-within { border-color: rgba(6,182,212,0.35); }
-.mp-search-wrap .search-ico { font-size: 12px; opacity: 0.4; flex-shrink: 0; }
+.mp-search-wrap .search-ico { font-size: 10px; opacity: 0.4; flex-shrink: 0; }
 .mp-search-wrap input {
   flex: 1; background: transparent; border: none; outline: none;
-  font-size: 11px; color: var(--text-primary, #f8fafc);
-  font-family: inherit; font-weight: 600;
+  font-size: 10px; color: var(--text-primary, #f8fafc);
+  font-family: inherit; font-weight: 600; line-height: 1;
 }
 .mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
 
@@ -293,6 +293,11 @@
   width: 100%;
 }
 .mp-calc-route-btn:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.55); }
+.mp-calc-route-btn:disabled {
+  opacity: 0.35; cursor: not-allowed; pointer-events: none;
+  filter: grayscale(0.5);
+  background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06);
+}
 
 /* ── Create Trip button ─────────────────────────────────────────── */
 .mp-btn-primary {
@@ -329,7 +334,7 @@
   background: rgba(0,0,0,0.4);
   border-top: 1px solid rgba(255,255,255,0.08);
   padding: 12px 18px; display: flex; flex-direction: column; gap: 8px;
-  flex-shrink: 0; transition: padding 0.2s ease;
+  flex-shrink: 0;
 }
 .mp-elevation-header {
   display: flex; align-items: center; justify-content: space-between;
@@ -338,4 +343,75 @@
 .mp-elevation-header h4 {
   margin: 0; color: var(--text-tertiary, #64748b); font-size: 9px; font-weight: 900;
   text-transform: uppercase; letter-spacing: 1.2px;
+}
+
+/* ── Empty state ────────────────────────────────────────────────── */
+.mp-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 48px 24px; text-align: center; gap: 8px;
+}
+.mp-empty-ico { font-size: 40px; opacity: 0.6; margin-bottom: 4px; }
+.mp-empty-title {
+  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 15px;
+  color: var(--text-primary, #f8fafc); letter-spacing: -0.2px;
+}
+.mp-empty-desc {
+  font-size: 11px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.5; max-width: 220px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MAPVIEW INLINE MODE OVERRIDES
+   Hide MapView's internal chrome when it renders inside our panel's
+   #map-inline-container. Our panel provides all the chrome.
+   ═══════════════════════════════════════════════════════════════════ */
+#map-inline-container #map-view-modal {
+  position: relative !important; inset: auto !important;
+  z-index: auto !important; background: transparent !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  padding: 0 !important; display: flex !important;
+  align-items: stretch !important; justify-content: stretch !important;
+  width: 100% !important; height: 100% !important;
+}
+#map-inline-container #map-view-modal .map-panel {
+  width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important;
+  border-radius: 0 !important;
+}
+/* Hide MapView's own chrome — our panel provides it */
+#map-inline-container #map-view-modal .map-header,
+#map-inline-container #map-view-modal .map-sidebar,
+#map-inline-container #map-view-modal .map-footer,
+#map-inline-container #map-view-modal .map-elevation-profile { display: none !important; }
+/* Make MapView's body + container fill our map area */
+#map-inline-container #map-view-modal .map-body { flex: 1 !important; display: flex !important; }
+#map-inline-container #map-view-modal #map-view-container { flex: 1 !important; min-height: 0 !important; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 960px) {
+  .mp-body { flex-direction: column; }
+  .mp-sidebar {
+    width: 100%; max-width: none; max-height: 45%;
+    border-left: none; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+}
+@media (max-width: 560px) {
+  .mp-body { flex-direction: column; }
+  .mp-sidebar {
+    width: 100%; max-width: none; max-height: 55%;
+    border-left: none; border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.4);
+  }
+  .mp-sidebar.collapsed { bottom: auto; top: 0; height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-sidebar, .mp-elevation, .mp-pill, .mp-locate-btn,
+  .mp-open-full-btn, .mp-popover-item, .mp-sidebar-toggle,
+  .mp-add-wp-btn, .mp-calc-route-btn,
+  .mp-btn-primary, .mp-wp-item, .mp-wp-remove { transition: none !important; }
 }

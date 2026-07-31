@@ -126,6 +126,7 @@
       + '<div class="mp-header-title">'
       + '<span aria-hidden="true">🗺️</span> <span data-i18n="panel.map.title">MAP</span>'
       + '<span class="mp-header-sub">' + _escM(home.name) + '</span>'
+      + '<button type="button" class="mp-locate-btn" id="mp-locate-btn" aria-label="Locate me" data-i18n-aria-label="panel.map.locateMe" title="Locate me">📍</button>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
 
@@ -217,7 +218,7 @@
 
       // Actions
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
-      + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Hiking Route</button>'
+      + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" disabled data-i18n="panel.map.calcRoute">🧭 Calculate Hiking Route</button>'
       + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="panel.map.createTrip">🚀 Create Trip from Route</button>'
 
       + '</div>' // .mp-sidebar-content
@@ -718,10 +719,12 @@
     var distEl = _slotEl.querySelector('#mp-stat-dist');
     var elevEl = _slotEl.querySelector('#mp-stat-elev');
     var durEl = _slotEl.querySelector('#mp-stat-dur');
+    var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
     if (wps.length < 2) {
       if (distEl) distEl.textContent = '--';
       if (elevEl) elevEl.textContent = '+-- m';
       if (durEl) durEl.textContent = '-- hrs';
+      if (calcBtn) calcBtn.disabled = true;
       return;
     }
     var totalDist = 0;
@@ -730,6 +733,7 @@
     }
     var estAscent = Math.round(totalDist * 25);
     var estHours = totalDist / 4.5;
+    if (calcBtn) calcBtn.disabled = false;
     if (distEl) distEl.textContent = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     if (elevEl) elevEl.textContent = '+~' + estAscent.toLocaleString() + ' m';
     if (durEl) durEl.textContent = '~' + Math.round(estHours) + ' hrs';
