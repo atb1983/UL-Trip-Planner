@@ -153,14 +153,45 @@
     return { tag: tag, title: name, sub: sub, location: region || name, ctaHref: ctaHref, image: imgUrl, emoji: emoji };
   }
 
+  function getSavedRoutes() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_saved_routes');
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length > 0) return arr;
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function formatRoute(route) {
+    if (!route) return null;
+    var name = route.name || 'Untitled Route';
+    var activity = route.activity || 'hiking';
+    var emoji = (activity === 'hiking' ? '⛰️' : activity === 'cycling' ? '🚴' : activity === 'running' ? '🏃' : activity === 'walking' ? '🚶' : '📍');
+    var dist = route.distance ? route.distance.toFixed(1) + ' km' : '';
+    var dur = route.duration ? (route.duration >= 60 ? Math.round(route.duration / 60) + 'h' : route.duration + 'm') : '';
+    var parts = [dist, dur].filter(Boolean);
+    var details = parts.join(' · ') || activity.charAt(0).toUpperCase() + activity.slice(1);
+    var tag = '📂 Saved Route';
+    var sub = 'Revisit your saved route: ' + name + '. ' + (details ? details + '.' : '');
+    return { tag: tag, title: name, sub: sub, location: '', ctaHref: '#', image: '', emoji: emoji };
+  }
+
   function getFeatured() {
     var places = getPlaces();
     if (places.length > 0) {
       var pick = pickFeatured(places);
       if (pick) return formatPlace(pick);
     }
-    // Fallback to CURATED array if no custom places saved
-    return formatPlace(pickFeatured(CURATED));
+    var routes = getSavedRoutes();
+    if (routes.length > 0) {
+      var rPick = pickFeatured(routes);
+      if (rPick) return formatRoute(rPick);
+    }
+    return null;
   }
 
   function _buildDraft(choice) {
@@ -170,6 +201,7 @@
     // Destination / origin from inspiration data
     if (place.name) draft.destination = place.name;
     else if (choice.name) draft.destination = choice.name;
+    else if (choice.title) draft.destination = choice.title;
 
     if (place.locationName) draft.origin = place.locationName;
 
@@ -329,7 +361,15 @@
     var locale = props.locale || detectLocale();
     var data = props.data || getFeatured();
     if (!data) {
-      data = { tag: '✨ Daily inspiration', title: 'Explore Favourites', sub: 'Save places to see personalized trip inspiration here.', image: '', emoji: '🏕️' };
+      slotEl.innerHTML = window.BaseWidget.container(
+        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        '<div style="padding:12px;text-align:center;">' +
+          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Save routes or favourite places to see inspiration here.</div>' +
+        '</div>',
+        'empty insp-widget',
+        { labelledBy: 'insp-widget-title' }
+      );
+      return;
     }
 
     var bgUrl = data.image || _pickUnsplash();

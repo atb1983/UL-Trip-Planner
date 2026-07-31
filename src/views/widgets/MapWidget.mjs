@@ -1,15 +1,18 @@
 /**
- * MapWidget.mjs — compact location info card.
- * =====================================================
+ * MapWidget.mjs — dashboard location + mini-map preview.
+ * ======================================================
  *
- * Shows the user's saved location with Wikipedia summary, Unsplash photo,
- * and a quick link to the full map panel. Data is cached in localStorage
- * so it persists across sessions without re-fetching.
+ * Shows the user's home location with a compact Leaflet map preview,
+ * Wikipedia summary, and quick actions. The mini map is rendered
+ * via window.mapLeaflet.ensureLeaflet() and fits cleanly inside the
+ * widget card.
  *
  * Mount contract:
  *   window.mountMapWidget(slotEl, props) → fills slot.innerHTML
- *   window.unmountMapWidget(slotEl)      → clears slot
- *   window.refreshMapWidget(slotEl)       → re-mounts with fresh data
+ *   window.unmountMapWidget(slotEl)      → clears slot + destroys map
+ *   window.refreshMapWidget(slotEl)       → clears cache + re-mounts
+ *
+ * NO `import` statements — GAS include-pipeline gotcha.
  */
 
 (function () {
@@ -17,23 +20,75 @@
 
   var CACHE_KEY = 'user_location_info_cache';
 
-  // ── Empty state (no location set) ────────────────────────────────
+  // ── CSS ──────────────────────────────────────────────────────
+
+  var MAP_CSS = ''
+    + '.dash-map-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
+    + '.dash-map-preview{position:relative;width:100%;height:180px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:#0b0f19;margin-bottom:8px}'
+    + '.dash-map-preview .leaflet-container{background:#0b0f19!important;font-family:inherit}'
+    + '.dash-map-preview .leaflet-control-zoom{display:none}'
+    + '.dash-map-preview .leaflet-popup{font-family:Inter,sans-serif;font-size:11px}'
+    + '.dash-map-loc{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;line-height:1.3}'
+    + '.dash-map-coords{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px}'
+    + '.dash-map-summary{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    + '.dash-map-actions{display:flex;gap:8px}'
+    + '.dash-map-actions button{height:32px;border-radius:8px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;transition:all 0.15s ease;border:none;outline:none}'
+    + '.dash-map-actions button:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.dash-map-primary{flex:1;background:var(--accent,#06b6d4);color:#0b0f19;box-shadow:0 2px 8px rgba(6,182,212,0.25)}'
+    + '.dash-map-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}'
+    + '.dash-map-secondary{background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08)}'
+    + '.dash-map-secondary:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}'
+    + '.dash-map-empty{text-align:center;padding:10px 4px 4px}'
+    + '.dash-map-empty-ico{font-size:32px;margin-bottom:6px;opacity:0.9}'
+    + '.widget-mini-preview .dash-map-preview{display:none}'
+    + '[data-widget-state="mini"] .dash-map-preview{display:none!important}'
+    + '@media (prefers-reduced-motion:reduce){.dash-map-actions button{transition:none!important}}';
+
+  // ── Templates ────────────────────────────────────────────────
 
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title', i18nKey: 'widget.title.myLocation' });
-    return window.BaseWidget.container(
-      h + '<div class="widget-body" style="text-align:center;padding:8px 4px 4px;">' +
-        '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🌍</div>' +
-        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;margin-bottom:4px;color:var(--text-primary,#f8fafc);">No location set</div>' +
-        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;">Set your home base for local info and maps.</div>' +
-        '<button id="dash-map-set-btn" type="button" class="widget-cta" style="font-size:11px;">📍 Set Location</button>' +
-      '</div>',
-      'dashboard-map-widget empty',
-      { labelledBy: 'dash-map-title' }
-    );
+    return '<style>' + MAP_CSS + '</style>'
+      + window.BaseWidget.container(
+        '<div class="dash-map-root">' + h +
+          '<div class="dash-map-empty">' +
+            '<div class="dash-map-empty-ico" aria-hidden="true">🌍</div>' +
+            '<div style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">No location set</div>' +
+            '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;">Set your home base for local info and maps.</div>' +
+            '<button id="dash-map-set-btn" type="button" class="dash-map-actions" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:7px 14px;border-radius:8px;font-family:Outfit,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 2px 8px rgba(6,182,212,0.25);">📍 Set Location</button>' +
+          '</div>' +
+        '</div>',
+        'dashboard-map-widget empty',
+        { labelledBy: 'dash-map-title' }
+      );
   })();
 
-  // ── HELPERS ──────────────────────────────────────────────────────
+  var POPULATED_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title' });
+
+    var miniPreview = '<div class="widget-mini-preview" style="display:flex;align-items:center;gap:8px;padding:4px 2px 6px;">'
+      + '<span style="font-size:18px;" aria-hidden="true">📍</span>'
+      + '<span data-bind="map-name" style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">--</span>'
+      + '</div>';
+
+    return '<style>' + MAP_CSS + '</style>'
+      + window.BaseWidget.container(
+        '<div class="dash-map-root">' + h + miniPreview +
+          '<div class="dash-map-preview" id="dash-map-preview"></div>' +
+          '<div class="dash-map-loc" data-bind="map-name">--</div>' +
+          '<div class="dash-map-coords" data-bind="map-coords">--</div>' +
+          '<div class="dash-map-summary" data-bind="map-summary"></div>' +
+          '<div class="dash-map-actions">' +
+            '<button type="button" id="dash-map-explore-btn" class="dash-map-primary">🗺️ Explore Map</button>' +
+            '<button type="button" id="dash-map-change-btn" class="dash-map-secondary" title="Change location">✏️</button>' +
+          '</div>' +
+        '</div>',
+        'dashboard-map-widget',
+        { labelledBy: 'dash-map-title' }
+      );
+  })();
+
+  // ── Helpers ──────────────────────────────────────────────────
 
   function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -82,21 +137,11 @@
     }
   }
 
-  /**
-   * Fetch Wikipedia summary via WikiService (centralized cache).
-   * @param {string} query — location name to search for
-   * @returns {Promise<{summary: string, thumbnail: string, url: string}|null>}
-   */
   function _fetchWikipedia(query) {
     if (!query || typeof window === 'undefined' || !window.WikiService) return Promise.resolve(null);
     return window.WikiService.getSummary(query);
   }
 
-  /**
-   * Fetch Unsplash image via RPC.
-   * @param {string} query — location name
-   * @returns {Promise<string>} — image URL or empty string
-   */
   function _fetchUnsplash(query) {
     if (!query) return Promise.resolve('');
     if (typeof window === 'undefined' || typeof window.cachedRpc !== 'function') {
@@ -107,21 +152,14 @@
       .catch(function () { return ''; });
   }
 
-  /**
-   * Fetch fresh location data (Wikipedia + Unsplash) and cache it.
-   * @param {string} locationName
-   * @returns {Promise<Object>} — cache-compatible data object
-   */
   function _fetchLocationData(locationName) {
     if (!locationName) return Promise.resolve(null);
-
     return Promise.all([
       _fetchWikipedia(locationName),
       _fetchUnsplash(locationName)
     ]).then(function (results) {
       var wiki = results[0] || {};
       var unsplashImg = results[1] || '';
-
       var cacheData = {
         locationName: locationName,
         wikiSummary: wiki.summary || '',
@@ -130,93 +168,108 @@
         unsplashImage: unsplashImg,
         fetchedAt: Date.now()
       };
-
       _writeCache(cacheData);
       return cacheData;
     });
   }
 
-  /**
-   * Build the populated widget HTML.
-   * @param {string} name — location name
-   * @param {number} lat
-   * @param {number} lon
-   * @param {Object|null} cache — cached Wikipedia/Unsplash data, or null
-   * @param {boolean} loading — true while fetching
-   * @param {string|null} error — error message if fetch failed
-   * @returns {string} HTML
-   */
-  function _buildPopulatedHtml(name, lat, lon, cache, loading, error) {
-    var coordsStr = lat.toFixed(2) + '\u00B0, ' + lon.toFixed(2) + '\u00B0';
-    var metaHtml = '<span class="w-meta" style="font-size:10px;background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-radius:12px;padding:2px 8px;border:1px solid rgba(6,182,212,0.25);">' + _esc(coordsStr) + '</span>';
+  // ── Mini map ─────────────────────────────────────────────────
 
-    var h = window.BaseWidget.header('\uD83D\uDCCD', _esc(name), null, {
-      titleId: 'dash-map-title',
-      metaHtml: metaHtml
-    });
+  function _bootMiniMap(containerEl, lat, lon, name) {
+    if (!containerEl || typeof window === 'undefined') return;
+    if (!window.mapLeaflet || typeof window.mapLeaflet.ensureLeaflet !== 'function') return;
 
-    var body = '<div class="widget-body" style="padding:2px 0 4px;">';
-
-    // ── Wikipedia summary ──
-    if (loading) {
-      body += '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;min-height:44px;">' +
-        '<div style="width:48px;height:48px;flex-shrink:0;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:18px;">\u23F3</div>' +
-        '<div style="flex:1;min-width:0;"><div style="font-size:10px;color:var(--text-tertiary,#64748b);line-height:1.35;">Loading location info\u2026</div></div>' +
-      '</div>';
-    } else if (error) {
-      body += '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;">' +
-        '<div style="width:48px;height:48px;flex-shrink:0;border-radius:8px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.15);display:flex;align-items:center;justify-content:center;font-size:18px;">\uD83D\uDD0D</div>' +
-        '<div style="flex:1;min-width:0;"><div style="font-size:10px;color:var(--text-tertiary,#64748b);line-height:1.35;">' + _esc(error) + '</div></div>' +
-      '</div>';
-    } else if (cache && (cache.wikiSummary || cache.wikiThumbnail || cache.unsplashImage)) {
-      // Location info row: thumbnail + summary
-      if (cache.unsplashImage || cache.wikiThumbnail) {
-        var imgUrl = cache.unsplashImage || cache.wikiThumbnail;
-        body += '<div style="display:flex;align-items:flex-start;gap:10px;padding:4px 0;">';
-        body += '<div style="width:56px;height:56px;flex-shrink:0;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);">' +
-          '<img src="' + _esc(imgUrl) + '" alt="" class="dash-map-img" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">' +
-        '</div>';
-        if (cache.wikiSummary) {
-          var summary = cache.wikiSummary;
-          if (summary.length > 200) summary = summary.substring(0, 200).replace(/\s+\S*$/, '') + '\u2026';
-          body += '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;">' + _esc(summary) + '</div>' +
-            (cache.wikiUrl ? '<a href="' + _esc(cache.wikiUrl) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:3px;margin-top:4px;font-size:9px;font-weight:700;color:var(--accent,#06b6d4);text-decoration:none;">\uD83D\uDD17 Wikipedia <span style="font-size:8px;">\u2197</span></a>' : '') +
-          '</div>';
-        }
-        body += '</div>';
-      } else if (cache.wikiSummary) {
-        var summary2 = cache.wikiSummary;
-        if (summary2.length > 200) summary2 = summary2.substring(0, 200).replace(/\s+\S*$/, '') + '\u2026';
-        body += '<div style="padding:4px 0;">' +
-          '<div style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45;">' + _esc(summary2) + '</div>' +
-          (cache.wikiUrl ? '<a href="' + _esc(cache.wikiUrl) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:3px;margin-top:4px;font-size:9px;font-weight:700;color:var(--accent,#06b6d4);text-decoration:none;">\uD83D\uDD17 Read on Wikipedia <span style="font-size:8px;">\u2197</span></a>' : '') +
-        '</div>';
-      } else {
-        body += '<div style="padding:4px 0;font-size:10.5px;color:var(--text-tertiary,#64748b);">No location details available.</div>';
+    // Clean up any previous map instance on this container
+    try {
+      if (containerEl._leaflet_map) {
+        containerEl._leaflet_map.remove();
+        containerEl._leaflet_map = null;
       }
-    } else {
-      // No cache and not loading yet — placeholder
-      body += '<div style="padding:4px 0;font-size:10.5px;color:var(--text-tertiary,#64748b);font-style:italic;">Location info will appear here.</div>';
-    }
+    } catch (_) {}
 
-    // Separator
-    body += '<hr style="border:none;border-top:1px solid rgba(255,255,255,0.06);margin:8px 0 6px;">';
+    window.mapLeaflet.ensureLeaflet().then(function (L) {
+      if (!containerEl.isConnected) return;
+      try {
+        var map = L.map(containerEl, {
+          center: [lat, lon],
+          zoom: 13,
+          zoomControl: false,
+          attributionControl: false,
+          dragging: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          touchZoom: false,
+          keyboard: false
+        });
 
-    // CTA row
-    body += '<div style="display:flex;gap:8px;">' +
-      '<button type="button" id="dash-map-explore-btn" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:7px 0;border-radius:8px;font-family:\'Outfit\',sans-serif;font-weight:800;font-size:10.5px;cursor:pointer;line-height:1;box-shadow:0 2px 8px rgba(6,182,212,0.25);transition:all 0.15s ease;">\uD83D\uDDFA\uFE0F Explore Map <span style="font-size:9px;">\u29D6</span></button>' +
-      '<button type="button" id="dash-map-change-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08);padding:7px 10px;border-radius:8px;font-family:inherit;font-weight:700;font-size:10px;cursor:pointer;line-height:1;transition:all 0.15s ease;" title="Change location">\uD83D\uDCCD</button>' +
-    '</div>';
+        var tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+        L.tileLayer(tileUrl, { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
 
-    body += '</div>';
+        var markerHtml = '<div style="'
+          + 'width:18px;height:18px;border-radius:50%;'
+          + 'background:var(--accent,#06b6d4);'
+          + 'border:3px solid #fff;'
+          + 'box-shadow:0 2px 8px rgba(6,182,212,0.5);'
+          + 'display:flex;align-items:center;justify-content:center;'
+          + 'font-size:8px;color:#0b0f19;font-weight:900;'
+          + 'font-family:Outfit,sans-serif;"'
+          + 'aria-hidden="true">' + (name ? String(name).charAt(0).toUpperCase() : '📍') + '</div>';
 
-    return window.BaseWidget.container(h + body, 'dashboard-map-widget', {
-      labelledBy: 'dash-map-title'
+        var icon = L.divIcon({
+          html: markerHtml,
+          className: '',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+
+        L.marker([lat, lon], { icon: icon, interactive: false }).addTo(map);
+        containerEl._leaflet_map = map;
+      } catch (_) {}
+    }).catch(function () {
+      // Leaflet failed to load — leave the dark preview background
     });
   }
 
-  // ── MOUNT ────────────────────────────────────────────────────────
+  // ── Render helpers ───────────────────────────────────────────
+
+  function setText(slotEl, bind, val) {
+    var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
+    for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
+  }
+
+  function _renderPopulated(slotEl, name, lat, lon, cache, loading, error) {
+    slotEl.innerHTML = POPULATED_TEMPLATE;
+    setText(slotEl, 'map-name', name);
+    setText(slotEl, 'map-coords', lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°');
+
+    var summaryEl = slotEl.querySelector('[data-bind="map-summary"]');
+    if (summaryEl) {
+      if (loading) {
+        summaryEl.textContent = 'Loading location info…';
+      } else if (error) {
+        summaryEl.textContent = error;
+      } else if (cache && cache.wikiSummary) {
+        var s = cache.wikiSummary;
+        if (s.length > 120) s = s.substring(0, 120).replace(/\s+\S*$/, '') + '…';
+        summaryEl.textContent = s;
+      } else {
+        summaryEl.textContent = '';
+      }
+    }
+
+    var previewEl = slotEl.querySelector('#dash-map-preview');
+    if (previewEl && !loading) {
+      _bootMiniMap(previewEl, lat, lon, name);
+    }
+
+    var exploreBtn = slotEl.querySelector('#dash-map-explore-btn');
+    if (exploreBtn) exploreBtn.addEventListener('click', _openMapPanel);
+
+    var changeBtn = slotEl.querySelector('#dash-map-change-btn');
+    if (changeBtn) changeBtn.addEventListener('click', _openSetLocation);
+  }
+
+  // ── Mount ────────────────────────────────────────────────────
 
   function mountMapWidget(slotEl, props) {
     props = props || {};
@@ -226,13 +279,10 @@
     var coords = home ? { lat: home.lat, lon: home.lon } : null;
     var name = home ? (home.name || '') : '';
 
-    // ── Empty state ──
     if (!coords || !name) {
       slotEl.innerHTML = EMPTY_TEMPLATE;
       var setBtn = slotEl.querySelector('#dash-map-set-btn');
-      if (setBtn) {
-        setBtn.addEventListener('click', _openSetLocation);
-      }
+      if (setBtn) setBtn.addEventListener('click', _openSetLocation);
       return;
     }
 
@@ -241,79 +291,44 @@
     var cache = _readCache();
     var needsFetch = !cache || cache.locationName !== name;
 
-    // Render immediately with cache if available
-    slotEl.innerHTML = _buildPopulatedHtml(name, lat, lon, cache, needsFetch && !cache, null);
+    _renderPopulated(slotEl, name, lat, lon, cache, needsFetch && !cache, null);
 
-    // Wire buttons
-    var exploreBtn = slotEl.querySelector('#dash-map-explore-btn');
-    if (exploreBtn) exploreBtn.addEventListener('click', _openMapPanel);
-
-    var changeBtn = slotEl.querySelector('#dash-map-change-btn');
-    if (changeBtn) changeBtn.addEventListener('click', _openSetLocation);
-
-    // ── Fetch fresh data if needed ──
     if (needsFetch) {
-      // Race-condition guard: track the latest fetch so a stale promise
-      // doesn't overwrite content from a subsequent re-mount.
       if (!slotEl._dashMapFetchId) slotEl._dashMapFetchId = 0;
       var thisFetch = ++slotEl._dashMapFetchId;
 
-      var loadingEl = slotEl.querySelector('.widget-body');
-      if (loadingEl) {
-        // Show loading state
-        slotEl.innerHTML = _buildPopulatedHtml(name, lat, lon, null, true, null);
-        // Re-wire buttons after re-render
-        var el2 = slotEl.querySelector('#dash-map-explore-btn');
-        if (el2) el2.addEventListener('click', _openMapPanel);
-        var ch2 = slotEl.querySelector('#dash-map-change-btn');
-        if (ch2) ch2.addEventListener('click', _openSetLocation);
-      }
-
       _fetchLocationData(name)
         .then(function (freshCache) {
-          if (!slotEl || !slotEl.parentNode) return; // Widget was unmounted
-          if (slotEl._dashMapFetchId !== thisFetch) return; // Stale fetch
-          slotEl.innerHTML = _buildPopulatedHtml(name, lat, lon, freshCache, false, null);
-          // Wire img error handler for broken Unsplash/Wikipedia images
-          var img = slotEl.querySelector('.dash-map-img');
-          if (img) {
-            img.addEventListener('error', function () { this.style.display = 'none'; });
-          }
-          var el3 = slotEl.querySelector('#dash-map-explore-btn');
-          if (el3) el3.addEventListener('click', _openMapPanel);
-          var ch3 = slotEl.querySelector('#dash-map-change-btn');
-          if (ch3) ch3.addEventListener('click', _openSetLocation);
-        })
-        .catch(function (err) {
           if (!slotEl || !slotEl.parentNode) return;
-          if (slotEl._dashMapFetchId !== thisFetch) return; // Stale fetch
-          // Show error state but keep old cache if any
-          slotEl.innerHTML = _buildPopulatedHtml(name, lat, lon, cache, false, 'Could not load location info.');
-          var el4 = slotEl.querySelector('#dash-map-explore-btn');
-          if (el4) el4.addEventListener('click', _openMapPanel);
-          var ch4 = slotEl.querySelector('#dash-map-change-btn');
-          if (ch4) ch4.addEventListener('click', _openSetLocation);
+          if (slotEl._dashMapFetchId !== thisFetch) return;
+          _renderPopulated(slotEl, name, lat, lon, freshCache, false, null);
+        })
+        .catch(function () {
+          if (!slotEl || !slotEl.parentNode) return;
+          if (slotEl._dashMapFetchId !== thisFetch) return;
+          _renderPopulated(slotEl, name, lat, lon, cache, false, 'Could not load location info.');
         });
-    } else {
-      // Wire img error handler for cached images
-      var imgCached = slotEl.querySelector('.dash-map-img');
-      if (imgCached) {
-        imgCached.addEventListener('error', function () { this.style.display = 'none'; });
-      }
     }
   }
 
   function unmountMapWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    try {
+      var preview = slotEl.querySelector('#dash-map-preview');
+      if (preview && preview._leaflet_map) {
+        preview._leaflet_map.remove();
+        preview._leaflet_map = null;
+      }
+    } catch (_) {}
+    slotEl.innerHTML = '';
   }
 
   function refreshMapWidget(slotEl, props) {
-    // Clear cache so fresh data is fetched
     _clearCache();
     mountMapWidget(slotEl, props);
   }
 
-  // ── REGISTER ─────────────────────────────────────────────────────
+  // ── Register ─────────────────────────────────────────────────
 
   if (typeof window !== 'undefined') {
     window.mountMapWidget = mountMapWidget;

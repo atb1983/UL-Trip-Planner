@@ -35,6 +35,10 @@ export class InspectorSlot {
     // P5.1 — panel registry. Maps panelId → { mount, unmount, refresh }.
     this._panels = new Map();
     this._activePanelId = null;
+    // Navigation stack — drill-in mounts (opts.push) remember the current
+    // panel so goBack() can restore it (e.g. SavedRoutes → Map → back).
+    this._navStack = [];
+    this._activeProps = null;
   }
 
   /** @returns {HTMLElement | null} */
@@ -132,11 +136,15 @@ export class InspectorSlot {
   /** Close the inspector (removes .inspector-open class). No-op if missing. */
   close() {
     this.isOpen = false;
+    // Closing the inspector resets navigation history.
+    this._navStack = [];
     const c = this.container;
     if (c) {
       c.classList.remove('inspector-open');
       const wrapper = c.querySelector('.rail-sheet-wrapper');
       if (wrapper) wrapper.classList.remove('fullscreen');
+      const backBtn = c.querySelector('[data-sheet-back]');
+      if (backBtn) backBtn.hidden = true;
     }
 
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
@@ -170,6 +178,17 @@ export class InspectorSlot {
     // 2. Check for details drawers (gc-drawer)
     const activeDrawer = document.querySelector('.gc-drawer, #gc-drawer');
     if (activeDrawer && (activeDrawer.offsetWidth > 0 || activeDrawer.offsetHeight > 0 || activeDrawer.classList.contains('open'))) {
+      return;
+    }
+
+    // 2.5. Navigation stack — if a panel was pushed (e.g. Map from
+    // SavedRoutes), ESC pops back to the previous panel first. Gated to
+    // the Map ⇄ SavedRoutes flow (matches the back-button visibility so
+    // ESC can't silently trigger a goBack for other drill-ins).
+    const cNav = this.container;
+    if (cNav && this._navStack.length > 0 && this._isMapRoutesFlow()) {
+      e.preventDefault();
+      this.goBack();
       return;
     }
 
@@ -222,6 +241,7 @@ export class InspectorSlot {
               <span class="sub sheet-title-sub"></span>
             </div>
             <div class="actions">
+              <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back" hidden>←</button>
               <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen">
                 <span class="fs-ico">⛶</span>
                 <span class="fs-enter-label">Full screen</span>
@@ -239,6 +259,10 @@ export class InspectorSlot {
     c.querySelectorAll('[data-sheet-close]').forEach(btn => {
       btn.addEventListener('click', () => this.close());
     });
+
+    // Bind back button → navigation-stack goBack
+    const backBtn = c.querySelector('[data-sheet-back]');
+    if (backBtn) backBtn.addEventListener('click', () => this.goBack());
 
     // Bind fullscreen toggle button
     const wrapper = c.querySelector('.rail-sheet-wrapper');
@@ -259,7 +283,7 @@ export class InspectorSlot {
    * @param {object} [props] — forwarded to mount(slotEl, props)
    * @returns {boolean} — false if panelId not registered or container missing
    */
-  mountPanel(panelId, props) {
+  mountPanel(panelId, props, opts) {
     if (panelId === 'history') panelId = 'trip-history';
     if (panelId === 'gear') panelId = 'gear-closet';
     const panel = this._panels.get(panelId);
@@ -272,6 +296,21 @@ export class InspectorSlot {
       console.warn('[InspectorSlot] mountPanel("' + panelId + '") — container #' + this.slotId + ' not found in DOM');
       return false;
     }
+    // ── Navigation stack ──
+    // Drill-in mounts (opts.push, e.g. SavedRoutes → Map) remember the
+    // current panel so goBack() can restore it. Plain mounts (rail tabs,
+    // globalShowPanel) are top-level navigation → reset the stack.
+    if (opts && opts.push && this._activePanelId && this._activePanelId !== panelId) {
+      const stackWrapper = c.querySelector('.rail-sheet-wrapper');
+      this._navStack.push({
+        panelId: this._activePanelId,
+        props: this._activeProps,
+        fullscreen: !!(stackWrapper && stackWrapper.classList.contains('fullscreen'))
+      });
+    } else if (!this._navBacking) {
+      this._navStack = [];
+    }
+    this._activeProps = props || null;
     // Unmount current panel first (clears container + calls unmount lifecycle).
     this.unmountCurrent();
 
@@ -281,7 +320,9 @@ export class InspectorSlot {
     if (body && c) {
       const wrapper = c.querySelector('.rail-sheet-wrapper');
       if (wrapper) {
-        wrapper.classList.remove('fullscreen');
+        // Drill-in (push) preserves the current fullscreen state so a full
+        // SavedRoutes opens the Map full too; top-level nav collapses.
+        if (!(opts && opts.push) && !this._navBacking) wrapper.classList.remove('fullscreen');
         wrapper.id = 'sheet-' + panelId;
       }
 
@@ -319,7 +360,79 @@ export class InspectorSlot {
     panel.mount(mountTarget, props);
     this._activePanelId = panelId;
     this.open();
+    this._syncBackButton(c);
     return true;
+  }
+
+  /**
+   * Restore the previously-mounted panel (LIFO navigation stack).
+   * Optional extraProps are merged over the remembered props (e.g.
+   * { routeId } after a save) so the restored panel can re-select context.
+   * @param {object} [extraProps]
+   * @returns {boolean} — false if there's nothing to go back to
+   */
+  goBack(extraProps) {
+    const c = this.container;
+    if (!c) return false;
+    const prev = this._navStack.pop();
+    if (!prev) return false;
+    // Restore the sheet's fullscreen state captured when the panel was pushed.
+    const wrapper = c.querySelector('.rail-sheet-wrapper');
+    if (wrapper) {
+      if (prev.fullscreen) wrapper.classList.add('fullscreen');
+      else wrapper.classList.remove('fullscreen');
+    }
+    const base = prev.props && typeof prev.props === 'object' ? prev.props : null;
+    let props = base;
+    if (extraProps && typeof extraProps === 'object') {
+      props = Object.assign({}, base ? base : {}, extraProps);
+    }
+    // Re-mount without touching the stack (no push, no reset).
+    this._navBacking = true;
+    try { this.mountPanel(prev.panelId, props); }
+    finally { this._navBacking = false; }
+    return true;
+  }
+
+  /** @returns {boolean} — true when a previous panel can be restored. */
+  canGoBack() {
+    return this._navStack.length > 0;
+  }
+
+  /** Human-readable back-button label, e.g. 'Back to Saved Routes'. */
+  getBackLabel() {
+    const top = this._navStack[this._navStack.length - 1];
+    if (!top) return '';
+    const name = top.panelId.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+    return 'Back to ' + name;
+  }
+
+  /**
+   * True when the active stack is the Map ⇄ SavedRoutes drill-in flow
+   * (SavedRoutes → Map via Edit/New Route, or Map → SavedRoutes after
+   * saving). Other drill-ins (if any) never surface the back button.
+   */
+  _isMapRoutesFlow() {
+    if (this._navStack.length === 0) return false;
+    const cur = this._activePanelId;
+    if (cur !== 'map' && cur !== 'saved-routes') return false;
+    const top = this._navStack[this._navStack.length - 1];
+    if (!top) return false;
+    return top.panelId === 'map' || top.panelId === 'saved-routes';
+  }
+
+  /** Show/hide the sheet-chrome back button based on stack depth. */
+  _syncBackButton(c) {
+    if (!c) return;
+    const btn = c.querySelector('[data-sheet-back]');
+    if (!btn) return;
+    if (this._navStack.length > 0 && this._isMapRoutesFlow()) {
+      btn.hidden = false;
+      const label = this.getBackLabel();
+      if (label) { btn.title = label; btn.setAttribute('aria-label', label); }
+    } else {
+      btn.hidden = true;
+    }
   }
 
   /**

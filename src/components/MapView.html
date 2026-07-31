@@ -256,6 +256,33 @@
     color: #64748b; border-bottom: 1px solid rgba(255,255,255,0.06);
     font-family: 'Outfit', monospace; letter-spacing: 0.3px;
   }
+
+  /* ── Read-only preview (MapPanel condensed + SavedRoutes preview) ──
+     When #map-view-modal is mounted into a read-only container
+     (.mp-cond-map = MapPanel condensed, .map-readonly = SavedRoutes
+     preview), hide ALL map chrome — header toolbar, elevation profile,
+     sidebar, footer buttons, zoom + action controls, compass rose,
+     context popover — so only the bare map renders. Pan/zoom gestures
+     still work (only *buttons* are hidden; the scale bar stays).
+     Full view (mp-map) and draw mode keep every control. */
+  #map-inline-container.mp-cond-map #map-view-modal .map-header,
+  #map-inline-container.mp-cond-map #map-view-modal .map-elevation-profile,
+  #map-inline-container.mp-cond-map #map-view-modal .map-sidebar,
+  #map-inline-container.mp-cond-map #map-view-modal .map-footer,
+  #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
+  #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
+  #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
+  #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
+  #map-inline-container.map-readonly #map-view-modal .map-header,
+  #map-inline-container.map-readonly #map-view-modal .map-elevation-profile,
+  #map-inline-container.map-readonly #map-view-modal .map-sidebar,
+  #map-inline-container.map-readonly #map-view-modal .map-footer,
+  #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
+  #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
+  #map-inline-container.map-readonly #map-view-modal .map-compass-rose,
+  #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
+    display: none !important;
+  }
 </style>
 
 <div id="map-view-modal" class="hidden">
@@ -765,6 +792,15 @@
       ensureMap(L, opts);
       renderOverlayToggles();
       hideLoading();
+      // Re-open fix: the singleton modal may have been hidden (display:none)
+      // between panel switches. Leaflet sizes itself at init; a map re-shown
+      // while hidden stays blank until invalidateSize() runs after the
+      // container is visible again. Defer so the layout has settled.
+      if (mapInstance) {
+        setTimeout(function () {
+          try { mapInstance.invalidateSize(); } catch (_) {}
+        }, 60);
+      }
     } catch (e) {
       console.error('[MapView] Failed to initialize map:', e);
       showLoading('⚠️ Failed to load map. Check your connection and try again.');
@@ -954,6 +990,16 @@
       var _measLabel = null;    // L.Tooltip
       var _measClickHandler = null;
 
+      // Read-only detection — view-only maps mark their #map-inline-container
+      // with a read-only marker class: the condensed MapPanel preview uses
+      // mp-cond-map (full view uses mp-map); the SavedRoutesPanel preview uses
+      // map-readonly. Draw mode containers have neither class, so they stay
+      // fully interactive.
+      function _isReadOnlyMap() {
+        var ic = document.getElementById('map-inline-container');
+        return !!(ic && (ic.classList.contains('mp-cond-map') || ic.classList.contains('map-readonly')));
+      }
+
       function _clearMeasurement() {
         if (_measLine && mapInstance) { try { mapInstance.removeLayer(_measLine); } catch (_) {} }
         if (_measMarker1 && mapInstance) { try { mapInstance.removeLayer(_measMarker1); } catch (_) {} }
@@ -964,6 +1010,10 @@
       }
 
       function _toggleMeasureMode() {
+        if (_isReadOnlyMap()) {
+          if (typeof globalShowToast === 'function') globalShowToast('📏 Measurement not available in read-only preview', 'info');
+          return;
+        }
         _measuring = !_measuring;
         if (!_measuring) {
           _clearMeasurement();
@@ -979,6 +1029,7 @@
         if (_measClickHandler) mapInstance.off('click', _measClickHandler);
         _measClickHandler = function (e) {
           if (!_measuring) return;
+          if (_isReadOnlyMap()) return;  // read-only preview — no measurement
           if (!_measPoint1) {
             // First point
             _measPoint1 = { lat: e.latlng.lat, lng: e.latlng.lng };
@@ -1166,6 +1217,8 @@
       } else {
         // ── Inline mode: map click sets a pending draft waypoint in MapPanel ──
         mapInstance.on('click', function (e) {
+          // Read-only preview (condensed mini-map or saved-routes preview) — no waypoint drafting.
+          if (_isReadOnlyMap()) return;
           if (window.MapPanel && typeof window.MapPanel.setPendingWaypoint === 'function') {
             window.MapPanel.setPendingWaypoint(e.latlng.lat, e.latlng.lng);
           }
@@ -1177,6 +1230,8 @@
       var ctxPopover = document.getElementById('map-ctx-popover');
       mapInstance.on('contextmenu', function (e) {
         L.DomEvent.preventDefault(e);
+        // Read-only preview — suppress the editing context menu entirely.
+        if (_isReadOnlyMap()) return;
         _ctxLat = e.latlng.lat;
         _ctxLon = e.latlng.lng;
         // Hide waypoint-delete button (bare map right-click)
@@ -1301,21 +1356,18 @@
             if (typeof globalShowToast === 'function') globalShowToast('No route coordinates to export.', 'warn');
             return;
           }
-          let gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Trailflow" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>Trailflow Planned Route</name>\n    <trkseg>`;
-          coords.forEach(c => {
-            gpx += `\n      <trkpt lat="${c.lat}" lon="${c.lng}"></trkpt>`;
-          });
-          gpx += `\n    </trkseg>\n  </trk>\n</gpx>`;
-          const blob = new Blob([gpx], { type: 'application/gpx+xml' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'trailflow-route.gpx';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-          if (typeof globalShowToast === 'function') globalShowToast('Route exported to GPX successfully!', 'success');
+          // Shared GPX builder + download helper (mapLeaflet.js) — replaces the
+          // local template-string XML and unifies the creator to "UL Trip Planner".
+          if (window.mapLeaflet && typeof window.mapLeaflet.buildGpx === 'function') {
+            window.mapLeaflet.downloadTextFile({
+              filename: 'ul-trip-route.gpx',
+              text: window.mapLeaflet.buildGpx({
+                name: 'UL Trip Planner Route',
+                waypoints: coords.map(c => ({ lat: c.lat, lon: c.lng }))
+              })
+            });
+            if (typeof globalShowToast === 'function') globalShowToast('Route exported to GPX successfully!', 'success');
+          }
         };
       }
 

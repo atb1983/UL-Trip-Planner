@@ -2865,6 +2865,27 @@ try {
       globalThis.getCurrentWeather = getCurrentWeather;
     }
 
+    // ForecastWidget RPC — returns full normalized weather data including
+    // the days array so client-side widgets can render multi-day forecasts
+    // without needing direct access to the OpenWeatherMap API key.
+    if (typeof context.getWeatherForecast !== 'function') {
+      const getWeatherForecast = (locationInfo, mode, forceRefresh) => {
+        try {
+          const effectiveMode = mode || 'live';
+          const refresh = forceRefresh === true;
+          const weatherService = context.ServiceRegistry.getWeatherService();
+          const data = weatherService.getWeatherData(
+            locationInfo, refresh, effectiveMode, 'day', 0
+          );
+          return data || null;
+        } catch (e) {
+          console.warn('[Phase 141] getWeatherForecast failed:', e && e.message);
+          return null;
+        }
+      };
+      context.getWeatherForecast = getWeatherForecast;
+      globalThis.getWeatherForecast = getWeatherForecast;
+    }
 
 
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14

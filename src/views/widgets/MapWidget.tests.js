@@ -1,12 +1,12 @@
 /**
- * MapWidget.tests.js — Route Map overview card tests.
+ * MapWidget.tests.js — dashboard location + mini-map preview tests.
  *
  * Coverage (5 groups):
  *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount populates data-bind hooks from draft.
- *   4. Unmount clears slot.
- *   5. Handles missing draft gracefully.
+ *   2. Empty state renders when no location set.
+ *   3. Mount renders populated card with mini-map container.
+ *   4. Mount populates data-bind hooks from cache/props.
+ *   5. Unmount clears slot and destroys Leaflet map instance.
  *
  * Run:    node src/views/widgets/MapWidget.tests.js
  */
@@ -20,7 +20,7 @@ const vm = require('vm');
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
-    console.log(`\n${name}`);
+    console.log('\n' + name);
     const t = new SimpleTester();
     return Promise.resolve(fn(t)).then(() => {
       this.passed += t.passed; this.failed += t.failed;
@@ -29,11 +29,11 @@ class SimpleTester {
   }
   assert(cond, msg) {
     if (cond) { this.passed++; }
-    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
   }
   report() {
-    console.log(`\n${this.passed} passed, ${this.failed} failed`);
-    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
     return this.failed === 0;
   }
 }
@@ -51,6 +51,7 @@ function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _leafletMap: null,
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
     querySelector(selector) {
@@ -68,6 +69,15 @@ function buildMockSlot() {
       }
       return null;
     },
+    querySelectorAll: function(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return [];
+        return [this._mkNode(fp)];
+      }
+      return [];
+    },
     _mkNode(fp) {
       const self = this;
       const node = {
@@ -81,6 +91,10 @@ function buildMockSlot() {
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
         setAttribute() {},
+        isConnected: true,
+        parentNode: { removeChild: function() {} },
+        _leaflet_map: null,
+        remove: function() {},
       };
       return node;
     },
@@ -92,6 +106,11 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
+  const fakeMapLeaflet = {
+    ensureLeaflet: function() {
+      return Promise.resolve(function() { return {}; });
+    }
+  };
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
@@ -101,6 +120,29 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    BaseWidget: {
+      header: function(emoji, title, meta, opts) {
+        return '<div class="w-h" data-bind="' + (opts && opts.i18nKey ? 'i18n' : 'title') + '">' + emoji + ' ' + title + '</div>';
+      },
+      container: function(body, extraClass, opts) {
+        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '">' + body + '</div>';
+      }
+    },
+    globalLocationStore: {
+      getHomeLocationFlat: function() {
+        return opts.home || null;
+      }
+    },
+    WikiService: {
+      getSummary: function() { return Promise.resolve(null); }
+    },
+    cachedRpc: function() { return Promise.resolve(''); },
+    mapLeaflet: fakeMapLeaflet,
+    WidgetRegistry: {
+      register: function() {},
+      has: function() { return false; }
+    },
+    globalShowPanel: function() {},
   };
   const sb = {
     console: console,
@@ -120,73 +162,76 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountMapWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountMapWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.refreshMapWidget\s*=/.test(mjsSrc), 'refresh attached');
   });
 
-  await tester.group('mount renders route card markup', (t) => {
-    const sb = buildSandbox({});
+  await tester.group('empty state renders when no location set', (t) => {
+    const sb = buildSandbox({ home: null });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMapWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-map-card') !== -1, 'renders map card');
-    t.assert(slot._innerHTML.indexOf('Route') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-map-stats') !== -1, 'renders stats container');
-    t.assert(slot._innerHTML.indexOf('ov-map-expand') !== -1, 'renders expand button');
+    t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'renders widget card');
+    t.assert(slot._innerHTML.indexOf('No location set') !== -1, 'renders empty message');
+    t.assert(slot._innerHTML.indexOf('dash-map-set-btn') !== -1, 'renders set button');
   });
 
-  await tester.group('mount populates data bindings from draft via props', (t) => {
-    const sb = buildSandbox({});
+  await tester.group('mount renders populated card with mini-map container', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 40.41, lon: -3.70, name: 'Madrid' }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const draft = {
-      distance: 85,
-      ascent: 3200,
-      durationDays: 6,
-      region: 'Sierra Nevada',
-    };
-    sb.sandbox.window.mountMapWidget(slot, { draft: draft });
-    t.assert(slot._textByFingerprint['data-bind="ov-map-dist"'] === '85 km', 'distance shows 85 km');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-asc"'] === '3200 m', 'ascent shows 3200 m');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-days"'] === '6 d', 'days shows 6 d');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-badge"'] === 'Sierra Nevada', 'badge shows region');
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'renders map widget card');
+    t.assert(slot._innerHTML.indexOf('dash-map-preview') !== -1, 'renders mini-map container');
+    t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Madrid', 'renders location name via data-bind');
+    t.assert(slot._innerHTML.indexOf('dash-map-explore-btn') !== -1, 'renders explore button');
+    t.assert(slot._innerHTML.indexOf('dash-map-change-btn') !== -1, 'renders change button');
   });
 
-  await tester.group('mount uses fallback field names', (t) => {
-    const sb = buildSandbox({});
+  await tester.group('mount populates data-bind hooks from cache', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 51.5, lon: -0.12, name: 'London' },
+      storage: {
+        user_location_info_cache: JSON.stringify({
+          locationName: 'London',
+          wikiSummary: 'London is the capital of England.',
+          wikiThumbnail: '',
+          wikiUrl: 'https://en.wikipedia.org/wiki/London',
+          unsplashImage: '',
+          fetchedAt: Date.now()
+        })
+      }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const draft = {
-      tripDistance: 42,
-      tripAscent: 1500,
-      tripDays: 3,
-      origin: 'Yosemite',
-    };
-    sb.sandbox.window.mountMapWidget(slot, { draft: draft });
-    t.assert(slot._textByFingerprint['data-bind="ov-map-dist"'] === '42 km', 'distance from tripDistance');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-asc"'] === '1500 m', 'ascent from tripAscent');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-days"'] === '3 d', 'days from tripDays');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-badge"'] === 'Yosemite', 'badge from origin');
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'London', 'name shows London');
+    t.assert(slot._textByFingerprint['data-bind="map-coords"'] !== '--', 'coords shows formatted');
+    t.assert(slot._textByFingerprint['data-bind="map-summary"'] === 'London is the capital of England.', 'summary from cache');
   });
 
-  await tester.group('unmount clears the slot', (t) => {
-    const sb = buildSandbox({});
+  await tester.group('unmount clears slot and destroys map', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 48.85, lon: 2.35, name: 'Paris' }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountMapWidget(slot);
-    t.assert(slot._innerHTML.length > 0, 'precondition');
+    sb.sandbox.window.mountMapWidget(slot, {});
+    t.assert(slot._innerHTML.length > 0, 'precondition: mounted');
     sb.sandbox.window.unmountMapWidget(slot);
-    t.assert(slot._innerHTML === '', 'slot cleared');
+    t.assert(slot._innerHTML === '', 'slot cleared after unmount');
   });
 
-  await tester.group('handles empty draft gracefully', (t) => {
-    const sb = buildSandbox({});
+  await tester.group('handles empty draft / missing data gracefully', (t) => {
+    const sb = buildSandbox({
+      home: { lat: 0, lon: 0, name: '' }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMapWidget(slot, { draft: {} });
-    t.assert(slot._innerHTML.indexOf('ov-map-card') !== -1, 'card still renders');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-dist"'] === '--', 'distance shows default');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-asc"'] === '--', 'ascent shows default');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-days"'] === '--', 'days shows default');
-    t.assert(slot._textByFingerprint['data-bind="ov-map-badge"'] === '--', 'badge shows default');
+    t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'card still renders');
+    t.assert(slot._innerHTML.indexOf('No location set') !== -1 || slot._innerHTML.indexOf('My Location') !== -1, 'shows fallback');
   });
 
   return tester.report();

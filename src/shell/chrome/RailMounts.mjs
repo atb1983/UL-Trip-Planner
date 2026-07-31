@@ -73,12 +73,55 @@ const FALLBACK_DASHBOARD_TABS = [
  * is present but all plugins are disabled, the dynamic section is empty
  * and only PINNED_TOP + PINNED_BOTTOM remain.
  */
-function buildDashboardTabs() {
+function buildDashboardTabs(includeHidden) {
   const allPlugins = (typeof window.globalGetAllPlugins === 'function')
     ? window.globalGetAllPlugins() : null;
 
+  // Resolve a tab's persisted visibility override (sidebar_hide_<tabId>).
+  // An explicit override wins; otherwise fall back to the entry default.
+  function resolveHidden(tabId, defaultHidden) {
+    if (typeof window === 'undefined' || !window.localStorage) return !!defaultHidden;
+    const raw = window.localStorage.getItem('sidebar_hide_' + tabId);
+    return raw === null ? !!defaultHidden : (raw === 'true');
+  }
+
+  // Resolve a tab's persisted priority override (sidebar_priority_<tabId>),
+  // written by the right-click popover's drag-reorder. An explicit numeric
+  // override wins; otherwise fall back to the entry default.
+  function resolvePriority(tabId, defaultPriority) {
+    if (typeof window === 'undefined' || !window.localStorage) return defaultPriority;
+    const raw = window.localStorage.getItem('sidebar_priority_' + tabId);
+    if (raw === null || raw === '') return defaultPriority;
+    const n = parseInt(raw, 10);
+    return isNaN(n) ? defaultPriority : n;
+  }
+
+  // Mark pinned structural tabs (Dashboard / Preferences) as always-visible
+  // and stamp every entry with its resolved hidden state. When includeHidden
+  // is true, hidden tabs are KEPT (tagged hidden:true) so the right-click
+  // visibility menu can list them for re-enabling; otherwise they're
+  // filtered out of the rendered rail.
+  function applyVisibility(list) {
+    const marked = list.map(function (t) {
+      const pinned = t.id === 'overview' || t.id === 'preferences';
+      return Object.assign({}, t, {
+        pinned: pinned,
+        hidden: pinned ? false : resolveHidden(t.id, t.hidden === true),
+      });
+    });
+    return includeHidden ? marked : marked.filter(function (t) { return !t.hidden; });
+  }
+
   if (!allPlugins) {
-    return [...PINNED_TOP, ...FALLBACK_DASHBOARD_TABS, ...PINNED_BOTTOM];
+    // Fallback catalogue: stamp index-based default priorities and honor
+    // persisted sidebar_priority_<id> overrides so the right-click reorder
+    // works even when the plugin catalog isn't loaded. Pinned tabs stay at
+    // the edges — only the dynamic middle is sorted.
+    const fallbackMiddle = FALLBACK_DASHBOARD_TABS.map(function (t, i) {
+      return Object.assign({}, t, { priority: resolvePriority(t.id, (i + 1) * 10) });
+    });
+    fallbackMiddle.sort(function (a, b) { return a.priority - b.priority; });
+    return applyVisibility([...PINNED_TOP, ...fallbackMiddle, ...PINNED_BOTTOM]);
   }
 
   const tier = (typeof window.globalGetUserTier === 'function')
@@ -97,10 +140,10 @@ function buildDashboardTabs() {
       if (seen.has(entry.tab)) continue;
       seen.add(entry.tab);
 
-      const hideOverride = ls ? ls.getItem('sidebar_hide_' + entry.tab) : null;
-      const isHidden = hideOverride !== null ? (hideOverride === 'true') : (entry.hidden === true || entry.sidebarHidden === true);
-      if (isHidden) continue;
-
+      // Same sidebar_priority_<tabId> contract as resolvePriority() below
+      // (plugin path inlines it; the fallback + CORE_TABS use the helper).
+      // Keep both reading the same key + parseInt so reorders persist the
+      // same way across plugin-driven and fallback rails.
       const priorityOverride = ls ? parseInt(ls.getItem('sidebar_priority_' + entry.tab) || '', 10) : NaN;
       const priority = !isNaN(priorityOverride)
         ? priorityOverride
@@ -111,17 +154,16 @@ function buildDashboardTabs() {
         icon: _ICON_FOR_TAB[entry.tab] || entry.icon || plugin.icon || '📌',
         label: entry.label || plugin.label || entry.tab,
         priority: priority,
-        hidden: isHidden,
+        hidden: resolveHidden(entry.tab, entry.hidden === true || entry.sidebarHidden === true),
       });
     }
   }
 
-  // Priority-based sorting (ascending numerical order: lower number = higher priority)
-  dynamic.sort((a, b) => a.priority - b.priority);
-
   // Always include core app tabs that aren't plugin-driven (widgets
   // panel). These are app-level panels, not plugin-specific features.
   // Deduplicate by id in case a plugin already declares the same tab.
+  // Core tabs also resolve sidebar_priority_<id> overrides so the
+  // right-click reorder can move them among the dynamic section.
   const CORE_TABS = [
     { id: 'saved-routes', icon: '📂', label: 'Saved Routes', priority: 155 },
     { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
@@ -131,11 +173,18 @@ function buildDashboardTabs() {
     var ct = CORE_TABS[ci];
     if (!seen.has(ct.id)) {
       seen.add(ct.id);
-      dynamic.push(ct);
+      dynamic.push(Object.assign({}, ct, {
+        priority: resolvePriority(ct.id, ct.priority),
+        hidden: resolveHidden(ct.id, false),
+      }));
     }
   }
 
-  return [...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM];
+  // Priority-based sorting (ascending numerical order: lower number = higher
+  // priority). Done AFTER core-tab merge so reordered core tabs participate.
+  dynamic.sort(function (a, b) { return a.priority - b.priority; });
+
+  return applyVisibility([...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM]);
 }
 
 const _ICON_FOR_TAB = {
@@ -466,6 +515,8 @@ function globalMountRail(container) {
           ${bottomHtml}
         </ul>
       </div>` : ''}
+      ${isDashboard ? `
+      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons">⋯</button>` : ''}
     </div>
   `;
 
@@ -549,6 +600,19 @@ function globalMountRail(container) {
           if (tab.id === 'overview' && typeof window.globalShellMode === 'object'
               && typeof window.globalShellMode.set === 'function') {
             try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+          }
+        });
+      }
+
+      // ⋯ footer trigger — opens the same visibility popover as the rail
+      // right-click, but works for touch users (no context menu available).
+      // Wired to globalOpenRailContextMenu (RailContextMenu.mjs).
+      var ctxTrigger = container.querySelector('#rail-ctx-trigger');
+      if (ctxTrigger && typeof ctxTrigger.addEventListener === 'function') {
+        ctxTrigger.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (typeof window.globalOpenRailContextMenu === 'function') {
+            try { window.globalOpenRailContextMenu(ctxTrigger); } catch (_) { /* best-effort */ }
           }
         });
       }
@@ -672,6 +736,13 @@ function globalMountRail(container) {
     } catch (_) {}
     if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
   };
+
+  // Right-click sidebar visibility manager — lives in RailContextMenu.mjs
+  // (kept separate so this file stays under the AGENTS.md 1000-line cap).
+  // Dashboard mode only; native menu is preserved for other modes.
+  if (typeof window.globalWireRailContextMenu === 'function') {
+    try { window.globalWireRailContextMenu(container); } catch (_) { /* best-effort */ }
+  }
 }
 
 /** Keyboard navigation for deployed middle tabs (roving tabindex + arrows).
@@ -922,4 +993,8 @@ if (typeof window !== 'undefined') {
   // Expose the canonical tab→icon map so other surfaces (Preferences
   // plugin cards, Widgets panel) can use the same icons as the rail.
   window._ICON_FOR_TAB = _ICON_FOR_TAB;
+  // Expose the dashboard-tab assembler so the right-click visibility
+  // menu (RailContextMenu.mjs) can list ALL tabs (including hidden ones)
+  // and re-show them from the same source of truth.
+  window.buildDashboardTabs = buildDashboardTabs;
 }

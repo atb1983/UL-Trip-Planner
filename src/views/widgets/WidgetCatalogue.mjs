@@ -191,6 +191,13 @@
     pluginId: 'weather'
   });
 
+  WR.registerMeta('SavedRoutes', {
+    label: 'Saved Routes', icon: '📂', accent: '#10b981',
+    category: 'activity', type: 'grid',
+    desc: 'Quick overview of your saved routes with route count and recent activity.',
+    pluginId: 'savedRoutes'
+  });
+
   // ── Active Trip workspace widgets ──────────────────────────────────
   // These appear in the ActiveTripView overview grid.
 
