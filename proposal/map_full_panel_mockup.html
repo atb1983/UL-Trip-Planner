@@ -197,27 +197,42 @@
       text-transform: uppercase; letter-spacing: 0.8px;
       margin-bottom: 6px; padding-bottom: 4px;
       border-bottom: 1px solid var(--mp-border);
+      display: flex; align-items: center; justify-content: space-between;
     }
+    .mp-section-title .hint { font-size: 8px; color: var(--mp-text-3); opacity: 0.6; font-weight: 600; }
     .mp-wp-list {
       display: flex; flex-direction: column; gap: 4px;
-      max-height: 160px; overflow-y: auto; margin-bottom: 12px;
+      max-height: 200px; overflow-y: auto; margin-bottom: 12px;
     }
     .mp-wp-item {
-      display: flex; align-items: center; gap: 8px;
-      padding: 7px 10px; border-radius: var(--mp-r-sm);
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 8px 7px 6px; border-radius: var(--mp-r-sm);
       background: rgba(255,255,255,0.02);
       border: 1px solid rgba(255,255,255,0.05);
       font-size: 11px; transition: all .15s;
     }
     .mp-wp-item:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); }
-    .mp-wp-dot {
-      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    .mp-wp-item.dragging { opacity: 0.5; border-style: dashed; }
+    .mp-wp-drag {
+      width: 18px; height: 28px; display: flex; align-items: center; justify-content: center;
+      color: var(--mp-text-3); cursor: grab; font-size: 12px; letter-spacing: 1px;
+      flex-shrink: 0; user-select: none; transition: color .15s; opacity: 0.5;
     }
-    .mp-wp-dot.origin { background: var(--mp-accent-green); }
-    .mp-wp-dot.dest   { background: #e67e22; }
-    .mp-wp-dot.waypt  { background: var(--mp-accent-blue); }
+    .mp-wp-drag:hover { color: var(--mp-text-2); opacity: 1; }
+    .mp-wp-drag:active { cursor: grabbing; }
+    .mp-wp-num {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 900; font-family: var(--mp-font-h);
+      color: #0b0f19; line-height: 1;
+    }
+    .mp-wp-num.origin { background: var(--mp-accent-green); }
+    .mp-wp-num.dest   { background: #e67e22; }
+    .mp-wp-num.waypt  { background: var(--mp-accent-blue); }
+
     .mp-wp-name { flex: 1; min-width: 0; color: var(--mp-text); font-weight: 600; }
-    .mp-wp-coords { color: var(--mp-text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
+    .mp-wp-seg { font-size: 9px; color: var(--mp-text-3); font-weight: 700; font-family: var(--mp-font-h); white-space: nowrap; flex-shrink: 0; }
+    .mp-wp-coords { color: var(--mp-text-3); font-size: 10px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
     .mp-wp-remove {
       width: 22px; height: 22px; border-radius: 6px; border: none;
       background: transparent; color: var(--mp-text-3); cursor: pointer;
@@ -323,7 +338,37 @@
       height: 1px; margin: 4px 6px;
       background: rgba(255,255,255,0.08);
     }
-    /* Elevation profile */
+    /* Empty state */
+    .mp-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 48px 24px; text-align: center; gap: 8px;
+    }
+    .mp-empty-ico { font-size: 40px; opacity: 0.6; margin-bottom: 4px; }
+    .mp-empty-title { font-family: var(--mp-font-h); font-weight: 800; font-size: 15px; color: var(--mp-text); letter-spacing: -0.2px; }
+    .mp-empty-desc { font-size: 11px; color: var(--mp-text-2); line-height: 1.5; max-width: 220px; }
+    .mp-empty-action {
+      height: 34px; padding: 0 16px; border-radius: var(--mp-r-sm);
+      border: 1px dashed rgba(6,182,212,0.4); background: rgba(6,182,212,0.05);
+      color: var(--mp-accent); font-size: 10px; font-weight: 800; cursor: pointer;
+      text-transform: uppercase; letter-spacing: 0.4px; transition: all .15s; margin-top: 8px;
+      font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .mp-empty-action:hover { background: rgba(6,182,212,0.12); border-color: var(--mp-accent); }
+
+    /* Search bar */
+    .mp-search-wrap {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 10px; border-radius: var(--mp-r-sm);
+      background: rgba(0,0,0,0.3); border: 1px solid var(--mp-border);
+      transition: border-color .15s;
+    }
+    .mp-search-wrap:focus-within { border-color: rgba(6,182,212,0.35); }
+    .mp-search-wrap .search-ico { font-size: 12px; opacity: 0.4; flex-shrink: 0; }
+    .mp-search-wrap input {
+      flex: 1; background: transparent; border: none; outline: none;
+      font-size: 11px; color: var(--mp-text); font-family: inherit; font-weight: 600;
+    }
+    .mp-search-wrap input::placeholder { color: var(--mp-text-3); font-weight: 500; }
     .mp-elevation {
       background: rgba(0,0,0,0.4);
       border-top: 1px solid rgba(255,255,255,0.08);
@@ -378,7 +423,18 @@
        RESPONSIVE
        ═══════════════════════════════════════════════════════════════════ */
     @media (max-width: 960px) {
-      .mp-full-sidebar { width: 100%; max-width: none; max-height: 40%; border-left: none; border-top: 1px solid rgba(255,255,255,0.08); }
+      .mp-full-sidebar { width: 100%; max-width: none; max-height: 45%; border-left: none; border-top: 1px solid rgba(255,255,255,0.08); }
+    }
+    @media (max-width: 560px) {
+      .mp-full-body { flex-direction: column; }
+      .mp-full-sidebar {
+        width: 100%; max-width: none; max-height: 55%;
+        border-left: none; border-top: 1px solid rgba(255,255,255,0.08);
+        border-radius: var(--mp-r-lg) var(--mp-r-lg) 0 0;
+        position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+        box-shadow: 0 -8px 32px rgba(0,0,0,0.4);
+      }
+      .mp-full-sidebar.collapsed { bottom: auto; top: 0; height: 40px; }
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -457,16 +513,16 @@
             </button>
             <div class="mp-overlays-popover" id="mp-overlays-popover" style="display:none;" role="menu">
               <div class="mp-overlays-popover-item active" data-overlay="trails" role="menuitemcheckbox" aria-checked="true" tabindex="0">
-                <span aria-hidden="true">⛰️</span> Trails <span class="mp-overlay-count">24</span>
+                <span aria-hidden="true">⛰️</span> Trails <span class="mp-overlay-count">24 in view</span>
               </div>
               <div class="mp-overlays-popover-item" data-overlay="water" role="menuitemcheckbox" aria-checked="false" tabindex="0">
-                <span aria-hidden="true">💧</span> Water Sources <span class="mp-overlay-count">8</span>
+                <span aria-hidden="true">💧</span> Water Sources <span class="mp-overlay-count">8 in view</span>
               </div>
               <div class="mp-overlays-popover-item" data-overlay="campsites" role="menuitemcheckbox" aria-checked="false" tabindex="0">
-                <span aria-hidden="true">🏕️</span> Campsites <span class="mp-overlay-count">3</span>
+                <span aria-hidden="true">🏕️</span> Campsites <span class="mp-overlay-count">3 in view</span>
               </div>
               <div class="mp-overlays-popover-item" data-overlay="villages" role="menuitemcheckbox" aria-checked="false" tabindex="0">
-                <span aria-hidden="true">🏘️</span> Villages <span class="mp-overlay-count">12</span>
+                <span aria-hidden="true">🏘️</span> Villages <span class="mp-overlay-count">12 in view</span>
               </div>
             </div>
           </div>
@@ -494,9 +550,15 @@
         <!-- Sidebar -->
         <div class="mp-full-sidebar" id="mp-full-sidebar">
           <button class="mp-sidebar-toggle" id="mp-sidebar-toggle" type="button" aria-label="Toggle sidebar" aria-expanded="true">
-            ◀
+            ▶
           </button>
           <div class="mp-sidebar-content" id="mp-sidebar-content">
+            <!-- Search -->
+            <div class="mp-search-wrap">
+              <span class="search-ico" aria-hidden="true">🔍</span>
+              <input type="text" id="mp-search" placeholder="Search location or coordinates…" />
+            </div>
+
             <!-- Route Stats -->
             <div>
               <h4>Route Statistics</h4>
@@ -518,24 +580,33 @@
 
             <!-- Waypoints -->
             <div>
-              <div class="mp-section-title">Waypoints</div>
+              <div class="mp-section-title">
+                <span>Waypoints</span>
+                <span class="hint" title="Click the map or search to add waypoints">click map to add</span>
+              </div>
               <div class="mp-wp-list" id="mp-wp-list">
                 <div class="mp-wp-item">
-                  <div class="mp-wp-dot origin" aria-hidden="true"></div>
+                  <div class="mp-wp-drag" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</div>
+                  <div class="mp-wp-num origin">1</div>
                   <div class="mp-wp-name">Ciudad Real</div>
+                  <div class="mp-wp-seg">→ 34 km</div>
                   <div class="mp-wp-coords">38.98, -3.93</div>
                   <button class="mp-wp-remove" aria-label="Remove waypoint" title="Remove">🗑️</button>
                 </div>
                 <div class="mp-wp-item">
-                  <div class="mp-wp-dot dest" aria-hidden="true"></div>
-                  <div class="mp-wp-name">Almuñécar</div>
-                  <div class="mp-wp-coords">36.73, -3.69</div>
+                  <div class="mp-wp-drag" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</div>
+                  <div class="mp-wp-num waypt">2</div>
+                  <div class="mp-wp-name">Refugio Poqueira</div>
+                  <div class="mp-wp-seg">→ 29 km</div>
+                  <div class="mp-wp-coords">37.06, -3.26</div>
                   <button class="mp-wp-remove" aria-label="Remove waypoint" title="Remove">🗑️</button>
                 </div>
                 <div class="mp-wp-item">
-                  <div class="mp-wp-dot waypt" aria-hidden="true"></div>
-                  <div class="mp-wp-name">Refugio Poqueira</div>
-                  <div class="mp-wp-coords">37.06, -3.26</div>
+                  <div class="mp-wp-drag" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</div>
+                  <div class="mp-wp-num dest">3</div>
+                  <div class="mp-wp-name">Almuñécar</div>
+                  <div class="mp-wp-seg">→ 23 km</div>
+                  <div class="mp-wp-coords">36.73, -3.69</div>
                   <button class="mp-wp-remove" aria-label="Remove waypoint" title="Remove">🗑️</button>
                 </div>
               </div>
@@ -545,11 +616,12 @@
             </div>
 
             <!-- Launch Trip (bottom of sidebar) -->
-            <button class="mp-calc-route-btn" type="button" style="width:100%;margin-top:4px;">
-              🧭 Calculate Route
+            <div class="mp-section-title" style="margin-top:4px;">Actions</div>
+            <button class="mp-calc-route-btn" type="button" style="width:100%;">
+              🧭 Calculate Hiking Route
             </button>
-            <button class="mp-btn-primary-footer" type="button" style="width:100%;margin-top:4px;">
-              🚀 Launch Trip
+            <button class="mp-btn-primary-footer" type="button" style="width:100%;margin-top:10px;">
+              🚀 Create Trip from Route
             </button>
           </div>
         </div>
@@ -717,7 +789,7 @@
         sidebarToggle.addEventListener('click', function () {
           var isCollapsed = sidebar.classList.toggle('collapsed');
           sidebarToggle.setAttribute('aria-expanded', String(!isCollapsed));
-          sidebarToggle.textContent = isCollapsed ? '▶' : '◀';
+          sidebarToggle.textContent = isCollapsed ? '◀' : '▶';
         });
       }
 
@@ -732,17 +804,26 @@
         });
       }
 
-      // Add waypoint (mockup: append a placeholder row)
+      // Add waypoint (mockup: append a placeholder row with drag handle + numbered badge)
       var addWpBtn = document.getElementById('mp-add-wp-btn');
       var wpList = document.getElementById('mp-wp-list');
       if (addWpBtn && wpList) {
         addWpBtn.addEventListener('click', function () {
+          var existing = wpList.querySelectorAll('.mp-wp-item').length;
           var newWp = document.createElement('div');
           newWp.className = 'mp-wp-item';
-          newWp.innerHTML = '<div class="mp-wp-dot waypt" aria-hidden="true"></div>' +
+          var isFirst = existing === 0;
+          newWp.innerHTML = '<div class="mp-wp-drag" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</div>' +
+            '<div class="mp-wp-num ' + (isFirst ? 'origin' : 'waypt') + '">' + (existing + 1) + '</div>' +
             '<div class="mp-wp-name">New waypoint</div>' +
+            '<div class="mp-wp-seg">—</div>' +
             '<div class="mp-wp-coords">—</div>' +
             '<button class="mp-wp-remove" aria-label="Remove waypoint" title="Remove">🗑️</button>';
+          // Remove click handler
+          newWp.querySelector('.mp-wp-remove').addEventListener('click', function (e) {
+            e.stopPropagation();
+            newWp.remove();
+          });
           wpList.appendChild(newWp);
         });
       }
