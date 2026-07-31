@@ -345,6 +345,7 @@ var WIDGET_GRID_TEMPLATE = `
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <div id="slot-todayweather" data-widget="TodayWeather" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
@@ -383,7 +384,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
@@ -398,6 +399,7 @@ var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-skyline', 'slot-
 var WIDGET_PLUGIN_MAP = {
   'slot-todayweather': 'weather',
   'slot-forecast': 'weather',
+  'slot-saved-routes': 'savedRoutes',
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
@@ -420,6 +422,7 @@ var WIDGET_PLUGIN_MAP = {
 var WIDGET_NAME_TO_PLUGIN = {
   'TodayWeather': 'weather',
   'Forecast': 'weather',
+  'SavedRoutes': 'savedRoutes',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
   'LifetimeStats': 'lifetime',
@@ -444,6 +447,7 @@ var WIDGET_NAME_TO_PLUGIN = {
 var WIDGET_NAME_TO_SLOTID = {
   'TodayWeather': 'slot-todayweather',
   'Forecast': 'slot-forecast',
+  'SavedRoutes': 'slot-saved-routes',
   'Skyline': 'slot-skyline',
   'LastAdventure': 'slot-last-adventure',
   'LifetimeStats': 'slot-stats',

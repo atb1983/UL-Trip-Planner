@@ -26,6 +26,17 @@
   var _currentIndex = 0;
   var _mounted = false; // guarded by mount/unmount — prevents stale callbacks
 
+  function _reattachWam(slotEl) {
+    try {
+      if (typeof window === 'undefined' || !window.widgetActionMenu ||
+          typeof window.widgetActionMenu.attach !== 'function') return;
+      if (slotEl.querySelector('.wam-trigger')) return;
+      slotEl.removeAttribute('data-wam-wired');
+      var widgetName = slotEl.getAttribute('data-widget');
+      window.widgetActionMenu.attach(slotEl, widgetName, null, slotEl.id || null);
+    } catch (_) {}
+  }
+
   function _readPlaces() {
     if (typeof window === 'undefined') return [];
     try {
@@ -181,7 +192,11 @@
     + '.fav-rotor-dot:hover{background:rgba(255,255,255,0.3)}'
     + '.fav-rotor-dot.active{background:var(--accent,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.5);width:20px;border-radius:10px}'
     // Reduced motion
-    + '@media (prefers-reduced-motion:reduce){.fav-rotor-slide{transition:none}}';
+    + '@media (prefers-reduced-motion:reduce){.fav-rotor-slide{transition:none}}'
+    // Mini-preview: visible only when the widget is collapsed by the dashboard
+    // widget-state system. Gives users context (route count) without the full rotor.
+    + '.fav-rotor-mini-preview{display:none;gap:8px;padding:4px 2px 6px}'
+    + '[data-widget-state="mini"] .fav-rotor-mini-preview{display:flex!important}';
   }
 
   /** Build the full widget HTML — CSS + slides + nav controls + empty state. */
@@ -194,6 +209,10 @@
       return '<style>' + css + '</style>'
         + window.BaseWidget.container(
             window.BaseWidget.header('⭐', 'FAVOURITES', null, { i18nKey: 'widget.title.favourites' }) +
+            '<div class="widget-mini-preview fav-rotor-mini-preview" id="fav-rotor-mini-preview">' +
+              '<span style="font-size:16px;" aria-hidden="true">⭐</span>' +
+              '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">No favourites yet</span>' +
+            '</div>' +
             '<div class="fav-rotor-empty">'
             + '<div class="fav-rotor-empty-ico">⭐</div>'
             + '<div class="fav-rotor-empty-title">No favourites yet</div>'
@@ -239,7 +258,12 @@
     var ctaHtml = '<button type="button" class="fav-rotor-cta" id="fav-rotor-browse-cta">Browse all favourites  ↳</button>';
 
     html += window.BaseWidget.container(
-      headerHtml + slidesHtml + dotsHtml + ctaHtml,
+      headerHtml +
+      '<div class="widget-mini-preview fav-rotor-mini-preview" id="fav-rotor-mini-preview">' +
+        '<span style="font-size:16px;" aria-hidden="true">⭐</span>' +
+        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">' + count + ' favourite' + (count !== 1 ? 's' : '') + '</span>' +
+      '</div>' +
+      slidesHtml + dotsHtml + ctaHtml,
       'fav-rotor-widget'
     );
     return html;
@@ -303,10 +327,11 @@
       try {
         var store = window.appDataStore;
         if (store && typeof store.subscribe === 'function') {
-          store.subscribe(function () {
-            if (!_mounted) return;
-            mountFavouritesRotorWidget(slotEl, props);
-          });
+      store.subscribe(function () {
+        if (!_mounted) return;
+        mountFavouritesRotorWidget(slotEl, props);
+        _reattachWam(slotEl);
+      });
         }
       } catch (_) { /* best-effort */ }
       return;
@@ -400,6 +425,7 @@
         store.subscribe(function () {
           if (!_mounted) return; // unmounted — skip re-render
           mountFavouritesRotorWidget(slotEl, props);
+          _reattachWam(slotEl);
         });
       }
     } catch (_) { /* best-effort */ }

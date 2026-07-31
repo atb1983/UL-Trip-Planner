@@ -264,6 +264,11 @@ function buildMockDocument(layout) {
     getElementById(id) { return this._containers[id] || null; },
     addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') this._listeners.push(fn); },
     fireDOMContentLoaded() { this.readyState = 'complete'; this._listeners.forEach(fn => fn()); },
+    // RailMounts refreshAllBadges() → updateBadge() calls
+    // document.querySelector('.rail-badge[...]'). Return null so the
+    // `if (!badge) return;` early-out fires (badge absent in mock env).
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
   };
 }
 
@@ -1054,15 +1059,17 @@ async function runTests() {
     t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 12,
-      `rail renders exactly 12 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['journal', 'weather', 'insights', 'today', 'score', 'celestial', 'timer', 'hydration', 'gear', 'map', 'debrief', 'td-back']) {
+    // P5.0-refresh: DEPLOYED_PINNED_TOP (td-back) + DEPLOYED_TABS (5) +
+    // DEPLOYED_PINNED_BOTTOM (exit-dashboard) = 7 rail tabs total.
+    t.assert(tabRoleMatches.length === 7,
+      `rail renders exactly 7 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'active', 'journal', 'summary', 'exit-dashboard']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
-    // Default active = journal per RAIL_TABS[0].
-    t.assert(html.includes('data-tab="journal"') && html.includes('aria-selected="true"'),
-      'journal is the default active tab (aria-selected=true on its button)');
+    // Default active = briefing per DEFAULT_ACTIVE_TAB.
+    t.assert(html.includes('data-tab="briefing"') && html.includes('aria-selected="true"'),
+      'briefing is the default active tab (aria-selected=true on its button)');
   });
 
   // ─── 23b. globalMountRail: dashboard mode renders 9 tabs (P2.10 expansion) ────
@@ -1082,9 +1089,11 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 16,
-      `dashboard rail renders exactly 16 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'discovery', 'skytime', 'preferences']) {
+    // P2.10-refresh: PINNED_TOP (overview) + FALLBACK_DASHBOARD_TABS (16) +
+    // PINNED_BOTTOM (preferences) = 18 dashboard rail tabs in fallback mode.
+    t.assert(tabRoleMatches.length === 18,
+      `dashboard rail renders exactly 18 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'saved-routes', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'discovery', 'skytime', 'widgets', 'gear-closet2', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
@@ -1189,6 +1198,113 @@ async function runTests() {
       'globalRightInspector.mountPanel is callable after rail mount (click handler target)');
   });
 
+  // ─── 24c. RailContextMenu: right-click visibility manager ──────────
+  await tester.group('RailContextMenu: right-click sidebar visibility manager — buildDashboardTabs(includeHidden) + sidebar_hide_ persistence', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const ctxMenuSrc  = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailContextMenu.mjs'), 'utf8');
+
+    // (a) Static source: module exists, no ESM imports (GAS include GOTCHA),
+    // wires a contextmenu listener + reuses the existing visibility API.
+    t.assert(!/^import\s+/.test(ctxMenuSrc),
+      'RailContextMenu.mjs must NOT contain `import ...;` statements (GAS include-pipeline GOTCHA)');
+    t.assert(/contextmenu/.test(ctxMenuSrc),
+      'RailContextMenu.mjs wires a contextmenu (right-click) listener');
+    t.assert(/globalSetSidebarItemVisibility/.test(ctxMenuSrc),
+      'RailContextMenu toggles via the existing globalSetSidebarItemVisibility persistence API');
+    t.assert(/draggable/.test(ctxMenuSrc),
+      'RailContextMenu rows are draggable (drag-reorder)');
+    t.assert(/sidebar_priority_/.test(ctxMenuSrc),
+      'RailContextMenu persists reorder via the existing sidebar_priority_ keys');
+    t.assert(/globalRefreshSidebar/.test(ctxMenuSrc),
+      'RailContextMenu refreshes the rail after a reorder');
+    t.assert(/rail-ctx-menu/.test(ctxMenuSrc),
+      'RailContextMenu.mjs renders the .rail-ctx-menu popover');
+    t.assert(/globalWireRailContextMenu/.test(railMountsSrc),
+      'RailMounts.mjs invokes globalWireRailContextMenu from globalMountRail');
+    t.assert(/buildDashboardTabs\(true\)/.test(ctxMenuSrc),
+      'RailContextMenu lists ALL tabs (includeHidden=true) so hidden ones can be re-shown');
+    t.assert(/rail-ctx-trigger/.test(railMountsSrc),
+      'RailMounts.mjs renders the inline ⋯ footer trigger for touch users');
+    t.assert(/globalOpenRailContextMenu/.test(ctxMenuSrc),
+      'RailContextMenu exposes globalOpenRailContextMenu for the ⋯ trigger');
+    t.assert(/globalOpenRailContextMenu/.test(railMountsSrc),
+      'RailMounts.mjs wires the ⋯ trigger to globalOpenRailContextMenu');
+
+    // (b) buildDashboardTabs(includeHidden): hidden tabs survive when true.
+    const store = { 'sidebar_hide_map': 'true' };
+    const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store }) });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.buildDashboardTabs = buildDashboardTabs;\n',
+      sb
+    );
+    const hidden = sb.buildDashboardTabs(true);
+    const hiddenMap = hidden.find(function (tab) { return tab.id === 'map'; });
+    t.assert(!!hiddenMap && hiddenMap.hidden === true,
+      'buildDashboardTabs(true) keeps map with hidden=true (re-showable in menu)');
+    const visible = sb.buildDashboardTabs(false);
+    t.assert(!visible.some(function (tab) { return tab.id === 'map'; }),
+      'buildDashboardTabs(false) omits map when sidebar_hide_map=true');
+    const pinnedVisible = visible.find(function (tab) { return tab.id === 'overview'; });
+    t.assert(!!pinnedVisible && pinnedVisible.hidden === false,
+      'pinned overview tab is never hideable');
+
+    // (c) Persistence contract: sidebar_hide_<tabId> hides + unhides the rail.
+    const store2 = {};
+    const sb2 = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store2 }) });
+    vm.runInContext(combined, sb2);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb2
+    );
+    if (sb2.globalShellMode && typeof sb2.globalShellMode.set === 'function') {
+      sb2.globalShellMode.set('dashboard');
+    }
+    const container = buildMockContainer('shell-rail');
+    sb2.globalMountRail(container);
+    // Hide map via the persisted override → re-mount drops the tab.
+    sb2.window.globalSetSidebarItemVisibility('map', false);
+    t.assert(store2['sidebar_hide_map'] === 'true',
+      'globalSetSidebarItemVisibility(map,false) writes sidebar_hide_map=true');
+    const container2 = buildMockContainer('shell-rail');
+    sb2.globalMountRail(container2);
+    t.assert(container2._innerHTML.indexOf('data-tab="map"') === -1,
+      'hidden map tab is absent from re-rendered dashboard rail');
+    t.assert(container2._innerHTML.indexOf('rail-ctx-trigger') !== -1,
+      'dashboard rail renders the inline ⋯ visibility trigger');
+    t.assert(container2._innerHTML.indexOf('data-tab="overview"') !== -1,
+      'pinned overview tab is always present (never hideable)');
+    // Un-hide → tab comes back.
+    sb2.window.globalSetSidebarItemVisibility('map', true);
+    const container3 = buildMockContainer('shell-rail');
+    sb2.globalMountRail(container3);
+    t.assert(container3._innerHTML.indexOf('data-tab="map"') !== -1,
+      'un-hiding map restores it to the dashboard rail');
+
+    // (d) Reorder persistence: sidebar_priority_<id> re-sorts the FALLBACK
+    // path too (the drag-reorder writes these keys; the plugin path already
+    // honored them, the fallback now must as well). Seed map → priority 5 so
+    // it must jump ahead of trip-designer (default 10) while pinned tabs
+    // (overview / preferences) stay pinned at the edges.
+    const store3 = { 'sidebar_priority_map': '5' };
+    const sb3 = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store3 }) });
+    vm.runInContext(combined, sb3);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.buildDashboardTabs = buildDashboardTabs;\n',
+      sb3
+    );
+    const reordered = sb3.buildDashboardTabs(false);
+    const idxMap = reordered.findIndex(function (tab) { return tab.id === 'map'; });
+    const idxDesigner = reordered.findIndex(function (tab) { return tab.id === 'trip-designer'; });
+    t.assert(idxMap !== -1 && idxDesigner !== -1 && idxMap < idxDesigner,
+      'sidebar_priority_map=5 reorders map before trip-designer in the fallback path');
+    t.assert(reordered[0].id === 'overview' && reordered[reordered.length - 1].id === 'preferences',
+      'pinned tabs (overview / preferences) stay at the edges after priority reorder');
+  });
+
   // ─── 25. P1.3 closeout — shell-tests.js size + green light for Sprint 1 ────────
   await tester.group('P1.3 static closeout — Sprint 1 includes are wired in correct order', (t) => {
     // Read src/views/index-shell.html and assert the include chain matches
@@ -1200,9 +1316,10 @@ async function runTests() {
     if (idx.includes('src/shell/InspectorSlot.mjs')) chain.push('inspectorSlot');
     if (idx.includes('src/shell/chrome/ChromeMounts.mjs')) chain.push('chromeMounts');
     if (idx.includes('src/shell/chrome/RailMounts.mjs')) chain.push('railMounts');
+    if (idx.includes('src/shell/chrome/RailContextMenu.mjs')) chain.push('railContextMenu');
     if (idx.includes('src/shell/globalMountShell.mjs')) chain.push('globalMountShell');
-    t.assert(JSON.stringify(chain) === JSON.stringify(['registry', 'shellMode', 'inspectorSlot', 'chromeMounts', 'railMounts', 'globalMountShell']),
-      'include order in src/views/index-shell.html: registry → shellMode → inspectorSlot → chromeMounts → railMounts → globalMountShell (got ' + chain.join(',') + ')');
+    t.assert(JSON.stringify(chain) === JSON.stringify(['registry', 'shellMode', 'inspectorSlot', 'chromeMounts', 'railMounts', 'railContextMenu', 'globalMountShell']),
+      'include order in src/views/index-shell.html: registry → shellMode → inspectorSlot → chromeMounts → railMounts → railContextMenu → globalMountShell (got ' + chain.join(',') + ')');
     // Rail.html style block in <head>
     t.assert(idx.includes('src/shell/chrome/Rail'),
       'src/views/index-shell.html includes src/shell/chrome/Rail (style block in <head>)');
@@ -1366,7 +1483,12 @@ async function runTests() {
       getElementById: function (id) { return id === 'shell-inspector' ? inspEl : null; },
       createElement: function (tag) { return makeEl(tag); },
       addEventListener: function () {},
-      removeEventListener: function () {}
+      removeEventListener: function () {},
+      // InspectorSlot's _handleKeydown / open() call document.querySelector
+      // defensively (dialog/drawer detection). Return null so the early-outs
+      // fire in this mock env.
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; }
     };
     const sb = buildSandbox({ document: doc });
     // Run the same transformed InspectorSlot source used elsewhere in this
@@ -1411,6 +1533,40 @@ async function runTests() {
     // missing container returns null
     const iOrphan = new InspectorSlot('nope');
     t.assert(iOrphan.openSubPanel('inspiration-config') === null, 'openSubPanel returns null when container missing');
+
+    // ── Back button gating: Map ⇄ SavedRoutes only ──
+    // The navigation-stack back button must appear ONLY for the Map ⇄
+    // SavedRoutes drill-in flow (SavedRoutes → Map via Edit/New Route, and
+    // Map → SavedRoutes after saving). Generic drill-ins keep the button
+    // hidden even when the stack is non-empty.
+    const stubPanel = { mount: function (el) { el.innerHTML = 'p'; }, unmount: function () {} };
+    i.registerPanel('map', stubPanel);
+    i.registerPanel('saved-routes', stubPanel);
+    i.registerPanel('preferences', stubPanel);
+    const backBtn = function () { return inspEl.querySelector('[data-sheet-back]'); };
+
+    i.mountPanel('saved-routes');
+    t.assert(backBtn() !== null, 'sheet chrome includes a back button');
+    t.assert(backBtn().hidden === true, 'back hidden on top-level mount (empty stack)');
+
+    // SavedRoutes → Map drill-in (Edit / New Route) — back visible
+    i.mountPanel('map', { newRoute: true }, { push: true });
+    t.assert(backBtn().hidden === false, 'back visible after SavedRoutes → Map drill-in');
+    t.assert(backBtn().getAttribute('aria-label') === 'Back to Saved Routes', 'back label is Back to Saved Routes');
+
+    // Map → SavedRoutes drill-in (after save) — back visible
+    i.mountPanel('saved-routes', { routeId: 'sr-1' }, { push: true });
+    t.assert(backBtn().hidden === false, 'back visible after Map → SavedRoutes drill-in');
+
+    // goBack pops to the map, stack empties
+    t.assert(i.canGoBack() === true, 'canGoBack true on map/saved stack');
+    t.assert(i.goBack({ routeId: 'sr-1' }) === true, 'goBack restores previous panel');
+    t.assert(i.activePanelId === 'map', 'goBack restored map panel');
+
+    // Generic drill-in (preferences pushed onto map) — back stays hidden
+    i.mountPanel('preferences', null, { push: true });
+    t.assert(i.canGoBack() === true, 'generic drill-in still pushes the stack');
+    t.assert(backBtn().hidden === true, 'back HIDDEN for generic drill-in despite stack');
   });
 
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────

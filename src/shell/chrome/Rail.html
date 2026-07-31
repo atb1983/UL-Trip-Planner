@@ -339,4 +339,162 @@
   @media (prefers-reduced-motion: reduce) {
     #shell-rail .rail-tab { transition: none !important; }
   }
+
+  /* ── Right-click sidebar visibility menu ────────────────────────── */
+  /* Popover listing every sidebar button with a checkmark for visible
+     ones (RailContextMenu.mjs). Appended to document.body (the rail has
+     overflow:hidden), so these rules are global-scoped, not #shell-rail
+     scoped. Follows the .mp-ctx-popover / .map-ctx-popover pattern. */
+  .rail-ctx-menu {
+    position: fixed;
+    z-index: 100000;
+    min-width: 200px;
+    max-width: 260px;
+    padding: 6px;
+    background: rgba(15, 23, 42, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .rail-ctx-title {
+    padding: 6px 12px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 4px;
+  }
+  .rail-ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    margin: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .rail-ctx-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+  }
+  .rail-ctx-item:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+  .rail-ctx-item[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .rail-ctx-item[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .rail-ctx-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.14);
+  }
+  .rail-ctx-item[aria-checked="false"] .rail-ctx-check {
+    color: transparent;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .rail-ctx-ico {
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .rail-ctx-label {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Drag-reorder affordances (RailContextMenu.mjs): grip handle on the
+     right edge signals draggability; a dashed outline marks the row being
+     dragged. Keyboard reorder (Alt+↑/↓) is handled in JS, no CSS needed. */
+  .rail-ctx-item[draggable="true"] {
+    cursor: grab;
+  }
+  .rail-ctx-item.rail-ctx-dragging {
+    opacity: 0.55;
+    outline: 1px dashed var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+  .rail-ctx-grip {
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--text-tertiary, #64748b);
+    letter-spacing: -2px;
+    cursor: grab;
+    user-select: none;
+  }
+  .rail-ctx-item:hover .rail-ctx-grip {
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  /* Inline ⋯ trigger — opens the same visibility popover as right-click,
+     for touch users without a context menu. Sits at the rail footer
+     (dashboard mode), sized to the rail-tab tap target (44×44px). */
+  #shell-rail .rail-ctx-trigger {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-tertiary, #64748b);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  #shell-rail .rail-ctx-trigger:hover,
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+
+  /* Mobile touch targets — 44×44px per AGENTS.md §6.2 / WCAG 2.5.5
+     (matches the rail's own mobile breakpoint pattern). */
+  @media (max-width: 480px) {
+    .rail-ctx-item {
+      min-height: 44px;
+    }
+  }
 </style>

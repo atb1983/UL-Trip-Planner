@@ -14,7 +14,8 @@
  *   window.refreshForecastWidget(slotEl, data)
  *
  * Pattern: renders UI structure first with -- placeholders, then fills
- * data from __tdWeatherService.getWeatherData() (mirrors TodayWeatherWidget).
+  * data from cachedRpc('getWeatherForecast') (server-side RPC that has
+  * access to the OpenWeatherMap API key).
  * Only shows the "Set your home location" empty state when location is
  * truly missing — not when weather data hasn't loaded yet.
  *
@@ -270,51 +271,25 @@
       return;
     }
 
-    // Seed the weather cache via cachedRpc first (mirrors TodayWeatherWidget
-    // pattern: cachedRpc populates the cache, then getWeatherData reads it).
-    var doFetch = function () {
-      if (!slotEl || !slotEl.isConnected) return;
-      try {
-        if (typeof window !== 'undefined' && window.__tdWeatherService &&
-            typeof window.__tdWeatherService.getWeatherData === 'function') {
-          var weather = window.__tdWeatherService.getWeatherData(homeLocation, forceRefresh, 'live');
-          if (weather && weather.days && weather.days.length > 0) {
-            _renderData(slotEl, weather);
-            return;
-          }
-        }
-      } catch (_) {}
-      // Retry once more after a longer delay (cache may need more time)
-      setTimeout(function () {
-        if (!slotEl || !slotEl.isConnected) return;
-        try {
-          if (typeof window !== 'undefined' && window.__tdWeatherService &&
-              typeof window.__tdWeatherService.getWeatherData === 'function') {
-            var retry = window.__tdWeatherService.getWeatherData(homeLocation, forceRefresh, 'live');
-            _renderData(slotEl, retry);
-          }
-        } catch (_) {}
-      }, 500);
-    };
-
-    // First, seed the cache by fetching current weather (async).
+    // Fetch forecast data via server-side RPC (cachedRpc goes through
+    // the GAS backend which has access to the OpenWeatherMap API key).
+    // The client-side __tdWeatherService.getWeatherData() path is broken
+    // because the API key is not available in the browser context.
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
-        window.cachedRpc('getCurrentWeather',
+        window.cachedRpc('getWeatherForecast',
           { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
           'live', false,
           { forceRefresh: forceRefresh }
-        ).then(function () {
-          doFetch();
+        ).then(function (data) {
+          if (data && data.days && data.days.length > 0) {
+            _renderData(slotEl, data);
+          }
         }).catch(function () {
-          doFetch();
+          // Silently fail — widget keeps placeholder state
         });
-      } else {
-        setTimeout(doFetch, 200);
       }
-    } catch (_) {
-      setTimeout(doFetch, 200);
-    }
+    } catch (_) {}
   }
 
   function unmountForecastWidget(slotEl) {
@@ -332,15 +307,18 @@
     if (!evt || !evt.data) return;
     try {
       var homeLoc = getHomeLocation();
-      if (homeLoc && typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
-        var weather = window.__tdWeatherService.getWeatherData(homeLoc, false, 'live');
-        if (weather && weather.days && weather.days.length > 0) {
-          var slots = document.querySelectorAll('[data-widget="Forecast"]');
-          for (var si = 0; si < slots.length; si++) {
-            _renderData(slots[si], weather);
+      if (homeLoc && typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        window.cachedRpc('getWeatherForecast',
+          { lat: homeLoc.lat, lon: homeLoc.lon, name: homeLoc.name || '' },
+          'live', false
+        ).then(function (weather) {
+          if (weather && weather.days && weather.days.length > 0) {
+            var slots = document.querySelectorAll('[data-widget="Forecast"]');
+            for (var si = 0; si < slots.length; si++) {
+              _renderData(slots[si], weather);
+            }
           }
-        }
+        }).catch(function () {});
       }
     } catch (_) {}
   }

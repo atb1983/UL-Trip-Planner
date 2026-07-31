@@ -18,6 +18,7 @@
   'use strict';
 
   var TEMPLATE =
+    '<style>' + NE_CSS + '</style>' +
     window.BaseWidget.container(
       window.BaseWidget.header('🔭', 'Near Events', null, {
         titleId: 'ne-widget-title',
@@ -29,12 +30,27 @@
         '<span data-bind="ne-count" style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">0</span>' +
         '<span data-bind="ne-first-event" style="font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
       '</div>' +
-      '<div class="ne-list" data-bind="ne-list" style="display:flex;flex-direction:column;gap:6px;">' +
-        '<div class="ne-empty" data-bind="ne-empty" style="text-align:center;padding:10px 0;font-size:10px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
+      '<div class="ne-list" data-bind="ne-list" style="display:flex;flex-direction:column;gap:8px;">' +
+        '<div class="ne-empty" data-bind="ne-empty" style="text-align:center;padding:12px 0;font-size:11px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
       '</div>',
       'near-events-widget',
       { labelledBy: 'ne-widget-title' }
     );
+
+  var NE_CSS = ''
+    + '.ne-card{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;cursor:default;transition:background 0.2s ease,border-color 0.2s ease,box-shadow 0.2s ease}'
+    + '.ne-card:hover{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}'
+    + '.ne-card.is-today{border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.06);animation:ne-today-pulse 2.4s ease-in-out infinite}'
+    + '@keyframes ne-today-pulse{0%,100%{box-shadow:0 0 0 0 rgba(6,182,212,0)}40%{box-shadow:0 0 0 6px rgba(6,182,212,0.12)}}'
+    + '.ne-ico{font-size:20px;line-height:1;flex-shrink:0;margin-top:1px}'
+    + '.ne-body{flex:1;min-width:0}'
+    + '.ne-title{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;line-height:1.3;margin-bottom:2px}'
+    + '.ne-desc{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4}'
+    + '.ne-urgency{font-size:9px;font-weight:800;padding:3px 8px;border-radius:999px;flex-shrink:0;margin-top:1px;letter-spacing:0.2px;text-transform:uppercase}'
+    + '.ne-urgency.today{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25)}'
+    + '.ne-urgency.tomorrow{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25)}'
+    + '.ne-urgency.future{color:var(--text-secondary,#94a3b8);background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.18)}'
+    + '@media (prefers-reduced-motion:reduce){.ne-card.is-today{animation:none!important}}';
 
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';
@@ -168,15 +184,14 @@
     var title = event.name;
     if (timeStr) title += ' · ' + timeStr;
 
-    return '<div style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;cursor:default;">' +
-      '<span style="font-size:16px;line-height:1;flex-shrink:0;" aria-hidden="true">' + event.emoji + '</span>' +
-      '<div style="flex:1;min-width:0;">' +
-        '<div style="display:flex;align-items:center;gap:6px;margin-bottom:1px;">' +
-          '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(title) + '</span>' +
-        '</div>' +
-        '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);">' + _esc(event.desc || '') + '</div>' +
+    var isTodayClass = event.urgency === 'today' ? ' is-today' : '';
+    return '<div class="ne-card' + isTodayClass + '">' +
+      '<span class="ne-ico" aria-hidden="true">' + event.emoji + '</span>' +
+      '<div class="ne-body">' +
+        '<div class="ne-title">' + _esc(title) + '</div>' +
+        '<div class="ne-desc">' + _esc(event.desc || '') + '</div>' +
       '</div>' +
-      (urgencyLabel ? '<span style="font-size:8px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;flex-shrink:0;">' + urgencyLabel + '</span>' : '') +
+      (urgencyLabel ? '<span class="ne-urgency ' + _esc(event.urgency) + '">' + _esc(urgencyLabel) + '</span>' : '') +
     '</div>';
   }
 
@@ -282,7 +297,7 @@
         return (a.daysUntil || 0) - (b.daysUntil || 0);
       });
 
-      events = events.slice(0, 6);
+      events = events.slice(0, 4);
 
       for (var ci = 0; ci < countEls.length; ci++) countEls[ci].textContent = String(events.length);
       var firstEventEl = slotEl.querySelector('[data-bind="ne-first-event"]');

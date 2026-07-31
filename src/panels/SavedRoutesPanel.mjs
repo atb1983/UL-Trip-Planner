@@ -275,8 +275,12 @@
     // Real Leaflet map — the singleton #map-view-modal is mounted into
     // #map-inline-container and the route's waypoints + polyline are drawn
     // by _wirePreviewMap() after render (same pattern as draw mode).
+    // The map-readonly class marks this as a view-only preview: MapView.html
+    // suppresses waypoint drafting, the context menu, and measurement here.
+    // (Draw mode's container intentionally has NO such class — it must stay
+    // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
-      '<div id="map-inline-container" style="width:100%;height:100%;"></div>' +
+      '<div id="map-inline-container" class="map-readonly" style="width:100%;height:100%;"></div>' +
       '<div class="sr-map-overlay-info">' +
       '<span class="dot origin"></span> Start' +
       '<span class="dot dest"></span> End' +
@@ -679,7 +683,8 @@
           if (routes[r].id === id) { route = routes[r]; break; }
         }
         if (route) {
-          // Load waypoints into MapPanel state and open it.
+          // Load waypoints into MapPanel state and open it as a DRILL-IN
+          // (opts.push) so the navigation-stack back button returns here.
           // NOTE: InspectorSlot exposes mountPanel() — there is no
           // openPanel() method. mountPanel validates registration itself,
           // so no window.MapPanel guard needed here.
@@ -690,7 +695,7 @@
               waypoints: route.waypoints || [],
               transportMode: route.transportMode || 'walk',
               routeFeature: route.routeFeature || null
-            });
+            }, { push: true });
           }
         }
         _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
@@ -736,23 +741,11 @@
           return;
         }
         var wps = route.waypoints;
-        var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-          '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n' +
-          '  <trk>\n    <name>' + _esc(route.name) + '</name>\n    <trkseg>\n';
-        for (var w = 0; w < wps.length; w++) {
-          gpx += '      <trkpt lat="' + wps[w].lat.toFixed(6) + '" lon="' + wps[w].lon.toFixed(6) + '">\n' +
-            '        <name>' + _esc(wps[w].name || ('WP' + (w + 1))) + '</name>\n' +
-            '      </trkpt>\n';
-        }
-        gpx += '    </trkseg>\n  </trk>\n</gpx>';
-        var blob = new Blob([gpx], { type: 'application/gpx+xml' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(a.href);
+        // Shared GPX builder + download helper (mapLeaflet.js) — no local XML.
+        window.mapLeaflet.downloadTextFile({
+          filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
+          text: window.mapLeaflet.buildGpx({ name: route.name, waypoints: wps })
+        });
         _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
       });
     }
@@ -857,31 +850,18 @@
     if (_previewMapInit) return;
     clearTimeout(_previewMapTimer);
     _previewMapTimer = setTimeout(function () {
-      var inlineContainer = document.getElementById('map-inline-container');
-      if (!inlineContainer || !document.body.contains(inlineContainer)) return;
-      // Read home location (same pattern as MapPanel + draw mode)
-      var homeLat = 40.4168, homeLon = -3.7038, homeName = 'Madrid';
-      try {
-        var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-        if (coordRaw) {
-          var coord = JSON.parse(coordRaw);
-          if (coord && typeof coord.lat === 'number') {
-            homeLat = coord.lat;
-            homeLon = coord.lon;
-            try { homeName = String(window.localStorage.getItem('user_location_name') || 'Home'); } catch (_) {}
-          }
-        }
-      } catch (_) {}
-      try {
-        var p = window.globalOpenMapView(homeLat, homeLon, homeName);
-        var draw = function () { _drawPreviewRoute(route); };
-        if (p && typeof p.then === 'function') {
-          p.then(draw).catch(function () {});
-        } else {
-          draw();
-        }
-        _previewMapInit = true;
-      } catch (_) {}
+      // Shared boot helper (mapLeaflet.js): checks #map-inline-container,
+      // calls globalOpenMapView, runs onReady once the map exists. Home
+      // location comes from the shared resolver too (no local duplicate).
+      var _ml = window.mapLeaflet;
+      if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
+      var booted = _ml.bootInlineMap({
+        home: _ml.readHomeLocation(),
+        onReady: function () { _drawPreviewRoute(route); }
+      });
+      // Only mark initialized when the boot actually fired (container was
+      // present) — otherwise leave the guard unset so we retry next render.
+      if (booted) _previewMapInit = true;
     }, 50);
   }
 
@@ -907,29 +887,27 @@
       var isFirst = w === 0;
       var isLast = w === wps.length - 1 && wps.length >= 2;
       var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
-      var marker = L.marker([wp.lat, wp.lon], {
-        icon: L.divIcon({
-          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + (w + 1) + '</span>',
-          className: 'mp-wp-map-marker',
-          iconSize: [24, 24], iconAnchor: [12, 12]
-        })
-      });
-      marker._srWpColor = color;
-      marker.bindTooltip(String(w + 1), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, w + 1, color);
       group.addLayer(marker);
     }
     // Apply marker colors via CSS custom properties (after icons attach)
-    setTimeout(function () {
-      group.eachLayer(function (layer) {
-        var el = layer._icon;
-        if (el) el.style.setProperty('--mp-wp-color', layer._srWpColor || '#3b82f6');
-      });
-    }, 10);
+    window.mapLeaflet.applyMarkerColors(group);
 
-    // Route polyline connecting the waypoints
-    if (latlngs.length >= 2) {
-      L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.85 }).addTo(group);
-    }
+    // Route line: prefer the saved ORS geometry when the route has it,
+    // otherwise connect the waypoints — shared helper (mapLeaflet.js).
+    var feat = (route && route.routeFeature) || null;
+    var routeCoords = (feat && feat.geometry && feat.geometry.coordinates) || [];
+    var lineLatlngs = routeCoords.length >= 2
+      ? window.mapLeaflet.routeCoordsToLatLngs(routeCoords)
+      : latlngs;
+    var routePoly = window.mapLeaflet.createRoutePolyline(lineLatlngs, { weight: 3 });
+    if (routePoly) group.addLayer(routePoly);
+
+    // Numbered step markers when the route has ORS segments (shared builder)
+    var allSteps = window.mapLeaflet.flattenRouteSteps(feat);
+    var stepGroup = window.mapLeaflet.buildStepMarkers(routeCoords, allSteps, {});
+    if (stepGroup) group.addLayer(stepGroup);
+
     // Fit bounds to the whole route
     try { mi.fitBounds(group.getBounds(), { padding: [24, 24] }); } catch (_) {}
   }
@@ -939,6 +917,20 @@
      ═══════════════════════════════════════════════════════════════ */
 
   function _enterDrawMode() {
+    // Preferred path: drill into the full MapPanel via the nav stack so the
+    // user draws the route with the full map toolset. Saving there ("Save
+    // Route" CTA) persists to SavedRoutesPanel and goBack() returns here with
+    // the new route selected.
+    if (typeof window !== 'undefined' && window.globalRightInspector
+      && typeof window.globalRightInspector.mountPanel === 'function'
+      && window.globalRightInspector.mountPanel('map', {
+        newRoute: true,
+        waypoints: [],
+        transportMode: 'walk'
+      }, { push: true }) !== false) {
+      return;
+    }
+    // Fallback (no inspector, e.g. widget preview): inline draw map.
     _drawMode = true;
     _drawWaypoints = [];
     _drawMapInit = false;
@@ -1015,32 +1007,14 @@
     if (_drawMapInit) return;
     clearTimeout(_drawInitTimer);
     _drawInitTimer = setTimeout(function () {
-      var inlineContainer = document.getElementById('map-inline-container');
-      if (!inlineContainer || !document.body.contains(inlineContainer)) return;
-      // Read home location (same pattern as MapPanel)
-      var homeLat = 40.4168, homeLon = -3.7038, homeName = 'Madrid';
-      try {
-        var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-        if (coordRaw) {
-          var coord = JSON.parse(coordRaw);
-          if (coord && typeof coord.lat === 'number') {
-            homeLat = coord.lat;
-            homeLon = coord.lon;
-            try { homeName = String(window.localStorage.getItem('user_location_name') || 'Home'); } catch (_) {}
-          }
-        }
-      } catch (_) {}
-      try {
-        var p = window.globalOpenMapView(homeLat, homeLon, homeName);
-        if (p && typeof p.then === 'function') {
-          p.then(function () {
-            _wireDrawMapClicks();
-          }).catch(function () {});
-        } else {
-          _wireDrawMapClicks();
-        }
-        _drawMapInit = true;
-      } catch (_) {}
+      // Shared boot helper (mapLeaflet.js) — same pattern as _wirePreviewMap.
+      var _ml = window.mapLeaflet;
+      if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
+      var booted = _ml.bootInlineMap({
+        home: _ml.readHomeLocation(),
+        onReady: function () { _wireDrawMapClicks(); }
+      });
+      if (booted) _drawMapInit = true;
     }, 50);
   }
 
@@ -1065,16 +1039,8 @@
         var isFirst = w === 0;
         var isLast = w === _drawWaypoints.length - 1 && _drawWaypoints.length >= 2;
         var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
-        var marker = L.marker([wp.lat, wp.lon], {
-          icon: L.divIcon({
-            html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + (w + 1) + '</span>',
-            className: 'mp-wp-map-marker',
-            iconSize: [24, 24], iconAnchor: [12, 12]
-          })
-        });
+        var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, w + 1, color);
         marker._srWpIdx = w;
-        marker._srWpColor = color;
-        marker.bindTooltip(String(w + 1), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
         // Right-click to remove
         marker.on('contextmenu', function (e) {
           L.DomEvent.preventDefault(e);
@@ -1088,12 +1054,7 @@
         _drawMarkerGroup.addLayer(marker);
       }
       // Apply marker colors via CSS custom properties
-      setTimeout(function () {
-        _drawMarkerGroup.eachLayer(function (layer) {
-          var el = layer._icon;
-          if (el) el.style.setProperty('--mp-wp-color', layer._srWpColor || '#3b82f6');
-        });
-      }, 10);
+      window.mapLeaflet.applyMarkerColors(_drawMarkerGroup);
     }
     _redrawMarkers();
 
@@ -1190,11 +1151,7 @@
     if (_drawMode || _previewMapInit) {
       _drawMapInit = false;
       _previewMapInit = false;
-      var mapModal = document.getElementById('map-view-modal');
-      if (mapModal && _slotEl.contains(mapModal)) {
-        document.body.appendChild(mapModal);
-        mapModal.classList.add('hidden');
-      }
+      window.mapLeaflet.rescueMapModal(_slotEl);
     }
     var routes = _loadRoutes();
     _slotEl.innerHTML = _buildHtml(routes);
@@ -1217,18 +1174,12 @@
       _slotEl.style.display = '';
       _slotEl.style.flexDirection = '';
     }
-    // Rescue the singleton #map-view-modal back to <body> if a preview or
-    // draw map is mounted inside this panel's DOM.  Without this, closing
-    // the panel destroys the modal and the next globalOpenMapView() call
-    // (MapPanel, draw mode, QuickMapPanel) finds null.
+    // Shared rescue (mapLeaflet.js) — move the singleton modal back to <body>
+    // if a preview or draw map is mounted inside this panel's DOM.  Without
+    // this, closing the panel destroys the modal and the next globalOpenMapView()
+    // call (MapPanel, draw mode, QuickMapPanel) finds null.
     if (_drawMapInit || _previewMapInit) {
-      try {
-        var mapModal = document.getElementById('map-view-modal');
-        if (mapModal && _slotEl && _slotEl.contains(mapModal)) {
-          document.body.appendChild(mapModal);
-          mapModal.classList.add('hidden');
-        }
-      } catch (_) {}
+      window.mapLeaflet.rescueMapModal(_slotEl);
     }
     _drawMode = false;
     _drawWaypoints = [];

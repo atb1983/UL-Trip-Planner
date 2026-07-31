@@ -36,32 +36,13 @@
      HOME LOCATION RESOLVER
      ═══════════════════════════════════════════════════════════════ */
   function _mapPanelReadHome(props) {
-    if (props && typeof props.lat === 'number' && typeof props.lon === 'number') {
-      return { lat: props.lat, lon: props.lon, name: props.name || '' };
+    // Shared resolver lives in mapLeaflet.js (single source of truth — also
+    // used by SavedRoutesPanel). Fallback only for isolated test envs where
+    // mapLeaflet isn't loaded.
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.readHomeLocation === 'function') {
+      return window.mapLeaflet.readHomeLocation(props);
     }
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
-    }
-    try {
-      var coordRaw = window.localStorage.getItem('user_location_coords');
-      if (coordRaw) {
-        var coord = JSON.parse(coordRaw);
-        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-          var locName = '';
-          try { locName = String(window.localStorage.getItem('user_location_name') || ''); } catch (_) {}
-          return { lat: coord.lat, lon: coord.lon, name: locName || 'Home' };
-        }
-      }
-    } catch (_) {}
-    try {
-      var locRaw = window.localStorage.getItem('td_home_location');
-      if (locRaw) {
-        var loc = JSON.parse(locRaw);
-        if (loc && typeof loc.lat === 'number') {
-          return { lat: loc.lat, lon: loc.lon, name: loc.city || loc.name || 'Home' };
-        }
-      }
-    } catch (_) {}
     return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
   }
 
@@ -86,6 +67,7 @@
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
+  var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
@@ -245,7 +227,7 @@
 
       // Create Trip — pinned to sidebar bottom (sibling of sidebar-content, NOT child)
       + '<div class="mp-actions-pin">'
-      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="panel.map.createTrip">🚀 Create Trip from Route</button>'
+      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="' + (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip') + '">' + (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route') + '</button>'
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -532,24 +514,13 @@
       if (w === wps.length - 1 && wps.length >= 2 && wp.type !== 'origin' && wp.type !== 'dest') {
         color = COLORS.dest;
       }
-      var marker = L.marker([wp.lat, wp.lon], {
-        icon: L.divIcon({
-          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + num + '</span>',
-          className: 'mp-wp-map-marker',
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        })
-      });
-      marker._mpWpColor = color;
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, num, color);
       marker._mpWpIdx = w;  // store index for right-click delete
-      marker.bindTooltip(String(num), {
-        permanent: true, direction: 'right', offset: [4, 0],
-        className: 'mp-wp-map-label'
-      });
       // Right-click on waypoint marker → show context popover with delete option
       marker.on('contextmenu', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
+        if (_panelState.view === 'condensed') return;  // read-only preview — no delete menu
         var w = this._mpWpIdx;  // use marker-stored index, not loop var (closure bug)
         var wp = _panelState.waypoints[w];
         if (!wp) return;
@@ -574,13 +545,7 @@
     group.addTo(mi);
     mi._mpWpGroup = group;
     // Apply marker colors via CSS custom properties (after they're in DOM)
-    setTimeout(function () {
-      if (!mi._mpWpGroup) return;
-      mi._mpWpGroup.eachLayer(function (layer) {
-        var el = layer._icon;
-        if (el) el.style.setProperty('--mp-wp-color', layer._mpWpColor || '#3b82f6');
-      });
-    }, 10);
+    window.mapLeaflet.applyMarkerColors(group);
   }
 
   // ── Call i18n resolution on a container ──
@@ -748,8 +713,19 @@
     // Load a saved route's waypoints + transport mode when opened from
     // SavedRoutesPanel (props.waypoints / props.transportMode). Replaces
     // any existing waypoints so the route is editable in the map panel.
-    _routeLoadFromProps = false;
-    if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
+    // Drill-in from SavedRoutesPanel "New Route": clear any stale module-level
+    // drawing state (waypoints persist across mounts!) so the map starts blank
+    // and the user places waypoints fresh. The CTA relabels to "Save Route".
+    _newRouteMode = (props && props.newRoute === true);
+    if (_newRouteMode) {
+      _panelState.waypoints = [];
+      _routeFeature = null;
+      _routeElevCoords = null;
+      _geocodedName = '';
+      _lastTransportMode = (props && props.transportMode) || 'walk';
+      _pendingWaypoint = null;
+      _clearPendingMarker();
+    } else if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
       _routeLoadFromProps = true;
       var _wps = [];
       for (var wi = 0; wi < props.waypoints.length; wi++) {
@@ -785,7 +761,22 @@
     // When the user clicks the sheet's expand button or mp-open-full-btn,
     // we switch to the full embedded view (with sidebar, waypoints, etc.).
     _observeSheetFullscreen();
+    // Sync initial view with the sheet's CURRENT fullscreen state (mirrors
+    // SavedRoutesPanel) so a drill-in from a full SavedRoutes panel opens
+    // the map full — the observer only fires on class CHANGES, so an
+    // already-full wrapper would otherwise leave us stuck in condensed.
+    var _wrInit = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    if (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen')) {
+      _panelState.view = 'full';
+    }
     _render(_mapPanelReadHome(props));
+    // Fresh drill-in from SavedRoutesPanel "New Route": one-shot hint so the
+    // user knows the map is in add-waypoint mode.
+    if (_newRouteMode && typeof _toast === 'function') {
+      setTimeout(function () {
+        _toast(_t('panel.map.clickMapHint', 'click map to add'), 'info');
+      }, 400);
+    }
   }
 
   var _sheetObserver = null;
@@ -833,15 +824,9 @@
     }
     _docListeners = [];
     _wpCtxCloser = null;
-    // Rescue #map-view-modal (the singleton Leaflet modal) before innerHTML
-    // destroys the old DOM. globalOpenMapView() moves it into our inline
-    // container; if we don't move it back to body, it's gone and the next
-    // globalOpenMapView() call finds null → blank map.
-    var mapModal = document.getElementById('map-view-modal');
-    if (mapModal && _slotEl.contains(mapModal)) {
-      document.body.appendChild(mapModal);
-      mapModal.classList.add('hidden');
-    }
+    // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
+    // before innerHTML destroys the old DOM (blank-map prevention).
+    window.mapLeaflet.rescueMapModal(_slotEl);
     var isFull = _panelState.view === 'full';
     _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
     _applyI18n(_slotEl);
@@ -872,6 +857,7 @@
     _mounted = false;
     _mapInitialized = false;
     _geocodedName = '';
+    _newRouteMode = false;
     _clearPendingWaypoint();
     _clearWaypointMarkers();
     clearTimeout(_initTimer);
@@ -885,6 +871,9 @@
     }
     _docListeners = [];
     _wpCtxCloser = null;
+    // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
+    // before InspectorSlot clears the slot's innerHTML (blank-map prevention).
+    window.mapLeaflet.rescueMapModal(_slotEl);
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }
@@ -897,40 +886,42 @@
     clearTimeout(_initTimer);
     var _activeTile = _panelState.activeTileId;
     _initTimer = setTimeout(function () {
-      var inlineContainer = document.getElementById('map-inline-container');
-      if (!inlineContainer || !document.body.contains(inlineContainer)) return;
-      try {
-        var p = window.globalOpenMapView(home.lat, home.lon, home.name);
-        if (p && typeof p.then === 'function') {
-          p.then(function () {
-            // Apply persisted tile layer after map is ready
-            if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
-              window.mapLeaflet.switchBaseLayer(_activeTile);
+      // Shared boot helper (mapLeaflet.js): checks #map-inline-container,
+      // calls globalOpenMapView, runs onReady once the map exists.
+      var _ml = window.mapLeaflet;
+      if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
+      var booted = _ml.bootInlineMap({
+        home: home,
+        onReady: function () {
+          // Apply persisted tile layer after map is ready
+          if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
+            window.mapLeaflet.switchBaseLayer(_activeTile);
+          }
+          // Draw waypoint markers for a loaded route — the inline map is
+          // initialized async, so markers must be placed here (after the
+          // map exists) for both condensed + full views.
+          if (_panelState.waypoints.length) _renderWaypointMarkers();
+          // Restore the saved route polyline + stats + elevation when present.
+          if (_routeFeature && _routeFeature.geometry) {
+            _drawRoutePolyline(_routeFeature);
+            _updateStatsFromRoute(_routeFeature);
+            _pushElevationData(_routeFeature);
+            _renderRouteDetails();
+          } else if (_routeLoadFromProps) {
+            // Route was loaded from props without geometry — frame the
+            // waypoints. Only auto-fit on explicit route load, not on
+            // plain view switches (which re-init the map too).
+            var _mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+            if (_mi && _mi._mpWpGroup) {
+              try { _mi.fitBounds(_mi._mpWpGroup.getBounds(), { padding: [30, 30] }); } catch (_) {}
             }
-            // Draw waypoint markers for a loaded route — the inline map is
-            // initialized async, so markers must be placed here (after the
-            // map exists) for both condensed + full views.
-            if (_panelState.waypoints.length) _renderWaypointMarkers();
-            // Restore the saved route polyline + stats + elevation when present.
-            if (_routeFeature && _routeFeature.geometry) {
-              _drawRoutePolyline(_routeFeature);
-              _updateStatsFromRoute(_routeFeature);
-              _pushElevationData(_routeFeature);
-              _renderRouteDetails();
-            } else if (_routeLoadFromProps) {
-              // Route was loaded from props without geometry — frame the
-              // waypoints. Only auto-fit on explicit route load, not on
-              // plain view switches (which re-init the map too).
-              var _mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
-              if (_mi && _mi._mpWpGroup) {
-                try { _mi.fitBounds(_mi._mpWpGroup.getBounds(), { padding: [30, 30] }); } catch (_) {}
-              }
-            }
-            _routeLoadFromProps = false;
-          }).catch(function () {});
+          }
+          _routeLoadFromProps = false;
         }
-        _mapInitialized = true;
-      } catch (_) {}
+      });
+      // Only mark initialized when the boot actually fired (container was
+      // present) — otherwise leave the guard unset so we retry next render.
+      if (booted) _mapInitialized = true;
     }, 50);
   }
 
@@ -1158,23 +1149,11 @@
         _toast(_t('panel.map.gpxNoWaypoints', 'No waypoints to export'), 'warn');
         return;
       }
-      var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
-        + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n'
-        + '  <trk>\n    <name>UL Trip Planner Route</name>\n    <trkseg>\n';
-      for (var i = 0; i < wps.length; i++) {
-        gpx += '      <trkpt lat="' + wps[i].lat.toFixed(6) + '" lon="' + wps[i].lon.toFixed(6) + '">\n';
-        gpx += '        <name>' + _escM(wps[i].name || ('WP' + (i + 1))) + '</name>\n';
-        gpx += '      </trkpt>\n';
-      }
-      gpx += '    </trkseg>\n  </trk>\n</gpx>';
-      var blob = new Blob([gpx], { type: 'application/gpx+xml' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'ul-trip-route.gpx';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
+      // Shared GPX builder + download helper (mapLeaflet.js) — no local XML.
+      window.mapLeaflet.downloadTextFile({
+        filename: 'ul-trip-route.gpx',
+        text: window.mapLeaflet.buildGpx({ name: 'UL Trip Planner Route', waypoints: wps })
+      });
       _toast(_t('panel.map.gpxExported', 'GPX exported'), 'success');
     }
 
@@ -1387,7 +1366,7 @@
           var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
           var transport = _lastTransportMode || 'walk';
           var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
-          window.SavedRoutesPanel.saveRoute({
+          var _saved = window.SavedRoutesPanel.saveRoute({
             name: _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
             waypoints: _panelState.waypoints,
             distance: distance,
@@ -1397,11 +1376,23 @@
             activity: activity,
             routeFeature: _routeFeature || null
           });
-        }
-        if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
-          window.globalConfirmStartFreshTrip();
-        } else if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
-          window.globalStartFreshTrip();
+          // ── Navigation-stack return (Map ⇄ SavedRoutes) ──
+          // After persisting, land on the Saved Routes panel with the new
+          // route selected: go back if we were drilled in from SavedRoutes
+          // (edit flow), otherwise push SavedRoutes onto the stack so the
+          // back button returns to the map.
+          var _savedId = (_saved && _saved.id) ? _saved.id : null;
+          var _insp = window.globalRightInspector;
+          if (_insp && typeof _insp.canGoBack === 'function' && _insp.canGoBack()) {
+            if (typeof _insp.goBack === 'function') _insp.goBack({ routeId: _savedId });
+          } else if (_insp && typeof _insp.mountPanel === 'function') {
+            _insp.mountPanel('saved-routes', _savedId ? { routeId: _savedId } : null, { push: true });
+          } else if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
+            // Fallback (no inspector): preserve the legacy create-trip flow.
+            window.globalConfirmStartFreshTrip();
+          } else if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
+            window.globalStartFreshTrip();
+          }
         }
         _toast(_t('panel.map.creating', 'Creating trip from route…'), 'success');
       });
@@ -1510,14 +1501,12 @@
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
     if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
     var routeCoords = (feature.geometry && feature.geometry.coordinates) || [];
-    var latlngs = [];
-    for (var i = 0; i < routeCoords.length; i++) {
-      latlngs.push([routeCoords[i][1], routeCoords[i][0]]);
-    }
+    var latlngs = window.mapLeaflet.routeCoordsToLatLngs(routeCoords);
     if (latlngs.length < 2) return;
-    mi._mpRoute = L.polyline(latlngs, {
-      color: '#06b6d4', weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round'
-    }).addTo(mi);
+    // Shared route polyline (mapLeaflet.js) — same styling as the SavedRoutesPanel preview.
+    mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
+    if (!mi._mpRoute) return;
+    mi._mpRoute.addTo(mi);
     mi.fitBounds(mi._mpRoute.getBounds(), { padding: [40, 40] });
     setTimeout(function () { if (mi) mi.invalidateSize(); }, 100);
 
@@ -1549,40 +1538,11 @@
     distGroup.addTo(mi);
     mi._mpDistMarkers = distGroup;
 
-    // ── Draw numbered step markers on the route ──
-    var segments = (feature.properties && feature.properties.segments) || [];
-    var allSteps = [];
-    for (var s = 0; s < segments.length; s++) {
-      var seg = segments[s];
-      if (seg.steps && seg.steps.length) {
-        for (var st = 0; st < seg.steps.length; st++) allSteps.push(seg.steps[st]);
-      }
-    }
+    // ── Draw numbered step markers on the route (shared builder) ──
+    var allSteps = window.mapLeaflet.flattenRouteSteps(feature);
     if (!allSteps.length) return;
-    var maxMarkers = Math.min(allSteps.length, 8);
-      var STEP_NUMS = ['①','②','③','④','⑤','⑥','⑦','⑧'];
-    var stepGroup = L.layerGroup();
-    for (var m = 0; m < maxMarkers; m++) {
-      var step = allSteps[m];
-      var wp = step.way_points;
-      if (!wp || wp.length < 2 || !routeCoords.length) continue;
-      var midIdx = Math.floor((wp[0] + wp[1]) / 2);
-      if (midIdx < 0 || midIdx >= routeCoords.length) continue;
-      var mLon = routeCoords[midIdx][0];
-      var mLat = routeCoords[midIdx][1];
-      var mkr = L.circleMarker([mLat, mLon], {
-        radius: 11, fillColor: '#06b6d4', fillOpacity: 0.85,
-        color: 'rgba(0,0,0,0.25)', weight: 1, opacity: 1,
-        className: 'mp-step-map-marker'
-      });
-      mkr.bindTooltip(STEP_NUMS[m] || String(m + 1), {
-        permanent: true, direction: 'center',
-        className: 'mp-step-map-label'
-      });
-      stepGroup.addLayer(mkr);
-    }
-    stepGroup.addTo(mi);
-    mi._mpStepMarkers = stepGroup;
+    mi._mpStepMarkers = window.mapLeaflet.buildStepMarkers(routeCoords, allSteps, {});
+    if (mi._mpStepMarkers) mi._mpStepMarkers.addTo(mi);
 
     // ── Map-to-chart hover: highlight elevation profile when hovering route ──
     // Compute cumulative distances for each route vertex so we can map latlng → chart X
@@ -2201,6 +2161,7 @@
     /** Public hook for MapView's right-click context menu. */
     addWaypoint: function (lat, lon, name) {
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      if (_panelState.view === 'condensed') return;  // read-only preview
       _clearPendingWaypoint();  // clear any pending draft
       var n = _panelState.waypoints.length;
       var type = n === 0 ? 'origin' : 'waypt';
@@ -2219,6 +2180,7 @@
     /** Called by MapView's right-click context menu — removes a waypoint by index. */
     removeWaypoint: function (idx) {
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return;
+      if (_panelState.view === 'condensed') return;  // read-only preview
       var wp = _panelState.waypoints[idx];
       var name = wp.name || ('Waypoint ' + (idx + 1));
       _panelState.waypoints.splice(idx, 1);
@@ -2232,6 +2194,8 @@
      *  that the user can commit via the "+ Add Waypoint" button. */
     setPendingWaypoint: function (lat, lon) {
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      if (!_mounted) return;  // panel not active — don't draft on another panel's map
+      if (_panelState.view === 'condensed') return;  // read-only preview — no drafting
       // Remove previous pending marker from the Leaflet map
       _clearPendingMarker();
       _pendingWaypoint = { lat: lat, lon: lon };
