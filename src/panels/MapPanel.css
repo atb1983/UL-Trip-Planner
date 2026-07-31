@@ -68,38 +68,47 @@
   font-size: 13px; color: var(--text-primary, #f8fafc);
   display: flex; align-items: center; gap: 10px;
   text-transform: uppercase; letter-spacing: 1px;
-  min-width: 0; flex: 1; height: 30px;
+  min-width: 0; flex: 1;
 }
+/* Reset margins on ALL direct children — catches unknown margin sources */
+.mp-header-title > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically — user-agent defaults */
+.mp-header-title button { margin: 0; }
 .mp-header-sub {
   font-size: 11px; color: var(--text-tertiary, #64748b); font-weight: 600;
   text-transform: none; letter-spacing: 0;
-  background: rgba(255,255,255,0.04); padding: 0 10px; height: 100%;
+  background: rgba(255,255,255,0.04); padding: 4px 10px;
   border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 220px; flex-shrink: 1;
-  display: inline-flex; align-items: center;
 }
 .mp-header-toolbar { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+/* Reset margins on ALL direct children */
+.mp-header-toolbar > * { margin-top: 0; margin-bottom: 0; }
+/* Reset margins on form elements specifically */
+.mp-header-toolbar button { margin: 0; }
 
 /* ── Locate button ──────────────────────────────────────────────── */
 .mp-locate-btn {
-  width: 30px; height: 30px; padding: 0; border-radius: 6px; flex-shrink: 0;
+  width: 34px; height: 34px; padding: 0; border-radius: 8px; flex-shrink: 0;
   border: 1px solid rgba(6,182,212,0.4);
   background: rgba(6,182,212,0.18); color: var(--accent, #06b6d4);
-  font-size: 14px; cursor: pointer; line-height: 1;
+  font-size: 16px; cursor: pointer; line-height: 1;
   transition: all 0.15s; display: inline-flex; align-items: center; justify-content: center;
+  margin: 0;
 }
 .mp-locate-btn:hover { background: rgba(6,182,212,0.28); }
 
 /* ── Pill buttons (tile selector, overlays) ─────────────────────── */
 .mp-pill {
-  height: 30px; padding: 0 10px; border-radius: 6px;
+  height: 34px; padding: 0 12px; border-radius: 6px;
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.03);
   color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
   cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
   transition: all 0.15s; font-family: inherit; white-space: nowrap;
   text-transform: uppercase; letter-spacing: 0.4px;
+  margin: 0;
 }
 .mp-pill:hover { border-color: rgba(255,255,255,0.25); color: var(--text-primary, #f8fafc); }
 .mp-pill.active {
@@ -137,12 +146,13 @@
 
 /* ── More (⋮) button ────────────────────────────────────────────── */
 .mp-more-btn {
-  width: 30px; height: 30px; border-radius: 6px;
+  width: 34px; height: 34px; border-radius: 6px;
   border: 1px solid rgba(255,255,255,0.10);
   background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
-  font-size: 15px; font-weight: 800; cursor: pointer;
+  font-size: 18px; font-weight: 800; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   transition: all 0.15s; font-family: inherit; line-height: 1; padding: 0;
+  margin: 0;
 }
 .mp-more-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); }
 .mp-popover-separator {
