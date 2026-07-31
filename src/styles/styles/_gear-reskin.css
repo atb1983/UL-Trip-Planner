@@ -13,7 +13,6 @@
 /* -- Shared glass surface ------------------------------------------------- */
 #all-gear-manager-root,
 #logic-manager-root,
-.rail-sheet-body,
 #gear-optimizer-rules-container {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important;
   border-radius: 16px !important;
@@ -22,6 +21,11 @@
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04) !important;
 }
+
+/* .rail-sheet-body intentionally excluded from the shared glass surface —
+   it lives inside .rail-sheet-panel which already provides the backdrop +
+   border. Keeping it flush avoids a nested-card look and saves vertical
+   space so panel content fits on screen without scrolling. */
 
 /* ==========================================================================
    GEAR OPTIMIZER -- Rules Table
