@@ -119,7 +119,7 @@
 
   // ── Full view (expanded workspace) ──
   function _buildFullHtml(home) {
-    var h = '';
+    var h = '<div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">';
 
     // Header
     h += '<div class="mp-header">'
@@ -226,20 +226,26 @@
 
       + '</div>'; // .mp-body
 
-    // Elevation profile
-    h += '<div class="mp-elevation" id="mp-elevation">'
-      + '<div class="mp-elevation-header">'
-      + '<h4 data-i18n="panel.map.elevation">Elevation Profile</h4>'
-      + '</div>'
-      + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
-      + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
-      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
-      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.3"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/></linearGradient></defs>'
-      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
-      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2.5" stroke-linecap="round"/>'
-      + '<text x="4" y="57" fill="#64748b" font-size="6">0km</text><text x="95" y="57" fill="#64748b" font-size="6">10km</text><text x="190" y="57" fill="#64748b" font-size="6">20km</text><text x="285" y="57" fill="#64748b" font-size="6">30km</text><text x="380" y="57" fill="#64748b" font-size="6">40km</text>'
-      + '</svg></div></div>';
+    // Elevation profile — only render when waypoints carry real elevation data
+    if (_hasElevationData()) {
+      h += '<div class="mp-elevation collapsed" id="mp-elevation">'
+        + '<div class="mp-elevation-header" id="mp-elevation-header">'
+        + '<div class="mp-elevation-header-label">'
+        + '<button type="button" class="mp-elevation-collapse-btn" id="mp-elevation-collapse-btn" aria-label="Toggle elevation profile" aria-expanded="false" aria-controls="mp-elevation-chart">▼</button>'
+        + '<h4 data-i18n="panel.map.elevation">Elevation Profile</h4>'
+        + '</div>'
+        + '</div>'
+        + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
+        + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
+        + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
+        + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.3"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/></linearGradient></defs>'
+        + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
+        + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round"/>'
+        + '<text x="4" y="56" fill="#94a3b8" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="#94a3b8" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="#94a3b8" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="#94a3b8" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="#94a3b8" font-size="9" font-weight="600">40km</text>'
+        + '</svg></div></div>';
+    }
 
+    h += '</div>'; // .mp-body-root flex wrapper
     return h;
   }
 
@@ -312,6 +318,17 @@
       var phKey = phEls[pi].getAttribute('data-i18n-placeholder');
       if (phKey) phEls[pi].setAttribute('placeholder', _t(phKey, phEls[pi].getAttribute('placeholder') || phKey));
     }
+  }
+
+  // ── Check if any waypoint has real elevation data ──
+  function _hasElevationData() {
+    var wps = _panelState.waypoints;
+    // Need ≥2 waypoints with real elevation to draw a meaningful profile
+    var count = 0;
+    for (var i = 0; i < wps.length; i++) {
+      if (wps[i] && typeof wps[i].elev === 'number') count++;
+    }
+    return count >= 2;
   }
 
   // ── Haversine distance (km) ──
@@ -625,6 +642,23 @@
       }
     }
 
+    // Elevation collapse/expand — click header or chevron to toggle
+    var elevSection = slotEl.querySelector('#mp-elevation');
+    var elevHeader = slotEl.querySelector('#mp-elevation-header');
+    var elevToggle = slotEl.querySelector('#mp-elevation-collapse-btn');
+    if (elevSection && elevHeader) {
+      function _toggleElevation() {
+        var isNowCollapsed = elevSection.classList.toggle('collapsed');
+        if (elevToggle) {
+          elevToggle.setAttribute('aria-expanded', String(!isNowCollapsed));
+        }
+      }
+      elevHeader.addEventListener('click', _toggleElevation);
+      if (elevToggle) {
+        elevToggle.addEventListener('click', function (e) { e.stopPropagation(); _toggleElevation(); });
+      }
+    }
+
     // Sidebar toggle
     var sidebarToggle = slotEl.querySelector('#mp-sidebar-toggle');
     var sidebar = slotEl.querySelector('#mp-sidebar');
@@ -737,6 +771,20 @@
     if (distEl) distEl.textContent = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     if (elevEl) elevEl.textContent = '+~' + estAscent.toLocaleString() + ' m';
     if (durEl) durEl.textContent = '~' + Math.round(estHours) + ' hrs';
+    // Re-evaluate elevation visibility — hide section if elevation data disappeared
+    _evaluateElevationVisibility();
+  }
+
+  // ── Show/hide the elevation strip based on current waypoint data ──
+  function _evaluateElevationVisibility() {
+    if (!_slotEl || _panelState.view !== 'full') return;
+    var elevSec = _slotEl.querySelector('#mp-elevation');
+    var hasData = _hasElevationData();
+    if (!hasData && elevSec) {
+      elevSec.style.display = 'none';
+    } else if (hasData && elevSec) {
+      elevSec.style.display = '';
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
