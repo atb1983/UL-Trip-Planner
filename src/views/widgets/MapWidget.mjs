@@ -42,6 +42,11 @@
     + '.dash-map-empty-ico{font-size:32px;margin-bottom:6px;opacity:0.9}'
     + '.widget-mini-preview .dash-map-preview{display:none}'
     + '[data-widget-state="mini"] .dash-map-preview{display:none!important}'
+    + '.dash-map-mini{display:flex;align-items:center;gap:10px;padding:6px 2px 4px}'
+    + '.dash-map-mini-ico{width:36px;height:36px;border-radius:8px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}'
+    + '.dash-map-mini-body{flex:1;min-width:0}'
+    + '.dash-map-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.dash-map-mini-coords{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;letter-spacing:0.2px;margin-top:1px}'
     + '@media (prefers-reduced-motion:reduce){.dash-map-actions button{transition:none!important}}';
 
   // ── Templates ────────────────────────────────────────────────
@@ -66,10 +71,13 @@
   var POPULATED_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title' });
 
-    var miniPreview = '<div class="widget-mini-preview" style="display:flex;align-items:center;gap:8px;padding:4px 2px 6px;">'
-      + '<span style="font-size:18px;" aria-hidden="true">📍</span>'
-      + '<span data-bind="map-name" style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">--</span>'
-      + '</div>';
+    var miniPreview = '<div class="widget-mini-preview dash-map-mini">'
+      + '<div class="dash-map-mini-ico" aria-hidden="true">📍</div>'
+      + '<div class="dash-map-mini-body">'
+        + '<div class="dash-map-mini-name" data-bind="map-name">--</div>'
+        + '<div class="dash-map-mini-coords" data-bind="map-coords">--</div>'
+      + '</div>'
+    + '</div>';
 
     return '<style>' + MAP_CSS + '</style>'
       + window.BaseWidget.container(
