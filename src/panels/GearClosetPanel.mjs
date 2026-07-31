@@ -1,57 +1,42 @@
 /**
- * GearClosetPanel — PR-G.1 — inspector-slot adapter for Gear Closet.
+ * GearClosetPanel — inspector-slot adapter for Gear Closet.
  * ===================================================================
+ * Rebuilt from scratch (2026-07-30) to match gear_closet_mockup.html
+ * pixel-perfect. Follows ProfilePanel's mount/bindEvents pattern.
  *
- * Renders gear closet inventory summary into the inspector slot.
- * Reads live data from window.GearRepository.getAll() — same source
- * as GearOptimizerPanel. Shows Pack/Worn/Consumable/Total weight
- * breakdown + category distribution in condensed view, full category
- * table in fullscreen.
- * NO `import` statements — GAS include-pipeline gotcha.
+ * NO import statements — GAS include-pipeline gotcha.
  */
 
 (function () {
   'use strict';
 
   function _esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /** Read items from cache, repository, or localStorage (defensive). */
+  /* ── Data helpers ─────────────────────────────────────────────── */
   function _readItems() {
     if (typeof window === 'undefined') return [];
-
-    // 1. In-memory cache
-    if (window.cachedGearItems && Array.isArray(window.cachedGearItems) && window.cachedGearItems.length > 0) {
-      return window.cachedGearItems;
-    }
-
-    // 2. Repository
+    if (window.cachedGearItems && Array.isArray(window.cachedGearItems) && window.cachedGearItems.length > 0) return window.cachedGearItems;
     try {
       var repo = window.GearRepository;
-      if (repo && typeof repo.getAll === 'function') {
-        var all = repo.getAll();
-        if (Array.isArray(all) && all.length > 0) return all;
-      }
+      if (repo && typeof repo.getAll === 'function') { var all = repo.getAll(); if (Array.isArray(all) && all.length > 0) return all; }
     } catch (_) { /* fall through */ }
-
-    // 3. LocalStorage caches
     try {
       var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
+      if (raw) { var p = JSON.parse(raw); if (Array.isArray(p) && p.length > 0) return p; }
     } catch (_) { }
-
     return [];
   }
 
-  /** Format grams → readable string (g or kg depending on magnitude). */
   function _fmtWeight(g) {
     if (g >= 1000) return (g / 1000).toFixed(1) + ' kg';
     return Math.round(g) + ' g';
+  }
+  function _fmtCardWt(g) {
+    if (g >= 1000) return (g / 1000).toFixed(1) + '<span class="unit">kg</span>';
+    return Math.round(g) + '<span class="unit">g</span>';
   }
 
   var CAT_ICONS = {
@@ -65,449 +50,400 @@
     'Safety': '🩺', 'First Aid': '🩺', 'Hygiene': '🧼',
     'Other': '📦'
   };
+  function _catIcon(cat) { var k = String(cat || '').trim(); return CAT_ICONS[k] || '📦'; }
 
-  function _getCatIcon(cat) {
-    if (!cat) return '📦';
-    var key = String(cat).trim();
-    return CAT_ICONS[key] || '📦';
-  }
-
-  function _buildHtml(props) {
+  /* ── HTML builder ─────────────────────────────────────────────── */
+  function _buildHtml() {
     var items = _readItems();
     var totalItems = items.length;
 
-    // ── Weight breakdown by type ──
     var packWeight = 0, wornWeight = 0, consumableWeight = 0;
-    var categories = {};       // count per category
-    var categoryWeight = {};   // base weight (g) per category
+    var categories = {}, categoryWeight = {};
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var w = (typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
       var cat = (it.category || 'Other').toString().trim();
       categories[cat] = (categories[cat] || 0) + 1;
-      var isWorn = it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1);
-      var isConsumable = it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2);
-      if (isWorn) wornWeight += w;
-      else if (isConsumable) consumableWeight += w;
+      var isW = it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1);
+      var isC = it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2);
+      if (isW) wornWeight += w;
+      else if (isC) consumableWeight += w;
       else { packWeight += w; categoryWeight[cat] = (categoryWeight[cat] || 0) + w; }
     }
     var totalWeight = packWeight + wornWeight + consumableWeight;
-
-    // Sort categories by count desc
-    var catList = Object.keys(categories).sort(function (a, b) {
-      return categories[b] - categories[a];
-    });
-    // Sort categories by BASE WEIGHT desc
-    var catByWeight = Object.keys(categoryWeight).sort(function (a, b) {
-      return categoryWeight[b] - categoryWeight[a];
-    });
-
-    // Donut split percentages
     var basePct = totalWeight > 0 ? Math.round((packWeight / totalWeight) * 100) : 0;
     var wornPct = totalWeight > 0 ? Math.round((wornWeight / totalWeight) * 100) : 0;
     var baseKg = (packWeight / 1000).toFixed(2);
 
-    // ── Condensed view ──
+    var catList = Object.keys(categories).sort(function (a, b) { return categories[b] - categories[a]; });
+    var catByWeight = Object.keys(categoryWeight).sort(function (a, b) { return categoryWeight[b] - categoryWeight[a]; });
+
+    // ═══════════════════════════════════════════════════════════════
+    // CONDENSED VIEW
+    // ═══════════════════════════════════════════════════════════════
     var html = '<div class="sheet-condensed gc-v2-condensed">';
 
-    // Canonical header: hero + actions
-    var baseKgShort = (packWeight / 1000).toFixed(1);
-    html += '<div class="gc-v2-header">'
-      + '<div class="gc-v2-hero">'
-      +   '<div class="gc-v2-hero-ico" aria-hidden="true">📦</div>'
-      +   '<div class="gc-v2-hero-body">'
-      +     '<div class="gc-v2-hero-title">Gear Closet</div>'
-      +     '<div class="gc-v2-hero-stats">'
-      +       '<span>🎒 <strong class="gc-v2-hero-accent">' + totalItems + '</strong> items</span>'
-      +       '<span>⚖️ <strong class="gc-v2-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
-      +       '<span>📦 <strong>' + baseKgShort + ' kg</strong> base</span>'
-      +     '</div>'
+    // Hero header (mockup .gc-hero)
+    html += '<div class="gc-hero">'
+      + '<div class="gc-hero-ico" aria-hidden="true">📦</div>'
+      + '<div class="gc-hero-body">'
+      +   '<div class="gc-hero-title">Gear Closet</div>'
+      +   '<div class="gc-hero-stats">'
+      +     '<span class="gc-hero-stat">🎒 <span class="num">' + totalItems + '</span> items</span>'
+      +     '<span class="gc-hero-stat">⚖️ <span class="num">' + _fmtWeight(totalWeight) + '</span> total</span>'
+      +     '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>'
       +   '</div>'
       + '</div>'
-      + '<div class="gc-v2-header-actions">'
-      +   '<button class="panel-btn panel-btn-primary gc-v2-open-full-btn" id="gear-closet-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Full Closet</button>'
-      +   '<div class="panel-overflow-wrap" id="gc-cond-overflow-wrap">'
-      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="gc-cond-overflow-btn" type="button" title="Sort & options" aria-haspopup="true" aria-expanded="false">⋯</button>'
-      +     '<div class="panel-overflow-popover" id="gc-cond-overflow-popover" role="menu" hidden>'
-      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>'
-      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-cond-ov-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button><button class="panel-overflow-chk" id="gc-cond-ov-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button><button class="panel-overflow-chk" id="gc-cond-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button></div>'
+      + '<div class="gc-hero-actions">'
+      +   '<button class="btn-can btn-can--primary gc-open-full-btn" type="button">⛶ Open Full</button>'
+      +   '<div class="ov-pos">'
+      +     '<button class="ov-btn gc-ov-trigger" type="button" title="Options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+      +     '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
+      +       '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
+      +         '<div class="ov-row">'
+      +           '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
+      +           '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
+      +           '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
+      +         '</div>'
       +       '</div>'
-      +       '<div class="panel-overflow-divider"></div>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-import" role="menuitem">📥 Import CSV</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-cond-ov-refresh" role="menuitem">🔄 Refresh</button>'
+      +       '<div class="ov-divider"></div>'
+      +       '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      +       '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
+      +       '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
+      +       '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
       +     '</div>'
       +   '</div>'
       + '</div>'
       + '</div>';
 
     if (totalItems > 0) {
-      // Donut + ultralight classification legend
+      // Ultralight badge
       var ulBadge = packWeight < 4500
-        ? '<span class="gc-ul-badge gc-ul-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+        ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
-          ? '<span class="gc-ul-badge gc-ul-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span class="gc-ul-badge gc-ul-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+          ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
 
+      // Donut card
       html += '<div class="gc-donut-card">'
         + '<div class="gc-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
-        + '<div class="gc-donut-center">'
-        + '<div class="gc-donut-val">' + baseKg + '</div>'
-        + '<div class="gc-donut-label">kg base</div></div></div>'
+        + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">kg base</div></div></div>'
         + '<div class="gc-donut-body">'
         + '<div class="gc-donut-title">' + totalItems + ' items in closet</div>'
         + '<div class="gc-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
-        + '<div class="gc-donut-badges">'
-        + ulBadge
-        + '<span class="gc-cat-badge">' + catList.length + ' categories</span>'
-        + '</div></div></div>';
+        + '<div class="gc-donut-badges">' + ulBadge + '<span class="gc-badge gc-badge--cat">' + catList.length + ' categories</span></div>'
+        + '</div></div>';
 
-      // Base weight by category graph
+      // Category bars
       if (catByWeight.length) {
-        html += '<div class="gc-bars-section">'
-          + '<div class="gc-bars-header">'
-          + '<span>📊 Category Weight Breakdown</span>'
-          + '<span class="gc-bars-total">' + _fmtWeight(packWeight) + ' total base</span>'
-          + '</div>';
-        var maxCatW = categoryWeight[catByWeight[0]] || 1;
+        html += '<div class="gc-bars-sect">'
+          + '<div class="gc-bars-header"><span>📊 Category Weight Breakdown</span><span class="total">' + _fmtWeight(packWeight) + ' total base</span></div>';
+        var maxCW = categoryWeight[catByWeight[0]] || 1;
         for (var j = 0; j < Math.min(catByWeight.length, 6); j++) {
           var c = catByWeight[j];
-          var pct = Math.round((categoryWeight[c] / maxCatW) * 100);
-          var cIco = _getCatIcon(c);
+          var pct = Math.round((categoryWeight[c] / maxCW) * 100);
           html += '<div class="gc-bars-row">'
-            + '<span class="gc-bars-label">' + cIco + ' ' + _esc(c) + '</span>'
+            + '<span class="gc-bars-label">' + _catIcon(c) + ' ' + _esc(c) + '</span>'
             + '<div class="gc-bars-track"><div class="gc-bars-fill" style="width:' + pct + '%"></div></div>'
             + '<span class="gc-bars-val">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
         }
         html += '</div>';
       }
 
-      // Heaviest Top 3 Items Visual List
-      var heaviest = items.slice().filter(function (x) {
-        return typeof x.weight === 'number' && isFinite(x.weight) && x.weight > 0;
-      }).sort(function (a, b) { return b.weight - a.weight; }).slice(0, 3);
-
+      // Top 3 heaviest
+      var heaviest = items.slice().filter(function (x) { return typeof x.weight === 'number' && isFinite(x.weight) && x.weight > 0; })
+        .sort(function (a, b) { return b.weight - a.weight; }).slice(0, 3);
       if (heaviest.length) {
-        html += '<div class="gc-heavy-section">'
-          + '<div class="gc-heavy-header"><span>⚖️ Top 3 Heaviest Gear Items</span></div>'
-          + '<div class="gc-heavy-list">';
+        var RANKS = ['gold', 'silver', 'bronze'];
+        html += '<div class="gc-heavy-sect">'
+          + '<div class="gc-heavy-header"><span>⚖️ Top 3 Heaviest Gear Items</span></div>';
         for (var h = 0; h < heaviest.length; h++) {
-          var hItem = heaviest[h];
-          var hIco = _getCatIcon(hItem.category);
-          var itemPct = packWeight > 0 ? Math.round((hItem.weight / packWeight) * 100) : 0;
+          var hi = heaviest[h];
+          var hpct = packWeight > 0 ? Math.round((hi.weight / packWeight) * 100) : 0;
           html += '<div class="gc-heavy-row">'
-            + '<div class="gc-heavy-left">'
-            +   '<span class="gc-heavy-ico">' + hIco + '</span>'
-            +   '<div class="gc-heavy-body">'
-            +     '<div class="gc-heavy-name">' + _esc(hItem.name || hItem.displayName || 'Item') + '</div>'
-            +     '<div class="gc-heavy-sub">' + _esc(hItem.brand || hItem.category || 'Gear') + ' · ' + itemPct + '% of pack</div>'
-            +   '</div>'
-            + '</div>'
-            + '<span class="gc-heavy-weight">' + _fmtWeight(hItem.weight) + '</span>'
-            + '</div>';
+            + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
+            + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + _catIcon(hi.category) + '</span>'
+            + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
+            + '<div class="gc-heavy-sub">' + _esc(hi.brand || hi.category || 'Gear') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
+            + '</div></div>'
+            + '<span class="gc-heavy-wt">' + _fmtWeight(hi.weight) + '</span></div>';
         }
-        html += '</div></div>';
+        html += '</div>';
       }
 
-      // Gear Closet Inventory Table (Condensed View)
-      html += '<div class="gc-cond-table-section"><div class="gc-cond-table-title"><span>Gear Items (' + totalItems + ')</span></div>'
-        + '<div class="gc-cond-table-wrap">'
-        + '<table class="gc-cond-table">'
-        + '<thead>'
-        + '<tr><th>Item</th><th>Category</th><th style="text-align:right">Weight</th></tr>'
-        + '</thead>'
-        + '<tbody>';
+      // Condensed table
+      html += '<div class="gc-cond-table-sect"><div class="gc-cond-table-title"><span>Gear Items (' + totalItems + ')</span></div>'
+        + '<table class="gc-cond-table"><thead><tr><th>Item</th><th>Category</th><th style="text-align:right">Weight</th></tr></thead><tbody>';
       for (var p = 0; p < Math.min(items.length, 8); p++) {
-        var prevItem = items[p];
-        var pW = (typeof prevItem.weight === 'number' && isFinite(prevItem.weight)) ? prevItem.weight : 0;
-        var pIco = _getCatIcon(prevItem.category);
-        html += '<tr>'
-          + '<td class="gc-ctd-name">' + pIco + ' ' + _esc(prevItem.name || prevItem.displayName || 'Item') + '</td>'
-          + '<td class="gc-ctd-cat">' + _esc(prevItem.category || 'Other') + '</td>'
-          + '<td class="gc-ctd-wt">' + _fmtWeight(pW) + '</td>'
-          + '</tr>';
+        var pi = items[p];
+        var pw = (typeof pi.weight === 'number' && isFinite(pi.weight)) ? pi.weight : 0;
+        html += '<tr><td class="gc-ctd-name">' + _catIcon(pi.category) + ' ' + _esc(pi.name || pi.displayName || 'Item') + '</td>'
+          + '<td class="gc-ctd-cat">' + _esc(pi.category || 'Other') + '</td>'
+          + '<td class="gc-ctd-wt">' + _fmtWeight(pw) + '</td></tr>';
       }
-      html += '</tbody></table></div></div>';
+      html += '</tbody></table></div>';
+
     } else {
-      // Clean Empty State in Condensed View
-      html += '<div class="gc-empty-condensed">'
+      // Empty state
+      html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
-        + '<strong class="gc-empty-title">Gear closet is empty</strong>'
-        + '<p class="gc-empty-desc">Import gear from a CSV file, add items manually, or load default sample gear.</p>'
+        + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
+        + '<p class="gc-empty-desc">Start building your ultralight gear library. Add items manually, import a CSV, or load pre-populated defaults.</p>'
         + '<div class="gc-empty-actions">'
-        +   '<button type="button" class="gc-btn-add-item gc-btn-add-item-condensed">➕ Add New Item</button>'
+        +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
         +   '<div class="gc-empty-actions-row">'
-        +     '<button type="button" class="gc-btn-import-csv gc-btn-import-csv-condensed">📥 Import CSV</button>'
-        +     '<button type="button" class="gc-btn-load-default gc-btn-load-default-condensed">✨ Defaults</button>'
+        +     '<button type="button" class="btn-can gc-ov-import">📥 Import CSV</button>'
+        +     '<button type="button" class="btn-can gc-ov-defaults">✨ Load Defaults</button>'
         +   '</div>'
         + '</div></div>';
     }
 
-    html += '</div>';  // close sheet-condensed
+    html += '</div>'; // close sheet-condensed
 
-    // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
-    
-    // 1. Top Header & Toolbar
-    html += '<div class="gc-full-toolbar">'
-      + '<div class="gc-full-toolbar-left">'
-      +   '<div class="gc-full-toolbar-title">📦 Gear Closet Inventory</div>'
-      +   '<div class="gc-full-toolbar-sub"><span id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
+    // ═══════════════════════════════════════════════════════════════
+    // FULL VIEW
+    // ═══════════════════════════════════════════════════════════════
+    html += '<div class="sheet-full-only gc-v2-full">';
+
+    // Toolbar
+    html += '<div class="gc-toolbar">'
+      + '<div class="gc-toolbar-left">'
+      +   '<div class="gc-toolbar-title">📦 Gear Closet</div>'
+      +   '<div class="gc-toolbar-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
       + '</div>'
-      + '<div class="gc-full-toolbar-right">'
-      +   '<button type="button" class="panel-btn panel-btn-primary gc-btn-add-item-full" id="gc-add-item-full">➕ Add Item</button>'
-      +   '<div class="panel-overflow-wrap" id="gc-overflow-wrap">'
-      +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="gc-overflow-btn" type="button" title="View, sort & options" aria-haspopup="true" aria-expanded="false">⋯</button>'
-      +     '<div class="panel-overflow-popover" id="gc-overflow-popover" role="menu" hidden>'
-      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>'
-      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="panel-overflow-chk" id="gc-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>'
+      + '<div class="gc-toolbar-right">'
+      +   '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
+      +   '<div class="ov-pos">'
+      +     '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+      +     '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
+      +       '<div class="ov-section"><div class="ov-section-label">View</div>'
+      +         '<div class="ov-row">'
+      +           '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
+      +           '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>'
+      +         '</div>'
       +       '</div>'
-      +       '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>'
-      +         '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="gc-ov-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button><button class="panel-overflow-chk" id="gc-ov-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button><button class="panel-overflow-chk" id="gc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button></div>'
+      +       '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
+      +         '<div class="ov-row">'
+      +           '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
+      +           '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
+      +           '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
+      +         '</div>'
       +       '</div>'
-      +       '<div class="panel-overflow-section">'
-      +         '<button class="panel-overflow-row panel-overflow-toggle" id="gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by</button>'
+      +       '<div class="ov-section">'
+      +         '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
       +       '</div>'
-      +       '<div class="panel-overflow-divider"></div>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-import" role="menuitem">📥 Import CSV</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
-      +       '<button class="panel-overflow-row panel-overflow-action" id="gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
+      +       '<div class="ov-divider"></div>'
+      +       '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      +       '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
+      +       '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
+      +       '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
       +     '</div>'
       +   '</div>'
       + '</div>'
       + '</div>';
 
     if (totalItems > 0) {
-      // 2. Stat Summary Strip (4 Metric Tiles)
-      html += '<div class="gc-stat-tiles">'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-label">Total Items</div><div class="gc-stat-tile-val">' + totalItems + '</div></div>'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-label">Total Weight</div><div class="gc-stat-tile-val gc-stat-tile-val--accent">' + _fmtWeight(totalWeight) + '</div></div>'
-        + '<div class="gc-stat-tile gc-stat-tile--accent"><div class="gc-stat-tile-label">Base Pack</div><div class="gc-stat-tile-val">' + _fmtWeight(packWeight) + '</div></div>'
-        + '<div class="gc-stat-tile gc-stat-tile--purple"><div class="gc-stat-tile-label">Worn Weight</div><div class="gc-stat-tile-val gc-stat-tile-val--purple">' + _fmtWeight(wornWeight) + '</div></div>'
+      // Bulk bar (hidden until items selected)
+      html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
+        + '<span>Bulk Action · </span>'
+        + '<span class="bulk-count" id="gc-bulk-count">0</span> selected'
+        + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
+        + '<button type="button" class="btn-can gc-bulk-delete" style="margin-left:8px;">🗑 Delete</button>'
+        + '<button type="button" class="btn-can gc-bulk-export" style="margin-left:4px;">📤 Export Selected</button>'
         + '</div>';
 
-      // 3. Search Bar & Horizontal Category Chips
+      // Stat tiles
+      html += '<div class="gc-stat-tiles">'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">🎒</div><div class="gc-stat-tile-label">Total Items</div><div class="gc-stat-tile-val">' + totalItems + '</div></div>'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">⚖️</div><div class="gc-stat-tile-label">Total Weight</div><div class="gc-stat-tile-val accent">' + _fmtWeight(totalWeight) + '</div></div>'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">📦</div><div class="gc-stat-tile-label">Base Pack</div><div class="gc-stat-tile-val accent">' + _fmtWeight(packWeight) + '</div></div>'
+        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">👕</div><div class="gc-stat-tile-label">Worn Weight</div><div class="gc-stat-tile-val purple">' + _fmtWeight(wornWeight) + '</div></div>'
+        + '</div>';
+
+      // Search bar
       html += '<div class="gc-search-wrap">'
         + '<span class="gc-search-icon" aria-hidden="true">🔍</span>'
-        + '<input type="text" id="gc-panel-search" placeholder="Search gear inventory by name, brand, or category…" class="search-input-canonical" />'
+        + '<input type="text" id="gc-panel-search" placeholder="Search gear by name, brand, or category…" />'
+        + '<button type="button" class="gc-search-clear" id="gc-search-clear" hidden>✕ Clear</button>'
         + '</div>';
 
+      // Category chips
       if (catList.length) {
-        html += '<div id="gc-cat-chips" class="gc-cat-chips">'
-          + '<button type="button" class="gc-cat-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
+        html += '<div class="gc-chips" id="gc-cat-chips">'
+          + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
         for (var k = 0; k < catList.length; k++) {
-          var cName = catList[k];
-          var cIco = _getCatIcon(cName);
-          html += '<button type="button" class="gc-cat-chip" data-cat="' + _esc(cName) + '">' + cIco + ' ' + _esc(cName) + ' (' + categories[cName] + ')</button>';
+          var cn = catList[k];
+          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(cn) + ' (' + categories[cn] + ')</button>';
         }
         html += '</div>';
       }
 
-      // 4. Visual Analytics Breakdown (2-Column Grid: Donut + Category Progress Bars)
-      var ulBadge = packWeight < 4500
-        ? '<span class="gc-ul-badge gc-ul-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
+      // Analytics
+      var ulBadge2 = packWeight < 4500
+        ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (packWeight < 9000
-          ? '<span class="gc-ul-badge gc-ul-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span class="gc-ul-badge gc-ul-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+          ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
+          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
 
-      html += '<div class="gc-analytics-grid">'
-        // Card 1: Weight Type Donut
+      html += '<div class="gc-analytics">'
         + '<div class="gc-analytics-donut-card">'
         +   '<div class="gc-analytics-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
-        +     '<div class="gc-analytics-donut-center">'
-        +       '<div class="gc-analytics-donut-val">' + baseKg + '</div>'
-        +       '<div class="gc-analytics-donut-label">kg base</div>'
-        +     '</div>'
+        +     '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
         +   '</div>'
-        +   '<div class="gc-analytics-donut-body">'
-        +     '<div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
+        +   '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
         +     '<div class="gc-analytics-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
-        +     '<div class="gc-analytics-donut-badge-wrap">' + ulBadge + '</div>'
+        +     '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">' + ulBadge2 + '</div>'
         +   '</div>'
         + '</div>'
-        // Card 2: Category Breakdown Bars
         + '<div class="gc-analytics-card">'
         +   '<div class="gc-analytics-hdr">📊 Top Categories</div>';
-
-      var maxCatW = categoryWeight[catByWeight[0]] || 1;
-      for (var j = 0; j < Math.min(catByWeight.length, 4); j++) {
-        var c = catByWeight[j];
-        var pct = Math.round((categoryWeight[c] / maxCatW) * 100);
-        var cIco = _getCatIcon(c);
+      var maxCW2 = categoryWeight[catByWeight[0]] || 1;
+      for (var j2 = 0; j2 < Math.min(catByWeight.length, 4); j2++) {
+        var c2 = catByWeight[j2];
+        var pct2 = Math.round((categoryWeight[c2] / maxCW2) * 100);
         html += '<div class="gc-analytics-bar-row">'
-          + '<span class="gc-analytics-bar-label">' + cIco + ' ' + _esc(c) + '</span>'
-          + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:' + pct + '%"></div></div>'
-          + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c]) + '</span>'
-          + '</div>';
+          + '<span class="gc-analytics-bar-label">' + _catIcon(c2) + ' ' + _esc(c2) + '</span>'
+          + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:' + pct2 + '%"></div></div>'
+          + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c2]) + '</span></div>';
       }
       html += '</div></div>';
 
-      // 5. Main Catalog View Containers (Grid / Table)
-      html += '<div id="gc-view-grid-container" class="gc-card-grid">';
+      // Grid cards
+      html += '<div id="gc-view-grid" class="gc-grid">';
       for (var g = 0; g < items.length; g++) {
         var git = items[g];
-        var itemW = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
-        var wLabel = _fmtWeight(itemW);
-        var isW = git.isWorn === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 1);
-        var isC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
-        var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
-        var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
-        var catAttr = _esc(git.category || 'Other');
-        var gIco = _getCatIcon(git.category);
-        var nameAttr = _esc(git.name || git.displayName || '');
-
-        html += '<div class="gc-item-card" data-cat="' + catAttr + '" data-type="' + typeLabel + '" data-name="' + nameAttr + '" data-weight="' + itemW + '">'
-          + '<div>'
-          +   '<div class="gc-card-top">'
-          +     '<div class="gc-card-top-inner">'
-          +       '<input type="checkbox" class="gc-item-checkbox gc-card-checkbox" data-idx="' + g + '" />'
-          +       '<div class="gc-card-ico">' + gIco + '</div>'
-          +       '<div class="gc-card-body">'
-          +         '<div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          +         '<div class="gc-card-brand">' + _esc(git.brand || git.category || 'Gear') + '</div>'
-          +       '</div>'
-          +     '</div>'
+        var giw = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
+        var gisW = git.isWorn === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 1);
+        var gisC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
+        var gtype = gisW ? 'Worn' : (gisC ? 'Consumable' : 'Base Pack');
+        var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
+        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(git.category || 'Other') + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
+          + '<div class="gc-card-top">'
+          +   '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
+          +   '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
+          +   '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
+          +     '<div class="gc-card-brand">' + _esc(git.brand || git.category || 'Gear') + '</div>'
           +   '</div>'
           + '</div>'
           + '<div class="gc-card-footer">'
-          +   '<span class="gc-card-weight">' + wLabel + '</span>'
+          +   '<span class="gc-card-wt">' + _fmtCardWt(giw) + '</span>'
           +   '<div class="gc-card-actions">'
-          +     '<span class="gc-card-type" style="color:' + typeColor + '">' + typeLabel + '</span>'
-          +     '<button type="button" class="gc-card-edit-btn" data-idx="' + g + '">✏️</button>'
+          +     '<span class="gc-card-type ' + gtypeCls + '">' + gtype + '</span>'
+          +     '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + g + '">✏️</button>'
           +   '</div>'
           + '</div>'
           + '</div>';
       }
       html += '</div>';
 
-      // Table View Container (Hidden by default)
-      html += '<div id="gc-view-table-container" class="gc-full-table-wrap" style="display:none">'
-        + '<table class="gc-full-table">'
-        + '<thead><tr>'
-        +   '<th class="gc-th-checkbox"><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
-        +   '<th>Item / Model</th>'
-        +   '<th>Brand</th>'
-        +   '<th>Category</th>'
-        +   '<th>Weight</th>'
-        +   '<th>Type</th>'
-        +   '<th class="gc-th-actions">Actions</th>'
-        + '</tr></thead>'
-        + '<tbody>';
+      // Table view (hidden by default)
+      html += '<div id="gc-view-table" style="display:none;overflow-x:auto;">'
+        + '<table class="gc-table"><thead><tr>'
+        + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
+        + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th>Actions</th>'
+        + '</tr></thead><tbody>';
       for (var m = 0; m < items.length; m++) {
-        var gItem = items[m];
-        var itemW = (typeof gItem.weight === 'number' && isFinite(gItem.weight)) ? gItem.weight : 0;
-        var wLabel = _fmtWeight(itemW);
-        var isW = gItem.isWorn === true || (typeof gItem.markedAsWeightType === 'number' && gItem.markedAsWeightType === 1);
-        var isC = gItem.isConsumable === true || (typeof gItem.markedAsWeightType === 'number' && gItem.markedAsWeightType === 2);
-        var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
-        var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
-        var catAttr = _esc(gItem.category || 'Other');
-        var tIco = _getCatIcon(gItem.category);
-        var nameAttr = _esc(gItem.name || gItem.displayName || '');
-
-        html += '<tr class="gc-table-row" data-cat="' + catAttr + '" data-type="' + typeLabel + '" data-name="' + nameAttr + '" data-weight="' + itemW + '">'
-          + '<td class="gc-td-checkbox"><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
-          + '<td class="gc-td-name">' + tIco + ' ' + _esc(gItem.name || gItem.displayName || 'Item') + '</td>'
-          + '<td class="gc-td-brand">' + _esc(gItem.brand || '—') + '</td>'
-          + '<td class="gc-td-cat">' + _esc(gItem.category || 'Other') + '</td>'
-          + '<td class="gc-td-weight">' + wLabel + '</td>'
-          + '<td class="gc-td-type"><span class="gc-table-type-badge" style="color:' + typeColor + '">' + typeLabel + '</span></td>'
-          + '<td class="gc-td-actions"><button type="button" class="gc-table-edit-btn" data-idx="' + m + '">✏️ Edit</button></td>'
+        var mit = items[m];
+        var miw = (typeof mit.weight === 'number' && isFinite(mit.weight)) ? mit.weight : 0;
+        var misW = mit.isWorn === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 1);
+        var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
+        var mtype = misW ? 'Worn' : (misC ? 'Consumable' : 'Base Pack');
+        var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
+        html += '<tr class="gc-table-row" data-cat="' + _esc(mit.category || 'Other') + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '">'
+          + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
+          + '<td class="gc-td-name">' + _catIcon(mit.category) + ' ' + _esc(mit.name || mit.displayName || 'Item') + '</td>'
+          + '<td class="gc-td-brand">' + _esc(mit.brand || '—') + '</td>'
+          + '<td class="gc-td-cat">' + _esc(mit.category || 'Other') + '</td>'
+          + '<td class="gc-td-wt">' + _fmtWeight(miw) + '</td>'
+          + '<td><span class="gc-table-type-badge ' + mtypeCls + '">' + mtype + '</span></td>'
+          + '<td><button type="button" class="gc-table-edit-btn gc-edit-item-btn" data-idx="' + m + '">✏️ Edit</button></td>'
           + '</tr>';
       }
       html += '</tbody></table></div>';
 
+      // Show more / pagination
+      if (items.length > 12) {
+        html += '<button type="button" class="gc-show-more" id="gc-show-more">↓ Show More · ' + (items.length - 12) + ' remaining</button>';
+      }
+
+      // Keyboard shortcuts
+      html += '<div style="padding:0 20px 20px;">'
+        + '<div style="font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Keyboard Shortcuts</div>'
+        + '<div class="kbd-grid">'
+        +   '<div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div>'
+        +   '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
+        +   '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete Selected</div>'
+        +   '<div class="kbd-item"><span class="kbd-key">⏎</span> View Details</div>'
+        +   '<div class="kbd-item"><span class="kbd-key">Esc</span> Close Panel</div>'
+        +   '<div class="kbd-item"><span class="kbd-key">G</span> / <span class="kbd-key">T</span> Grid / Table</div>'
+        + '</div></div>';
+
     } else {
-      // Clean Empty State in Full View
-      html += '<div class="gc-empty-full">'
-        + '<div class="gc-empty-full-ico">📦</div>'
-        + '<strong class="gc-empty-full-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-full-desc">Start building your ultralight gear library by adding items manually, importing a CSV list, or loading pre-populated default gear.</p>'
-        + '<div class="gc-empty-full-actions">'
-        +         '<button type="button" class="gc-btn-add-item">➕ Add New Item</button>'
-        +   '<button type="button" class="btn gc-btn-import-csv">📥 Import CSV</button>'
-        +   '<button type="button" class="btn gc-btn-load-default">✨ Load Defaults</button>'
+      // Empty full view
+      html += '<div class="gc-empty">'
+        + '<div class="gc-empty-ico">📦</div>'
+        + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
+        + '<p class="gc-empty-desc">Start building your ultralight gear library. Add items manually, import a CSV, or load pre-populated defaults.</p>'
+        + '<div class="gc-empty-actions">'
+        +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
+        +   '<div class="gc-empty-actions-row">'
+        +     '<button type="button" class="btn-can gc-ov-import">📥 Import CSV</button>'
+        +     '<button type="button" class="btn-can gc-ov-defaults">✨ Load Defaults</button>'
+        +   '</div>'
         + '</div></div>';
     }
 
-    html += '</div>';
-
+    html += '</div>'; // close sheet-full-only
     return html;
   }
 
-  function mount(slotEl, props) {
+  /* ── Mount ────────────────────────────────────────────────────── */
+  function mount(slotEl) {
     if (!slotEl) return;
-    slotEl.innerHTML = _buildHtml(props);
+    // Store reference for subpanel callbacks (edit button in detail view)
+    if (typeof window !== 'undefined' && window.GearClosetPanel) window.GearClosetPanel._slotEl = slotEl;
+    slotEl.innerHTML = _buildHtml();
 
-    var updateWithItems = function(items) {
+    // Fetch data in background
+    var updateWithItems = function (items) {
       if (Array.isArray(items) && items.length > 0) {
         window.cachedGearItems = items;
-        try {
-          if (window.localStorage) {
-            window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
-          }
-        } catch (_) {}
-        if (slotEl.isConnected) {
-          slotEl.innerHTML = _buildHtml(props);
-          bindEvents(slotEl, props);
-        }
+        try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
+        if (slotEl.isConnected) { slotEl.innerHTML = _buildHtml(); bindEvents(slotEl); }
       }
     };
 
-    if (typeof window !== 'undefined' && !slotEl._gearFetched) {
+    if (!slotEl._gearFetched) {
       slotEl._gearFetched = true;
-
-      // 1. Fetch server-rendered AllGearManager HTML via getAllGearHtml RPC
       if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('getAllGearHtml', 'list', 'g').then(function(htmlStr) {
-          if (typeof htmlStr === 'string' && htmlStr.length > 50) {
-            slotEl._allGearHtml = htmlStr;
-            if (slotEl.isConnected) {
-              slotEl.innerHTML = _buildHtml(props);
-              bindEvents(slotEl, props);
-            }
-          }
-        }).catch(function(_) {});
-
-        // 2. Fetch raw items via getGearLibraryFull RPC
-        window.API.rpc('getGearLibraryFull').then(function(items) {
-          updateWithItems(items);
-        }).catch(function(_) {});
+        window.API.rpc('getGearLibraryFull').then(updateWithItems).catch(function () { });
       }
-
-      // 3. Check IndexedDB via GearDataImporter (222 items instant load)
       if (window.GearDataImporter && typeof window.GearDataImporter.getCachedData === 'function') {
-        window.GearDataImporter.getCachedData('Master Gear').then(function(cached) {
-          if (Array.isArray(cached) && cached.length > 0) {
-            updateWithItems(cached);
-          }
-        }).catch(function(_) {});
+        window.GearDataImporter.getCachedData('Master Gear').then(updateWithItems).catch(function () { });
       }
     }
 
-    bindEvents(slotEl, props);
+    bindEvents(slotEl);
   }
 
-  function bindEvents(slotEl, props) {
-    var openFull = function (e) {
-      if (e) e.preventDefault();
-      var wrapper = slotEl.closest ? (slotEl.closest('.rail-sheet-wrapper') || slotEl.closest('#shell-inspector') || slotEl.closest('.inspector-slot') || slotEl.closest('.rail-sheet') || slotEl.parentElement) : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
-    };
+  /* ── Event binding ─────────────────────────────────────────────── */
+  function bindEvents(slotEl) {
+    // Open full button (condensed)
+    var openFullBtns = slotEl.querySelectorAll('.gc-open-full-btn');
+    for (var i = 0; i < openFullBtns.length; i++) {
+      openFullBtns[i].addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
 
-    var ctas = slotEl.querySelectorAll('#gear-closet-panel-open-full, .gc-open-full-btn');
-    ctas.forEach(function (cta) {
-      cta.addEventListener('click', openFull);
-    });
-
-    // ── Canonical overflow wiring (condensed + full) ────────────
-    var ovWraps = slotEl.querySelectorAll('#gc-overflow-wrap, #gc-cond-overflow-wrap');
-    ovWraps.forEach(function (ovWrap) {
-      var ovBtn = ovWrap.querySelector('[id$="-overflow-btn"]');
-      var ovPopover = ovWrap.querySelector('[id$="-overflow-popover"]');
-      if (ovBtn && ovPopover) {
+    // ── Overflow popover wiring ─────────────────────────────────
+    var ovWraps = slotEl.querySelectorAll('.ov-pos');
+    for (var o = 0; o < ovWraps.length; o++) {
+      (function (ovWrap) {
+        var ovBtn = ovWrap.querySelector('.gc-ov-trigger');
+        var ovPopover = ovWrap.querySelector('.gc-ov-popover');
+        if (!ovBtn || !ovPopover) return;
         ovBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           ovPopover.hidden = !ovPopover.hidden;
@@ -516,289 +452,312 @@
           if (ovPopover.hidden) return;
           if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
         });
-        // Close popover on any action click
-        var actions = ovPopover.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]');
-        actions.forEach(function (a) {
-          a.addEventListener('click', function () { ovPopover.hidden = true; });
-        });
-      }
-    });
+        var actions = ovPopover.querySelectorAll('[role^="menuitem"]');
+        for (var a = 0; a < actions.length; a++) {
+          actions[a].addEventListener('click', function () { ovPopover.hidden = true; });
+        }
+      })(ovWraps[o]);
+    }
 
-    // ── Overflow menu actions (shared IDs work for both condensed + full) ──
-    var sharedAction = function (sel, fn) {
+    // ── Shared actions ──────────────────────────────────────────
+    function _onAll(sel, fn) {
       var els = slotEl.querySelectorAll(sel);
-      els.forEach(function (el) { el.addEventListener('click', fn); });
-    };
+      for (var e = 0; e < els.length; e++) els[e].addEventListener('click', fn);
+    }
 
-    // Import CSV
-    sharedAction('#gc-ov-import', function () {
-      if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-        window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
-      } else if (typeof window.globalShowImportDialog === 'function') {
-        window.globalShowImportDialog();
-      } else if (typeof window.globalClickSelectFile === 'function') {
-        window.globalClickSelectFile();
-      }
+    // Import
+    _onAll('.gc-ov-import', function () {
+      if (typeof window.globalOpenOnboardingImportDialog === 'function') window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+      else if (typeof window.globalShowImportDialog === 'function') window.globalShowImportDialog();
+      else if (typeof window.globalClickSelectFile === 'function') window.globalClickSelectFile();
     });
 
-    // Export CSV
-    sharedAction('#gc-ov-export', function () {
-      if (typeof window.globalExportGearLibraryToCsv === 'function') {
-        window.globalExportGearLibraryToCsv();
-      }
+    // Export
+    _onAll('.gc-ov-export', function () {
+      if (typeof window.globalExportGearLibraryToCsv === 'function') window.globalExportGearLibraryToCsv();
     });
 
-    // Load Defaults
-    sharedAction('#gc-ov-defaults', function () {
+    // Load defaults
+    _onAll('.gc-ov-defaults', function () {
       if (typeof window.globalImportDefaultGear === 'function') {
-        window.globalImportDefaultGear().then(function () {
-          slotEl._gearFetched = false;
-          mount(slotEl, props);
-        });
+        window.globalImportDefaultGear().then(function () { slotEl._gearFetched = false; mount(slotEl); });
       }
     });
 
     // Refresh
-    sharedAction('#gc-ov-refresh, #gc-cond-ov-refresh', function () {
-      slotEl._gearFetched = false;
-      mount(slotEl, props);
-    });
+    _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
-    // ── View mode toggle (Grid vs Table) in overflow ───────────
-    var gridOvBtn = slotEl.querySelector('#gc-ov-grid');
-    var tableOvBtn = slotEl.querySelector('#gc-ov-table');
-    var gridContainer = slotEl.querySelector('#gc-view-grid-container');
-    var tableContainer = slotEl.querySelector('#gc-view-table-container');
-    if (gridOvBtn && tableOvBtn && gridContainer && tableContainer) {
-      var setView = function (grid) {
-        gridOvBtn.setAttribute('aria-checked', grid ? 'true' : 'false');
-        tableOvBtn.setAttribute('aria-checked', grid ? 'false' : 'true');
-        gridContainer.style.display = grid ? 'grid' : 'none';
-        tableContainer.style.display = grid ? 'none' : 'block';
-        try { window.localStorage.setItem('td_gc_view', grid ? 'grid' : 'table'); } catch (_) {}
-      };
-      gridOvBtn.addEventListener('click', function () { setView(true); });
-      tableOvBtn.addEventListener('click', function () { setView(false); });
-      // Restore persisted view
-      try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) {}
+    // ── View toggle (Grid / Table) ──────────────────────────────
+    var gridViewBtn = slotEl.querySelector('.gc-ov-view-grid');
+    var tableViewBtn = slotEl.querySelector('.gc-ov-view-table');
+    var gridEl = slotEl.querySelector('#gc-view-grid');
+    var tableEl = slotEl.querySelector('#gc-view-table');
+    if (gridViewBtn && tableViewBtn && gridEl && tableEl) {
+      function setView(isGrid) {
+        gridEl.style.display = isGrid ? 'grid' : 'none';
+        tableEl.style.display = isGrid ? 'none' : 'block';
+        gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
+        tableViewBtn.setAttribute('aria-checked', isGrid ? 'false' : 'true');
+        try { window.localStorage.setItem('td_gc_view', isGrid ? 'grid' : 'table'); } catch (_) { }
+      }
+      gridViewBtn.addEventListener('click', function () { setView(true); });
+      tableViewBtn.addEventListener('click', function () { setView(false); });
+      try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) { }
     }
 
-    // ── Sort actions ───────────────────────────────────────────
-    var sortOvNames = ['#gc-ov-sort-name', '#gc-cond-ov-sort-name'];
-    var sortOvWeights = ['#gc-ov-sort-weight', '#gc-cond-ov-sort-weight'];
-    var sortOvCats = ['#gc-ov-sort-cat', '#gc-cond-ov-sort-cat'];
-    var allSortBtns = sortOvNames.concat(sortOvWeights).concat(sortOvCats);
-
-    var setSort = function (activeIds, sortActive, sortKey) {
-      allSortBtns.forEach(function (s) {
-        var el = slotEl.querySelector(s);
-        if (el) el.setAttribute('aria-checked', activeIds.indexOf(s) >= 0 ? 'true' : 'false');
-      });
-      // Apply sort to grid & table
-      var cardsArr = gridContainer ? Array.prototype.slice.call(gridContainer.children) : [];
-      cardsArr.sort(function (a, b) {
-        var va = a.getAttribute(sortKey) || '';
-        var vb = b.getAttribute(sortKey) || '';
-        if (sortKey === 'data-weight') return parseFloat(va) - parseFloat(vb);
-        return va.localeCompare(vb);
-      });
-      cardsArr.forEach(function (c) { if (gridContainer) gridContainer.appendChild(c); });
-      var tbody = tableContainer ? tableContainer.querySelector('tbody') : null;
-      if (tbody) {
-        var rowsArr = Array.prototype.slice.call(tbody.children);
-        rowsArr.sort(function (a, b) {
-          var va = a.getAttribute(sortKey) || '';
-          var vb = b.getAttribute(sortKey) || '';
-          if (sortKey === 'data-weight') return parseFloat(va) - parseFloat(vb);
+    // ── Sort ────────────────────────────────────────────────────
+    var allSort = slotEl.querySelectorAll('.gc-sort-name, .gc-sort-weight, .gc-sort-cat');
+    function applySort(key) {
+      // Update aria states
+      for (var s = 0; s < allSort.length; s++) {
+        allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
+      }
+      // Sort grid
+      if (gridEl) {
+        var cards = Array.prototype.slice.call(gridEl.children);
+        cards.sort(function (a, b) {
+          var va = a.getAttribute('data-' + key) || '';
+          var vb = b.getAttribute('data-' + key) || '';
+          if (key === 'weight') return parseFloat(va) - parseFloat(vb);
           return va.localeCompare(vb);
         });
-        rowsArr.forEach(function (r) { tbody.appendChild(r); });
+        cards.forEach(function (c) { gridEl.appendChild(c); });
       }
-    };
+      // Sort table
+      if (tableEl) {
+        var tbody = tableEl.querySelector('tbody');
+        if (tbody) {
+          var rows = Array.prototype.slice.call(tbody.children);
+          rows.sort(function (a, b) {
+            var va = a.getAttribute('data-' + key) || '';
+            var vb = b.getAttribute('data-' + key) || '';
+            if (key === 'weight') return parseFloat(va) - parseFloat(vb);
+            return va.localeCompare(vb);
+          });
+          rows.forEach(function (r) { tbody.appendChild(r); });
+        }
+      }
+    }
+    _onAll('.gc-sort-name', function () { applySort('name'); });
+    _onAll('.gc-sort-weight', function () { applySort('weight'); });
+    _onAll('.gc-sort-cat', function () { applySort('cat'); });
 
-    sharedAction('#gc-ov-sort-name', function () { setSort(sortOvNames, true, 'data-name'); });
-    sharedAction('#gc-cond-ov-sort-name', function () { setSort(sortOvNames, true, 'data-name'); });
-    sharedAction('#gc-ov-sort-weight', function () { setSort(sortOvWeights, true, 'data-weight'); });
-    sharedAction('#gc-cond-ov-sort-weight', function () { setSort(sortOvWeights, true, 'data-weight'); });
-    sharedAction('#gc-ov-sort-cat', function () { setSort(sortOvCats, true, 'data-cat'); });
-    sharedAction('#gc-cond-ov-sort-cat', function () { setSort(sortOvCats, true, 'data-cat'); });
-
-    // ── Group-by toggle ────────────────────────────────────────
-    var groupByBtn = slotEl.querySelector('#gc-ov-groupby');
-    if (groupByBtn && gridContainer) {
+    // ── Group-by toggle ─────────────────────────────────────────
+    var groupByBtn = slotEl.querySelector('.gc-ov-groupby');
+    if (groupByBtn && gridEl) {
       groupByBtn.addEventListener('click', function () {
-        var checked = groupByBtn.getAttribute('aria-checked') === 'true';
-        groupByBtn.setAttribute('aria-checked', checked ? 'false' : 'true');
-        try { window.localStorage.setItem('td_gc_groupby', checked ? '0' : '1'); } catch (_) {}
-        // Re-sort on category or un-group
-        if (!checked) {
-          // Group by category: sort grid by data-cat
-          var cArr = Array.prototype.slice.call(gridContainer.children);
-          cArr.sort(function (a, b) {
-            return (a.getAttribute('data-cat') || '').localeCompare(b.getAttribute('data-cat') || '');
-          });
-          cArr.forEach(function (c) { gridContainer.appendChild(c); });
-        }
+        var isOn = groupByBtn.getAttribute('aria-checked') === 'true';
+        groupByBtn.setAttribute('aria-checked', isOn ? 'false' : 'true');
+        var track = groupByBtn.querySelector('.ov-toggle-track');
+        if (track) track.classList.toggle('on', !isOn);
+        try { window.localStorage.setItem('td_gc_groupby', isOn ? '0' : '1'); } catch (_) { }
+        if (!isOn) applySort('cat');
       });
-      try { if (window.localStorage.getItem('td_gc_groupby') === '1') groupByBtn.setAttribute('aria-checked', 'true'); } catch (_) {}
+      try { if (window.localStorage.getItem('td_gc_groupby') === '1') { groupByBtn.setAttribute('aria-checked', 'true'); var tr = groupByBtn.querySelector('.ov-toggle-track'); if (tr) tr.classList.add('on'); } } catch (_) { }
     }
 
-    // ── Add item button (full view) ────────────────────────────
-    var addItemBtn = slotEl.querySelector('#gc-add-item-full');
-    if (addItemBtn) {
-      addItemBtn.addEventListener('click', function () {
-        if (typeof window.globalShowAddGearModal === 'function') {
-          window.globalShowAddGearModal();
-        } else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
-          window.globalShowAddGearModalWithPrefilledCategory('');
-        } else if (typeof window.globalOpenGearClosetInline === 'function') {
-          window.globalOpenGearClosetInline();
-        }
-      });
+    // ── Add item button ─────────────────────────────────────────
+    function _triggerAddItem() {
+      if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal();
+      else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('');
+      else if (typeof window.globalOpenGearClosetInline === 'function') window.globalOpenGearClosetInline();
+    }
+    var addBtn = slotEl.querySelector('#gc-add-item-full');
+    if (addBtn) addBtn.addEventListener('click', _triggerAddItem);
+    // Empty-state add buttons
+    var emptyAddBtns = slotEl.querySelectorAll('.gc-empty-add');
+    for (var ea = 0; ea < emptyAddBtns.length; ea++) {
+      emptyAddBtns[ea].addEventListener('click', _triggerAddItem);
     }
 
-    // ── Condensed add item / import / defaults (button selector fallback) ──
-    // Legacy button class handlers kept for condensed view buttons
-    var importBtns = slotEl.querySelectorAll('.gc-btn-import-csv');
-    importBtns.forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-          window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
-        } else if (typeof window.globalShowImportDialog === 'function') {
-          window.globalShowImportDialog();
-        } else if (typeof window.globalClickSelectFile === 'function') {
-          window.globalClickSelectFile();
+    // ── Select all / selection counter / bulk bar ──────────────
+    var selectAll = slotEl.querySelector('#gc-select-all');
+    var checkboxes = slotEl.querySelectorAll('.gc-item-checkbox');
+    var selCountEl = slotEl.querySelector('#gc-selected-count');
+    var bulkBar = slotEl.querySelector('#gc-bulk-bar');
+    var bulkCountEl = slotEl.querySelector('#gc-bulk-count');
+    var bulkWtEl = slotEl.querySelector('#gc-bulk-wt');
+    function updateCount() {
+      var n = 0, tw = 0;
+      for (var c = 0; c < checkboxes.length; c++) {
+        if (checkboxes[c].checked) {
+          n++;
+          var idx = parseInt(checkboxes[c].getAttribute('data-idx'), 10);
+          var items = _readItems();
+          if (items[idx]) tw += (typeof items[idx].weight === 'number' && isFinite(items[idx].weight)) ? items[idx].weight : 0;
         }
+      }
+      if (selCountEl) selCountEl.textContent = n;
+      if (bulkBar) bulkBar.hidden = n === 0;
+      if (bulkCountEl) bulkCountEl.textContent = n;
+      if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
+    }
+    if (selectAll) {
+      selectAll.addEventListener('change', function () {
+        var chk = selectAll.checked;
+        for (var c = 0; c < checkboxes.length; c++) checkboxes[c].checked = chk;
+        updateCount();
       });
-    });
-    var addItemBtns = slotEl.querySelectorAll('.gc-btn-add-item');
-    addItemBtns.forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        if (e) e.stopPropagation();
-        if (typeof window.globalShowAddGearModal === 'function') {
-          window.globalShowAddGearModal();
-        } else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') {
-          window.globalShowAddGearModalWithPrefilledCategory('');
-        } else if (typeof window.globalOpenGearClosetInline === 'function') {
-          window.globalOpenGearClosetInline();
+    }
+    for (var c = 0; c < checkboxes.length; c++) { checkboxes[c].addEventListener('change', updateCount); }
+
+    // ── Bulk delete ────────────────────────────────────────────
+    var bulkDel = slotEl.querySelector('.gc-bulk-delete');
+    if (bulkDel) {
+      bulkDel.addEventListener('click', function () {
+        var items = _readItems();
+        var toDelete = [];
+        for (var c = 0; c < checkboxes.length; c++) {
+          if (checkboxes[c].checked) toDelete.push(parseInt(checkboxes[c].getAttribute('data-idx'), 10));
         }
-      });
-    });
-    var exportBtns = slotEl.querySelectorAll('.gc-btn-export-csv');
-    exportBtns.forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        if (e) e.stopPropagation();
-        if (typeof window.globalExportGearLibraryToCsv === 'function') {
-          window.globalExportGearLibraryToCsv();
-        }
-      });
-    });
-    var loadDefaultBtns = slotEl.querySelectorAll('.gc-btn-load-default');
-    loadDefaultBtns.forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (typeof window.globalImportDefaultGear === 'function') {
-          window.globalImportDefaultGear().then(function () {
-            slotEl._gearFetched = false;
-            mount(slotEl, props);
+        if (toDelete.length && typeof window.globalShowConfirmDialog === 'function') {
+          window.globalShowConfirmDialog('Delete ' + toDelete.length + ' items?', 'This cannot be undone.', 'Delete', 'Cancel', function (confirmed) {
+            if (confirmed && typeof window.globalDeleteGearItems === 'function') {
+              window.globalDeleteGearItems(toDelete.map(function (i) { return items[i]; })).then(function () {
+                slotEl._gearFetched = false; mount(slotEl);
+              });
+            }
           });
         }
       });
-    });
+    }
 
-    // ── Select All & Item Selection Counter ────────────────────
-    var selectAllCb = slotEl.querySelector('#gc-select-all');
-    var itemCheckboxes = slotEl.querySelectorAll('.gc-item-checkbox');
-    var selectedCountEl = slotEl.querySelector('#gc-selected-count');
-    var updateSelectedCount = function () {
-      var checkedCount = 0;
-      itemCheckboxes.forEach(function (cb) { if (cb.checked) checkedCount++; });
-      if (selectedCountEl) selectedCountEl.textContent = checkedCount;
-    };
-    if (selectAllCb) {
-      selectAllCb.addEventListener('change', function () {
-        var isChecked = selectAllCb.checked;
-        itemCheckboxes.forEach(function (cb) { cb.checked = isChecked; });
-        updateSelectedCount();
+    // ── Show more ──────────────────────────────────────────────
+    var showMore = slotEl.querySelector('#gc-show-more');
+    if (showMore) {
+      showMore.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
       });
     }
-    itemCheckboxes.forEach(function (cb) { cb.addEventListener('change', updateSelectedCount); });
 
-
-
-    // Interactive Search Filtering (Grid Cards + Table Rows)
+    // ── Search filter ───────────────────────────────────────────
     var searchInput = slotEl.querySelector('#gc-panel-search');
     if (searchInput) {
       searchInput.addEventListener('input', function () {
-        var query = (searchInput.value || '').toLowerCase().trim();
-        var cards = slotEl.querySelectorAll('.gc-item-card');
+        var q = (searchInput.value || '').toLowerCase().trim();
+        var cards = slotEl.querySelectorAll('.gc-card');
         var rows = slotEl.querySelectorAll('.gc-table-row');
+        for (var i = 0; i < cards.length; i++) {
+          cards[i].style.display = (!q || (cards[i].textContent || '').toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+        }
+        for (var j = 0; j < rows.length; j++) {
+          rows[j].style.display = (!q || (rows[j].textContent || '').toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+        }
+        var clearBtn = slotEl.querySelector('#gc-search-clear');
+        if (clearBtn) clearBtn.hidden = !q;
+      });
+      var clearBtn = slotEl.querySelector('#gc-search-clear');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          searchInput.value = '';
+          searchInput.dispatchEvent(new Event('input'));
+        });
+      }
+    }
 
-        cards.forEach(function (card) {
-          var text = (card.textContent || '').toLowerCase();
-          card.style.display = (!query || text.indexOf(query) !== -1) ? 'flex' : 'none';
-        });
-        rows.forEach(function (row) {
-          var text = (row.textContent || '').toLowerCase();
-          row.style.display = (!query || text.indexOf(query) !== -1) ? '' : 'none';
-        });
+    // ── Category chip filter ────────────────────────────────────
+    var chips = slotEl.querySelectorAll('.gc-chip');
+    for (var chi = 0; chi < chips.length; chi++) {
+      chips[chi].addEventListener('click', function () {
+        for (var x = 0; x < chips.length; x++) chips[x].classList.remove('active');
+        this.classList.add('active');
+        var selCat = this.getAttribute('data-cat');
+        var cards = slotEl.querySelectorAll('.gc-card');
+        var rows = slotEl.querySelectorAll('.gc-table-row');
+        for (var i = 0; i < cards.length; i++) {
+          cards[i].style.display = (selCat === 'all' || cards[i].getAttribute('data-cat') === selCat) ? '' : 'none';
+        }
+        for (var j = 0; j < rows.length; j++) {
+          rows[j].style.display = (selCat === 'all' || rows[j].getAttribute('data-cat') === selCat) ? '' : 'none';
+        }
       });
     }
 
-    // Interactive Category Chip Filtering (Grid Cards + Table Rows)
-    var catChips = slotEl.querySelectorAll('.gc-cat-chip');
-    catChips.forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        catChips.forEach(function (c) { c.classList.remove('active'); });
-        chip.classList.add('active');
-
-        var selectedCat = chip.getAttribute('data-cat');
-        var cards = slotEl.querySelectorAll('.gc-item-card');
-        var rows = slotEl.querySelectorAll('.gc-table-row');
-
-        cards.forEach(function (card) {
-          var cardCat = card.getAttribute('data-cat');
-          card.style.display = (selectedCat === 'all' || cardCat === selectedCat) ? 'flex' : 'none';
-        });
-        rows.forEach(function (row) {
-          var rowCat = row.getAttribute('data-cat');
-          row.style.display = (selectedCat === 'all' || rowCat === selectedCat) ? '' : 'none';
-        });
-      });
-    });
-
+    // ── Edit buttons ────────────────────────────────────────────
     var editBtns = slotEl.querySelectorAll('.gc-edit-item-btn');
-    editBtns.forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        if (e) e.stopPropagation();
-        var idx = parseInt(b.getAttribute('data-idx'), 10);
+    for (var ei = 0; ei < editBtns.length; ei++) {
+      editBtns[ei].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-idx'), 10);
         var items = _readItems();
         var item = items[idx];
-        if (item && typeof window.globalShowEditGearModal === 'function') {
-          window.globalShowEditGearModal(item, function () {
-            slotEl._gearFetched = false;
-            mount(slotEl, props);
-          });
-        } else if (typeof window.globalShowAddGearModal === 'function') {
-          window.globalShowAddGearModal();
-        }
+        _openEditForm(item, idx, slotEl);
       });
-    });
+    }
 
-    var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-    if (wrapper && wrapper.classList.contains('fullscreen')) {
-      try {
-        if (typeof window.globalOpenGearClosetInline === 'function') {
-          window.globalOpenGearClosetInline();
-        }
-      } catch (_) { }
+    // ── Card click → detail view ───────────────────────────────
+    var cards = slotEl.querySelectorAll('.gc-card');
+    for (var ci = 0; ci < cards.length; ci++) {
+      cards[ci].addEventListener('click', function () {
+        var idx = parseInt(this.getAttribute('data-idx'), 10);
+        var items = _readItems();
+        var item = items[idx];
+        if (item) _openDetailPanel(item);
+      });
+    }
+
+    // ── Keyboard shortcuts ─────────────────────────────────────
+    document.addEventListener('keydown', function (e) {
+      if (!slotEl.isConnected) return;
+      var tag = (e.target.tagName || '').toUpperCase();
+      var inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable;
+      var meta = e.metaKey || e.ctrlKey;
+      if (meta && e.key === 'k') { e.preventDefault(); var si = slotEl.querySelector('#gc-panel-search'); if (si) si.focus(); }
+      if (meta && e.key === 'n') { e.preventDefault(); _triggerAddItem(); }
+      if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
+      if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
+    });
+  }
+
+  function _openEditForm(item, idx, slotEl) {
+    if (item && typeof window.globalShowEditGearModal === 'function') {
+      window.globalShowEditGearModal(item, function () { slotEl._gearFetched = false; mount(slotEl); });
+    } else if (typeof window.globalShowAddGearModal === 'function') {
+      window.globalShowAddGearModal();
     }
   }
 
+  function _openDetailPanel(item) {
+    if (!item) return;
+    var itemW = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
+    var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
+    var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
+    var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
+    var html = '<div class="sp-detail-wrap">'
+      + '<div class="sp-detail-hero">'
+      +   '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
+      +   '<div>'
+      +     '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
+      +     '<div class="sp-detail-sub">' + _esc(item.brand || '') + ' · ' + typeLabel + '</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="sp-detail-body">'
+      +   '<div class="sp-detail-row">'
+      +     '<div class="sp-detail-cell"><label>Category</label><div class="val">' + _esc(item.category || 'Other') + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>Weight</label><div class="val">' + _fmtWeight(itemW) + '</div></div>'
+      +   '</div>'
+      +   '<div class="sp-detail-row">'
+      +     '<div class="sp-detail-cell"><label>Weight Type</label><div class="val">' + typeLabel + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>Brand</label><div class="val">' + _esc(item.brand || '—') + '</div></div>'
+      +   '</div>'
+      +   (item.notes ? '<div class="sp-detail-cell" style="margin-bottom:12px;"><label>Notes</label><div class="val">' + _esc(item.notes) + '</div></div>' : '')
+      +   '<div class="sp-detail-actions">'
+      +     '<button type="button" class="sp-btn sp-btn--primary" onclick="window.GearClosetPanel._slotEl&&(window.GearClosetPanel._slotEl._gearFetched=false,window.GearClosetPanel.mount(window.GearClosetPanel._slotEl))">✏️ Edit</button>'
+      +     '<button type="button" class="sp-btn sp-btn--ghost" onclick="window.globalRightInspector&&window.globalRightInspector.close()">Close</button>'
+      +   '</div>'
+      + '</div></div>';
+    if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: _catIcon(item.category), props: { html: html } });
+    }
+  }
+
+  /* ── Panel export ──────────────────────────────────────────────── */
   var GearClosetPanel = {
     mount: mount,
     unmount: function () { },
     refresh: mount,
-    getContent: function (props) { return _buildHtml(props); }
+    getContent: function () { return _buildHtml(); }
   };
 
   if (typeof window !== 'undefined') {

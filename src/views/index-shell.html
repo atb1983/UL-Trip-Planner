@@ -1138,6 +1138,8 @@
    <style id="cel-v2-css"><?!= include('src/panels/CelestialOutlookPanel.css'); ?></style>
    <!-- GearClosetPanel.css — extracted inline styles per CSS-extraction migration -->
    <style id="gc-v2-css"><?!= include('src/panels/GearClosetPanel.css'); ?></style>
+   <!-- GearCloset2Panel.css — new visual panel with wizard/sliders/popovers -->
+   <style id="gc2-v2-css"><?!= include('src/panels/GearCloset2Panel.css'); ?></style>
    <!-- LunarForecastPanel.css — extracted inline styles */ -->
    <style id="lunar-v2-css"><?!= include('src/panels/LunarForecastPanel.css'); ?></style>
   <style id="skytime-v2-css"><?!= include('src/panels/SkytimePanel.css'); ?></style>
@@ -1204,6 +1206,7 @@
   <?!= include('src/panels/GearOptimizerPanel.mjs'); ?>
   <?!= include('src/panels/StatsPanel.mjs'); ?>
   <?!= include('src/panels/GearClosetPanel.mjs'); ?>
+  <?!= include('src/panels/GearCloset2Panel.mjs'); ?>
   <?!= include('src/components/gearDialogs.mjs'); ?>
   <?!= include('src/components/gearClosetDialogs.mjs'); ?>
   <?!= include('src/panels/DiscoveryPanel.mjs'); ?>
@@ -1235,6 +1238,7 @@
         if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
+        if (window.GearCloset2Panel) window.globalRightInspector.registerPanel('gear-closet2', window.GearCloset2Panel);
         if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);
         if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
