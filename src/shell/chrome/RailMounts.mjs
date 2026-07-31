@@ -51,6 +51,7 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'trip-designer', icon: '✏️', label: 'Trip Designer'   },
   { id: 'crew',           icon: '👥', label: 'Crew'            },
   { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
+  { id: 'saved-routes',   icon: '📂', label: 'Saved Routes'    },
   { id: 'trips',          icon: '📋', label: 'Trips'           },
   { id: 'gear',           icon: '🎒', label: 'Gear'            },
   { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer'  },
@@ -122,6 +123,7 @@ function buildDashboardTabs() {
   // panel). These are app-level panels, not plugin-specific features.
   // Deduplicate by id in case a plugin already declares the same tab.
   const CORE_TABS = [
+    { id: 'saved-routes', icon: '📂', label: 'Saved Routes', priority: 155 },
     { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
     { id: 'gear-closet2', icon: '📦', label: 'Gear Closet 2', priority: 201 },
   ];
@@ -161,6 +163,7 @@ const _ICON_FOR_TAB = {
   'active': '🗺️',
   'summary': '📊',
   'gear-closet2': '📦',
+  'saved-routes': '📂',
 };
 
 // Empty — the back button now lives in the TripDesignerView canvas header.
@@ -197,7 +200,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -213,7 +216,7 @@ const PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lu
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
@@ -857,6 +860,16 @@ const BADGE_SOURCES = {
         return count;
       }
     } catch (_) { /* catalogue or localStorage may be unavailable */ }
+    return 0;
+  },
+  'saved-routes': function () {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_saved_routes');
+      if (raw) {
+        var routes = JSON.parse(raw);
+        return Array.isArray(routes) ? routes.length : 0;
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
     return 0;
   },
 };

@@ -1,0 +1,1078 @@
+/**
+ * SavedRoutesPanel — Panel matching proposal/saved_routes_panel_mockup.html v3.
+ * ===============================================================================
+ * Layout:
+ *   Header:  Title + subtitle (route count) + New Route button
+ *   Body:    Sidebar (search → sort pills → course list → + Create button)
+ *            + Main area (map preview SVG + detail panel with stats, info, actions,
+ *              elevation chart)
+ *   States:  Loaded (list + detail), Empty (no routes), No-results (search filter)
+ *
+ * Architecture: Panel mounts inside the right-inspector slot · grip-bar sidebar toggle.
+ * Registered as window.SavedRoutesPanel = { mount, unmount, refresh, getContent }.
+ * NO `import` / `export` — GAS include-pipeline.
+ *
+ * Data layer: localStorage (td_saved_routes) — each route:
+ *   { id, name, activity, difficulty, distance, duration, ascent,
+ *     waypoints:[{lat,lon,name}], transportMode, createdAt, routeFeature? }
+ */
+
+(function () {
+  'use strict';
+
+  /* ═══════════════════════════════════════════════════════════════
+     HELPERS
+     ═══════════════════════════════════════════════════════════════ */
+  function _esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /** Resolve an i18n key; falls back to key when dict is unavailable. */
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+    return fallback || key;
+  }
+
+  function _toast(msg, type) {
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(msg, type || 'info');
+    }
+  }
+
+  /** Haversine distance in km */
+  function _haversineKm(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+      * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  /** Format total seconds as "Xh Ym" */
+  function _fmtDuration(totalSec) {
+    if (totalSec == null || totalSec <= 0) return '--';
+    var hrs = Math.floor(totalSec / 3600);
+    var mins = Math.round((totalSec % 3600) / 60);
+    if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
+    if (hrs > 0) return hrs + 'h';
+    return mins + 'm';
+  }
+
+  /** Format a Date as YYYY-MM-DD */
+  function _fmtDate(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  /** Relative time: "2d ago", "1w ago", "just now" */
+  function _relativeTime(ts) {
+    var now = Date.now();
+    var diff = now - ts;
+    if (diff < 60000) return 'just now';
+    if (diff < 3600000) return Math.round(diff / 60000) + 'm ago';
+    if (diff < 86400000) return Math.round(diff / 3600000) + 'h ago';
+    if (diff < 604800000) return Math.round(diff / 86400000) + 'd ago';
+    return Math.round(diff / 604800000) + 'w ago';
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     CONSTANTS
+     ═══════════════════════════════════════════════════════════════ */
+  var STORAGE_KEY = 'td_saved_routes';
+  var SIDEBAR_KEY = 'td_sr_sidebar_collapsed';
+
+  var ACTIVITY_EMOJI = {
+    hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶'
+  };
+  var ACTIVITY_LABELS = {
+    hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking'
+  };
+  var TRANSPORT_EMOJI = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+  var TRANSPORT_LABELS = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
+
+  /* ═══════════════════════════════════════════════════════════════
+     STATE
+     ═══════════════════════════════════════════════════════════════ */
+  var _slotEl = null;
+  var _sidebarCollapsed = false;
+  var _selectedRouteId = null;
+  var _searchQuery = '';
+  var _sortOrder = 'recent';  // 'recent' | 'name' | 'distance'
+  var _drawMode = false;      // true when drawing a new route on an inline map
+  var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
+  var _drawMapInit = false;    // track whether Leaflet was initialized for draw mode
+  var _drawInitTimer = null;
+  var _previewMapInit = false; // track whether Leaflet was initialized for route preview map
+  var _previewMapTimer = null;
+
+  /* ═══════════════════════════════════════════════════════════════
+     DATA LAYER
+     ═══════════════════════════════════════════════════════════════ */
+  function _loadRoutes() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function _saveRoutes(routes) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(routes));
+    } catch (_) {}
+  }
+
+  function _loadSidebarState() {
+    try {
+      return window.localStorage.getItem(SIDEBAR_KEY) === 'true';
+    } catch (_) { return false; }
+  }
+
+  function _saveSidebarState(collapsed) {
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, String(collapsed));
+    } catch (_) {}
+  }
+
+  /** Refresh the sidebar rail badge counter for saved routes. */
+  function _refreshSidebarBadge() {
+    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+      try {
+        var routes = _loadRoutes();
+        window.globalUpdateSidebarBadge('saved-routes', routes.length);
+      } catch (_) {}
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     HTML BUILDERS
+     ═══════════════════════════════════════════════════════════════ */
+
+  // ── Header ──
+  function _buildHeader(routes) {
+    var total = routes ? routes.length : 0;
+    return '<div class="sr-header">' +
+      '<h2><span aria-hidden="true">📂</span> ' + _t('panel.savedRoutes.title', 'Saved Routes') +
+      '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
+      '</h2>' +
+      '<div class="sr-header-toolbar">' +
+      '<button type="button" class="sr-new-btn" id="sr-new-btn"><span aria-hidden="true">＋</span> ' +
+      _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
+      '</div></div>';
+  }
+
+  // ── Empty state ──
+  function _buildEmptyState() {
+    return '<div class="sr-empty">' +
+      '<div class="sr-empty-content">' +
+      '<div class="sr-empty-icons">' +
+      '<span class="sr-empty-icon-side" aria-hidden="true">🗺️</span>' +
+      '<span class="sr-empty-icon-main" aria-hidden="true">📭</span>' +
+      '<span class="sr-empty-icon-side" aria-hidden="true">⛰️</span>' +
+      '</div>' +
+      '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No saved routes yet') + '</div>' +
+      '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
+      '<button type="button" class="sr-btn sr-btn-primary sr-empty-cta" id="sr-empty-create">' +
+      '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
+      '</div></div>';
+  }
+
+  // ── No-results state ──
+  function _buildNoResults() {
+    return '<div class="sr-no-results">' +
+      '<div class="sr-no-results-content">' +
+      '<div class="sr-no-results-ico" aria-hidden="true">🔍</div>' +
+      '<div class="sr-no-results-title">' + _t('panel.savedRoutes.noResults', 'No routes found') + '</div>' +
+      '<div class="sr-no-results-desc">' + _t('panel.savedRoutes.noResultsDesc', 'Try a different search term or adjust the filters.') + '</div>' +
+      '</div></div>';
+  }
+
+  // ── Difficulty dots ──
+  function _buildDifficulty(difficulty) {
+    var max = 3;
+    var level = Math.min(max, Math.max(0, parseInt(difficulty, 10) || 0));
+    var h = '<span class="sr-difficulty">';
+    for (var i = 1; i <= max; i++) {
+      h += '<span class="sr-difficulty-dot' + (i <= level ? ' filled' : '') + '"></span>';
+    }
+    h += '</span>';
+    return h;
+  }
+
+  // ── Sparkline bars ──
+  function _buildSparkline(route) {
+    // Generate 10 random-ish bars seeded from route id for consistency
+    var seed = 0;
+    var id = route.id || '';
+    for (var s = 0; s < id.length; s++) seed += id.charCodeAt(s);
+    var heights = [];
+    for (var b = 0; b < 10; b++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      heights.push(5 + (seed % 9));
+    }
+    var h = '<div class="sr-spark">';
+    for (var j = 0; j < heights.length; j++) {
+      h += '<span class="sr-spark-bar" style="height:' + heights[j] + 'px"></span>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  // ── Course item ──
+  function _buildCourseItem(route, isSelected) {
+    var act = route.activity || 'hiking';
+    var ico = ACTIVITY_EMOJI[act] || '📍';
+    var dist = route.distance != null ? route.distance.toFixed(1) + ' km' : '-- km';
+    var dur = _fmtDuration(route.duration);
+    var relTime = _relativeTime(route.createdAt || 0);
+    var diff = route.difficulty != null ? route.difficulty : 1;
+    var isRecent = route.createdAt && (Date.now() - route.createdAt < 172800000); // <2 days
+
+    var cls = 'sr-course-item ' + act;
+    if (isSelected) cls += ' selected';
+    if (isRecent) cls += ' recent';
+
+    return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '" tabindex="0" role="button" aria-label="View ' + _esc(route.name) + '">' +
+      '<div class="sr-course-header">' +
+      '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
+      '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
+      _buildDifficulty(diff) +
+      '</div>' +
+      '<div class="sr-course-meta">' +
+      '<span class="sr-badge ' + act + '">' + (ACTIVITY_LABELS[act] || act) + '</span>' +
+      '<span>' + dist + '</span><span class="meta-sep">·</span>' +
+      '<span>' + dur + '</span><span class="meta-sep">·</span>' +
+      '<span>' + relTime + '</span>' +
+      '</div>' +
+      _buildSparkline(route) +
+      '</div>';
+  }
+
+  // ── Route map preview — real Leaflet map (initialized by _wirePreviewMap) ──
+  function _buildMapSvg(route) {
+    var wps = route && route.waypoints ? route.waypoints : [];
+    if (wps.length < 2) {
+      return '<div class="sr-map">' +
+        '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-tertiary,#64748b);font-size:11px;font-weight:600;">' +
+        '🗺️ ' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') +
+        '</div></div>';
+    }
+
+    // Real Leaflet map — the singleton #map-view-modal is mounted into
+    // #map-inline-container and the route's waypoints + polyline are drawn
+    // by _wirePreviewMap() after render (same pattern as draw mode).
+    return '<div class="sr-map">' +
+      '<div id="map-inline-container" style="width:100%;height:100%;"></div>' +
+      '<div class="sr-map-overlay-info">' +
+      '<span class="dot origin"></span> Start' +
+      '<span class="dot dest"></span> End' +
+      '<span style="color:var(--text-tertiary,#64748b);">' + wps.length + ' waypoints</span>' +
+      '</div></div>';
+  }
+
+  // ── Elevation chart SVG ──
+  function _buildElevationChart(route) {
+    var wps = route && route.waypoints ? route.waypoints : [];
+    if (wps.length < 2) return '';
+
+    var VB = { W: 400, H: 90, padX: 24, padY: 14 };
+    var chartW = VB.W - VB.padX * 2;
+    var chartH = VB.H - VB.padY * 2;
+    var minE = Infinity, maxE = -Infinity;
+
+    for (var i = 0; i < wps.length; i++) {
+      var e = wps[i].elev != null ? wps[i].elev : 500;
+      if (e < minE) minE = e;
+      if (e > maxE) maxE = e;
+    }
+    var eRange = maxE - minE || 100;
+    minE = Math.max(0, minE - 20);
+    maxE = maxE + 20;
+    eRange = maxE - minE || 100;
+
+    var pathD = '';
+    var areaD = '';
+    for (var j = 0; j < wps.length; j++) {
+      var x = VB.padX + (j / Math.max(1, wps.length - 1)) * chartW;
+      var elev = wps[j].elev != null ? wps[j].elev : minE + eRange / 2;
+      var y = VB.padY + (1 - (elev - minE) / eRange) * chartH;
+      if (j === 0) {
+        pathD = 'M ' + x.toFixed(1) + ' ' + y.toFixed(1);
+      } else {
+        pathD += ' L ' + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+    }
+    var lastY = pathD.match(/[\d.]+$/);
+    lastY = lastY ? parseFloat(lastY[0]) : VB.padY + chartH;
+    areaD = pathD + ' L ' + (VB.W - VB.padX) + ' ' + (VB.padY + chartH) + ' L ' + VB.padX + ' ' + (VB.padY + chartH) + ' Z';
+
+    // Gradient IDs must be unique; suffix with route id
+    var uid = (route.id || '0').replace(/[^a-z0-9]/gi, '');
+    var lineId = 'srElevLine' + uid;
+    var areaId = 'srElevArea' + uid;
+
+    var svg = '<div class="sr-elev-wrap">' +
+      '<div class="sr-elev-wrap-header">' +
+      '<span>📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
+      '<div style="display:flex;gap:14px;">' +
+      '<span>Min ' + Math.round(minE).toLocaleString() + 'm</span>' +
+      '<span>Max ' + Math.round(maxE).toLocaleString() + 'm</span>' +
+      '<span class="gain">+' + Math.round(route.ascent || 0) + 'm gain</span>' +
+      '</div></div>' +
+      '<div class="sr-elev-chart">' +
+      '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">' +
+      '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>' +
+      '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/></linearGradient></defs>' +
+      '<line x1="' + VB.padX + '" y1="' + VB.padY + '" x2="' + (VB.W - VB.padX) + '" y2="' + VB.padY + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
+      '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH / 2) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH / 2) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
+      '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
+      '<path d="' + areaD + '" fill="url(#' + areaId + ')"/>' +
+      '<path d="' + pathD + '" fill="none" stroke="url(#' + lineId + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+
+    // Waypoint dots
+    for (var d = 0; d < wps.length; d++) {
+      var dx = VB.padX + (d / Math.max(1, wps.length - 1)) * chartW;
+      var delev = wps[d].elev != null ? wps[d].elev : minE + eRange / 2;
+      var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
+      var isEndpoint = (d === 0 || d === wps.length - 1);
+      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? '#10b981' : (d === wps.length - 1 ? '#e67e22' : '#3b82f6')) + '" stroke="#0b0c10" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
+      if (isEndpoint) {
+        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? '#10b981' : '#e67e22') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + (d + 1) + '</text>';
+      }
+    }
+
+    // Axis labels
+    var totalDist = route.distance || 0;
+    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>' +
+      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
+
+    svg += '</svg></div></div>';
+    return svg;
+  }
+
+  // ── Detail panel ──
+  function _buildDetail(route) {
+    if (!route) return '';
+
+    var act = route.activity || 'hiking';
+    var ico = ACTIVITY_EMOJI[act] || '📍';
+    var dist = route.distance != null ? route.distance.toFixed(1) + ' km' : '--';
+    var dur = _fmtDuration(route.duration);
+    var ascent = route.ascent != null ? '+' + Math.round(route.ascent) + ' m' : '-- m';
+    var wps = route.waypoints || [];
+    var createdAt = _fmtDate(route.createdAt);
+    var transport = route.transportMode || 'walk';
+    var diff = route.difficulty != null ? route.difficulty : 1;
+
+    return '<div class="sr-detail">' +
+      '<div class="sr-detail-title">' +
+      '<span aria-hidden="true">' + ico + '</span> ' + _esc(route.name) +
+      '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
+      '</div>' +
+      '<div class="sr-stats">' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">📏</span> ' + _t('panel.savedRoutes.distance', 'Distance') + '</div><div class="sr-stat-val accent">' + dist + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⏱️</span> ' + _t('panel.savedRoutes.duration', 'Duration') + '</div><div class="sr-stat-val">' + dur + '</div></div>' +
+      '<div class="sr-stat"><div class="sr-stat-label"><span class="sr-stat-label-ico" aria-hidden="true">⛰️</span> ' + _t('panel.savedRoutes.ascent', 'Ascent') + '</div><div class="sr-stat-val green">' + ascent + '</div></div>' +
+      '</div>' +
+      '<div class="sr-detail-group">' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> ' + _t('panel.savedRoutes.activity', 'Activity') + '</span><span class="sr-badge ' + act + '">' + (ACTIVITY_LABELS[act] || act) + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildDifficulty(diff) + '</div>' +
+      '</div>' +
+      '<div class="sr-detail-actions">' +
+      '<button type="button" class="sr-btn sr-btn-primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="sr-btn" id="sr-duplicate-btn" data-route-id="' + _esc(route.id) + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
+      '<button type="button" class="sr-btn" id="sr-export-btn" data-route-id="' + _esc(route.id) + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
+      '<button type="button" class="sr-btn sr-btn-success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '<button type="button" class="sr-btn sr-btn-danger" id="sr-delete-btn" data-route-id="' + _esc(route.id) + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>' +
+      '</div>' +
+      _buildElevationChart(route) +
+      '</div>';
+  }
+
+  // ── Draw mode view ──
+  function _buildDrawMode() {
+    var n = _drawWaypoints.length;
+    return '<div class="sr-draw-map" id="sr-draw-map">' +
+      '<div id="map-inline-container" style="width:100%;height:100%;"></div>' +
+      '<div class="sr-draw-toolbar">' +
+      '<span class="sr-draw-hint">🗺️ ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
+      '<span class="sr-draw-hint" style="flex:1;"></span>' +
+      '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
+      '<button type="button" class="sr-draw-cancel-btn" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
+      '<button type="button" class="sr-draw-save-btn" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
+      '</div></div>';
+  }
+
+  // ── Full HTML ──
+  function _buildHtml(routes) {
+    var total = routes.length;
+    var sidebarCls = _sidebarCollapsed ? ' collapsed' : '';
+    var sidebarExpanded = !_sidebarCollapsed;
+
+    var html = '<div class="sr-root">' +
+      _buildHeader(routes);
+
+    if (total === 0) {
+      html += _buildEmptyState() + '</div>';
+      return html;
+    }
+
+    // Filter and sort
+    var filtered = routes.slice();
+    if (_searchQuery) {
+      var q = _searchQuery.toLowerCase();
+      filtered = filtered.filter(function (r) {
+        return (r.name || '').toLowerCase().indexOf(q) !== -1;
+      });
+    }
+
+    if (_sortOrder === 'name') {
+      filtered.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    } else if (_sortOrder === 'distance') {
+      filtered.sort(function (a, b) { return (a.distance || 99999) - (b.distance || 99999); });
+    } else {
+      // recent (default)
+      filtered.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    }
+
+    // Auto-select first route if none selected
+    if (!_selectedRouteId && filtered.length > 0) {
+      _selectedRouteId = filtered[0].id;
+    }
+    var selectedRoute = null;
+    for (var sr = 0; sr < routes.length; sr++) {
+      if (routes[sr].id === _selectedRouteId) { selectedRoute = routes[sr]; break; }
+    }
+    // Fallback: if selected route was filtered out, pick first available
+    if (!selectedRoute && filtered.length > 0) {
+      _selectedRouteId = filtered[0].id;
+      selectedRoute = filtered[0];
+    }
+
+    html += '<div class="sr-body">';
+
+    // Sidebar
+    html += '<div class="sr-sidebar' + sidebarCls + '" id="sr-sidebar">' +
+      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
+      '<div class="sr-sidebar-content" id="sr-sidebar-content">' +
+      '<div class="sr-search-wrap">' +
+      '<span class="search-ico" aria-hidden="true">🔍</span>' +
+      '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
+      '<button type="button" class="sr-search-go" id="sr-search-go" aria-label="Search">GO</button>' +
+      '</div>' +
+      '<div class="sr-sort-row">' +
+      '<span>' + _t('panel.savedRoutes.sort', 'Sort:') + '</span>' +
+      '<button type="button" class="sr-sort-pill' + (_sortOrder === 'recent' ? ' active' : '') + '" data-sort="recent">' + _t('panel.savedRoutes.sortRecent', 'Recent') + '</button>' +
+      '<button type="button" class="sr-sort-pill' + (_sortOrder === 'name' ? ' active' : '') + '" data-sort="name">' + _t('panel.savedRoutes.sortName', 'Name') + '</button>' +
+      '<button type="button" class="sr-sort-pill' + (_sortOrder === 'distance' ? ' active' : '') + '" data-sort="distance">' + _t('panel.savedRoutes.sortDistance', 'Distance') + '</button>' +
+      '</div>';
+
+    if (filtered.length === 0) {
+      html += _buildNoResults();
+    } else {
+      html += '<div class="sr-course-list" id="sr-course-list">';
+      for (var ci = 0; ci < filtered.length; ci++) {
+        html += _buildCourseItem(filtered[ci], filtered[ci].id === _selectedRouteId);
+      }
+      html += '</div>';
+    }
+
+    html += '<button type="button" class="sr-new-course-btn" id="sr-new-course-btn"><span aria-hidden="true">＋</span> ' + _t('panel.savedRoutes.createNew', 'Create New Route') + '</button>' +
+      '</div></div>'; // .sr-sidebar-content / .sr-sidebar
+
+    // Main area
+    html += '<div class="sr-main">';
+    if (_drawMode) {
+      html += _buildDrawMode();
+    } else if (selectedRoute) {
+      html += _buildMapSvg(selectedRoute);
+      html += _buildDetail(selectedRoute);
+    } else {
+      html += '<div class="sr-empty"><div class="sr-empty-content">' +
+        '<div class="sr-empty-icons"><span class="sr-empty-icon-select" aria-hidden="true">📂</span></div>' +
+        '<div class="sr-empty-title">' + _t('panel.savedRoutes.selectRoute', 'Select a route') + '</div>' +
+        '<div class="sr-empty-desc">' + _t('panel.savedRoutes.selectRouteDesc', 'Choose a route from the sidebar to view its details.') + '</div>' +
+        '</div></div>';
+    }
+    html += '</div>';
+
+    html += '</div></div>'; // .sr-body / .sr-root
+    return html;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     EVENT BINDING
+     ═══════════════════════════════════════════════════════════════ */
+  function bindEvents(slotEl) {
+    if (!slotEl) return;
+
+    // ── Sidebar toggle ──
+    var toggleBtn = slotEl.querySelector('#sr-sidebar-toggle');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        _sidebarCollapsed = !_sidebarCollapsed;
+        _saveSidebarState(_sidebarCollapsed);
+        _rerender();
+      });
+    }
+
+    // ── Search ──
+    var searchInput = slotEl.querySelector('#sr-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        _searchQuery = this.value || '';
+        _rerender();
+      });
+    }
+    var searchGo = slotEl.querySelector('#sr-search-go');
+    if (searchGo && searchInput) {
+      searchGo.addEventListener('click', function () { searchInput.focus(); });
+    }
+
+    // ── Sort pills ──
+    var sortPills = slotEl.querySelectorAll('.sr-sort-pill');
+    for (var sp = 0; sp < sortPills.length; sp++) {
+      sortPills[sp].addEventListener('click', function () {
+        _sortOrder = this.getAttribute('data-sort') || 'recent';
+        _rerender();
+      });
+    }
+
+    // ── Course item clicks ──
+    var courseItems = slotEl.querySelectorAll('.sr-course-item');
+    for (var ci = 0; ci < courseItems.length; ci++) {
+      courseItems[ci].addEventListener('click', function () {
+        _selectedRouteId = this.getAttribute('data-route-id');
+        _rerender();
+      });
+    }
+
+    // ── New Route button (header) ──
+    var newBtn = slotEl.querySelector('#sr-new-btn');
+    if (newBtn) {
+      newBtn.addEventListener('click', function () {
+        _enterDrawMode();
+      });
+    }
+
+    // ── Empty state create button ──
+    var emptyCreate = slotEl.querySelector('#sr-empty-create');
+    if (emptyCreate) {
+      emptyCreate.addEventListener('click', function () {
+        _enterDrawMode();
+      });
+    }
+
+    // ── Create New Route button (sidebar bottom) ──
+    var newCourseBtn = slotEl.querySelector('#sr-new-course-btn');
+    if (newCourseBtn) {
+      newCourseBtn.addEventListener('click', function () {
+        _enterDrawMode();
+      });
+    }
+
+    // ── Edit button ──
+    var editBtn = slotEl.querySelector('#sr-edit-btn');
+    if (editBtn) {
+      editBtn.addEventListener('click', function () {
+        var id = this.getAttribute('data-route-id');
+        // Open in MapPanel with the route's waypoints
+        var routes = _loadRoutes();
+        var route = null;
+        for (var r = 0; r < routes.length; r++) {
+          if (routes[r].id === id) { route = routes[r]; break; }
+        }
+        if (route && window.MapPanel) {
+          // Load waypoints into MapPanel state and open it
+          if (typeof window.globalRightInspector !== 'undefined'
+            && typeof window.globalRightInspector.openPanel === 'function') {
+            window.globalRightInspector.openPanel('map', {
+              routeId: id,
+              waypoints: route.waypoints || [],
+              transportMode: route.transportMode || 'walk'
+            });
+          }
+        }
+        _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
+      });
+    }
+
+    // ── Duplicate button ──
+    var dupBtn = slotEl.querySelector('#sr-duplicate-btn');
+    if (dupBtn) {
+      dupBtn.addEventListener('click', function () {
+        var id = this.getAttribute('data-route-id');
+        var routes = _loadRoutes();
+        var route = null;
+        for (var r = 0; r < routes.length; r++) {
+          if (routes[r].id === id) { route = routes[r]; break; }
+        }
+        if (route) {
+          var dup = JSON.parse(JSON.stringify(route));
+          dup.id = 'sr-' + Date.now();
+          dup.name = (dup.name || 'Route') + ' (copy)';
+          dup.createdAt = Date.now();
+          routes.unshift(dup);
+          _saveRoutes(routes);
+          _selectedRouteId = dup.id;
+          _rerender();
+          _toast('📋 ' + _t('panel.savedRoutes.duplicated', 'Route duplicated'), 'success');
+        }
+      });
+    }
+
+    // ── Export GPX button ──
+    var exportBtn = slotEl.querySelector('#sr-export-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        var id = this.getAttribute('data-route-id');
+        var routes = _loadRoutes();
+        var route = null;
+        for (var r = 0; r < routes.length; r++) {
+          if (routes[r].id === id) { route = routes[r]; break; }
+        }
+        if (!route || !route.waypoints || !route.waypoints.length) {
+          _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to export'), 'warn');
+          return;
+        }
+        var wps = route.waypoints;
+        var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+          '  <trk>\n    <name>' + _esc(route.name) + '</name>\n    <trkseg>\n';
+        for (var w = 0; w < wps.length; w++) {
+          gpx += '      <trkpt lat="' + wps[w].lat.toFixed(6) + '" lon="' + wps[w].lon.toFixed(6) + '">\n' +
+            '        <name>' + _esc(wps[w].name || ('WP' + (w + 1))) + '</name>\n' +
+            '      </trkpt>\n';
+        }
+        gpx += '    </trkseg>\n  </trk>\n</gpx>';
+        var blob = new Blob([gpx], { type: 'application/gpx+xml' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(a.href);
+        _toast('📤 ' + _t('panel.savedRoutes.gpxExported', 'GPX exported'), 'success');
+      });
+    }
+
+    // ── Plan Trip button ──
+    var planBtn = slotEl.querySelector('#sr-plan-btn');
+    if (planBtn) {
+      planBtn.addEventListener('click', function () {
+        var id = this.getAttribute('data-route-id');
+        if (typeof window !== 'undefined' && window.globalRightInspector
+          && typeof window.globalRightInspector.openPanel === 'function') {
+          window.globalRightInspector.openPanel('plan', { routeId: id });
+        }
+      });
+    }
+
+    // ── Delete button ──
+    var deleteBtn = slotEl.querySelector('#sr-delete-btn');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function () {
+        var id = this.getAttribute('data-route-id');
+        var routes = _loadRoutes();
+        var route = null;
+        for (var r = 0; r < routes.length; r++) {
+          if (routes[r].id === id) { route = routes[r]; break; }
+        }
+        if (!route) return;
+        var name = route.name;
+
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _t('panel.savedRoutes.confirmDelete', 'Delete') + ' "' + (name || 'this route') + '"?',
+            message: _t('panel.savedRoutes.confirmDeleteMsg', 'This saved route will be permanently removed.'),
+            confirmLabel: _t('panel.savedRoutes.deleteConfirm', 'Delete'),
+            cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
+            iconHtml: '🗑️',
+            type: 'danger',
+            onConfirm: function () {
+              var routes2 = _loadRoutes();
+              routes2 = routes2.filter(function (r2) { return r2.id !== id; });
+              _saveRoutes(routes2);
+              if (_selectedRouteId === id) _selectedRouteId = null;
+              _rerender();
+              _refreshSidebarBadge();
+              _toast('🗑️ ' + _t('panel.savedRoutes.deleted', 'Route deleted'), 'info');
+            }
+          });
+        } else {
+          // Fallback
+          var routes2 = _loadRoutes();
+          routes2 = routes2.filter(function (r2) { return r2.id !== id; });
+          _saveRoutes(routes2);
+          if (_selectedRouteId === id) _selectedRouteId = null;
+          _rerender();
+          _refreshSidebarBadge();
+          _toast('🗑️ ' + _t('panel.savedRoutes.deleted', 'Route deleted'), 'info');
+        }
+      });
+    }
+
+    // ── Draw mode: cancel button ──
+    var drawCancel = slotEl.querySelector('#sr-draw-cancel');
+    if (drawCancel) {
+      drawCancel.addEventListener('click', _cancelDraw);
+    }
+
+    // ── Draw mode: save button ──
+    var drawSave = slotEl.querySelector('#sr-draw-save');
+    if (drawSave) {
+      drawSave.addEventListener('click', _saveDrawRoute);
+    }
+
+    // ── Draw mode: initialize map + wire click handlers ──
+    if (_drawMode) _wireDrawMap();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     DRAW MODE
+     ═══════════════════════════════════════════════════════════════ */
+
+  function _enterDrawMode() {
+    _drawMode = true;
+    _drawWaypoints = [];
+    _drawMapInit = false;
+    _rerender();
+    _toast(_t('panel.savedRoutes.drawStarted', 'Click the map to place waypoints'), 'info');
+  }
+
+  function _exitDrawMode() {
+    _drawMode = false;
+    _drawWaypoints = [];
+    _drawMapInit = false;
+    clearTimeout(_drawInitTimer);
+    _drawInitTimer = null;
+    if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
+      try { window.MapService.close(); } catch (_) {}
+    }
+    _rerender();
+  }
+
+  function _cancelDraw() {
+    if (_drawWaypoints.length > 0 && typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: _t('panel.savedRoutes.discardTitle', 'Discard route?'),
+        message: _t('panel.savedRoutes.discardMsg', 'You have ' + _drawWaypoints.length + ' waypoints placed. Discard them?'),
+        confirmLabel: _t('panel.savedRoutes.discardConfirm', 'Discard'),
+        cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
+        type: 'danger',
+        onConfirm: _exitDrawMode
+      });
+    } else {
+      _exitDrawMode();
+    }
+  }
+
+  function _saveDrawRoute() {
+    if (_drawWaypoints.length < 2) {
+      _toast(_t('panel.savedRoutes.needMorePoints', 'Add at least 2 waypoints to save a route'), 'warn');
+      return;
+    }
+    // Compute distances
+    var totalDist = 0;
+    for (var i = 1; i < _drawWaypoints.length; i++) {
+      totalDist += _haversineKm(_drawWaypoints[i - 1].lat, _drawWaypoints[i - 1].lon,
+        _drawWaypoints[i].lat, _drawWaypoints[i].lon);
+    }
+    // Estimate duration (assume hiking at 4 km/h)
+    var estDuration = Math.round((totalDist / 4) * 3600);
+    var route = saveRoute({
+      name: (_drawWaypoints[0].name || 'Waypoint 1') + ' → ' +
+        (_drawWaypoints[_drawWaypoints.length - 1].name || 'Waypoint ' + _drawWaypoints.length),
+      waypoints: _drawWaypoints,
+      distance: totalDist,
+      duration: estDuration,
+      ascent: 0,
+      transportMode: 'walk',
+      activity: 'hiking'
+    });
+    if (route) {
+      _toast('🗺️ ' + _t('panel.savedRoutes.drawSaved', 'Route saved with ') + _drawWaypoints.length + _t('panel.savedRoutes.drawSavedWps', ' waypoints'), 'success');
+    }
+    _drawMode = false;
+    _drawWaypoints = [];
+    _drawMapInit = false;
+    clearTimeout(_drawInitTimer);
+    _drawInitTimer = null;
+    if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
+      try { window.MapService.close(); } catch (_) {}
+    }
+    _rerender();
+  }
+
+  function _wireDrawMap() {
+    if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
+    if (_drawMapInit) return;
+    clearTimeout(_drawInitTimer);
+    _drawInitTimer = setTimeout(function () {
+      var inlineContainer = document.getElementById('map-inline-container');
+      if (!inlineContainer || !document.body.contains(inlineContainer)) return;
+      // Read home location (same pattern as MapPanel)
+      var homeLat = 40.4168, homeLon = -3.7038, homeName = 'Madrid';
+      try {
+        var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+        if (coordRaw) {
+          var coord = JSON.parse(coordRaw);
+          if (coord && typeof coord.lat === 'number') {
+            homeLat = coord.lat;
+            homeLon = coord.lon;
+            try { homeName = String(window.localStorage.getItem('user_location_name') || 'Home'); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      try {
+        var p = window.globalOpenMapView(homeLat, homeLon, homeName);
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            _wireDrawMapClicks();
+          }).catch(function () {});
+        } else {
+          _wireDrawMapClicks();
+        }
+        _drawMapInit = true;
+      } catch (_) {}
+    }, 50);
+  }
+
+  function _wireDrawMapClicks() {
+    var L = window.L;
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!L || !mi) return;
+
+    // Remove previous click handler group
+    if (mi._srDrawHandler) { try { mi.off('click', mi._srDrawHandler); } catch (_) {} }
+
+    var _drawMarkerGroup = L.layerGroup();
+    if (mi._srDrawGroup) { try { mi.removeLayer(mi._srDrawGroup); } catch (_) {} }
+    mi._srDrawGroup = _drawMarkerGroup;
+    _drawMarkerGroup.addTo(mi);
+
+    // Re-draw any existing waypoints on the map
+    function _redrawMarkers() {
+      _drawMarkerGroup.clearLayers();
+      for (var w = 0; w < _drawWaypoints.length; w++) {
+        var wp = _drawWaypoints[w];
+        var isFirst = w === 0;
+        var isLast = w === _drawWaypoints.length - 1 && _drawWaypoints.length >= 2;
+        var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
+        var marker = L.marker([wp.lat, wp.lon], {
+          icon: L.divIcon({
+            html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + (w + 1) + '</span>',
+            className: 'mp-wp-map-marker',
+            iconSize: [24, 24], iconAnchor: [12, 12]
+          })
+        });
+        marker._srWpIdx = w;
+        marker._srWpColor = color;
+        marker.bindTooltip(String(w + 1), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+        // Right-click to remove
+        marker.on('contextmenu', function (e) {
+          L.DomEvent.preventDefault(e);
+          L.DomEvent.stopPropagation(e);
+          var idx = this._srWpIdx;
+          _drawWaypoints.splice(idx, 1);
+          _rerender();
+          // After re-render, re-wire the map and redraw markers
+          setTimeout(function () { if (_drawMode) { _wireDrawMap(); } }, 100);
+        });
+        _drawMarkerGroup.addLayer(marker);
+      }
+      // Apply marker colors via CSS custom properties
+      setTimeout(function () {
+        _drawMarkerGroup.eachLayer(function (layer) {
+          var el = layer._icon;
+          if (el) el.style.setProperty('--mp-wp-color', layer._srWpColor || '#3b82f6');
+        });
+      }, 10);
+    }
+    _redrawMarkers();
+
+    // Wire map click → add waypoint
+    mi._srDrawHandler = function (e) {
+      var lat = e.latlng.lat;
+      var lon = e.latlng.lng;
+      _drawWaypoints.push({
+        lat: lat, lon: lon,
+        name: 'Waypoint ' + (_drawWaypoints.length + 1)
+      });
+      _rerender();
+      _toast('📍 ' + lat.toFixed(4) + ', ' + lon.toFixed(4), 'success');
+      // Re-wire map after DOM rebuild
+      setTimeout(function () { if (_drawMode) { _wireDrawMap(); } }, 100);
+    };
+    mi.on('click', mi._srDrawHandler);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     MOUNT / RERENDER / UNMOUNT
+     ═══════════════════════════════════════════════════════════════ */
+
+  function mount(slotEl, props) {
+    if (!slotEl) return;
+    _slotEl = slotEl;
+    _sidebarCollapsed = _loadSidebarState();
+
+    // Make the parent (.rail-sheet-body) a flex container so sr-root
+    // with flex:1 can fill available height. Without this, height:100%
+    // resolves to 0 because the sheet body has no explicit height.
+    if (slotEl.style) {
+      slotEl.style.display = 'flex';
+      slotEl.style.flexDirection = 'column';
+    }
+
+    if (props && props.routeId) {
+      _selectedRouteId = props.routeId;
+    }
+
+    _render();
+  }
+
+  function _render() {
+    if (!_slotEl) return;
+    // Rescue map modal + reset draw map init before innerHTML destroys the DOM.
+    // In draw mode, each click triggers a full re-render which tears down the
+    // old map container.  Without this rescue, the singleton #map-view-modal
+    // is destroyed and the next globalOpenMapView() call finds null.
+    if (_drawMode) {
+      _drawMapInit = false;
+      var mapModal = document.getElementById('map-view-modal');
+      if (mapModal && _slotEl.contains(mapModal)) {
+        document.body.appendChild(mapModal);
+        mapModal.classList.add('hidden');
+      }
+    }
+    var routes = _loadRoutes();
+    _slotEl.innerHTML = _buildHtml(routes);
+    bindEvents(_slotEl);
+    // Apply i18n
+    if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+      try { window.globalReapplyI18n(_slotEl); } catch (_) {}
+    }
+    // Refresh sidebar badge
+    _refreshSidebarBadge();
+  }
+
+  function _rerender() {
+    _render();
+  }
+
+  function unmount() {
+    // Reset inline flex styles on the sheet body
+    if (_slotEl && _slotEl.style) {
+      _slotEl.style.display = '';
+      _slotEl.style.flexDirection = '';
+    }
+    _drawMode = false;
+    _drawWaypoints = [];
+    _drawMapInit = false;
+    clearTimeout(_drawInitTimer);
+    _drawInitTimer = null;
+    _slotEl = null;
+  }
+
+  /**
+   * Called by MapPanel when a route is saved — adds or updates a route in
+   * the saved routes store. Accepts: { name, waypoints, distance, duration,
+   * ascent, transportMode, activity, routeFeature }.
+   * Returns the stored route object.
+   */
+  function saveRoute(routeData) {
+    if (!routeData) return null;
+    var routes = _loadRoutes();
+    var id = routeData.id || ('sr-' + Date.now());
+    var existingIdx = -1;
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i].id === id) { existingIdx = i; break; }
+    }
+
+    var route = {
+      id: id,
+      name: routeData.name || 'Untitled Route',
+      activity: routeData.activity || 'hiking',
+      difficulty: routeData.difficulty != null ? routeData.difficulty : 1,
+      distance: routeData.distance || 0,
+      duration: routeData.duration || 0,
+      ascent: routeData.ascent || 0,
+      waypoints: routeData.waypoints || [],
+      transportMode: routeData.transportMode || 'walk',
+      createdAt: routeData.createdAt || Date.now(),
+      routeFeature: routeData.routeFeature || null
+    };
+
+    if (existingIdx !== -1) {
+      route.createdAt = routes[existingIdx].createdAt; // preserve original date
+      routes[existingIdx] = route;
+    } else {
+      routes.unshift(route);
+    }
+
+    _saveRoutes(routes);
+    _selectedRouteId = id;
+    _rerender();
+    _refreshSidebarBadge();
+    _toast('💾 ' + _t('panel.savedRoutes.saved', 'Route saved'), 'success');
+    return route;
+  }
+
+  function refresh(slotEl, props) {
+    mount(slotEl, props);
+  }
+
+  /** Return HTML for external embedding (inspector preview). */
+  function getContent(props) {
+    var routes = _loadRoutes();
+    var total = routes.length;
+    if (total === 0) {
+      return '<div style="padding:16px;text-align:center;">' +
+        '<div style="font-size:28px;margin-bottom:8px;">📭</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--text-secondary,#94a3b8);">' + _t('panel.savedRoutes.noRoutes', 'No saved routes') + '</div>' +
+        '</div>';
+    }
+    var h = '<div style="padding:14px 18px;">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
+      '<span style="font-size:20px;">📂</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + total + ' ' + _t('panel.savedRoutes.routes', 'routes') + '</span>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;">';
+    for (var i = 0; i < Math.min(total, 3); i++) {
+      var r = routes[i];
+      h += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;display:flex;align-items:center;gap:6px;">' +
+        '<span>' + (ACTIVITY_EMOJI[r.activity] || '📍') + '</span>' +
+        '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(r.name) + '</span>' +
+        '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (r.distance || 0).toFixed(1) + ' km</span>' +
+        '</div>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     EXPORT
+     ═══════════════════════════════════════════════════════════════ */
+  window.SavedRoutesPanel = {
+    mount: mount,
+    unmount: unmount,
+    refresh: refresh,
+    getContent: getContent,
+    saveRoute: saveRoute
+  };
+})();

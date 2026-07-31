@@ -1325,6 +1325,32 @@
           _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to create a trip'), 'warn');
           return;
         }
+        // ── Persist route to SavedRoutesPanel ──
+        if (window.SavedRoutesPanel && typeof window.SavedRoutesPanel.saveRoute === 'function') {
+          var distEl = slotEl.querySelector('#mp-stat-dist');
+          var elevEl = slotEl.querySelector('#mp-stat-elev');
+          var durEl = slotEl.querySelector('#mp-stat-dur');
+          var distText = distEl ? distEl.textContent.trim() : '';
+          var elevText = elevEl ? elevEl.textContent.trim() : '';
+          var durText = durEl ? durEl.textContent.trim() : '';
+          // Parse numeric values from stat display strings like "12.4 km", "+840 m", "5h 20m"
+          var distance = parseFloat(distText) || 0;
+          var ascent = parseFloat(elevText) || 0;
+          var durParts = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
+          var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
+          var transport = _lastTransportMode || 'walk';
+          var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
+          window.SavedRoutesPanel.saveRoute({
+            name: _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
+            waypoints: _panelState.waypoints,
+            distance: distance,
+            duration: duration,
+            ascent: ascent,
+            transportMode: transport,
+            activity: activity,
+            routeFeature: _routeFeature || null
+          });
+        }
         if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
           window.globalConfirmStartFreshTrip();
         } else if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
@@ -1790,7 +1816,8 @@
         var bp = _bracket(frac);
         var interpElev = typeof bp.elev === 'number' ? bp.elev : (minE + frac * range);
         var interpDist = bp.dist;
-        interpY = padY + (1 - (interpElev - minE) / Math.max(1, range)) * (H - padY * 2);
+        if (mi && L && typeof bp.lat === 'number') _showMapElevMarker(mi, L, bp.lat, bp.lon);
+        var interpY = padY + (1 - (interpElev - minE) / Math.max(1, range)) * (H - padY * 2);
         cursor.setAttribute('x1', mx); cursor.setAttribute('x2', mx);
         cursor.setAttribute('y1', padY); cursor.setAttribute('y2', H - padY);
         cursor.style.display = '';
@@ -1809,32 +1836,15 @@
         tipText.style.display = '';
       });
       svg.addEventListener('click', function (e) {
-        // Interpolate lat/lon at the click point and fly the map there
         if (!mi || !L) return;
         var pt = svg.createSVGPoint();
         pt.x = e.clientX; pt.y = e.clientY;
         var svgPt = pt.matrixTransform(svg.getScreenCTM().inverse());
         var mx = svgPt.x;
         if (mx < padX || mx > W - padX) return;
-        var frac = (mx - padX) / (W - padX * 2);
-        var interpDist = frac * totalDist;
-        var lat, lon;
-        if (elevs && cumDists && cumDists.length > 1 && coords && coords.length > 1) {
-          var bi = 0;
-          for (; bi < cumDists.length - 1; bi++) {
-            if (cumDists[bi] / totalDist >= frac) break;
-          }
-          bi = Math.max(0, Math.min(bi, cumDists.length - 2));
-          if (bi > 0 && cumDists[bi] / totalDist >= frac && cumDists[bi - 1] / totalDist < frac) bi = bi - 1;
-          var t = totalDist > 0 ? (interpDist - cumDists[bi]) / Math.max(0.001, cumDists[bi + 1] - cumDists[bi]) : 0;
-          if (t < 0) t = 0; if (t > 1) t = 1;
-          if (coords.length > bi + 1) {
-            lat = coords[bi][1] + t * (coords[bi + 1][1] - coords[bi][1]);
-            lon = coords[bi][0] + t * (coords[bi + 1][0] - coords[bi][0]);
-          }
-        }
-        if (typeof lat === 'number' && typeof lon === 'number') {
-          mi.flyTo([lat, lon], Math.max(mi.getZoom(), 13), { duration: 0.6 });
+        var bp = _bracket((mx - padX) / (W - padX * 2));
+        if (typeof bp.lat === 'number' && typeof bp.lon === 'number') {
+          mi.flyTo([bp.lat, bp.lon], Math.max(mi.getZoom(), 13), { duration: 0.6 });
         }
       });
       svg.addEventListener('mouseleave', function () {
