@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preferences Full Panel — Design Mockup v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;850&display=swap" rel="stylesheet" />
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════
+       PREFERENCES FULL PANEL v2 — Design Mockup
+       Improved version based on current implementation.
+       ═══════════════════════════════════════════════════════════════════ */
+
+    :root {
+      --accent: #06b6d4;
+      --accent-blue: #3b82f6;
+      --accent-purple: #a78bfa;
+      --accent-green: #10b981;
+      --warning: #f59e0b;
+      --critical: #ef4444;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.12);
+      --card: #111a2e;
+      --glass: rgba(15,23,42,0.55);
+      --glass-strong: rgba(7,10,19,0.75);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow-card: 0 4px 24px rgba(0,0,0,0.3);
+      --shadow-hover: 0 10px 40px rgba(0,0,0,0.4);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-h: 'Outfit', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(1100px 700px at 15% 8%, rgba(6,182,212,0.08), transparent 55%),
+                  radial-gradient(800px 600px at 85% 25%, rgba(167,139,250,0.06), transparent 50%),
+                  #0b0f19;
+      color: var(--text-primary);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    /* Mockup chrome */
+    .mockup-shell { max-width: 1200px; margin: 0 auto; }
+    .mockup-label {
+      font-size: 10px; color: var(--text-tertiary); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       PREFERENCES PANEL v2 — Core Layout
+       ═══════════════════════════════════════════════════════════════════ */
+    .pref-root {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 120px);
+      min-height: 640px;
+      background: linear-gradient(180deg, rgba(17,26,46,0.95) 0%, rgba(11,16,25,0.98) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-hover);
+      backdrop-filter: blur(20px);
+      overflow: hidden;
+    }
+
+    /* Header */
+    .pref-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: rgba(0,0,0,0.35);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .pref-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .pref-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #fff;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pref-avatar img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .pref-avatar-pro-pill {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: linear-gradient(135deg, #f59e0b, #e67e22);
+      color: #000;
+      font-size: 7px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.7);
+      border: 1.5px solid #1a1a1a;
+      line-height: 1;
+      z-index: 3;
+    }
+
+    .pref-avatar-dev-pill {
+      position: absolute;
+      bottom: -4px;
+      left: -4px;
+      background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+      color: #fff;
+      font-size: 7px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.7);
+      border: 1.5px solid #1a1a1a;
+      line-height: 1;
+      z-index: 3;
+    }
+
+    .pref-identity-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .pref-identity-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .pref-identity-email {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    .pref-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .pref-tier-switcher {
+      display: flex;
+      padding: 3px;
+      gap: 3px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .pref-tier-btn {
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 800;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .pref-tier-btn.active-basic {
+      background: rgba(16,185,129,0.18);
+      color: #10b981;
+    }
+
+    .pref-tier-btn.active-pro {
+      background: rgba(245,158,11,0.18);
+      color: #f59e0b;
+    }
+
+    .pref-tier-btn:not(.active-basic):not(.active-pro) {
+      background: transparent;
+      color: var(--text-tertiary);
+    }
+
+    .pref-tier-btn:hover:not(.active-basic):not(.active-pro) {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-secondary);
+    }
+
+    .pref-autosave {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      background: rgba(16,185,129,0.15);
+      color: var(--accent-green);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      border: 1px solid rgba(16,185,129,0.3);
+      border-radius: 6px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .pref-autosave.visible { opacity: 1; }
+
+    /* Shell: Sidebar + Main */
+    .pref-shell {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Side Navigation */
+    .pref-sidenav {
+      background: rgba(0,0,0,0.3);
+      border-right: 1px solid var(--border);
+      padding: 14px 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pref-sidenav-section-label {
+      font-size: 9px;
+      color: var(--text-tertiary);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 10px 16px 4px;
+    }
+
+    .pref-sidenav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      transition: all 0.15s;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .pref-sidenav-item:hover {
+      background: rgba(255,255,255,0.04);
+      color: var(--text-primary);
+    }
+
+    .pref-sidenav-item.active {
+      background: rgba(6,182,212,0.12);
+      color: var(--text-primary);
+      border-left-color: var(--accent);
+    }
+
+    .pref-sidenav-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+      width: 24px;
+      text-align: center;
+    }
+
+    .pref-sidenav-label {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pref-sidenav-badge {
+      font-size: 8px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 3px;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .pref-sidenav-badge.pro {
+      background: #f59e0b;
+      color: #000;
+    }
+
+    .pref-sidenav-badge.dev {
+      background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+      color: #fff;
+    }
+
+    .pref-sidenav-item.locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .pref-sidenav-item.locked:hover { background: transparent; }
+
+    /* Main Content */
+    .pref-main {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .pref-search-bar {
+      padding: 14px 20px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: rgba(0,0,0,0.2);
+    }
+
+    .pref-search-wrap { position: relative; max-width: 480px; }
+
+    .pref-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-tertiary);
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .pref-search-input {
+      width: 100%;
+      padding: 10px 36px 10px 36px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .pref-search-input::placeholder {
+      color: var(--text-tertiary);
+      font-weight: 500;
+    }
+
+    .pref-search-input:focus {
+      border-color: rgba(6,182,212,0.5);
+      box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+    }
+
+    .pref-search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .pref-search-clear.visible { display: flex; }
+    .pref-search-clear:hover { background: rgba(255,255,255,0.12); }
+
+    .pref-search-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .pref-search-count {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      letter-spacing: 0.4px;
+    }
+
+    .pref-search-empty {
+      display: none;
+      padding: 10px 12px;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: rgba(255,255,255,0.02);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      margin-top: 6px;
+    }
+
+    .pref-search-empty.visible { display: block; }
+
+    /* Scrollable Content */
+    .pref-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .pref-content::-webkit-scrollbar { width: 6px; }
+    .pref-content::-webkit-scrollbar-track { background: transparent; }
+    .pref-content::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 3px;
+    }
+    .pref-content::-webkit-scrollbar-thumb:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    /* Section */
+    .pref-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pref-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pref-section-title {
+      font-family: var(--font-h);
+      font-size: 11px;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pref-section-icon { font-size: 16px; }
+
+    .pref-section-desc {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      line-height: 1.5;
+      margin-top: 2px;
+    }
+
+    .pref-section-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Cards Grid */
+    .pref-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .pref-card-grid--3 { grid-template-columns: repeat(3, 1fr); }
+
+    @media (max-width: 900px) {
+      .pref-card-grid,
+      .pref-card-grid--3 { grid-template-columns: 1fr; }
+    }
+
+    /* Preference Tile */
+    .pref-tile {
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pref-tile:hover {
+      border-color: rgba(6,182,212,0.35);
+      box-shadow: 0 8px 24px rgba(6,182,212,0.06);
+      transform: translateY(-1px);
+    }
+
+    .pref-tile-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .pref-tile-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .pref-tile-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .pref-tile-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pref-tile-name {
+      font-family: var(--font-h);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .pref-tile-badge {
+      font-size: 8px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.5px;
+      color: #000;
+    }
+
+    .pref-tile-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .pref-tile-control {
+      flex-shrink: 0;
+      align-self: flex-start;
+    }
+
+    .pref-tile-footer {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--warning);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pref-tile-extra {
+      margin-top: 4px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Toggle Switch */
+    .pref-switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      padding: 0;
+      margin: 0;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      outline: none;
+      vertical-align: middle;
+      transition: background-color 0.25s, border-color 0.25s, opacity 0.2s;
+    }
+
+    .pref-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+      pointer-events: none;
+    }
+
+    .pref-switch[aria-checked="true"] {
+      background: rgba(16,185,129,0.18);
+      border-color: rgba(16,185,129,0.6);
+    }
+
+    .pref-switch[aria-checked="true"]::after {
+      background: var(--accent-green);
+      transform: translateX(20px);
+      box-shadow: 0 0 8px rgba(16,185,129,0.5);
+      content: '✓';
+      color: #0f1225;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 18px;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pref-switch[disabled],
+    .pref-switch[aria-disabled="true"] {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(1);
+    }
+
+    .pref-switch:focus-visible {
+      outline: 2px solid rgba(6,182,212,0.6);
+      outline-offset: 2px;
+    }
+
+    /* Segmented Control */
+    .pref-segmented {
+      display: inline-flex;
+      padding: 3px;
+      gap: 3px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.25);
+    }
+
+    .pref-seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .pref-seg-btn:hover {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-primary);
+    }
+
+    .pref-seg-btn.active {
+      background: rgba(6,182,212,0.16);
+      color: #67e8f9;
+      box-shadow: inset 0 0 0 1px rgba(6,182,212,0.45);
+    }
+
+    .pref-seg-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Buttons */
+    .pref-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .pref-btn-primary {
+      background: rgba(6,182,212,0.12);
+      border: 1px solid rgba(6,182,212,0.3);
+      color: #67e8f9;
+    }
+
+    .pref-btn-primary:hover {
+      background: rgba(6,182,212,0.2);
+      border-color: rgba(6,182,212,0.5);
+      transform: translateY(-1px);
+    }
+
+    .pref-btn-ghost {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .pref-btn-ghost:hover {
+      background: rgba(255,255,255,0.08);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .pref-btn-success {
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.25);
+      color: var(--accent-green);
+    }
+
+    .pref-btn-success:hover { background: rgba(16,185,129,0.18); }
+
+    .pref-btn-danger {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.2);
+      color: var(--critical);
+    }
+
+    .pref-btn-danger:hover { background: rgba(239,68,68,0.18); }
+
+    .pref-btn-warning {
+      background: rgba(245,158,11,0.12);
+      border: 1px solid rgba(245,158,11,0.3);
+      color: var(--warning);
+    }
+
+    .pref-btn-warning:hover { background: rgba(245,158,11,0.2); }
+
+    .pref-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* API Key Card */
+    .pref-api-card {
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .pref-api-card:hover { border-color: rgba(6,182,212,0.3); }
+    .pref-api-card.has-key { border-color: rgba(16,185,129,0.25); }
+
+    .pref-api-card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pref-api-card-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .pref-api-card-title {
+      font-family: var(--font-h);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pref-api-card-meta {
+      font-size: 9px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      margin-top: 1px;
+    }
+
+    .pref-api-status {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .pref-api-status.ok {
+      background: var(--accent-green);
+      color: #0f1225;
+    }
+
+    .pref-api-status.empty {
+      border: 2px solid var(--border-strong);
+      background: transparent;
+    }
+
+    .pref-api-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pref-api-input-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      transition: border-color 0.2s;
+    }
+
+    .pref-api-input-wrap:focus-within { border-color: rgba(6,182,212,0.5); }
+
+    .pref-api-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 11px;
+      font-family: 'SF Mono', Monaco, monospace;
+      padding: 8px 0;
+      min-width: 0;
+    }
+
+    .pref-api-input::placeholder {
+      color: var(--text-tertiary);
+      font-family: var(--font);
+      font-size: 11px;
+    }
+
+    .pref-api-toggle-vis {
+      background: transparent;
+      border: none;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 4px;
+      line-height: 1;
+      transition: color 0.15s;
+    }
+
+    .pref-api-toggle-vis:hover { color: var(--text-secondary); }
+
+    .pref-api-validation {
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 4px;
+      min-height: 14px;
+    }
+
+    .pref-api-validation.ok { color: var(--accent-green); }
+    .pref-api-validation.warn { color: var(--warning); }
+    .pref-api-validation.error { color: #ff7675; }
+    .pref-api-validation.neutral { color: var(--text-tertiary); }
+
+    .pref-api-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .pref-api-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--text-tertiary);
+    }
+
+    .pref-api-badge.encrypted {
+      color: var(--accent-green);
+      border-color: rgba(16,185,129,0.2);
+      background: rgba(16,185,129,0.06);
+    }
+
+    .pref-api-badge.auto {
+      color: var(--accent-blue);
+      border-color: rgba(59,130,246,0.2);
+      background: rgba(59,130,246,0.06);
+    }
+
+    .pref-api-badge.once {
+      color: var(--accent-purple);
+      border-color: rgba(167,139,250,0.2);
+      background: rgba(167,139,250,0.06);
+    }
+
+    /* Plugin Card */
+    .pref-plugin-card {
+      background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .pref-plugin-card:hover {
+      border-color: rgba(6,182,212,0.35);
+      box-shadow: 0 8px 24px rgba(6,182,212,0.06);
+      transform: translateY(-1px);
+    }
+
+    .pref-plugin-card.pro-locked {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .pref-plugin-card.pro-locked:hover {
+      border-color: var(--border);
+      box-shadow: none;
+      transform: none;
+    }
+
+    .pref-plugin-card.key-missing {
+      background: rgba(245,158,11,0.04);
+      border: 1px dashed rgba(245,158,11,0.35);
+    }
+
+    .pref-plugin-card.key-missing:hover { border-color: rgba(245,158,11,0.5); }
+
+    .pref-plugin-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .pref-plugin-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.04);
+      border-radius: var(--radius-sm);
+    }
+
+    .pref-plugin-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .pref-plugin-title {
+      font-family: var(--font-h);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pref-plugin-desc {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .pref-plugin-control {
+      flex-shrink: 0;
+      align-self: flex-start;
+    }
+
+    .pref-plugin-footer {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--warning);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pref-plugin-deps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .pref-dep-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+    }
+
+    .pref-dep-chip-n {
+      font-family: var(--font-h);
+      font-weight: 800;
+      font-size: 9px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Pro Upsell Strip */
+    .pref-upsell {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(6,182,212,0.05) 0%, rgba(245,158,11,0.05) 100%);
+      border: 1px solid transparent;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pref-upsell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      padding: 1px;
+      border-radius: inherit;
+      background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .pref-upsell-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .pref-upsell-content { flex: 1; min-width: 0; }
+
+    .pref-upsell-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2px;
+    }
+
+    .pref-upsell-body {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .pref-upsell-cta {
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+      color: #0b1021;
+      border: none;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 800;
+      font-size: 11px;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .pref-upsell-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(251,191,36,0.3);
+    }
+
+    .pref-upsell-cta:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Developer Panel */
+    .pref-dev-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 700px) {
+      .pref-dev-grid { grid-template-columns: 1fr; }
+    }
+
+    .pref-dev-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .pref-dev-card:hover { transform: translateY(-1px); }
+
+    .pref-dev-card--tools {
+      background: rgba(167,139,250,0.08);
+      border: 1px solid rgba(167,139,250,0.2);
+      color: #c39bd3;
+    }
+
+    .pref-dev-card--tools:hover {
+      background: rgba(167,139,250,0.15);
+      border-color: rgba(167,139,250,0.35);
+    }
+
+    .pref-dev-card--factory {
+      background: rgba(239,68,68,0.06);
+      border: 1px solid rgba(239,68,68,0.15);
+      color: #ff7675;
+    }
+
+    .pref-dev-card--factory:hover {
+      background: rgba(239,68,68,0.12);
+      border-color: rgba(239,68,68,0.3);
+    }
+
+    .pref-dev-card--cache {
+      background: rgba(245,158,11,0.06);
+      border: 1px solid rgba(245,158,11,0.15);
+      color: #f59e0b;
+    }
+
+    .pref-dev-card--cache:hover {
+      background: rgba(245,158,11,0.12);
+      border-color: rgba(245,158,11,0.3);
+    }
+
+    .pref-dev-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .pref-dev-label {
+      font-size: 12px;
+      font-weight: 800;
+      flex: 1;
+    }
+
+    .pref-dev-arrow {
+      opacity: 0.35;
+      font-size: 14px;
+    }
+
+    /* Support Card */
+    .pref-support {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      background: linear-gradient(135deg, rgba(255,221,0,0.04) 0%, rgba(245,158,11,0.04) 100%);
+      border: 1px solid rgba(255,221,0,0.12);
+      border-radius: var(--radius);
+    }
+
+    .pref-support-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .pref-support-body { flex: 1; min-width: 0; }
+
+    .pref-support-title {
+      font-family: var(--font-h);
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+
+    .pref-support-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .pref-support-cta {
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #ffdd00 0%, #f59e0b 100%);
+      color: #1a1a1a;
+      border: none;
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .pref-support-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(245,158,11,0.4);
+    }
+
+    .pref-support-cta:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Error/Loading */
+    .pref-loading {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-tertiary);
+    }
+
+    .pref-loading-icon { font-size: 32px; margin-bottom: 8px; }
+    .pref-loading-text {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .pref-error-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #ff7675;
+    }
+
+    .pref-error-icon { font-size: 32px; margin-bottom: 8px; }
+    .pref-error-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .pref-error-desc {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: 8px;
+    }
+    .pref-error-btn {
+      margin-top: 14px;
+      background: rgba(6,182,212,0.15);
+      border: 1px solid rgba(6,182,212,0.3);
+      color: #22d3ee;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 11px;
+      font-family: inherit;
+    }
+
+    .pref-error-btn:hover { background: rgba(6,182,212,0.25); }
+
+    /* Misc */
+    .pref-bulk-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 12px;
+      padding: 6px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .pref-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pref-hint-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pref-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    @media (max-width: 700px) {
+      .pref-shell { grid-template-columns: 1fr; }
+      .pref-sidenav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-shell">
+    <div class="mockup-label">Preferences Full Panel — Design Mockup v2</div>
+
+    <div class="pref-root">
+      <!-- Header -->
+      <header class="pref-header">
+        <div class="pref-identity">
+          <div class="pref-avatar">
+            A
+            <span class="pref-avatar-pro-pill">PRO</span>
+            <span class="pref-avatar-dev-pill">DEV</span>
+          </div>
+          <div class="pref-identity-info">
+            <div class="pref-identity-name">Alex Explorer</div>
+            <div class="pref-identity-email">alex@example.com</div>
+          </div>
+        </div>
+        <div class="pref-header-actions">
+          <div class="pref-tier-switcher">
+            <button class="pref-tier-btn active-pro" aria-pressed="true">⭐ Pro</button>
+            <button class="pref-tier-btn">👤 Basic</button>
+          </div>
+          <span class="pref-autosave visible">💾 Saved</span>
+        </div>
+      </header>
+
+      <div class="pref-shell">
+        <!-- Side Nav -->
+        <nav class="pref-sidenav" aria-label="Preferences">
+          <div class="pref-sidenav-section-label">Settings</div>
+          <a class="pref-sidenav-item active" href="#sec-preferences" aria-current="true">
+            <span class="pref-sidenav-icon">🎨</span>
+            <span class="pref-sidenav-label">Preferences</span>
+          </a>
+          <a class="pref-sidenav-item" href="#sec-apikeys">
+            <span class="pref-sidenav-icon">🔑</span>
+            <span class="pref-sidenav-label">API Keys</span>
+          </a>
+          <a class="pref-sidenav-item" href="#sec-plugins">
+            <span class="pref-sidenav-icon">🧩</span>
+            <span class="pref-sidenav-label">Extensions</span>
+            <span class="pref-sidenav-badge pro">PRO</span>
+          </a>
+
+          <div class="pref-sidenav-section-label">Other</div>
+          <a class="pref-sidenav-item" href="#sec-support">
+            <span class="pref-sidenav-icon">☕</span>
+            <span class="pref-sidenav-label">Support</span>
+          </a>
+          <a class="pref-sidenav-item" href="#sec-developer">
+            <span class="pref-sidenav-icon">🛠️</span>
+            <span class="pref-sidenav-label">Developer</span>
+            <span class="pref-sidenav-badge dev">DEV</span>
+          </a>
+        </nav>
+
+        <!-- Main -->
+        <main class="pref-main">
+          <div class="pref-search-bar">
+            <div class="pref-search-wrap">
+              <span class="pref-search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                class="pref-search-input"
+                placeholder="Search preferences, extensions, API keys…"
+                aria-label="Search preferences"
+              />
+              <button class="pref-search-clear" aria-label="Clear search">✕</button>
+            </div>
+            <div class="pref-search-meta">
+              <span class="pref-search-count">3 matches</span>
+            </div>
+            <div class="pref-search-empty">No matches found</div>
+          </div>
+
+          <div class="pref-content">
+            <!-- PREFERENCES -->
+            <section class="pref-section" id="sec-preferences">
+              <div class="pref-section-header">
+                <div>
+                  <div class="pref-section-title">
+                    <span class="pref-section-icon">🎨</span>
+                    PREFERENCES
+                  </div>
+                  <div class="pref-section-desc">
+                    Core app behavior: units, language, font size, and visual tint.
+                  </div>
+                </div>
+                <div class="pref-section-actions">
+                  <button class="pref-btn pref-btn-ghost" type="button">↺ Restore defaults</button>
+                </div>
+              </div>
+
+              <div class="pref-card-grid">
+                <div class="pref-tile">
+                  <div class="pref-tile-top">
+                    <div class="pref-tile-icon">⚖️</div>
+                    <div class="pref-tile-body">
+                      <div class="pref-tile-title">
+                        <span class="pref-tile-name">Unit Preferences</span>
+                        <span class="pref-tile-badge" style="background: var(--accent-green);">Metric</span>
+                      </div>
+                      <div class="pref-tile-desc">
+                        Choose the default measurement system for temperature, distance, and weight.
+                      </div>
+                    </div>
+                    <div class="pref-tile-control">
+                      <button class="pref-segmented" role="group" aria-label="Unit system">
+                        <button class="pref-seg-btn active" aria-pressed="true">Metric</button>
+                        <button class="pref-seg-btn" aria-pressed="false">Imperial</button>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-tile">
+                  <div class="pref-tile-top">
+                    <div class="pref-tile-icon">🔤</div>
+                    <div class="pref-tile-body">
+                      <div class="pref-tile-title">
+                        <span class="pref-tile-name">Font Size</span>
+                      </div>
+                      <div class="pref-tile-desc">
+                        Adjust the app text size from Small to XX-Large.
+                      </div>
+                    </div>
+                    <div class="pref-tile-control">
+                      <button class="pref-btn pref-btn-primary" type="button">⚙️ Open Font Size settings</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-tile">
+                  <div class="pref-tile-top">
+                    <div class="pref-tile-icon">🌐</div>
+                    <div class="pref-tile-body">
+                      <div class="pref-tile-title">
+                        <span class="pref-tile-name">Language</span>
+                      </div>
+                      <div class="pref-tile-desc">
+                        Switch the interface language. Currently: <b>English</b>.
+                      </div>
+                    </div>
+                    <div class="pref-tile-control">
+                      <button class="pref-btn pref-btn-primary" type="button">🌐 Change Language</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-tile">
+                  <div class="pref-tile-top">
+                    <div class="pref-tile-icon">🎨</div>
+                    <div class="pref-tile-body">
+                      <div class="pref-tile-title">
+                        <span class="pref-tile-name">Color Tint</span>
+                      </div>
+                      <div class="pref-tile-desc">
+                        Choose a background color tint for the app.
+                      </div>
+                    </div>
+                    <div class="pref-tile-control">
+                      <button class="pref-btn pref-btn-primary" type="button">🎨 Choose Color Tint</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- API KEYS -->
+            <section class="pref-section" id="sec-apikeys">
+              <div class="pref-section-header">
+                <div>
+                  <div class="pref-section-title">
+                    <span class="pref-section-icon">🔑</span>
+                    API KEYS
+                  </div>
+                  <div class="pref-section-desc">
+                    Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension.
+                  </div>
+                </div>
+              </div>
+
+              <div class="pref-hint-row">
+                <span class="pref-api-badge encrypted">🔒 Encrypted at rest</span>
+                <span class="pref-api-badge auto">🔗 Auto-applied to all plugins</span>
+                <span class="pref-api-badge once">💾 Enter once, used everywhere</span>
+              </div>
+
+              <div class="pref-card-grid">
+                <div class="pref-api-card has-key">
+                  <div class="pref-api-card-header">
+                    <span class="pref-api-card-icon">🌤️</span>
+                    <div>
+                      <div class="pref-api-card-title">OpenWeather</div>
+                      <div class="pref-api-card-meta">Detailed Forecast</div>
+                    </div>
+                    <span class="pref-api-status ok" title="Key saved">✓</span>
+                  </div>
+                  <div class="pref-api-input-row">
+                    <div class="pref-api-input-wrap">
+                      <input
+                        type="password"
+                        class="pref-api-input"
+                        placeholder="••••••••abcd"
+                        value=""
+                        aria-label="OpenWeather API key"
+                      />
+                      <button class="pref-api-toggle-vis" type="button" aria-label="Toggle password visibility">👁️</button>
+                    </div>
+                    <button class="pref-btn pref-btn-ghost" type="button" aria-label="Copy API Key">📋</button>
+                    <a class="pref-btn pref-btn-primary" href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer">+ Get key</a>
+                  </div>
+                  <div class="pref-api-validation ok">✓ Looks good — 32 chars</div>
+                  <div class="pref-api-actions">
+                    <span style="font-size: 10px; color: var(--accent-green); font-weight: 700;">🔑 API Key verified</span>
+                    <button class="pref-btn pref-btn-ghost" type="button" style="padding: 3px 8px; font-size: 10px;">Verify Key</button>
+                  </div>
+                </div>
+
+                <div class="pref-api-card">
+                  <div class="pref-api-card-header">
+                    <span class="pref-api-card-icon">🚀</span>
+                    <div>
+                      <div class="pref-api-card-title">NASA</div>
+                      <div class="pref-api-card-meta">Celestial Outlook, Lunar Forecast, Sky Map</div>
+                    </div>
+                    <span class="pref-api-status empty" title="No key saved"></span>
+                  </div>
+                  <div class="pref-api-input-row">
+                    <div class="pref-api-input-wrap">
+                      <input
+                        type="password"
+                        class="pref-api-input"
+                        placeholder="Paste your API key…"
+                        value=""
+                        aria-label="NASA API key"
+                      />
+                      <button class="pref-api-toggle-vis" type="button" aria-label="Toggle password visibility">👁️</button>
+                    </div>
+                    <button class="pref-btn pref-btn-ghost" type="button" aria-label="Copy API Key">📋</button>
+                    <a class="pref-btn pref-btn-primary" href="https://api.nasa.gov" target="_blank" rel="noopener noreferrer">+ Get key</a>
+                  </div>
+                  <div class="pref-api-validation neutral">Awaiting key</div>
+                  <div class="pref-api-actions">
+                    <button class="pref-btn pref-btn-warning" type="button" style="padding: 3px 8px; font-size: 10px;">⚠️ Configure key</button>
+                  </div>
+                </div>
+
+                <div class="pref-api-card has-key">
+                  <div class="pref-api-card-header">
+                    <span class="pref-api-card-icon">📍</span>
+                    <div>
+                      <div class="pref-api-card-title">IP Geolocation</div>
+                      <div class="pref-api-card-meta">IP Geolocation</div>
+                    </div>
+                    <span class="pref-api-status ok" title="Key saved">✓</span>
+                  </div>
+                  <div class="pref-api-input-row">
+                    <div class="pref-api-input-wrap">
+                      <input
+                        type="password"
+                        class="pref-api-input"
+                        placeholder="••••••••wxyz"
+                        value=""
+                        aria-label="IP Geolocation API key"
+                      />
+                      <button class="pref-api-toggle-vis" type="button" aria-label="Toggle password visibility">👁️</button>
+                    </div>
+                    <button class="pref-btn pref-btn-ghost" type="button" aria-label="Copy API Key">📋</button>
+                    <a class="pref-btn pref-btn-primary" href="https://ipgeolocation.io" target="_blank" rel="noopener noreferrer">+ Get key</a>
+                  </div>
+                  <div class="pref-api-validation ok">✓ Looks good — 24 chars</div>
+                  <div class="pref-api-actions">
+                    <span style="font-size: 10px; color: var(--accent-green); font-weight: 700;">🔑 API Key verified</span>
+                    <button class="pref-btn pref-btn-ghost" type="button" style="padding: 3px 8px; font-size: 10px;">Verify Key</button>
+                  </div>
+                </div>
+
+                <div class="pref-api-card">
+                  <div class="pref-api-card-header">
+                    <span class="pref-api-card-icon">🗺️</span>
+                    <div>
+                      <div class="pref-api-card-title">OpenRouteService</div>
+                      <div class="pref-api-card-meta">In-App Map (foot-hiking routes)</div>
+                    </div>
+                    <span class="pref-api-status empty" title="No key saved"></span>
+                  </div>
+                  <div class="pref-api-input-row">
+                    <div class="pref-api-input-wrap">
+                      <input
+                        type="password"
+                        class="pref-api-input"
+                        placeholder="Paste your API key…"
+                        value=""
+                        aria-label="OpenRouteService API key"
+                      />
+                      <button class="pref-api-toggle-vis" type="button" aria-label="Toggle password visibility">👁️</button>
+                    </div>
+                    <button class="pref-btn pref-btn-ghost" type="button" aria-label="Copy API Key">📋</button>
+                    <a class="pref-btn pref-btn-primary" href="https://openrouteservice.org/dev/#/signup" target="_blank" rel="noopener noreferrer">+ Get key</a>
+                  </div>
+                  <div class="pref-api-validation neutral">Awaiting key</div>
+                  <div class="pref-api-actions">
+                    <button class="pref-btn pref-btn-warning" type="button" style="padding: 3px 8px; font-size: 10px;">⚠️ Configure key</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- EXTENSIONS -->
+            <section class="pref-section" id="sec-plugins">
+              <div class="pref-section-header">
+                <div>
+                  <div class="pref-section-title">
+                    <span class="pref-section-icon">🧩</span>
+                    EXTENSIONS
+                  </div>
+                  <div class="pref-section-desc">
+                    Enable or disable app extensions. Pro extensions require an active Pro subscription.
+                  </div>
+                </div>
+                <div class="pref-section-actions">
+                  <button class="pref-btn pref-btn-success" type="button">✓ Enable All</button>
+                  <button class="pref-btn pref-btn-danger" type="button">✕ Disable All</button>
+                </div>
+              </div>
+
+              <div style="font-size: 10px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;">🟢 Basic Extensions</div>
+              <div class="pref-card-grid">
+                <div class="pref-plugin-card">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">🌤️</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">Weather</div>
+                      <div class="pref-plugin-desc">Detailed forecast, radar, and weather advisories.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">📌 2</span>
+                        <span class="pref-dep-chip">🔔 1</span>
+                        <span class="pref-dep-chip">📍 1</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="true" aria-label="Weather"></button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-plugin-card">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">🧭</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">Celestial Outlook</div>
+                      <div class="pref-plugin-desc">Sunrise, sunset, golden hour, and twilight planning.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">📌 2</span>
+                        <span class="pref-dep-chip">📍 1</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="true" aria-label="Celestial Outlook"></button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-plugin-card">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">🌙</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">Lunar Forecast</div>
+                      <div class="pref-plugin-desc">Moon phase, illumination, and rise/set times.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">📌 1</span>
+                        <span class="pref-dep-chip">📍 1</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="false" aria-label="Lunar Forecast"></button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pref-plugin-card">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">🗺️</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">In-App Map</div>
+                      <div class="pref-plugin-desc">Foot-hiking routes and terrain-aware directions.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">🧩 1</span>
+                        <span class="pref-dep-chip">🔍 1</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="true" aria-label="In-App Map"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="font-size: 10px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 8px; margin-bottom: 4px;">🟡 Pro Extensions</div>
+              <div class="pref-card-grid">
+                <div class="pref-plugin-card pro-locked">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">🥾</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">Activities Customisation</div>
+                      <div class="pref-plugin-desc">Activity-specific routing, gear lists, and preferences.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">📌 3</span>
+                        <span class="pref-dep-chip">📍 2</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="false" disabled aria-label="Activities Customisation"></button>
+                    </div>
+                  </div>
+                  <div class="pref-plugin-footer">🔒 Upgrade to Pro to enable</div>
+                </div>
+
+                <div class="pref-plugin-card pro-locked">
+                  <div class="pref-plugin-top">
+                    <div class="pref-plugin-icon">💡</div>
+                    <div class="pref-plugin-body">
+                      <div class="pref-plugin-title">Inspiration Engine</div>
+                      <div class="pref-plugin-desc">Route suggestions based on weather, terrain, and time.</div>
+                      <div class="pref-plugin-deps">
+                        <span class="pref-dep-chip">📌 1</span>
+                      </div>
+                    </div>
+                    <div class="pref-plugin-control">
+                      <button class="pref-switch" role="switch" aria-checked="false" disabled aria-label="Inspiration Engine"></button>
+                    </div>
+                  </div>
+                  <div class="pref-plugin-footer">🔒 Upgrade to Pro to enable</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- SUPPORT -->
+            <section class="pref-section" id="sec-support">
+              <div class="pref-section-header">
+                <div>
+                  <div class="pref-section-title">
+                    <span class="pref-section-icon">☕</span>
+                    SUPPORT THE PROJECT
+                  </div>
+                  <div class="pref-section-desc">
+                    If Trip Dialed helps you plan better adventures, consider fueling the next update.
+                  </div>
+                </div>
+              </div>
+              <div class="pref-support">
+                <div class="pref-support-icon">☕</div>
+                <div class="pref-support-body">
+                  <div class="pref-support-title">Buy Me a Coffee</div>
+                  <div class="pref-support-desc">One-time or recurring support keeps the project moving forward.</div>
+                </div>
+                <button class="pref-support-cta" type="button">☕ Buy Me a Coffee</button>
+              </div>
+            </section>
+
+            <!-- DEVELOPER -->
+            <section class="pref-section" id="sec-developer">
+              <div class="pref-section-header">
+                <div>
+                  <div class="pref-section-title">
+                    <span class="pref-section-icon">🛠️</span>
+                    DEVELOPER TOOLS
+                    <span style="font-size: 8px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span>
+                  </div>
+                  <div class="pref-section-desc">
+                    Advanced utilities for troubleshooting and environment maintenance.
+                  </div>
+                </div>
+              </div>
+              <div class="pref-dev-grid">
+                <a class="pref-dev-card pref-dev-card--tools" href="#">
+                  <span class="pref-dev-icon">🛠️</span>
+                  <span class="pref-dev-label">Developer Tools</span>
+                  <span class="pref-dev-arrow">›</span>
+                </a>
+                <a class="pref-dev-card pref-dev-card--factory" href="#">
+                  <span class="pref-dev-icon">🗑️</span>
+                  <span class="pref-dev-label">Factory Reset</span>
+                  <span class="pref-dev-arrow">›</span>
+                </a>
+                <a class="pref-dev-card pref-dev-card--cache" href="#">
+                  <span class="pref-dev-icon">🧹</span>
+                  <span class="pref-dev-label">Clear Local Cache</span>
+                  <span class="pref-dev-arrow">›</span>
+                </a>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
