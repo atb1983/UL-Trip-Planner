@@ -186,6 +186,9 @@
         } catch (_e) {}
         return false;
       } },
+    { key: 'routes', label: 'Saved Routes', icon: '🗺️',
+      badges: ['SAVED ROUTE'],
+      isEnabled: function () { return localStorage.getItem('insp_savedRoutes') !== 'false'; } },
     // Phase 155b PR-N — 'wisdom' category removed from the picker.
     // Tips now live in the dedicated FloatingMissionTips widget, so
     // filtering inspiration by 'wisdom' would yield zero results
@@ -583,7 +586,8 @@
       moon: localStorage.getItem('insp_moon') !== 'false',
       activities: localStorage.getItem('insp_activities') !== 'false',
       favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false'
+      discovery: localStorage.getItem('insp_discovery') !== 'false',
+      savedRoutes: localStorage.getItem('insp_savedRoutes') !== 'false'
       // Phase 155b PR-N — 'tips' removed from inspSettings. Mission tips
       // now live in the dedicated FloatingMissionTips widget which checks
       // localStorage.insp_tips directly. The inspSettings.tips field was
@@ -873,6 +877,53 @@
           place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
         });
       }
+    }
+
+    // --- Strategy G: Saved Routes (revisit an existing saved route) ---
+    // Reads the Map panel's saved-route store (td_saved_routes) and surfaces
+    // a "revisit this route" idea when the user has at least one saved route
+    // and the insp_savedRoutes source is enabled. Purely client-side — the
+    // data lives in localStorage, so no RPC round-trip is needed. The route's
+    // first waypoint is used as the actionable target (it carries lat/lon).
+    let savedRouteWeight = 5 + Math.random() * 5; // Random base 5-10
+    if (currentMood === '🔭') savedRouteWeight *= 1.3; // Discovery mood boosts
+
+    if (inspSettings.savedRoutes) {
+      try {
+        const srRaw = localStorage.getItem('td_saved_routes');
+        const srArr = srRaw ? JSON.parse(srRaw) : [];
+        if (Array.isArray(srArr) && srArr.length > 0) {
+          const sr = srArr[Math.floor(Math.random() * srArr.length)];
+          const wp0 = (sr.waypoints && sr.waypoints.length > 0) ? sr.waypoints[0] : null;
+          const hasCoords = wp0 && typeof wp0.lat === 'number' && typeof wp0.lon === 'number';
+          const actKey = ({
+            hiking: 'Hiking 🏔️', cycling: 'Cycling 🚴', running: 'Running 🏃', walking: 'Walk 🚶'
+          })[sr.activity] || 'Hiking 🏔️';
+          const act = ACTIVITY_PROPS[actKey];
+          // Route distance may be missing on hand-drawn routes — fall back to
+          // a random distance in the activity's range.
+          const routeKm = (typeof sr.distance === 'number' && sr.distance > 0)
+            ? Math.round(sr.distance)
+            : Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
+          // duration is stored in seconds (MapPanel converts h/m to sec) —
+          // round to whole hours for the travel pill.
+          const srHours = (typeof sr.duration === 'number' && sr.duration > 0)
+            ? Math.max(1, Math.round(sr.duration / 3600)) : null;
+          const target = {
+            name: (wp0 && wp0.name) || sr.name || 'Saved Route',
+            lat: hasCoords ? wp0.lat : (userLat || 0),
+            lon: hasCoords ? wp0.lon : (userLon || 0)
+          };
+          selectionPool.push({
+            badge: '🗺️ SAVED ROUTE', icon: '🗺️',
+            time: srHours ? String(srHours) : '1',
+            activity: actKey,
+            img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+            text: `Hey! Wanna revisit <span class="insp-highlight-loc">${String(target.name).split(',')[0]}</span>? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
+            place: target, weight: savedRouteWeight, requiresGeo: false
+          });
+        }
+      } catch (_e) { /* saved-route pool is best-effort */ }
     }
 
     // --- Weighted Random Selection ---

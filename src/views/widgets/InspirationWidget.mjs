@@ -156,6 +156,9 @@
   function getSavedRoutes() {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
+        // Respect the Saved Routes idea source toggle (insp_savedRoutes).
+        // Defaults to ON when unset — mirrors the other insp_<key> flags.
+        if (window.localStorage.getItem('insp_savedRoutes') === 'false') return [];
         var raw = window.localStorage.getItem('td_saved_routes');
         if (raw) {
           var arr = JSON.parse(raw);

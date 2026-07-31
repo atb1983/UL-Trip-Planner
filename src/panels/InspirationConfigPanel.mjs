@@ -25,6 +25,7 @@ var _INSPIRATION_SOURCES = [
   { key: 'favorites',  title: 'Saved Favorites',      icon: '⭐', desc: 'Trips near spots you starred.' },
   { key: 'discovery',  title: 'Discovered Landmarks', icon: '🛰️', desc: 'New places the engine found nearby.' },
   { key: 'activities', title: 'Activity Ideas',       icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
+  { key: 'savedRoutes', title: 'Saved Routes',        icon: '🗺️', desc: 'Revisit routes you drew and saved from the Map panel.' },
   { key: 'tips',       title: 'Mission Tips',         icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
 ];
 
