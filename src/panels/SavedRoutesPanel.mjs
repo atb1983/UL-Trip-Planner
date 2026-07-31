@@ -260,7 +260,7 @@
   }
 
   // ── Route map preview — real Leaflet map (initialized by _wirePreviewMap) ──
-  function _buildMapSvg(route) {
+  function _buildRouteMap(route) {
     var wps = route && route.waypoints ? route.waypoints : [];
     if (wps.length < 2) {
       return '<div class="sr-map">' +
@@ -499,7 +499,7 @@
     if (_drawMode) {
       html += _buildDrawMode();
     } else if (selectedRoute) {
-      html += _buildMapSvg(selectedRoute);
+      html += _buildRouteMap(selectedRoute);
       html += _buildDetail(selectedRoute);
     } else {
       html += '<div class="sr-empty"><div class="sr-empty-content">' +
@@ -596,14 +596,18 @@
         for (var r = 0; r < routes.length; r++) {
           if (routes[r].id === id) { route = routes[r]; break; }
         }
-        if (route && window.MapPanel) {
-          // Load waypoints into MapPanel state and open it
-          if (typeof window.globalRightInspector !== 'undefined'
-            && typeof window.globalRightInspector.openPanel === 'function') {
-            window.globalRightInspector.openPanel('map', {
+        if (route) {
+          // Load waypoints into MapPanel state and open it.
+          // NOTE: InspectorSlot exposes mountPanel() — there is no
+          // openPanel() method. mountPanel validates registration itself,
+          // so no window.MapPanel guard needed here.
+          if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('map', {
               routeId: id,
               waypoints: route.waypoints || [],
-              transportMode: route.transportMode || 'walk'
+              transportMode: route.transportMode || 'walk',
+              routeFeature: route.routeFeature || null
             });
           }
         }
@@ -675,10 +679,12 @@
     var planBtn = slotEl.querySelector('#sr-plan-btn');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
-        var id = this.getAttribute('data-route-id');
-        if (typeof window !== 'undefined' && window.globalRightInspector
-          && typeof window.globalRightInspector.openPanel === 'function') {
-          window.globalRightInspector.openPanel('plan', { routeId: id });
+        // Flip the shell into designing (trip planning) mode — the
+        // 'plan' panel isn't registered with InspectorSlot, and the
+        // welcome banner's "Plan a Trip" CTA uses globalShellMode.
+        if (typeof window !== 'undefined' && window.globalShellMode
+          && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
         }
       });
     }
@@ -740,7 +746,110 @@
     }
 
     // ── Draw mode: initialize map + wire click handlers ──
-    if (_drawMode) _wireDrawMap();
+    if (_drawMode) {
+      _wireDrawMap();
+    } else if (_selectedRouteId) {
+      // Route preview map: find the selected route and draw its waypoints
+      var _srRoutes = _loadRoutes();
+      var _srSel = null;
+      for (var rvi = 0; rvi < _srRoutes.length; rvi++) {
+        if (String(_srRoutes[rvi].id) === String(_selectedRouteId)) {
+          _srSel = _srRoutes[rvi];
+          break;
+        }
+      }
+      if (_srSel && _srSel.waypoints && _srSel.waypoints.length >= 2) {
+        _wirePreviewMap(_srSel);
+      }
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     ROUTE PREVIEW MAP
+     ═══════════════════════════════════════════════════════════════ */
+
+  // Initialize the inline Leaflet map (singleton #map-view-modal mounted
+  // into #map-inline-container) and draw the route's waypoints + polyline.
+  function _wirePreviewMap(route) {
+    if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
+    if (_previewMapInit) return;
+    clearTimeout(_previewMapTimer);
+    _previewMapTimer = setTimeout(function () {
+      var inlineContainer = document.getElementById('map-inline-container');
+      if (!inlineContainer || !document.body.contains(inlineContainer)) return;
+      // Read home location (same pattern as MapPanel + draw mode)
+      var homeLat = 40.4168, homeLon = -3.7038, homeName = 'Madrid';
+      try {
+        var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+        if (coordRaw) {
+          var coord = JSON.parse(coordRaw);
+          if (coord && typeof coord.lat === 'number') {
+            homeLat = coord.lat;
+            homeLon = coord.lon;
+            try { homeName = String(window.localStorage.getItem('user_location_name') || 'Home'); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      try {
+        var p = window.globalOpenMapView(homeLat, homeLon, homeName);
+        var draw = function () { _drawPreviewRoute(route); };
+        if (p && typeof p.then === 'function') {
+          p.then(draw).catch(function () {});
+        } else {
+          draw();
+        }
+        _previewMapInit = true;
+      } catch (_) {}
+    }, 50);
+  }
+
+  // Draw numbered waypoint markers + connecting polyline, fit bounds.
+  function _drawPreviewRoute(route) {
+    var L = window.L;
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!L || !mi) return;
+    var wps = (route && route.waypoints) || [];
+    if (wps.length < 2) return;
+
+    // Remove any previous preview group (route switch)
+    if (mi._srPreviewGroup) { try { mi.removeLayer(mi._srPreviewGroup); } catch (_) {} }
+    var group = L.layerGroup();
+    mi._srPreviewGroup = group;
+    group.addTo(mi);
+
+    var latlngs = [];
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      latlngs.push([wp.lat, wp.lon]);
+      var isFirst = w === 0;
+      var isLast = w === wps.length - 1 && wps.length >= 2;
+      var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
+      var marker = L.marker([wp.lat, wp.lon], {
+        icon: L.divIcon({
+          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + (w + 1) + '</span>',
+          className: 'mp-wp-map-marker',
+          iconSize: [24, 24], iconAnchor: [12, 12]
+        })
+      });
+      marker._srWpColor = color;
+      marker.bindTooltip(String(w + 1), { permanent: true, direction: 'right', offset: [4, 0], className: 'mp-wp-map-label' });
+      group.addLayer(marker);
+    }
+    // Apply marker colors via CSS custom properties (after icons attach)
+    setTimeout(function () {
+      group.eachLayer(function (layer) {
+        var el = layer._icon;
+        if (el) el.style.setProperty('--mp-wp-color', layer._srWpColor || '#3b82f6');
+      });
+    }, 10);
+
+    // Route polyline connecting the waypoints
+    if (latlngs.length >= 2) {
+      L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.85 }).addTo(group);
+    }
+    // Fit bounds to the whole route
+    try { mi.fitBounds(group.getBounds(), { padding: [24, 24] }); } catch (_) {}
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -948,12 +1057,13 @@
 
   function _render() {
     if (!_slotEl) return;
-    // Rescue map modal + reset draw map init before innerHTML destroys the DOM.
-    // In draw mode, each click triggers a full re-render which tears down the
-    // old map container.  Without this rescue, the singleton #map-view-modal
-    // is destroyed and the next globalOpenMapView() call finds null.
-    if (_drawMode) {
+    // Rescue map modal + reset map init flags before innerHTML destroys the DOM.
+    // Draw mode clicks and route switches both trigger full re-renders which
+    // tear down the old map container.  Without this rescue, the singleton
+    // #map-view-modal is destroyed and the next globalOpenMapView() finds null.
+    if (_drawMode || _previewMapInit) {
       _drawMapInit = false;
+      _previewMapInit = false;
       var mapModal = document.getElementById('map-view-modal');
       if (mapModal && _slotEl.contains(mapModal)) {
         document.body.appendChild(mapModal);
@@ -981,11 +1091,27 @@
       _slotEl.style.display = '';
       _slotEl.style.flexDirection = '';
     }
+    // Rescue the singleton #map-view-modal back to <body> if a preview or
+    // draw map is mounted inside this panel's DOM.  Without this, closing
+    // the panel destroys the modal and the next globalOpenMapView() call
+    // (MapPanel, draw mode, QuickMapPanel) finds null.
+    if (_drawMapInit || _previewMapInit) {
+      try {
+        var mapModal = document.getElementById('map-view-modal');
+        if (mapModal && _slotEl && _slotEl.contains(mapModal)) {
+          document.body.appendChild(mapModal);
+          mapModal.classList.add('hidden');
+        }
+      } catch (_) {}
+    }
     _drawMode = false;
     _drawWaypoints = [];
     _drawMapInit = false;
     clearTimeout(_drawInitTimer);
     _drawInitTimer = null;
+    _previewMapInit = false;
+    clearTimeout(_previewMapTimer);
+    _previewMapTimer = null;
     _slotEl = null;
   }
 

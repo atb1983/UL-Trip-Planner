@@ -85,6 +85,7 @@
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
+  var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
@@ -744,6 +745,32 @@
         if (savedTile && TILE_LABELS[savedTile]) { _panelState.activeTileId = savedTile; }
       } catch (_) {}
     }
+    // Load a saved route's waypoints + transport mode when opened from
+    // SavedRoutesPanel (props.waypoints / props.transportMode). Replaces
+    // any existing waypoints so the route is editable in the map panel.
+    _routeLoadFromProps = false;
+    if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
+      _routeLoadFromProps = true;
+      var _wps = [];
+      for (var wi = 0; wi < props.waypoints.length; wi++) {
+        var _wp = props.waypoints[wi];
+        if (!_wp || typeof _wp.lat !== 'number' || typeof _wp.lon !== 'number') continue;
+        var _type = wi === 0 ? 'origin' : (wi === props.waypoints.length - 1 ? 'dest' : 'waypt');
+        _wps.push({
+          lat: _wp.lat, lon: _wp.lon,
+          name: _wp.name || ('Waypoint ' + (wi + 1)),
+          type: _type
+        });
+      }
+      _panelState.waypoints = _wps;
+      if (props.transportMode) _lastTransportMode = props.transportMode;
+      // Restore the saved route geometry (polyline + details) when present
+      if (props.routeFeature && props.routeFeature.geometry) {
+        _routeFeature = props.routeFeature;
+      } else {
+        _routeFeature = null;
+      }
+    }
     // Subscribe to location changes (re-render non-map parts when home location updates)
     _locationUnsub();
     if (typeof window !== 'undefined' && window.globalLocationStore) {
@@ -880,6 +907,26 @@
             if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
               window.mapLeaflet.switchBaseLayer(_activeTile);
             }
+            // Draw waypoint markers for a loaded route — the inline map is
+            // initialized async, so markers must be placed here (after the
+            // map exists) for both condensed + full views.
+            if (_panelState.waypoints.length) _renderWaypointMarkers();
+            // Restore the saved route polyline + stats + elevation when present.
+            if (_routeFeature && _routeFeature.geometry) {
+              _drawRoutePolyline(_routeFeature);
+              _updateStatsFromRoute(_routeFeature);
+              _pushElevationData(_routeFeature);
+              _renderRouteDetails();
+            } else if (_routeLoadFromProps) {
+              // Route was loaded from props without geometry — frame the
+              // waypoints. Only auto-fit on explicit route load, not on
+              // plain view switches (which re-init the map too).
+              var _mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+              if (_mi && _mi._mpWpGroup) {
+                try { _mi.fitBounds(_mi._mpWpGroup.getBounds(), { padding: [30, 30] }); } catch (_) {}
+              }
+            }
+            _routeLoadFromProps = false;
           }).catch(function () {});
         }
         _mapInitialized = true;
