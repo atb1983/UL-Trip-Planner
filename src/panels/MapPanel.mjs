@@ -81,13 +81,25 @@
     activeOverlays: { trails: true, water: false, campsites: false, villages: false },
     waypoints: []              // { lat, lon, name, type: 'origin'|'waypt'|'dest' }
   };
+  var _geocodedName = '';      // persists geocoded subtitle across re-renders
+  var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
+  var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
+  var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
+  var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
+  var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
+  var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
 
   var TILE_ICONS = { osm: '🗺️', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
-  var TILE_LABELS = { osm: 'OSM', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
-  var OVERLAY_ICONS = { trails: '⛰️', water: '💧', campsites: '🏕️', villages: '🏘️' };
-  var OVERLAY_LABELS = { trails: 'Trails', water: 'Water Sources', campsites: 'Campsites', villages: 'Villages' };
-  var OVERLAY_IDS = ['trails', 'water', 'campsites', 'villages'];
-  var OVERLAY_COUNTS = { trails: '—', water: '—', campsites: '—', villages: '—' };
+  var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
+  /** Read available overlays from MAP_CONFIG at render time (not cached
+   *  statically — config can change between renders via Overpass discovery). */
+  function _getOverlayDefs() {
+    if (typeof window !== 'undefined' && window.MAP_CONFIG && Array.isArray(window.MAP_CONFIG.overlays)) {
+      return window.MAP_CONFIG.overlays;
+    }
+    return [];
+  }
+  var OVERLAY_COUNTS = {};
 
   /* ═══════════════════════════════════════════════════════════════
      HTML BUILDERS
@@ -125,8 +137,7 @@
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
       + '<span aria-hidden="true">🗺️</span> <span data-i18n="panel.map.title">MAP</span>'
-      + '<span class="mp-header-sub">' + _escM(home.name) + '</span>'
-      + '<button type="button" class="mp-locate-btn" id="mp-locate-btn" aria-label="Locate me" data-i18n-aria-label="panel.map.locateMe" title="Locate me">📍</button>'
+      + '<span class="mp-header-sub">' + _escM(_geocodedName || home.name) + '</span>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
 
@@ -146,32 +157,6 @@
     }
     h += '</div></div>'
 
-      // Overlays popover
-      + '<div style="position:relative;" id="mp-overlays-wrap">'
-      + '<button type="button" class="mp-pill" id="mp-overlays-pill" aria-haspopup="true" aria-expanded="false">'
-      + '<span aria-hidden="true">⛰️</span> <span data-i18n="panel.map.overlays">Overlays</span> ▾'
-      + '</button>'
-      + '<div class="mp-popover right" id="mp-overlays-popover" role="menu" hidden>';
-    // Only show overlay items if MapService supports toggling overlays
-    if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.toggleOverlay === 'function') {
-      var OVERLAY_I18N_KEYS = {
-        trails: 'panel.map.trails',
-        water: 'panel.map.waterSources',
-        campsites: 'panel.map.campsites',
-        villages: 'panel.map.villages'
-      };
-      for (var oi = 0; oi < OVERLAY_IDS.length; oi++) {
-        var oid = OVERLAY_IDS[oi];
-        var isActiveOv = _panelState.activeOverlays[oid] === true;
-        h += '<div class="mp-popover-item' + (isActiveOv ? ' active' : '') + '" data-overlay-id="' + oid + '" role="menuitemcheckbox" aria-checked="' + (isActiveOv ? 'true' : 'false') + '" tabindex="0">'
-          + '<span aria-hidden="true">' + OVERLAY_ICONS[oid] + '</span> '
-          + '<span data-i18n="' + OVERLAY_I18N_KEYS[oid] + '">' + OVERLAY_LABELS[oid] + '</span>'
-          + '<span class="mp-overlay-count">' + OVERLAY_COUNTS[oid] + ' <span data-i18n="panel.map.inView">in view</span></span></div>';
-      }
-    } else {
-      h += '<div class="mp-popover-empty" data-i18n="panel.map.noOverlays">No overlays available</div>';
-    }
-    h += '</div></div>'
 
       // More (⋮) popover
       + '<div style="position:relative;" id="mp-more-wrap">'
@@ -203,20 +188,12 @@
       + '<div class="mp-search-wrap">'
       + '<span class="search-ico" aria-hidden="true">🔍</span>'
       + '<input type="text" id="mp-search" data-i18n-placeholder="panel.map.searchPlaceholder" placeholder="Search location or coordinates…">'
+      + '<button type="button" class="mp-search-go" id="mp-search-go" title="Search (Enter)" aria-label="Search">GO</button>'
       + '</div>'
-
-      // Route Stats
-      + '<div>'
-      + '<div class="mp-section-title" data-i18n="panel.map.routeStats">Route Statistics</div>'
-      + '<div class="mp-stats">'
-      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.distance">Distance</div><div class="mp-stat-val" id="mp-stat-dist">--</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.ascent">Ascent</div><div class="mp-stat-val accent" id="mp-stat-elev">+-- m</div></div>'
-      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.duration">Duration</div><div class="mp-stat-val" id="mp-stat-dur">-- hrs</div></div>'
-      + '</div></div>'
 
       // Waypoints
       + '<div>'
-      + '<div class="mp-section-title"><span data-i18n="panel.map.waypoints">Waypoints</span><span class="hint" title="Click on map to add waypoints" data-i18n="panel.map.clickMapHint">click map to add</span></div>'
+      + '<div class="mp-section-title"><span data-i18n="panel.map.waypoints">Waypoints</span></div>'
       + '<div class="mp-wp-list" id="mp-wp-list"></div>'
       + '<button type="button" class="mp-add-wp-btn" id="mp-add-wp-btn" data-i18n="panel.map.addWaypoint">+ Add Waypoint</button>'
       + '</div>'
@@ -224,8 +201,44 @@
       // Actions
       + '<div>'
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
-      + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" disabled data-i18n="panel.map.calcRoute">🧭 Calculate Hiking Route</button>'
+      + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
+      + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
+      + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
+      + '<div class="mp-transport-popover-label" data-i18n="panel.map.transportLabel">Transport</div>'
+      + '<div class="mp-transport-item" data-transport="walk" role="menuitem" tabindex="0"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span></div>'
+      + '<div class="mp-transport-item" data-transport="cycle" role="menuitem" tabindex="0"><span aria-hidden="true">🚴</span> <span data-i18n="panel.map.transportCycle">Cycle</span></div>'
+      + '<div class="mp-transport-item" data-transport="car" role="menuitem" tabindex="0"><span aria-hidden="true">🚗</span> <span data-i18n="panel.map.transportCar">Car</span></div>'
+      + '<div class="mp-transport-item" data-transport="bus" role="menuitem" tabindex="0"><span aria-hidden="true">🚌</span> <span data-i18n="panel.map.transportBus">Bus</span></div>'
       + '</div>'
+      + '</div>'
+      + '</div>'
+
+      // Route-dependent section (shown only after a route is calculated)
+      + '<div id="mp-route-dependent" style="display:none;">'
+
+      // Route Stats
+      + '<div>'
+      + '<div class="mp-section-title"><span data-i18n="panel.map.routeStats">Route Statistics</span><span class="mp-transport-badge" id="mp-transport-badge" style="display:none;"></span></div>'
+      + '<div class="mp-stats">'
+      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.distance">Distance</div><div class="mp-stat-val" id="mp-stat-dist">--</div></div>'
+      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.ascent">Ascent</div><div class="mp-stat-val accent" id="mp-stat-elev">+-- m</div></div>'
+      + '<div class="mp-stat"><div class="mp-stat-label" data-i18n="panel.map.duration">Duration</div><div class="mp-stat-val" id="mp-stat-dur">-- hrs</div></div>'
+      + '</div></div>'
+
+      // Export Route button (inside route-dependent section)
+      + '<button type="button" class="mp-export-route-btn" id="mp-export-route-btn" data-i18n="panel.map.exportRoute">📤 Export Route</button>'
+
+      // Route Details — turn-by-turn steps from ORS, hidden until route is calculated
+      + '<div class="mp-route-details collapsed" id="mp-route-details" style="display:none;">'
+      + '<div class="mp-section-title" style="margin-top:6px; cursor:pointer;" id="mp-route-details-header">'
+      + '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
+      + '<button type="button" class="mp-clear-route-btn" id="mp-clear-route-btn" aria-label="Clear route" title="Clear route">✕</button>'
+      + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>'
+      + '</div>'
+      + '<div class="mp-route-details-body" id="mp-route-details-body"></div>'
+      + '</div>'
+
+      + '</div>' // #mp-route-dependent
 
       + '</div>' // .mp-sidebar-content
 
@@ -262,6 +275,11 @@
 
   // ── Render waypoint list ──
   function _renderWaypointList() {
+    // Clean up any orphaned popovers lingering in document.body from previous renders
+    var orphans = document.querySelectorAll('.mp-wp-ctx-popover');
+    for (var o = 0; o < orphans.length; o++) {
+      if (orphans[o].parentNode === document.body) orphans[o].remove();
+    }
     var listEl = _slotEl ? _slotEl.querySelector('#mp-wp-list') : null;
     if (!listEl) return;
     var wps = _panelState.waypoints;
@@ -271,6 +289,7 @@
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';
       _applyI18n(listEl);
+      _renderWaypointMarkers();  // clear markers when all waypoints are gone
       return;
     }
     var h = '';
@@ -282,30 +301,285 @@
         var d = _haversineKm(wp.lat, wp.lon, wps[i + 1].lat, wps[i + 1].lon);
         segmentDist = '<div class="mp-wp-seg">→ ' + d.toFixed(0) + ' km</div>';
       }
-      h += '<div class="mp-wp-item">'
+      h += '<div class="mp-wp-item" data-wp-idx="' + i + '" data-wp-lat="' + wp.lat + '" data-wp-lon="' + wp.lon + '" title="Click to center · Double-click name to edit">'
         + '<div class="mp-wp-drag" aria-label="Drag to reorder" data-i18n-aria-label="panel.map.dragToReorder" title="Drag to reorder">⋮⋮</div>'
         + '<div class="mp-wp-num ' + numCls + '">' + (i + 1) + '</div>'
-        + '<div class="mp-wp-name">' + _escM(wp.name || 'Waypoint') + '</div>'
+        + '<div class="mp-wp-name" data-wp-idx="' + i + '" title="Double-click to rename">' + _escM(wp.name || 'Waypoint') + '</div>'
         + segmentDist
         + '<div class="mp-wp-coords">' + wp.lat.toFixed(2) + ', ' + wp.lon.toFixed(2) + '</div>'
-        + '<button type="button" class="mp-wp-remove" data-wp-idx="' + i + '" aria-label="Remove waypoint" data-i18n-aria-label="panel.map.removeWaypoint" title="Remove">🗑️</button>'
+        + '<div class="mp-wp-ctx-wrap" data-wp-idx="' + i + '">'
+        + '<button type="button" class="mp-wp-ctx-btn" aria-label="Waypoint actions" aria-expanded="false" title="Actions">⋮</button>'
+        + '<div class="mp-wp-ctx-popover hidden" role="menu">'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="wikipedia" role="menuitem"><span aria-hidden="true">📖</span> Wikipedia</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🗺️</span> OpenStreetMap</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="check-forecast" role="menuitem"><span aria-hidden="true">🌤️</span> Check Forecast</button>'
+        + '<div class="mp-popover-separator" role="separator"></div>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
+        + '</div></div>'
         + '</div>';
     }
     listEl.innerHTML = h;
     _applyI18n(listEl);
-    // Rebind remove buttons
-    var removes = listEl.querySelectorAll('.mp-wp-remove');
-    for (var r = 0; r < removes.length; r++) {
-      removes[r].addEventListener('click', function (e) {
-        e.stopPropagation();
-        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
-        if (!isNaN(idx) && idx >= 0 && idx < _panelState.waypoints.length) {
-          _panelState.waypoints.splice(idx, 1);
-          _renderWaypointList();
-          _updateStats();
+    // Click on waypoint item → center map on that waypoint
+    var wpItems = listEl.querySelectorAll('.mp-wp-item');
+    for (var wi = 0; wi < wpItems.length; wi++) {
+      wpItems[wi].addEventListener('click', function (e) {
+        // Ignore clicks on the name span (handled by dblclick for rename)
+        if (e.target && e.target.closest && e.target.closest('.mp-wp-name')) return;
+        var lat = parseFloat(this.getAttribute('data-wp-lat'));
+        var lon = parseFloat(this.getAttribute('data-wp-lon'));
+        if (isNaN(lat) || isNaN(lon)) return;
+        if (window.mapLeaflet && window.mapLeaflet.mapInstance
+          && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+          window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
         }
       });
     }
+    // Double-click on waypoint name → inline rename
+    var wpNames = listEl.querySelectorAll('.mp-wp-name');
+    for (var wn = 0; wn < wpNames.length; wn++) {
+      wpNames[wn].addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        var idx = parseInt(this.getAttribute('data-wp-idx'), 10);
+        if (isNaN(idx) || idx < 0 || idx >= _panelState.waypoints.length) return;
+        var wp = _panelState.waypoints[idx];
+        var originalName = wp.name || '';
+        var nameEl = this;
+        // Replace text with input
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'mp-wp-name-input';
+        input.value = originalName || ('Waypoint ' + (idx + 1));
+        nameEl.textContent = '';
+        nameEl.appendChild(input);
+        input.focus();
+        input.select();
+        // Save on Enter or blur
+        function _save() {
+          var newName = input.value.trim();
+          if (newName && newName !== originalName) {
+            _panelState.waypoints[idx].name = newName;
+            // Re-render the list to update marker labels
+            _renderWaypointList();
+          } else {
+            // Restore original display
+            nameEl.innerHTML = '';
+            nameEl.textContent = _escM(originalName || ('Waypoint ' + (idx + 1)));
+          }
+        }
+        function _cancel() {
+          nameEl.innerHTML = '';
+          nameEl.textContent = _escM(originalName || ('Waypoint ' + (idx + 1)));
+        }
+        input.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); _save(); }
+          if (ev.key === 'Escape') { ev.preventDefault(); _cancel(); }
+        });
+        input.addEventListener('blur', function () { _save(); });
+      });
+    }
+    // Waypoint context menu (⋮ button) — use a single persistent closer
+    if (!_wpCtxCloser) {
+      _wpCtxCloser = function (e) {
+        // Check popovers in document.body (they get moved there to escape stacking contexts)
+        var allPops = document.querySelectorAll('.mp-wp-ctx-popover:not(.hidden)');
+        for (var ap = 0; ap < allPops.length; ap++) {
+          var pop = allPops[ap];
+          if (pop.contains(e.target)) continue;  // click inside popover — don't close
+          pop.classList.add('hidden');
+          // Move back to original parent to avoid orphaned body elements
+          var ownerWrap = pop._mpOwnerWrap;
+          if (ownerWrap && pop.parentNode !== ownerWrap) {
+            try { ownerWrap.appendChild(pop); } catch (_) {}
+          }
+          // Reset button aria state via direct ref
+          var ownerBtn = pop._mpOwnerBtn;
+          if (ownerBtn) ownerBtn.setAttribute('aria-expanded', 'false');
+        }
+      };
+      document.addEventListener('click', _wpCtxCloser);
+      _docListeners.push(_wpCtxCloser);
+    }
+    var ctxWraps = listEl.querySelectorAll('.mp-wp-ctx-wrap');
+    for (var cw = 0; cw < ctxWraps.length; cw++) {
+      (function (wrap) {
+        var btn = wrap.querySelector('.mp-wp-ctx-btn');
+        var popover = wrap.querySelector('.mp-wp-ctx-popover');
+        var idx = parseInt(wrap.getAttribute('data-wp-idx'), 10);
+        if (!btn || !popover || isNaN(idx)) return;
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          // Close all other open waypoint popovers (in list AND in body)
+          var allPops = document.querySelectorAll('.mp-wp-ctx-popover:not(.hidden)');
+          for (var ap = 0; ap < allPops.length; ap++) {
+            if (allPops[ap] !== popover) {
+              allPops[ap].classList.add('hidden');
+              // Restore to original parent if moved to body
+              var op = allPops[ap];
+              if (op._mpOwnerWrap && op.parentNode !== op._mpOwnerWrap) {
+                try { op._mpOwnerWrap.appendChild(op); } catch (_) {}
+              }
+              if (op._mpOwnerBtn) op._mpOwnerBtn.setAttribute('aria-expanded', 'false');
+            }
+          }
+          var opening = popover.classList.toggle('hidden');
+          btn.setAttribute('aria-expanded', String(!opening));
+          // Position with fixed coords based on button screen position
+          if (!popover.classList.contains('hidden')) {
+            // Move to document.body to escape all stacking contexts + overflow clipping
+            if (popover.parentNode !== document.body) {
+              popover._mpOwnerWrap = wrap;  // store direct refs for closer + restore
+              popover._mpOwnerBtn = btn;
+              document.body.appendChild(popover);
+            }
+            var btnRect = btn.getBoundingClientRect();
+            var popoverH = popover.offsetHeight || 180;
+            var popoverW = popover.offsetWidth || 170;
+            var gap = 4;
+            // Default: right-aligned, below button
+            var top = btnRect.bottom + gap;
+            if (top + popoverH > window.innerHeight - 8) {
+              // Flip above
+              top = btnRect.top - popoverH - gap;
+              if (top < 8) top = 8;
+            }
+            var left = btnRect.right - popoverW;
+            if (left < 8) left = 8;
+            if (left + popoverW > window.innerWidth - 8) left = window.innerWidth - popoverW - 8;
+            popover.style.top = top + 'px';
+            popover.style.left = left + 'px';
+            popover.style.right = 'auto';
+            popover.style.bottom = 'auto';
+          }
+        });
+        // Action items
+        var items = popover.querySelectorAll('.mp-wp-ctx-item');
+        for (var ci = 0; ci < items.length; ci++) {
+          items[ci].addEventListener('click', function (e) {
+            e.stopPropagation();
+            popover.classList.add('hidden');
+            // Move popover back to original parent so it doesn't stay orphaned in body
+            if (popover._mpOwnerWrap && popover.parentNode !== popover._mpOwnerWrap) {
+              try { popover._mpOwnerWrap.appendChild(popover); } catch (_) {}
+            }
+            btn.setAttribute('aria-expanded', 'false');
+            var action = this.getAttribute('data-action');
+            var wp = _panelState.waypoints[idx];
+            if (!wp) return;
+            var lat = wp.lat, lon = wp.lon;
+            switch (action) {
+              case 'copy-coords':
+                var text = lat.toFixed(5) + ', ' + lon.toFixed(5);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(text).then(function () {
+                    _toast('📋 ' + text, 'success');
+                  });
+                } else {
+                  var ta = document.createElement('textarea');
+                  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                  document.body.appendChild(ta); ta.select();
+                  document.execCommand('copy'); document.body.removeChild(ta);
+                  _toast('📋 ' + text, 'success');
+                }
+                break;
+              case 'wikipedia':
+                window.open('https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(wp.name || ''), '_blank');
+                break;
+              case 'google-maps':
+                window.open('https://www.google.com/maps?q=' + lat + ',' + lon, '_blank');
+                break;
+              case 'openstreetmap':
+                window.open('https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '&zoom=14', '_blank');
+                break;
+              case 'check-forecast':
+                window.open('https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' + lat + '&lon=' + lon + '&zoom=11', '_blank');
+                break;
+              case 'remove':
+                _panelState.waypoints.splice(idx, 1);
+                _renderWaypointList();
+                _updateStats();
+                _toast(_t('panel.map.waypointRemoved', 'Waypoint removed'), 'info');
+                break;
+            }
+          });
+        }
+      })(ctxWraps[cw]);
+    }
+
+    // Sync waypoint markers on the Leaflet map
+    _renderWaypointMarkers();
+  }
+
+  // ── Render numbered waypoint markers on the Leaflet map ──
+  function _renderWaypointMarkers() {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+    var L = window.L;
+    var mi = window.mapLeaflet.mapInstance;
+    // Remove previous marker group
+    if (mi._mpWpGroup) { try { mi.removeLayer(mi._mpWpGroup); } catch (_) {} }
+    var wps = _panelState.waypoints;
+    if (!wps.length) { mi._mpWpGroup = null; return; }
+    var group = L.layerGroup();
+    var COLORS = { origin: '#10b981', dest: '#e67e22', waypt: '#3b82f6' };
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      var color = COLORS[wp.type] || COLORS.waypt;
+      var num = w + 1;
+      // Last waypoint is the destination if there are ≥2
+      if (w === wps.length - 1 && wps.length >= 2 && wp.type !== 'origin' && wp.type !== 'dest') {
+        color = COLORS.dest;
+      }
+      var marker = L.marker([wp.lat, wp.lon], {
+        icon: L.divIcon({
+          html: '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:900;font-size:10px;font-family:Outfit,sans-serif;color:#0b0f19;">' + num + '</span>',
+          className: 'mp-wp-map-marker',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        })
+      });
+      marker._mpWpColor = color;
+      marker._mpWpIdx = w;  // store index for right-click delete
+      marker.bindTooltip(String(num), {
+        permanent: true, direction: 'right', offset: [4, 0],
+        className: 'mp-wp-map-label'
+      });
+      // Right-click on waypoint marker → show context popover with delete option
+      marker.on('contextmenu', function (e) {
+        L.DomEvent.preventDefault(e);
+        L.DomEvent.stopPropagation(e);
+        var w = this._mpWpIdx;  // use marker-stored index, not loop var (closure bug)
+        var wp = _panelState.waypoints[w];
+        if (!wp) return;
+        var popover = document.getElementById('map-ctx-popover');
+        if (!popover || !mi) return;
+        // Show delete button
+        var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
+        if (delBtn) delBtn.style.display = '';
+        // Set bridge so the click handler knows which waypoint to delete
+        window._mpCtxWpIdx = w;
+        // Update coords display with waypoint name
+        var coordEl = document.getElementById('map-ctx-coords');
+        if (coordEl) coordEl.textContent = wp.name || ('Waypoint ' + (w + 1));
+        // Position + show popover
+        var pt = mi.latLngToContainerPoint(e.latlng);
+        popover.style.left = pt.x + 'px';
+        popover.style.top = pt.y + 'px';
+        popover.classList.remove('hidden');
+      });
+      group.addLayer(marker);
+    }
+    group.addTo(mi);
+    mi._mpWpGroup = group;
+    // Apply marker colors via CSS custom properties (after they're in DOM)
+    setTimeout(function () {
+      if (!mi._mpWpGroup) return;
+      mi._mpWpGroup.eachLayer(function (layer) {
+        var el = layer._icon;
+        if (el) el.style.setProperty('--mp-wp-color', layer._mpWpColor || '#3b82f6');
+      });
+    }, 10);
   }
 
   // ── Call i18n resolution on a container ──
@@ -355,6 +629,38 @@
 
   // ── Geocode via Nominatim and fly the map to the result ──
   function _geocodeAndFly(query, inputEl) {
+    var icoEl = _slotEl ? _slotEl.querySelector('.mp-search-wrap .search-ico') : null;
+    var _stopSpinner = function () { if (icoEl) icoEl.classList.remove('loading'); };
+    if (icoEl) icoEl.classList.add('loading');
+
+    // Fast path: parse coordinate input like "40.4168, -3.7038" without hitting Nominatim
+    var coordMatch = query.match(/^\s*(-?\d+\.?\d*)\s*[ ,;]+\s*(-?\d+\.?\d*)\s*$/);
+    if (coordMatch) {
+      var cLat = parseFloat(coordMatch[1]);
+      var cLon = parseFloat(coordMatch[2]);
+      if (!isNaN(cLat) && !isNaN(cLon) && cLat >= -90 && cLat <= 90 && cLon >= -180 && cLon <= 180) {
+        var cName = cLat.toFixed(4) + ', ' + cLon.toFixed(4);
+        _geocodedName = cName;
+        if (window.mapLeaflet && window.mapLeaflet.mapInstance
+          && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+          window.mapLeaflet.mapInstance.flyTo([cLat, cLon], 13, { duration: 1.5 });
+        }
+        var cSubEl = _slotEl ? _slotEl.querySelector('.mp-header-sub') : null;
+        if (cSubEl) cSubEl.textContent = cName;
+        if (inputEl) { inputEl.value = ''; inputEl.blur(); }
+        _stopSpinner();
+        _toast(cName, 'success');
+        return;
+      } else {
+        // Coord format matched but values out of range — don't hit Nominatim
+        _stopSpinner();
+        _toast(_t('panel.map.badCoords', 'Invalid coordinates (lat ±90, lon ±180)'), 'warn');
+        if (inputEl) { inputEl.value = ''; inputEl.blur(); }
+        return;
+      }
+    }
+
+    // Nominatim path
     _toast(_t('panel.map.searching', 'Searching…'), 'info');
     var url = 'https://nominatim.openstreetmap.org/search?q='
       + encodeURIComponent(query) + '&format=json&limit=1';
@@ -365,6 +671,7 @@
       xhr.setRequestHeader('Accept', 'application/json');
       xhr.timeout = 8000;
       xhr.onload = function () {
+        _stopSpinner();
         if (xhr.status !== 200) {
           _toast(_t('panel.map.searchError', 'Location not found'), 'warn');
           return;
@@ -383,8 +690,10 @@
             return;
           }
           var name = r.display_name.split(',')[0];
+          _geocodedName = name;  // persist across re-renders
           // Fly the Leaflet map to the result
-          if (window.mapLeaflet && window.mapLeaflet.mapInstance) {
+          if (window.mapLeaflet && window.mapLeaflet.mapInstance
+            && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
             window.mapLeaflet.mapInstance.flyTo([lat, lon], 13, { duration: 1.5 });
           }
           // Update the header subtitle
@@ -398,13 +707,16 @@
         }
       };
       xhr.onerror = function () {
+        _stopSpinner();
         _toast('Search failed — check connection', 'warn');
       };
       xhr.ontimeout = function () {
+        _stopSpinner();
         _toast('Search timed out', 'warn');
       };
       xhr.send();
     } catch (_) {
+      _stopSpinner();
       _toast(_t('panel.map.searchError', 'Search unavailable'), 'warn');
     }
   }
@@ -426,6 +738,11 @@
     if (!_mounted) {
       _panelState.view = 'condensed';
       _mounted = true;
+      // Restore persisted tile layer preference
+      try {
+        var savedTile = window.localStorage && window.localStorage.getItem('mp_activeTile');
+        if (savedTile && TILE_LABELS[savedTile]) { _panelState.activeTileId = savedTile; }
+      } catch (_) {}
     }
     // Subscribe to location changes (re-render non-map parts when home location updates)
     _locationUnsub();
@@ -488,6 +805,7 @@
       try { document.removeEventListener('click', _docListeners[d]); } catch (_) {}
     }
     _docListeners = [];
+    _wpCtxCloser = null;
     // Rescue #map-view-modal (the singleton Leaflet modal) before innerHTML
     // destroys the old DOM. globalOpenMapView() moves it into our inline
     // container; if we don't move it back to body, it's gone and the next
@@ -503,7 +821,16 @@
     bindEvents(_slotEl);
     if (isFull) {
       _renderWaypointList();
+      _updateStats();
       _evaluateElevationVisibility();
+      // Re-place pending marker on the map after re-render (view switch)
+      if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+        _placePendingMarker(_pendingWaypoint.lat, _pendingWaypoint.lon);
+      }
+      // Re-render route details after view switch (DOM was rebuilt from scratch)
+      if (_routeFeature) _renderRouteDetails();
+      // Re-render waypoint markers on the map after view switch
+      _renderWaypointMarkers();
     }
     _initInlineMap(home);
   }
@@ -517,6 +844,9 @@
   function unmount() {
     _mounted = false;
     _mapInitialized = false;
+    _geocodedName = '';
+    _clearPendingWaypoint();
+    _clearWaypointMarkers();
     clearTimeout(_initTimer);
     _initTimer = null;
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
@@ -527,6 +857,7 @@
       try { document.removeEventListener('click', _docListeners[d]); } catch (_) {}
     }
     _docListeners = [];
+    _wpCtxCloser = null;
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }
@@ -537,11 +868,20 @@
     if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
     if (_mapInitialized) return;
     clearTimeout(_initTimer);
+    var _activeTile = _panelState.activeTileId;
     _initTimer = setTimeout(function () {
       var inlineContainer = document.getElementById('map-inline-container');
       if (!inlineContainer || !document.body.contains(inlineContainer)) return;
       try {
-        window.globalOpenMapView(home.lat, home.lon, home.name).catch(function () {});
+        var p = window.globalOpenMapView(home.lat, home.lon, home.name);
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            // Apply persisted tile layer after map is ready
+            if (_activeTile !== 'osm' && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
+              window.mapLeaflet.switchBaseLayer(_activeTile);
+            }
+          }).catch(function () {});
+        }
         _mapInitialized = true;
       } catch (_) {}
     }, 50);
@@ -643,8 +983,13 @@
     function _selectTile(slotEl, tid) {
       if (!tid) return;
       _panelState.activeTileId = tid;
+      // Persist tile preference
+      try { if (window.localStorage) window.localStorage.setItem('mp_activeTile', tid); } catch (_) {}
       var label = slotEl.querySelector('#mp-tile-label');
       if (label) label.textContent = TILE_LABELS[tid] || tid;
+      // Also update the icon inside the pill button
+      var pillIcon = slotEl.querySelector('#mp-tile-pill span[aria-hidden]');
+      if (pillIcon) pillIcon.textContent = TILE_ICONS[tid] || '🗺️';
       var allItems = slotEl.querySelectorAll('#mp-tile-popover .mp-popover-item');
       for (var a = 0; a < allItems.length; a++) {
         var isActive = allItems[a].getAttribute('data-tile-id') === tid;
@@ -657,25 +1002,7 @@
       }
     }
 
-    // Overlays popover
-    _bindPopover(slotEl, 'mp-overlays-wrap', 'mp-overlays-pill', 'mp-overlays-popover', '.mp-popover-item');
-    var ovItems = slotEl.querySelectorAll('#mp-overlays-popover .mp-popover-item');
-    for (var oi = 0; oi < ovItems.length; oi++) {
-      ovItems[oi].addEventListener('click', function () {
-        var oid = this.getAttribute('data-overlay-id');
-        if (!oid) return;
-        var newVal = !_panelState.activeOverlays[oid];
-        _panelState.activeOverlays[oid] = newVal;
-        this.classList.toggle('active', newVal);
-        this.setAttribute('aria-checked', String(newVal));
-        if (window.MapService && typeof window.MapService.toggleOverlay === 'function') {
-          window.MapService.toggleOverlay(oid, newVal);
-        }
-      });
-      ovItems[oi].addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
-      });
-    }
+    // Overlays removed — feature hidden until Overpass discovery is stable
 
     // More (⋮) popover
     _bindPopover(slotEl, 'mp-more-wrap', 'mp-more-btn', 'mp-more-popover', '.mp-popover-item');
@@ -688,19 +1015,131 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
       });
     }
+    // ── GPX Import ──
+    function _importGpx() {
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.gpx,.xml';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+      // Cleanup fallback — if user cancels the file picker, the change
+      // event never fires.  A one-shot focus listener guarantees removal.
+      var _cleanupInput = function () {
+        window.removeEventListener('focus', _cleanupInput);
+        if (input.parentNode) document.body.removeChild(input);
+      };
+      window.addEventListener('focus', _cleanupInput, { once: true });
+      input.addEventListener('change', function () {
+        window.removeEventListener('focus', _cleanupInput);
+        var file = input.files && input.files[0];
+        document.body.removeChild(input);
+        if (!file) return;
+        // ── Size limit: 10 MB ──
+        var MAX_GPX_SIZE = 10 * 1024 * 1024; // 10 MB
+        if (file.size > MAX_GPX_SIZE) {
+          _toast(_t('panel.map.gpxTooLarge', 'GPX file too large') + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). ' + _t('panel.map.maxSize', 'Max is 10 MB.'), 'warn');
+          return;
+        }
+        // Warn if replacing existing waypoints
+        if (_panelState.waypoints.length) {
+          _toast(_t('panel.map.gpxReplacing', 'Replacing existing waypoints'), 'info');
+        }
+        _toast(_t('panel.map.gpxImporting', 'Reading GPX file…'), 'info');
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parser = new DOMParser();
+            var doc = parser.parseFromString(reader.result, 'text/xml');
+            var errNode = doc.querySelector('parsererror');
+            if (errNode) {
+              _toast(_t('panel.map.gpxParseError', 'Invalid GPX file'), 'warn');
+              return;
+            }
+            var wps = [];
+            // Waypoints — try namespace-agnostic selectors
+            var selectors = ['wpt', '*|wpt', 'rtept', '*|rtept', 'trkpt', '*|trkpt'];
+            for (var s = 0; s < selectors.length; s++) {
+              var nodes = doc.querySelectorAll(selectors[s]);
+              for (var n = 0; n < nodes.length; n++) {
+                var el = nodes[n];
+                var lat = parseFloat(el.getAttribute('lat'));
+                var lon = parseFloat(el.getAttribute('lon'));
+                if (isNaN(lat) || isNaN(lon)) continue;
+                var nameEl = el.querySelector('name, *|name');
+                var name = nameEl ? nameEl.textContent.trim() : '';
+                if (!name) name = 'WP ' + (wps.length + 1);
+                var type = wps.length === 0 ? 'origin' : 'waypt';
+                wps.push({ lat: lat, lon: lon, name: name, type: type });
+              }
+            }
+            if (!wps.length) {
+              _toast(_t('panel.map.gpxEmpty', 'No waypoints found in file'), 'warn');
+              return;
+            }
+            // ── Point limit: 500 waypoints ──
+            var MAX_WP = 500;
+            if (wps.length > MAX_WP) {
+              _toast(_t('panel.map.gpxTruncated', 'Too many waypoints') + ' (' + wps.length + '). ' + _t('panel.map.truncatedTo', 'Truncated to') + ' ' + MAX_WP + '.', 'warn');
+              wps = wps.slice(0, MAX_WP);
+              wps[wps.length - 1].type = 'dest';
+            }
+            _panelState.waypoints = wps;
+            _clearPendingWaypoint();  // clear any pending draft
+            _renderWaypointList();
+            _updateStats();
+            _toast(wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported'), 'success');
+            if (window.mapLeaflet && window.mapLeaflet.mapInstance
+              && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+              window.mapLeaflet.mapInstance.flyTo([wps[0].lat, wps[0].lon], 12, { duration: 1 });
+            }
+          } catch (_) {
+            _toast(_t('panel.map.gpxParseError', 'Failed to parse GPX'), 'warn');
+          }
+        };
+        reader.onerror = function () {
+          _toast(_t('panel.map.gpxReadError', 'Failed to read file'), 'warn');
+        };
+        reader.readAsText(file);
+      });
+      input.click();
+    }
+
+    // ── GPX Export ──
+    function _exportGpx() {
+      var wps = _panelState.waypoints;
+      if (!wps.length) {
+        _toast(_t('panel.map.gpxNoWaypoints', 'No waypoints to export'), 'warn');
+        return;
+      }
+      var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        + '<gpx version="1.1" creator="UL Trip Planner" xmlns="http://www.topografix.com/GPX/1/1">\n'
+        + '  <trk>\n    <name>UL Trip Planner Route</name>\n    <trkseg>\n';
+      for (var i = 0; i < wps.length; i++) {
+        gpx += '      <trkpt lat="' + wps[i].lat.toFixed(6) + '" lon="' + wps[i].lon.toFixed(6) + '">\n';
+        gpx += '        <name>' + _escM(wps[i].name || ('WP' + (i + 1))) + '</name>\n';
+        gpx += '      </trkpt>\n';
+      }
+      gpx += '    </trkseg>\n  </trk>\n</gpx>';
+      var blob = new Blob([gpx], { type: 'application/gpx+xml' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ul-trip-route.gpx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      _toast(_t('panel.map.gpxExported', 'GPX exported'), 'success');
+    }
+
     function _handleMoreAction(action) {
       if (!action) return;
       var home = _mapPanelReadHome(null);
       switch (action) {
         case 'import-gpx':
-          _toast(_t('panel.map.gpxComing', 'GPX import coming soon'), 'info');
+          _importGpx();
           break;
         case 'export-gpx':
-          if (window.MapService && window.MapService.exportGPX) {
-            window.MapService.exportGPX();
-          } else {
-            _toast(_t('panel.map.gpxComing', 'GPX export coming soon'), 'info');
-          }
+          _exportGpx();
           break;
         case 'google-maps':
           window.open('https://www.google.com/maps?q=' + home.lat + ',' + home.lon, '_blank');
@@ -728,6 +1167,17 @@
       }
     }
 
+    // Route details collapse/expand — click header to toggle
+    var rdSection = slotEl.querySelector('#mp-route-details');
+    var rdHeader = slotEl.querySelector('#mp-route-details-header');
+    if (rdSection && rdHeader) {
+      rdHeader.addEventListener('click', function () {
+        var isNowCollapsed = rdSection.classList.toggle('collapsed');
+        var chevron = rdHeader.querySelector('.mp-route-details-chevron');
+        if (chevron) chevron.textContent = isNowCollapsed ? '▶' : '▼';
+      });
+    }
+
     // Sidebar toggle
     var sidebarToggle = slotEl.querySelector('#mp-sidebar-toggle');
     var sidebar = slotEl.querySelector('#mp-sidebar');
@@ -736,22 +1186,15 @@
         var isCollapsed = sidebar.classList.toggle('collapsed');
         sidebarToggle.setAttribute('aria-expanded', String(!isCollapsed));
         sidebarToggle.textContent = isCollapsed ? '◀' : '▶';
-      });
-    }
-
-
-
-    // Locate button
-    var locateBtn = slotEl.querySelector('#mp-locate-btn');
-    if (locateBtn) {
-      locateBtn.addEventListener('click', function () {
-        if (window.MapService && typeof window.MapService.locateUser === 'function') {
-          window.MapService.locateUser();
-        } else {
-          _toast(_t('panel.map.geolocUnavailable', 'Geolocation not available'), 'warn');
+        // Tell Leaflet to reflow the map tiles now that sidebar width changed
+        if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
+          setTimeout(function () { window.mapLeaflet.mapInstance.invalidateSize(); }, 250);
         }
       });
     }
+
+
+
 
     // Search bar — geocode via Nominatim and fly map to result
     var searchInput = slotEl.querySelector('#mp-search');
@@ -764,36 +1207,113 @@
         }
       });
     }
-
-    // Add waypoint
-    var addWpBtn = slotEl.querySelector('#mp-add-wp-btn');
-    if (addWpBtn) {
-      addWpBtn.addEventListener('click', function () {
-        var home = _mapPanelReadHome(null);
-        var n = _panelState.waypoints.length;
-        var type = n === 0 ? 'origin' : 'waypt';
-        _panelState.waypoints.push({
-          lat: home.lat + (Math.random() - 0.5) * 0.1,
-          lon: home.lon + (Math.random() - 0.5) * 0.1,
-          name: 'Waypoint ' + (n + 1),
-          type: type
-        });
-        _renderWaypointList();
-        _updateStats();
-        _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+    // GO button — same action as pressing Enter
+    var goBtn = slotEl.querySelector('#mp-search-go');
+    if (goBtn) {
+      goBtn.addEventListener('click', function () {
+        if (!searchInput) return;
+        var q = searchInput.value.trim();
+        if (!q) return;
+        _geocodeAndFly(q, searchInput);
       });
     }
 
-    // Calculate route
+    // Add waypoint — commits the pending draft if one exists, otherwise hints
+    var addWpBtn = slotEl.querySelector('#mp-add-wp-btn');
+    if (addWpBtn) {
+      // Restore active state if a pending waypoint already exists (e.g. after re-render)
+      _updateAddWpBtn();
+      addWpBtn.addEventListener('click', function () {
+        if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+          // Commit the pending draft waypoint
+          var n = _panelState.waypoints.length;
+          var type = n === 0 ? 'origin' : 'waypt';
+          _panelState.waypoints.push({
+            lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
+            name: _geocodedName || ('Waypoint ' + (n + 1)),
+            type: type
+          });
+          _clearPendingWaypoint();
+          _renderWaypointList();
+          _updateStats();
+          _highlightWaypointSection();
+          _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+        } else {
+          // No pending waypoint — add one at the current map center
+          var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+          if (mi && typeof mi.getCenter === 'function') {
+            var c = mi.getCenter();
+            var n = _panelState.waypoints.length;
+            var type = n === 0 ? 'origin' : 'waypt';
+            _panelState.waypoints.push({
+              lat: c.lat, lon: c.lng,
+              name: _geocodedName || ('Waypoint ' + (n + 1)),
+              type: type
+            });
+            _renderWaypointList();
+            _updateStats();
+            _highlightWaypointSection();
+            _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+          } else {
+            _toast(_t('panel.map.clickMapHint', 'Open the map first'), 'info');
+          }
+        }
+      });
+    }
+
+    // Calculate route — shows transport mode popover first
+    var calcWrap = slotEl.querySelector('#mp-calc-wrap');
     var calcBtn = slotEl.querySelector('#mp-calc-route-btn');
-    if (calcBtn) {
-      calcBtn.addEventListener('click', function () {
+    var transportPopover = slotEl.querySelector('#mp-transport-popover');
+    if (calcBtn && calcWrap && transportPopover) {
+      // Clicking the button toggles the transport mode popover
+      calcBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
         if (_panelState.waypoints.length < 2) {
           _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
           return;
         }
-        _toast(_t('panel.map.calculating', 'Calculating hiking route…'), 'info');
-        _updateStats();
+        var isHidden = transportPopover.hidden;
+        transportPopover.hidden = !isHidden;
+      });
+      // Click outside closes the popover
+      var _tpCloser = function (e) {
+        if (!document.body.contains(transportPopover)) return;
+        if (transportPopover.hidden) return;
+        if (!calcWrap.contains(e.target)) { transportPopover.hidden = true; }
+      };
+      document.addEventListener('click', _tpCloser);
+      _docListeners.push(_tpCloser);
+      // Transport mode items — click to calculate with that mode
+      var tpItems = transportPopover.querySelectorAll('.mp-transport-item');
+      for (var tpi = 0; tpi < tpItems.length; tpi++) {
+        (function (el) {
+          el.addEventListener('click', function () {
+            transportPopover.hidden = true;
+            var mode = el.getAttribute('data-transport') || 'walk';
+            _calculateRoute(mode);
+          });
+          el.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+          });
+        })(tpItems[tpi]);
+      }
+    }
+
+    // Export route — downloads waypoints + route as GPX
+    var exportBtn = slotEl.querySelector('#mp-export-route-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        _exportGpx();
+      });
+    }
+
+    // Clear route — removes route polyline + hides route-dependent UI
+    var clearBtn = slotEl.querySelector('#mp-clear-route-btn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function (e) {
+        e.stopPropagation();  // don't toggle route-details collapse
+        _clearRoute();
       });
     }
 
@@ -815,6 +1335,731 @@
     }
   }
 
+  // ── Calculate real route via OpenRouteService ──
+  function _calculateRoute(mode) {
+    var wps = _panelState.waypoints;
+    if (wps.length < 2) return;
+    mode = mode || 'walk';
+
+    // Get ORS API key (same 3-tier priority as MapView's orsKey())
+    var config = (typeof window !== 'undefined' && window.MAP_CONFIG) || {};
+    var routing = config.routing || {};
+    var key = '';
+    if (typeof window !== 'undefined' && window.currentPluginsApiKeys) {
+      key = (window.currentPluginsApiKeys.openrouteservice || '').trim();
+    }
+    if (!key) {
+      key = (localStorage.getItem(routing.apiKeyStorageKey || 'openrouteservice_api_key') || '').trim();
+    }
+    if (!key && typeof window !== 'undefined' && window.__developerEnvApiKeys) {
+      key = (window.__developerEnvApiKeys.openrouteservice || '').trim();
+    }
+    if (!key) {
+      _toast(_t('panel.map.needApiKey', 'Add a free OpenRouteService API key in Preferences → API Keys for real routes.'), 'warn');
+      // Fall back to haversine estimates
+      _updateStats();
+      return;
+    }
+
+    _toast(_t('panel.map.calculating', 'Calculating route…'), 'info');
+    _lastTransportMode = mode;  // remember transport mode for stats + details display
+
+    // Map transport mode to ORS profile
+    var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
+    var profile = PROFILES[mode] || 'foot-hiking';
+    var endpoint = 'https://api.openrouteservice.org/v2/directions/' + profile + '/geojson';
+
+    // Build coordinates in GeoJSON order [lon, lat]
+    var coords = [];
+    for (var i = 0; i < wps.length; i++) {
+      coords.push([wps[i].lon, wps[i].lat]);
+    }
+
+    // Call ORS API
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', endpoint, true);
+      xhr.setRequestHeader('Authorization', key);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 15000;
+      xhr.onload = function () {
+        if (xhr.status === 401 || xhr.status === 403) {
+          _toast(_t('panel.map.badApiKey', 'Invalid ORS API key. Update it in Preferences → API Keys.'), 'error');
+          _updateStats();
+          return;
+        }
+        if (!xhr.responseText || xhr.status >= 400) {
+          _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
+          _updateStats();
+          return;
+        }
+        try {
+          var data = JSON.parse(xhr.responseText);
+          var feat = data.features && data.features[0];
+          if (!feat) {
+            _toast(_t('panel.map.routeError', 'No route returned.'), 'warn');
+            _updateStats();
+            return;
+          }
+          _drawRoutePolyline(feat);
+          _updateStatsFromRoute(feat);
+          _pushElevationData(feat);
+          _routeFeature = feat;  // cache for route-details panel
+          _renderRouteDetails();
+          _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
+        } catch (_) {
+          _toast(_t('panel.map.routeError', 'Could not parse route data.'), 'warn');
+          _updateStats();
+        }
+      };
+      xhr.onerror = function () {
+        _toast(_t('panel.map.routeError', 'Network error — check your connection.'), 'warn');
+        _updateStats();
+      };
+      xhr.ontimeout = function () {
+        _toast(_t('panel.map.routeError', 'Route calculation timed out.'), 'warn');
+        _updateStats();
+      };
+      xhr.send(JSON.stringify({ coordinates: coords, elevation: true }));
+    } catch (_) {
+      _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
+      _updateStats();
+    }
+  }
+
+  // ── Draw route polyline on the Leaflet map ──
+  function _drawRoutePolyline(feature) {
+    if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+    var L = window.L;
+    var mi = window.mapLeaflet.mapInstance;
+    // Remove previous route + step markers + dist markers if any
+    if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
+    if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
+    if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
+    var routeCoords = (feature.geometry && feature.geometry.coordinates) || [];
+    var latlngs = [];
+    for (var i = 0; i < routeCoords.length; i++) {
+      latlngs.push([routeCoords[i][1], routeCoords[i][0]]);
+    }
+    if (latlngs.length < 2) return;
+    mi._mpRoute = L.polyline(latlngs, {
+      color: '#06b6d4', weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round'
+    }).addTo(mi);
+    mi.fitBounds(mi._mpRoute.getBounds(), { padding: [40, 40] });
+    setTimeout(function () { if (mi) mi.invalidateSize(); }, 100);
+
+    // ── Distance markers every 1km along the route ──
+    if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
+    var distGroup = L.layerGroup();
+    var cumDist = 0;
+    var kmTarget = 1;
+    for (var d = 1; d < latlngs.length; d++) {
+      var segLen = _haversineKm(latlngs[d - 1][0], latlngs[d - 1][1], latlngs[d][0], latlngs[d][1]);
+      cumDist += segLen;
+      if (cumDist >= kmTarget) {
+        var pct = 1 - (cumDist - kmTarget) / (segLen || 0.001);
+        var mLat = latlngs[d][0] * pct + latlngs[d - 1][0] * (1 - pct);
+        var mLon = latlngs[d][1] * pct + latlngs[d - 1][1] * (1 - pct);
+        var dot = L.circleMarker([mLat, mLon], {
+          radius: 4, fillColor: '#fbbf24', fillOpacity: 0.9,
+          color: '#fff', weight: 1.5, opacity: 1,
+          className: 'mp-dist-marker-dot'
+        });
+        dot.bindTooltip(kmTarget + 'km', {
+          permanent: true, direction: 'top', offset: [0, -2],
+          className: 'mp-dist-marker'
+        });
+        distGroup.addLayer(dot);
+        kmTarget++;
+      }
+    }
+    distGroup.addTo(mi);
+    mi._mpDistMarkers = distGroup;
+
+    // ── Draw numbered step markers on the route ──
+    var segments = (feature.properties && feature.properties.segments) || [];
+    var allSteps = [];
+    for (var s = 0; s < segments.length; s++) {
+      var seg = segments[s];
+      if (seg.steps && seg.steps.length) {
+        for (var st = 0; st < seg.steps.length; st++) allSteps.push(seg.steps[st]);
+      }
+    }
+    if (!allSteps.length) return;
+    var maxMarkers = Math.min(allSteps.length, 8);
+      var STEP_NUMS = ['①','②','③','④','⑤','⑥','⑦','⑧'];
+    var stepGroup = L.layerGroup();
+    for (var m = 0; m < maxMarkers; m++) {
+      var step = allSteps[m];
+      var wp = step.way_points;
+      if (!wp || wp.length < 2 || !routeCoords.length) continue;
+      var midIdx = Math.floor((wp[0] + wp[1]) / 2);
+      if (midIdx < 0 || midIdx >= routeCoords.length) continue;
+      var mLon = routeCoords[midIdx][0];
+      var mLat = routeCoords[midIdx][1];
+      var mkr = L.circleMarker([mLat, mLon], {
+        radius: 11, fillColor: '#06b6d4', fillOpacity: 0.85,
+        color: 'rgba(0,0,0,0.25)', weight: 1, opacity: 1,
+        className: 'mp-step-map-marker'
+      });
+      mkr.bindTooltip(STEP_NUMS[m] || String(m + 1), {
+        permanent: true, direction: 'center',
+        className: 'mp-step-map-label'
+      });
+      stepGroup.addLayer(mkr);
+    }
+    stepGroup.addTo(mi);
+    mi._mpStepMarkers = stepGroup;
+
+    // ── Map-to-chart hover: highlight elevation profile when hovering route ──
+    // Compute cumulative distances for each route vertex so we can map latlng → chart X
+    var cumDists = [0];
+    for (var cd = 1; cd < latlngs.length; cd++) {
+      cumDists.push(cumDists[cd - 1] + _haversineKm(latlngs[cd - 1][0], latlngs[cd - 1][1], latlngs[cd][0], latlngs[cd][1]));
+    }
+    var _routeTotalDist = cumDists[cumDists.length - 1] || 1;
+    // Build a step-lookup: for each route vertex index, which step covers it
+    var _stepLookup = new Array(latlngs.length);
+    for (var sl = 0; sl < latlngs.length; sl++) _stepLookup[sl] = -1;
+    for (var ss = 0; ss < allSteps.length; ss++) {
+      var wp = allSteps[ss].way_points;
+      if (!wp || wp.length < 2) continue;
+      for (var wi = wp[0]; wi <= wp[1] && wi < latlngs.length; wi++) {
+        _stepLookup[wi] = ss;
+      }
+    }
+    // Create a shared tooltip for step hover (created once, repositioned on mousemove)
+    var _stepTooltip = L.tooltip({ direction: 'top', offset: [0, -8], className: 'mp-route-step-tooltip', opacity: 0.92 });
+    mi._mpRoute.on('mousemove', function (e) {
+      // Find the closest vertex on the route to the hovered latlng
+      var hLat = e.latlng.lat, hLon = e.latlng.lng;
+      var bestIdx = 0, bestDist = Infinity;
+      for (var ri = 0; ri < latlngs.length; ri++) {
+        var d = _haversineKm(hLat, hLon, latlngs[ri][0], latlngs[ri][1]);
+        if (d < bestDist) { bestDist = d; bestIdx = ri; }
+      }
+      var routeDist = cumDists[bestIdx];
+      var chartX = _elevVB.padX + (routeDist / _routeTotalDist) * (_elevVB.W - _elevVB.padX * 2);
+      _showElevCursor(chartX, routeDist);
+      // Show step tooltip
+      var stepIdx = _stepLookup[bestIdx];
+      if (stepIdx >= 0 && stepIdx < allSteps.length) {
+        var stp = allSteps[stepIdx];
+        var distM = stp.distance || 0;
+        var distStr = distM >= 1000 ? (distM / 1000).toFixed(1) + ' km' : Math.round(distM) + ' m';
+        _stepTooltip.setLatLng(e.latlng).setContent('<b>' + (stepIdx + 1) + '.</b> ' + (stp.instruction || 'Continue') + ' <span style="color:#94a3b8;font-size:9px;">· ' + distStr + '</span>');
+        if (!mi.hasLayer(_stepTooltip)) _stepTooltip.addTo(mi);
+      } else {
+        if (mi.hasLayer(_stepTooltip)) mi.removeLayer(_stepTooltip);
+      }
+    });
+    mi._mpRoute.on('mouseout', function () {
+      _showElevCursor(-1, 0);
+      if (mi.hasLayer(_stepTooltip)) mi.removeLayer(_stepTooltip);
+    });
+  }
+
+  /** Position the elevation chart cursor from an external caller (map route hover).
+   *  chartX = SVG viewBox x-coordinate; pass -1 to hide. */
+  function _showElevCursor(chartX, distKm) {
+    if (!_slotEl) return;
+    var cursor = _slotEl.querySelector('#mp-elev-cursor');
+    var tipRect = _slotEl.querySelector('#mp-elev-tooltip');
+    var tipText = _slotEl.querySelector('#mp-elev-tooltip-text');
+    if (!cursor || !tipRect || !tipText) return;
+    if (chartX < 0 || !isFinite(chartX)) {
+      cursor.style.display = 'none';
+      tipRect.style.display = 'none';
+      tipText.style.display = 'none';
+      return;
+    }
+    var W = _elevVB.W, H = _elevVB.H, padX = _elevVB.padX, padY = _elevVB.padY;
+    var clampedX = Math.max(padX, Math.min(W - padX, chartX));
+    cursor.setAttribute('x1', clampedX); cursor.setAttribute('x2', clampedX);
+    cursor.setAttribute('y1', padY); cursor.setAttribute('y2', H - padY);
+    cursor.style.display = '';
+    var tipW = 70, tipH = 24;
+    var tipX = clampedX - tipW / 2;
+    if (tipX < 2) tipX = 2;
+    if (tipX + tipW > W - 2) tipX = W - tipW - 2;
+    tipRect.setAttribute('x', tipX); tipRect.setAttribute('y', 2);
+    tipRect.setAttribute('width', tipW); tipRect.setAttribute('height', tipH);
+    tipRect.style.display = '';
+    tipText.setAttribute('x', tipX + tipW / 2);
+    tipText.setAttribute('y', 18);
+    tipText.textContent = distKm.toFixed(0) + ' km';
+    tipText.style.display = '';
+  }
+
+  // ── Push real elevation data from ORS geometry into waypoints ──
+  function _pushElevationData(feature) {
+    if (!_slotEl) return;
+    var coords = (feature.geometry && feature.geometry.coordinates) || [];
+    if (!coords.length || coords[0].length < 3) return;  // no elevation in response
+    _routeElevCoords = coords;  // cache full geometry for detailed chart
+    var wps = _panelState.waypoints;
+    // For each waypoint, find the closest point on the route geometry
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      var minDist = Infinity, bestElev = 0;
+      for (var c = 0; c < coords.length; c++) {
+        if (coords[c].length < 3) continue;
+        var dLat = (wp.lat - coords[c][1]) * 111320;
+        var dLon = (wp.lon - coords[c][0]) * 111320 * Math.cos(wp.lat * Math.PI / 180);
+        var dist = Math.sqrt(dLat * dLat + dLon * dLon);
+        if (dist < minDist) { minDist = dist; bestElev = coords[c][2]; }
+      }
+      if (minDist < 500) wps[w].elev = Math.round(bestElev);
+    }
+    _evaluateElevationVisibility();
+    _renderElevationChart();
+  }
+
+  // ── Render a powerful route elevation profile using all ORS geometry points ──
+  function _renderElevationChart() {
+    if (!_slotEl) return;
+    var chartEl = _slotEl.querySelector('#mp-elevation-chart');
+    if (!chartEl) return;
+    var W = _elevVB.W, H = _elevVB.H, padX = _elevVB.padX, padY = _elevVB.padY;
+    // Use full ORS geometry for a smooth, detailed profile
+    var coords = _routeElevCoords;
+    if (!coords || coords.length < 2) {
+      // Fallback: use waypoint elevations
+      var wps = _panelState.waypoints;
+      var elevData = [];
+      for (var i = 0; i < wps.length; i++) {
+        if (wps[i] && typeof wps[i].elev === 'number') elevData.push(wps[i].elev);
+      }
+      if (elevData.length < 2) return;
+      var minE = Math.min.apply(null, elevData);
+      var maxE = Math.max.apply(null, elevData);
+      var range = maxE - minE || 1;
+      var pts = '';
+      for (var p = 0; p < elevData.length; p++) {
+        var x = padX + (p / (elevData.length - 1)) * (W - padX * 2);
+        var y = padY + (1 - (elevData[p] - minE) / range) * (H - padY * 2);
+        pts += (p === 0 ? 'M' : 'L') + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+      }
+      var areaPath = pts + 'L ' + (W - padX) + ' ' + (H - padY) + ' L ' + padX + ' ' + (H - padY) + ' Z';
+      var totalDist = 0;
+      // Build cumDists matching elevData (only waypoints that HAVE elevation)
+      var fbCumDists = [0];
+      var fbTD = 0;
+      for (var d = 0; d < wps.length - 1; d++) {
+        fbTD += _haversineKm(wps[d].lat, wps[d].lon, wps[d+1].lat, wps[d+1].lon);
+        if (wps[d+1] && typeof wps[d+1].elev === 'number') fbCumDists.push(fbTD);
+      }
+      totalDist = fbTD;
+      var fbCoords = [];
+      for (var fc = 0; fc < wps.length; fc++) fbCoords.push([wps[fc].lon, wps[fc].lat]);
+      _buildElevSvg(chartEl, W, H, padX, padY, pts, areaPath, minE, maxE, range, totalDist, [], elevData, fbCumDists, fbCoords);
+      return;
+    }
+    // ── Full geometry path ──
+    // Compute cumulative distances and elevation range from all coords
+    var cumDists = [0];
+    var elevs = [coords[0][2]];
+    var minE = coords[0][2], maxE = coords[0][2];
+    for (var ci = 1; ci < coords.length; ci++) {
+      if (coords[ci].length < 3) continue;
+      cumDists.push(cumDists[cumDists.length - 1] + _haversineKm(coords[ci-1][1], coords[ci-1][0], coords[ci][1], coords[ci][0]));
+      elevs.push(coords[ci][2]);
+      if (coords[ci][2] < minE) minE = coords[ci][2];
+      if (coords[ci][2] > maxE) maxE = coords[ci][2];
+    }
+    var totalDist = cumDists[cumDists.length - 1] || 1;
+    var range = maxE - minE || 1;
+    // Build smooth path from all geometry points
+    var pts = '';
+    for (var pc = 0; pc < cumDists.length; pc++) {
+      var cx = padX + (cumDists[pc] / totalDist) * (W - padX * 2);
+      var cy = padY + (1 - (elevs[pc] - minE) / range) * (H - padY * 2);
+      pts += (pc === 0 ? 'M' : 'L') + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ';
+    }
+    var areaPath = pts + 'L ' + (W - padX) + ' ' + (H - padY) + ' L ' + padX + ' ' + (H - padY) + ' Z';
+    // Waypoint positions on the profile (closest on route geometry → chart X)
+    var wps = _panelState.waypoints;
+    var wpMarkers = [];
+    var wpColors = { origin: '#10b981', dest: '#e67e22' };
+    for (var wi = 0; wi < wps.length; wi++) {
+      var wp = wps[wi];
+      var bestCi = 0, bestDist = Infinity;
+      for (var wc = 0; wc < coords.length; wc++) {
+        if (coords[wc].length < 3) continue;
+        var d = _haversineKm(wp.lat, wp.lon, coords[wc][1], coords[wc][0]);
+        if (d < bestDist) { bestDist = d; bestCi = wc; }
+      }
+      var wpx = padX + (cumDists[bestCi] / totalDist) * (W - padX * 2);
+      var wpy = padY + (1 - (coords[bestCi][2] - minE) / range) * (H - padY * 2);
+      var wpc = wpColors[wp.type] || '#3b82f6';
+      wpMarkers.push({ x: wpx, y: wpy, color: wpc, num: wi + 1 });
+    }
+    _buildElevSvg(chartEl, W, H, padX, padY, pts, areaPath, minE, maxE, range, totalDist, wpMarkers, elevs, cumDists, coords);
+  }
+
+  /** Build the final SVG markup and wire interactive hover.
+   *  @param {number[]} elevs — elevation values for each geometry point
+   *  @param {number[]} cumDists — cumulative distance (km) for each geometry point */
+  function _buildElevSvg(chartEl, W, H, padX, padY, pts, areaPath, minE, maxE, range, totalDist, wpMarkers, elevs, cumDists, coords) {
+    // ── Grid lines every 25% of elevation range ──
+    var gridLines = '';
+    var gridSteps = 4;
+    for (var g = 0; g <= gridSteps; g++) {
+      var gy = padY + (g / gridSteps) * (H - padY * 2);
+      gridLines += '<line x1="' + padX + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padX) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.05)" stroke-width="0.5"/>';
+    }
+    // ── Km markers every 1km (matching map distance markers) ──
+    var kmMarkers = '';
+    var kmStep = 1;
+    for (var km = 0; km <= Math.floor(totalDist); km += kmStep) {
+      var kx = padX + (km / totalDist) * (W - padX * 2);
+      if (kx > W - padX) break;
+      kmMarkers += '<line x1="' + kx.toFixed(1) + '" y1="' + padY + '" x2="' + kx.toFixed(1) + '" y2="' + (H - padY + 4) + '" stroke="rgba(255,255,255,0.06)" stroke-width="0.5"/>';
+      kmMarkers += '<text x="' + kx.toFixed(0) + '" y="' + (H - 2) + '" fill="#64748b" font-size="8" font-weight="700" text-anchor="middle" font-family="Outfit,sans-serif">' + km + '</text>';
+    }
+    // ── Waypoint dots on the chart ──
+    var wpDots = '';
+    for (var w = 0; w < wpMarkers.length; w++) {
+      var wm = wpMarkers[w];
+      wpDots += '<circle cx="' + wm.x.toFixed(1) + '" cy="' + wm.y.toFixed(1) + '" r="4" fill="' + wm.color + '" stroke="#fff" stroke-width="1.5" class="mp-elev-wp-dot"/>';
+      wpDots += '<text x="' + wm.x.toFixed(0) + '" y="' + (wm.y - 8) + '" fill="' + wm.color + '" font-size="9" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + wm.num + '</text>';
+    }
+    chartEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart" id="mp-elev-svg">'
+      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
+      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/></linearGradient></defs>'
+      // Grid lines
+      + gridLines + kmMarkers
+      // Area fill + profile line
+      + '<path d="' + areaPath + '" fill="url(#mpElevArea)"/>'
+      + '<path d="' + pts + '" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+      // Waypoint markers
+      + wpDots
+      // Min/max elevation labels
+      + '<text x="' + padX + '" y="12" fill="#94a3b8" font-size="9" font-weight="700" font-family="Outfit,sans-serif">' + Math.round(minE).toLocaleString() + 'm</text>'
+      + '<text x="' + (W - padX) + '" y="12" fill="#94a3b8" font-size="9" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + Math.round(maxE).toLocaleString() + 'm</text>'
+      // Total distance label
+      + '<text x="' + (W / 2) + '" y="' + (H - 2) + '" fill="#06b6d4" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + totalDist.toFixed(0) + ' km</text>'
+      // Interactive cursor line + tooltip (hidden initially)
+      + '<line x1="0" y1="' + padY + '" x2="0" y2="' + (H - padY) + '" class="mp-elev-cursor" id="mp-elev-cursor" style="display:none;"/>'
+      + '<rect x="0" y="0" width="0" height="0" class="mp-elev-tooltip" id="mp-elev-tooltip" style="display:none;"/>'
+      + '<text x="0" y="0" class="mp-elev-tooltip-text" id="mp-elev-tooltip-text" style="display:none;"></text></svg>';
+    // Wire interactive hover
+    _wireElevHover(chartEl, W, H, padX, padY, elevs, cumDists, minE, range, totalDist, coords);
+  }
+
+  /** Wire the mousemove hover interaction on the elevation SVG.
+   *  Also places a pulsing dot on the Leaflet map at the hovered route position
+   *  so the user can visually correlate the elevation profile with the map route. */
+  function _wireElevHover(chartEl, W, H, padX, padY, elevs, cumDists, minE, range, totalDist, coords) {
+    setTimeout(function () {
+      var svg = chartEl.querySelector('#mp-elev-svg');
+      var cursor = chartEl.querySelector('#mp-elev-cursor');
+      var tipRect = chartEl.querySelector('#mp-elev-tooltip');
+      var tipText = chartEl.querySelector('#mp-elev-tooltip-text');
+      if (!svg || !cursor || !tipRect || !tipText) return;
+      var L = window.L;
+      var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+      // Shared bracket-interpolation helper (used by mousemove + click handlers)
+      function _bracket(frac) {
+        var interpDist = frac * totalDist;
+        var bi = 0, t = 0, lat, lon, elev;
+        if (elevs && cumDists && cumDists.length > 1) {
+          for (; bi < cumDists.length - 1; bi++) {
+            if (cumDists[bi] / totalDist >= frac) break;
+          }
+          bi = Math.max(0, Math.min(bi, cumDists.length - 2));
+          if (bi > 0 && cumDists[bi] / totalDist >= frac && cumDists[bi - 1] / totalDist < frac) bi = bi - 1;
+          t = totalDist > 0 ? (interpDist - cumDists[bi]) / Math.max(0.001, cumDists[bi + 1] - cumDists[bi]) : 0;
+          if (t < 0) t = 0; if (t > 1) t = 1;
+          elev = elevs[bi] + t * (elevs[bi + 1] - elevs[bi]);
+          if (coords && coords.length > bi + 1) {
+            lat = coords[bi][1] + t * (coords[bi + 1][1] - coords[bi][1]);
+            lon = coords[bi][0] + t * (coords[bi + 1][0] - coords[bi][0]);
+          }
+        }
+        return { bi: bi, t: t, lat: lat, lon: lon, elev: elev, dist: interpDist };
+      }
+
+      svg.addEventListener('mousemove', function (e) {
+        var pt = svg.createSVGPoint();
+        pt.x = e.clientX; pt.y = e.clientY;
+        var svgPt = pt.matrixTransform(svg.getScreenCTM().inverse());
+        var mx = svgPt.x;
+        if (mx < padX || mx > W - padX) { cursor.style.display = 'none'; tipRect.style.display = 'none'; tipText.style.display = 'none'; _hideMapElevMarker(); return; }
+        var frac = (mx - padX) / (W - padX * 2);
+        var bp = _bracket(frac);
+        var interpElev = typeof bp.elev === 'number' ? bp.elev : (minE + frac * range);
+        var interpDist = bp.dist;
+        interpY = padY + (1 - (interpElev - minE) / Math.max(1, range)) * (H - padY * 2);
+        cursor.setAttribute('x1', mx); cursor.setAttribute('x2', mx);
+        cursor.setAttribute('y1', padY); cursor.setAttribute('y2', H - padY);
+        cursor.style.display = '';
+        var tipW = 80, tipH = 24;
+        var tipX = mx - tipW / 2;
+        if (tipX < 2) tipX = 2;
+        if (tipX + tipW > W - 2) tipX = W - tipW - 2;
+        var tipY = interpY - tipH - 8;
+        if (tipY < 2) tipY = interpY + 8;
+        tipRect.setAttribute('x', tipX); tipRect.setAttribute('y', tipY);
+        tipRect.setAttribute('width', tipW); tipRect.setAttribute('height', tipH);
+        tipRect.style.display = '';
+        tipText.setAttribute('x', tipX + tipW / 2);
+        tipText.setAttribute('y', tipY + 16);
+        tipText.textContent = interpDist.toFixed(1) + ' km  \u00b7  ' + Math.round(interpElev).toLocaleString() + 'm';
+        tipText.style.display = '';
+      });
+      svg.addEventListener('click', function (e) {
+        // Interpolate lat/lon at the click point and fly the map there
+        if (!mi || !L) return;
+        var pt = svg.createSVGPoint();
+        pt.x = e.clientX; pt.y = e.clientY;
+        var svgPt = pt.matrixTransform(svg.getScreenCTM().inverse());
+        var mx = svgPt.x;
+        if (mx < padX || mx > W - padX) return;
+        var frac = (mx - padX) / (W - padX * 2);
+        var interpDist = frac * totalDist;
+        var lat, lon;
+        if (elevs && cumDists && cumDists.length > 1 && coords && coords.length > 1) {
+          var bi = 0;
+          for (; bi < cumDists.length - 1; bi++) {
+            if (cumDists[bi] / totalDist >= frac) break;
+          }
+          bi = Math.max(0, Math.min(bi, cumDists.length - 2));
+          if (bi > 0 && cumDists[bi] / totalDist >= frac && cumDists[bi - 1] / totalDist < frac) bi = bi - 1;
+          var t = totalDist > 0 ? (interpDist - cumDists[bi]) / Math.max(0.001, cumDists[bi + 1] - cumDists[bi]) : 0;
+          if (t < 0) t = 0; if (t > 1) t = 1;
+          if (coords.length > bi + 1) {
+            lat = coords[bi][1] + t * (coords[bi + 1][1] - coords[bi][1]);
+            lon = coords[bi][0] + t * (coords[bi + 1][0] - coords[bi][0]);
+          }
+        }
+        if (typeof lat === 'number' && typeof lon === 'number') {
+          mi.flyTo([lat, lon], Math.max(mi.getZoom(), 13), { duration: 0.6 });
+        }
+      });
+      svg.addEventListener('mouseleave', function () {
+        cursor.style.display = 'none';
+        tipRect.style.display = 'none';
+        tipText.style.display = 'none';
+        _hideMapElevMarker();
+      });
+    }, 20);
+  }
+
+  /** Show a pulsing dot on the Leaflet map at the given lat/lon. */
+  function _showMapElevMarker(mi, L, lat, lon) {
+    if (!mi || !L) return;
+    if (mi._mpElevHoverMarker) {
+      mi._mpElevHoverMarker.setLatLng([lat, lon]);
+    } else {
+      mi._mpElevHoverMarker = L.circleMarker([lat, lon], {
+        radius: 8,
+        color: '#06b6d4',
+        fillColor: '#06b6d4',
+        fillOpacity: 0.35,
+        weight: 2,
+        interactive: false,
+        pane: 'markerPane',
+        className: 'mp-elev-hover-pulse'
+      }).addTo(mi);
+    }
+  }
+
+  /** Hide/remove the map elevation hover marker. */
+  function _hideMapElevMarker() {
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (mi && mi._mpElevHoverMarker) {
+      mi.removeLayer(mi._mpElevHoverMarker);
+      mi._mpElevHoverMarker = null;
+    }
+  }
+
+  // ── Render route details panel (turn-by-turn steps from ORS) ──
+  function _renderRouteDetails() {
+    if (!_slotEl) return;
+    var section = _slotEl.querySelector('#mp-route-details');
+    var body = _slotEl.querySelector('#mp-route-details-body');
+    if (!section || !body) return;
+    if (!_routeFeature) { section.style.display = 'none'; _hideTransportBadge(); _setRouteDependentVisible(false); return; }
+    var ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+    var LABELS = { walk: 'Walking', cycle: 'Cycling', car: 'Driving', bus: 'Bus' };
+    var modeLabel = _lastTransportMode ? ((ICONS[_lastTransportMode] || '🚶') + ' ' + (LABELS[_lastTransportMode] || 'Walking')) : '';
+    // Update header to show transport mode
+    var header = _slotEl.querySelector('#mp-route-details-header');
+    if (header) {
+      header.innerHTML = '📋 <span data-i18n="panel.map.routeDetails">Route Details</span>'
+        + (modeLabel ? ' <span class="mp-route-details-mode">· ' + modeLabel + '</span>' : '')
+        + '<span class="mp-route-details-chevron" aria-hidden="true">▼</span>';
+      _applyI18n(header);
+    }
+    // Check if we have segments with steps
+    var segments = (_routeFeature.properties && _routeFeature.properties.segments) || [];
+    var allSteps = [];
+    for (var s = 0; s < segments.length; s++) {
+      var seg = segments[s];
+      if (seg.steps && seg.steps.length) {
+        for (var st = 0; st < seg.steps.length; st++) {
+          allSteps.push(seg.steps[st]);
+        }
+      }
+    }
+    if (!allSteps.length) { section.style.display = 'none'; return; }
+    section.style.display = '';
+    _setRouteDependentVisible(true);
+    // Get geometry coordinates for step position lookups
+    var routeCoords = (_routeFeature.geometry && _routeFeature.geometry.coordinates) || [];
+    // Build steps HTML — show first 8 steps max for brevity in sidebar
+    var maxSteps = Math.min(allSteps.length, 8);
+    var h = '';
+    var totalDist = 0;
+    // Numbered circle glyphs for steps 1–8
+    var STEP_NUMS = ['①','②','③','④','⑤','⑥','⑦','⑧'];
+    for (var i = 0; i < maxSteps; i++) {
+      var step = allSteps[i];
+      var distM = step.distance || 0;
+      totalDist += distM;
+      var distStr = distM < 1000 ? (Math.round(distM) + ' m') : ((distM / 1000).toFixed(1) + ' km');
+      // Clean HTML entities from ORS instruction
+      var instr = String(step.instruction || 'Continue').replace(/<[^>]*>/g, '');
+      var icon = _routeStepIcon(step.type);
+      // Resolve step coordinate: use way_points mid-index into route geometry
+      var stepLat = 0, stepLon = 0;
+      var wp = step.way_points;
+      if (wp && wp.length >= 2 && routeCoords.length) {
+        var midIdx = Math.floor((wp[0] + wp[1]) / 2);
+        if (midIdx >= 0 && midIdx < routeCoords.length) {
+          stepLon = routeCoords[midIdx][0];
+          stepLat = routeCoords[midIdx][1];
+        }
+      }
+      h += '<div class="mp-route-step" role="button" tabindex="0"'
+        + ' data-step-lat="' + stepLat.toFixed(6) + '" data-step-lon="' + stepLon.toFixed(6) + '"'
+        + ' data-step-idx="' + i + '" title="Click to view on map">'
+        + '<span class="mp-route-step-num" aria-hidden="true">' + (STEP_NUMS[i] || (i + 1)) + '</span>'
+        + '<span class="mp-route-step-icon" aria-hidden="true">' + icon + '</span>'
+        + '<span class="mp-route-step-instr">' + _escM(instr) + '</span>'
+        + '<span class="mp-route-step-dist">' + distStr + '</span>'
+        + '</div>';
+    }
+    if (allSteps.length > maxSteps) {
+      h += '<div class="mp-route-step more">'
+        + '<span class="mp-route-step-num" aria-hidden="true">···</span>'
+        + '<span class="mp-route-step-icon" aria-hidden="true">···</span>'
+        + '<span class="mp-route-step-instr">+ ' + (allSteps.length - maxSteps) + ' more steps</span>'
+        + '<span class="mp-route-step-dist">—</span>'
+        + '</div>';
+    }
+    body.innerHTML = h;
+    // Make steps clickable → center map on step location
+    var stepEls = body.querySelectorAll('.mp-route-step[data-step-lat]');
+    for (var se = 0; se < stepEls.length; se++) {
+      (function (el) {
+        el.addEventListener('click', function () {
+          var lat = parseFloat(el.getAttribute('data-step-lat'));
+          var lon = parseFloat(el.getAttribute('data-step-lon'));
+          if (!isNaN(lat) && !isNaN(lon) && lat !== 0 && lon !== 0
+            && window.mapLeaflet && window.mapLeaflet.mapInstance
+            && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
+            window.mapLeaflet.mapInstance.flyTo([lat, lon], 16, { duration: 0.5 });
+          }
+        });
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+        });
+      })(stepEls[se]);
+    }
+  }
+
+  /** Map ORS step type (integer) to a Unicode icon. */
+  function _routeStepIcon(type) {
+    // ORS step types: 0=left, 1=right, 2=sharp-left, 3=sharp-right,
+    // 4=slight-left, 5=slight-right, 6=straight, 7=enter-roundabout,
+    // 8=leave-roundabout, 9=u-turn, 10=arrive, 11-14=depart/keep/ferry/etc.
+    switch (type) {
+      case 0: case 2: return '↰';   // left / sharp-left
+      case 4: return '↖';          // slight-left
+      case 1: case 3: return '↱';  // right / sharp-right
+      case 5: return '↗';          // slight-right
+      case 6: return '↑';          // straight
+      case 7: case 8: return '⟳';  // roundabout
+      case 9: return '↶';          // u-turn
+      case 10: return '🏁';         // arrive
+      default: return '→';
+    }
+  }
+
+  // ── Update stats from real route response ──
+  /** Format total seconds → human-readable "Xh Ym" or "Ym" string. */
+  function _fmtDuration(totalSec) {
+    var h = Math.floor(totalSec / 3600);
+    var m = Math.round((totalSec % 3600) / 60);
+    if (m === 60) { h++; m = 0; }
+    return h > 0 ? (h + 'h ' + m + 'm') : (m + 'm');
+  }
+
+  /** Sum positive elevation deltas across geometry coords [lon,lat,elev]. */
+  function _computeAscentFromCoords(feature) {
+    var coords = (feature && feature.geometry && feature.geometry.coordinates) || _routeElevCoords;
+    if (!coords || coords.length < 2) return 0;
+    var total = 0;
+    for (var c = 1; c < coords.length; c++) {
+      if (coords[c].length < 3 || coords[c - 1].length < 3) continue;
+      var d = coords[c][2] - coords[c - 1][2];
+      if (d > 0) total += d;
+    }
+    return Math.round(total);
+  }
+
+  function _updateStatsFromRoute(feature) {
+    if (!_slotEl) return;
+    var summary = feature.properties && feature.properties.summary;
+    if (!summary) return;
+    var km = (summary.distance / 1000).toFixed(1);
+    var durStr = _fmtDuration(Math.round(summary.duration || 0));
+    var elevGain = Math.round(summary.ascent || _computeAscentFromCoords(feature) || 0);
+    var distEl = _slotEl.querySelector('#mp-stat-dist');
+    var elevEl = _slotEl.querySelector('#mp-stat-elev');
+    var durEl = _slotEl.querySelector('#mp-stat-dur');
+    if (distEl) distEl.textContent = km + ' km';
+    if (elevEl) elevEl.textContent = '+' + elevGain.toLocaleString() + ' m';
+    if (durEl) durEl.textContent = '~' + durStr;
+    var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
+    if (calcBtn) calcBtn.classList.add('has-route');
+    // Show transport mode badge next to Route Statistics title
+    _showTransportBadge();
+    // Warn if no elevation data came back from the server (neither ORS nor coords)
+    if (!elevGain) {
+      _toast(_t('panel.map.noElevation', 'No elevation data from server — ascent shown as estimate.'), 'info');
+    }
+    // Also push approximate elevation data into waypoints for the elevation profile
+    var wps = _panelState.waypoints;
+    if (wps.length >= 2 && elevGain > 0) {
+      var stepElev = Math.round(elevGain / (wps.length - 1));
+      for (var w = 0; w < wps.length; w++) {
+        wps[w].elev = w * stepElev;
+      }
+      _evaluateElevationVisibility();
+    }
+  }
+
+  /** Show the transport mode badge next to "Route Statistics" title. */
+  function _showTransportBadge() {
+    if (!_slotEl || !_lastTransportMode) return;
+    var badge = _slotEl.querySelector('#mp-transport-badge');
+    if (!badge) return;
+    var ICONS = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
+    var LABELS = { walk: 'Walking', cycle: 'Cycling', car: 'Driving', bus: 'Bus' };
+    badge.textContent = (ICONS[_lastTransportMode] || '🚶') + ' ' + (LABELS[_lastTransportMode] || 'Walking');
+    badge.style.display = '';
+  }
+
+  /** Hide the transport badge (called when stats reset). */
+  function _hideTransportBadge() {
+    if (!_slotEl) return;
+    var badge = _slotEl.querySelector('#mp-transport-badge');
+    if (badge) badge.style.display = 'none';
+  }
+
   // ── Update stats from waypoints ──
   function _updateStats() {
     if (!_slotEl) return;
@@ -827,7 +2072,17 @@
       if (distEl) distEl.textContent = '--';
       if (elevEl) elevEl.textContent = '+-- m';
       if (durEl) durEl.textContent = '-- hrs';
-      if (calcBtn) calcBtn.disabled = true;
+      if (calcBtn) calcBtn.classList.remove('has-route');
+      // Hide route details when stats reset
+      _routeFeature = null;
+      _routeElevCoords = null;
+      _renderRouteDetails();
+      _hideTransportBadge();
+      return;
+    }
+    // Prefer cached ORS route data when available
+    if (_routeFeature) {
+      _updateStatsFromRoute(_routeFeature);
       return;
     }
     var totalDist = 0;
@@ -835,11 +2090,11 @@
       totalDist += _haversineKm(wps[i].lat, wps[i].lon, wps[i + 1].lat, wps[i + 1].lon);
     }
     var estAscent = Math.round(totalDist * 25);
-    var estHours = totalDist / 4.5;
-    if (calcBtn) calcBtn.disabled = false;
+    var estDur = _fmtDuration(Math.round((totalDist / 4.5) * 60 * 60));
+    if (calcBtn) calcBtn.classList.add('has-route');
     if (distEl) distEl.textContent = totalDist < 1 ? (Math.round(totalDist * 1000) + ' m') : (totalDist.toFixed(0) + ' km');
     if (elevEl) elevEl.textContent = '+~' + estAscent.toLocaleString() + ' m';
-    if (durEl) durEl.textContent = '~' + Math.round(estHours) + ' hrs';
+    if (durEl) durEl.textContent = '~' + estDur;
     // Re-evaluate elevation visibility — hide section if elevation data disappeared
     _evaluateElevationVisibility();
   }
@@ -872,8 +2127,11 @@
   var MapPanel = {
     mount: mount,
     unmount: unmount,
+    /** Always returns the CURRENT waypoints array (not a stale reference). */
+    getWaypoints: function () { return _panelState.waypoints; },
     refresh: function (slotEl, props) {
       _mapInitialized = false;
+      _geocodedName = '';
       if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
         try { window.MapService.close(); } catch (_) {}
       }
@@ -882,8 +2140,161 @@
     getContent: function (props) {
       var home = _mapPanelReadHome(props);
       return _panelState.view === 'full' ? _buildFullHtml(home) : _buildCondensedHtml(home);
+    },
+    /** Public hook for MapView's right-click context menu. */
+    addWaypoint: function (lat, lon, name) {
+      if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      _clearPendingWaypoint();  // clear any pending draft
+      var n = _panelState.waypoints.length;
+      var type = n === 0 ? 'origin' : 'waypt';
+      _panelState.waypoints.push({
+        lat: lat, lon: lon,
+        name: name || _geocodedName || ('Waypoint ' + (n + 1)),
+        type: type
+      });
+      if (_slotEl) {
+        _renderWaypointList();
+        _updateStats();
+        _highlightWaypointSection();
+      }
+      _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
+    },
+    /** Called by MapView's right-click context menu — removes a waypoint by index. */
+    removeWaypoint: function (idx) {
+      if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return;
+      var wp = _panelState.waypoints[idx];
+      var name = wp.name || ('Waypoint ' + (idx + 1));
+      _panelState.waypoints.splice(idx, 1);
+      if (_slotEl) {
+        _renderWaypointList();
+        _updateStats();
+      }
+      _toast('🗑️ ' + _escM(name) + ' removed', 'info');
+    },
+    /** Called by MapView on map click in inline mode — sets a draft waypoint
+     *  that the user can commit via the "+ Add Waypoint" button. */
+    setPendingWaypoint: function (lat, lon) {
+      if (typeof lat !== 'number' || typeof lon !== 'number') return;
+      // Remove previous pending marker from the Leaflet map
+      _clearPendingMarker();
+      _pendingWaypoint = { lat: lat, lon: lon };
+      // Place a visual pending marker on the map
+      _placePendingMarker(lat, lon);
+      // Update the button to show active state with coords
+      _updateAddWpBtn();
+      // Toast: show selected coordinates
+      _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
     }
   };
+
+  // ── Pending waypoint helpers (called from setPendingWaypoint & addWpBtn) ──
+
+  /** Place or replace a numbered pin marker on the Leaflet map. */
+  function _placePendingMarker(lat, lon) {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+    var L = window.L;
+    var mi = window.mapLeaflet.mapInstance;
+    // Remove any existing pending marker
+    _clearPendingMarker();
+    var num = _panelState.waypoints.length + 1;
+    mi._mpPendingMarker = L.marker([lat, lon], {
+      icon: L.divIcon({
+        html: '<div class="mp-pending-pin"><span class="mp-pending-pin-num">' + num + '</span><div class="mp-pending-pin-arrow"></div></div>',
+        className: 'mp-pending-pin-wrap',
+        iconSize: [32, 42],
+        iconAnchor: [16, 42]
+      })
+    }).addTo(mi).bindTooltip('Tap "+ Add Waypoint" to commit', {
+      direction: 'top', offset: [0, -22],
+      className: 'mp-pending-tooltip'
+    }).openTooltip();
+  }
+
+  /** Remove the pending marker from the map. */
+  function _clearPendingMarker() {
+    if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
+      var mi = window.mapLeaflet.mapInstance;
+      if (mi._mpPendingMarker) { try { mi.removeLayer(mi._mpPendingMarker); } catch (_) {} mi._mpPendingMarker = null; }
+    }
+  }
+
+  /** Clear pending state (marker + DOM). */
+  function _clearPendingWaypoint() {
+    _clearPendingMarker();
+    _pendingWaypoint = null;
+    _updateAddWpBtn();
+  }
+
+  /** Show or hide the route-dependent UI (stats, export btn, route details). */
+  function _setRouteDependentVisible(show) {
+    var wrap = _slotEl ? _slotEl.querySelector('#mp-route-dependent') : null;
+    if (wrap) wrap.style.display = show ? '' : 'none';
+  }
+
+  /** Clear the calculated route — removes polyline, step markers, dist markers,
+   *  hides route-dependent UI, resets calc button to no-route state. */
+  function _clearRoute() {
+    _routeFeature = null;
+    _lastTransportMode = '';
+    // Clear all route layers from the Leaflet map
+    if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
+      var mi = window.mapLeaflet.mapInstance;
+      if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
+      if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
+      if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
+    }
+    // Hide route-dependent UI
+    _renderRouteDetails();
+    _hideTransportBadge();
+    // Reset calc button to no-route appearance
+    if (_slotEl) {
+      var calcBtn = _slotEl.querySelector('#mp-calc-route-btn');
+      if (calcBtn) calcBtn.classList.remove('has-route');
+    }
+    _toast('Route cleared', 'info');
+  }
+
+  /** Remove waypoint markers from the Leaflet map. */
+  function _clearWaypointMarkers() {
+    if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
+      var mi = window.mapLeaflet.mapInstance;
+      if (mi._mpWpGroup) { try { mi.removeLayer(mi._mpWpGroup); } catch (_) {} mi._mpWpGroup = null; }
+      if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
+      if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
+      if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
+    }
+  }
+
+  /** Briefly highlight the waypoints section + scroll it into view. */
+  function _highlightWaypointSection() {
+    if (!_slotEl) return;
+    var list = _slotEl.querySelector('#mp-wp-list');
+    if (!list) return;
+    // Flash blue accent border on the waypoint list
+    list.classList.add('mp-wp-list-active');
+    setTimeout(function () { if (list) list.classList.remove('mp-wp-list-active'); }, 1200);
+    // Scroll the waypoint list into view inside the sidebar
+    if (list.scrollIntoView) { list.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+
+  /** Update the "+ Add Waypoint" button text + active class. */
+  function _updateAddWpBtn() {
+    if (!_slotEl) return;
+    var btn = _slotEl.querySelector('#mp-add-wp-btn');
+    if (!btn) return;
+    if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
+      btn.classList.add('active');
+      var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
+      btn.innerHTML = '<span aria-hidden="true">📍</span> Add Selected (' + shortCoords + ')';
+    } else {
+      btn.classList.remove('active');
+      btn.textContent = '+ Add Waypoint';
+      // Reapply i18n since we set textContent directly
+      if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+        try { window.globalReapplyI18n(btn); } catch (_) {}
+      }
+    }
+  }
 
   if (typeof window !== 'undefined') {
     window.MapPanel = MapPanel;

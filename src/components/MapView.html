@@ -216,6 +216,46 @@
     font-size: 10px !important;
     text-transform: uppercase !important;
   }
+
+  /* ── Map right-click context popover ─────────────────────────── */
+  .map-ctx-popover {
+    position: absolute; z-index: 6000;
+    background: rgba(15,20,35,0.97);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    min-width: 160px; overflow: hidden;
+  }
+  .map-ctx-popover:not(.hidden) {
+    animation: mpCtxPopIn 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  @keyframes mpCtxPopIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .map-ctx-popover.hidden { display: none; }
+  .map-ctx-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 14px; font-size: 11px; font-weight: 700;
+    color: #e2e8f0; cursor: pointer;
+    border: none; background: transparent; width: 100%;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
+    white-space: nowrap;
+  }
+  .map-ctx-item:hover { background: rgba(6,182,212,0.12); color: #06b6d4; padding-left: 18px; }
+  .map-ctx-item:active { background: rgba(6,182,212,0.2); transition: all 0.06s ease; }
+  .map-ctx-item:first-child { border-radius: 8px 8px 0 0; }
+  .map-ctx-item:last-child { border-radius: 0 0 8px 8px; }
+  .map-ctx-separator {
+    height: 1px; margin: 4px 10px;
+    background: rgba(255,255,255,0.08);
+  }
+  .map-ctx-coords {
+    padding: 6px 14px; font-size: 9px; font-weight: 600;
+    color: #64748b; border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-family: 'Outfit', monospace; letter-spacing: 0.3px;
+  }
 </style>
 
 <div id="map-view-modal" class="hidden">
@@ -249,6 +289,38 @@
       <div style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
         <div id="map-view-container" style="flex: 1; min-height: 0;">
           <div class="map-loading" id="map-loading-indicator">Loading map…</div>
+          <!-- Compass rose overlay -->
+          <div class="map-compass-rose" id="map-compass-rose" aria-hidden="true">
+            <div class="map-compass-needle">▲</div>
+            <div class="map-compass-label">N</div>
+            <div class="map-compass-bearing" id="map-compass-bearing">0°</div>
+          </div>
+          <!-- Right-click context popover (shown on map contextmenu) -->
+          <div class="map-ctx-popover hidden" id="map-ctx-popover" role="menu" aria-label="Map actions">
+            <div class="map-ctx-coords" id="map-ctx-coords">40.0000, -3.0000</div>
+            <button type="button" class="map-ctx-item" data-ctx-action="copy-coords" role="menuitem">
+              <span aria-hidden="true">📋</span> Copy Coordinates
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="add-waypoint" role="menuitem">
+              <span aria-hidden="true">📍</span> Add as Waypoint
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="check-forecast" role="menuitem">
+              <span aria-hidden="true">🌤️</span> Check Forecast
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="wikipedia" role="menuitem">
+              <span aria-hidden="true">📖</span> Wikipedia
+            </button>
+            <div class="map-ctx-separator" role="separator"></div>
+            <button type="button" class="map-ctx-item" data-ctx-action="google-maps" role="menuitem">
+              <span aria-hidden="true">🌍</span> See on Google Maps
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="openstreetmap" role="menuitem">
+              <span aria-hidden="true">🗺️</span> See on OpenStreetMap
+            </button>
+            <button type="button" class="map-ctx-item" data-ctx-action="delete-waypoint" role="menuitem" style="display:none;">
+              <span aria-hidden="true">🗑️</span> Delete Waypoint
+            </button>
+          </div>
         </div>
         <!-- ELEVATION PROFILE PATH at the bottom of the map body -->
         <div class="map-elevation-profile" style="background: rgba(0,0,0,0.4); border-top: 1px solid rgba(255,255,255,0.08); padding: 12px 18px; display: flex; flex-direction: column; gap: 8px;">
@@ -438,6 +510,7 @@
   const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request
+  var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by globalOpenMapView)
 
   // -------- Public entry point --------
   /**
@@ -476,6 +549,7 @@
     // instead of the fullscreen overlay.
     var inlineContainer = document.getElementById('map-inline-container');
     var isInline = !!(inlineContainer && document.body.contains(inlineContainer));
+    _mapIsInline = isInline;  // sync module-level var so ensureMap() can see it
     var mEl = document.getElementById('map-view-modal');
     if (isInline) {
       // Move the modal into the inline container and strip fullscreen CSS
@@ -784,13 +858,212 @@
         zoom: (config.defaults && config.defaults.zoom) || 12,
         minZoom: (config.defaults && config.defaults.minZoom) || 2,
         maxZoom: (config.defaults && config.defaults.maxZoom) || 19,
-        zoomControl: true
+        zoomControl: true,
+        rotate: true,
+        touchRotate: true
       });
       // P7.5: sync map instance to the extracted mapLeaflet.js module
       // so switchBaseLayer() and friends can access it.
       window.mapLeaflet.mapInstance = mapInstance;
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
+
+      // ── Custom map controls (stacked below the Leaflet zoom control) ──
+      var MapActionsControl = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd: function () {
+          var div = L.DomUtil.create('div', 'leaflet-bar leaflet-control map-actions-ctrl');
+          // Locate Me
+          var locBtn = L.DomUtil.create('a', 'map-action-btn', div);
+          locBtn.href = '#'; locBtn.title = 'Locate me'; locBtn.setAttribute('aria-label', 'Locate me');
+          locBtn.innerHTML = '<span aria-hidden="true">📍</span>';
+          L.DomEvent.on(locBtn, 'click', function (e) {
+            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
+            locateUser();
+          });
+          // Fit all waypoints
+          var fitBtn = L.DomUtil.create('a', 'map-action-btn', div);
+          fitBtn.href = '#'; fitBtn.title = 'Fit all waypoints'; fitBtn.setAttribute('aria-label', 'Fit all waypoints');
+          fitBtn.innerHTML = '<span aria-hidden="true">📐</span>';
+          L.DomEvent.on(fitBtn, 'click', function (e) {
+            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
+            _fitAllWaypoints();
+          });
+          // Measure distance
+          measBtn = L.DomUtil.create('a', 'map-action-btn', div);
+          measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
+          measBtn.innerHTML = '<span aria-hidden="true">📏</span>';
+          L.DomEvent.on(measBtn, 'click', function (e) {
+            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
+            _toggleMeasureMode();
+          });
+          // Reset view to initial center / North
+          var compassBtn = L.DomUtil.create('a', 'map-action-btn', div);
+          compassBtn.href = '#'; compassBtn.title = 'Reset view to home'; compassBtn.setAttribute('aria-label', 'Reset view to home');
+          compassBtn.innerHTML = '<span aria-hidden="true">🧭</span>';
+          L.DomEvent.on(compassBtn, 'click', function (e) {
+            L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e);
+            if (mapInstance) {
+              mapInstance.setView(initialCenter, (config.defaults && config.defaults.zoom) || 12, { animate: true });
+            }
+          });
+          return div;
+        }
+      });
+      mapInstance.addControl(new MapActionsControl());
+      // Scale bar (bottom-left) — updates with zoom level
+      L.control.scale({ position: 'bottomleft', metric: true, imperial: false, maxWidth: 120 }).addTo(mapInstance);
+
+      // ── Rotate compass rose to match map bearing ──
+      var compassRose = document.getElementById('map-compass-rose');
+      var compassNeedle = compassRose ? compassRose.querySelector('.map-compass-needle') : null;
+      var bearingLabel = document.getElementById('map-compass-bearing');
+      function _updateCompassRose() {
+        if (!compassRose || !compassNeedle || !mapInstance) return;
+        var bearing = 0;
+        if (typeof mapInstance.getBearing === 'function') bearing = mapInstance.getBearing();
+        compassNeedle.style.transform = 'rotate(' + (-bearing) + 'deg)';
+        if (bearingLabel) {
+          var deg = Math.round(bearing) % 360;
+          if (deg > 180) deg -= 360;
+          bearingLabel.textContent = (deg >= 0 ? '' : '') + deg + '°';
+        }
+      }
+      mapInstance.on('rotate', _updateCompassRose);
+      mapInstance.on('moveend', _updateCompassRose);
+
+      // ── Rotation hint (shown once on first rotate) ──
+      var _rotHintShown = false;
+      mapInstance.on('rotate', function () {
+        if (_rotHintShown) return;
+        _rotHintShown = true;
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('Right-click + drag to rotate · 🧭 to reset north', 'info');
+        }
+      });
+
+      // Helper: fit map bounds to all waypoints (from MapPanel when inline, or standalone landmarks)
+      // ── Distance measurement mode (📏 button) ──
+      var measBtn = null;
+      var _measuring = false;
+      var _measPoint1 = null;  // { lat, lng }
+      var _measPoint2 = null;
+      var _measLine = null;     // L.Polyline dashed
+      var _measMarker1 = null;  // L.CircleMarker
+      var _measMarker2 = null;
+      var _measLabel = null;    // L.Tooltip
+      var _measClickHandler = null;
+
+      function _clearMeasurement() {
+        if (_measLine && mapInstance) { try { mapInstance.removeLayer(_measLine); } catch (_) {} }
+        if (_measMarker1 && mapInstance) { try { mapInstance.removeLayer(_measMarker1); } catch (_) {} }
+        if (_measMarker2 && mapInstance) { try { mapInstance.removeLayer(_measMarker2); } catch (_) {} }
+        if (_measLabel && mapInstance) { try { mapInstance.removeLayer(_measLabel); } catch (_) {} }
+        _measLine = null; _measMarker1 = null; _measMarker2 = null; _measLabel = null;
+        _measPoint1 = null; _measPoint2 = null;
+      }
+
+      function _toggleMeasureMode() {
+        _measuring = !_measuring;
+        if (!_measuring) {
+          _clearMeasurement();
+          if (measBtn) { measBtn.style.color = ''; measBtn.classList.remove('measuring'); }
+          if (_measClickHandler && mapInstance) mapInstance.off('click', _measClickHandler);
+          _measClickHandler = null;
+          if (typeof globalShowToast === 'function') globalShowToast('Measurement cancelled', 'info');
+          return;
+        }
+        if (measBtn) { measBtn.style.color = '#06b6d4'; measBtn.classList.add('measuring'); }
+        _measPoint1 = null; _measPoint2 = null;
+        _clearMeasurement();
+        if (_measClickHandler) mapInstance.off('click', _measClickHandler);
+        _measClickHandler = function (e) {
+          if (!_measuring) return;
+          if (!_measPoint1) {
+            // First point
+            _measPoint1 = { lat: e.latlng.lat, lng: e.latlng.lng };
+            _measMarker1 = L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
+              radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
+              color: '#fff', weight: 2, opacity: 1
+            }).addTo(mapInstance);
+            if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
+          } else if (!_measPoint2) {
+            // Second point — draw line + label
+            _measPoint2 = { lat: e.latlng.lat, lng: e.latlng.lng };
+            _measMarker2 = L.circleMarker([_measPoint2.lat, _measPoint2.lng], {
+              radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
+              color: '#fff', weight: 2, opacity: 1
+            }).addTo(mapInstance);
+            _measLine = L.polyline([[_measPoint1.lat, _measPoint1.lng], [_measPoint2.lat, _measPoint2.lng]], {
+              color: '#fbbf24', weight: 3, dashArray: '6 8', opacity: 0.9
+            }).addTo(mapInstance);
+            // Haversine distance
+            var R = 6371;
+            var dLat = (_measPoint2.lat - _measPoint1.lat) * Math.PI / 180;
+            var dLon = (_measPoint2.lng - _measPoint1.lng) * Math.PI / 180;
+            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+              + Math.cos(_measPoint1.lat * Math.PI / 180) * Math.cos(_measPoint2.lat * Math.PI / 180)
+              * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            var distKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            var distStr = distKm < 1 ? (Math.round(distKm * 1000) + ' m') : (distKm.toFixed(1) + ' km');
+            var mid = mapInstance.latLngToLayerPoint(e.latlng);
+            _measLabel = L.tooltip({ permanent: true, direction: 'center', className: 'mp-dist-measure-label' })
+              .setLatLng([(_measPoint1.lat + _measPoint2.lat) / 2, (_measPoint1.lng + _measPoint2.lng) / 2])
+              .setContent('<b>' + distStr + '</b>')
+              .addTo(mapInstance);
+          } else {
+            // Third click — reset and start over
+            _clearMeasurement();
+            _measPoint1 = { lat: e.latlng.lat, lng: e.latlng.lng };
+            _measMarker1 = L.circleMarker([_measPoint1.lat, _measPoint1.lng], {
+              radius: 6, fillColor: '#fbbf24', fillOpacity: 1,
+              color: '#fff', weight: 2, opacity: 1
+            }).addTo(mapInstance);
+            if (typeof globalShowToast === 'function') globalShowToast('Now click the second point…', 'info');
+          }
+        };
+        mapInstance.on('click', _measClickHandler);
+        if (typeof globalShowToast === 'function') globalShowToast('Click the first point on the map…', 'info');
+      }
+
+      function _fitAllWaypoints() {
+        if (!mapInstance) return;
+        var pts = [];
+        // 1) MapPanel waypoints (inline mode)
+        if (window.MapPanel && typeof window.MapPanel.getWaypoints === 'function') {
+          var mpWps = window.MapPanel.getWaypoints();
+          if (mpWps && mpWps.length) {
+            for (var w = 0; w < mpWps.length; w++) {
+              var wp = mpWps[w];
+              if (wp && typeof wp.lat === 'number') pts.push([wp.lat, wp.lon]);
+            }
+          }
+        }
+        // 2) Fallback: standalone-mode landmarks (markers on the map)
+        if (pts.length === 0 && leafletMarkerGroup) {
+          leafletMarkerGroup.eachLayer(function (layer) {
+            var ll = layer.getLatLng ? layer.getLatLng() : null;
+            if (ll) pts.push([ll.lat, ll.lng]);
+          });
+        }
+        if (pts.length === 0 && leafletMarker && leafletMarker.getLatLng) {
+          var ll = leafletMarker.getLatLng();
+          pts.push([ll.lat, ll.lng]);
+        }
+        if (pts.length === 0 && leafletOriginMarker && leafletOriginMarker.getLatLng) {
+          var oll = leafletOriginMarker.getLatLng();
+          pts.push([oll.lat, oll.lng]);
+        }
+        if (pts.length >= 2) {
+          mapInstance.fitBounds(pts, { padding: [40, 40], maxZoom: 14 });
+          if (typeof globalShowToast === 'function') globalShowToast('Zoomed to fit ' + pts.length + ' points.', 'info');
+        } else if (pts.length === 1) {
+          mapInstance.setView(pts[0], 14);
+          if (typeof globalShowToast === 'function') globalShowToast('Centered on single point.', 'info');
+        } else {
+          if (typeof globalShowToast === 'function') globalShowToast('Need at least 2 waypoints to fit.', 'info');
+        }
+      }
 
       // Hide the loading overlay once the first tiles paint.
       mapInstance.once('tileload', hideLoading);
@@ -837,6 +1110,10 @@
         if (landmarksList) landmarksList.appendChild(item);
       }
       
+      // Only auto-add waypoints on map click in standalone mode.
+      // When embedded inside MapPanel (inline mode), waypoints are
+      // added exclusively via the "+ Add Waypoint" button.
+      if (!_mapIsInline) {
       mapInstance.on('click', (e) => {
         const lat = e.latlng.lat;
         const lon = e.latlng.lng;
@@ -886,6 +1163,107 @@
           `;
         }
       });
+      } else {
+        // ── Inline mode: map click sets a pending draft waypoint in MapPanel ──
+        mapInstance.on('click', function (e) {
+          if (window.MapPanel && typeof window.MapPanel.setPendingWaypoint === 'function') {
+            window.MapPanel.setPendingWaypoint(e.latlng.lat, e.latlng.lng);
+          }
+        });
+      }  // end if (!isInline)
+
+      // ── Right-click context popover ──
+      var _ctxLat = 0, _ctxLon = 0;
+      var ctxPopover = document.getElementById('map-ctx-popover');
+      mapInstance.on('contextmenu', function (e) {
+        L.DomEvent.preventDefault(e);
+        _ctxLat = e.latlng.lat;
+        _ctxLon = e.latlng.lng;
+        // Hide waypoint-delete button (bare map right-click)
+        var delBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="delete-waypoint"]') : null;
+        if (delBtn) delBtn.style.display = 'none';
+        if (window) window._mpCtxWpIdx = null;
+        // Update coordinates display
+        var coordEl = document.getElementById('map-ctx-coords');
+        if (coordEl) coordEl.textContent = _ctxLat.toFixed(5) + ', ' + _ctxLon.toFixed(5);
+        // Position the popover at the click point
+        var container = document.getElementById('map-view-container');
+        if (ctxPopover && container) {
+          var pt = mapInstance.latLngToContainerPoint(e.latlng);
+          ctxPopover.style.left = pt.x + 'px';
+          ctxPopover.style.top = pt.y + 'px';
+          ctxPopover.classList.remove('hidden');
+        }
+      });
+      // Dismiss context popover on click outside or Escape
+      document.addEventListener('click', function (ev) {
+        if (ctxPopover && !ctxPopover.classList.contains('hidden')) {
+          if (!ctxPopover.contains(ev.target)) ctxPopover.classList.add('hidden');
+        }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && ctxPopover && !ctxPopover.classList.contains('hidden')) {
+          ev.stopPropagation();
+          ctxPopover.classList.add('hidden');
+          // Clean up waypoint-delete bridge + hide delete button
+          var delBtn = ctxPopover.querySelector('[data-ctx-action="delete-waypoint"]');
+          if (delBtn) delBtn.style.display = 'none';
+          if (window) window._mpCtxWpIdx = null;
+        }
+      });
+      // Context menu actions
+      if (ctxPopover) {
+        var ctxItems = ctxPopover.querySelectorAll('.map-ctx-item');
+        for (var ci = 0; ci < ctxItems.length; ci++) {
+          ctxItems[ci].addEventListener('click', function () {
+            var action = this.getAttribute('data-ctx-action');
+            ctxPopover.classList.add('hidden');
+            if (action === 'copy-coords') {
+              var text = _ctxLat.toFixed(5) + ', ' + _ctxLon.toFixed(5);
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function () {
+                  if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+                });
+              } else {
+                // Fallback for older browsers
+                var ta = document.createElement('textarea');
+                ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta);
+                if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+              }
+            } else if (action === 'check-forecast') {
+              window.open('https://openweathermap.org/weathermap?basemap=map&cities=true&layer=temperature&lat=' + _ctxLat + '&lon=' + _ctxLon + '&zoom=11', '_blank');
+            } else if (action === 'wikipedia') {
+              window.open('https://en.wikipedia.org/w/index.php?search=' + _ctxLat.toFixed(4) + '+' + _ctxLon.toFixed(4), '_blank');
+            } else if (action === 'google-maps') {
+              window.open('https://www.google.com/maps?q=' + _ctxLat + ',' + _ctxLon, '_blank');
+            } else if (action === 'openstreetmap') {
+              window.open('https://www.openstreetmap.org/?mlat=' + _ctxLat + '&mlon=' + _ctxLon + '&zoom=14', '_blank');
+            } else if (action === 'delete-waypoint') {
+              var wpIdx = window._mpCtxWpIdx;
+              if (typeof wpIdx === 'number' && window.MapPanel && typeof window.MapPanel.removeWaypoint === 'function') {
+                window.MapPanel.removeWaypoint(wpIdx);
+              }
+            } else if (action === 'add-waypoint') {
+              var name = 'Waypoint ' + (landmarksCount + 1);
+              L.marker([_ctxLat, _ctxLon], {
+                icon: L.divIcon({
+                  html: '🚩', className: 'custom-pin-icon',
+                  iconSize: [24, 24], iconAnchor: [12, 24]
+                })
+              }).addTo(mapInstance)
+                .bindPopup('<b>' + name + '</b><br>Coordinates: ' + _ctxLat.toFixed(4) + ', ' + _ctxLon.toFixed(4))
+                .openPopup();
+              addLandmarkToList(name, _ctxLat, _ctxLon);
+              // Bridge to MapPanel waypoints list when running inline
+              if (window.MapPanel && typeof window.MapPanel.addWaypoint === 'function') {
+                window.MapPanel.addWaypoint(_ctxLat, _ctxLon, name);
+              }
+            }
+          });
+        }
+      }
 
       const addPinBtn = document.getElementById('map-add-pin-btn');
       if (addPinBtn) {
