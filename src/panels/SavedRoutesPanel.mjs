@@ -112,6 +112,9 @@
   var _drawInitTimer = null;
   var _previewMapInit = false; // track whether Leaflet was initialized for route preview map
   var _previewMapTimer = null;
+  var _view = 'condensed';    // 'condensed' (recent-routes list) | 'full' (sidebar + map editor)
+  var _sheetObserver = null;  // MutationObserver on .rail-sheet-wrapper.fullscreen
+  var _viewObserverTimer = null;
 
   /* ═══════════════════════════════════════════════════════════════
      DATA LAYER
@@ -418,7 +421,66 @@
   }
 
   // ── Full HTML ──
+  // ── Condensed view — recent saved routes list (mirrors Favourites) ──
+  function _buildCondensedView(routes, total) {
+    var recent = routes.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var totalKm = 0;
+    var actSet = {};
+    for (var s = 0; s < routes.length; s++) {
+      totalKm += (routes[s].distance || 0);
+      actSet[routes[s].activity || 'hiking'] = true;
+    }
+    var actCount = Object.keys(actSet).length;
+
+    var html = '<div class="sheet-condensed"><div class="panel-condensed">' +
+      '<div class="panel-condensed-header">' +
+        '<div class="panel-condensed-emoji">📂</div>' +
+        '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Saved Routes') + '</div>' +
+        '<div class="panel-condensed-sub">' + (total === 1
+          ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
+          : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
+      '</div>' +
+      '<div class="panel-mini-stats">' +
+        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _t('panel.savedRoutes.condRoutes', 'Routes') + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + (totalKm > 0 ? totalKm.toFixed(1) : '0') + ' km</div><div class="l">' + _t('panel.savedRoutes.condTotal', 'Total km') + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--warning">' + actCount + '</div><div class="l">' + _t('panel.savedRoutes.condActivities', 'Activities') + '</div></div>' +
+      '</div>';
+
+    if (recent.length === 0) {
+      html += '<div class="sr-cond-empty">' +
+        '<div class="sr-cond-empty-ico" aria-hidden="true">🗺️</div>' +
+        '<div class="sr-cond-empty-text">' + _t('panel.savedRoutes.empty', 'No saved routes yet') + '</div>' +
+        '</div>';
+    } else {
+      html += '<div class="panel-featured">' +
+        '<div class="panel-featured-title">' + _t('panel.savedRoutes.recentRoutes', 'Recent Routes') + '</div>';
+      for (var k = 0; k < Math.min(recent.length, 4); k++) {
+        var r = recent[k];
+        var ico = ACTIVITY_EMOJI[r.activity] || '📍';
+        html += '<div class="panel-featured-item sr-cond-item" data-route-id="' + _esc(r.id) + '" role="button" tabindex="0">' +
+          '<div class="panel-featured-ico">' + ico + '</div>' +
+          '<div class="panel-featured-body">' +
+            '<div class="panel-featured-name">' + _esc(r.name || 'Untitled Route') + '</div>' +
+            '<div class="panel-featured-cat">' + (ACTIVITY_LABELS[r.activity] || r.activity || 'Route') + '</div>' +
+          '</div>' +
+          '<div class="panel-featured-dist">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '') + '</div>' +
+        '</div>';
+      }
+      html += '</div>'; // close .panel-featured
+    }
+
+    html += '<button type="button" class="panel-open-full-btn" id="sr-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> ' +
+      _t('panel.savedRoutes.openFull', 'Open Saved Routes') + ' (' + total + ')</button>' +
+      '</div></div>';
+    return html;
+  }
+
   function _buildHtml(routes) {
+    // Condensed state: show the recent-routes list (not the full editor).
+    if (_view === 'condensed') {
+      return _buildCondensedView(routes || [], routes ? routes.length : 0);
+    }
+
     var total = routes.length;
     var sidebarCls = _sidebarCollapsed ? ' collapsed' : '';
     var sidebarExpanded = !_sidebarCollapsed;
@@ -558,6 +620,26 @@
       courseItems[ci].addEventListener('click', function () {
         _selectedRouteId = this.getAttribute('data-route-id');
         _rerender();
+      });
+    }
+
+    // ── Condensed view: featured route items (select + expand) ──
+    var condItems = slotEl.querySelectorAll('.sr-cond-item');
+    for (var cdi = 0; cdi < condItems.length; cdi++) {
+      condItems[cdi].addEventListener('click', function () {
+        _selectedRouteId = this.getAttribute('data-route-id');
+        _expandToFull(slotEl);
+      });
+      condItems[cdi].addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
+      });
+    }
+
+    // ── Condensed view: Open Saved Routes button → fullscreen ──
+    var openFullBtn = slotEl.querySelector('#sr-open-full');
+    if (openFullBtn) {
+      openFullBtn.addEventListener('click', function () {
+        _expandToFull(slotEl);
       });
     }
 
@@ -1052,7 +1134,51 @@
       _selectedRouteId = props.routeId;
     }
 
+    // Sync view state with the sheet's fullscreen class before first render.
+    var _wr = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    _view = (_wr && _wr.classList && _wr.classList.contains('fullscreen')) ? 'full' : 'condensed';
+    _observeSheetFullscreen();
+
     _render();
+  }
+
+  // Expand the sheet to fullscreen (used by the condensed view's featured
+  // items + Open Saved Routes button). If no sheet wrapper exists, fall
+  // back to forcing the full view directly.
+  function _expandToFull(slotEl) {
+    var wrapper = slotEl && slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    if (wrapper) {
+      wrapper.classList.add('fullscreen');
+    } else {
+      _view = 'full';
+      _rerender();
+    }
+  }
+
+  // Watch .rail-sheet-wrapper for the fullscreen class (same pattern as
+  // MapPanel). When the sheet expands we render the full editor; when it
+  // collapses we render the condensed recent-routes list.
+  function _observeSheetFullscreen() {
+    if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} }
+    if (!_slotEl) return;
+    var wrapper = _slotEl.closest ? _slotEl.closest('.rail-sheet-wrapper') : null;
+    if (!wrapper) return;
+    var MO = window.MutationObserver;
+    if (!MO) return;
+    _sheetObserver = new MO(function (mutations) {
+      for (var m = 0; m < mutations.length; m++) {
+        if (mutations[m].attributeName === 'class') {
+          var isFull = wrapper.classList.contains('fullscreen');
+          var want = isFull ? 'full' : 'condensed';
+          if (want !== _view) {
+            _view = want;
+            clearTimeout(_viewObserverTimer);
+            _viewObserverTimer = setTimeout(function () { _rerender(); }, 120);
+          }
+        }
+      }
+    });
+    try { _sheetObserver.observe(wrapper, { attributes: true, attributeFilter: ['class'] }); } catch (_) {}
   }
 
   function _render() {
@@ -1112,6 +1238,10 @@
     _previewMapInit = false;
     clearTimeout(_previewMapTimer);
     _previewMapTimer = null;
+    if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
+    clearTimeout(_viewObserverTimer);
+    _viewObserverTimer = null;
+    _view = 'condensed';
     _slotEl = null;
   }
 
