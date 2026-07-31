@@ -542,3 +542,25 @@
 .sr-no-results-desc {
   font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.5;
 }
+
+/* ── Condensed view (recent saved routes list) ───────────────────── */
+/* The .sheet-condensed / .panel-condensed / .panel-mini-stats /
+   .panel-featured / .panel-open-full-btn primitives come from the
+   shared _panel-primitives.css (canonical condensed pattern). */
+.sr-cond-item {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.sr-cond-item:hover { background: rgba(6,182,212,0.06); }
+.sr-cond-item:active { transform: scale(0.99); }
+.sr-cond-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  border-radius: var(--radius, 12px);
+}
+.sr-cond-empty {
+  padding: 16px 20px; text-align: center;
+}
+.sr-cond-empty-ico { font-size: 28px; opacity: 0.7; margin-bottom: 6px; }
+.sr-cond-empty-text {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); font-weight: 600;
+}
