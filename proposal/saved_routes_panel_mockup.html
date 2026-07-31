@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saved Routes Panel — Design Mockup</title>
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════
+       SAVED ROUTES PANEL — Design Mockup  (polished — v2)
+       Matches MapPanel design tokens, grip-bar toggle, no CDN fonts.
+       Covers: list view · detail view · map preview · search · sort · filter
+       ═══════════════════════════════════════════════════════════════════ */
+
+    :root {
+      --accent: #06b6d4;
+      --success: #10b981;
+      --accent-purple: #a78bfa;
+      --warning: #f59e0b;
+      --critical: #ef4444;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --border-mockup: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.12);
+      --bg-deep: #0b0f19;
+      --glass: rgba(7,10,19,0.78);
+      --surface: rgba(255,255,255,0.04);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow-card: 0 10px 40px rgba(0,0,0,0.35);
+      --shadow-hover: 0 4px 12px rgba(0,0,0,0.2);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-h: 'Outfit', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: radial-gradient(1100px 700px at 15% 8%, rgba(6,182,212,0.10), transparent 55%),
+                  radial-gradient(800px 600px at 85% 25%, rgba(167,139,250,0.08), transparent 50%),
+                  var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* ─── Mockup chrome ─────────────────────────────────────────── */
+    .mockup-shell { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+    .mockup-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .mockup-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.06); }
+    .mockup-line { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.05); }
+
+    /* ═══════════════════════════════════════════════════════════════
+       PANEL SHELL  (matches MapPanel .mp-full pattern)
+       ═══════════════════════════════════════════════════════════════ */
+    .sr-panel {
+      display: flex; flex-direction: column;
+      min-height: 520px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    /* ── Header  (matches MapPanel .mp-header pattern) ────────── */
+    .sr-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 18px;
+      border-bottom: 1px solid var(--border-mockup);
+      background: rgba(15, 23, 42, 0.85);
+      flex-shrink: 0; flex-wrap: wrap;
+    }
+    .sr-header h2 {
+      font-family: var(--font-h); font-weight: 800;
+      font-size: 13px; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+      text-transform: uppercase; letter-spacing: 1px;
+      margin: 0; flex: 1; min-width: 0;
+    }
+    .sr-header h2 .subtitle {
+      font-size: 10px; color: var(--text-tertiary); font-weight: 600;
+      text-transform: none; letter-spacing: 0; margin-left: 6px;
+      background: var(--surface); padding: 3px 10px;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sr-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+    .sr-header .sr-new-btn {
+      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(6,182,212,0.3); background: rgba(6,182,212,0.12);
+      color: var(--accent); font-weight: 800; font-size: 10px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.4px; margin: 0;
+    }
+    .sr-header .sr-new-btn:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); box-shadow: 0 4px 12px rgba(6,182,212,0.15); }
+    .sr-header .sr-new-btn:active { transform: scale(0.97); }
+
+    /* ── Body ──────────────────────────────────────────────────── */
+    .sr-body { flex: 1; display: flex; min-height: 0; }
+
+    /* ── Sidebar (course list) ─────────────────────────────────── */
+    .sr-sidebar {
+      width: 320px; min-width: 280px; flex-shrink: 0;
+      background: rgba(9,10,15,0.75);
+      border-right: 1px solid var(--border-mockup);
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      position: relative;                                        /* ← grip-bar anchor */
+      transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease;
+    }
+    .sr-sidebar.collapsed {
+      width: 40px; min-width: 40px; padding: 10px 6px; gap: 0; overflow: hidden;
+      background: transparent; border-right-color: transparent; backdrop-filter: none;
+    }
+    .sr-sidebar.collapsed .sr-sidebar-content { display: none; }
+
+    /* ── Sidebar grip-bar toggle  (matches MapPanel .mp-sidebar-toggle) ── */
+    .sr-sidebar-toggle {
+      position: absolute; top: 0; bottom: 0; left: 0;
+      width: 5px; padding: 0; border: none; overflow: hidden;
+      background: transparent; color: transparent; font-size: 0;
+      cursor: pointer; z-index: 2;
+      display: flex; align-items: center; justify-content: center;
+      transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .sr-sidebar-toggle::after {
+      content: ''; position: absolute; width: 2px; height: 24px;
+      border-radius: 1px; background: rgba(255,255,255,0.15);
+      transition: background 0.2s ease, box-shadow 0.2s ease, width 0.2s ease;
+    }
+    .sr-sidebar-toggle:hover { width: 8px; background: rgba(6,182,212,0.08); box-shadow: 0 0 8px rgba(6,182,212,0.2); }
+    .sr-sidebar-toggle:hover::after { background: var(--accent); box-shadow: 0 0 8px rgba(6,182,212,0.35); }
+    .sr-sidebar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Collapsed: grip bar on the right edge */
+    .sr-sidebar.collapsed .sr-sidebar-toggle {
+      left: auto; right: 0; width: 5px;
+      background: rgba(15,20,35,0.8); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px 0 0 4px;
+    }
+    .sr-sidebar.collapsed .sr-sidebar-toggle::after { width: 2px; height: 18px; }
+
+    /* ── Search ────────────────────────────────────────────────── */
+    .sr-search-wrap {
+      display: flex; align-items: center; gap: 6px; height: 36px;
+      padding: 0 10px; border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup);
+      transition: all 0.22s ease;
+    }
+    .sr-search-wrap:focus-within { border-color: rgba(6,182,212,0.45); box-shadow: 0 0 0 3px rgba(6,182,212,0.10); }
+    .sr-search-wrap .search-ico { font-size: 12px; opacity: 0.4; flex-shrink: 0; transition: opacity 0.15s; }
+    .sr-search-wrap:focus-within .search-ico { opacity: 0.8; }
+    .sr-search-wrap input {
+      flex: 1; background: transparent; border: none; outline: none;
+      font-size: 11px; color: var(--text-primary);
+      font-family: inherit; font-weight: 600; padding: 0;
+    }
+    .sr-search-wrap input::placeholder { color: var(--text-tertiary); font-weight: 500; }
+
+    /* ── Sort row ──────────────────────────────────────────────── */
+    .sr-sort-row {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 9px; color: var(--text-tertiary); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      padding: 0 2px; flex-wrap: wrap;
+    }
+    .sr-sort-pill {
+      height: 24px; padding: 0 9px; border-radius: 6px;
+      border: 1px solid var(--border-mockup);
+      background: var(--surface); color: var(--text-secondary);
+      font-size: 9px; font-weight: 700; cursor: pointer;
+      transition: all 0.15s; font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .sr-sort-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.15); }
+    .sr-sort-pill.active { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+
+    /* ── Filter chip ───────────────────────────────────────────── */
+    .sr-filter-btn {
+      height: 24px; padding: 0 9px; border-radius: 6px;
+      border: 1px solid var(--border-mockup); background: var(--surface);
+      color: var(--text-secondary); font-size: 9px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s; font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.3px;
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-left: auto;
+    }
+    .sr-filter-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); }
+    .sr-filter-btn .count { font-size: 8px; font-weight: 800; padding: 1px 5px; border-radius: 3px; background: rgba(6,182,212,0.15); color: var(--accent); }
+    .sr-filter-btn.active { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+
+    /* ── Course list ───────────────────────────────────────────── */
+    .sr-course-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .sr-course-item {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative; overflow: hidden;
+    }
+    .sr-course-item::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(6,182,212,0.06), transparent 60%);
+      opacity: 0; transition: opacity 0.18s ease;
+    }
+    .sr-course-item:hover {
+      background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14);
+      transform: translateY(-1px); box-shadow: var(--shadow-hover);
+    }
+    .sr-course-item:hover::before { opacity: 1; }
+    .sr-course-item.selected {
+      background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.35);
+      box-shadow: 0 0 0 2px rgba(6,182,212,0.08), 0 4px 16px rgba(6,182,212,0.12);
+    }
+    .sr-course-item.selected::before { opacity: 1; }
+    .sr-course-item > * { position: relative; z-index: 1; }
+
+    /* Course item contents */
+    .sr-course-header { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+    .sr-course-icon { font-size: 15px; flex-shrink: 0; width: 20px; text-align: center; }
+    .sr-course-name {
+      font-family: var(--font-h); font-size: 11px; font-weight: 800;
+      color: var(--text-primary); flex: 1; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sr-course-selected-badge {
+      font-size: 7px; color: var(--accent); font-weight: 800;
+      background: rgba(6,182,212,0.14); padding: 2px 6px; border-radius: 4px;
+      border: 1px solid rgba(6,182,212,0.25); flex-shrink: 0;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .sr-course-meta {
+      font-size: 9px; color: var(--text-tertiary); font-weight: 600;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .sr-course-meta .meta-sep { color: var(--text-tertiary); opacity: 0.3; font-weight: 800; }
+
+    /* Badges */
+    .sr-badge {
+      font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .sr-badge.hiking { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
+    .sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent); border: 1px solid rgba(6,182,212,0.25); }
+    .sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+
+    /* ── New route button ──────────────────────────────────────── */
+    .sr-new-course-btn {
+      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px dashed rgba(255,255,255,0.12); background: rgba(255,255,255,0.02);
+      color: var(--text-secondary); font-weight: 700; font-size: 10px;
+      cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.4px; width: 100%; margin-top: 4px;
+    }
+    .sr-new-course-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(6,182,212,0.06); box-shadow: 0 4px 12px rgba(6,182,212,0.12); }
+
+    /* ── Main area (map + detail) ──────────────────────────────── */
+    .sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    /* Map placeholder */
+    .sr-map {
+      flex: 1; min-height: 260px; background: #0b0c10;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sr-map-placeholder {
+      text-align: center; color: var(--text-tertiary);
+    }
+    .sr-map-placeholder-icon { font-size: 40px; margin-bottom: 8px; opacity: 0.7; }
+    .sr-map-placeholder-title { font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text-secondary); }
+    .sr-map-placeholder-desc { font-size: 10px; opacity: 0.6; }
+
+    /* ── Detail panel ──────────────────────────────────────────── */
+    .sr-detail {
+      border-top: 1px solid var(--border-mockup);
+      padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
+      background: rgba(15,23,42,0.6); max-height: 340px; overflow-y: auto;
+    }
+    .sr-detail-title {
+      font-family: var(--font-h); font-size: 14px; font-weight: 800;
+      color: var(--text-primary); display: flex; align-items: center; gap: 8px;
+    }
+    .sr-detail-title .route-id {
+      font-size: 8px; color: var(--text-tertiary); font-weight: 700;
+      background: rgba(255,255,255,0.04); padding: 2px 8px; border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    /* ── Stats grid ────────────────────────────────────────────── */
+    .sr-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .sr-stat {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-sm); padding: 10px 12px; text-align: center;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: default; position: relative; overflow: hidden;
+    }
+    .sr-stat::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(6,182,212,0.06), transparent 60%);
+      opacity: 0; transition: opacity 0.18s ease;
+    }
+    .sr-stat:hover {
+      background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14);
+      transform: translateY(-2px); box-shadow: var(--shadow-hover);
+    }
+    .sr-stat:hover::before { opacity: 1; }
+    .sr-stat-label {
+      font-size: 8px; color: var(--text-tertiary); font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;
+      position: relative; z-index: 1;
+    }
+    .sr-stat-val {
+      font-size: 15px; font-weight: 800; color: var(--text-primary);
+      font-family: var(--font-h); font-variant-numeric: tabular-nums;
+      transition: color 0.18s ease; position: relative; z-index: 1;
+    }
+    .sr-stat:hover .sr-stat-val { color: var(--accent); }
+    .sr-stat-val.accent { color: var(--accent); }
+    .sr-stat-val.green { color: var(--success); }
+    .sr-stat-val.purple { color: var(--accent-purple); }
+
+    /* ── Detail info group ─────────────────────────────────────── */
+    .sr-detail-group {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+    }
+    .sr-detail-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 11px; color: var(--text-secondary); padding: 2px 0;
+    }
+    .sr-detail-row .label {
+      font-size: 9px; color: var(--text-tertiary); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+
+    /* ── Buttons ───────────────────────────────────────────────── */
+    .sr-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sr-btn {
+      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--text-secondary); font-weight: 700; font-size: 10px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap;
+    }
+    .sr-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.25); }
+    .sr-btn-primary { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35); color: var(--accent); }
+    .sr-btn-primary:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); }
+    .sr-btn-success { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35); color: var(--success); }
+    .sr-btn-success:hover { background: rgba(16,185,129,0.22); border-color: rgba(16,185,129,0.5); }
+    .sr-btn-danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: var(--critical); }
+    .sr-btn-danger:hover { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.5); }
+
+    /* ── Elevation chart ───────────────────────────────────────── */
+    .sr-elev-wrap {
+      margin-top: 4px; padding: 14px; border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.35); border: 1px solid var(--border-mockup);
+    }
+    .sr-elev-wrap-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; font-size: 9px; color: var(--text-tertiary); font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .sr-elev-wrap-header .gain { color: var(--success); }
+    .sr-elev-chart { height: 70px; position: relative; }
+    .sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
+    @keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
+
+    /* ── Empty state ───────────────────────────────────────────── */
+    .sr-empty {
+      flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px;
+    }
+    .sr-empty-content { text-align: center; max-width: 320px; }
+    .sr-empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.8; }
+    .sr-empty-title { font-family: var(--font-h); font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
+    .sr-empty-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px; }
+
+    /* ── Section title ─────────────────────────────────────────── */
+    .sr-section-title {
+      font-size: 9px; color: var(--text-tertiary); font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-shell">
+    <div class="mockup-bar">
+      <div class="mockup-dot"></div>
+      <div class="mockup-line" style="width: 120px;"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         Saved Routes Panel — List View
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="sr-panel">
+      <!-- Header -->
+      <div class="sr-header">
+        <h2>
+          <span aria-hidden="true">🗺️</span> Saved Routes
+          <span class="subtitle">3 routes saved</span>
+        </h2>
+        <div class="sr-header-toolbar">
+          <button class="sr-new-btn">+ New Route</button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="sr-body">
+        <!-- Left: course list sidebar -->
+        <div class="sr-sidebar">
+          <button class="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="false"></button>
+          <div class="sr-sidebar-content">
+            <!-- Search -->
+            <div class="sr-search-wrap">
+              <span class="search-ico" aria-hidden="true">🔍</span>
+              <input type="text" placeholder="Search saved routes…" />
+            </div>
+
+            <!-- Sort row + filter -->
+            <div class="sr-sort-row">
+              <span>Sort:</span>
+              <button class="sr-sort-pill active">Recent</button>
+              <button class="sr-sort-pill">Name</button>
+              <button class="sr-sort-pill">Distance</button>
+              <button class="sr-filter-btn active">
+                <span>Filters</span>
+                <span class="count">2</span>
+              </button>
+            </div>
+
+            <!-- Course list -->
+            <div class="sr-course-list">
+              <div class="sr-course-item selected">
+                <div class="sr-course-header">
+                  <span class="sr-course-icon" aria-hidden="true">🏔️</span>
+                  <div class="sr-course-name">Alta Via 1 - Stage 3</div>
+                  <span class="sr-course-selected-badge">Selected</span>
+                </div>
+                <div class="sr-course-meta">
+                  <span class="sr-badge hiking">Hiking</span>
+                  <span>12.4 km</span><span class="meta-sep">·</span>
+                  <span>5h 20m</span><span class="meta-sep">·</span>
+                  <span>2 days ago</span>
+                </div>
+              </div>
+
+              <div class="sr-course-item">
+                <div class="sr-course-header">
+                  <span class="sr-course-icon" aria-hidden="true">🚴</span>
+                  <div class="sr-course-name">Dolomites Loop</div>
+                </div>
+                <div class="sr-course-meta">
+                  <span class="sr-badge cycling">Cycling</span>
+                  <span>45.2 km</span><span class="meta-sep">·</span>
+                  <span>2h 45m</span><span class="meta-sep">·</span>
+                  <span>1 week ago</span>
+                </div>
+              </div>
+
+              <div class="sr-course-item">
+                <div class="sr-course-header">
+                  <span class="sr-course-icon" aria-hidden="true">🏃</span>
+                  <div class="sr-course-name">Trail Run - Montserrat</div>
+                </div>
+                <div class="sr-course-meta">
+                  <span class="sr-badge running">Running</span>
+                  <span>8.7 km</span><span class="meta-sep">·</span>
+                  <span>1h 15m</span><span class="meta-sep">·</span>
+                  <span>2 weeks ago</span>
+                </div>
+              </div>
+            </div>
+
+            <button class="sr-new-course-btn">+ Create New Route</button>
+          </div>
+        </div>
+
+        <!-- Right: map preview + detail -->
+        <div class="sr-main">
+          <!-- Map preview -->
+          <div class="sr-map">
+            <div class="sr-map-placeholder">
+              <div class="sr-map-placeholder-icon">🗺️</div>
+              <div class="sr-map-placeholder-title">Map Preview</div>
+              <div class="sr-map-placeholder-desc">Read-only route overlay — matches MapPanel styling</div>
+            </div>
+          </div>
+
+          <!-- Detail panel -->
+          <div class="sr-detail">
+            <div class="sr-detail-title">
+              <span aria-hidden="true">🏔️</span> Alta Via 1 - Stage 3
+              <span class="route-id">#SR-001</span>
+            </div>
+
+            <!-- Stats row 1 -->
+            <div class="sr-stats">
+              <div class="sr-stat">
+                <div class="sr-stat-label">Distance</div>
+                <div class="sr-stat-val accent">12.4 km</div>
+              </div>
+              <div class="sr-stat">
+                <div class="sr-stat-label">Duration</div>
+                <div class="sr-stat-val">5h 20m</div>
+              </div>
+              <div class="sr-stat">
+                <div class="sr-stat-label">Ascent</div>
+                <div class="sr-stat-val green">+840 m</div>
+              </div>
+            </div>
+
+            <!-- Info group -->
+            <div class="sr-detail-group">
+              <div class="sr-detail-row">
+                <span class="label">Activity</span>
+                <span class="sr-badge hiking">Hiking</span>
+              </div>
+              <div class="sr-detail-row">
+                <span class="label">Transport</span>
+                <span>Foot-hiking</span>
+              </div>
+              <div class="sr-detail-row">
+                <span class="label">Created</span>
+                <span>2026-07-29</span>
+              </div>
+              <div class="sr-detail-row">
+                <span class="label">Waypoints</span>
+                <span>8 stops</span>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="sr-detail-actions">
+              <button class="sr-btn sr-btn-primary">✏️ Edit Route</button>
+              <button class="sr-btn">📋 Duplicate</button>
+              <button class="sr-btn">📤 Export GPX</button>
+              <button class="sr-btn sr-btn-success">🧭 Plan Trip</button>
+              <button class="sr-btn sr-btn-danger">🗑️ Delete</button>
+            </div>
+
+            <!-- Elevation profile -->
+            <div class="sr-elev-wrap">
+              <div class="sr-elev-wrap-header">
+                <span>Elevation Profile</span>
+                <span class="gain">+840 m gain</span>
+              </div>
+              <div class="sr-elev-chart">
+                <svg viewBox="0 0 400 70" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">
+                  <defs>
+                    <linearGradient id="srElevLine" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#06b6d4"/>
+                      <stop offset="100%" stop-color="#3b82f6"/>
+                    </linearGradient>
+                    <linearGradient id="srElevArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
+                      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M 0 52 Q 50 42 100 50 T 200 30 T 300 38 T 400 20 L 400 70 L 0 70 Z" fill="url(#srElevArea)"/>
+                  <path d="M 0 52 Q 50 42 100 50 T 200 30 T 300 38 T 400 20" fill="none" stroke="url(#srElevLine)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Waypoint dots -->
+                  <circle cx="0" cy="52" r="3.5" fill="#10b981" stroke="#fff" stroke-width="1"/>
+                  <text x="0" y="44" fill="#10b981" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">1</text>
+                  <circle cx="400" cy="20" r="3.5" fill="#3b82f6" stroke="#fff" stroke-width="1"/>
+                  <text x="400" y="12" fill="#3b82f6" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">8</text>
+                  <!-- Labels -->
+                  <text x="4" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>
+                  <text x="100" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">3</text>
+                  <text x="196" y="68" fill="#06b6d4" font-size="7" font-weight="800" font-family="Outfit,sans-serif">6</text>
+                  <text x="300" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">9</text>
+                  <text x="393" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">12 km</text>
+                  <text x="4" y="12" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif">1,240m</text>
+                  <text x="396" y="12" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">2,580m</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         Empty State  (shown when no routes saved)
+         ═══════════════════════════════════════════════════════════ -->
+    <div style="margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--border-mockup);">
+      <div style="font-size: 10px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
+        Empty State
+      </div>
+      <div class="sr-panel">
+        <div class="sr-header">
+          <h2><span aria-hidden="true">🗺️</span> Saved Routes <span class="subtitle">0 routes</span></h2>
+          <div class="sr-header-toolbar">
+            <button class="sr-new-btn">+ New Route</button>
+          </div>
+        </div>
+        <div class="sr-empty">
+          <div class="sr-empty-content">
+            <div class="sr-empty-icon" aria-hidden="true">📭</div>
+            <div class="sr-empty-title">No saved routes</div>
+            <div class="sr-empty-desc">Routes you create in the Trip Designer or save from the map will appear here. Start planning your next adventure!</div>
+            <button class="sr-btn sr-btn-primary">+ Create First Route</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

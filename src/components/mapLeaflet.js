@@ -38,6 +38,19 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     var overlayLayerCache = new Map();
     var overlayState = new Map();
 
+    // ─── Suppress Firefox deprecation warnings (must run at load time,
+    //     before any MouseEvent fires — not just before Leaflet loads) ──
+    if (typeof MouseEvent !== 'undefined') {
+      try {
+        if (!('mozPressure' in MouseEvent.prototype)) {
+          Object.defineProperty(MouseEvent.prototype, 'mozPressure', { get: function () { return 0; }, configurable: true });
+        }
+        if (!('mozInputSource' in MouseEvent.prototype)) {
+          Object.defineProperty(MouseEvent.prototype, 'mozInputSource', { get: function () { return 0; }, configurable: true });
+        }
+      } catch (_) {}
+    }
+
     // ─── Config accessor ──────────────────────────────────────────────────
     function getConfig() {
       return (typeof window !== 'undefined' && window.MAP_CONFIG)
@@ -60,6 +73,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (window.L && window.L.map) return Promise.resolve(window.L);
       if (leafletPromise) return leafletPromise;
       leafletPromise = new Promise(function (resolve, reject) {
+
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -72,8 +86,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
         script.crossOrigin = '';
         script.onload = function () {
-          if (window.L && window.L.map) resolve(window.L);
-          else reject(new Error('Leaflet script loaded but window.L is not defined.'));
+          if (!window.L || !window.L.map) { reject(new Error('Leaflet script loaded but window.L is not defined.')); return; }
+          resolve(window.L);
         };
         script.onerror = function () { reject(new Error('Failed to load Leaflet from unpkg.')); };
         document.head.appendChild(script);
@@ -99,7 +113,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (mi._baseLayer) mi.removeLayer(mi._baseLayer);
       mi._baseLayer = createBaseLayer(window.L, tileId);
       mi._baseLayer.addTo(mi);
-      window.mapLeaflet.overlayLayerCache.forEach(function (layer) { if (mi.hasLayer(layer)) layer.bringToFront(); });
+      var cache = window.mapLeaflet.overlayLayerCache;
+      if (cache && typeof cache.forEach === 'function') {
+        cache.forEach(function (layer) {
+          if (layer && typeof layer.bringToFront === 'function' && mi.hasLayer(layer)) layer.bringToFront();
+        });
+      }
+      // Bring route-related layers to front so they aren't hidden by the new base tile
+      if (mi._mpRoute && mi.hasLayer(mi._mpRoute)) mi._mpRoute.bringToFront();
+      if (mi._mpStepMarkers && mi.hasLayer(mi._mpStepMarkers)) mi._mpStepMarkers.bringToFront();
+      if (mi._mpDistMarkers && mi.hasLayer(mi._mpDistMarkers)) mi._mpDistMarkers.bringToFront();
     }
 
     // ─── Overpass → Leaflet renderer ──────────────────────────────────────

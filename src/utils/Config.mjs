@@ -290,6 +290,13 @@ export const MAP_CONFIG = {
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
       maxZoom: 19
+    },
+    {
+      id: 'terrain',
+      name: 'Esri World Hillshade',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS',
+      maxZoom: 16
     }
   ],
   overlays: [
