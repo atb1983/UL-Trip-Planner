@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gear Closet — Interactive Test</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+      --accent: #06b6d4; --accent-blue: #3b82f6; --accent-purple: #a78bfa; --accent-green: #10b981;
+      --success: #10b981; --warning: #f59e0b; --critical: #ef4444;
+      --border-mockup: rgba(255,255,255,0.08); --border-strong: rgba(255,255,255,0.12);
+      --card: #111a2e; --glass: rgba(15,23,42,0.55); --glass-strong: rgba(7,10,19,0.75);
+      --radius-sm: 8px; --radius: 12px; --radius-lg: 16px; --radius-xl: 20px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 15% 12%, rgba(6,182,212,0.08) 0%, transparent 40%),
+                  radial-gradient(circle at 85% 88%, rgba(59,130,246,0.06) 0%, transparent 40%),
+                  var(--bg-dark);
+      color: var(--text-primary); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh; -webkit-font-smoothing: antialiased; padding: 30px;
+    }
+
+    /* ── App container ───────────────────────────────────── */
+    .app { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 0; align-items: start; }
+    .app.has-detail { grid-template-columns: 1fr 400px; gap: 20px; }
+    #main-card { background: linear-gradient(135deg, rgba(15,23,42,0.85) 0%, rgba(7,10,19,0.95) 100%); border: 1px solid var(--border-mockup); border-radius: var(--radius-xl); box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04); overflow: hidden; min-width: 0; }
+    .pad { padding: 20px 22px; }
+
+    /* ── Detail Panel (right side) ───────────────────────── */
+    #detail-panel { background: linear-gradient(135deg, rgba(15,23,42,0.85) 0%, rgba(7,10,19,0.95) 100%); border: 1px solid var(--border-mockup); border-radius: var(--radius-xl); box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04); position: sticky; top: 30px; max-height: calc(100vh - 80px); overflow-y: auto; display: none; animation: slideInRight 0.25s ease-out; }
+    #detail-panel.visible { display: block; }
+    @keyframes slideInRight { from { opacity:0; transform: translateX(16px); } to { opacity:1; transform: translateX(0); } }
+    #detail-panel .dp-close { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; padding: 10px 14px; background: linear-gradient(180deg, rgba(15,23,42,0.98) 60%, transparent 100%); }
+    #detail-panel .dp-close-btn { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-mockup); color: var(--text-secondary); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+    #detail-panel .dp-close-btn:hover { background: rgba(255,255,255,0.12); color: var(--text-primary); }
+    #detail-panel .dp-empty { padding: 60px 24px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+    #detail-panel .dp-empty-ico { font-size: 32px; margin-bottom: 10px; opacity: 0.5; }
+
+    @media (max-width: 860px) {
+      .app.has-detail { grid-template-columns: 1fr; }
+      #detail-panel { position: static; max-height: none; margin-top: 20px; }
+      .gc-analytics { grid-template-columns: 1fr 1fr; }
+      .gc-analytics-stats { flex-direction: row; flex-wrap: wrap; gap: 12px; grid-column: span 2; }
+    }
+    @media (max-width: 560px) {
+      .gc-analytics { grid-template-columns: 1fr; }
+      .gc-analytics-stats { grid-column: span 1; }
+    }
+
+    /* ── Toast ────────────────────────────────────────────── */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(10,14,26,0.98); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 10px 20px; font-size: 12px; font-weight: 700; color: var(--text-primary); z-index: 200; animation: toastIn 0.25s ease-out, toastOut 0.25s 2s ease-in forwards; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    @keyframes toastIn { from { opacity:0; transform: translateX(-50%) translateY(12px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
+    @keyframes toastOut { to { opacity:0; transform: translateX(-50%) translateY(-12px); } }
+
+    /* ── Hero ──────────────────────────────────────────────── */
+    .gc-hero { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; background: linear-gradient(135deg, rgba(6,182,212,0.04) 0%, transparent 60%); border-bottom: 1px solid var(--border-mockup); }
+    .gc-hero-ico { width: 44px; height: 44px; background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(6,182,212,0.05)); border: 1px solid rgba(6,182,212,0.20); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .gc-hero-body { flex: 1; min-width: 0; }
+    .gc-hero-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 16px; letter-spacing: -0.3px; }
+    .gc-hero-stats { display: flex; gap: 16px; margin-top: 4px; flex-wrap: wrap; }
+    .gc-hero-stat { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); }
+    .gc-hero-stat .num { font-family: 'Outfit', sans-serif; font-weight: 850; color: var(--text-primary); }
+    .gc-hero-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-top: 2px; }
+
+    /* ── Buttons ────────────────────────────────────────────── */
+    .btn-can { height: 34px; padding: 0 14px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 800; font-family: inherit; letter-spacing: 0.2px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-mockup); cursor: pointer; background: rgba(255,255,255,0.04); color: var(--text-secondary); transition: all 0.15s ease; white-space: nowrap; }
+    .btn-can:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.15); transform: translateY(-1px); }
+    .btn-can:active { transform: translateY(0); }
+    .btn-can--primary { background: linear-gradient(135deg,rgba(6,182,212,0.20),rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent); }
+    .btn-can--primary:hover { box-shadow: 0 8px 24px rgba(6,182,212,0.20); }
+    .ov-btn { width: 34px; height: 34px; border-radius: var(--radius-sm); border: 1px solid var(--border-mockup); cursor: pointer; background: rgba(255,255,255,0.04); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; transition: all 0.15s; }
+    .ov-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.15); }
+
+    /* ── Donut ─────────────────────────────────────────────── */
+    .gc-donut-card { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-bottom: 1px solid var(--border-mockup); background: rgba(255,255,255,0.01); }
+    .gc-donut-ring { width: 84px; height: 84px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 0 20px rgba(6,182,212,0.08); }
+    .gc-donut-center { width: 58px; height: 58px; border-radius: 50%; background: rgba(7,10,19,0.7); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
+    .gc-donut-val { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 16px; line-height: 1; letter-spacing: -0.5px; }
+    .gc-donut-label { font-size: 7px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 2px; }
+    .gc-donut-body { flex: 1; min-width: 0; }
+    .gc-donut-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+    .gc-donut-sub { font-size: 10px; color: var(--text-secondary); margin-top: 3px; }
+    .gc-donut-badges { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+    /* ── Badges ─────────────────────────────────────────────── */
+    .gc-badge { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .gc-badge--super { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.15); }
+    .gc-badge--light { background: rgba(245,158,11,0.10); color: var(--warning); border: 1px solid rgba(245,158,11,0.12); }
+    .gc-badge--heavy { background: rgba(239,68,68,0.10); color: var(--critical); border: 1px solid rgba(239,68,68,0.12); }
+    .gc-badge--cat { background: rgba(255,255,255,0.04); color: var(--text-secondary); border: 1px solid var(--border-mockup); }
+
+    /* ── Bars ──────────────────────────────────────────────── */
+    .gc-bars-sect { padding: 14px 18px; border-bottom: 1px solid var(--border-mockup); }
+    .gc-bars-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 10px; color: var(--text-secondary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; }
+    .gc-bars-header .total { font-family: 'Outfit', sans-serif; font-weight: 850; color: var(--accent); font-size: 11px; }
+    .gc-bars-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+    .gc-bars-row:last-child { margin-bottom: 0; }
+    .gc-bars-label { width: 110px; font-size: 10.5px; color: var(--text-secondary); flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+    .gc-bars-track { flex: 1; height: 6px; background: rgba(255,255,255,0.04); border-radius: 999px; overflow: hidden; }
+    .gc-bars-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), rgba(6,182,212,0.4)); transition: width 0.6s ease; position: relative; }
+    .gc-bars-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1)); border-radius: 999px; }
+    .gc-bars-val { width: 58px; text-align: right; font-size: 10px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit', sans-serif; }
+
+    /* ── Heaviest ──────────────────────────────────────────── */
+    .gc-heavy-sect { padding: 14px 18px; border-bottom: 1px solid var(--border-mockup); }
+    .gc-heavy-header { font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .gc-heavy-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: var(--radius-sm); transition: background 0.15s; }
+    .gc-heavy-row:hover { background: rgba(255,255,255,0.03); }
+    .gc-heavy-row + .gc-heavy-row { margin-top: 2px; }
+    .gc-heavy-rank { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 900; color: var(--text-tertiary); flex-shrink: 0; }
+    .gc-heavy-rank.gold { background: rgba(245,158,11,0.10); color: var(--warning); }
+    .gc-heavy-rank.silver { background: rgba(148,163,184,0.08); color: var(--text-secondary); }
+    .gc-heavy-rank.bronze { background: rgba(239,68,68,0.08); color: #fb923c; }
+    .gc-heavy-left { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .gc-heavy-ico { font-size: 14px; flex-shrink: 0; }
+    .gc-heavy-body { min-width: 0; }
+    .gc-heavy-name { font-size: 11.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gc-heavy-sub { font-size: 9px; color: var(--text-tertiary); margin-top: 1px; display: flex; align-items: center; gap: 4px; }
+    .gc-heavy-sub .pct { font-weight: 700; color: var(--text-secondary); }
+    .gc-heavy-wt { font-size: 12px; font-weight: 850; color: var(--accent); font-family: 'Outfit', sans-serif; flex-shrink: 0; }
+
+    /* ── Condensed Table ───────────────────────────────────── */
+    .gc-cond-table-sect { padding: 12px 18px 16px; }
+    .gc-cond-table-title { font-size: 10px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .gc-cond-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .gc-cond-table th { text-align: left; font-size: 8.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; padding: 4px 6px; border-bottom: 1px solid var(--border-mockup); }
+    .gc-cond-table td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.02); color: var(--text-primary); }
+    .gc-cond-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .gc-ctd-name { font-weight: 600; display: flex; align-items: center; gap: 5px; }
+    .gc-ctd-cat { color: var(--text-secondary); font-size: 10px; }
+    .gc-ctd-wt { text-align: right; font-family: 'Outfit', sans-serif; font-weight: 750; }
+
+    /* ── Empty ──────────────────────────────────────────────── */
+    .gc-empty { text-align: center; padding: 48px 24px 40px; }
+    .gc-empty-ico { font-size: 40px; margin-bottom: 12px; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 18px; background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(59,130,246,0.04)); border: 1px solid rgba(6,182,212,0.12); }
+    .gc-empty-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 17px; display: block; letter-spacing: -0.3px; }
+    .gc-empty-desc { font-size: 12px; color: var(--text-secondary); margin: 8px 0 20px; line-height: 1.6; max-width: 300px; margin-left: auto; margin-right: auto; }
+    .gc-empty-actions { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .gc-empty-actions-row { display: flex; gap: 10px; }
+
+    /* ── Full Toolbar ──────────────────────────────────────── */
+    .gc-toolbar { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--border-mockup); background: rgba(255,255,255,0.01); flex-wrap: wrap; }
+    .gc-toolbar-left { flex: 1; min-width: 0; }
+    .gc-toolbar-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 17px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; }
+    .gc-toolbar-sub { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
+    .gc-toolbar-sub .sel-count { font-weight: 800; color: var(--accent); }
+    .gc-toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+    /* ── Stat Tiles ────────────────────────────────────────── */
+    .gc-stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border-mockup); }
+    .gc-stat-tile { background: rgba(255,255,255,0.02); border: 1px solid var(--border-mockup); border-radius: var(--radius-sm); padding: 12px 10px; text-align: center; transition: all 0.15s; }
+    .gc-stat-tile:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); }
+    .gc-stat-tile-icon { font-size: 16px; margin-bottom: 4px; }
+    .gc-stat-tile-label { font-size: 8px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px; }
+    .gc-stat-tile-val { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 20px; color: var(--text-primary); line-height: 1.1; letter-spacing: -0.5px; }
+    .gc-stat-tile-val.accent { color: var(--accent); }
+    .gc-stat-tile-val.purple { color: var(--accent-purple); }
+
+    /* ── Search ─────────────────────────────────────────────── */
+    .gc-search-wrap { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-mockup); border-radius: var(--radius-sm); margin: 12px 20px; transition: border-color 0.15s; }
+    .gc-search-wrap:focus-within { border-color: rgba(6,182,212,0.35); box-shadow: 0 0 0 3px rgba(6,182,212,0.06); }
+    .gc-search-wrap .search-ico { font-size: 13px; opacity: 0.5; }
+    .gc-search-wrap input { flex: 1; background: transparent; border: none; outline: none; font-size: 12px; font-family: inherit; color: var(--text-primary); }
+    .gc-search-wrap input::placeholder { color: var(--text-tertiary); }
+    .gc-search-clear { font-size: 9px; font-weight: 700; color: var(--text-tertiary); cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: all 0.15s; border: none; background: none; font-family: inherit; }
+    .gc-search-clear:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+
+    /* ── Chips ─────────────────────────────────────────────── */
+    .gc-chips { display: flex; gap: 6px; padding: 0 20px 12px; overflow-x: auto; flex-wrap: wrap; }
+    .gc-chip { padding: 5px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 700; border: 1px solid var(--border-mockup); background: rgba(255,255,255,0.03); color: var(--text-secondary); cursor: pointer; white-space: nowrap; transition: all 0.15s ease; font-family: inherit; }
+    .gc-chip:hover { background: rgba(255,255,255,0.07); color: var(--text-primary); border-color: rgba(255,255,255,0.15); }
+    .gc-chip.active { background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(6,182,212,0.05)); border-color: rgba(6,182,212,0.35); color: var(--accent); box-shadow: 0 0 12px rgba(6,182,212,0.06); }
+
+    /* ── Compact Analytics (stats + donut + bars in one row) ─ */
+    .gc-analytics { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; padding: 0 20px 14px; align-items: start; }
+    .gc-analytics-stats { display: flex; flex-direction: column; gap: 6px; justify-content: center; min-width: 115px; }
+    .gc-analytics-stat { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+    .gc-analytics-stat .ico { font-size: 13px; flex-shrink: 0; }
+    .gc-analytics-stat .num { font-family: 'Outfit', sans-serif; font-weight: 850; color: var(--text-primary); }
+    .gc-analytics-stat .lbl { color: var(--text-tertiary); font-size: 9px; }
+    .gc-analytics-card { background: rgba(255,255,255,0.02); border: 1px solid var(--border-mockup); border-radius: var(--radius); padding: 14px; transition: all 0.15s; }
+    .gc-analytics-card:hover { border-color: rgba(255,255,255,0.08); }
+    .gc-analytics-donut-card { background: rgba(255,255,255,0.02); border: 1px solid var(--border-mockup); border-radius: var(--radius); padding: 14px; display: flex; align-items: center; gap: 16px; transition: all 0.15s; }
+    .gc-analytics-donut-card:hover { border-color: rgba(255,255,255,0.08); }
+    .gc-analytics-donut-ring { width: 68px; height: 68px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+    .gc-analytics-donut-center { width: 46px; height: 46px; border-radius: 50%; background: rgba(7,10,19,0.6); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 1; }
+    .gc-analytics-donut-val { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 13px; line-height: 1; letter-spacing: -0.3px; }
+    .gc-analytics-donut-label { font-size: 7px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 1px; }
+    .gc-analytics-donut-body { min-width: 0; }
+    .gc-analytics-donut-title { font-size: 12px; font-weight: 700; }
+    .gc-analytics-donut-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+    .gc-analytics-hdr { font-size: 10px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .gc-analytics-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .gc-analytics-bar-row:last-child { margin-bottom: 0; }
+    .gc-analytics-bar-label { font-size: 10px; color: var(--text-secondary); width: 72px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gc-analytics-bar-track { flex: 1; height: 5px; background: rgba(255,255,255,0.04); border-radius: 999px; overflow: hidden; }
+    .gc-analytics-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), rgba(6,182,212,0.3)); transition: width 0.5s ease; }
+    .gc-analytics-bar-val { font-size: 10px; font-weight: 700; color: var(--text-primary); font-family: 'Outfit', sans-serif; width: 50px; text-align: right; }
+
+    /* ── Cards ─────────────────────────────────────────────── */
+    .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; padding: 0 20px 16px; }
+    .gc-card { background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid var(--border-mockup); border-radius: var(--radius); padding: 14px; cursor: pointer; transition: all 0.2s ease; position: relative; overflow: hidden; }
+    .gc-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(6,182,212,0.3), transparent); opacity: 0; transition: opacity 0.2s; }
+    .gc-card:hover { border-color: rgba(6,182,212,0.25); background: rgba(255,255,255,0.05); transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.3), 0 0 0 1px rgba(6,182,212,0.08); }
+    .gc-card:hover::before { opacity: 1; }
+    .gc-card.selected { border-color: var(--accent); background: linear-gradient(180deg, rgba(6,182,212,0.08) 0%, rgba(6,182,212,0.02) 100%); box-shadow: 0 0 20px rgba(6,182,212,0.06); }
+    .gc-card.selected::before { opacity: 1; background: linear-gradient(90deg, var(--accent), rgba(6,182,212,0.6)); }
+    .gc-card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .gc-card-checkbox { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+    .gc-card-ico-wrap { width: 36px; height: 36px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    .gc-card.selected .gc-card-ico-wrap { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.20); }
+    .gc-card-body { flex: 1; min-width: 0; padding-top: 1px; }
+    .gc-card-name { font-size: 12px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.1px; }
+    .gc-card-brand { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gc-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.04); }
+    .gc-card-wt { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 13px; color: var(--accent); letter-spacing: -0.3px; display: flex; align-items: baseline; gap: 1px; }
+    .gc-card-wt .unit { font-size: 9px; font-weight: 700; color: var(--text-tertiary); }
+    .gc-card-actions { display: flex; align-items: center; gap: 6px; }
+    .gc-card-type { font-size: 8px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+    .gc-card-type.base { background: rgba(6,182,212,0.08); color: var(--accent); }
+    .gc-card-type.worn { background: rgba(167,139,250,0.08); color: var(--accent-purple); }
+    .gc-card-type.cons { background: rgba(245,158,11,0.08); color: var(--warning); }
+    .gc-card-edit { font-size: 13px; cursor: pointer; opacity: 0.4; transition: all 0.15s; background: none; border: none; padding: 3px; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+    .gc-card-edit:hover { opacity: 1; background: rgba(255,255,255,0.06); }
+
+    /* ── Table type badges ──────────────────────────────── */
+    .gc-type-base { color: var(--accent); background: rgba(6,182,212,0.08); }
+    .gc-type-worn { color: var(--accent-purple); background: rgba(167,139,250,0.08); }
+    .gc-type-cons { color: var(--warning); background: rgba(245,158,11,0.08); }
+
+    /* ── Table ─────────────────────────────────────────────── */
+    .gc-table-wrap { padding: 0; }
+    .gc-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .gc-table th { text-align: left; font-size: 9.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; padding: 8px 10px; border-bottom: 1px solid var(--border-mockup); cursor: pointer; user-select: none; white-space: nowrap; transition: color 0.15s; }
+    .gc-table th:hover { color: var(--text-secondary); }
+    .gc-table th.sorted { color: var(--accent); }
+    .gc-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.02); vertical-align: middle; transition: background 0.15s; }
+    .gc-table tbody tr { transition: background 0.15s; }
+    .gc-table tbody tr:hover td { background: rgba(255,255,255,0.03); }
+    .gc-table td:first-child { width: 32px; }
+    .gc-td-name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .gc-td-cat { color: var(--text-secondary); }
+    .gc-td-wt { font-family: 'Outfit', sans-serif; font-weight: 750; white-space: nowrap; text-align: right; }
+    .gc-table-type-badge { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; display: inline-block; }
+
+    /* ── Bulk Bar (sticky overlay) ──────────────────────── */
+    .gc-bulk-bar { display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(6,182,212,0.03)); border: 1px solid rgba(6,182,212,0.20); border-radius: var(--radius-sm); font-size: 11px; color: var(--text-secondary); position: sticky; top: 8px; z-index: 10; margin: 0 20px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transform: translateY(-4px); opacity: 0; transition: all 0.2s ease; pointer-events: none; }
+    .gc-bulk-bar.visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .gc-bulk-bar .bulk-count { font-weight: 800; color: var(--accent); font-family: 'Outfit', sans-serif; font-size: 13px; }
+    .gc-bulk-bar .bulk-wt { font-family: 'Outfit', sans-serif; font-weight: 800; color: var(--text-primary); margin-left: auto; }
+
+    /* ── Groups ────────────────────────────────────────────── */
+    .gc-group { margin-bottom: 6px; }
+    .gc-group-h { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border: 1px solid var(--border-mockup); border-radius: var(--radius-sm); cursor: pointer; user-select: none; transition: all 0.15s; }
+    .gc-group-h:hover { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.10); }
+    .gc-group-h .chevron { font-size: 8px; color: var(--text-tertiary); transition: transform 0.2s ease; flex-shrink: 0; }
+    .gc-group-h .chevron.open { transform: rotate(90deg); }
+    .gc-group-h .gname { flex: 1; font-size: 11px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; }
+    .gc-group-h .gcnt { font-size: 10px; color: var(--text-tertiary); font-weight: 700; font-family: 'Outfit', sans-serif; }
+    .gc-group-b { padding: 4px 0 4px 8px; }
+    .gc-group-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; transition: background 0.15s; }
+    .gc-group-item:hover { background: rgba(255,255,255,0.02); }
+
+    /* ── Show More ─────────────────────────────────────────── */
+    .gc-show-more { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 0; font-size: 11px; color: var(--accent); font-weight: 700; cursor: pointer; transition: all 0.15s; border: none; background: none; font-family: inherit; letter-spacing: 0.3px; border-top: 1px solid var(--border-mockup); width: 100%; }
+    .gc-show-more:hover { background: rgba(6,182,212,0.03); color: #67e8f9; }
+
+    /* ── Weight Type Segment Buttons (matches real app) ──── */
+    .sp-wt-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; color: var(--text-secondary); cursor: pointer; transition: all 0.2s ease; outline: none; font-size: 11px; font-weight: 600; height: 42px; font-family: inherit; }
+    .sp-wt-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+    .sp-wt-btn.active[data-wt="0"] { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.40); color: var(--accent); }
+    .sp-wt-btn.active[data-wt="1"] { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.40); color: var(--accent-purple); }
+    .sp-wt-btn.active[data-wt="2"] { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.40); color: var(--warning); }
+
+    /* ── Weight Slider ────────────────────────────────────── */
+    .sp-slider-wrap { display: flex; align-items: center; gap: 12px; }
+    .sp-slider-wrap input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) 0%, var(--accent) var(--pct,0%), rgba(255,255,255,0.08) var(--pct,0%), rgba(255,255,255,0.08) 100%); outline: none; cursor: pointer; }
+    .sp-slider-wrap input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 2px solid #0b0f19; box-shadow: 0 0 12px rgba(6,182,212,0.4); cursor: pointer; transition: transform 0.15s; }
+    .sp-slider-wrap input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    .sp-slider-val { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 16px; color: var(--accent); min-width: 65px; text-align: right; line-height: 1; }
+    .sp-slider-val .unit { font-size: 10px; font-weight: 700; color: var(--text-tertiary); }
+    .sp-slider-presets { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+    .sp-slider-preset { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup); color: var(--text-tertiary); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .sp-slider-preset:hover { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.25); color: var(--accent); }
+
+    /* ── Pill Popover (category, temp, activity) ──────────── */
+    .sp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(0,0,0,0.25); border: 1px solid var(--border-mockup); color: var(--text-primary); font-size: 13px; font-family: inherit; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; width: 100%; box-sizing: border-box; justify-content: space-between; }
+    .sp-pill:hover { border-color: rgba(6,182,212,0.35); background: rgba(6,182,212,0.04); }
+    .sp-pill .chevron { font-size: 8px; color: var(--text-tertiary); transition: transform 0.2s; }
+    .sp-pill.open .chevron { transform: rotate(180deg); }
+    .sp-popover { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: rgba(10,14,26,0.98); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px; box-shadow: 0 16px 48px rgba(0,0,0,0.7); z-index: 101; display: none; max-height: 220px; overflow-y: auto; }
+    .sp-popover.open { display: block; animation: fadeDown 0.15s ease-out; }
+    @keyframes fadeDown { from { opacity:0; transform: translateY(-4px); } to { opacity:1; transform: translateY(0); } }
+    .sp-popover-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 5px; font-size: 12px; color: var(--text-secondary); cursor: pointer; transition: all 0.1s; border: none; background: none; font-family: inherit; width: 100%; text-align: left; }
+    .sp-popover-item:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+    .sp-popover-item.selected { background: rgba(6,182,212,0.10); color: var(--accent); font-weight: 700; }
+
+    /* ── Image Preview ────────────────────────────────────── */
+    .sp-img-preview { width: 100%; height: 100px; border-radius: var(--radius-sm); border: 1px dashed var(--border-mockup); margin-top: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(0,0,0,0.15); transition: all 0.2s; }
+    .sp-img-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .sp-img-preview .placeholder { font-size: 28px; opacity: 0.3; }
+
+    /* ── Tag Pills ────────────────────────────────────────── */
+    .sp-tags-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; min-height: 20px; }
+    .sp-tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.20); color: #c4b5fd; cursor: default; transition: all 0.15s; animation: popIn 0.2s ease-out; }
+    @keyframes popIn { from { transform:scale(0.8); opacity:0; } to { transform:scale(1); opacity:1; } }
+    .sp-tag-pill .rm { cursor: pointer; font-size: 10px; opacity: 0.5; transition: opacity 0.15s; line-height: 1; background: none; border: none; color: inherit; font-family: inherit; padding: 0 2px; }
+    .sp-tag-pill .rm:hover { opacity: 1; color: var(--critical); }
+    .sp-tag-suggestions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+    /* ── Live Card Preview ────────────────────────────────── */
+    .sp-live-card { background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid var(--border-mockup); border-radius: var(--radius); padding: 12px; margin-bottom: 16px; transition: all 0.2s; }
+    .sp-live-card-label { font-size: 8px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
+    .sp-live-card .gc-card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .sp-live-card .gc-card-ico-wrap { width: 32px; height: 32px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .sp-live-card .gc-card-body { flex: 1; min-width: 0; }
+    .sp-live-card .gc-card-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+    .sp-live-card .gc-card-brand { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+    .sp-live-card .gc-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.04); }
+    .sp-live-placeholder { color: var(--text-tertiary); font-style: italic; }
+
+    /* ── Auto-detect wand button ──────────────────────────── */
+    .sp-wand-btn { width: 42px; height: 42px; border-radius: var(--radius-sm); background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.30); color: #c4b5fd; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s ease; }
+    .sp-wand-btn:hover { background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.50); box-shadow: 0 0 20px rgba(167,139,250,0.15); transform: scale(1.05); }
+    .sp-wand-btn:active { transform: scale(0.95); }
+    @keyframes wandSparkle { 0%,100% { box-shadow: 0 0 0 rgba(167,139,250,0); } 50% { box-shadow: 0 0 24px rgba(167,139,250,0.35); } }
+    .sp-wand-btn.sparkle { animation: wandSparkle 0.6s ease; }
+
+    /* ── Tags (form) ─────────────────────────────────────── */
+    .sp-tag-bubble { background: rgba(167,139,250,0.15); color: #c4b5fd; padding: 3px 7px; border-radius: 12px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(167,139,250,0.25); }
+    .sp-tag-remove { cursor: pointer; color: rgba(255,255,255,0.5); font-weight: 700; font-size: 9px; transition: color 0.2s; }
+    .sp-tag-remove:hover { color: var(--critical); }
+    .sp-tag-suggestion { font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup); color: var(--text-secondary); padding: 3px 7px; border-radius: 4px; cursor: pointer; transition: all 0.15s; display: inline-block; margin: 2px; }
+    .sp-tag-suggestion:hover { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.30); color: #c4b5fd; }
+
+    /* ── Add/Edit Form ─────────────────────────────────────── */
+    .sp-form { padding: 4px 0; }
+    .sp-form-hdr { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-mockup); }
+    .sp-form-ico { width: 48px; height: 48px; border-radius: var(--radius); background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(59,130,246,0.06)); border: 1px solid rgba(6,182,212,0.20); display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+    .sp-form-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 17px; letter-spacing: -0.3px; }
+    .sp-form-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .sp-fld { margin-bottom: 14px; }
+    .sp-fld-label { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; }
+    .sp-fld-label .req { color: var(--critical); margin-left: 2px; }
+    .sp-fld-row { display: flex; gap: 10px; }
+    .sp-fld-row .sp-fld { flex: 1; }
+    .sp-input { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(0,0,0,0.25); border: 1px solid var(--border-mockup); color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none; transition: all 0.15s ease; box-sizing: border-box; }
+    .sp-input:hover { border-color: rgba(255,255,255,0.12); }
+    .sp-input:focus { border-color: rgba(6,182,212,0.45); box-shadow: 0 0 0 3px rgba(6,182,212,0.08); }
+    .sp-input::placeholder { color: var(--text-tertiary); font-size: 12px; }
+    .sp-select { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(0,0,0,0.25); border: 1px solid var(--border-mockup); color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none; transition: all 0.15s ease; box-sizing: border-box; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
+    .sp-select:hover { border-color: rgba(255,255,255,0.12); }
+    .sp-select:focus { border-color: rgba(6,182,212,0.45); box-shadow: 0 0 0 3px rgba(6,182,212,0.08); }
+    .sp-select option { background: #111a2e; color: var(--text-primary); }
+    .sp-form-actions { display: flex; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border-mockup); }
+    .sp-btn { padding: 10px 18px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 800; font-family: inherit; border: 1px solid transparent; cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 6px; letter-spacing: 0.3px; }
+    .sp-btn:hover { transform: translateY(-1px); }
+    .sp-btn:active { transform: translateY(0); }
+    .sp-btn--primary { background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.35); color: var(--accent); flex: 2; }
+    .sp-btn--primary:hover { box-shadow: 0 8px 24px rgba(6,182,212,0.18); }
+    .sp-btn--danger { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.25); color: var(--critical); }
+    .sp-btn--danger:hover { background: rgba(239,68,68,0.14); }
+    .sp-btn--ghost { background: rgba(255,255,255,0.03); border-color: var(--border-mockup); color: var(--text-secondary); flex: 1; }
+    .sp-btn--ghost:hover { background: rgba(255,255,255,0.07); color: var(--text-primary); }
+
+    /* ── Overflow Popover ──────────────────────────────────── */
+    .ov-pos { position: relative; }
+    .ov-popover { position: absolute; right: 0; top: calc(100% + 6px); background: rgba(10,14,26,0.98); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 0; min-width: 195px; box-shadow: 0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.03); z-index: 100; }
+    .ov-popover .ov-section { padding: 4px 8px; }
+    .ov-popover .ov-section-label { font-size: 8.5px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; padding: 4px 8px 3px; }
+    .ov-popover .ov-row { display: flex; align-items: center; gap: 4px; padding: 2px 6px; }
+    .ov-popover .ov-chk { flex: 1; text-align: left; font-size: 10.5px; font-weight: 600; padding: 5px 10px; border-radius: 5px; border: none; background: none; color: var(--text-secondary); cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; }
+    .ov-popover .ov-chk:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+    .ov-popover .ov-chk[aria-checked="true"] { color: var(--accent); background: rgba(6,182,212,0.08); }
+    .ov-popover .ov-divider { height: 1px; background: var(--border-mockup); margin: 5px 8px; }
+    .ov-popover .ov-action { width: 100%; text-align: left; font-size: 10.5px; font-weight: 600; padding: 7px 16px; border: none; background: none; color: var(--text-secondary); cursor: pointer; font-family: inherit; transition: all 0.15s; display: flex; align-items: center; gap: 8px; }
+    .ov-popover .ov-action:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+    .ov-popover .ov-toggle { width: 100%; display: flex; align-items: center; gap: 10px; font-size: 10.5px; font-weight: 600; padding: 7px 16px; border: none; background: none; color: var(--text-secondary); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .ov-popover .ov-toggle:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+    .ov-toggle-track { width: 30px; height: 16px; border-radius: 999px; background: rgba(255,255,255,0.08); display: inline-flex; align-items: center; padding: 2px; transition: all 0.2s; flex-shrink: 0; }
+    .ov-toggle-track.on { background: var(--accent); }
+    .ov-toggle-knob { width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+    .ov-toggle-track.on .ov-toggle-knob { transform: translateX(14px); }
+
+    /* ── Detail Subpanel ──────────────────────────────────── */
+    .sp-detail-wrap { padding: 4px 0; }
+    .sp-detail-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--border-mockup); }
+    .sp-detail-ico { width: 48px; height: 48px; border-radius: var(--radius); background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(59,130,246,0.05)); border: 1px solid rgba(6,182,212,0.18); display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+    .sp-detail-name { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 17px; }
+    .sp-detail-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .sp-detail-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    .sp-detail-cell { flex: 1; }
+    .sp-detail-cell label { display: block; font-size: 9.5px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+    .sp-detail-cell .val { font-size: 13px; color: var(--text-primary); font-weight: 600; padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; }
+    .sp-detail-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .sp-detail-actions .sp-btn { flex: 1; min-width: 0; }
+
+    /* ── Keyboard Shortcuts ────────────────────────────────── */
+    .kbd-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .kbd-item { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--text-secondary); }
+    .kbd-key { font-family: 'Inter', monospace; font-size: 10px; font-weight: 700; background: rgba(255,255,255,0.05); border: 1px solid var(--border-mockup); padding: 2px 7px; border-radius: 4px; color: var(--text-primary); min-width: 22px; text-align: center; }
+
+    /* ── Responsive ────────────────────────────────────────── */
+    @media (max-width: 640px) { .gc-grid { grid-template-columns: 1fr 1fr; } .kbd-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 400px) { .gc-grid { grid-template-columns: 1fr; } .kbd-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div id="main-card"></div>
+  <div id="detail-panel">
+    <div class="dp-close"><button class="dp-close-btn" onclick="closeDetail()" title="Close detail">✕</button></div>
+    <div class="dp-empty"><div class="dp-empty-ico">👆</div>Select an item to see details</div>
+  </div>
+</div>
+<div style="text-align:center;padding:12px;font-size:9px;color:var(--text-tertiary);">
+  ⌘K Search · ⌘N Add · ↑↓ Navigate · ⏎ Detail · ⌫ Delete · G/T View
+</div>
+
+<script>
+  /* ═══════════════════════════════════════════════════════════════════
+     STATE — starts empty
+     ═══════════════════════════════════════════════════════════════════ */
+  var ITEMS = [];
+  var VIEW = 'full'; // 'full' | 'form'
+  var DETAIL_IDX = -1;
+  var SORT_KEY = 'name';
+  var CHIP_ACTIVE = 'all';
+  var EDITING_IDX = -1;
+
+  var DEFAULT_ITEMS = [
+    {name:'Plex Solo',brand:'Zpacks',category:'Carry (Stops / Static) ⛺',weight:538,weightType:0,displayName:'',desc:'DCF, trekking-pole pitch',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#shelter','#ultralight','#dcf'],quantity:1},
+    {name:'NeoAir XLite NXT',brand:'Therm-a-Rest',category:'Carry (Stops / Static) ⛺',weight:354,weightType:0,displayName:'',desc:'R-value 4.5, regular wide',imgUrl:'',url:'',bestForTemp:'range0_2',bestForActivity:'any',price:'',tags:['#sleep','#pad'],quantity:1},
+    {name:'Flex 22 Quilt',brand:'Katabatic Gear',category:'Carry (Stops / Static) ⛺',weight:445,weightType:0,displayName:'',desc:'900 fill, 6\'6\" long',imgUrl:'',url:'',bestForTemp:'range0_2',bestForActivity:'any',price:'',tags:['#sleep','#insulation'],quantity:1},
+    {name:'Alpine Down Jacket',brand:'Mountain Hardwear',category:'Active Layer (Moving) 🏃',weight:420,weightType:1,displayName:'',desc:'800 fill, hooded',imgUrl:'',url:'',bestForTemp:'range8_12',bestForActivity:'Hiking 🏔️',price:'',tags:['#clothing','#insulation'],quantity:1},
+    {name:'PocketRocket 2',brand:'MSR',category:'Others',weight:73,weightType:0,displayName:'',desc:'',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#cooking','#stove'],quantity:1},
+    {name:'Toaks 750ml Pot',brand:'Toaks',category:'Others',weight:103,weightType:0,displayName:'',desc:'Titanium, with lid',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#cooking','#kitchen'],quantity:1},
+    {name:'Sawyer Squeeze',brand:'Sawyer',category:'Others',weight:85,weightType:0,displayName:'',desc:'',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#hydration','#filtration','#essentials'],quantity:1},
+    {name:'InReach Mini 2',brand:'Garmin',category:'Accessories',weight:100,weightType:0,displayName:'',desc:'',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#electronics','#safety'],quantity:1},
+    {name:'NU25 Headlamp',brand:'Nitecore',category:'Accessories',weight:33,weightType:0,displayName:'',desc:'USB-C rechargeable',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#electronics','#lighting','#safety'],quantity:1},
+    {name:'NB10000 Power Bank',brand:'Nitecore',category:'Accessories',weight:150,weightType:0,displayName:'',desc:'10,000 mAh',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#electronics','#power'],quantity:1},
+    {name:'Arc Blast 55L',brand:'Zpacks',category:'Others',weight:595,weightType:0,displayName:'',desc:'DCF, frameless',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'Hiking 🏔️',price:'',tags:['#ultralight','#dcf'],quantity:1},
+    {name:'Rain Jacket',brand:'Outdoor Research',category:'Shell 🛡️',weight:186,weightType:1,displayName:'',desc:'Helium II',imgUrl:'',url:'',bestForTemp:'range8_12',bestForActivity:'any',price:'',tags:['#outerwear','#protection'],quantity:1},
+    {name:'First Aid Kit',brand:'Adventure Medical',category:'Others',weight:130,weightType:0,displayName:'',desc:'Ultralight .5',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#safety','#medical'],quantity:1},
+    {name:'Fuel Canister 110g',brand:'MSR',category:'Others',weight:210,weightType:2,displayName:'',desc:'Isobutane',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#cooking','#consumable'],quantity:1},
+    {name:'Long Spoon',brand:'Toaks',category:'Others',weight:19,weightType:0,displayName:'',desc:'Titanium',imgUrl:'',url:'',bestForTemp:'any',bestForActivity:'any',price:'',tags:['#cooking','#utensil'],quantity:1}
+  ];
+
+  /* ── Helpers ──────────────────────────────────────────────── */
+  function _esc(s) { return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function _fmtWt(g) { return g>=1000?(g/1000).toFixed(1)+' kg':Math.round(g)+' g'; }
+  function _fmtCardWt(g) { return g>=1000?(g/1000).toFixed(1)+'<span class="unit">kg</span>':Math.round(g)+'<span class="unit">g</span>'; }
+  var WT_LABELS={0:'Carry',1:'Worn',2:'Consumed'};
+  var CAT_ICONS={Shelter:'⛺','Sleep System':'🛌',Sleep:'🛌',Clothing:'🧥',Cooking:'🍳',Hydration:'💧',Navigation:'🧭',Electronics:'⚡',Safety:'🩺',Pack:'🎒',Other:'📦'};
+  function _ico(c) { return CAT_ICONS[(c||'').trim()]||'📦'; }
+
+  function _computeStats() {
+    var carryW=0,wornW=0,consW=0,catW={},cats={};
+    ITEMS.forEach(function(it){
+      var w=it.weight||0; var cat=(it.category||'Others').trim();
+      cats[cat]=(cats[cat]||0)+1;
+      if(it.weightType===1) wornW+=w; else if(it.weightType===2) consW+=w; else { carryW+=w; catW[cat]=(catW[cat]||0)+w; }
+    });
+    return {
+      carryW:carryW, wornW:wornW, consW:consW, totalW:carryW+wornW+consW,
+      catW:catW, cats:cats,
+      basePct:(carryW+wornW+consW)>0?Math.round(carryW/(carryW+wornW+consW)*100):0,
+      wornPct:(carryW+wornW+consW)>0?Math.round(wornW/(carryW+wornW+consW)*100):0,
+      baseKg:(carryW/1000).toFixed(2),
+      catList:Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];}),
+      catByW:Object.keys(catW).sort(function(a,b){return catW[b]-catW[a];}),
+      heaviest:ITEMS.slice().sort(function(a,b){return (b.weight||0)-(a.weight||0);}).slice(0,3)
+    };
+  }
+
+  function _toast(msg) {
+    var t=document.createElement('div');t.className='toast';t.textContent=msg;
+    document.body.appendChild(t); setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); },2500);
+  }
+
+  /* ── Render ───────────────────────────────────────────────── */
+  function render() {
+    var s=_computeStats();
+    var h='';
+    var n=ITEMS.length;
+
+    // Hero (always present)
+    var selIndicator = n>0 ? '<span class="gc-hero-stat" id="full-sel-indicator" style="display:none;">✅ <span class="num" id="full-sel-count">0</span> selected</span>' : '';
+    h+='<div class="gc-hero"><div class="gc-hero-ico">📦</div><div class="gc-hero-body"><div class="gc-hero-title">Gear Closet</div><div class="gc-hero-stats"><span class="gc-hero-stat">🎒 <span class="num">'+n+'</span> items</span><span class="gc-hero-stat">⚖️ <span class="num">'+_fmtWt(s.totalW)+'</span> total</span>'+ (n>0?'<span class="gc-hero-stat">📦 <span class="num">'+s.baseKg+'</span> kg base</span>':'') + selIndicator + '</div></div><div class="gc-hero-actions"><button class="btn-can btn-can--primary" onclick="openForm(-1)">➕ Add Item</button>'+ (n>0?'<div class="ov-pos"><button class="ov-btn ov-trigger" title="Options">⋯</button><div class="ov-popover" hidden><div class="ov-section"><div class="ov-section-label">View</div><div class="ov-row"><button class="ov-chk ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="ov-chk ov-view-table" role="menuitemradio" aria-checked="false">☰ Table</button></div></div><div class="ov-section"><div class="ov-section-label">Sort by</div><div class="ov-row"><button class="ov-chk ov-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button><button class="ov-chk ov-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button><button class="ov-chk ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button></div></div><div class="ov-divider"></div><button class="ov-action ov-import-csv">📥 Import CSV</button><button class="ov-action ov-export-csv">📤 Export CSV</button><button class="ov-action ov-load-defaults">✨ Load Defaults</button><button class="ov-action ov-clear-all">🗑 Clear All</button></div></div>':'') +'</div></div>';
+
+    if (VIEW==='form') {
+      var ei=EDITING_IDX>=0?ITEMS[EDITING_IDX]:null;
+      var isEdit=!!ei;
+      var wt2=(ei?ei.weightType:0)||0;
+      var curCat=(ei?ei.category:'Others')||'Others';
+      var curTemp=ei?ei.bestForTemp||'any':'any';
+      var curAct=ei?ei.bestForActivity||'any':'any';
+      var curWt=ei?ei.weight||0:0;
+      var curTags=ei&&ei.tags?ei.tags:[];
+      var realCats=['Active Layer (Moving) 🏃','Carry (Stops / Static) ⛺','Shell 🛡️','Bottoms 👖','Socks 🧦','Shoes 👟','Gloves 🧤','Accessories','Dog Gear 🐕','Others'];
+      var tempOpts=[{v:'any',l:'🌍 Any temperature'},{v:'range0_2',l:'❄️ Below freezing'},{v:'range2_8',l:'🌡️ Cool (2-8°C)'},{v:'range8_12',l:'☀️ Mild (8-12°C)'},{v:'range12_99',l:'🔥 Warm (>12°C)'}];
+      var actOpts=[{v:'any',l:'🌍 Any activity'},{v:'Walk 🚶',l:'Walk 🚶'},{v:'Hiking 🏔️',l:'Hiking 🏔️'},{v:'Cycling 🚴',l:'Cycling 🚴'},{v:'Running 🏃',l:'Running 🏃'}];
+
+      h+='<div class="pad sp-form"><div class="sp-form-hdr"><div class="sp-form-ico">'+(isEdit?'✏️':'➕')+'</div><div><div class="sp-form-title">'+(isEdit?'Edit Gear Item':'Add New Gear Item')+'</div><div class="sp-form-sub">'+(isEdit?'Update the details below':'Fill in the details to expand your gear closet')+'</div></div></div>';
+
+      // Live card preview
+      h+='<div class="sp-live-card" id="sp-live-card"><div class="sp-live-card-label">👁️ Live preview</div><div class="gc-card-top"><div class="gc-card-ico-wrap" id="sp-live-ico">📦</div><div class="gc-card-body"><div class="gc-card-name"><span class="sp-live-placeholder" id="sp-live-name">Item name</span></div><div class="gc-card-brand" id="sp-live-brand">Brand · Category</div></div></div><div class="gc-card-footer"><span class="gc-card-wt" id="sp-live-wt">0<span class="unit">g</span></span><span class="gc-card-type base" id="sp-live-type">Carry</span></div></div>';
+
+      // Name
+      h+='<div class="sp-fld"><div class="sp-fld-label"><span>🏷️ Name</span><span class="req">*</span></div><div style="display:flex;gap:6px;"><input type="text" class="sp-input" id="form-name" placeholder="e.g. Therm-a-Rest NeoAir XLite" value="'+_esc(ei?ei.name:'')+'" oninput="updateCardPreview()" style="flex:1;"><button type="button" class="sp-wand-btn" onclick="autoDetect()" title="🪄 Auto-detect category, weight type, temp & tags from name">🪄</button></div></div>';
+      // Brand + Nickname
+      h+='<div class="sp-fld-row"><div class="sp-fld"><div class="sp-fld-label">🏭 Brand</div><input type="text" class="sp-input" id="form-brand" placeholder="e.g. Therm-a-Rest" value="'+_esc(ei?ei.brand||'':'')+'" oninput="updateCardPreview()"></div><div class="sp-fld"><div class="sp-fld-label">✨ Nickname</div><input type="text" class="sp-input" id="form-display" placeholder="e.g. My Favourite Tent" value="'+_esc(ei?ei.displayName||'':'')+'"></div></div>';
+
+      // Weight + Quantity sliders
+      var curQty=ei?ei.quantity||1:1;
+      h+='<div class="sp-fld-row"><div class="sp-fld"><div class="sp-fld-label">⚖️ Weight</div><div class="sp-slider-wrap"><input type="range" id="form-weight" min="0" max="3000" value="'+curWt+'" step="5" oninput="updateWtSlider()" style="--pct:'+Math.round(curWt/3000*100)+'%"><span class="sp-slider-val" id="sp-wt-val">'+_fmtWt(curWt)+'</span></div><div class="sp-slider-presets"><button type="button" class="sp-slider-preset" onclick="setWtSlider(50)">50g</button><button type="button" class="sp-slider-preset" onclick="setWtSlider(100)">100g</button><button type="button" class="sp-slider-preset" onclick="setWtSlider(200)">200g</button><button type="button" class="sp-slider-preset" onclick="setWtSlider(500)">500g</button><button type="button" class="sp-slider-preset" onclick="setWtSlider(1000)">1kg</button><button type="button" class="sp-slider-preset" onclick="setWtSlider(2000)">2kg</button></div></div><div class="sp-fld" style="flex:0 0 140px;"><div class="sp-fld-label">🔢 Quantity</div><div class="sp-slider-wrap"><input type="range" id="form-qty" min="1" max="10" value="'+curQty+'" step="1" oninput="updateQtySlider()" style="--pct:'+Math.round((curQty-1)/9*100)+'%"><span class="sp-slider-val" id="sp-qty-val" style="min-width:28px;font-size:18px;">'+curQty+'</span></div><div style="display:flex;gap:4px;margin-top:6px;"><button type="button" class="sp-slider-preset" onclick="setQtySlider(1)">1</button><button type="button" class="sp-slider-preset" onclick="setQtySlider(2)">2</button><button type="button" class="sp-slider-preset" onclick="setQtySlider(3)">3</button><button type="button" class="sp-slider-preset" onclick="setQtySlider(5)">5</button><button type="button" class="sp-slider-preset" onclick="setQtySlider(10)">10</button></div></div></div>';
+
+      // Weight type
+      h+='<div class="sp-fld"><div class="sp-fld-label">⚙️ Counts As</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;"><button type="button" class="sp-wt-btn'+(wt2===0?' active':'')+'" data-wt="0" onclick="selectWt(0);updateCardPreview();">🎒 Carry</button><button type="button" class="sp-wt-btn'+(wt2===1?' active':'')+'" data-wt="1" onclick="selectWt(1);updateCardPreview();">👕 Worn</button><button type="button" class="sp-wt-btn'+(wt2===2?' active':'')+'" data-wt="2" onclick="selectWt(2);updateCardPreview();">🍏 Consumed</button></div><input type="hidden" id="form-wt" value="'+wt2+'"></div>';
+
+      // Category pill popover
+      h+='<div class="sp-fld" style="position:relative;"><div class="sp-fld-label">📂 Category</div><button type="button" class="sp-pill" id="sp-cat-pill" onclick="togglePopover(\'cat\')"><span id="sp-cat-label">'+_esc(curCat)+'</span><span class="chevron">▾</span></button><div class="sp-popover" id="sp-cat-pop">';
+      realCats.forEach(function(c){h+='<button type="button" class="sp-popover-item'+(curCat===c?' selected':'')+'" onclick="selectCat(\''+_esc(c)+'\')">'+_ico(c)+' '+_esc(c)+'</button>';});
+      h+='</div><input type="hidden" id="form-cat" value="'+_esc(curCat)+'"></div>';
+
+      // Temp + Activity pill popovers
+      h+='<div class="sp-fld-row"><div class="sp-fld" style="position:relative;"><div class="sp-fld-label">🌡️ Best for Temp</div><button type="button" class="sp-pill" id="sp-temp-pill" onclick="togglePopover(\'temp\')"><span id="sp-temp-label">'+_esc((tempOpts.find(function(t){return t.v===curTemp;})||tempOpts[0]).l)+'</span><span class="chevron">▾</span></button><div class="sp-popover" id="sp-temp-pop">';
+      tempOpts.forEach(function(t){h+='<button type="button" class="sp-popover-item'+(curTemp===t.v?' selected':'')+'" onclick="selectTemp(\''+t.v+'\',\''+_esc(t.l)+'\')">'+_esc(t.l)+'</button>';});
+      h+='</div><input type="hidden" id="form-temp" value="'+_esc(curTemp)+'"></div><div class="sp-fld" style="position:relative;"><div class="sp-fld-label">🏃 Best for Activity</div><button type="button" class="sp-pill" id="sp-act-pill" onclick="togglePopover(\'act\')"><span id="sp-act-label">'+_esc((actOpts.find(function(a){return a.v===curAct;})||actOpts[0]).l)+'</span><span class="chevron">▾</span></button><div class="sp-popover" id="sp-act-pop">';
+      actOpts.forEach(function(a){h+='<button type="button" class="sp-popover-item'+(curAct===a.v?' selected':'')+'" onclick="selectAct(\''+a.v+'\',\''+_esc(a.l)+'\')">'+_esc(a.l)+'</button>';});
+      h+='</div><input type="hidden" id="form-act" value="'+_esc(curAct)+'"></div></div>';
+
+      // URL + Image URL with preview
+      h+='<div class="sp-fld-row"><div class="sp-fld"><div class="sp-fld-label">🌐 Product URL</div><input type="url" class="sp-input" id="form-url" placeholder="https://..." value="'+_esc(ei?ei.url||'':'')+'"></div><div class="sp-fld"><div class="sp-fld-label">🖼️ Image URL</div><input type="url" class="sp-input" id="form-img" placeholder="https://.../image.jpg" value="'+_esc(ei?ei.imgUrl||'':'')+'" oninput="updateImgPreview()"></div></div>';
+      h+='<div class="sp-img-preview" id="sp-img-preview">'+(ei&&ei.imgUrl?'<img src="'+_esc(ei.imgUrl)+'" alt="preview" onerror="this.parentNode.innerHTML=\'<span class=placeholder>🖼️</span>\'">':'<span class="placeholder">🖼️</span>')+'</div>';
+
+      // Description
+      h+='<div class="sp-fld"><div class="sp-fld-label">📝 Description</div><textarea class="sp-input" id="form-desc" placeholder="Material, specs, fit, notes..." style="height:64px;resize:vertical;min-height:56px;">'+_esc(ei?ei.desc||'':'')+'</textarea></div>';
+
+      // Tags with pill system
+      h+='<div class="sp-fld"><div class="sp-fld-label">🏷️ Tags</div><div style="display:flex;gap:6px;"><input type="text" class="sp-input" id="form-tags-input" placeholder="Type to search or add tags..." onkeydown="handleTagKey(event)" oninput="filterSuggestions()" style="flex:1;"><button type="button" class="btn-can" onclick="addTagFromInput()">+ Add</button></div><div class="sp-tags-wrap" id="sp-tags-display"></div><div class="sp-tag-suggestions" id="sp-tag-suggestions"></div></div>';
+
+      // Actions
+      h+='<div class="sp-form-actions"><button class="sp-btn sp-btn--ghost" onclick="cancelForm()">Cancel</button>'+ (isEdit?'<button class="sp-btn sp-btn--danger" onclick="deleteItem('+EDITING_IDX+')">🗑 Delete</button>':'') +'<button class="sp-btn sp-btn--primary" onclick="saveForm()">💾 '+(isEdit?'Save Changes':'Add to Closet')+'</button></div>';
+      h+='</div>';
+    } else if (n===0) {
+      h+='<div class="gc-empty"><div class="gc-empty-ico">📦</div><strong class="gc-empty-title">Your Gear Closet is empty</strong><p class="gc-empty-desc">Start building your ultralight gear library.</p><div class="gc-empty-actions"><button class="btn-can btn-can--primary" onclick="openForm(-1)">➕ Add New Item</button><div class="gc-empty-actions-row"><button class="btn-can" onclick="simImport()">📥 Import CSV</button><button class="btn-can" onclick="loadDefaults()">✨ Load Defaults</button></div></div></div>';
+    } else if (VIEW==='condensed') {
+      // Donut
+      var ulBadge=s.packW<4500?'<span class="gc-badge gc-badge--super">🟢 Super Ultralight</span>':(s.packW<9000?'<span class="gc-badge gc-badge--light">🟡 Lightweight</span>':'<span class="gc-badge gc-badge--heavy">🔴 Traditional</span>');
+      h+='<div class="gc-donut-card"><div class="gc-donut-ring" style="background:conic-gradient(#06b6d4 0% '+s.basePct+'%, #a78bfa '+s.basePct+'% '+(s.basePct+s.wornPct)+'%, #f59e0b '+(s.basePct+s.wornPct)+'% 100%);"><div class="gc-donut-center"><div class="gc-donut-val">'+s.baseKg+'</div><div class="gc-donut-label">kg base</div></div></div><div class="gc-donut-body"><div class="gc-donut-title">'+n+' items in closet</div><div class="gc-donut-sub">Base '+_fmtWt(s.packW)+' · Worn '+_fmtWt(s.wornW)+' · Consum. '+_fmtWt(s.consW)+'</div><div class="gc-donut-badges">'+ulBadge+'<span class="gc-badge gc-badge--cat">'+s.catList.length+' categories</span></div></div></div>';
+
+      // Category bars
+      if (s.catByW.length) { h+='<div class="gc-bars-sect"><div class="gc-bars-header"><span>Category Weight Breakdown</span><span class="total">'+_fmtWt(s.packW)+' total base</span></div>'; var mx=s.catW[s.catByW[0]]||1; for(var j=0;j<Math.min(s.catByW.length,6);j++){var c=s.catByW[j];h+='<div class="gc-bars-row"><span class="gc-bars-label">'+_ico(c)+' '+_esc(c)+'</span><div class="gc-bars-track"><div class="gc-bars-fill" style="width:'+Math.round(s.catW[c]/mx*100)+'%"></div></div><span class="gc-bars-val">'+_fmtWt(s.catW[c])+'</span></div>';} h+='</div>'; }
+
+      // Heaviest
+      if (s.heaviest.length) { h+='<div class="gc-heavy-sect"><div class="gc-heavy-header">Top 3 Heaviest Gear Items</div>'; var R=['gold','silver','bronze']; for(var hh=0;hh<s.heaviest.length;hh++){var hi=s.heaviest[hh];h+='<div class="gc-heavy-row"><div class="gc-heavy-rank '+R[hh]+'">'+(hh+1)+'</div><div class="gc-heavy-left"><span class="gc-heavy-ico">'+_ico(hi.category)+'</span><div class="gc-heavy-body"><div class="gc-heavy-name">'+_esc(hi.name)+'</div><div class="gc-heavy-sub">'+_esc(hi.brand||hi.category)+' · <span class="pct">'+Math.round((hi.weight||0)/s.packW*100)+'%</span> of pack</div></div></div><span class="gc-heavy-wt">'+_fmtWt(hi.weight||0)+'</span></div>';} h+='</div>'; }
+
+      // Condensed table
+      h+='<div class="gc-cond-table-sect"><div class="gc-cond-table-title">Gear Items ('+n+')</div><table class="gc-cond-table"><thead><tr><th>Item</th><th>Category</th><th style="text-align:right">Weight</th></tr></thead><tbody>';
+      for(var p=0;p<Math.min(n,8);p++){var pi=ITEMS[p];h+='<tr><td class="gc-ctd-name">'+_ico(pi.category)+' '+_esc(pi.name)+'</td><td class="gc-ctd-cat">'+_esc(pi.category||'Other')+'</td><td class="gc-ctd-wt">'+_fmtWt(pi.weight||0)+'</td></tr>';}
+      h+='</tbody></table></div>';
+
+      h+='<div style="padding:0 18px 16px;text-align:center;"><button class="btn-can" onclick="showFull()" style="width:100%;justify-content:center;">📋 Open Full View ('+n+' items)</button></div>';
+
+    } else if (VIEW==='full') {
+      // Search + chips
+      h+='<div class="gc-search-wrap"><span class="search-ico">🔍</span><input type="text" id="full-search" placeholder="Search gear by name, brand, or category..."><button class="gc-search-clear" id="full-search-clear" hidden>✕ Clear</button></div>';
+      h+='<div class="gc-chips" id="full-chips"><button class="gc-chip active" data-cat="all">All Items ('+n+')</button>';
+      for(var k=0;k<s.catList.length;k++){h+='<button class="gc-chip" data-cat="'+_esc(s.catList[k])+'">'+_ico(s.catList[k])+' '+_esc(s.catList[k])+' ('+s.cats[s.catList[k]]+')</button>';}
+      h+='</div>';
+
+      // Compact analytics (inline stats + donut + top categories)
+      h+='<div class="gc-analytics">';
+      h+='<div class="gc-analytics-stats"><div class="gc-analytics-stat"><span class="ico">🎒</span><span class="num">'+n+'</span><span class="lbl">items</span></div><div class="gc-analytics-stat"><span class="ico">⚖️</span><span class="num">'+_fmtWt(s.totalW)+'</span><span class="lbl">total</span></div><div class="gc-analytics-stat"><span class="ico">📦</span><span class="num">'+_fmtWt(s.carryW)+'</span><span class="lbl">carry</span></div><div class="gc-analytics-stat"><span class="ico">👕</span><span class="num">'+_fmtWt(s.wornW)+'</span><span class="lbl">worn</span></div></div>';
+      h+='<div class="gc-analytics-donut-card"><div class="gc-analytics-donut-ring" style="background:conic-gradient(#06b6d4 0% '+s.basePct+'%, #a78bfa '+s.basePct+'% '+(s.basePct+s.wornPct)+'%, #f59e0b '+(s.basePct+s.wornPct)+'% 100%);"><div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">'+s.baseKg+'</div><div class="gc-analytics-donut-label">kg base</div></div></div><div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">Weight split</div><div class="gc-analytics-donut-sub">Carry · Worn · Consumed</div></div></div>';
+      h+='<div class="gc-analytics-card"><div class="gc-analytics-hdr">Top Categories</div>';
+      var mx2=s.catW[s.catByW[0]]||1;
+      for(var j2=0;j2<Math.min(s.catByW.length,4);j2++){var c2=s.catByW[j2];h+='<div class="gc-analytics-bar-row"><span class="gc-analytics-bar-label">'+_ico(c2)+' '+_esc(c2)+'</span><div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:'+Math.round(s.catW[c2]/mx2*100)+'%"></div></div><span class="gc-analytics-bar-val">'+_fmtWt(s.catW[c2])+'</span></div>';}
+      h+='</div></div>';
+
+      // Sticky bulk bar (hidden until selection)
+      h+='<div class="gc-bulk-bar" id="full-bulk-bar"><span>Bulk Action · </span><span class="bulk-count" id="full-bulk-count">0</span> selected<span class="bulk-wt" id="full-bulk-wt"></span><button class="btn-can" style="margin-left:8px;" onclick="bulkDelete()">🗑 Delete</button></div>';
+
+      // Grid cards
+      h+='<div id="full-grid" class="gc-grid">';
+      for(var g=0;g<n;g++){var gi=ITEMS[g];var giw=gi.weight||0;var gtype=WT_LABELS[gi.weightType]||'Carry';var gCls=gi.weightType===1?'worn':(gi.weightType===2?'cons':'base');
+      h+='<div class="gc-card" data-idx="'+g+'" data-cat="'+_esc(gi.category||'Other')+'" data-name="'+_esc(gi.name)+'" data-weight="'+giw+'" onclick="openDetail('+g+')"><div class="gc-card-top"><input type="checkbox" class="gc-card-checkbox full-cb" onclick="event.stopPropagation();"><div class="gc-card-ico-wrap">'+_ico(gi.category)+'</div><div class="gc-card-body"><div class="gc-card-name">'+_esc(gi.name)+'</div><div class="gc-card-brand">'+_esc(gi.brand||gi.category||'Gear')+'</div></div></div><div class="gc-card-footer"><span class="gc-card-wt">'+_fmtCardWt(giw)+'</span><div class="gc-card-actions"><span class="gc-card-type '+gCls+'">'+gtype+'</span><button class="gc-card-edit" onclick="openForm('+g+');event.stopPropagation();">✏️</button></div></div></div>';}
+      h+='</div>';
+
+      // Table view (hidden)
+      h+='<div id="full-table" style="display:none;overflow-x:auto;"><div class="gc-table-wrap"><table class="gc-table"><thead><tr><th><input type="checkbox" id="full-select-all"></th><th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th>Actions</th></tr></thead><tbody>';
+      for(var m=0;m<n;m++){var mi=ITEMS[m];var mw=mi.weight||0;var mtype=WT_LABELS[mi.weightType]||'Carry';var mCls=mi.weightType===1?'gc-type-worn':(mi.weightType===2?'gc-type-cons':'gc-type-base');
+      h+='<tr class="full-trow" data-cat="'+_esc(mi.category||'Other')+'" data-name="'+_esc(mi.name)+'" data-weight="'+mw+'"><td><input type="checkbox" class="full-cb"></td><td class="gc-td-name" style="cursor:pointer" onclick="openDetail('+m+')">'+_ico(mi.category)+' '+_esc(mi.name)+'</td><td>'+_esc(mi.brand||'—')+'</td><td class="gc-td-cat">'+_esc(mi.category||'Other')+'</td><td class="gc-td-wt">'+_fmtWt(mw)+'</td><td><span class="gc-table-type-badge '+mCls+'">'+mtype+'</span></td><td><button onclick="openForm('+m+')" style="font-size:12px;cursor:pointer;opacity:0.5;background:none;border:none;padding:4px 8px;border-radius:4px;color:#94a3b8;font-family:inherit;">✏️ Edit</button></td></tr>';}
+      h+='</tbody></table></div></div>';
+
+      // Show more (if >12) — removed: condensed view is no longer available
+      // Keyboard shortcuts
+      h+='<div style="padding:0 20px 20px;"><div style="font-size:10px;font-weight:700;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Keyboard Shortcuts</div><div class="kbd-grid"><div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div><div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div><div class="kbd-item"><span class="kbd-key">⌫</span> Delete Selected</div><div class="kbd-item"><span class="kbd-key">⏎</span> View Details</div><div class="kbd-item"><span class="kbd-key">Esc</span> Close Panel</div><div class="kbd-item"><span class="kbd-key">G</span> / <span class="kbd-key">T</span> Grid / Table</div></div></div>';
+    }
+
+    document.getElementById('main-card').innerHTML=h;
+    bindEvents();
+  }
+
+
+  function openForm(idx) {
+    EDITING_IDX=idx; VIEW='form';
+    _formTags=(idx>=0&&ITEMS[idx]&&ITEMS[idx].tags)?ITEMS[idx].tags.slice():[];
+    if(DETAIL_IDX>=0) closeDetail();
+    render();
+    setTimeout(function(){
+      _renderFormTags();
+      updateCardPreview();
+      var nameEl=document.getElementById('form-name'); if(nameEl)nameEl.focus();
+    },50);
+  }
+
+  function selectWt(val) {
+    document.getElementById('form-wt').value=val;
+    document.querySelectorAll('.sp-wt-btn').forEach(function(b){
+      b.classList.toggle('active',parseInt(b.getAttribute('data-wt'),10)===val);
+    });
+  }
+
+  /* ── Auto-detect wand ──────────────────────────────────────── */
+  function autoDetect(){
+    var name=(document.getElementById('form-name')?.value||'').trim();
+    if(!name){_toast('Type an item name first');return;}
+    var n=name.toLowerCase();
+    var cat='',wt=0,temp='any',tags=[];
+
+    if(/\b(tent|tarp|bivy|shelter|hammock)\b/i.test(n)){
+      cat='Carry (Stops / Static) ⛺';wt=0;tags=['#shelter','#ultralight'];if(/dcf|dyneema/i.test(n))tags.push('#dcf');
+    }else if(/sleeping bag|\bquilt\b/i.test(n)){
+      cat='Carry (Stops / Static) ⛺';wt=0;temp='range0_2';tags=['#sleep','#insulation'];
+    }else if(/sleeping pad|\b(mat|pad)\b/i.test(n)){
+      cat='Carry (Stops / Static) ⛺';wt=0;tags=['#sleep','#pad'];
+    }else if(/\bpillow\b/i.test(n)){
+      cat='Carry (Stops / Static) ⛺';wt=0;tags=['#sleep','#luxury'];
+    }else if(/\b(jacket|hoodie|fleece|pullover|coat|sweater|puffy)\b/i.test(n)){
+      if(/rain|wind|\bshell\b/i.test(n)){cat='Shell 🛡️';tags=['#outerwear','#protection'];}
+      else{cat='Active Layer (Moving) 🏃';tags=['#clothing','#insulation'];}
+      wt=1;temp='range8_12';
+    }else if(/\b(shirt|tee|top|baselayer)\b/i.test(n)){
+      cat='Active Layer (Moving) 🏃';wt=1;tags=['#clothing','#baselayer'];
+    }else if(/\b(pant|short|legging|tights)\b/i.test(n)){
+      cat='Bottoms 👖';wt=1;tags=['#clothing','#bottoms'];
+    }else if(/\bsock\b/i.test(n)){
+      cat='Socks 🧦';wt=1;tags=['#clothing','#socks'];
+    }else if(/\b(glove|mitt)\b/i.test(n)){
+      cat='Gloves 🧤';wt=1;tags=['#clothing','#extremities'];
+    }else if(/\b(hat|cap|beanie|buff)\b/i.test(n)){
+      cat='Accessories';wt=1;tags=['#clothing','#accessories'];
+    }else if(/\b(shoe|boot|runner|footwear|sandal)\b/i.test(n)){
+      cat='Shoes 👟';wt=1;tags=['#footwear','#shoes'];
+    }else if(/water filter|\bsawyer\b|\bkatadyn\b|\bfilter\b/i.test(n)){
+      cat='Others';wt=0;tags=['#hydration','#filtration','#essentials'];
+    }else if(/\b(bottle|flask|bladder|pouch|reservoir)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#hydration','#container'];
+    }else if(/\b(food|snack|bar|meal|ration)\b/i.test(n)){
+      cat='Others';wt=2;tags=['#nutrition','#food'];
+    }else if(/\b(pot|cup|mug|cookset|kettle|pan)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#cooking','#kitchen'];
+    }else if(/\b(stove|burner)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#cooking','#stove'];
+    }else if(/\b(spork|spoon|fork|utensil)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#cooking','#utensil'];
+    }else if(/\b(dog|harness|leash|canine)\b/i.test(n)){
+      cat='Dog Gear 🐕';wt=1;tags=['#dog','#pet'];
+    }else if(/\b(headlamp|torch|flashlight|lamp|lantern)\b/i.test(n)){
+      cat='Accessories';wt=0;tags=['#electronics','#lighting','#safety'];
+    }else if(/power.?bank|\b(battery|charger)\b/i.test(n)){
+      cat='Accessories';wt=0;tags=['#electronics','#power'];
+    }else if(/first aid|\b(bandaid|medical)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#safety','#medical'];
+    }else if(/\b(backpack|rucksack)\b|\bpack\b/i.test(n)&&!/sleep|power|head/i.test(n)){
+      cat='Others';wt=0;tags=['#ultralight'];if(/dcf|dyneema/i.test(n))tags.push('#dcf');
+    }else if(/trekking pole|walking stick/i.test(n)){
+      cat='Accessories';wt=0;tags=['#essentials'];
+    }else if(/\b(inreach|gps|satellite|spot|plb)\b/i.test(n)){
+      cat='Accessories';wt=0;tags=['#electronics','#safety'];
+    }else if(/\b(sunscreen|sun.?block|spf)\b/i.test(n)){
+      cat='Others';wt=2;tags=['#health','#sun'];
+    }else if(/\b(towel|soap|toothbrush|toothpaste|hygiene)\b/i.test(n)){
+      cat='Others';wt=0;tags=['#hygiene'];
+    }
+
+    if(!cat){_toast('No match found — try different keywords');return;}
+
+    // Apply category via existing selectCat
+    selectCat(cat);
+
+    // Apply weight type
+    selectWt(wt);
+
+    // Apply temp via existing selectTemp
+    var tempLabels={any:'🌍 Any temperature',range0_2:'❄️ Below freezing',range2_8:'🌡️ Cool (2-8°C)',range8_12:'☀️ Mild (8-12°C)',range12_99:'🔥 Warm (>12°C)'};
+    selectTemp(temp,tempLabels[temp]||'🌍 Any temperature');
+
+    // Apply tags (merge with existing)
+    for(var i=0;i<tags.length;i++){if(_formTags.indexOf(tags[i])===-1)_formTags.push(tags[i]);}
+    // Auto-detect also refreshes suggestions
+    _renderFormTags();
+    filterSuggestions();
+
+    updateCardPreview();
+
+    // Sparkle animation
+    var wand=document.querySelector('.sp-wand-btn');
+    if(wand){wand.classList.add('sparkle');setTimeout(function(){wand.classList.remove('sparkle');},700);}
+
+    _toast('🪄 Detected: '+cat+' · '+WT_LABELS[wt]+' · '+tags.length+' tags');
+  }
+
+  /* ── Form visual helpers ────────────────────────────────────── */
+  var _formTags=[];
+
+  function _getFormTags(){return _formTags.slice();}
+
+  function updateCardPreview(){
+    var name=document.getElementById('form-name')?.value||'Item name';
+    var brand=document.getElementById('form-brand')?.value||'Brand';
+    var cat=document.getElementById('form-cat')?.value||'Category';
+    var wt=parseInt(document.getElementById('form-weight')?.value,10)||0;
+    var wtType=parseInt(document.getElementById('form-wt')?.value,10)||0;
+    var typeLabels={0:'Carry',1:'Worn',2:'Consumed'};
+    var typeCls={0:'base',1:'worn',2:'cons'};
+    var nEl=document.getElementById('sp-live-name');
+    var bEl=document.getElementById('sp-live-brand');
+    var wEl=document.getElementById('sp-live-wt');
+    var tEl=document.getElementById('sp-live-type');
+    var iEl=document.getElementById('sp-live-ico');
+    if(nEl){nEl.textContent=name;nEl.classList.toggle('sp-live-placeholder',!name||name==='Item name');}
+    if(bEl)bEl.textContent=(brand||'Brand')+' · '+(cat||'Category');
+    if(wEl)wEl.innerHTML=wt>=1000?(wt/1000).toFixed(1)+'<span class="unit">kg</span>':wt+'<span class="unit">g</span>';
+    if(tEl){tEl.textContent=typeLabels[wtType];tEl.className='gc-card-type '+typeCls[wtType];}
+    if(iEl)iEl.textContent=_ico(cat);
+  }
+
+  function updateWtSlider(){
+    var sl=document.getElementById('form-weight');
+    if(!sl)return;
+    var val=parseInt(sl.value,10)||0;
+    sl.style.setProperty('--pct',Math.round(val/3000*100)+'%');
+    var disp=document.getElementById('sp-wt-val');
+    if(disp)disp.innerHTML=val>=1000?(val/1000).toFixed(1)+'<span class="unit">kg</span>':val+'<span class="unit">g</span>';
+    updateCardPreview();
+  }
+
+  function setWtSlider(val){
+    var sl=document.getElementById('form-weight');
+    if(sl){sl.value=val;sl.style.setProperty('--pct',Math.round(val/3000*100)+'%');}
+    updateWtSlider();
+  }
+
+  function updateQtySlider(){
+    var sl=document.getElementById('form-qty');
+    if(!sl)return;
+    var val=parseInt(sl.value,10)||1;
+    sl.style.setProperty('--pct',Math.round((val-1)/9*100)+'%');
+    var disp=document.getElementById('sp-qty-val');
+    if(disp)disp.textContent=val;
+  }
+
+  function setQtySlider(val){
+    var sl=document.getElementById('form-qty');
+    if(sl){sl.value=val;sl.style.setProperty('--pct',Math.round((val-1)/9*100)+'%');}
+    updateQtySlider();
+  }
+
+  function togglePopover(type){
+    var pop=document.getElementById('sp-'+type+'-pop');
+    var pill=document.getElementById('sp-'+type+'-pill');
+    // Close other popovers
+    document.querySelectorAll('.sp-popover.open').forEach(function(p){
+      if(p!==pop){p.classList.remove('open');var pp=p.previousElementSibling;if(pp)pp.classList.remove('open');}
+    });
+    if(pop){pop.classList.toggle('open');}
+    if(pill){pill.classList.toggle('open',pop&&pop.classList.contains('open'));}
+  }
+
+  function selectCat(cat){
+    document.getElementById('form-cat').value=cat;
+    document.getElementById('sp-cat-label').textContent=cat;
+    document.querySelectorAll('#sp-cat-pop .sp-popover-item').forEach(function(b){
+      b.classList.toggle('selected',b.textContent.trim().indexOf(cat)!==-1);
+    });
+    document.getElementById('sp-cat-pop').classList.remove('open');
+    document.getElementById('sp-cat-pill').classList.remove('open');
+    updateCardPreview();
+  }
+
+  function selectTemp(v,label){
+    document.getElementById('form-temp').value=v;
+    document.getElementById('sp-temp-label').textContent=label;
+    document.getElementById('sp-temp-pop').classList.remove('open');
+    document.getElementById('sp-temp-pill').classList.remove('open');
+  }
+
+  function selectAct(v,label){
+    document.getElementById('form-act').value=v;
+    document.getElementById('sp-act-label').textContent=label;
+    document.getElementById('sp-act-pop').classList.remove('open');
+    document.getElementById('sp-act-pill').classList.remove('open');
+  }
+
+  function handleTagKey(e){
+    if(e.key==='Enter'){e.preventDefault();addTagFromInput();}
+  }
+
+  function addTagFromInput(){
+    var inp=document.getElementById('form-tags-input');
+    if(!inp)return;
+    var raw=inp.value.trim();
+    if(!raw)return;
+    var tags=raw.split(/[\s,]+/);
+    for(var i=0;i<tags.length;i++){
+      var t=tags[i].trim();
+      if(!t)continue;
+      if(!t.startsWith('#'))t='#'+t;
+      t=t.toLowerCase();
+      if(_formTags.indexOf(t)===-1)_formTags.push(t);
+    }
+    inp.value='';
+    _renderFormTags();
+    filterSuggestions(); // Refresh suggestions after adding
+  }
+
+  function addTag(tag){
+    if(_formTags.indexOf(tag)===-1){_formTags.push(tag);_renderFormTags();}
+    var inp=document.getElementById('form-tags-input');if(inp)inp.value='';
+    filterSuggestions(); // Refresh suggestions after adding
+  }
+
+  function removeTag(idx){
+    _formTags.splice(idx,1);
+    _renderFormTags();
+    filterSuggestions(); // Refresh suggestions after removing
+  }
+
+  function _renderFormTags(){
+    var disp=document.getElementById('sp-tags-display');
+    if(!disp)return;
+    disp.innerHTML=_formTags.map(function(t,i){
+      return '<span class="sp-tag-pill">'+_esc(t)+'<button class="rm" onclick="removeTag('+i+')" aria-label="Remove tag '+_esc(t)+'">×</button></span>';
+    }).join('');
+  }
+
+  /* ── Tag suggestion filtering ─────────────────────────────── */
+  var PRESET_TAGS=['#ultralight','#dcf','#dyneema','#shelter','#sleep','#insulation','#pad','#cooking','#stove','#kitchen','#utensil','#hydration','#filtration','#essentials','#clothing','#baselayer','#outerwear','#protection','#bottoms','#socks','#footwear','#shoes','#accessories','#electronics','#lighting','#safety','#power','#medical','#nutrition','#food','#health','#sun','#hygiene','#dog','#pet','#luxury','#extremities','#container','#consumable'];
+
+  function _getAllSuggestions(){
+    var all={};
+    // Preset tags first
+    PRESET_TAGS.forEach(function(t){all[t]=true;});
+    // Tags from all items in the closet
+    ITEMS.forEach(function(it){
+      if(it.tags)it.tags.forEach(function(t){all[t]=true;});
+    });
+    // Exclude already-selected tags
+    _formTags.forEach(function(t){delete all[t];});
+    return Object.keys(all).sort();
+  }
+
+  function filterSuggestions(){
+    var inp=document.getElementById('form-tags-input');
+    var sug=document.getElementById('sp-tag-suggestions');
+    if(!sug)return;
+    var q=(inp?inp.value:'').toLowerCase().trim().replace(/^#/,'');
+    var all=_getAllSuggestions();
+    var matches=[];
+    if(q){
+      for(var i=0;i<all.length;i++){
+        if(all[i].toLowerCase().indexOf(q)!==-1)matches.push(all[i]);
+      }
+      // Also show "Create 'tag'" if the typed text doesn't exactly match any suggestion
+      var exactMatch=all.some(function(t){return t.toLowerCase()===('#'+q);});
+      if(!exactMatch&&q.length>0&&_formTags.indexOf('#'+q)===-1){
+        matches.unshift('#CREATE:'+q);
+      }
+    }else{
+      matches=all.slice(0,12); // Show top 12 when no filter
+    }
+    if(matches.length===0){sug.innerHTML='';return;}
+    var h='<span style="font-size:9px;color:var(--text-tertiary);margin-right:4px;">Suggestions:</span>';
+    for(var j=0;j<Math.min(matches.length,15);j++){
+      var t=matches[j];
+      if(t.startsWith('#CREATE:')){
+        var ct=t.substring(8);
+        h+='<button type="button" class="sp-tag-suggestion" onclick="addTag(\'#'+_esc(ct)+'\')" style="border-style:dashed;">+ Create #'+_esc(ct)+'</button>';
+      }else{
+        h+='<button type="button" class="sp-tag-suggestion" onclick="addTag(\''+_esc(t)+'\')">'+_esc(t)+'</button>';
+      }
+    }
+    sug.innerHTML=h;
+  }
+
+  function updateImgPreview(){
+    var url=document.getElementById('form-img')?.value||'';
+    var prev=document.getElementById('sp-img-preview');
+    if(!prev)return;
+    if(url){prev.innerHTML='<img src="'+_esc(url)+'" alt="preview" onerror="this.parentNode.innerHTML=\'<span class=placeholder>🖼️</span>\'">';
+    }else{prev.innerHTML='<span class="placeholder">🖼️</span>';}
+  }
+
+  // Close popovers on outside click
+  document.addEventListener('click',function(e){
+    if(!e.target.closest('.sp-pill')&&!e.target.closest('.sp-popover')){
+      document.querySelectorAll('.sp-popover.open').forEach(function(p){p.classList.remove('open');});
+      document.querySelectorAll('.sp-pill.open').forEach(function(p){p.classList.remove('open');});
+    }
+  });
+
+  function cancelForm() { VIEW='full'; EDITING_IDX=-1; render(); }
+
+  function saveForm() {
+    var name=(document.getElementById('form-name')?.value||'').trim();
+    if(!name){_toast('Name is required');return;}
+    var item={
+      name:name,
+      brand:(document.getElementById('form-brand')?.value||'').trim(),
+      displayName:(document.getElementById('form-display')?.value||'').trim(),
+      weight:parseFloat(document.getElementById('form-weight')?.value)||0,
+      quantity:parseInt(document.getElementById('form-qty')?.value,10)||1,
+      weightType:parseInt(document.getElementById('form-wt')?.value,10)||0,
+      category:document.getElementById('form-cat')?.value||'Others',
+      bestForTemp:document.getElementById('form-temp')?.value||'any',
+      bestForActivity:document.getElementById('form-act')?.value||'any',
+      price:'',
+      url:(document.getElementById('form-url')?.value||'').trim(),
+      imgUrl:(document.getElementById('form-img')?.value||'').trim(),
+      desc:(document.getElementById('form-desc')?.value||'').trim(),
+      tags:_getFormTags()
+    };
+    if(EDITING_IDX>=0){ ITEMS[EDITING_IDX]=item; _toast('Item updated'); }
+    else { ITEMS.push(item); _toast('Item added — '+name); }
+    EDITING_IDX=-1; VIEW='full'; render();
+  }
+
+  function deleteItem(idx) {
+    if(idx<0||idx>=ITEMS.length)return;
+    var name=ITEMS[idx].name;
+    ITEMS.splice(idx,1);
+    EDITING_IDX=-1; VIEW='full';
+    if(DETAIL_IDX===idx||DETAIL_IDX>=ITEMS.length) closeDetail();
+    else if(DETAIL_IDX>idx) DETAIL_IDX--;
+    _toast('Deleted: '+name);
+    render();
+  }
+
+  function openDetail(idx) {
+    var it=ITEMS[idx]; if(!it)return;
+    DETAIL_IDX=idx;
+    var w=it.weight||0;
+    var typeLabel=WT_LABELS[it.weightType]||'Carry';
+    var h='';
+    h+='<div class="dp-close"><button class="dp-close-btn" onclick="closeDetail()" title="Close detail">✕</button></div>';
+    h+='<div class="pad sp-detail-wrap"><div class="sp-detail-hero"><div class="sp-detail-ico">'+_ico(it.category)+'</div><div><div class="sp-detail-name">'+_esc(it.name)+'</div><div class="sp-detail-sub">'+_esc(it.brand||'')+' · '+typeLabel+'</div></div></div><div class="sp-detail-body">';
+    h+='<div class="sp-detail-row"><div class="sp-detail-cell"><label>Category</label><div class="val">'+_esc(it.category||'Others')+'</div></div><div class="sp-detail-cell"><label>Weight</label><div class="val">'+_fmtWt(w)+' (×'+(it.quantity||1)+')</div></div></div>';
+    h+='<div class="sp-detail-row"><div class="sp-detail-cell"><label>Weight Type</label><div class="val">'+typeLabel+'</div></div><div class="sp-detail-cell"><label>Brand</label><div class="val">'+_esc(it.brand||'—')+'</div></div></div>';
+    if(it.displayName) h+='<div class="sp-detail-row"><div class="sp-detail-cell" style="flex:2"><label>Nickname</label><div class="val">'+_esc(it.displayName)+'</div></div></div>';
+    if(it.desc) h+='<div class="sp-detail-row"><div class="sp-detail-cell" style="flex:2"><label>Description</label><div class="val">'+_esc(it.desc)+'</div></div></div>';
+    if(it.price) h+='<div class="sp-detail-row"><div class="sp-detail-cell"><label>Price</label><div class="val">'+_esc(it.price)+'</div></div><div class="sp-detail-cell"><label>Best For</label><div class="val">'+_esc(it.bestForActivity||'any')+'</div></div></div>';
+    if(it.bestForTemp&&it.bestForTemp!=='any') h+='<div class="sp-detail-row"><div class="sp-detail-cell"><label>Best Temp</label><div class="val">'+_esc(it.bestForTemp)+'</div></div></div>';
+    if(it.url) h+='<div class="sp-detail-row"><div class="sp-detail-cell" style="flex:2"><label>Product URL</label><div class="val"><a href="'+_esc(it.url)+'" target="_blank" rel="noopener" style="color:var(--accent);word-break:break-all;">'+_esc(it.url)+'</a></div></div></div>';
+    if(it.tags&&it.tags.length) h+='<div class="sp-detail-row"><div class="sp-detail-cell" style="flex:2"><label>Tags</label><div class="val">'+it.tags.map(function(t){return '<span class="sp-tag-bubble">'+_esc(t)+'</span>';}).join(' ')+'</div></div></div>';
+    h+='<div class="sp-detail-actions"><button class="sp-btn sp-btn--ghost" onclick="closeDetail()">Close</button></div></div></div>';
+    var dp=document.getElementById('detail-panel');
+    dp.innerHTML=h;
+    dp.classList.add('visible');
+    document.querySelector('.app').classList.add('has-detail');
+  }
+
+  function closeDetail() {
+    DETAIL_IDX=-1;
+    var dp=document.getElementById('detail-panel');
+    dp.classList.remove('visible');
+    dp.innerHTML='<div class="dp-close"><button class="dp-close-btn" onclick="closeDetail()" title="Close detail">✕</button></div><div class="dp-empty"><div class="dp-empty-ico">👆</div>Select an item to see details</div>';
+    document.querySelector('.app').classList.remove('has-detail');
+  }
+
+  function loadDefaults() { ITEMS=DEFAULT_ITEMS.slice(); VIEW='full'; _toast('Loaded '+ITEMS.length+' default items'); render(); }
+  function simImport() { ITEMS=DEFAULT_ITEMS.slice(); VIEW='full'; _toast('📥 CSV imported — '+ITEMS.length+' items'); render(); }
+  function exportCSV() {
+    if(!ITEMS.length){_toast('No items to export');return;}
+    var wtLabels={0:'Carry',1:'Worn',2:'Consumed'};
+    ITEMS.forEach(function(it){
+      csv+=['"'+it.name+'"','"'+(it.brand||'')+'"','"'+(it.category||'')+'"',it.weight||0,wtLabels[it.weightType]||'Carry',it.quantity||1,'"'+(it.price||'')+'"','"'+(it.url||'')+'"','"'+(it.tags||[]).join(' ')+'"','"'+(it.desc||'')+'"'].join(',')+'\n';
+    });
+    var blob=new Blob([csv],{type:'text/csv'});var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');a.href=url;a.download='gear-closet.csv';a.click();URL.revokeObjectURL(url);
+    _toast('📤 Exported '+ITEMS.length+' items');
+  }
+  function clearAll() { if(confirm('Delete all '+ITEMS.length+' items?')){ITEMS=[];VIEW='condensed';render();_toast('All items cleared');} }
+  function bulkDelete() {
+    var idxs=[]; document.querySelectorAll('.full-cb').forEach(function(cb,i){if(cb.checked)idxs.push(i);});
+    if(!idxs.length) return;
+    for(var i=idxs.length-1;i>=0;i--)ITEMS.splice(idxs[i],1);
+    VIEW='full'; _toast('Deleted '+idxs.length+' items'); render();
+  }
+
+
+  /* ── Event binding ──────────────────────────────────────────── */
+  var _docClickBound = false;
+  function _docClickClose(e) { document.querySelectorAll('.ov-popover').forEach(function(p){if(!p.contains(e.target))p.hidden=true;}); }
+  function bindEvents() {
+    // Overflow popovers
+    document.querySelectorAll('.ov-trigger').forEach(function(btn){
+      btn.addEventListener('click',function(e){e.stopPropagation();var pop=this.parentElement.querySelector('.ov-popover');if(pop)pop.hidden=!pop.hidden;});
+    });
+    if(!_docClickBound){document.addEventListener('click',_docClickClose);_docClickBound=true;}
+
+    // Escape key → close detail panel
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&DETAIL_IDX>=0){closeDetail();}});
+
+    // Sort buttons
+    document.querySelectorAll('.ov-sort-name').forEach(function(b){b.addEventListener('click',function(){SORT_KEY='name';applySort();});});
+    document.querySelectorAll('.ov-sort-weight').forEach(function(b){b.addEventListener('click',function(){SORT_KEY='weight';applySort();});});
+    document.querySelectorAll('.ov-sort-cat').forEach(function(b){b.addEventListener('click',function(){SORT_KEY='cat';applySort();});});
+
+    // View toggle
+    document.querySelectorAll('.ov-view-grid').forEach(function(b){b.addEventListener('click',function(){toggleView(true);});});
+    document.querySelectorAll('.ov-view-table').forEach(function(b){b.addEventListener('click',function(){toggleView(false);});});
+
+    // Actions
+    document.querySelectorAll('.ov-import-csv').forEach(function(b){b.addEventListener('click',simImport);});
+    document.querySelectorAll('.ov-load-defaults').forEach(function(b){b.addEventListener('click',loadDefaults);});
+    document.querySelectorAll('.ov-clear-all').forEach(function(b){b.addEventListener('click',clearAll);});
+    document.querySelectorAll('.ov-export-csv').forEach(function(b){b.addEventListener('click',exportCSV);});
+
+    // Search
+    var srch=document.getElementById('full-search'),srchClr=document.getElementById('full-search-clear');
+    if(srch){srch.addEventListener('input',function(){var q=(srch.value||'').toLowerCase().trim();document.querySelectorAll('#full-grid .gc-card').forEach(function(c){c.style.display=(!q||(c.textContent||'').toLowerCase().indexOf(q)!==-1)?'':'none';});document.querySelectorAll('.full-trow').forEach(function(r){r.style.display=(!q||(r.textContent||'').toLowerCase().indexOf(q)!==-1)?'':'none';});if(srchClr)srchClr.hidden=!q;});}
+    if(srchClr){srchClr.addEventListener('click',function(){srch.value='';srch.dispatchEvent(new Event('input'));});}
+
+    // Chips
+    document.querySelectorAll('#full-chips .gc-chip').forEach(function(chip){
+      chip.addEventListener('click',function(){
+        document.querySelectorAll('#full-chips .gc-chip').forEach(function(c){c.classList.remove('active');});
+        this.classList.add('active');CHIP_ACTIVE=this.getAttribute('data-cat');
+        document.querySelectorAll('#full-grid .gc-card').forEach(function(c){c.style.display=(CHIP_ACTIVE==='all'||c.getAttribute('data-cat')===CHIP_ACTIVE)?'':'none';});
+        document.querySelectorAll('.full-trow').forEach(function(r){r.style.display=(CHIP_ACTIVE==='all'||r.getAttribute('data-cat')===CHIP_ACTIVE)?'':'none';});
+      });
+    });
+
+    // Select all + bulk bar
+    var sAll=document.getElementById('full-select-all');
+    if(sAll){sAll.addEventListener('change',function(){document.querySelectorAll('.full-cb').forEach(function(cb){cb.checked=sAll.checked;});updCount();});}
+    document.querySelectorAll('.full-cb').forEach(function(cb){cb.addEventListener('change',updCount);});
+
+    // Card clicks open detail panel via inline onclick; checkboxes handled via change event above
+
+  }
+
+  function toggleView(isGrid){
+    var gEl=document.getElementById('full-grid'),tEl=document.getElementById('full-table');
+    if(gEl)gEl.style.display=isGrid?'grid':'none';
+    if(tEl)tEl.style.display=isGrid?'none':'block';
+    document.querySelectorAll('.ov-view-grid').forEach(function(b){b.setAttribute('aria-checked',isGrid?'true':'false');});
+    document.querySelectorAll('.ov-view-table').forEach(function(b){b.setAttribute('aria-checked',isGrid?'false':'true');});
+  }
+
+  function applySort() {
+    var gEl=document.getElementById('full-grid'),tEl=document.getElementById('full-table');
+    var key=SORT_KEY==='weight'?'weight':(SORT_KEY==='cat'?'cat':'name');
+    // Update aria
+    document.querySelectorAll('.ov-sort-name,.ov-sort-weight,.ov-sort-cat').forEach(function(b){b.setAttribute('aria-checked','false');});
+    document.querySelectorAll('.ov-sort-'+key).forEach(function(b){b.setAttribute('aria-checked','true');});
+    // Sort grid
+    if(gEl) { var cards=Array.from(gEl.children); cards.sort(function(a,b){var va=a.getAttribute('data-'+key)||'',vb=b.getAttribute('data-'+key)||'';return key==='weight'?parseFloat(va)-parseFloat(vb):va.localeCompare(vb);}); cards.forEach(function(c){gEl.appendChild(c);}); }
+    // Sort table
+    if(tEl) { var tbody=tEl.querySelector('tbody'); if(tbody) { var rows=Array.from(tbody.children); rows.sort(function(a,b){var va=a.getAttribute('data-'+key)||'',vb=b.getAttribute('data-'+key)||'';return key==='weight'?parseFloat(va)-parseFloat(vb):va.localeCompare(vb);}); rows.forEach(function(r){tbody.appendChild(r);}); } }
+  }
+
+  function updCount() {
+    var n=0,tw=0;
+    document.querySelectorAll('.full-cb').forEach(function(cb){if(cb.checked){n++;var card=cb.closest('.gc-card');if(card)tw+=parseFloat(card.getAttribute('data-weight'))||0;}});
+    var sCnt=document.getElementById('full-sel-count'),bBar=document.getElementById('full-bulk-bar'),bCnt=document.getElementById('full-bulk-count'),bWt=document.getElementById('full-bulk-wt'),sInd=document.getElementById('full-sel-indicator');
+    if(sCnt)sCnt.textContent=n;
+    if(sInd)sInd.style.display=n>0?'':'none';
+    if(bCnt)bCnt.textContent=n;
+    if(bWt)bWt.textContent='Total: '+_fmtWt(tw);
+    if(bBar){if(n>0)bBar.classList.add('visible');else bBar.classList.remove('visible');}
+  }
+
+  /* ── Keyboard shortcuts ──────────────────────────────────────── */
+  document.addEventListener('keydown',function(e){
+    if (document.getElementById('form-name') && document.activeElement===document.getElementById('form-name')) return; // Don't interfere with form
+    var tag=(e.target.tagName||'').toUpperCase(); var inInput=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+    var meta=e.metaKey||e.ctrlKey;
+    if(meta&&e.key==='k'){e.preventDefault();var s=document.getElementById('full-search');if(s)s.focus();}
+    if(meta&&e.key==='n'){e.preventDefault();openForm(-1);}
+    if(!inInput&&e.key==='g'&&VIEW==='full'){e.preventDefault();toggleView(true);}
+    if(!inInput&&e.key==='t'&&VIEW==='full'){e.preventDefault();toggleView(false);}
+  });
+
+  /* ── Init ────────────────────────────────────────────────────── */
+  render();
+  console.log('✅ Gear Closet — start empty. Click "➕ Add Item" to begin, or "✨ Load Defaults" for sample data.');
+</script>
+</body>
+</html>
