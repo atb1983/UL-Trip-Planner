@@ -1167,6 +1167,8 @@
   <style id="map-css"><?!= include('src/panels/MapPanel.css'); ?></style>
   <!-- QuickMapPanel.css — lightweight map overlay -->
   <style id="qmap-css"><?!= include('src/panels/QuickMapPanel.css'); ?></style>
+  <!-- SavedRoutesPanel.css — saved routes panel styles -->
+  <style id="saved-routes-css"><?!= include('src/panels/SavedRoutesPanel.css'); ?></style>
   <!-- NetworkConfigPanel.css — extracted inline styles -->
   <style id="netcfg-css"><?!= include('src/panels/NetworkConfigPanel.css'); ?></style>
   <!-- NotificationFeedPanel.css — extracted inline styles -->
@@ -1200,6 +1202,7 @@
   <?!= include('src/panels/PreferencesPanel.mjs'); ?>
   <?!= include('src/panels/MapPanel.mjs'); ?>
   <?!= include('src/panels/QuickMapPanel.mjs'); ?>
+  <?!= include('src/panels/SavedRoutesPanel.mjs'); ?>
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>
@@ -1243,6 +1246,7 @@
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
         if (window.GearCloset2Panel) window.globalRightInspector.registerPanel('gear-closet2', window.GearCloset2Panel);
         if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);
+        if (window.SavedRoutesPanel) window.globalRightInspector.registerPanel('saved-routes', window.SavedRoutesPanel);
         if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
         if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);

@@ -923,7 +923,7 @@
 .mp-elevation.collapsed .mp-elevation-collapse-btn:hover { background: rgba(6,182,212,0.08); height: 6px; }
 .mp-elevation:not(.collapsed) .mp-elevation-collapse-btn { transform: rotate(0deg); }
 .mp-elevation-chart {
-  height: 130px; overflow: hidden; cursor: crosshair;
+  height: 130px; overflow: hidden; cursor: pointer;
   transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
   padding: 0 8px; position: relative;
 }

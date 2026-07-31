@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Saved Routes Panel — Design Mockup</title>
+  <title>Saved Routes Panel — Design Mockup (v3)</title>
   <style>
     /* ═══════════════════════════════════════════════════════════════════
-       SAVED ROUTES PANEL — Design Mockup  (polished — v2)
-       Matches MapPanel design tokens, grip-bar toggle, no CDN fonts.
-       Covers: list view · detail view · map preview · search · sort · filter
+       SAVED ROUTES PANEL — Design Mockup  v3
+       Polished: sparklines · stat icons · difficulty dots · route overlay
+                 search GO · bigger elevation · grip-bar hover label
        ═══════════════════════════════════════════════════════════════════ */
 
     :root {
@@ -23,7 +23,6 @@
       --border-mockup: rgba(255,255,255,0.08);
       --border-strong: rgba(255,255,255,0.12);
       --bg-deep: #0b0f19;
-      --glass: rgba(7,10,19,0.78);
       --surface: rgba(255,255,255,0.04);
       --radius-sm: 8px;
       --radius: 12px;
@@ -47,14 +46,13 @@
       min-height: 100vh;
     }
 
-    /* ─── Mockup chrome ─────────────────────────────────────────── */
     .mockup-shell { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
     .mockup-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
     .mockup-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.06); }
     .mockup-line { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.05); }
 
     /* ═══════════════════════════════════════════════════════════════
-       PANEL SHELL  (matches MapPanel .mp-full pattern)
+       PANEL SHELL
        ═══════════════════════════════════════════════════════════════ */
     .sr-panel {
       display: flex; flex-direction: column;
@@ -67,10 +65,10 @@
       overflow: hidden;
     }
 
-    /* ── Header  (matches MapPanel .mp-header pattern) ────────── */
+    /* ── Header ────────────────────────────────────────────────── */
     .sr-header {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; padding: 12px 18px;
+      gap: 12px; padding: 13px 18px;
       border-bottom: 1px solid var(--border-mockup);
       background: rgba(15, 23, 42, 0.85);
       flex-shrink: 0; flex-wrap: wrap;
@@ -89,71 +87,72 @@
       border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .sr-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
-    .sr-header .sr-new-btn {
-      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+    .sr-header-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .sr-new-btn {
+      height: 32px; padding: 0 14px; border-radius: var(--radius-sm);
       border: 1px solid rgba(6,182,212,0.3); background: rgba(6,182,212,0.12);
       color: var(--accent); font-weight: 800; font-size: 10px;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
       transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
-      text-transform: uppercase; letter-spacing: 0.4px; margin: 0;
+      text-transform: uppercase; letter-spacing: 0.4px;
     }
-    .sr-header .sr-new-btn:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); box-shadow: 0 4px 12px rgba(6,182,212,0.15); }
-    .sr-header .sr-new-btn:active { transform: scale(0.97); }
+    .sr-new-btn:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); box-shadow: 0 4px 12px rgba(6,182,212,0.15); transform: translateY(-1px); }
+    .sr-new-btn:active { transform: scale(0.97); }
 
     /* ── Body ──────────────────────────────────────────────────── */
     .sr-body { flex: 1; display: flex; min-height: 0; }
 
-    /* ── Sidebar (course list) ─────────────────────────────────── */
+    /* ── Sidebar ───────────────────────────────────────────────── */
     .sr-sidebar {
-      width: 320px; min-width: 280px; flex-shrink: 0;
+      width: 330px; min-width: 280px; flex-shrink: 0;
       background: rgba(9,10,15,0.75);
       border-right: 1px solid var(--border-mockup);
       padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
       backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      position: relative;                                        /* ← grip-bar anchor */
+      position: relative;
       transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease;
     }
     .sr-sidebar.collapsed {
-      width: 40px; min-width: 40px; padding: 10px 6px; gap: 0; overflow: hidden;
+      width: 42px; min-width: 42px; padding: 12px 6px; gap: 0; overflow: hidden;
       background: transparent; border-right-color: transparent; backdrop-filter: none;
     }
     .sr-sidebar.collapsed .sr-sidebar-content { display: none; }
 
-    /* ── Sidebar grip-bar toggle  (matches MapPanel .mp-sidebar-toggle) ── */
+    /* ── Grip-bar toggle ───────────────────────────────────────── */
     .sr-sidebar-toggle {
-      position: absolute; top: 0; bottom: 0; left: 0;
-      width: 5px; padding: 0; border: none; overflow: hidden;
+      position: absolute; top: 6px; bottom: 6px; left: 0;
+      width: 6px; padding: 0; border: none; overflow: visible;
       background: transparent; color: transparent; font-size: 0;
       cursor: pointer; z-index: 2;
       display: flex; align-items: center; justify-content: center;
       transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease;
+      border-radius: 3px;
     }
     .sr-sidebar-toggle::after {
-      content: ''; position: absolute; width: 2px; height: 24px;
-      border-radius: 1px; background: rgba(255,255,255,0.15);
-      transition: background 0.2s ease, box-shadow 0.2s ease, width 0.2s ease;
+      content: ''; position: absolute; width: 2.5px; height: 28px;
+      border-radius: 2px; background: rgba(255,255,255,0.12);
+      transition: background 0.2s ease, box-shadow 0.2s ease, height 0.2s ease;
     }
-    .sr-sidebar-toggle:hover { width: 8px; background: rgba(6,182,212,0.08); box-shadow: 0 0 8px rgba(6,182,212,0.2); }
-    .sr-sidebar-toggle:hover::after { background: var(--accent); box-shadow: 0 0 8px rgba(6,182,212,0.35); }
-    .sr-sidebar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-sidebar-toggle:hover { width: 9px; }
+    .sr-sidebar-toggle:hover::after { background: var(--accent); box-shadow: 0 0 10px rgba(6,182,212,0.4); height: 34px; }
+    .sr-sidebar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-    /* Collapsed: grip bar on the right edge */
     .sr-sidebar.collapsed .sr-sidebar-toggle {
-      left: auto; right: 0; width: 5px;
-      background: rgba(15,20,35,0.8); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px 0 0 4px;
+      left: auto; right: 0; width: 16px;
+      background: rgba(15,20,35,0.85); border: 1px solid rgba(255,255,255,0.10); border-radius: 4px 0 0 4px;
+      box-shadow: -2px 0 12px rgba(0,0,0,0.3);
     }
-    .sr-sidebar.collapsed .sr-sidebar-toggle::after { width: 2px; height: 18px; }
+    .sr-sidebar.collapsed .sr-sidebar-toggle::after { width: 2px; height: 20px; }
 
     /* ── Search ────────────────────────────────────────────────── */
     .sr-search-wrap {
       display: flex; align-items: center; gap: 6px; height: 36px;
-      padding: 0 10px; border-radius: var(--radius-sm);
+      padding: 0 8px 0 10px; border-radius: var(--radius-sm);
       background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup);
       transition: all 0.22s ease;
     }
     .sr-search-wrap:focus-within { border-color: rgba(6,182,212,0.45); box-shadow: 0 0 0 3px rgba(6,182,212,0.10); }
-    .sr-search-wrap .search-ico { font-size: 12px; opacity: 0.4; flex-shrink: 0; transition: opacity 0.15s; }
+    .sr-search-wrap .search-ico { font-size: 11px; opacity: 0.4; flex-shrink: 0; transition: opacity 0.15s; }
     .sr-search-wrap:focus-within .search-ico { opacity: 0.8; }
     .sr-search-wrap input {
       flex: 1; background: transparent; border: none; outline: none;
@@ -161,6 +160,16 @@
       font-family: inherit; font-weight: 600; padding: 0;
     }
     .sr-search-wrap input::placeholder { color: var(--text-tertiary); font-weight: 500; }
+    .sr-search-wrap .search-go {
+      height: 22px; padding: 0 8px; border-radius: 4px;
+      border: 1px solid var(--border-mockup); background: var(--surface);
+      color: var(--text-secondary); font-size: 8px; font-weight: 800;
+      cursor: pointer; font-family: inherit;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      transition: all 0.15s;
+    }
+    .sr-search-wrap .search-go:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+    .sr-search-wrap .search-go:active { transform: scale(0.95); }
 
     /* ── Sort row ──────────────────────────────────────────────── */
     .sr-sort-row {
@@ -170,7 +179,7 @@
       padding: 0 2px; flex-wrap: wrap;
     }
     .sr-sort-pill {
-      height: 24px; padding: 0 9px; border-radius: 6px;
+      height: 24px; padding: 0 10px; border-radius: 6px;
       border: 1px solid var(--border-mockup);
       background: var(--surface); color: var(--text-secondary);
       font-size: 9px; font-weight: 700; cursor: pointer;
@@ -179,15 +188,13 @@
     }
     .sr-sort-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.15); }
     .sr-sort-pill.active { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); color: var(--accent); }
-
-    /* ── Filter chip ───────────────────────────────────────────── */
     .sr-filter-btn {
-      height: 24px; padding: 0 9px; border-radius: 6px;
+      height: 24px; padding: 0 10px; border-radius: 6px;
       border: 1px solid var(--border-mockup); background: var(--surface);
       color: var(--text-secondary); font-size: 9px; font-weight: 700;
       cursor: pointer; transition: all 0.15s; font-family: inherit;
       text-transform: uppercase; letter-spacing: 0.3px;
-      display: inline-flex; align-items: center; gap: 4px;
+      display: inline-flex; align-items: center; gap: 5px;
       margin-left: auto;
     }
     .sr-filter-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); }
@@ -195,49 +202,88 @@
     .sr-filter-btn.active { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); color: var(--accent); }
 
     /* ── Course list ───────────────────────────────────────────── */
-    .sr-course-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .sr-course-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     .sr-course-item {
       padding: 10px 12px; border-radius: var(--radius-sm);
       background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
       cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
       position: relative; overflow: hidden;
-    }
-    .sr-course-item::before {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(6,182,212,0.06), transparent 60%);
-      opacity: 0; transition: opacity 0.18s ease;
+      border-left: 3px solid transparent;
     }
     .sr-course-item:hover {
       background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.14);
       transform: translateY(-1px); box-shadow: var(--shadow-hover);
     }
-    .sr-course-item:hover::before { opacity: 1; }
     .sr-course-item.selected {
-      background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.35);
-      box-shadow: 0 0 0 2px rgba(6,182,212,0.08), 0 4px 16px rgba(6,182,212,0.12);
+      background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.35);
+      border-left-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(6,182,212,0.06), 0 4px 16px rgba(6,182,212,0.08);
     }
-    .sr-course-item.selected::before { opacity: 1; }
     .sr-course-item > * { position: relative; z-index: 1; }
 
-    /* Course item contents */
-    .sr-course-header { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
-    .sr-course-icon { font-size: 15px; flex-shrink: 0; width: 20px; text-align: center; }
+    .sr-course-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .sr-course-icon { font-size: 18px; flex-shrink: 0; width: 22px; text-align: center; line-height: 1; }
     .sr-course-name {
-      font-family: var(--font-h); font-size: 11px; font-weight: 800;
+      font-family: var(--font-h); font-size: 12px; font-weight: 800;
       color: var(--text-primary); flex: 1; min-width: 0;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .sr-course-selected-badge {
-      font-size: 7px; color: var(--accent); font-weight: 800;
-      background: rgba(6,182,212,0.14); padding: 2px 6px; border-radius: 4px;
-      border: 1px solid rgba(6,182,212,0.25); flex-shrink: 0;
-      text-transform: uppercase; letter-spacing: 0.4px;
     }
     .sr-course-meta {
       font-size: 9px; color: var(--text-tertiary); font-weight: 600;
       display: flex; align-items: center; gap: 6px;
     }
-    .sr-course-meta .meta-sep { color: var(--text-tertiary); opacity: 0.3; font-weight: 800; }
+    .sr-course-meta .meta-sep { color: var(--text-tertiary); opacity: 0.25; font-weight: 800; }
+
+    /* Left-accent colors per activity */
+    .sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
+    .sr-course-item.hiking.selected { border-left-color: var(--success); }
+    .sr-course-item.cycling { border-left-color: rgba(6,182,212,0.25); }
+    .sr-course-item.cycling.selected { border-left-color: var(--accent); }
+    .sr-course-item.running { border-left-color: rgba(245,158,11,0.25); }
+    .sr-course-item.running.selected { border-left-color: var(--warning); }
+
+    /* Activity-specific hover gradient */
+    .sr-course-item::before {
+      content: ''; position: absolute; inset: 0;
+      opacity: 0; transition: opacity 0.18s ease;
+      z-index: 0;
+    }
+    .sr-course-item:hover::before { opacity: 1; }
+    .sr-course-item.hiking::before { background: linear-gradient(135deg, rgba(16,185,129,0.10), transparent 60%); }
+    .sr-course-item.cycling::before { background: linear-gradient(135deg, rgba(6,182,212,0.08), transparent 60%); }
+    .sr-course-item.running::before { background: linear-gradient(135deg, rgba(245,158,11,0.10), transparent 60%); }
+
+    /* Mini sparkline bar (visual route-length indicator) */
+    .sr-spark {
+      display: flex; align-items: flex-end; gap: 1.5px; height: 16px;
+      margin-top: 5px; opacity: 0.4;
+    }
+    .sr-course-item:hover .sr-spark, .sr-course-item.selected .sr-spark { opacity: 0.7; }
+    .sr-spark-bar {
+      flex: 1; min-width: 3px; border-radius: 1px 1px 0 0;
+      background: var(--accent);
+    }
+    .sr-spark-bar.top { background: var(--success); }
+    .sr-spark-bar.high { background: var(--accent); }
+
+    /* Difficulty dots */
+    .sr-difficulty {
+      display: inline-flex; align-items: center; gap: 2px; margin-left: 2px;
+    }
+    .sr-difficulty-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--text-tertiary); opacity: 0.4;
+    }
+    .sr-difficulty-dot.filled { background: var(--warning); opacity: 0.9; }
+
+    /* Recency glow */
+    .sr-course-item.recent::after {
+      content: ''; position: absolute; top: 4px; right: 8px;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px rgba(6,182,212,0.6);
+      z-index: 2;
+    }
 
     /* Badges */
     .sr-badge {
@@ -248,40 +294,47 @@
     .sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent); border: 1px solid rgba(6,182,212,0.25); }
     .sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
 
-    /* ── New route button ──────────────────────────────────────── */
     .sr-new-course-btn {
-      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
-      border: 1px dashed rgba(255,255,255,0.12); background: rgba(255,255,255,0.02);
+      height: 32px; padding: 0 14px; border-radius: var(--radius-sm);
+      border: 1px dashed rgba(255,255,255,0.12); background: var(--surface);
       color: var(--text-secondary); font-weight: 700; font-size: 10px;
       cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
       text-transform: uppercase; letter-spacing: 0.4px; width: 100%; margin-top: 4px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .sr-new-course-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(6,182,212,0.06); box-shadow: 0 4px 12px rgba(6,182,212,0.12); }
 
     /* ── Main area (map + detail) ──────────────────────────────── */
     .sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-    /* Map placeholder */
+    /* Map */
     .sr-map {
-      flex: 1; min-height: 260px; background: #0b0c10;
-      display: flex; align-items: center; justify-content: center;
+      flex: 1; min-height: 220px; background: #0b0c10;
+      position: relative; overflow: hidden;
     }
-    .sr-map-placeholder {
-      text-align: center; color: var(--text-tertiary);
+    .sr-map-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
     }
-    .sr-map-placeholder-icon { font-size: 40px; margin-bottom: 8px; opacity: 0.7; }
-    .sr-map-placeholder-title { font-size: 13px; font-weight: 800; margin-bottom: 4px; color: var(--text-secondary); }
-    .sr-map-placeholder-desc { font-size: 10px; opacity: 0.6; }
+    .sr-map-overlay-info {
+      position: absolute; bottom: 12px; left: 12px; z-index: 2;
+      background: rgba(11,15,25,0.9); border: 1px solid var(--border-mockup);
+      border-radius: 6px; padding: 6px 10px; font-size: 9px; color: var(--text-secondary);
+      font-weight: 700; backdrop-filter: blur(6px);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .sr-map-overlay-info .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .sr-map-overlay-info .dot.origin { background: var(--success); }
+    .sr-map-overlay-info .dot.dest { background: var(--accent); }
 
     /* ── Detail panel ──────────────────────────────────────────── */
     .sr-detail {
       border-top: 1px solid var(--border-mockup);
-      padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;
-      background: rgba(15,23,42,0.6); max-height: 340px; overflow-y: auto;
+      padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;
+      background: rgba(15,23,42,0.6); max-height: 380px; overflow-y: auto;
     }
     .sr-detail-title {
-      font-family: var(--font-h); font-size: 14px; font-weight: 800;
-      color: var(--text-primary); display: flex; align-items: center; gap: 8px;
+      font-family: var(--font-h); font-size: 15px; font-weight: 800;
+      color: var(--text-primary); display: flex; align-items: center; gap: 10px;
     }
     .sr-detail-title .route-id {
       font-size: 8px; color: var(--text-tertiary); font-weight: 700;
@@ -289,7 +342,7 @@
       border: 1px solid rgba(255,255,255,0.06);
     }
 
-    /* ── Stats grid ────────────────────────────────────────────── */
+    /* Stats grid */
     .sr-stats {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
     }
@@ -313,6 +366,7 @@
       font-size: 8px; color: var(--text-tertiary); font-weight: 800;
       text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px;
       position: relative; z-index: 1;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
     }
     .sr-stat-val {
       font-size: 15px; font-weight: 800; color: var(--text-primary);
@@ -324,32 +378,35 @@
     .sr-stat-val.green { color: var(--success); }
     .sr-stat-val.purple { color: var(--accent-purple); }
 
-    /* ── Detail info group ─────────────────────────────────────── */
+    /* Detail info group */
     .sr-detail-group {
       display: flex; flex-direction: column; gap: 5px;
-      padding: 10px 12px; border-radius: var(--radius-sm);
+      padding: 10px 14px; border-radius: var(--radius-sm);
       background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
     }
     .sr-detail-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      font-size: 11px; color: var(--text-secondary); padding: 2px 0;
+      font-size: 11px; color: var(--text-secondary); padding: 3px 0;
     }
     .sr-detail-row .label {
       font-size: 9px; color: var(--text-tertiary); font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.6px;
+      display: flex; align-items: center; gap: 5px;
     }
+    .sr-detail-row .label .ico { font-size: 11px; opacity: 0.6; }
 
-    /* ── Buttons ───────────────────────────────────────────────── */
-    .sr-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    /* Buttons */
+    .sr-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
     .sr-btn {
-      height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+      height: 32px; padding: 0 14px; border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong); background: var(--surface);
       color: var(--text-secondary); font-weight: 700; font-size: 10px;
       cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
       transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
       text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap;
     }
-    .sr-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.25); }
+    .sr-btn:hover { background: rgba(255,255,255,0.09); color: var(--text-primary); border-color: rgba(255,255,255,0.25); transform: translateY(-1px); }
+    .sr-btn:active { transform: translateY(0) scale(0.97); }
     .sr-btn-primary { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35); color: var(--accent); }
     .sr-btn-primary:hover { background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.5); }
     .sr-btn-success { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35); color: var(--success); }
@@ -359,34 +416,30 @@
 
     /* ── Elevation chart ───────────────────────────────────────── */
     .sr-elev-wrap {
-      margin-top: 4px; padding: 14px; border-radius: var(--radius-sm);
+      margin-top: 2px; padding: 16px; border-radius: var(--radius-sm);
       background: rgba(0,0,0,0.35); border: 1px solid var(--border-mockup);
+      cursor: pointer;
     }
+    .sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
     .sr-elev-wrap-header {
       display: flex; align-items: center; justify-content: space-between;
       margin-bottom: 10px; font-size: 9px; color: var(--text-tertiary); font-weight: 800;
       text-transform: uppercase; letter-spacing: 0.6px;
     }
     .sr-elev-wrap-header .gain { color: var(--success); }
-    .sr-elev-chart { height: 70px; position: relative; }
+    .sr-elev-chart { height: 90px; position: relative; }
     .sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
     @keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
 
     /* ── Empty state ───────────────────────────────────────────── */
     .sr-empty {
-      flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px;
+      flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px;
     }
-    .sr-empty-content { text-align: center; max-width: 320px; }
-    .sr-empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.8; }
+    .sr-empty-content { text-align: center; max-width: 340px; }
+    .sr-empty-icons { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
+    .sr-empty-icon-main { font-size: 52px; opacity: 0.9; }
     .sr-empty-title { font-family: var(--font-h); font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
-    .sr-empty-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 16px; }
-
-    /* ── Section title ─────────────────────────────────────────── */
-    .sr-section-title {
-      font-size: 9px; color: var(--text-tertiary); font-weight: 800;
-      text-transform: uppercase; letter-spacing: 0.8px;
-      margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
-    }
+    .sr-empty-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 18px; }
   </style>
 </head>
 <body>
@@ -400,143 +453,171 @@
          Saved Routes Panel — List View
          ═══════════════════════════════════════════════════════════ -->
     <div class="sr-panel">
-      <!-- Header -->
       <div class="sr-header">
         <h2>
-          <span aria-hidden="true">🗺️</span> Saved Routes
-          <span class="subtitle">3 routes saved</span>
+          <span aria-hidden="true">📂</span> Saved Routes
+          <span class="subtitle">3 routes</span>
         </h2>
         <div class="sr-header-toolbar">
-          <button class="sr-new-btn">+ New Route</button>
+          <button class="sr-new-btn"><span aria-hidden="true">＋</span> New Route</button>
         </div>
       </div>
 
-      <!-- Body -->
       <div class="sr-body">
-        <!-- Left: course list sidebar -->
+        <!-- Sidebar -->
         <div class="sr-sidebar">
-          <button class="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="false"></button>
+          <button class="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="true"></button>
           <div class="sr-sidebar-content">
-            <!-- Search -->
             <div class="sr-search-wrap">
               <span class="search-ico" aria-hidden="true">🔍</span>
-              <input type="text" placeholder="Search saved routes…" />
+              <input type="text" placeholder="Search routes…" />
+              <button class="search-go">GO</button>
             </div>
 
-            <!-- Sort row + filter -->
             <div class="sr-sort-row">
               <span>Sort:</span>
               <button class="sr-sort-pill active">Recent</button>
               <button class="sr-sort-pill">Name</button>
               <button class="sr-sort-pill">Distance</button>
-              <button class="sr-filter-btn active">
-                <span>Filters</span>
-                <span class="count">2</span>
-              </button>
+              <button class="sr-filter-btn active">Filters <span class="count">2</span></button>
             </div>
 
-            <!-- Course list -->
             <div class="sr-course-list">
-              <div class="sr-course-item selected">
+              <!-- Alta Via -->
+              <div class="sr-course-item hiking selected recent">
                 <div class="sr-course-header">
-                  <span class="sr-course-icon" aria-hidden="true">🏔️</span>
-                  <div class="sr-course-name">Alta Via 1 - Stage 3</div>
-                  <span class="sr-course-selected-badge">Selected</span>
+                  <span class="sr-course-icon" aria-hidden="true">⛰️</span>
+                  <div class="sr-course-name">Alta Via 1 — Stage 3</div>
+                  <div class="sr-difficulty"><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot filled"></span></div>
                 </div>
                 <div class="sr-course-meta">
                   <span class="sr-badge hiking">Hiking</span>
                   <span>12.4 km</span><span class="meta-sep">·</span>
                   <span>5h 20m</span><span class="meta-sep">·</span>
-                  <span>2 days ago</span>
+                  <span>2d ago</span>
+                </div>
+                <div class="sr-spark">
+                  <span class="sr-spark-bar" style="height:8px"></span><span class="sr-spark-bar" style="height:12px"></span><span class="sr-spark-bar top" style="height:14px"></span><span class="sr-spark-bar" style="height:10px"></span><span class="sr-spark-bar high" style="height:13px"></span><span class="sr-spark-bar" style="height:9px"></span><span class="sr-spark-bar" style="height:11px"></span><span class="sr-spark-bar" style="height:7px"></span><span class="sr-spark-bar" style="height:6px"></span><span class="sr-spark-bar" style="height:8px"></span>
                 </div>
               </div>
 
-              <div class="sr-course-item">
+              <!-- Dolomites -->
+              <div class="sr-course-item cycling">
                 <div class="sr-course-header">
-                  <span class="sr-course-icon" aria-hidden="true">🚴</span>
+                  <span class="sr-course-icon" aria-hidden="true">🚵</span>
                   <div class="sr-course-name">Dolomites Loop</div>
+                  <div class="sr-difficulty"><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot"></span></div>
                 </div>
                 <div class="sr-course-meta">
                   <span class="sr-badge cycling">Cycling</span>
                   <span>45.2 km</span><span class="meta-sep">·</span>
                   <span>2h 45m</span><span class="meta-sep">·</span>
-                  <span>1 week ago</span>
+                  <span>1w ago</span>
+                </div>
+                <div class="sr-spark">
+                  <span class="sr-spark-bar" style="height:5px"></span><span class="sr-spark-bar" style="height:7px"></span><span class="sr-spark-bar" style="height:9px"></span><span class="sr-spark-bar" style="height:6px"></span><span class="sr-spark-bar" style="height:10px"></span><span class="sr-spark-bar high" style="height:12px"></span><span class="sr-spark-bar" style="height:8px"></span><span class="sr-spark-bar" style="height:11px"></span><span class="sr-spark-bar" style="height:7px"></span><span class="sr-spark-bar" style="height:5px"></span>
                 </div>
               </div>
 
-              <div class="sr-course-item">
+              <!-- Montserrat -->
+              <div class="sr-course-item running">
                 <div class="sr-course-header">
                   <span class="sr-course-icon" aria-hidden="true">🏃</span>
-                  <div class="sr-course-name">Trail Run - Montserrat</div>
+                  <div class="sr-course-name">Trail Run — Montserrat</div>
+                  <div class="sr-difficulty"><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot"></span><span class="sr-difficulty-dot"></span></div>
                 </div>
                 <div class="sr-course-meta">
                   <span class="sr-badge running">Running</span>
                   <span>8.7 km</span><span class="meta-sep">·</span>
                   <span>1h 15m</span><span class="meta-sep">·</span>
-                  <span>2 weeks ago</span>
+                  <span>2w ago</span>
+                </div>
+                <div class="sr-spark">
+                  <span class="sr-spark-bar" style="height:9px"></span><span class="sr-spark-bar" style="height:7px"></span><span class="sr-spark-bar top" style="height:14px"></span><span class="sr-spark-bar" style="height:10px"></span><span class="sr-spark-bar" style="height:12px"></span><span class="sr-spark-bar" style="height:8px"></span><span class="sr-spark-bar" style="height:6px"></span><span class="sr-spark-bar" style="height:5px"></span><span class="sr-spark-bar" style="height:7px"></span><span class="sr-spark-bar" style="height:9px"></span>
                 </div>
               </div>
             </div>
 
-            <button class="sr-new-course-btn">+ Create New Route</button>
+            <button class="sr-new-course-btn"><span aria-hidden="true">＋</span> Create New Route</button>
           </div>
         </div>
 
-        <!-- Right: map preview + detail -->
+        <!-- Main: map + detail -->
         <div class="sr-main">
-          <!-- Map preview -->
           <div class="sr-map">
-            <div class="sr-map-placeholder">
-              <div class="sr-map-placeholder-icon">🗺️</div>
-              <div class="sr-map-placeholder-title">Map Preview</div>
-              <div class="sr-map-placeholder-desc">Read-only route overlay — matches MapPanel styling</div>
+            <!-- Simulated route overlay -->
+            <svg class="sr-map-svg" viewBox="0 0 600 240" preserveAspectRatio="xMidYMid slice">
+              <!-- Route line -->
+              <path d="M 30 180 C 120 160, 180 120, 240 140 S 380 80, 440 100 S 520 50, 570 30"
+                    fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+              <path d="M 30 180 C 120 160, 180 120, 240 140 S 380 80, 440 100 S 520 50, 570 30"
+                    fill="none" stroke="#06b6d4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.15"/>
+              <!-- Origin marker -->
+              <circle cx="30" cy="180" r="8" fill="none" stroke="#10b981" stroke-width="2.5" opacity="0.9"/>
+              <circle cx="30" cy="180" r="3.5" fill="#10b981" opacity="0.9"/>
+              <!-- Waypoint markers -->
+              <circle cx="170" cy="132" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+              <circle cx="300" cy="104" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+              <circle cx="430" cy="80" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+              <!-- Destination -->
+              <circle cx="570" cy="30" r="8" fill="none" stroke="#e67e22" stroke-width="2.5" opacity="0.9"/>
+              <circle cx="570" cy="30" r="3.5" fill="#e67e22" opacity="0.9"/>
+              <!-- Grid lines -->
+              <line x1="0" y1="60" x2="600" y2="60" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+              <line x1="0" y1="120" x2="600" y2="120" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+              <line x1="0" y1="180" x2="600" y2="180" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+            </svg>
+            <div class="sr-map-overlay-info">
+              <span class="dot origin"></span> Start
+              <span class="dot dest"></span> End
+              <span style="color:var(--text-tertiary);">8 waypoints</span>
             </div>
           </div>
 
-          <!-- Detail panel -->
           <div class="sr-detail">
             <div class="sr-detail-title">
-              <span aria-hidden="true">🏔️</span> Alta Via 1 - Stage 3
+              <span aria-hidden="true">⛰️</span> Alta Via 1 — Stage 3
               <span class="route-id">#SR-001</span>
             </div>
 
-            <!-- Stats row 1 -->
             <div class="sr-stats">
               <div class="sr-stat">
-                <div class="sr-stat-label">Distance</div>
+                <div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">📏</span> Distance</div>
                 <div class="sr-stat-val accent">12.4 km</div>
               </div>
               <div class="sr-stat">
-                <div class="sr-stat-label">Duration</div>
+                <div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">⏱️</span> Duration</div>
                 <div class="sr-stat-val">5h 20m</div>
               </div>
               <div class="sr-stat">
-                <div class="sr-stat-label">Ascent</div>
+                <div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">⛰️</span> Ascent</div>
                 <div class="sr-stat-val green">+840 m</div>
               </div>
             </div>
 
-            <!-- Info group -->
             <div class="sr-detail-group">
               <div class="sr-detail-row">
-                <span class="label">Activity</span>
+                <span class="label"><span class="ico" aria-hidden="true">🎯</span> Activity</span>
                 <span class="sr-badge hiking">Hiking</span>
               </div>
               <div class="sr-detail-row">
-                <span class="label">Transport</span>
+                <span class="label"><span class="ico" aria-hidden="true">🚶</span> Transport</span>
                 <span>Foot-hiking</span>
               </div>
               <div class="sr-detail-row">
-                <span class="label">Created</span>
+                <span class="label"><span class="ico" aria-hidden="true">📅</span> Created</span>
                 <span>2026-07-29</span>
               </div>
               <div class="sr-detail-row">
-                <span class="label">Waypoints</span>
+                <span class="label"><span class="ico" aria-hidden="true">📍</span> Waypoints</span>
                 <span>8 stops</span>
+              </div>
+              <div class="sr-detail-row">
+                <span class="label"><span class="ico" aria-hidden="true">⚡</span> Difficulty</span>
+                <span class="sr-difficulty" style="gap:3px;"><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot filled"></span><span class="sr-difficulty-dot filled"></span></span>
               </div>
             </div>
 
-            <!-- Actions -->
             <div class="sr-detail-actions">
               <button class="sr-btn sr-btn-primary">✏️ Edit Route</button>
               <button class="sr-btn">📋 Duplicate</button>
@@ -545,39 +626,50 @@
               <button class="sr-btn sr-btn-danger">🗑️ Delete</button>
             </div>
 
-            <!-- Elevation profile -->
             <div class="sr-elev-wrap">
               <div class="sr-elev-wrap-header">
-                <span>Elevation Profile</span>
-                <span class="gain">+840 m gain</span>
+                <span>📈 Elevation Profile</span>
+                <div style="display:flex;gap:14px;">
+                  <span>Min 1,240m</span>
+                  <span>Max 2,580m</span>
+                  <span class="gain">+840m gain</span>
+                </div>
               </div>
               <div class="sr-elev-chart">
-                <svg viewBox="0 0 400 70" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">
+                <svg viewBox="0 0 400 90" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">
                   <defs>
                     <linearGradient id="srElevLine" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stop-color="#06b6d4"/>
-                      <stop offset="100%" stop-color="#3b82f6"/>
+                      <stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/>
                     </linearGradient>
                     <linearGradient id="srElevArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
-                      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/>
+                      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/>
                     </linearGradient>
                   </defs>
-                  <path d="M 0 52 Q 50 42 100 50 T 200 30 T 300 38 T 400 20 L 400 70 L 0 70 Z" fill="url(#srElevArea)"/>
-                  <path d="M 0 52 Q 50 42 100 50 T 200 30 T 300 38 T 400 20" fill="none" stroke="url(#srElevLine)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Grid -->
+                  <line x1="24" y1="22" x2="376" y2="22" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/><line x1="24" y1="44" x2="376" y2="44" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/><line x1="24" y1="66" x2="376" y2="66" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>
+                  <!-- Area + line -->
+                  <path d="M 24 40 Q 60 30 100 44 T 180 22 T 260 35 T 340 18 T 376 28 L 376 72 L 24 72 Z" fill="url(#srElevArea)"/>
+                  <path d="M 24 40 Q 60 30 100 44 T 180 22 T 260 35 T 340 18 T 376 28" fill="none" stroke="url(#srElevLine)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                   <!-- Waypoint dots -->
-                  <circle cx="0" cy="52" r="3.5" fill="#10b981" stroke="#fff" stroke-width="1"/>
-                  <text x="0" y="44" fill="#10b981" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">1</text>
-                  <circle cx="400" cy="20" r="3.5" fill="#3b82f6" stroke="#fff" stroke-width="1"/>
-                  <text x="400" y="12" fill="#3b82f6" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">8</text>
+                  <circle cx="24" cy="40" r="4" fill="#10b981" stroke="#0b0f19" stroke-width="1.5"/>
+                  <text x="24" y="32" fill="#10b981" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">1</text>
+                  <circle cx="100" cy="44" r="3" fill="#3b82f6" stroke="#0b0f19" stroke-width="1"/>
+                  <circle cx="180" cy="22" r="3" fill="#3b82f6" stroke="#0b0f19" stroke-width="1"/>
+                  <circle cx="260" cy="35" r="3" fill="#3b82f6" stroke="#0b0f19" stroke-width="1"/>
+                  <circle cx="340" cy="18" r="3" fill="#3b82f6" stroke="#0b0f19" stroke-width="1"/>
+                  <circle cx="376" cy="28" r="4" fill="#e67e22" stroke="#0b0f19" stroke-width="1.5"/>
+                  <text x="376" y="20" fill="#e67e22" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">8</text>
+                  <!-- Hover cursor (simulated) -->
+                  <line x1="200" y1="22" x2="200" y2="72" stroke="rgba(6,182,212,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+                  <circle cx="200" cy="28" r="5" fill="none" stroke="#06b6d4" stroke-width="1.5" opacity="0.8"/>
                   <!-- Labels -->
-                  <text x="4" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>
-                  <text x="100" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">3</text>
-                  <text x="196" y="68" fill="#06b6d4" font-size="7" font-weight="800" font-family="Outfit,sans-serif">6</text>
-                  <text x="300" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">9</text>
-                  <text x="393" y="68" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">12 km</text>
-                  <text x="4" y="12" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif">1,240m</text>
-                  <text x="396" y="12" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">2,580m</text>
+                  <text x="24" y="14" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif">1,240m</text>
+                  <text x="376" y="14" fill="#94a3b8" font-size="8" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">2,580m</text>
+                  <text x="24" y="86" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>
+                  <text x="112" y="86" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">3</text>
+                  <text x="196" y="86" fill="#06b6d4" font-size="7" font-weight="800" font-family="Outfit,sans-serif">6</text>
+                  <text x="288" y="86" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">9</text>
+                  <text x="370" y="86" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">12 km</text>
                 </svg>
               </div>
             </div>
@@ -587,25 +679,96 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════
-         Empty State  (shown when no routes saved)
+         Collapsed Sidebar Variant
          ═══════════════════════════════════════════════════════════ -->
-    <div style="margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--border-mockup);">
+    <div style="margin-top: 44px; padding-top: 44px; border-top: 1px solid var(--border-mockup);">
       <div style="font-size: 10px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">
-        Empty State
+        Collapsed Sidebar State
       </div>
       <div class="sr-panel">
         <div class="sr-header">
-          <h2><span aria-hidden="true">🗺️</span> Saved Routes <span class="subtitle">0 routes</span></h2>
+          <h2><span aria-hidden="true">📂</span> Saved Routes <span class="subtitle">3 routes</span></h2>
           <div class="sr-header-toolbar">
-            <button class="sr-new-btn">+ New Route</button>
+            <button class="sr-new-btn"><span aria-hidden="true">＋</span> New Route</button>
+          </div>
+        </div>
+        <div class="sr-body">
+          <div class="sr-sidebar collapsed">
+            <button class="sr-sidebar-toggle" aria-label="Toggle sidebar" aria-expanded="false"></button>
+            <div class="sr-sidebar-content" style="display:none;">
+              <!-- hidden content — identical to open state -->
+            </div>
+          </div>
+          <div class="sr-main">
+            <div class="sr-map">
+              <svg class="sr-map-svg" viewBox="0 0 600 240" preserveAspectRatio="xMidYMid slice">
+                <path d="M 30 180 C 120 160, 180 120, 240 140 S 380 80, 440 100 S 520 50, 570 30" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+                <path d="M 30 180 C 120 160, 180 120, 240 140 S 380 80, 440 100 S 520 50, 570 30" fill="none" stroke="#06b6d4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.15"/>
+                <circle cx="30" cy="180" r="8" fill="none" stroke="#10b981" stroke-width="2.5" opacity="0.9"/>
+                <circle cx="30" cy="180" r="3.5" fill="#10b981" opacity="0.9"/>
+                <circle cx="170" cy="132" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+                <circle cx="300" cy="104" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+                <circle cx="430" cy="80" r="5" fill="#0b0f19" stroke="#3b82f6" stroke-width="1.5"/>
+                <circle cx="570" cy="30" r="8" fill="none" stroke="#e67e22" stroke-width="2.5" opacity="0.9"/>
+                <circle cx="570" cy="30" r="3.5" fill="#e67e22" opacity="0.9"/>
+                <line x1="0" y1="60" x2="600" y2="60" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+                <line x1="0" y1="120" x2="600" y2="120" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+                <line x1="0" y1="180" x2="600" y2="180" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+              </svg>
+              <div class="sr-map-overlay-info">
+                <span class="dot origin"></span> Start
+                <span class="dot dest"></span> End
+                <span style="color:var(--text-tertiary);">8 waypoints</span>
+              </div>
+            </div>
+            <div class="sr-detail">
+              <div class="sr-detail-title">
+                <span aria-hidden="true">⛰️</span> Alta Via 1 — Stage 3
+                <span class="route-id">#SR-001</span>
+              </div>
+              <div class="sr-stats">
+                <div class="sr-stat"><div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">📏</span> Distance</div><div class="sr-stat-val accent">12.4 km</div></div>
+                <div class="sr-stat"><div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">⏱️</span> Duration</div><div class="sr-stat-val">5h 20m</div></div>
+                <div class="sr-stat"><div class="sr-stat-label"><span aria-hidden="true" style="font-size:10px;">⛰️</span> Ascent</div><div class="sr-stat-val green">+840 m</div></div>
+              </div>
+              <div class="sr-detail-group">
+                <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🎯</span> Activity</span><span class="sr-badge hiking">Hiking</span></div>
+                <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">🚶</span> Transport</span><span>Foot-hiking</span></div>
+                <div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> Waypoints</span><span>8 stops</span></div>
+              </div>
+              <div class="sr-detail-actions">
+                <button class="sr-btn sr-btn-primary">✏️ Edit Route</button>
+                <button class="sr-btn">📤 Export GPX</button>
+                <button class="sr-btn sr-btn-success">🧭 Plan Trip</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         Empty State
+         ═══════════════════════════════════════════════════════════ -->
+    <div style="margin-top: 44px; padding-top: 44px; border-top: 1px solid var(--border-mockup);">
+      <div style="font-size: 10px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">Empty State</div>
+      <div class="sr-panel">
+        <div class="sr-header">
+          <h2><span aria-hidden="true">📂</span> Saved Routes <span class="subtitle">0 routes</span></h2>
+          <div class="sr-header-toolbar">
+            <button class="sr-new-btn"><span aria-hidden="true">＋</span> New Route</button>
           </div>
         </div>
         <div class="sr-empty">
           <div class="sr-empty-content">
-            <div class="sr-empty-icon" aria-hidden="true">📭</div>
-            <div class="sr-empty-title">No saved routes</div>
-            <div class="sr-empty-desc">Routes you create in the Trip Designer or save from the map will appear here. Start planning your next adventure!</div>
-            <button class="sr-btn sr-btn-primary">+ Create First Route</button>
+            <div class="sr-empty-icons">
+              <span style="font-size:36px;opacity:0.5;" aria-hidden="true">🗺️</span>
+              <span class="sr-empty-icon-main" aria-hidden="true">📭</span>
+              <span style="font-size:36px;opacity:0.5;" aria-hidden="true">⛰️</span>
+            </div>
+            <div class="sr-empty-title">No saved routes yet</div>
+            <div class="sr-empty-desc">Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!</div>
+            <button class="sr-btn sr-btn-primary" style="height:34px;padding:0 18px;font-size:10px;">＋ Create First Route</button>
           </div>
         </div>
       </div>

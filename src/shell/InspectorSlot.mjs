@@ -295,6 +295,7 @@ export class InspectorSlot {
         widgets: '🧩', 'gear-optimizer': '⚖️',
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
         profile: '👤', 'set-location': '📍',
+        'saved-routes': '📂',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
       };
 
