@@ -152,19 +152,24 @@
       + '<span aria-hidden="true">⛰️</span> <span data-i18n="panel.map.overlays">Overlays</span> ▾'
       + '</button>'
       + '<div class="mp-popover right" id="mp-overlays-popover" role="menu" hidden>';
-    var OVERLAY_I18N_KEYS = {
-      trails: 'panel.map.trails',
-      water: 'panel.map.waterSources',
-      campsites: 'panel.map.campsites',
-      villages: 'panel.map.villages'
-    };
-    for (var oi = 0; oi < OVERLAY_IDS.length; oi++) {
-      var oid = OVERLAY_IDS[oi];
-      var isActiveOv = _panelState.activeOverlays[oid] === true;
-      h += '<div class="mp-popover-item' + (isActiveOv ? ' active' : '') + '" data-overlay-id="' + oid + '" role="menuitemcheckbox" aria-checked="' + (isActiveOv ? 'true' : 'false') + '" tabindex="0">'
-        + '<span aria-hidden="true">' + OVERLAY_ICONS[oid] + '</span> '
-        + '<span data-i18n="' + OVERLAY_I18N_KEYS[oid] + '">' + OVERLAY_LABELS[oid] + '</span>'
-        + '<span class="mp-overlay-count">' + OVERLAY_COUNTS[oid] + ' <span data-i18n="panel.map.inView">in view</span></span></div>';
+    // Only show overlay items if MapService supports toggling overlays
+    if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.toggleOverlay === 'function') {
+      var OVERLAY_I18N_KEYS = {
+        trails: 'panel.map.trails',
+        water: 'panel.map.waterSources',
+        campsites: 'panel.map.campsites',
+        villages: 'panel.map.villages'
+      };
+      for (var oi = 0; oi < OVERLAY_IDS.length; oi++) {
+        var oid = OVERLAY_IDS[oi];
+        var isActiveOv = _panelState.activeOverlays[oid] === true;
+        h += '<div class="mp-popover-item' + (isActiveOv ? ' active' : '') + '" data-overlay-id="' + oid + '" role="menuitemcheckbox" aria-checked="' + (isActiveOv ? 'true' : 'false') + '" tabindex="0">'
+          + '<span aria-hidden="true">' + OVERLAY_ICONS[oid] + '</span> '
+          + '<span data-i18n="' + OVERLAY_I18N_KEYS[oid] + '">' + OVERLAY_LABELS[oid] + '</span>'
+          + '<span class="mp-overlay-count">' + OVERLAY_COUNTS[oid] + ' <span data-i18n="panel.map.inView">in view</span></span></div>';
+      }
+    } else {
+      h += '<div class="mp-popover-empty" data-i18n="panel.map.noOverlays">No overlays available</div>';
     }
     h += '</div></div>'
 
@@ -217,33 +222,39 @@
       + '</div>'
 
       // Actions
+      + '<div>'
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
       + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" disabled data-i18n="panel.map.calcRoute">🧭 Calculate Hiking Route</button>'
-      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="panel.map.createTrip">🚀 Create Trip from Route</button>'
+      + '</div>'
 
       + '</div>' // .mp-sidebar-content
+
+      // Create Trip — pinned to sidebar bottom (sibling of sidebar-content, NOT child)
+      + '<div class="mp-actions-pin">'
+      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="panel.map.createTrip">🚀 Create Trip from Route</button>'
+      + '</div>'
+
       + '</div>' // .mp-sidebar
 
       + '</div>'; // .mp-body
 
-    // Elevation profile — only render when waypoints carry real elevation data
-    if (_hasElevationData()) {
-      h += '<div class="mp-elevation collapsed" id="mp-elevation">'
-        + '<div class="mp-elevation-header" id="mp-elevation-header">'
-        + '<div class="mp-elevation-header-label">'
-        + '<button type="button" class="mp-elevation-collapse-btn" id="mp-elevation-collapse-btn" aria-label="Toggle elevation profile" aria-expanded="false" aria-controls="mp-elevation-chart">▼</button>'
-        + '<h4 data-i18n="panel.map.elevation">Elevation Profile</h4>'
-        + '</div>'
-        + '</div>'
-        + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
-        + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
-        + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
-        + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.3"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/></linearGradient></defs>'
-        + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
-        + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round"/>'
-        + '<text x="4" y="56" fill="#94a3b8" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="#94a3b8" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="#94a3b8" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="#94a3b8" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="#94a3b8" font-size="9" font-weight="600">40km</text>'
-        + '</svg></div></div>';
-    }
+    // Elevation profile — always rendered in DOM, hidden until real elevation data arrives.
+    // _evaluateElevationVisibility() (called from _updateStats) toggles display at runtime.
+    h += '<div class="mp-elevation collapsed" id="mp-elevation" style="display:none;">'
+      + '<div class="mp-elevation-header" id="mp-elevation-header">'
+      + '<div class="mp-elevation-header-label">'
+      + '<button type="button" class="mp-elevation-collapse-btn" id="mp-elevation-collapse-btn" aria-label="Toggle elevation profile" aria-expanded="false" aria-controls="mp-elevation-chart">▼</button>'
+      + '<h4 data-i18n="panel.map.elevation">Elevation Profile</h4>'
+      + '</div>'
+      + '</div>'
+      + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
+      + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
+      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
+      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.3"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/></linearGradient></defs>'
+      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
+      + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round"/>'
+      + '<text x="4" y="56" fill="#94a3b8" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="#94a3b8" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="#94a3b8" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="#94a3b8" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="#94a3b8" font-size="9" font-weight="600">40km</text>'
+      + '</svg></div></div>';
 
     h += '</div>'; // .mp-body-root flex wrapper
     return h;
@@ -342,6 +353,62 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  // ── Geocode via Nominatim and fly the map to the result ──
+  function _geocodeAndFly(query, inputEl) {
+    _toast(_t('panel.map.searching', 'Searching…'), 'info');
+    var url = 'https://nominatim.openstreetmap.org/search?q='
+      + encodeURIComponent(query) + '&format=json&limit=1';
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.setRequestHeader('User-Agent', 'UL-Trip-Planner/1.0');
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.timeout = 8000;
+      xhr.onload = function () {
+        if (xhr.status !== 200) {
+          _toast(_t('panel.map.searchError', 'Location not found'), 'warn');
+          return;
+        }
+        try {
+          var results = JSON.parse(xhr.responseText);
+          if (!results || !results.length) {
+            _toast(_t('panel.map.noResults', 'No results for that location'), 'warn');
+            return;
+          }
+          var r = results[0];
+          var lat = parseFloat(r.lat);
+          var lon = parseFloat(r.lon);
+          if (isNaN(lat) || isNaN(lon)) {
+            _toast(_t('panel.map.searchError', 'Location not found'), 'warn');
+            return;
+          }
+          var name = r.display_name.split(',')[0];
+          // Fly the Leaflet map to the result
+          if (window.mapLeaflet && window.mapLeaflet.mapInstance) {
+            window.mapLeaflet.mapInstance.flyTo([lat, lon], 13, { duration: 1.5 });
+          }
+          // Update the header subtitle
+          var subEl = _slotEl ? _slotEl.querySelector('.mp-header-sub') : null;
+          if (subEl) subEl.textContent = name;
+          // Clear the input
+          if (inputEl) { inputEl.value = ''; inputEl.blur(); }
+          _toast(name, 'success');
+        } catch (_) {
+          _toast(_t('panel.map.searchError', 'Search failed'), 'warn');
+        }
+      };
+      xhr.onerror = function () {
+        _toast('Search failed — check connection', 'warn');
+      };
+      xhr.ontimeout = function () {
+        _toast('Search timed out', 'warn');
+      };
+      xhr.send();
+    } catch (_) {
+      _toast(_t('panel.map.searchError', 'Search unavailable'), 'warn');
+    }
+  }
+
   // ── Toast helper ──
   function _toast(msg, type) {
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
@@ -436,6 +503,7 @@
     bindEvents(_slotEl);
     if (isFull) {
       _renderWaypointList();
+      _evaluateElevationVisibility();
     }
     _initInlineMap(home);
   }
@@ -583,8 +651,9 @@
         allItems[a].classList.toggle('active', isActive);
         allItems[a].setAttribute('aria-checked', String(isActive));
       }
-      if (window.MapService && typeof window.MapService.switchBaseLayer === 'function') {
-        window.MapService.switchBaseLayer(tid);
+      // MapService doesn't expose switchBaseLayer — call mapLeaflet directly
+      if (window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
+        window.mapLeaflet.switchBaseLayer(tid);
       }
     }
 
@@ -684,14 +753,14 @@
       });
     }
 
-    // Search bar
+    // Search bar — geocode via Nominatim and fly map to result
     var searchInput = slotEl.querySelector('#mp-search');
     if (searchInput) {
       searchInput.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           var q = searchInput.value.trim();
           if (!q) return;
-          _toast('Search: ' + q, 'info');
+          _geocodeAndFly(q, searchInput);
         }
       });
     }
@@ -779,11 +848,20 @@
   function _evaluateElevationVisibility() {
     if (!_slotEl || _panelState.view !== 'full') return;
     var elevSec = _slotEl.querySelector('#mp-elevation');
+    if (!elevSec) return;
+    var wasHidden = elevSec.style.display === 'none';
     var hasData = _hasElevationData();
-    if (!hasData && elevSec) {
+    if (!hasData) {
       elevSec.style.display = 'none';
-    } else if (hasData && elevSec) {
+    } else {
       elevSec.style.display = '';
+      // Only re-apply collapsed-by-default when we're transitioning from hidden → shown.
+      // If the user already expanded it, don't force-collapse on every stats update.
+      if (wasHidden) {
+        elevSec.classList.add('collapsed');
+        var elevToggle = _slotEl.querySelector('#mp-elevation-collapse-btn');
+        if (elevToggle) elevToggle.setAttribute('aria-expanded', 'false');
+      }
     }
   }
 
