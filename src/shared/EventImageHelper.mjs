@@ -9,7 +9,8 @@
  *   1. Cached hit  — in-memory `window.__celUnsplashCache` hydrated from
  *      localStorage (`cel_img_cache_v1`, bounded to 60 entries, quota-safe).
  *   2. Wikipedia   — `WikiService.getSummary(name)` — the free REST API,
- *      NO API key required (same key-less source MapWidget uses).
+ *      NO API key required (same key-less source MapWidget uses). NEO
+ *      catalog designations skip this step because they are not page titles.
  *   3. Unsplash    — `window.cachedRpc('searchUnsplash', query)` when a key
  *      IS configured (1h RPC TTL keeps the 50 req/h free tier in check).
  *   4. null        — every miss/failure resolves to `null` (never throws),
@@ -32,6 +33,10 @@
   var _CACHE_KEY = 'cel_img_cache_v1';
   /** Maximum entries persisted to localStorage (bounded to avoid quota). */
   var _CACHE_MAX = 60;
+  /** Persisted marker for a known miss (prevents repeated 404 lookups). */
+  var _MISS = '__cel_img_miss_v1__';
+  /** Coalesce concurrent requests for the same normalized image key. */
+  var _inFlight = Object.create(null);
 
   /** Load the persisted event-image URL cache (never throws). */
   function _cacheLoad() {
@@ -62,6 +67,16 @@
     } catch (_) { /* quota / unavailable — in-memory cache still works */ }
   }
 
+  function _isUsableUrl(value) {
+    if (typeof value !== 'string') return false;
+    var trimmed = value.trim();
+    return trimmed !== '' && trimmed !== 'null' && trimmed !== 'undefined';
+  }
+
+  function _isNeoName(name) {
+    return /^\s*(?:NEO\b|Near[- ]Earth Object\b)/i.test(String(name || ''));
+  }
+
   /**
    * Resolve an image URL for an event via the shared chain:
    * cache → Wikipedia thumbnail (key-less) → Unsplash → null.
@@ -79,39 +94,48 @@
     // Hydrate the in-memory cache once (persisted via _cachePersist below).
     window.__celUnsplashCache = window.__celUnsplashCache || _cacheLoad();
     var cache = window.__celUnsplashCache;
-
     var key = 'cel_img_' + q.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 60);
     var cached = cache[key];
-    if (cached && typeof cached === 'string') return Promise.resolve(cached);
+    if (cached === _MISS) return Promise.resolve(null);
+    if (_isUsableUrl(cached)) return Promise.resolve(cached);
+    if (_inFlight[key]) return _inFlight[key];
+
+    var finish = function (value) {
+      var result = _isUsableUrl(value) ? value : null;
+      cache[key] = result || _MISS;
+      _cachePersist(cache);
+      return result;
+    };
 
     var tryUnsplash = function () {
       if (typeof window.cachedRpc !== 'function') return Promise.resolve(null);
       return Promise.resolve(window.cachedRpc('searchUnsplash', q))
-        .then(function (imgUrl) {
-          if (imgUrl && typeof imgUrl === 'string') {
-            cache[key] = imgUrl;
-            _cachePersist(cache);
-            return imgUrl;
-          }
-          return null;
-        })
+        .then(function (imgUrl) { return _isUsableUrl(imgUrl) ? imgUrl : null; })
         .catch(function () { return null; });
     };
 
-    if (name && window.WikiService && typeof window.WikiService.getSummary === 'function') {
-      // Key-less path — the free Wikipedia REST API needs no API key.
-      return Promise.resolve(window.WikiService.getSummary(name))
+    var resolve = Promise.resolve(null);
+    // NEO designations are transient catalog identifiers, not Wikipedia page
+    // titles. Skip the REST summary entirely to avoid guaranteed 404s such as
+    // /page/summary/NEO:_2020_BK13, then use the image-search fallback.
+    if (!_isNeoName(name) && name && window.WikiService && typeof window.WikiService.getSummary === 'function') {
+      resolve = Promise.resolve(window.WikiService.getSummary(name))
         .then(function (wiki) {
-          if (wiki && wiki.thumbnail) {
-            cache[key] = wiki.thumbnail;
-            _cachePersist(cache);
-            return wiki.thumbnail;
-          }
-          return tryUnsplash();
+          return wiki && _isUsableUrl(wiki.thumbnail) ? wiki.thumbnail : tryUnsplash();
         })
         .catch(function () { return tryUnsplash(); });
+    } else {
+      resolve = tryUnsplash();
     }
-    return tryUnsplash();
+
+    _inFlight[key] = resolve.then(finish).catch(function () { return finish(null); });
+    return _inFlight[key].then(function (value) {
+      delete _inFlight[key];
+      return value;
+    }, function (err) {
+      delete _inFlight[key];
+      throw err;
+    });
   }
 
   if (typeof window !== 'undefined') {

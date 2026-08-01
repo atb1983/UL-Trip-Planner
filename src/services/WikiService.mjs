@@ -31,7 +31,13 @@
 var _createTtlCache = (typeof window !== 'undefined' && window.createTtlCache) || null;
 
 var WIKI_CACHE_TTL_S = 86400; // 24 hours
-var wikiCache = _createTtlCache ? _createTtlCache() : null;
+var WIKI_SUMMARY_MISS = '__wiki_summary_miss_v1__';
+var wikiCache = _createTtlCache ? _createTtlCache() : {
+  get() { return null; },
+  put() {},
+  clear() {}
+};
+var wikiSummaryInFlight = Object.create(null);
 
 function _cacheKeySearch(query) {
   return 'wiki:search:' + String(query).toLowerCase().trim();
@@ -92,7 +98,9 @@ export const WikiService = {
     if (!title || typeof title !== 'string') return Promise.resolve(null);
     const cacheKey = _cacheKeySummary(title);
     const cached = wikiCache.get(cacheKey);
+    if (cached === WIKI_SUMMARY_MISS) return Promise.resolve(null);
     if (cached !== null) return Promise.resolve(cached);
+    if (wikiSummaryInFlight[cacheKey]) return wikiSummaryInFlight[cacheKey];
 
     const encoded = encodeURIComponent(title.replace(/\s+/g, '_'));
     const url = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + encoded;
@@ -121,8 +129,21 @@ export const WikiService = {
         .catch(function() { return null; });
     };
 
-    return doFetch().then(function(result) {
-      if (result) wikiCache.put(cacheKey, result, WIKI_CACHE_TTL_S);
+    // Cache both hits and misses. A 404 is a valid, known outcome—not a
+    // reason to retry the same page on every widget render.
+    const sharedRequest = Promise.resolve()
+      .then(doFetch)
+      .then(function(result) {
+        wikiCache.put(cacheKey, result || WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
+        return result;
+      })
+      .catch(function() {
+        wikiCache.put(cacheKey, WIKI_SUMMARY_MISS, WIKI_CACHE_TTL_S);
+        return null;
+      });
+    wikiSummaryInFlight[cacheKey] = sharedRequest;
+    return sharedRequest.then(function(result) {
+      if (wikiSummaryInFlight[cacheKey] === sharedRequest) delete wikiSummaryInFlight[cacheKey];
       return result;
     });
   },

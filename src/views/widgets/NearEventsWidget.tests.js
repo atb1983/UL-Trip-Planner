@@ -124,6 +124,11 @@ async function runTests() {
   assert(/function isCategoryEnabled/.test(mjsSrc), 'isCategoryEnabled filter helper exists');
   assert(/function getMoonEvents/.test(mjsSrc), 'moon-phase event generator exists');
   assert(/data-mode/.test(mjsSrc), 'hero animation is tied to nearest event via data-mode');
+  assert(/aria-live="polite"/.test(mjsSrc), 'event list uses a polite live region');
+  assert(/aria-busy="true"/.test(mjsSrc), 'event list starts in a busy loading state');
+  assert(/ne-card-main/.test(mjsSrc), 'event cards use the reskinned main content wrapper');
+  assert(/ne-hero-count-value/.test(mjsSrc), 'hero count has a dedicated visual value treatment');
+  assert(/widget\.nearEvents\.next7Days/.test(mjsSrc), 'hero count uses the next-seven-days i18n key');
   assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
   assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
 
@@ -136,6 +141,9 @@ async function runTests() {
     assert(slot.innerHTML.includes('ne-widget-title'), 'slot innerHTML contains widget title');
     assert(slot.innerHTML.includes('Near Events'), 'title text rendered');
     assert(slot.innerHTML.includes('ne-list'), 'event list container exists');
+    assert(slot.innerHTML.includes('aria-live="polite"'), 'event list live region is rendered');
+    assert(slot.innerHTML.includes('ne-hero-count-value'), 'hero count value is rendered');
+    assert(/setAttribute\(['\"]aria-busy['\"],\s*['\"]false['\"]\)/.test(mjsSrc), 'event list clears its busy state after loading');
   }
 
   // Unmount clears the slot
