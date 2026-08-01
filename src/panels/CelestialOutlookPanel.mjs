@@ -53,6 +53,41 @@ function _setCelRange(days) {
   return days;
 }
 
+/** localStorage key for the celestial detail-image URL cache. */
+var _CEL_IMG_CACHE_KEY = 'cel_img_cache_v1';
+/** Maximum entries persisted to localStorage (bounded to avoid quota). */
+var _CEL_IMG_CACHE_MAX = 60;
+
+/** Load the persisted celestial image URL cache (never throws). */
+function _celImgCacheLoad() {
+  try {
+    var raw = window.localStorage.getItem(_CEL_IMG_CACHE_KEY);
+    if (raw) {
+      var obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+    }
+  } catch (_) { /* corrupt / unavailable — start fresh */ }
+  return {};
+}
+
+/**
+ * Persist the in-memory celestial image cache to localStorage, pruning to
+ * the most recent _CEL_IMG_CACHE_MAX entries (object key insertion order
+ * preserves recency). Never throws (quota / private-mode safe).
+ */
+function _celImgCachePersist() {
+  try {
+    var cache = window.__celUnsplashCache;
+    if (!cache) return;
+    var keys = Object.keys(cache);
+    if (keys.length > _CEL_IMG_CACHE_MAX) {
+      var excess = keys.length - _CEL_IMG_CACHE_MAX;
+      for (var i = 0; i < excess; i++) delete cache[keys[i]];
+    }
+    window.localStorage.setItem(_CEL_IMG_CACHE_KEY, JSON.stringify(cache));
+  } catch (_) { /* quota / unavailable — in-memory cache still works */ }
+}
+
 /** Read the user's preferred group mode from localStorage (default 'date' = grouped by month). */
 function _getCelGroupMode() {
   try {
@@ -67,6 +102,26 @@ function _setCelGroupMode(mode) {
   try { window.localStorage.setItem('cel_group_mode', mode); } catch (_) {}
 }
 
+/** Read the user's preferred view mode from localStorage (default 'date'). */
+function _getCelView() {
+  try {
+    var val = window.localStorage.getItem('cel_view_mode');
+    if (val === 'date' || val === 'grid' || val === 'table') return val;
+  } catch (_) {}
+  return 'date';
+}
+
+/** Persist the user's preferred view mode ('date' | 'grid' | 'table'). */
+function _setCelView(mode) {
+  try { window.localStorage.setItem('cel_view_mode', mode); } catch (_) {}
+}
+
+/** Map the persisted view mode to the VIEW_CYCLE index (date=0, grid=1, table=2). */
+function _celViewIdx() {
+  var v = _getCelView();
+  return v === 'grid' ? 1 : v === 'table' ? 2 : 0;
+}
+
 /** Canonical event-type → emoji (mirrors CelestialOutlookPanel.html#_getIcon). */
 function _celIcon(type) {
   switch (type) {
@@ -79,14 +134,14 @@ function _celIcon(type) {
   }
 }
 
-/** Avatar background per type (loose parity with the mockup gradients). */
-function _celAva(type) {
+/** CSS class per event type for avatar tiles (replaces inline background). */
+function _celAvaCls(type) {
   switch (type) {
-    case 'moon': return 'linear-gradient(135deg,var(--text-primary,#f8fafc),var(--text-secondary,#cbd5e1));color:var(--cel-darkText, #0f172a);';  /* dark text for light gradient bg */
-    case 'meteor': return 'linear-gradient(135deg,var(--accent-purple,#a78bfa),var(--cel-meteor, #6c5ce7));';
-    case 'eclipse': return 'linear-gradient(135deg,var(--warning,#f59e0b),var(--cel-eclipse, #d97706));';
-    case 'neo': return 'linear-gradient(135deg,var(--accent,#22d3ee),var(--cel-neo, #0891b2));';
-    default: return 'rgba(6,182,212,0.15);';
+    case 'moon': return 'cel-ava-moon';
+    case 'meteor': return 'cel-ava-meteor';
+    case 'eclipse': return 'cel-ava-eclipse';
+    case 'neo': return 'cel-ava-neo';
+    default: return 'cel-ava-default';
   }
 }
 
@@ -129,6 +184,39 @@ function _celDateLabel(d) {
 }
 
 /**
+ * Spotlight date label — ALWAYS includes the time (unlike _celDateLabel,
+ * which hides midnight as an all-day convention). Midnight events render
+ * "APR 12 · All day" so the user sees a time/status on every spotlight row.
+ */
+function _celSpotlightDateLabel(d) {
+  if (!d) return '';
+  var isMidnight = d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
+  return _celDateLabel(d) + (isMidnight ? ' · All day' : '');
+}
+
+/** True when the event date falls on today's calendar day (urgent treatment). */
+function _celIsToday(d) {
+  if (!d) return false;
+  var now = new Date();
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
+/**
+ * Human countdown text to an epoch target, e.g. "3d 4h" / "5h 12m" / "18m".
+ */
+function _celCountdownText(targetMs) {
+  if (!targetMs) return '';
+  var diff = targetMs - Date.now();
+  if (diff <= 0) return 'now';
+  var d = Math.floor(diff / 86400000);
+  var h = Math.floor((diff % 86400000) / 3600000);
+  var m = Math.floor((diff % 3600000) / 60000);
+  if (d > 0) return d + 'd ' + h + 'h';
+  if (h > 0) return h + 'h ' + m + 'm';
+  return Math.max(1, m) + 'm';
+}
+
+/**
  * Read the upcoming astronomical events from the canonical client cache.
  * Sorted soonest-first, past events dropped. Never throws.
  * @returns {Array<{name,type,date:Date}>}
@@ -141,10 +229,13 @@ function _celestialPanelReadEvents() {
     var raw = (lar && lar.weather && Array.isArray(lar.weather.astroEvents))
       ? lar.weather.astroEvents : [];
 
-    // Fallback cache reads
+    // Fallback cache reads — v2 keys: the pre-v2 payloads contained
+    // fabricated mock calendar events (Conjunction: Jupiter & Saturn, etc.)
+    // that were merged into live API results; those stale entries must
+    // never be served again.
     if ((!raw || !raw.length) && typeof window !== 'undefined' && window.localStorage) {
       try {
-        var c1 = window.localStorage.getItem('td_astro_events');
+        var c1 = window.localStorage.getItem('td_astro_events_v3');
         if (c1) {
           var p1 = JSON.parse(c1);
           if (Array.isArray(p1)) raw = p1;
@@ -154,7 +245,7 @@ function _celestialPanelReadEvents() {
     }
     if ((!raw || !raw.length) && typeof window !== 'undefined' && window.localStorage) {
       try {
-        var c2 = window.localStorage.getItem('insp_cache_astro');
+        var c2 = window.localStorage.getItem('insp_cache_astro_v3');
         if (c2) {
           var p2 = JSON.parse(c2);
           if (p2 && Array.isArray(p2.events)) raw = p2.events;
@@ -201,7 +292,7 @@ function _celestialPanelReadSunTimes() {
     }
   } catch (_) { /* fall through */ }
   try {
-    var raw = window.localStorage && window.localStorage.getItem('td_astro_events');
+    var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
     if (raw) {
       var data = JSON.parse(raw);
       if (data) {
@@ -293,8 +384,8 @@ function _fetchCelestialEvents(forceRefresh) {
           if (result && result.events && Array.isArray(result.events)) {
             events = result.events;
             try {
-              window.localStorage.setItem('td_astro_events', JSON.stringify(events));
-              if (result.lastUpdated) window.localStorage.setItem('td_astro_events_ts', String(result.lastUpdated));
+              window.localStorage.setItem('td_astro_events_v3', JSON.stringify(events));
+              if (result.lastUpdated) window.localStorage.setItem('td_astro_events_v3_ts', String(result.lastUpdated));
             } catch (_) {}
           }
           return events;
@@ -340,12 +431,18 @@ function _groupAndSortEvents(events) {
   return result;
 }
 
-/** Group events by month-year, sorted chronologically, with items sorted by date within each month. */
-function _groupEventsByMonth(events) {
+/**
+ * Group events by month-year, sorted chronologically, with items sorted by
+ * date within each month. Events without a parseable date (e.g. NEOs whose
+ * close-approach epoch is missing) are NOT dropped — they land in a final
+ * "UPCOMING" bucket so they stay visible in the table/grid/date views.
+ */
+function _groupEventsByMonth(events, S) {
   var months = {};
+  var undated = [];
   for (var i = 0; i < events.length; i++) {
     var ev = events[i];
-    if (!ev.date) continue;
+    if (!ev.date) { undated.push(ev); continue; }
     var d = ev.date;
     var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     var label = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
@@ -362,6 +459,15 @@ function _groupEventsByMonth(events) {
     });
     result.push(months[sortedKeys[k]]);
   }
+  if (undated.length) {
+    result.push({
+      label: (S && typeof S.t === 'function') ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'UPCOMING',
+      year: 0,
+      month: -1,
+      undated: true,
+      items: undated
+    });
+  }
   return result;
 }
 
@@ -374,7 +480,8 @@ function _buildCelViewButtons(S, activeIdx) {
   ];
   var html = '';
   for (var v = 0; v < views.length; v++) {
-    html += '<button class="panel-overflow-chk' + (v === (activeIdx || 0) ? ' active' : '') + '" data-view="' + views[v].id + '" type="button">' + views[v].label + '</button>';
+    var isActive = (v === (activeIdx || 0));
+    html += '<button class="panel-overflow-chk' + (isActive ? ' active' : '') + '" data-view="' + views[v].id + '" type="button" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '">' + views[v].label + '</button>';
   }
   return html;
 }
@@ -384,8 +491,8 @@ function _buildCelGroupButtons(S) {
   var current = _getCelGroupMode();
   var labelDate = S && typeof S.t === 'function' ? S.t('panel.celestial.groupDate', '📅 By Date') : '📅 By Date';
   var labelFlat = S && typeof S.t === 'function' ? S.t('panel.celestial.groupFlat', '📋 Flat') : '📋 Flat';
-  return '<button class="panel-overflow-chk' + (current === 'date' ? ' active' : '') + '" data-group="date" type="button">' + labelDate + '</button>'
-    + '<button class="panel-overflow-chk' + (current === 'flat' ? ' active' : '') + '" data-group="flat" type="button">' + labelFlat + '</button>';
+  return '<button class="panel-overflow-chk' + (current === 'date' ? ' active' : '') + '" data-group="date" type="button" role="menuitemradio" aria-checked="' + (current === 'date' ? 'true' : 'false') + '">' + labelDate + '</button>'
+    + '<button class="panel-overflow-chk' + (current === 'flat' ? ' active' : '') + '" data-group="flat" type="button" role="menuitemradio" aria-checked="' + (current === 'flat' ? 'true' : 'false') + '">' + labelFlat + '</button>';
 }
 
 /** Build the range selector button markup for the overflow popover. */
@@ -401,7 +508,7 @@ function _buildCelRangeButtons(S) {
       else if (opt.days === 90) translatedLabel = S.t('panel.celestial.range3m', '3 Months');
       else if (opt.days === 180) translatedLabel = S.t('panel.celestial.range6m', '6 Months');
     }
-    html += '<button class="panel-overflow-chk cel-range-option' + (opt.days === current ? ' active' : '') + '" data-range-days="' + opt.days + '" type="button">' + translatedLabel + '</button>';
+    html += '<button class="panel-overflow-chk cel-range-option' + (opt.days === current ? ' active' : '') + '" data-range-days="' + opt.days + '" type="button" role="menuitemradio" aria-checked="' + (opt.days === current ? 'true' : 'false') + '">' + translatedLabel + '</button>';
   }
   return html;
 }
@@ -458,24 +565,24 @@ function _celestialPanelBuildBodyHtml(props) {
     for (var i = 0; i < Math.min(events.length, 4); i++) {
       var e = events[i];
       html += '<div class="panel-featured-item cel-item-clickable" data-event-idx="' + i + '">'
-        + '<div class="panel-featured-ico" style="background:' + _celAva(e.type) + '">' + _celIcon(e.type) + '</div>'
+        + '<div class="panel-featured-ico ' + _celAvaCls(e.type) + '">' + _celIcon(e.type) + '</div>'
         + '<div class="panel-featured-body"><div class="panel-featured-name">' + _escCele(e.name) + '</div><div class="panel-featured-cat">' + _escCele(_celDescTranslated(S, e)) + '</div></div>'
         + (e.date ? '<div class="panel-featured-dist">' + _celDateLabel(e.date) + '</div>' : '')
         + '</div>';
     }
   } else {
-    html += '<div class="panel-featured-item" style="cursor:default"><div class="panel-featured-name" style="font-size:11px;color:var(--text-secondary,#94a3b8)">' + S.t('panel.celestial.empty', 'No upcoming celestial events.') + '</div></div>';
+    html += '<div class="panel-featured-item cel-featured-empty"><div class="panel-featured-name cel-featured-empty-name">' + S.t('panel.celestial.empty', 'No upcoming celestial events.') + '</div></div>';
   }
   html += '</div>';  // close panel-featured
 
   // Tonight's Sky (condensed tiles) — supplementary block inside condensed
   if (sunRows.length) {
-    html += '<div class="panel-featured" style="padding-top:2px"><div class="panel-featured-title">' + S.t('panel.celestial.tonightSky', 'Tonight\u2019s Sky') + '</div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:6px">';
+    html += '<div class="cel-sky-section"><div class="cel-sky-title">' + S.t('panel.celestial.tonightSky', 'Tonight\u2019s Sky') + '</div>'
+      + '<div class="cel-sky-grid">';
     for (var s = 0; s < sunRows.length; s++) {
-      html += '<div style="flex:1;min-width:80px;padding:6px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;text-align:center">'
-        + '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">' + sunRows[s][0] + '</div>'
-        + '<div style="font-size:11px;color:var(--text-primary,#f8fafc);font-weight:800;margin-top:2px">' + _escCele(sunRows[s][1]) + '</div>'
+      html += '<div class="cel-sky-tile">'
+        + '<div class="cel-sky-tile-label">' + sunRows[s][0] + '</div>'
+        + '<div class="cel-sky-tile-val">' + _escCele(sunRows[s][1]) + '</div>'
         + '</div>';
     }
     html += '</div></div>';
@@ -489,50 +596,71 @@ function _celestialPanelBuildBodyHtml(props) {
   // ── Full-only view ──
   html += '<div class="sheet-full-only cel-full-root">';
 
-  // Hero banner (canonical)
-  html += S.buildHeroBanner({
+  // Next event (soonest) — drives the hero spotlight + mode glow
+  var nextEv = events.length ? events[0] : null;
+  var nextEvMode = nextEv ? (nextEv.type || 'default') : 'default';
+  var nextEvCount = nextEv && nextEv.date ? _celCountdownText(nextEv.date.getTime()) : '';
+
+  // Hero banner (canonical + interactive stats + next-event spotlight),
+  // wrapped in .cel-hero-zone so the ⋯ overflow menu can anchor to the
+  // hero's right edge. The menu is a SIBLING of .cel-hero (not a child)
+  // because the hero's overflow:hidden starfield would clip the popover.
+  html += '<div class="cel-hero-zone">'
+    + S.buildHeroBanner({
     classPrefix: 'cel',
     icon: '🔭',
     title: S.t('panel.celestial.title', 'Celestial Outlook'),
+    mode: nextEvMode,
     stats: [
-      { value: events.length, label: S.t('panel.celestial.events', 'Events'), icon: '🌌', accent: true },
-      { value: daysToNext, label: S.t('panel.celestial.daysToNext', 'Days to next'), icon: '⏳' },
-      { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true }
-    ]
-  });
+      { value: events.length, label: S.t('panel.celestial.events', 'Events'), icon: '🌌', accent: true, filter: 'all' },
+      { value: daysToNext, label: S.t('panel.celestial.daysToNext', 'Days to next'), icon: '⏳', filter: 'next' },
+      { value: meteorCount, label: S.t('panel.celestial.showers', 'Showers'), icon: '🌠', warning: true, filter: 'meteor' }
+    ],
+    nextEvent: nextEv ? {
+      icon: _celIcon(nextEv.type),
+      label: S.t('panel.celestial.nextUp', 'Next Up'),
+      name: nextEv.name,
+      type: nextEvMode,
+      dateMs: nextEv.date ? nextEv.date.getTime() : '',
+      dateText: nextEv.date ? _celSpotlightDateLabel(nextEv.date) : '',
+      countdownId: 'cel-hero-countdown',
+      countdownText: nextEvCount
+    } : null
+  })
+    + '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
+    +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
+    +   '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
+    +     '<div class="panel-overflow-section">'
+    +       '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
+    +       '<div class="panel-overflow-row">'
+    +         _buildCelViewButtons(S, _celViewIdx())
+    +       '</div>'
+    +     '</div>'
+    +     '<div class="panel-overflow-divider"></div>'
+    +     '<div class="panel-overflow-section">'
+    +       '<div class="panel-overflow-section-label">' + S.t('panel.celestial.range', 'Range') + '</div>'
+    +       '<div class="panel-overflow-row panel-overflow-row--wrap" id="cel-range-row">'
+    +         _buildCelRangeButtons(S)
+    +       '</div>'
+    +     '</div>'
+    +     '<div class="panel-overflow-divider"></div>'
+    +     '<div class="panel-overflow-section">'
+    +       '<div class="panel-overflow-section-label">' + S.t('panel.celestial.group', 'Group') + '</div>'
+    +       '<div class="panel-overflow-row" id="cel-group-row">'
+    +         _buildCelGroupButtons(S)
+    +       '</div>'
+    +     '</div>'
+    +     '<div class="panel-overflow-divider"></div>'
+    +     '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';  // close panel-overflow-wrap + cel-hero-zone
 
-  // Toolbar: search + view label + overflow (⋯) menu
+  // Toolbar: search only (⋯ overflow menu lives in the hero zone)
   html += '<div class="cel-full-toolbar">'
     +   '<div class="cel-search-wrap">'
     +     '<span class="cel-search-icon" aria-hidden="true">🔍</span>'
     +     '<input type="text" id="cel-panel-search" placeholder="' + S.t('panel.celestial.search', 'Search events, meteors, eclipses\u2026') + '" class="search-input-canonical" />'
-    +   '</div>'
-    +   '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
-    +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-label="' + S.t('panel.celestial.moreOptions', 'More options') + '">⋯</button>'
-    +     '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
-    +       '<div class="panel-overflow-section">'
-    +      '<div class="panel-overflow-section-label">' + S.t('panel.celestial.view', 'View') + '</div>'
-        +         '<div class="panel-overflow-row">'
-        +           _buildCelViewButtons(S, 0)
-        +         '</div>'
-        +       '</div>'
-    +       '<div class="panel-overflow-divider"></div>'
-    +       '<div class="panel-overflow-section">'
-    +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.range', 'Range') + '</div>'
-    +         '<div class="panel-overflow-row panel-overflow-row--wrap" id="cel-range-row">'
-    +           _buildCelRangeButtons(S)
-    +         '</div>'
-    +       '</div>'
-    +       '<div class="panel-overflow-divider"></div>'
-    +       '<div class="panel-overflow-section">'
-    +         '<div class="panel-overflow-section-label">' + S.t('panel.celestial.group', 'Group') + '</div>'
-    +         '<div class="panel-overflow-row" id="cel-group-row">'
-    +           _buildCelGroupButtons(S)
-    +         '</div>'
-    +       '</div>'
-    +       '<div class="panel-overflow-divider"></div>'
-    +       '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">' + S.t('panel.celestial.refresh', '\uD83D\uDD04 Refresh') + '</button>'
-    +     '</div>'
     +   '</div>'
     + '</div>';
 
@@ -557,29 +685,29 @@ function _celestialPanelBuildBodyHtml(props) {
     + '</div>';
 
   // Grid View Container (grouped by month)
-  var monthGroups = _groupEventsByMonth(events);
-  html += '<div id="cel-view-grid-container" class="cel-card-grid" style="display:none">';
+  var monthGroups = _groupEventsByMonth(events, S);
+  html += '<div id="cel-view-grid-container" class="cel-card-grid">';
   for (var mg = 0; mg < monthGroups.length; mg++) {
     var mgrp = monthGroups[mg];
     html += '<div class="cel-group-header">📅 ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
     for (var mj = 0; mj < mgrp.items.length; mj++) {
       var ef = mgrp.items[mj];
       var dateStr = ef.date ? _celDateLabel(ef.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
-      html += '<div class="cel-card cel-item-clickable" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '">'
+      html += '<div class="cel-card cel-item-clickable' + (_celIsToday(ef.date) ? ' cel-is-today' : '') + '" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '">'
         + '<div>'
-        +   '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-        +     '<div style="display:flex;align-items:center;gap:10px;">'
-        +       '<div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:' + _celAva(ef.type) + '">' + _celIcon(ef.type) + '</div>'
+        +   '<div class="cel-card-row">'
+        +     '<div class="cel-card-row-inner">'
+        +       '<div class="cel-card-ava ' + _celAvaCls(ef.type) + '">' + _celIcon(ef.type) + '</div>'
         +       '<div>'
-        +         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;">' + _escCele(ef.name) + '</div>'
-        +         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + _escCele(_celDescTranslated(S, ef)) + '</div>'
+        +         '<div class="cel-card-name">' + _escCele(ef.name) + '</div>'
+        +         '<div class="cel-card-desc">' + _escCele(_celDescTranslated(S, ef)) + '</div>'
         +       '</div>'
         +     '</div>'
         +   '</div>'
         + '</div>'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);">'
-        +   '<span style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">📅 ' + _escCele(dateStr) + '</span>'
-        +   (ef.zhr ? '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.15);color:var(--warning, #f59e0b);">ZHR ' + ef.zhr + '/hr</span>' : '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>')
+        + '<div class="cel-card-footer">'
+        +   '<span class="cel-card-date">📅 ' + _escCele(dateStr) + '</span>'
+        +   (ef.zhr ? '<span class="cel-card-zhr">ZHR ' + ef.zhr + '/hr</span>' : '<span class="cel-card-detail">● Details →</span>')
         + '</div>'
         + '</div>';
     }
@@ -587,10 +715,10 @@ function _celestialPanelBuildBodyHtml(props) {
   html += '</div>';
 
   // Table View Container (grouped by month, hidden by default)
-  var tableMonthGroups = _groupEventsByMonth(events);
-  html += '<div id="cel-view-table-container" style="display:none;width:100%;overflow-x:auto;">'
+  var tableMonthGroups = _groupEventsByMonth(events, S);
+  html += '<div id="cel-view-table-container" class="cel-view-table-container">'
     + '<table id="cel-view-table" class="cel-table">'
-    + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
+    + '<thead>'
     + '<tr>'
     + '<th class="cel-th-icon">' + S.t('panel.celestial.tableIcon', 'Icon') + '</th>'
     + '<th class="cel-sort-th" data-sort="name">' + S.t('panel.celestial.tableName', 'Event Name') + ' ⇅</th>'
@@ -620,40 +748,39 @@ function _celestialPanelBuildBodyHtml(props) {
 
   // Date View Container (default, grouped by month or flat)
   var groupMode = _getCelGroupMode();
-  html += '<div id="cel-view-date-container" style="display:block;width:100%;">';
+  html += '<div id="cel-view-date-container" class="cel-date-container">';
   if (groupMode === 'flat') {
     // Flat list — no month grouping
-    html += '<div style="display:flex;flex-direction:column;gap:6px;">';
+    html += '<div class="cel-date-list">';
     for (var dg = 0; dg < events.length; dg++) {
       var ed = events[dg];
-      if (!ed.date) continue;
       var dateStrD = ed.date ? _celDateLabel(ed.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
-      html += '<div class="cel-item-clickable" data-event-idx="' + dg + '" data-cat="' + _escCele(ed.type) + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
-        + '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + _celAva(ed.type) + ';flex-shrink:0;">' + _celIcon(ed.type) + '</div>'
-        + '<div class="pp-flex-1">'
-        + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed.name) + '</div>'
-        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDescTranslated(S, ed)) + '</div></div>'
-        + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD + '</div>'
+      html += '<div class="cel-date-item cel-item-clickable' + (_celIsToday(ed.date) ? ' cel-is-today' : '') + '" data-event-idx="' + dg + '" data-cat="' + _escCele(ed.type) + '">'
+        + '<div class="cel-date-item-ava ' + _celAvaCls(ed.type) + '">' + _celIcon(ed.type) + '</div>'
+        + '<div class="cel-date-item-body">'
+        + '<div class="cel-date-item-name">' + _escCele(ed.name) + '</div>'
+        + '<div class="cel-date-item-desc">' + _escCele(_celDescTranslated(S, ed)) + '</div></div>'
+        + '<div class="cel-date-item-date">' + dateStrD + '</div>'
         + '</div>';
     }
     html += '</div>';
   } else {
     // Grouped by month (default)
-    var dateMonthGroups = _groupEventsByMonth(events);
+    var dateMonthGroups = _groupEventsByMonth(events, S);
     for (var dgy = 0; dgy < dateMonthGroups.length; dgy++) {
       var dgrp = dateMonthGroups[dgy];
-      html += '<div style="margin-bottom:16px;">';
-      html += '<div style="font-size:12px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">📅 ' + _escCele(dgrp.label) + ' (' + dgrp.items.length + ')</div>';
-      html += '<div style="display:flex;flex-direction:column;gap:6px;">';
+      html += '<div class="cel-date-group">';
+      html += '<div class="cel-date-header">📅 ' + _escCele(dgrp.label) + ' (' + dgrp.items.length + ')</div>';
+      html += '<div class="cel-date-list">';
       for (var di = 0; di < dgrp.items.length; di++) {
         var ed2 = dgrp.items[di];
         var dateStrD2 = ed2.date ? _celDateLabel(ed2.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
-        html += '<div class="cel-item-clickable" data-event-idx="' + (events.indexOf(ed2)) + '" data-cat="' + _escCele(ed2.type) + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
-          + '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + _celAva(ed2.type) + ';flex-shrink:0;">' + _celIcon(ed2.type) + '</div>'
-          + '<div class="pp-flex-1">'
-          + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed2.name) + '</div>'
-          + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDescTranslated(S, ed2)) + '</div></div>'
-          + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD2 + '</div>'
+        html += '<div class="cel-date-item cel-item-clickable' + (_celIsToday(ed2.date) ? ' cel-is-today' : '') + '" data-event-idx="' + (events.indexOf(ed2)) + '" data-cat="' + _escCele(ed2.type) + '">'
+          + '<div class="cel-date-item-ava ' + _celAvaCls(ed2.type) + '">' + _celIcon(ed2.type) + '</div>'
+          + '<div class="cel-date-item-body">'
+          + '<div class="cel-date-item-name">' + _escCele(ed2.name) + '</div>'
+          + '<div class="cel-date-item-desc">' + _escCele(_celDescTranslated(S, ed2)) + '</div></div>'
+          + '<div class="cel-date-item-date">' + dateStrD2 + '</div>'
           + '</div>';
       }
       html += '</div></div>';
@@ -708,11 +835,11 @@ function _openCelestialEventDetail(eventObj) {
     { icon: '🔭', label: 'Heavens-Above', url: 'https://www.heavens-above.com/' }
   ];
 
-  var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+  var detailHtml = '<div class="cel-detail-root">'
     // ── Header: avatar + title + date + type pill ──
     + '<div class="cel-detail-hdr">'
-    +   '<div class="cel-detail-ava" style="background:' + _celAva(eventObj.type) + '">' + icon + '</div>'
-    +   '<div class="pp-flex-1""">'
+    +   '<div class="cel-detail-ava ' + _celAvaCls(eventObj.type) + '">' + icon + '</div>'
+    +   '<div class="pp-flex-1">'
     +     '<div class="cel-detail-title">' + _escCele(eventObj.name) + '</div>'
     +     '<div class="cel-detail-date">📅 ' + _escCele(dateStr) + '</div>'
     +     '<span class="cel-detail-type-pill">' + typeDisplay + '</span>'
@@ -749,32 +876,83 @@ function _openCelestialEventDetail(eventObj) {
       icon: icon,
       props: { html: detailHtml, event: eventObj }
     });
-    // Async Unsplash image fetch — in-memory dedup cache avoids rate-limit exhaustion
-    // Also adds broken-image fallback so a 404 doesn't show a broken icon.
-    if (typeof window.cachedRpc === 'function' && eventObj.name) {
-      window.__celUnsplashCache = window.__celUnsplashCache || {};
-      var cacheKey = 'cel_img_' + eventObj.name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 60);
-      setTimeout(function () {
-        var imgId = 'cel-detail-img-' + (eventObj.date ? eventObj.date.getTime() : '0');
-        var cached = window.__celUnsplashCache[cacheKey];
-        if (cached) {
-          var container = document.getElementById(imgId);
-          if (container) {
-            container.innerHTML = '<img src="' + _escCele(cached) + '" alt="' + _escCele(eventObj.name) + '" class="cel-detail-image" loading="lazy" onerror="this.style.display=\'none\'" />';
+    // ── Detail image — Wikipedia thumbnail (key-less) → Unsplash → placeholder ──
+    // The legacy path only called searchUnsplash, which returns '' when no
+    // UNSPLASH_KEY is configured — so the image slot stayed a spinner forever.
+    // Now we try the free Wikipedia REST API first (WikiService.getSummary,
+    // same key-less source MapWidget uses), fall back to searchUnsplash when
+    // the wiki hit misses, and finally swap in a styled placeholder instead of
+    // leaving the loading spinner spinning. In-memory + localStorage dedup
+    // cache (keyed by the full query so two events sharing a display name
+    // never collide) keeps repeat opens instant and avoids rate-limit
+    // exhaustion — persisted via _celImgCachePersist so already-viewed
+    // events load instantly across sessions.
+    if (eventObj.name) {
+      var celImgId = 'cel-detail-img-' + (eventObj.date ? eventObj.date.getTime() : '0');
+      var celContainer = document.getElementById(celImgId);
+      if (celContainer) {
+        var _celImgFallbackLabel = function () {
+          return (S && typeof S.t === 'function') ? S.t('panel.celestial.imgUnavailable', 'No image available') : 'No image available';
+        };
+        var _celShowPlaceholder = function () {
+          if (!celContainer) return;
+          celContainer.innerHTML = '<div class="cel-detail-img-fallback"><span aria-hidden="true">🪐</span><span>' + _escCele(_celImgFallbackLabel()) + '</span></div>';
+        };
+        var _setCelImage = function (url) {
+          if (!url || typeof url !== 'string' || !celContainer) return false;
+          // Build the <img> via DOM APIs instead of an innerHTML string so the
+          // onerror fallback doesn't fight nested-quote escaping inside the
+          // onerror="..." attribute (the old string form broke on the inner quotes).
+          celContainer.innerHTML = '';
+          var imgEl = document.createElement('img');
+          imgEl.src = url;
+          imgEl.alt = eventObj.name || 'Event image';
+          imgEl.className = 'cel-detail-image';
+          imgEl.loading = 'lazy';
+          imgEl.onerror = function () { _celShowPlaceholder(); };
+          celContainer.appendChild(imgEl);
+          return true;
+        };            // Hydrate from localStorage (persisted via _celImgCachePersist)
+            // so already-viewed events load instantly across sessions.
+            window.__celUnsplashCache = window.__celUnsplashCache || _celImgCacheLoad();
+        var celQuery = eventObj.name + ' astronomy';
+        var celCacheKey = 'cel_img_' + celQuery.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 60);
+        var cachedImg = window.__celUnsplashCache[celCacheKey];
+        if (cachedImg) {
+          _setCelImage(cachedImg) || _celShowPlaceholder();
+        } else {
+          var _tryUnsplash = function () {
+            if (typeof window.cachedRpc !== 'function') { _celShowPlaceholder(); return; }
+            window.cachedRpc('searchUnsplash', celQuery)
+              .then(function (imgUrl) {
+                if (imgUrl && typeof imgUrl === 'string') {
+                  window.__celUnsplashCache[celCacheKey] = imgUrl;
+                  _celImgCachePersist();
+                  _setCelImage(imgUrl) || _celShowPlaceholder();
+                } else {
+                  _celShowPlaceholder();
+                }
+              })
+              .catch(function () { _celShowPlaceholder(); });
+          };
+          if (window.WikiService && typeof window.WikiService.getSummary === 'function') {
+            // Key-less path — the free Wikipedia REST API needs no API key.
+            window.WikiService.getSummary(eventObj.name)
+              .then(function (wiki) {
+                if (wiki && wiki.thumbnail) {
+                  window.__celUnsplashCache[celCacheKey] = wiki.thumbnail;
+                  _celImgCachePersist();
+                  _setCelImage(wiki.thumbnail) || _celShowPlaceholder();
+                } else {
+                  _tryUnsplash();
+                }
+              })
+              .catch(function () { _tryUnsplash(); });
+          } else {
+            _tryUnsplash();
           }
-          return;
         }
-        window.cachedRpc('searchUnsplash', eventObj.name + ' astronomy')
-          .then(function (imgUrl) {
-            if (!imgUrl || typeof imgUrl !== 'string') return;
-            window.__celUnsplashCache[cacheKey] = imgUrl;
-            var container = document.getElementById(imgId);
-            if (container) {
-              container.innerHTML = '<img src="' + _escCele(imgUrl) + '" alt="' + _escCele(eventObj.name) + '" class="cel-detail-image" loading="lazy" onerror="this.style.display=\'none\'" />';
-            }
-          })
-          .catch(function () {});
-      }, 200);
+      }
     }
   } else {
     if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast(title + ' — ' + _celDescTranslated(S, eventObj) + ' (' + dateStr + ')', 'info');
@@ -788,13 +966,45 @@ function _openCelestialEventDetail(eventObj) {
  */
 function celestialPanelMount(slotEl, props) {
   if (!slotEl) return;
+  // Canonical i18n helper — declared at mount scope so the nested sort
+  // functions (_renderSortIndicators / _sortEventsBy / _renderTableBody)
+  // and the view-switch wiring all have S in scope (the view-label block
+  // that used to carry a local `var S` was removed with the ⋯ duplicate).
+  var S = window._sharedPanel;
   // Auto-fetch celestial events when no cached data exists.
   // Tries cache first, then API, then renders once (no re-render race).
+  // Read from cache first — after the astro cache-key invalidation the
+  // localStorage fallback may be cold, so the panel would render empty on
+  // first open; the async fetch below re-renders once real data arrives.
   var events = _celestialPanelReadEvents();
-  if (!events || events.length === 0) {
-    events = _fetchCelestialEvents(false);
-  }
   slotEl.innerHTML = _celestialPanelBuildBodyHtml(props);
+  if (!events || events.length === 0) {
+    // Cold cache: fetch from the API and re-render when it lands. The
+    // previous code assigned the fetch Promise to `events` and then coerced
+    // it to [] — so the fetched events never made it into the DOM and the
+    // panel stayed permanently empty until a manual refresh.
+    // Show a loading hint in place of the "No events" empty state so the
+    // brief fetch window isn't mistaken for a permanently empty panel.
+    // NOTE: use window._sharedPanel directly — `S` is NOT in scope here
+    // (it's only declared inside _celestialPanelBuildBodyHtml and the
+    // nested _setActiveView), and an undeclared S would throw ReferenceError
+    // before the fetch fires, recreating the empty-panel bug.
+    var SP = window._sharedPanel;
+    var loadingHint = slotEl.querySelector('.cel-featured-empty-name');
+    if (loadingHint) loadingHint.textContent = '🔭 ' + (SP && typeof SP.t === 'function' ? SP.t('panel.celestial.loading', 'Loading celestial events…') : 'Loading celestial events…');
+    _fetchCelestialEvents(false).then(function (fresh) {
+      if (!document.body.contains(slotEl)) return; // panel closed meanwhile
+      if (fresh && fresh.length) {
+        celestialPanelMount(slotEl, props);
+      } else if (loadingHint) {
+        // Fetch returned nothing (server error / no keys) — restore the
+        // true empty state instead of leaving "Loading…" forever.
+        loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+      }
+    }).catch(function () {
+      if (loadingHint) loadingHint.textContent = (SP && typeof SP.t === 'function') ? SP.t('panel.celestial.empty', 'No upcoming celestial events.') : 'No upcoming celestial events.';
+    });
+  }
 
   var cta = slotEl.querySelector('#celestial-panel-open-full');
   if (cta) {
@@ -810,25 +1020,34 @@ function celestialPanelMount(slotEl, props) {
     var ovBtn = slotEl.querySelector('#cel-overflow-btn');
     var ovPopover = slotEl.querySelector('#cel-overflow-popover');
     if (ovBtn && ovPopover) {
+      function _toggleCelPopover(forceOpen) {
+        var open = (typeof forceOpen === 'boolean') ? forceOpen : ovPopover.hidden;
+        ovPopover.hidden = !open;
+        if (ovBtn) ovBtn.setAttribute('aria-expanded', String(!ovPopover.hidden));
+      }
       ovBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        ovPopover.hidden = !ovPopover.hidden;
+        _toggleCelPopover();
       });
       document.addEventListener('click', function closePopover(e) {
         if (ovPopover.hidden) return;
-        if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
+        if (!ovWrap.contains(e.target)) _toggleCelPopover(false);
+      });
+      document.addEventListener('keydown', function celEscClose(e) {
+        if (e.key === 'Escape' && !ovPopover.hidden) _toggleCelPopover(false);
       });
       var refreshBtn = slotEl.querySelector('#cel-refresh-btn');
       if (refreshBtn) {
         refreshBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           ovPopover.hidden = true;
-          var fresh = _fetchCelestialEvents(true);
-          if (fresh && fresh.length > 0) {
-            celestialPanelMount(slotEl, props);
-          } else {
-            if (window.globalShowToast) window.globalShowToast('Celestial data refreshed', 'success');
-          }
+          _fetchCelestialEvents(true).then(function (fresh) {
+            if (fresh && fresh.length) {
+              celestialPanelMount(slotEl, props);
+            } else if (window.globalShowToast) {
+              window.globalShowToast('Celestial data refreshed', 'success');
+            }
+          }).catch(function () {});
         });
       }
 
@@ -881,22 +1100,76 @@ function celestialPanelMount(slotEl, props) {
 
   // Wire category filter chips
   var chips = slotEl.querySelectorAll('.cel-filter-chip');
+  function _applyCelFilter(cat) {
+    for (var k = 0; k < chips.length; k++) {
+      chips[k].classList.toggle('active', chips[k].getAttribute('data-cat') === cat);
+    }
+    var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
+    for (var i = 0; i < items.length; i++) {
+      var icat = items[i].getAttribute('data-cat');
+      items[i].classList.toggle('cel-filter-hidden', cat !== 'all' && icat !== cat);
+    }
+  }
   for (var c = 0; c < chips.length; c++) {
     (function (btn) {
       btn.addEventListener('click', function () {
-        for (var k = 0; k < chips.length; k++) {
-          chips[k].classList.remove('active');
-        }
-        btn.classList.add('active');
-
-        var cat = btn.getAttribute('data-cat');
-        var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable');
-        for (var i = 0; i < items.length; i++) {
-          var icat = items[i].getAttribute('data-cat');
-          items[i].classList.toggle('cel-filter-hidden', cat !== 'all' && icat !== cat);
-        }
+        _applyCelFilter(btn.getAttribute('data-cat'));
       });
     })(chips[c]);
+  }
+
+  // Hero stat buttons → filter (matches chips)
+  var heroStats = slotEl.querySelectorAll('.cel-hero-stat');
+  for (var hs = 0; hs < heroStats.length; hs++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var f = btn.getAttribute('data-filter');
+        if (f === 'next') {
+          // Jump to the next-event spotlight / first event
+          var spot = slotEl.querySelector('.cel-hero-spotlight');
+          var firstItem = slotEl.querySelector('.sheet-full-only .cel-item-clickable');
+          var target = spot || firstItem;
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.remove('cel-flash-pulse');
+            void target.offsetWidth;
+            target.classList.add('cel-flash-pulse');
+          }
+          return;
+        }
+        _applyCelFilter(f === 'all' ? 'all' : f);
+      });
+    })(heroStats[hs]);
+  }
+
+  // Hero next-event spotlight → open the next event detail
+  var heroSpot = slotEl.querySelector('.cel-hero-spotlight');
+  if (heroSpot && events && events[0]) {
+    var openNextEvent = function (ev) {
+      ev.stopPropagation();
+      _openCelestialEventDetail(events[0]);
+    };
+    heroSpot.addEventListener('click', openNextEvent);
+    heroSpot.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openNextEvent(ev);
+      }
+    });
+  }
+
+  // Live countdown ticker for the hero spotlight (1s cadence, self-cleaning)
+  var countEl = slotEl.querySelector('#cel-hero-countdown');
+  if (countEl && countEl.getAttribute('data-ts')) {
+    var countTs = parseInt(countEl.getAttribute('data-ts'), 10) || 0;
+    var countTimer = setInterval(function () {
+      if (!document.body.contains(countEl)) { clearInterval(countTimer); return; }
+      var txt = _celCountdownText(countTs);
+      if (countEl.textContent !== txt) countEl.textContent = txt;
+    }, 1000);
+    // Detach timer when the panel re-renders or unmounts
+    if (slotEl.__celCountTimer) clearInterval(slotEl.__celCountTimer);
+    slotEl.__celCountTimer = countTimer;
   }
 
     // Wire view toggle via overflow menu chips
@@ -921,18 +1194,9 @@ function celestialPanelMount(slotEl, props) {
      // Update overflow chips
      var chips = slotEl.querySelectorAll('.panel-overflow-chk[data-view]');
      for (var ck = 0; ck < chips.length; ck++) {
-       chips[ck].classList.toggle('active', chips[ck].getAttribute('data-view') === view.id);
-     }
-     // Update visible view label on toolbar
-     var viewLabel = slotEl.querySelector('#cel-view-label');
-     if (viewLabel) {
-       var S = window._sharedPanel;
-       var labelMap = {
-         date: S && typeof S.t === 'function' ? S.t('panel.celestial.dateView', '\uD83D\uDCC5 Date') : '\uD83D\uDCC5 Date',
-         grid: S && typeof S.t === 'function' ? S.t('panel.celestial.gridView', '\uD83E\uDDE9 Grid') : '\uD83E\uDDE9 Grid',
-         table: S && typeof S.t === 'function' ? S.t('panel.celestial.tableView', '\uD83D\uDCCB Table') : '\uD83D\uDCCB Table'
-       };
-       viewLabel.textContent = labelMap[view.id] || view.label;
+       var isChipActive = chips[ck].getAttribute('data-view') === view.id;
+       chips[ck].classList.toggle('active', isChipActive);
+       chips[ck].setAttribute('aria-checked', isChipActive ? 'true' : 'false');
      }
    }
 
@@ -948,34 +1212,36 @@ function celestialPanelMount(slotEl, props) {
              // Close popover
              var popover = slotEl.querySelector('#cel-overflow-popover');
              if (popover) popover.hidden = true;
+             _setCelView(viewId);
              _setActiveView(idx);
            }
          });
        })(viewChips[vk]);
      }
-     _setActiveView(0);
+     // Initialize with the user's persisted view (default Date)
+     _setActiveView(_celViewIdx());
    }
 
-   // Wire view label click to toggle overflow popover
-   var viewLabel = slotEl.querySelector('#cel-view-label');
-   if (viewLabel && ovWrap) {
-     viewLabel.addEventListener('click', function (e) {
-       e.stopPropagation();
-       var popover = slotEl.querySelector('#cel-overflow-popover');
-       var btn = slotEl.querySelector('#cel-overflow-btn');
-       if (popover) {
-         popover.hidden = !popover.hidden;
-         if (btn) btn.setAttribute('aria-expanded', !popover.hidden);
-       }
-     });
-   }
-
-
-
-  // Wire sortable table headers
+   // Wire sortable table headers
   var tableSortState = { column: null, asc: true };
   var sortHeaders = slotEl.querySelectorAll('.cel-sort-th');
   var tableTbody = slotEl.querySelector('#cel-view-table tbody');
+
+  function _renderSortIndicators() {
+    for (var sh = 0; sh < sortHeaders.length; sh++) {
+      var th = sortHeaders[sh];
+      var col = th.getAttribute('data-sort');
+      var baseLabel = th.getAttribute('data-base-label') || th.textContent.replace(/[⇅▲▼]/g, '').trim();
+      th.setAttribute('data-base-label', baseLabel);
+      if (col === tableSortState.column) {
+        th.classList.add('active');
+        th.textContent = baseLabel + (tableSortState.asc ? ' ▲' : ' ▼');
+      } else {
+        th.classList.remove('active');
+        th.textContent = baseLabel + ' ⇅';
+      }
+    }
+  }
 
   function _sortEventsBy(column) {
     tableSortState.asc = (tableSortState.column === column) ? !tableSortState.asc : true;
@@ -996,10 +1262,10 @@ function celestialPanelMount(slotEl, props) {
   function _renderTableBody() {
     if (!tableTbody) return;
     var html = '';
-    var groups = _groupEventsByMonth(events);
+    var groups = _groupEventsByMonth(events, S);
     for (var g = 0; g < groups.length; g++) {
       var grp = groups[g];
-      html += '<tr><td colspan="6" style="padding:8px 10px;font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.01);">📅 ' + _escCele(grp.label) + ' (' + grp.items.length + ')</td></tr>';
+      html += '<tr class="cel-group-row"><td colspan="6">📅 ' + _escCele(grp.label) + ' (' + grp.items.length + ')</td></tr>';
       for (var i = 0; i < grp.items.length; i++) {
         var et = grp.items[i];
         var idx = events.indexOf(et);
@@ -1033,12 +1299,14 @@ function celestialPanelMount(slotEl, props) {
   }
 
   if (sortHeaders.length && tableTbody) {
+    _renderSortIndicators();
     for (var s = 0; s < sortHeaders.length; s++) {
       (function (th) {
         th.addEventListener('click', function () {
           var col = th.getAttribute('data-sort');
           if (!col) return;
           _sortEventsBy(col);
+          _renderSortIndicators();
           _renderTableBody();
         });
       })(sortHeaders[s]);
@@ -1060,7 +1328,12 @@ function celestialPanelMount(slotEl, props) {
   }
 }
 
-function celestialPanelUnmount() { /* no-op */ }
+function celestialPanelUnmount(slotEl) {
+  if (slotEl && slotEl.__celCountTimer) {
+    clearInterval(slotEl.__celCountTimer);
+    slotEl.__celCountTimer = null;
+  }
+}
 function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }
 var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { return _celestialPanelBuildBodyHtml(props); } };
 
@@ -1124,20 +1397,26 @@ if (typeof window !== 'undefined') {
         window.globalMountTripDesignerView(canvas, { startDateOverride: startDate });
       }
       setTimeout(function () {
-        if (typeof window.tdSetField === 'function') {
-          window.tdSetField(canvas, 'activity', 'hike');
-        }
-        if (typeof window.tdSetDuration === 'function') {
-          window.tdSetDuration(canvas, 1);
-        }
-        var nameInput = canvas.querySelector('#td-trip-name');
-        if (nameInput) nameInput.value = name;
-        if (typeof window.tdSetField === 'function') {
-          window.tdSetField(canvas, 'tripName', name);
-        }
-        if (typeof window.tdRefreshCompletion === 'function') {
-          window.tdRefreshCompletion(canvas, window.tdGetState ? window.tdGetState() : null);
-        }
+        // Every Trip Designer hook is guarded so a refactor of the designer
+        // cannot break the Plan Trip flow silently (each call degrades to
+        // best-effort). The whole block is also wrapped so a single throw
+        // never leaves the designer half-populated.
+        try {
+          if (typeof window.tdSetField === 'function') {
+            window.tdSetField(canvas, 'activity', 'hike');
+          }
+          if (typeof window.tdSetDuration === 'function') {
+            window.tdSetDuration(canvas, 1);
+          }
+          var nameInput = canvas.querySelector('#td-trip-name');
+          if (nameInput) nameInput.value = name;
+          if (typeof window.tdSetField === 'function') {
+            window.tdSetField(canvas, 'tripName', name);
+          }
+          if (typeof window.tdRefreshCompletion === 'function') {
+            window.tdRefreshCompletion(canvas, window.tdGetState ? window.tdGetState() : null);
+          }
+        } catch (_) { /* best-effort — designer still mounts with defaults */ }
          // designingContext:true paints the "Designing" subtitle in the sheet chrome.
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           try { window.globalRightInspector.mountPanel('celestial', { designingContext: true }); } catch (_) { /* best-effort */ }

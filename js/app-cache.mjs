@@ -47,6 +47,18 @@
   var STORAGE_KEY = '__app_cache';
   var DEFAULT_TTL = 10800; // 3 hours in seconds
 
+  // ── Per-method cache key versions ──────────────────────────────
+  // Bump the version when a method's response payload format changes
+  // (e.g. V2: astro events no longer merge fabricated mock calendar
+  // entries). This invalidates stale client-side entries immediately
+  // instead of serving them until their TTL expires.
+  var METHOD_KEY_VERSIONS = {
+    // v3 — server now merges real astronomy-engine events (eclipses, moon
+    // phases, conjunctions, meteor showers) into getAstroEventsData; bump
+    // so stale v2 client-cached NEO-only payloads are never served.
+    getAstroEventsData: 3
+  };
+
   /**
    * Build a deterministic cache key from method name + params.
    * Params are JSON-sorted for key stability.
@@ -58,7 +70,8 @@
     } catch (_) {
       paramStr = String(params || '');
     }
-    return method + '::' + paramStr;
+    var ver = METHOD_KEY_VERSIONS.hasOwnProperty(method) ? '::v' + METHOD_KEY_VERSIONS[method] : '';
+    return method + ver + '::' + paramStr;
   }
 
   /** Read the full cache object from localStorage. */

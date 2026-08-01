@@ -134,17 +134,26 @@
       }
 
       // Full & new moon phases in the 7-day window (computed locally).
+      // Skip a computed moon date that already has an API moon event
+      // (e.g. Supermoon on a full-moon day) to avoid duplicate cards.
       var moonEvents = getMoonEvents(now, 7);
       for (var mi = 0; mi < moonEvents.length; mi++) {
         var me = moonEvents[mi];
         var meDays = daysUntil(me.date);
+        var dup = false;
+        for (var di = 0; di < events.length; di++) {
+          if (events[di].type === 'moon' && events[di].daysUntil === meDays) { dup = true; break; }
+        }
+        if (dup) continue;
+        var meLabel = meDays === 0 ? _t('widget.nearEvents.today', 'Today')
+          : _t('widget.nearEvents.inDays', 'In {n} days').replace('{n}', meDays);
         events.push({
           name: me.name,
           emoji: me.emoji,
           type: 'moon',
           urgency: meDays <= 0 ? 'today' : (meDays === 1 ? 'tomorrow' : 'future'),
           daysUntil: meDays,
-          desc: meDays === 0 ? 'Today' : 'In ' + meDays + ' day' + (meDays !== 1 ? 's' : ''),
+          desc: meLabel,
           detail: me.name + ' — great for night hikes and dark-sky planning.'
         });
       }
@@ -218,6 +227,30 @@
     return { lat: 40.41, lon: -3.70, name: 'Current Location' };
   }
 
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  // Small i18n lookup for dynamic strings built after mount.
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var v = window.i18nDict[key][detectLocale()] || window.i18nDict[key].en;
+        if (v != null && v !== '') return v;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
+
   function getSeasonInfo(date) {
     var m = date.getMonth();
     var y = date.getFullYear();
@@ -278,9 +311,9 @@
       var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
       var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC;
       if (phase < 0.025 || phase > 0.975) {
-        out.push({ name: 'New Moon', emoji: '🌑', type: 'moon', date: d });
+        out.push({ name: _t('widget.nearEvents.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
       } else if (Math.abs(phase - 0.5) < 0.025) {
-        out.push({ name: 'Full Moon', emoji: '🌕', type: 'moon', date: d });
+        out.push({ name: _t('widget.nearEvents.fullMoon', 'Full Moon'), emoji: '🌕', type: 'moon', date: d });
       }
     }
     return out;

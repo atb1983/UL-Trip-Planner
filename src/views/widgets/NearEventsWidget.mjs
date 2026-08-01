@@ -86,28 +86,28 @@
     // each event type gets its own medallion glow pulse + border tint.
     + '.ne-hero[data-mode="sun"]{border-color:rgba(245,158,11,0.45)}'
     + '.ne-hero[data-mode="sun"] .ne-medal{animation:ne-glow-sun 2.6s ease-in-out infinite}'
-    + '@keyframes ne-glow-sun{0%,100%{box-shadow:0 0 10px rgba(245,158,11,0.35)}50%{box-shadow:0 0 26px rgba(245,158,11,0.8)}}'
+    + '@keyframes ne-glow-sun{0%,100%{box-shadow:0 0 10px rgba(245,158,11,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 26px rgba(245,158,11,0.8),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="golden"]{border-color:rgba(251,146,60,0.45)}'
     + '.ne-hero[data-mode="golden"] .ne-medal{animation:ne-glow-golden 2.8s ease-in-out infinite}'
-    + '@keyframes ne-glow-golden{0%,100%{box-shadow:0 0 10px rgba(251,146,60,0.35)}50%{box-shadow:0 0 24px rgba(251,146,60,0.75)}}'
+    + '@keyframes ne-glow-golden{0%,100%{box-shadow:0 0 10px rgba(251,146,60,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 24px rgba(251,146,60,0.75),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="season"]{border-color:rgba(16,185,129,0.45)}'
     + '.ne-hero[data-mode="season"] .ne-medal{animation:ne-glow-season 3.4s ease-in-out infinite}'
-    + '@keyframes ne-glow-season{0%,100%{box-shadow:0 0 10px rgba(16,185,129,0.3);transform:translateY(0)}50%{box-shadow:0 0 22px rgba(16,185,129,0.7);transform:translateY(-2px)}}'
+    + '@keyframes ne-glow-season{0%,100%{box-shadow:0 0 10px rgba(16,185,129,0.3),inset 0 1px 0 rgba(255,255,255,0.08);transform:translateY(0)}50%{box-shadow:0 0 22px rgba(16,185,129,0.7),inset 0 1px 0 rgba(255,255,255,0.08);transform:translateY(-2px)}}'
     + '.ne-hero[data-mode="meteor"]{border-color:rgba(167,139,250,0.5)}'
     + '.ne-hero[data-mode="meteor"] .ne-medal{animation:ne-glow-meteor 1.8s ease-in-out infinite}'
-    + '@keyframes ne-glow-meteor{0%,100%{box-shadow:0 0 8px rgba(167,139,250,0.4)}50%{box-shadow:0 0 28px rgba(167,139,250,0.9)}}'
+    + '@keyframes ne-glow-meteor{0%,100%{box-shadow:0 0 8px rgba(167,139,250,0.4),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 28px rgba(167,139,250,0.9),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="eclipse"]{border-color:rgba(148,163,184,0.5)}'
     + '.ne-hero[data-mode="eclipse"] .ne-medal{animation:ne-glow-eclipse 3s ease-in-out infinite}'
-    + '@keyframes ne-glow-eclipse{0%,100%{box-shadow:0 0 6px rgba(148,163,184,0.3)}50%{box-shadow:0 0 20px rgba(148,163,184,0.65)}}'
+    + '@keyframes ne-glow-eclipse{0%,100%{box-shadow:0 0 6px rgba(148,163,184,0.3),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 20px rgba(148,163,184,0.65),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="neo"]{border-color:rgba(239,68,68,0.5)}'
     + '.ne-hero[data-mode="neo"] .ne-medal{animation:ne-glow-neo 1.2s ease-in-out infinite}'
-    + '@keyframes ne-glow-neo{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.35)}50%{box-shadow:0 0 26px rgba(239,68,68,0.85)}}'
+    + '@keyframes ne-glow-neo{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 26px rgba(239,68,68,0.85),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="planet"]{border-color:rgba(59,130,246,0.5)}'
     + '.ne-hero[data-mode="planet"] .ne-medal{animation:ne-glow-planet 3.2s ease-in-out infinite}'
-    + '@keyframes ne-glow-planet{0%,100%{box-shadow:0 0 10px rgba(59,130,246,0.35)}50%{box-shadow:0 0 26px rgba(59,130,246,0.8)}}'
+    + '@keyframes ne-glow-planet{0%,100%{box-shadow:0 0 10px rgba(59,130,246,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 26px rgba(59,130,246,0.8),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     + '.ne-hero[data-mode="moon"]{border-color:rgba(6,182,212,0.5)}'
     + '.ne-hero[data-mode="moon"] .ne-medal{animation:ne-glow-moon 3s ease-in-out infinite}'
-    + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85)}}'
+    + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     // Reduced-motion: kill decorative animation + hover lift
     + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-hero .ne-medal,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}';
 
@@ -150,6 +150,19 @@
       if (l === 'en' || l === 'es') return l;
     }
     return 'en';
+  }
+
+  // Small i18n lookup for dynamic strings built after mount (event names,
+  // urgency labels). Falls back to the supplied default when the key or
+  // locale is missing — mirrors the applyI18n fallback semantics.
+  function _t(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var v = window.i18nDict[key][detectLocale()] || window.i18nDict[key].en;
+        if (v != null && v !== '') return v;
+      }
+    } catch (_) {}
+    return fallback || key;
   }
 
   function _esc(s) {
@@ -313,9 +326,9 @@
       var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
       var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC; // 0 = new, 0.5 = full
       if (phase < 0.025 || phase > 0.975) {
-        out.push({ name: 'New Moon', emoji: '🌑', type: 'moon', date: d });
+        out.push({ name: _t('widget.nearEvents.newMoon', 'New Moon'), emoji: '🌑', type: 'moon', date: d });
       } else if (Math.abs(phase - 0.5) < 0.025) {
-        out.push({ name: 'Full Moon', emoji: '🌕', type: 'moon', date: d });
+        out.push({ name: _t('widget.nearEvents.fullMoon', 'Full Moon'), emoji: '🌕', type: 'moon', date: d });
       }
     }
     return out;
@@ -323,8 +336,8 @@
 
   function buildEventCard(event) {
     var urgencyLabel = '';
-    if (event.urgency === 'today') urgencyLabel = 'Today';
-    else if (event.urgency === 'tomorrow') urgencyLabel = 'Tomorrow';
+    if (event.urgency === 'today') urgencyLabel = _t('widget.nearEvents.today', 'Today');
+    else if (event.urgency === 'tomorrow') urgencyLabel = _t('widget.nearEvents.tomorrow', 'Tomorrow');
     else if (event.daysUntil != null) urgencyLabel = event.daysUntil + 'd';
 
     var timeStr = event.time || '';
@@ -435,18 +448,27 @@
 
       // Full & new moon phases in the 7-day window (computed locally —
       // the astro API only reports named events like Supermoon/Blue Moon).
+      // Skip a computed moon date that already has an API moon event
+      // (e.g. Supermoon on a full-moon day) to avoid duplicate cards.
       var moonEvents = getMoonEvents(now, 7);
       for (var mi = 0; mi < moonEvents.length; mi++) {
         var me = moonEvents[mi];
         var meDays = daysUntil(me.date);
+        var dup = false;
+        for (var di = 0; di < events.length; di++) {
+          if (events[di].type === 'moon' && events[di].daysUntil === meDays) { dup = true; break; }
+        }
+        if (dup) continue;
         var meUrgency = meDays <= 0 ? 'today' : (meDays === 1 ? 'tomorrow' : 'future');
+        var meLabel = meDays === 0 ? _t('widget.nearEvents.today', 'Today')
+          : _t('widget.nearEvents.inDays', 'In {n} days').replace('{n}', meDays);
         events.push({
           name: me.name,
           emoji: me.emoji,
           type: 'moon',
           urgency: meUrgency,
           daysUntil: meDays,
-          desc: meDays === 0 ? 'Today' : 'In ' + meDays + ' day' + (meDays !== 1 ? 's' : '')
+          desc: meLabel
         });
       }
 
@@ -516,25 +538,48 @@
   }
 
   // Re-render the dashboard Near Events card (called by the config panel
-  // after a category toggle). Reuses the canonical dashboard arrange path
-  // (re-mounts + re-attaches the WAM ⋯ menu + re-applies mini state);
-  // falls back to a targeted slot re-mount if the arrange hook is absent.
+  // after a category toggle). Prefers a TARGETED slot re-mount (light, no
+  // full-dashboard re-render), then re-attaches the WAM ⋯ menu and re-applies
+  // the persisted mini/collapsed state so the card keeps its layout. Only if
+  // the targeted path found nothing to re-mount does it fall back to the
+  // canonical global arrange path.
   function globalRegenerateNearEvents() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
-        window.globalArrangeDashboardWidgets();
-        return;
-      }
-    } catch (_) {}
+    var handled = false;
     try {
       if (typeof document === 'undefined' || typeof window === 'undefined') return;
       var slots = document.querySelectorAll('[data-widget="NearEvents"]');
       for (var i = 0; i < slots.length; i++) {
+        var slot = slots[i];
         if (typeof window.mountNearEventsWidget === 'function') {
-          window.mountNearEventsWidget(slots[i], { locale: detectLocale() });
+          handled = true;
+          window.mountNearEventsWidget(slot, { locale: detectLocale() });
+          // Re-attach WAM ⋯ menu — the re-mount wipes it.
+          try {
+            if (window.widgetActionMenu && typeof window.widgetActionMenu.attach === 'function') {
+              slot.removeAttribute('data-wam-wired');
+              window.widgetActionMenu.attach(slot, 'NearEvents', 'celestial', slot.id || null);
+            }
+          } catch (_) {}
+          // Re-apply persisted mini/collapsed state.
+          try {
+            if (window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
+              var raw = window.localStorage.getItem('td_widget_state');
+              if (raw) {
+                var st = JSON.parse(raw);
+                if (st && st.NearEvents === 'mini') window.WidgetRegistry.setWidgetState(slot, 'mini');
+              }
+            }
+          } catch (_) {}
         }
       }
     } catch (_) {}
+    if (!handled) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+          window.globalArrangeDashboardWidgets();
+        }
+      } catch (_) {}
+    }
   }
 
   if (typeof window !== 'undefined') {

@@ -18,25 +18,50 @@
 var NEAR_EVENTS_CONFIG_PANEL_ID = 'near-events-config';
 
 var _NEAR_EVENTS_CATEGORIES = [
-  { key: 'sun',     title: 'Sunrise & Sunset',   icon: '🌅', desc: 'Daily sun rise/set times.' },
-  { key: 'golden',  title: 'Golden Hour',        icon: '🌇', desc: 'Best light windows around dawn and dusk.' },
-  { key: 'moon',    title: 'Full & New Moon',    icon: '🌕', desc: 'Full and new moon phases in the week ahead.' },
-  { key: 'meteor',  title: 'Meteor Showers',     icon: '🌠', desc: 'Peak meteor shower activity.' },
-  { key: 'eclipse', title: 'Eclipses',           icon: '🌑', desc: 'Solar and lunar eclipses.' },
-  { key: 'planet',  title: 'Planet Alignments',  icon: '🪐', desc: 'Oppositions, conjunctions and peak views.' },
-  { key: 'neo',     title: 'NEO Approaches',     icon: '☄️', desc: 'Near-Earth object flybys.' },
-  { key: 'season',  title: 'Seasons & Solstices', icon: '🍂', desc: 'Equinoxes, solstices and seasonal markers.' }
+  { key: 'sun',     titleKey: 'widget.nearEvents.cat.sun',     title: 'Sunrise & Sunset',   icon: '🌅', descKey: 'widget.nearEvents.cat.sunDesc',     desc: 'Daily sun rise/set times.' },
+  { key: 'golden',  titleKey: 'widget.nearEvents.cat.golden',  title: 'Golden Hour',        icon: '🌇', descKey: 'widget.nearEvents.cat.goldenDesc',  desc: 'Best light windows around dawn and dusk.' },
+  { key: 'moon',    titleKey: 'widget.nearEvents.cat.moon',    title: 'Full & New Moon',    icon: '🌕', descKey: 'widget.nearEvents.cat.moonDesc',    desc: 'Full and new moon phases in the week ahead.' },
+  { key: 'meteor',  titleKey: 'widget.nearEvents.cat.meteor',  title: 'Meteor Showers',     icon: '🌠', descKey: 'widget.nearEvents.cat.meteorDesc',  desc: 'Peak meteor shower activity.' },
+  { key: 'eclipse', titleKey: 'widget.nearEvents.cat.eclipse', title: 'Eclipses',           icon: '🌑', descKey: 'widget.nearEvents.cat.eclipseDesc', desc: 'Solar and lunar eclipses.' },
+  { key: 'planet',  titleKey: 'widget.nearEvents.cat.planet',  title: 'Planet Alignments',  icon: '🪐', descKey: 'widget.nearEvents.cat.planetDesc',  desc: 'Oppositions, conjunctions and peak views.' },
+  { key: 'neo',     titleKey: 'widget.nearEvents.cat.neo',     title: 'NEO Approaches',     icon: '☄️', descKey: 'widget.nearEvents.cat.neoDesc',     desc: 'Near-Earth object flybys.' },
+  { key: 'season',  titleKey: 'widget.nearEvents.cat.season',  title: 'Seasons & Solstices', icon: '🍂', descKey: 'widget.nearEvents.cat.seasonDesc', desc: 'Equinoxes, solstices and seasonal markers.' }
 ];
+
+function _nearEventsConfigDetectLocale() {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    var s = window.localStorage && window.localStorage.getItem('td_locale');
+    if (s === 'en' || s === 'es') return s;
+  } catch (_) {}
+  if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+    var l = String(navigator.language).slice(0, 2).toLowerCase();
+    if (l === 'en' || l === 'es') return l;
+  }
+  return 'en';
+}
+
+function _nearEventsConfigT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+      var v = window.i18nDict[key][_nearEventsConfigDetectLocale()] || window.i18nDict[key].en;
+      if (v != null && v !== '') return v;
+    }
+  } catch (_) {}
+  return fallback || key;
+}
 
 function _nearEventsConfigBuildBodyHtml() {
   var rows = _NEAR_EVENTS_CATEGORIES.map(function (item) {
     var on = localStorage.getItem('ne_cat_' + item.key) !== 'false';
+    var title = _nearEventsConfigT(item.titleKey, item.title);
+    var desc = _nearEventsConfigT(item.descKey, item.desc);
     return ''
       + '<div class="necfg-row">'
       +   '<button type="button" role="switch" class="pref-switch necfg-switch" data-necat-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
       +   '<div class="necfg-body">'
-      +     '<div class="necfg-title">' + item.icon + ' ' + item.title + '</div>'
-      +     '<div class="necfg-desc">' + item.desc + '</div>'
+      +     '<div class="necfg-title">' + item.icon + ' ' + title + '</div>'
+      +     '<div class="necfg-desc">' + desc + '</div>'
       +   '</div>'
       + '</div>';
   }).join('');
@@ -44,7 +69,7 @@ function _nearEventsConfigBuildBodyHtml() {
   return ''
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="necfg-intro">Pick which celestial events the Near Events card shows. At least one category must stay enabled. Changes apply immediately.</div>'
+    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.nearEvents.config.intro', 'Pick which celestial events the Near Events card shows. At least one category must stay enabled. Changes apply immediately.') + '</div>'
     +   rows
     + '</div>';
 }
@@ -65,7 +90,7 @@ function nearEventsConfigPanelMount(slotEl) {
         ).length;
         if (stillOn === 0) {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('At least one Near Events category must remain enabled.', 'error');
+            globalShowToast(_nearEventsConfigT('widget.nearEvents.config.atLeastOne', 'At least one Near Events category must remain enabled.'), 'error');
           }
           return;
         }

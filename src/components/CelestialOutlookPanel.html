@@ -863,7 +863,7 @@
            } catch (_) {}
            if (sunRows.length === 0) {
              try {
-               var raw = localStorage.getItem('td_astro_events');
+               var raw = localStorage.getItem('td_astro_events_v3');
                if (raw) {
                  var data = JSON.parse(raw);
                  if (data && data.sunrise) sunRows.push(['Sunrise', data.sunrise]);

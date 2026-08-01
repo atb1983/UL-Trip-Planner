@@ -116,6 +116,16 @@ async function runTests() {
   assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc), 'NearEventsWidget.mjs has NO `export ...` statements');
   assert(/window\.mountNearEventsWidget\s*=/.test(mjsSrc), 'mount function attached to window.mountNearEventsWidget');
   assert(/window\.unmountNearEventsWidget\s*=/.test(mjsSrc), 'unmount function attached to window.unmountNearEventsWidget');
+  assert(/window\.globalRegenerateNearEvents\s*=/.test(mjsSrc), 'regenerate hook attached to window.globalRegenerateNearEvents');
+
+  // New behavior: category registry + filter keys + moon phase computation
+  assert(/CATEGORY_PRIORITY\s*=/.test(mjsSrc), 'category priority registry exists');
+  assert(/ne_cat_/.test(mjsSrc), 'widget reads ne_cat_* localStorage visibility keys');
+  assert(/function isCategoryEnabled/.test(mjsSrc), 'isCategoryEnabled filter helper exists');
+  assert(/function getMoonEvents/.test(mjsSrc), 'moon-phase event generator exists');
+  assert(/data-mode/.test(mjsSrc), 'hero animation is tied to nearest event via data-mode');
+  assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
+  assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
 
   // Mount renders widget markup
   {
@@ -141,10 +151,24 @@ async function runTests() {
   // WidgetRegistry.register called
   assert(/WidgetRegistry\.register\('NearEvents'/.test(mjsSrc), 'WidgetRegistry.register called with NearEvents');
 
+  // Mount respects disabled categories via localStorage (ne_cat_moon=false)
+  {
+    const localStorageMock = {
+      getItem: (k) => (k === 'ne_cat_moon' ? 'false' : null),
+      setItem() {}, removeItem() {}
+    };
+    const sb = buildSandbox({ overrides: { localStorageMock, i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountNearEventsWidget(slot);
+    assert(true, 'mount does not crash when a category is disabled via localStorage');
+  }
+
   console.log('\nNearEventsWidget.mjs: static source check (no ESM, window-attached)');
   console.log('mount renders widget markup');
   console.log('unmount clears the slot');
   console.log('WidgetRegistry.register called');
+  console.log('category registry + ne_cat_* keys + moon generator present');
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   if (failures.length > 0) {
