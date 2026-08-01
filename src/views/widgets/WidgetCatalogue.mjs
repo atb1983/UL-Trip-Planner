@@ -16,6 +16,8 @@
  *
  * Singleton per registered widget name (each data-widget value appears at most once
  * in either the Dashboard or ActiveTrip grid — exceptions are noted inline).
+ * The dashboard Discovery/Favourites rotor widgets were retired; the full
+ * DiscoveryPanel and FavouritesPanel remain registered separately.
  *
  * @see WidgetRegistry.registerMeta() — same file, lower line number
  * @see WidgetsPanel.html — reads from WidgetRegistry.getAllMeta()
@@ -70,13 +72,6 @@
     desc: 'Pre-trip checklist, packing summary, and route overview.'
   });
 
-  WR.registerMeta('FavouritesRotor', {
-    label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4',
-    category: 'activity', type: 'grid',
-    desc: 'Rotating showcase of your starred locations, sorted by distance.',
-    pluginId: 'locations'
-  });
-
   WR.registerMeta('TripHistory', {
     label: 'Trip History', icon: '📜', accent: '#94a3b8',
     category: 'activity', type: 'grid',
@@ -121,13 +116,6 @@
     label: 'Trail Tips', icon: '💡', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Rotating ultralight backpacking tips and advice.'
-  });
-
-  WR.registerMeta('DiscoveryRotor', {
-    label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b',
-    category: 'activity', type: 'grid',
-    desc: 'Nearest-first rotating showcase of saved locations with rich previews.',
-    pluginId: 'locations'
   });
 
   WR.registerMeta('Support', {

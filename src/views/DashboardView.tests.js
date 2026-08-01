@@ -819,6 +819,10 @@ async function runTests() {
       'slot-history div present (TripHistoryWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-activity"') === -1,
       'slot-activity div removed (replaced by slot-history in D.11)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-favourites-rotor"') === -1,
+      'Favourites rotor widget slot is removed from the dashboard');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-discovery-rotor"') === -1,
+      'Discovery rotor widget slot is removed from the dashboard');
   });
 
   // Group 10 — Dashboard profile system: profiles are derived from
@@ -836,7 +840,6 @@ async function runTests() {
       'slot-map': ['first-time', 'returning', 'active'],
       'slot-tips': ['first-time'],
       'slot-inspiration': ['first-time'],
-      'slot-discovery-rotor': ['first-time', 'returning'],
       'slot-last-adventure': ['returning'],
       'slot-history': ['returning'],
     };
