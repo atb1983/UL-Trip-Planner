@@ -136,22 +136,8 @@
     return { tone: 'neutral', text: '' };
   }
 
-  // Map a validation tone to its inline CSS — keeps the render function
-  // compact and centralises colour choices for any future re-theme. When
-  // the input is empty we keep the default muted colour so empty + invalid
-  // are visually distinct.
-  const VALIDATION_TONE_CSS = {
-    neutral: 'color: #888;',
-    ok: 'color: #10b981;',
-    warn: 'color: #f59e0b;',
-    error: 'color: #ff7675;'
-  };
-  const VALIDATION_INPUT_BORDER = {
-    neutral: 'rgba(255,255,255,0.15)',
-    ok: 'rgba(16,185,129,0.6)',
-    warn: 'rgba(245,158,11,0.6)',
-    error: 'rgba(255,118,117,0.6)'
-  };
+  // Validation tones are represented by classes so the renderer stays
+  // token-driven and the card can respond consistently while typing.
 
   function isUserPro() {
     return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
@@ -424,10 +410,10 @@
     // this CTA nudges toward a fix.
     if (keyInfo && !isProLocked) {
       if (hasKey) {
-        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;" data-i18n="preferences.apiKey.verified">🔑 API Key verified</div>`;
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" class="pref-plugin-key-status pref-plugin-key-status--verified" data-i18n="preferences.apiKey.verified">🔑 API Key verified</div>`;
       } else {
         keyBadgeHtml = `
-          <div data-plugin-key-status="${p.id}" style="margin-top: 6px;">
+          <div data-plugin-key-status="${p.id}" class="pref-plugin-key-status">
             <button type="button" data-configure-key="${p.id}" class="pref-btn--warning" data-i18n="preferences.apiKey.configureKey" aria-label="preferences.apiKey.configureKey">
               ⚠️ Configure key
           </button>
@@ -438,9 +424,9 @@
       }
     }
 
-    const badgeColor = tier === 'pro' ? '#f59e0b' : '#10b981';
     const badgeText = tier === 'pro' ? 'PRO' : 'BASIC';
-    const badgeHtml = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
+    const badgeTone = tier === 'pro' ? 'pro' : 'basic';
+    const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${badgeText}</span>`;
     const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
     // --- Plugin dependency chips ---
     // Visual overview of what surfaces this plugin contributes to:
@@ -496,10 +482,7 @@
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
     //                    identical look whether or not the plugin is
     //                    currently toggled on.
-    let wrapStyle = '';
-    if (isProLocked) wrapStyle = 'opacity: 0.55; cursor: pointer;';
-    else if (isKeyMissing) wrapStyle = 'background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.4); cursor: pointer;';
-    else wrapStyle = 'cursor: pointer;';
+    const wrapStateAttr = isProLocked ? ' data-pref-card-state="pro-locked"' : (isKeyMissing ? ' data-pref-card-state="key-missing"' : '');
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       title: p.label,
@@ -508,7 +491,7 @@
       control: controlHtml,
       footer: (footerHtml ? footerHtml + ' ' : '') + configureHtml,
       extra: combinedExtra,
-      wrapAttrs: `data-plugin-card="${p.id}" ${cardClickAttr}${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
+      wrapAttrs: `data-plugin-card="${p.id}"${wrapStateAttr} ${cardClickAttr}`
     });
   }
 
@@ -522,10 +505,10 @@
       return `
         <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
           <header>
-            <h3 data-i18n="preferences.plugins.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+            <h3 class="pref-plugins-empty-title" data-i18n="preferences.plugins.title">🧩 EXTENSIONS</h3>
             <span class="pref-autosave-chip" data-autosave-status><span data-i18n="preferences.saved">Auto-saved</span></span>
           </header>
-          <div data-i18n="preferences.plugins.empty" style="padding: 18px; color: #888; font-size: 12px;">Extension catalog not available. The Extensions module failed to load.</div>
+          <div class="pref-plugins-empty-state" data-i18n="preferences.plugins.empty">Extension catalog not available. The Extensions module failed to load.</div>
         </div>
       `;
     }
@@ -541,10 +524,10 @@
     const renderSubsection = (headingKey, headingLabel, accentColor, entries) => {
       if (!entries.length) return '';
       return `
-        <div style="margin-top: 4px;">
-          <h4 style="margin: 8px 0 12px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px; width: 100%;">
+        <div class="pref-plugin-subsection">
+          <h4 class="pref-plugin-subsection-title pref-plugin-subsection-title--${accentColor === '#f59e0b' ? 'pro' : 'basic'}">
             <span data-i18n="${headingKey}">${headingLabel}</span>
-            <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
+            <span class="pref-plugin-subsection-count">${entries.length}</span>
           </h4>
           <div class="pref-card-grid">
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
@@ -556,8 +539,7 @@
     return `
         <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
         <div class="pref-section-header">
-          <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0;">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>
+          <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
                 <span class="pref-section-icon">🧩</span>
@@ -566,37 +548,37 @@
               <div class="pref-section-desc" data-i18n="preferences.plugins.desc">Enable or disable extensions. Basic extensions are free; Pro extensions require an active subscription.</div>
             </div>
           </div>
-          <div class="pref-section-actions">
+          <div class="pref-section-actions pref-section-actions--plugins">
             <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
-            <button type="button" id="ext-view-toggle" class="pref-btn pref-btn-ghost" aria-pressed="true">☷ Grid</button>
             <button type="button" class="pref-btn pref-btn-ghost" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
-              <span data-i18n="preferences.plugins.enableAll" style="white-space: nowrap;">✓ Enable All</span>
+              <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
             </button>
             <button type="button" class="pref-btn pref-btn-ghost" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
-              <span data-i18n="preferences.plugins.disableAll" style="white-space: nowrap;">✕ Disable All</span>
+              <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
             </button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
           ${!userPro ? `
-            <div style="background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
-              <div style="font-size: 22px;">⭐</div>
-              <div style="flex: 1;">
-                <div data-i18n="preferences.plugins.basicUserMode.title" style="font-weight: 800; font-size: 13px; color: #f59e0b;">Basic User Mode</div>
-                <div data-i18n="preferences.plugins.basicUserMode.desc" style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+            <div class="pref-basic-mode-banner">
+              <div class="pref-basic-mode-icon">⭐</div>
+              <div class="pref-basic-mode-copy">
+                <div class="pref-basic-mode-title" data-i18n="preferences.plugins.basicUserMode.title">Basic User Mode</div>
+                <div class="pref-basic-mode-desc" data-i18n="preferences.plugins.basicUserMode.desc">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
               </div>
             </div>
           ` : ''}
           <div class="pref-section-body">
-          <div style="font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;">🟢 Basic Extensions</div>
+          <div class="pref-plugin-group-label pref-plugin-group-label--basic">🟢 Basic Extensions</div>
           <div class="pref-card-grid" id="ext-grid">
             ${basicEntry.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
           </div>
-          <div class="pref-plugin-table" id="ext-table" style="display: none;">
+          <div class="pref-plugin-table" id="ext-table">
             <div class="pref-plugin-table-header">
               <div></div>
               <div>Extension</div>
               <div class="pref-plugin-table-tier">Tier</div>
-              <div style="text-align: right;">Status</div>
+              <div class="pref-plugin-table-status-heading">Status</div>
             </div>
             ${basicEntry.map(e => {
               var p = e.p;
@@ -606,10 +588,10 @@
               var statusCls = isChecked ? 'ok' : 'empty';
               var statusTitle = isChecked ? 'Enabled' : 'Disabled';
               var statusIcon = isChecked ? '✓' : '';
-              return '<div class="pref-plugin-table-row"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status ' + statusCls + '" style="width:16px;height:16px;font-size:9px;" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
+              return '<div class="pref-plugin-table-row"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
             }).join('')}
           </div>
-          <div style="font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 8px; margin-bottom: 4px;">🟡 Pro Extensions</div>
+          <div class="pref-plugin-group-label pref-plugin-group-label--pro">🟡 Pro Extensions</div>
           ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
         </div>
         </div>
@@ -617,94 +599,45 @@
     `;
   }
 
-  // ── API Keys section ──────────────────────────────────────────────────────
-  // Renders one pref-card per supported API key with a password-masked
-  // input, a status pill, and a "Get yours" outbound link to the sign-up
-  // page. Auto-save is wired in wirePreferenceHandlers (debounced 600ms
-  // per input; immediate on blur) and POSTs the full 3-key payload to
-  // /api/auth/api-keys on every save.
+  // ── API Keys overview ─────────────────────────────────────────────────────
+  // API entry lives in the shared right inspector. This section intentionally
+  // stays compact: provider identity, configured/missing mark, and Configure.
   function renderApiKeysPanel(userApiKeys) {
-    const keys = userApiKeys || {};
-    function isPluginEnabled(id) {
-      return typeof localStorage !== 'undefined' && localStorage.getItem('plugin_' + id) !== 'false';
-    }
-    const visibleKeys = API_KEY_INFO.filter(function (info) {
-      var pids = info.pluginIds || [];
-      if (pids.length === 0) return true;
-      return pids.some(isPluginEnabled);
-    });
+    const keys = userApiKeys || window.currentPluginsApiKeys || {};
+    const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
     return `
       <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <div class="pref-section-header">
-          <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0;">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>
+          <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
                 <span class="pref-section-icon">🔑</span>
                 <span data-i18n="preferences.apikeys.title">API KEYS</span>
               </div>
-              <div class="pref-section-desc" data-i18n="preferences.apikeys.desc">Paste API keys here. Stored encrypted per user and applied to dependent extensions.</div>
+              <div class="pref-section-desc" data-i18n="preferences.apikeys.desc">Configure providers in the right panel. Keys are stored securely and applied to dependent extensions.</div>
             </div>
           </div>
           <div class="pref-section-actions">
             <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
-        <div style="margin-bottom: 12px;">
-          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">🔒 Encrypted at rest</span>
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">🔗 Auto-applied to all plugins</span>
-            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">💾 Enter once, used everywhere</span>
+          <div class="pref-api-overview-grid">
+            ${API_KEY_INFO.map(function (info) {
+              var configured = !!String(keys[info.keyName] || '').trim()
+                || (isDev && !!String(devKeys[info.keyName] || '').trim());
+              return '<article class="pref-api-overview-card" data-api-overview-card="' + info.keyName + '">'
+                + '<div class="pref-api-overview-identity">'
+                + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
+                + '<span class="pref-api-overview-copy"><strong>' + info.displayName + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
+                + '</div>'
+                + '<span class="pref-api-overview-status ' + (configured ? 'is-configured' : 'is-missing') + '" data-api-overview-status="' + info.keyName + '" title="' + (configured ? 'API key configured' : 'API key missing') + '" aria-label="' + (configured ? 'API key configured' : 'API key missing') + '">' + (configured ? '✓' : '•') + '</span>'
+                + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
+                + '</article>';
+            }).join('')}
           </div>
-        </div>
-        <div class="pref-api-key-grid">
-          ${visibleKeys.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
-        </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderApiKeyCard(info, currentValue) {
-    const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-    const hasDevKey = isDev && !!(devKeys[info.keyName] && String(devKeys[info.keyName]).trim());
-    const hasKey = (currentValue || '').trim().length > 0 || hasDevKey;
-    const maskedTail = hasKey ? ('••••••••' + (currentValue ? currentValue.slice(-4) : (hasDevKey ? devKeys[info.keyName].slice(-4) : ''))) : 'Paste your API key…';
-    const initialMsg = hasDevKey && !(currentValue || '').trim()
-      ? { tone: 'ok', text: '✓ Active via developer .env config' }
-      : validationMessage(info, currentValue || '');
-    const inactiveLabel = hasKey ? '' : 'preferences.apiKey.inactive';
-    const statusTitle = hasKey ? 'Key saved' : 'No key saved';
-    const statusCls = hasKey ? 'ok' : 'empty';
-    const statusIcon = hasKey ? '✓' : '';
-    const cardCls = 'pref-api-card' + (hasKey ? ' has-key' : '');
-    return `
-      <div class="${cardCls}" data-api-key-card="${info.keyName}">
-        <div class="pref-api-card-header">
-          <span class="pref-api-card-icon">${info.icon}</span>
-          <div>
-            <div class="pref-api-card-title">${info.displayName}</div>
-            <div class="pref-api-card-meta">${info.usedBy || ''}</div>
-          </div>
-          <span class="pref-api-status ${statusCls}" title="${statusTitle}">${statusIcon}</span>
-        </div>
-
-        <div class="pref-api-input-row">
-          <div class="pref-api-input-wrap">
-            <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key" class="pref-api-input" />
-            <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" class="pref-api-toggle-vis" aria-label="Toggle password visibility">👁️</button>
-          </div>
-          <button type="button" data-copy-key="${info.keyName}" data-i18n-title="preferences.apiKey.copy" title="Copy API Key" class="pref-btn pref-btn-ghost" aria-label="Copy API Key">📋</button>
-          <a href="${info.signUpUrl}" target="_blank" rel="noopener noreferrer" title="Get your ${info.displayName} API key" class="pref-btn pref-btn-primary">+ Get key</a>
-        </div>
-
-        <div class="pref-api-validation ${initialMsg.tone}">${initialMsg.text}</div>
-
-        <div class="pref-api-actions">
-          ${hasKey ? '<span style="font-size: 10px; color: var(--accent-green); font-weight: 700;">🔑 API Key verified</span>' : ''}
-          <button type="button" data-test-key="${info.keyName}" data-i18n="preferences.apiKey.verifyKey" class="pref-btn pref-btn-ghost" style="padding: 3px 8px; font-size: 10px;">Verify Key</button>
         </div>
       </div>
     `;
@@ -747,7 +680,7 @@
     const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
 
     const activitiesHtml = `
-      <div class="pref-act-grid" style="${activitiesPluginEnabled ? '' : 'pointer-events: none; opacity: 0.5;'}">
+      <div class="pref-act-grid${activitiesPluginEnabled ? '' : ' is-disabled'}">
         ${activities.map(act => {
       const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
       const checked = localStorage.getItem('activity_' + act.label) !== 'false';
@@ -759,9 +692,6 @@
       </div>
     `;
 
-    // Phase 6a §10.5 — defensive read (see Storage.mjs). Kept `||`
-    // (not `??`) for behavioral parity with the pre-fix intent.
-    const currentSettingsUnit = (Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
     const ultralightDisabledForBasic = !isUserPro();
 
@@ -778,8 +708,7 @@
     return `
       <div class="pref-section pref-section--preferences" id="sec-preferences" data-section="preferences">
         <div class="pref-section-header">
-          <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0;">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>
+          <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
                 <span class="pref-section-icon">🎨</span>
@@ -791,6 +720,7 @@
           <div class="pref-section-actions">
             <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
             <button class="pref-btn pref-btn-ghost" type="button">↺ Restore defaults</button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
@@ -799,32 +729,25 @@
       icon: '⚖️',
       title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
       desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
-      extra: `
-              <div class="pref-tile" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; margin-top: 4px;">
-                <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;" data-i18n="preferences.units.standard">Standard Units</div>
-                <div class="pref-segmented" role="group" aria-label="Unit system">
-                  <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" aria-pressed="${currentSettingsUnit === 'g' ? 'true' : 'false'}" data-pref-key="unit__g">Metric (C°, km, kg)</button>
-                  <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" aria-pressed="${currentSettingsUnit === 'oz' ? 'true' : 'false'}" data-pref-key="unit__oz">Imperial (F°, miles, lbs)</button>
-                </div>
-              </div>`
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="units"><span data-i18n="preferences.units.open">⚖️ Open Unit Preferences</span></button>'
     })}
           ${renderPrefTile({
       icon: '🔤',
       title: '<span data-i18n="preferences.fontSize">Font Size</span>',
       desc: '<span data-i18n="preferences.fontSize.desc">Adjust the app text size from Small to XX-Large.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="font-size" style="margin-top: 8px;"><span data-i18n="preferences.fontSize.open">⚙️ Open Font Size settings</span></button>'
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="font-size"><span data-i18n="preferences.fontSize.open">⚙️ Open Font Size settings</span></button>'
     })}
           ${renderPrefTile({
       icon: '🌐',
       title: '<span data-i18n="preferences.language">Language</span>',
       desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="language" style="margin-top: 8px;"><span data-i18n="preferences.language.open">🌐 Change Language</span></button>'
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="language"><span data-i18n="preferences.language.open">🌐 Change Language</span></button>'
     })}
           ${renderPrefTile({
       icon: '🎨',
       title: '<span data-i18n="preferences.colorTint">Color Tint</span>',
       desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint" style="margin-top: 8px;"><span data-i18n="preferences.colorTint.open">🎨 Choose Color Tint</span></button>'
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint"><span data-i18n="preferences.colorTint.open">🎨 Choose Color Tint</span></button>'
     })}
         </div>
         </div>
@@ -845,41 +768,40 @@
     return `
       <div class="pref-section pref-section--developer" id="sec-developer" data-section="developer">
         <div class="pref-section-header">
-          <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0;">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>
+          <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
                 <span class="pref-section-icon">🛠️</span>
                 <span data-i18n="preferences.developer.title">DEVELOPER TOOLS</span>
-                <span data-i18n="preferences.developer.devBadge" style="font-size: 8px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span>
+                <span class="pref-developer-badge" data-i18n="preferences.developer.devBadge">DEV</span>
               </div>
               <div class="pref-section-desc" data-i18n="preferences.developer.active">Developer mode active. Tools available for developer accounts only.</div>
             </div>
           </div>
+          <div class="pref-section-actions">
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+          </div>
         </div>
         <div class="pref-section-body">
-        <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
+        <div class="pref-dev-status" role="status">
+          <span class="pref-dev-status-dot" aria-hidden="true"></span>
           Developer mode active. These tools are only available for developer accounts.
         </div>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <button type="button" class="pref-dev-btn pref-dev-btn--tools" data-i18n="preferences.developer.tools" aria-label="preferences.developer.tools"
-            onclick="if (typeof window.globalOpenDeveloperToolsModal === 'function') { window.globalOpenDeveloperToolsModal(); }">
-            <span style="font-size: 16px; flex-shrink: 0;">🛠️</span>
-            <span style="flex: 1;">Developer Tools</span>
-            <span style="opacity: 0.35; font-size: 14px;">›</span>
+        <div class="pref-dev-actions">
+          <button type="button" class="pref-dev-btn pref-dev-btn--tools" data-dev-action="tools" data-i18n="preferences.developer.tools" aria-label="preferences.developer.tools">
+            <span class="pref-dev-icon" aria-hidden="true">🛠️</span>
+            <span class="pref-dev-label">Developer Tools</span>
+            <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-i18n="preferences.developer.factoryReset" aria-label="preferences.developer.factoryReset"
-            onclick="if (typeof globalShowConfirmDialog === 'function') { globalShowConfirmDialogV2('Factory Reset?', 'This will clear all local data, cache, and reset the application. You will be logged out.', 'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'); }">
-            <span style="font-size: 16px; flex-shrink: 0;">🗑️</span>
-            <span style="flex: 1;">Factory Reset</span>
-            <span style="opacity: 0.35; font-size: 14px;">›</span>
+          <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-dev-action="factory" data-i18n="preferences.developer.factoryReset" aria-label="preferences.developer.factoryReset">
+            <span class="pref-dev-icon" aria-hidden="true">🗑️</span>
+            <span class="pref-dev-label">Factory Reset</span>
+            <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
-          <button type="button" class="pref-dev-btn pref-dev-btn--cache" data-i18n="preferences.developer.clearCache" aria-label="preferences.developer.clearCache"
-            onclick="try{localStorage.clear();sessionStorage.clear();if(typeof globalShowToast==='function'){var t=typeof window.globalT==='function'?window.globalT:function(k,fb){return fb||k;};globalShowToast(t('preferences.developer.cacheClear','Cache cleared.'),'success');} }catch(e){console.warn('Cache clear error:',e);}">
-            <span style="font-size: 16px; flex-shrink: 0;">🧹</span>
-            <span style="flex: 1;">Clear Local Cache</span>
-            <span style="opacity: 0.35; font-size: 14px;">›</span>
+          <button type="button" class="pref-dev-btn pref-dev-btn--cache" data-dev-action="cache" data-i18n="preferences.developer.clearCache" aria-label="preferences.developer.clearCache">
+            <span class="pref-dev-icon" aria-hidden="true">🧹</span>
+            <span class="pref-dev-label">Clear Local Cache</span>
+            <span class="pref-dev-arrow" aria-hidden="true">›</span>
           </button>
         </div>
       </div>
@@ -908,8 +830,7 @@
     return `
       <div class="pref-section pref-section--support" id="sec-support" data-section="support">
         <div class="pref-section-header">
-          <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0;">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>
+          <div class="pref-section-heading">
             <div>
               <div class="pref-section-title">
                 <span class="pref-section-icon">☕</span>
@@ -918,20 +839,22 @@
               <div class="pref-section-desc" data-i18n="preferences.support.desc">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
             </div>
           </div>
+          <div class="pref-section-actions">
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+          </div>
         </div>
         <div class="pref-section-body">
-          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 6px 0 2px 0;">
-          <div style="font-size: 24px; flex-shrink: 0;">☕</div>
-          <div style="flex: 1 1 220px; min-width: 200px;">
-            <div data-i18n="preferences.support.buyCoffee" style="font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 2px;">Buy Me a Coffee</div>
-            <div data-i18n="preferences.support.desc" style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
+          <div class="pref-support-row">
+          <div class="pref-support-icon" aria-hidden="true">☕</div>
+          <div class="pref-support-copy">
+            <div class="pref-support-title" data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</div>
+            <div class="pref-support-desc" data-i18n="preferences.support.desc">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
           </div>
-          <button type="button" data-buymecoffee-btn class="pref-cta--bmc"
-            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f59e0b 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: var(--radius-sm, 8px); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; white-space: nowrap;"
-            aria-label="preferences.support.buyCoffee">
+          <button type="button" data-buymecoffee-btn class="pref-cta--bmc" aria-label="preferences.support.buyCoffee">
             ☕ <span data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</span>
           </button>
         </div>
+      </div>
       </div>
     `;
   }
@@ -973,8 +896,12 @@
       // section that doesn't render for that tier.
       const isLocked = item.proOnly && proLocked;
       const cls = isLocked ? 'pref-sidenav-item locked' : 'pref-sidenav-item';
-      const hrefAttr = isLocked ? '' : `href="#${item.section}"`;
-      const lockAttr = isLocked ? 'aria-disabled="true" tabindex="-1"' : '';
+      // The locked destination renders the Pro upsell section, so keep it
+      // navigable and keyboard reachable instead of making it a dead control.
+      const hrefAttr = `href="#${item.section}"`;
+      const lockAttr = isLocked
+        ? 'data-pro-locked="true" aria-label="' + _t(item.i18nKey, item.label) + ' (Pro only)"'
+        : '';
       var countHtml = '';
       if (item.section === 'sec-preferences') {
         countHtml = '<span class="pref-sidenav-count">4</span>';
@@ -986,7 +913,7 @@
               <span class="pref-sidenav-icon">${item.icon}</span>
               <span class="pref-sidenav-label">${_t(item.i18nKey, item.label)}</span>
               ${countHtml}
-              ${item.devOnly ? '<span class="pref-sidenav-pro" style="background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff;">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
+              ${item.devOnly ? '<span class="pref-sidenav-pro pref-sidenav-pro--dev">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
             </a>
           `;
     }).join('')}
@@ -1518,26 +1445,26 @@
       var list = items.slice(0, 6).map(function (it) {
         var itemIcon = _resolveItemIcon(it, type);
         var itemLabel = _resolveItemLabel(it, type);
-        var iconHtml = itemIcon ? '<span style="margin-right:2px;font-size:10px;">' + itemIcon + '</span>' : '';
-        return '<span style="font-size:10px;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.03);padding:2px 6px;border-radius:4px;">'
+        var iconHtml = itemIcon ? '<span class="pref-surface-item-icon">' + itemIcon + '</span>' : '';
+        return '<span class="pref-surface-chip">'
           + iconHtml + (itemLabel || '') + '</span>';
       }).join(' ');
       var more = '';
-      if (n > 6) more = ' <span style="font-size:9px;color:var(--text-tertiary,#64748b);">+' + (n - 6) + ' more</span>';
-      return '<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);">'
-        + '<span style="font-size:14px;flex-shrink:0;width:20px;text-align:center;">' + typeIcon + '</span>'
-        + '<div style="flex:1;min-width:0;">'
-        + '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + label + ' <span style="font-family:Outfit,sans-serif;font-weight:800;font-size:10px;color:var(--accent,#06b6d4);">' + n + '</span></div>'
-        + '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + list + more + '</div>'
+      if (n > 6) more = ' <span class="pref-surface-more">+' + (n - 6) + ' more</span>';
+      return '<div class="pref-surface-row">'
+        + '<span class="pref-surface-type-icon">' + typeIcon + '</span>'
+        + '<div class="pref-surface-content">'
+        + '<div class="pref-surface-title">' + label + ' <span class="pref-surface-count">' + n + '</span></div>'
+        + '<div class="pref-surface-chips">' + list + more + '</div>'
         + '</div>'
         + '</div>';
     }
 
     var bodyHtml = ''
-      + '<div style="margin-bottom:12px;">'
-      + '<span style="display:inline-block;padding:3px 10px;border-radius:6px;font-size:9px;font-weight:800;background:' + tierColor + '1a;color:' + tierColor + ';border:1px solid ' + tierColor + '33;">' + tierLabel + '</span>'
+      + '<div class="pref-detail-tier-wrap">'
+      + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
       + '</div>'
-      + '<p style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin:0 0 12px 0;">' + (p.desc || '') + '</p>'
+      + '<p class="pref-detail-description">' + (p.desc || '') + '</p>'
       + _surfRow('🧩', 'Widgets', s.widget, 'widget')
       + _surfRow('📌', 'Sidebar Buttons', s.sidebar, 'sidebar')
       + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
@@ -1548,13 +1475,13 @@
     // Check if any surface rows actually rendered; show fallback if none.
     var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
     if (!hasSurfaces) {
-      bodyHtml += '<p style="font-size:12px;color:var(--text-tertiary,#64748b);padding-top:8px;">This extension has no UI surfaces — it runs in the background.</p>';
+      bodyHtml += '<p class="pref-detail-empty">This extension has no UI surfaces — it runs in the background.</p>';
     }
 
     var detailHtml = '<div class="wg-detail-root">'
       + '<div class="wg-detail-header">'
       + '<div class="wg-detail-header-row">'
-      + '<div style="width:44px;height:44px;border-radius:var(--radius-sm,8px);display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);flex-shrink:0;">' + ico + '</div>'
+      + '<div class="pref-detail-icon" aria-hidden="true">' + ico + '</div>'
       + '<div>'
       + '<div class="wg-detail-title">' + title + '</div>'
       + '<div class="wg-detail-meta">🧩 Extension details</div>'
@@ -1596,6 +1523,42 @@
         var isCollapsed = section.classList.toggle('collapsed');
         btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
         btn.setAttribute('aria-label', isCollapsed ? 'Expand section' : 'Collapse section');
+      });
+    });
+
+    // Avatar failures reveal the initials fallback without relying on an
+    // inline error handler in the generated template.
+    root.querySelectorAll('[data-pref-identity-image]').forEach(function (image) {
+      image.addEventListener('error', function () { image.remove(); }, { once: true });
+    });
+
+    // Developer actions use delegated data hooks so generated markup stays
+    // CSP-friendly and keyboard activation follows native button behavior.
+    root.querySelectorAll('[data-dev-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var action = btn.getAttribute('data-dev-action');
+        if (action === 'tools' && typeof window.globalOpenDeveloperToolsModal === 'function') {
+          window.globalOpenDeveloperToolsModal();
+          return;
+        }
+        if (action === 'factory' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2(
+            'Factory Reset?',
+            'This will clear all local data, cache, and reset the application. You will be logged out.',
+            'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'
+          );
+          return;
+        }
+        if (action === 'cache') {
+          try {
+            localStorage.clear();
+            sessionStorage.clear();
+            if (typeof globalShowToast === 'function') {
+              var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+              globalShowToast(t('preferences.developer.cacheClear', 'Cache cleared.'), 'success');
+            }
+          } catch (e) { console.warn('Cache clear error:', e); }
+        }
       });
     });
 
@@ -1658,6 +1621,23 @@
           grid.querySelectorAll('.pref-card').forEach(card => {
             card.classList.add('pref-tile-saved-glow');
             setTimeout(() => card.classList.remove('pref-tile-saved-glow'), 1500);
+          });
+        }
+      });
+    });
+
+    // API overview Configure buttons open the shared provider form in the
+    // right inspector, optionally focusing the selected provider.
+    root.querySelectorAll('[data-api-overview-configure]').forEach(function (btn) {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var focusKey = btn.getAttribute('data-api-overview-configure') || '';
+        if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
+          window.globalRightInspector.openSubPanel('api-keys', {
+            title: 'API Keys',
+            icon: '🔑',
+            props: { focusKey: focusKey }
           });
         }
       });
@@ -1756,12 +1736,14 @@
         const feedbackDiv = root.querySelector(`[data-api-test-feedback="${keyName}"]`);
         if (feedbackDiv) {
           feedbackDiv.textContent = '⏳ Testing...';
-          feedbackDiv.style.color = '#f59e0b';
+          feedbackDiv.classList.remove('neutral', 'ok', 'warn', 'error');
+          feedbackDiv.classList.add('warn');
         }
         const result = await testApiKeyDirectly(keyName, val);
         if (feedbackDiv) {
           feedbackDiv.textContent = result.msg;
-          feedbackDiv.style.color = result.ok ? '#10b981' : '#ff7675';
+          feedbackDiv.classList.remove('neutral', 'ok', 'warn', 'error');
+          feedbackDiv.classList.add(result.ok ? 'ok' : 'error');
         }
       });
     });
@@ -1771,7 +1753,7 @@
     if (sideNavContainer) {
       sideNavContainer.addEventListener('keydown', (ev) => {
         if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-        const items = Array.from(sideNavContainer.querySelectorAll('.pref-sidenav-item:not(.locked)'));
+        const items = Array.from(sideNavContainer.querySelectorAll('.pref-sidenav-item'));
         const activeIdx = items.indexOf(document.activeElement);
         if (activeIdx === -1) return;
         ev.preventDefault();
@@ -1785,10 +1767,9 @@
     // Side-nav: scroll to anchor when clicked, mark current active.
     root.querySelectorAll('[data-section-target]').forEach(link => {
       link.addEventListener('click', (ev) => {
-        // Locked (Pro-only, basic-user) items don't have a section in the
-        // DOM, so scrolling would jump to the top. Bail silently rather
-        // than attempt scrollIntoView on null.
-        if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
+        // Locked Pro items still point at the rendered upsell section. The
+        // aria-disabled state communicates the tier restriction without
+        // breaking navigation to the upgrade explanation.
         const target = link.getAttribute('data-section-target');
 
         const secEl = document.getElementById(target);
@@ -2170,20 +2151,19 @@
       });
     });
 
-    // API key "Configure" CTAs (now scroll within the Prefs modal to the
-    // API Keys section instead of opening the standalone ApiKeyManager).
-    // The legacy standalone modal stays intact for direct callers.
+    // Legacy Configure-key buttons now use the same shared API inspector.
+    // Keep this hook for older plugin tiles that still emit data-configure-key.
     root.querySelectorAll('button[data-configure-key]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        const secEl = document.getElementById('sec-apikeys');
-        if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const prefRoot = btn.closest('.pref-root');
-        const nav = prefRoot && prefRoot.querySelector('.pref-sidenav');
-        if (nav) {
-          nav.querySelectorAll('.pref-sidenav-item').forEach(i => i.classList.remove('active'));
-          const link = nav.querySelector('[data-section-target="apikeys"]');
-          if (link) link.classList.add('active');
+        ev.stopPropagation();
+        const focusKey = btn.getAttribute('data-configure-key') || '';
+        if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+          window.globalRightInspector.openSubPanel('api-keys', {
+            title: 'API Keys',
+            icon: '🔑',
+            props: { focusKey: focusKey }
+          });
         }
       });
     });
@@ -2213,9 +2193,14 @@
         if (hintEl) {
           hintEl.textContent = msg.text;
           hintEl.setAttribute('data-api-validation-tone', msg.tone);
-          hintEl.style.cssText = 'font-size: 10px; font-weight: 700; margin-top: 4px; ' + VALIDATION_TONE_CSS[msg.tone];
+          hintEl.classList.remove('neutral', 'ok', 'warn', 'error');
+          hintEl.classList.add(msg.tone);
         }
-        input.style.borderColor = VALIDATION_INPUT_BORDER[msg.tone];
+        const inputWrap = input.closest('.pref-api-input-wrap');
+        if (inputWrap) {
+          inputWrap.classList.remove('is-neutral', 'is-ok', 'is-warn', 'is-error');
+          inputWrap.classList.add('is-' + msg.tone);
+        }
       };
       applyVisualState();
       input.addEventListener('input', () => {
@@ -2253,7 +2238,7 @@
     const SUBPANEL_ICONS = {
       'inspiration-config': '💡', 'activities-config': '🥾',
       'notifications-config': '🔔', 'network-config': '📡',
-      'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨'
+      'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨', 'units': '⚖️', 'api-keys': '🔑'
     };
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
@@ -2546,7 +2531,7 @@
     // passed by the caller (the input's current content); fall back to
     // '' so a key clear still works.
     payload[keyName] = value || '';
-    fetch('/api/auth/api-keys', {
+    return fetch('/api/auth/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -2631,6 +2616,33 @@
       });
   }
 
+  // Shared API-key bridge consumed by ApiKeysPanel.mjs. Keeping these
+  // functions here preserves the existing provider rules and persistence
+  // contract while allowing the form DOM to live in the right inspector.
+  window.__preferencesApiKeys = {
+    getInfo: function () { return API_KEY_INFO.slice(); },
+    validate: validateApiKey,
+    validationMessage: validationMessage,
+    persist: function (root, keyName, value) { return persistApiKey(root, keyName, value); },
+    test: testApiKeyDirectly
+  };
+
+  window.globalRefreshApiKeyOverview = function () {
+    var keys = window.currentPluginsApiKeys || {};
+    var isDev = typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper();
+    var devKeys = window.__developerEnvApiKeys || {};
+    document.querySelectorAll('[data-api-overview-status]').forEach(function (status) {
+      var keyName = status.getAttribute('data-api-overview-status');
+      var configured = !!String(keys[keyName] || '').trim()
+        || (isDev && !!String(devKeys[keyName] || '').trim());
+      status.classList.toggle('is-configured', configured);
+      status.classList.toggle('is-missing', !configured);
+      status.textContent = configured ? '✓' : '•';
+      status.title = configured ? 'API key configured' : 'API key missing';
+      status.setAttribute('aria-label', configured ? 'API key configured' : 'API key missing');
+    });
+  };
+
   window.globalOpenPreferencesModal = globalOpenPreferencesModal;
 
   /**
@@ -2697,6 +2709,7 @@
     // key-locked visual lock, and we want the un-locked visual back.
     tile.style.background = '';
     tile.style.border = '';
+    tile.removeAttribute('data-pref-card-state');
     // Swap the "Configure key" button for the "verified" badge. outerHTML
     // is the cleanest path because the wrapper <div data-plugin-key-status>
     // is a single element with a known replacement shape. We only swap
@@ -2705,7 +2718,7 @@
     // is a no-op.
     const statusEl = tile.querySelector('[data-plugin-key-status="' + pluginId + '"]');
     if (statusEl && statusEl.querySelector('[data-configure-key]')) {
-      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>';
+      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" class="pref-plugin-key-status pref-plugin-key-status--verified">🔑 API Key verified</div>';
     }
     // Drop the "Add API key to enable" footer — the switch is now
     // available, so the warning is no longer accurate.
@@ -2761,23 +2774,22 @@
     // belt-and-braces rather than a known exploit vector.
     const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
     const identityHtml = `
-      <div data-pref-identity-header
-        style="display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-radius: 6px; min-width: 0;">
-        <div style="position: relative; flex-shrink: 0;">
-          <div data-pref-identity-avatar
-            style="position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: white;">
-            <span data-pref-identity-initial style="display:flex; align-items:center; justify-content:center; width:100%; height:100%; position:relative; z-index:1;">
-              ${__identity.initial || 'U'}
-            </span>
-            ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:2; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onerror="this.remove();" />` : ''}
-          </div>
-          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f59e0b, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
-          ${(typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper() ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>` : ''}
-        </div>            <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
-            <div style="font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.displayName || 'User'}</div>
-            <div style="font-size: 9px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.email || ''}</div>
-          </div>
+    <div data-pref-identity-header class="pref-identity-header">
+      <div class="pref-identity-avatar-wrap">
+        <div data-pref-identity-avatar class="pref-identity-avatar">
+          <span data-pref-identity-initial class="pref-identity-initial">
+            ${__identity.initial || 'U'}
+          </span>
+          ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" data-pref-identity-image class="pref-identity-image" />` : ''}
+        </div>
+        ${userPro ? '<span class="user-avatar-pro-pill pref-identity-pro-pill">PRO</span>' : ''}
+        ${(typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper() ? '<span class="user-avatar-dev-pill pref-identity-dev-pill">DEV</span>' : ''}
       </div>
+      <div class="pref-identity-copy">
+        <div class="pref-identity-name">${__identity.displayName || 'User'}</div>
+        <div class="pref-identity-email">${__identity.email || ''}</div>
+      </div>
+    </div>
     `;
     // Right: BASIC | PRO segmented tier switcher. Click persists the tier
     // via globalSetUserTierPersist and triggers a SOFT REFRESH (see
@@ -2787,14 +2799,11 @@
     // modal. Hover styling is wired in JS (data-tier-active) so the
     // template-literal substitutions stay unnested.
     const tierSegHtml = `
-  <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented"
-    style="display: flex; margin: 0; padding: 3px; gap: 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;">
-    <button type="button" class="pref-tier-seg-btn" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}"
-      style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #94a3b8;' : 'background: rgba(16,185,129,0.18); color: #10b981;'}">
+  <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented">
+    <button type="button" class="pref-tier-seg-btn${userPro ? '' : ' is-active is-basic'}" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}">
       <span data-i18n="preferences.tier.basic">👤 Basic</span>
     </button>
-    <button type="button" class="pref-tier-seg-btn" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}"
-      style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
+    <button type="button" class="pref-tier-seg-btn${userPro ? ' is-active is-pro' : ''}" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}">
       <span data-i18n="preferences.tier.pro">⭐ Pro</span>
     </button>
    </div>
@@ -2804,33 +2813,42 @@
     var __getMarkupSection = __markupSectionArg || window.__prefCurrentSection || null;
 
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    var __initialViewMode = 'grid';
+    try {
+      var __savedViewMode = localStorage.getItem('pref_view_mode');
+      if (__savedViewMode === 'table') __initialViewMode = 'table';
+    } catch (_) { /* use the default grid view */ }
 
 
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
     // even while tiers + API keys are still in flight.
     return `
-      <div class="pref-root" data-pref-root>
-        <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
+      <div class="pref-root" data-pref-root data-view-mode="${__initialViewMode}">
+        <header class="pref-global-header">
           ${identityHtml}
-          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+          <div class="pref-global-actions">
+            <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
+              <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}">☷ <span data-i18n="preferences.view.grid">Grid</span></button>
+              <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}">≡ <span data-i18n="preferences.view.table">Table</span></button>
+            </div>
             ${tierSegHtml}
-            <span class="pref-autosave-chip" data-autosave-status style="display: none;"><span data-i18n="preferences.saved">Saved</span></span>
+            <span class="pref-autosave-chip" data-autosave-status hidden><span data-i18n="preferences.saved">Saved</span></span>
           </div>
         </header>
         <div class="pref-shell">
           ${renderSideNav()}
           <main class="pref-main" data-pref-main tabindex="-1">
             <div class="pref-search-bar">
-              <div style="display: flex; gap: 10px; align-items: center;">
-                <div style="position: relative; flex: 1;">
-                  <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;" aria-hidden="true">🔍</span>
+              <div class="pref-search-row">
+                <div class="pref-search-input-wrap">
+                  <span class="pref-search-icon" aria-hidden="true">🔍</span>
                   <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
                     aria-label="Search preferences" class="search-input-canonical" />
                   <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
                 </div>
               </div>
-              <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
+              <div data-pref-search-count class="pref-search-count" hidden aria-live="polite"></div>
               <div data-pref-search-empty class="pref-search-empty" data-i18n="preferences.search.noMatches">No matches found</div>
             </div>
             <div data-pref-content>
@@ -3142,23 +3160,34 @@
         }
         .pref-plugin-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-switch {
-          position: relative; display: inline-block;
-          width: 44px; height: 24px;
-          border-radius: 999px; padding: 0; margin: 0; flex-shrink: 0;
+          position: relative; display: inline-flex;
+          width: 44px; height: 44px;
+          align-items: center; justify-content: center;
+          border: 0; border-radius: 999px; padding: 0; margin: 0; flex-shrink: 0;
+          background: transparent;
+          cursor: pointer; outline: none; vertical-align: middle;
+          transition: opacity 0.2s, filter 0.2s;
+        }
+        /* Keep the visual switch compact while the button provides the
+           canonical 44×44 touch target. */
+        .pref-switch::before {
+          content: ''; position: absolute; top: 10px; left: 0;
+          width: 44px; height: 24px; border-radius: 999px;
           background: rgba(255, 255, 255, 0.06);
           border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-          cursor: pointer; outline: none; vertical-align: middle;
-          transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+          box-sizing: border-box;
+          transition: background-color 0.25s, border-color 0.25s;
+          pointer-events: none;
         }
-        .pref-switch:hover { border-color: rgba(255,255,255,0.22); }
+        .pref-switch:hover::before { border-color: rgba(255,255,255,0.22); }
         .pref-switch::after {
-          content: ''; position: absolute; top: 2px; left: 2px;
+          content: ''; position: absolute; top: 13px; left: 3px;
           width: 18px; height: 18px; border-radius: 50%;
           background: #94a3b8;
           transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
           pointer-events: none;
         }
-        .pref-switch[aria-checked="true"] {
+        .pref-switch[aria-checked="true"]::before {
           background: rgba(16, 185, 129, 0.18);
           border-color: rgba(16, 185, 129, 0.6);
         }
@@ -3257,7 +3286,11 @@
         }
         @media (max-width: 800px) {
           .pref-card-grid { grid-template-columns: 1fr; }
-          .pref-card-grid--2col { grid-template-columns: 1fr; }
+          .pref-card-grid--2col {
+            grid-template-columns: 1fr;
+            grid-template-rows: none;
+            grid-auto-rows: auto;
+          }
         }
 
         /* Extensions table view */
@@ -3769,6 +3802,248 @@
           transform: scale(0.97);
         }
 
+        /* ── Full-panel alignment pass ────────────────────────────────────
+           Keep Preferences container-driven inside both the modal and the
+           inspector sheet. The panel has one owner for vertical scrolling:
+           [data-pref-content] in fullscreen, .pref-main otherwise. */
+        .pref-root {
+          width: 100%;
+          min-height: 0;
+          box-sizing: border-box;
+        }
+        .pref-root *,
+        .pref-root *::before,
+        .pref-root *::after { box-sizing: border-box; }
+        .pref-shell {
+          grid-template-columns: minmax(208px, 220px) minmax(0, 1fr);
+          width: 100%;
+          min-width: 0;
+          min-height: 0;
+          align-items: stretch;
+        }
+        .pref-sidenav {
+          min-width: 0;
+          min-height: 0;
+          align-self: stretch;
+        }
+        .pref-sidenav-item {
+          min-height: 44px;
+          padding: 9px 14px;
+        }
+        .pref-sidenav-item.locked {
+          cursor: not-allowed;
+          opacity: 0.58;
+        }
+        .pref-main {
+          min-width: 0;
+          min-height: 0;
+          height: auto;
+          max-height: none;
+          overflow: auto;
+          padding: 18px 22px 28px;
+        }
+        .pref-root--fullscreen .pref-shell { height: 100%; }
+        .pref-root--fullscreen .pref-main {
+          height: 100%;
+          overflow: hidden;
+          padding-bottom: 18px;
+        }
+        .pref-root--fullscreen [data-pref-content] {
+          scrollbar-gutter: stable;
+          overscroll-behavior: contain;
+        }
+        .pref-section {
+          min-width: 0;
+          gap: 14px;
+          margin-bottom: 16px;
+        }
+        .pref-section-header,
+        .pref-section > header {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 14px;
+          min-width: 0;
+          flex-wrap: wrap;
+        }
+        .pref-section-header > :first-child,
+        .pref-section > header > :first-child {
+          min-width: min(100%, 240px);
+          flex: 1 1 240px;
+        }
+        .pref-section-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 6px;
+          flex: 0 1 auto;
+          min-width: 0;
+          flex-wrap: wrap;
+        }
+        .pref-section-actions > * { margin: 0; }
+        .pref-section-title { line-height: 1.2; }
+        .pref-section-desc {
+          max-width: 62ch;
+          line-height: 1.45;
+        }
+        .pref-card-grid,
+        .pref-card-grid--2col,
+        .pref-api-key-grid {
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        }
+        .pref-card-grid--2col {
+          /* Keep the four core settings in a predictable 2×2 mosaic. The
+             rows are content-sized so the grid cannot manufacture a blank
+             track when the parent has extra height. */
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          grid-auto-rows: auto;
+          align-items: start;
+        }
+        @media (max-width: 800px) {
+          .pref-card-grid--2col {
+            grid-template-columns: 1fr !important;
+            grid-template-rows: none;
+            grid-auto-rows: auto;
+          }
+        }
+        /* Core Preferences tiles stay equal within each occupied grid row,
+           but their contents remain compact. Avoid a forced 220px minimum and
+           auto-pushing the CTA to the bottom: short descriptions should not
+           create a large blank pocket inside the tile. Grid's default stretch
+           still keeps siblings in the same row equal-height. */
+        .pref-card-grid--2col > .pref-tile {
+          display: flex;
+          height: auto;
+          min-height: 0;
+          box-sizing: border-box;
+        }
+        .pref-card-grid--2col > .pref-tile > .pref-tile-top {
+          flex: 0 1 auto;
+          align-items: flex-start;
+        }
+        .pref-card-grid--2col > .pref-tile .pref-tile-body {
+          align-self: auto;
+        }
+        .pref-card-grid--2col > .pref-tile .pref-tile-open-btn {
+          width: auto;
+          min-height: 44px;
+          margin-top: 8px !important;
+          align-self: flex-start;
+          flex-shrink: 0;
+        }
+        .pref-tile,
+        .pref-api-card { min-width: 0; }
+        .pref-tile-top { align-items: flex-start; }
+        .pref-tile-body { min-width: 0; }
+        .pref-tile-desc,
+        .pref-api-card-meta,
+        .pref-plugin-table-desc { overflow-wrap: anywhere; }
+        .pref-api-input-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          align-items: stretch;
+          gap: 8px;
+        }
+        .pref-api-input-wrap { min-width: 0; min-height: 40px; }
+        .pref-api-input { min-width: 0; min-height: 38px; }
+        .pref-api-toggle-vis,
+        .pref-api-input-row > .pref-btn,
+        .pref-api-input-row > a.pref-btn {
+          min-width: 40px;
+          min-height: 40px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .pref-api-actions { align-items: center; min-height: 40px; }
+        .pref-api-actions .pref-btn { min-height: 40px; }
+        .pref-btn,
+        .pref-toolbar-btn,
+        .pref-tile-open-btn,
+        .pref-plugin-configure,
+        .pref-bulk-btn,
+        .pref-collapse-btn,
+        .pref-seg-btn,
+        .pref-tier-seg-btn {
+          min-height: 40px;
+        }
+        .pref-switch {
+          min-width: 44px;
+          min-height: 24px;
+        }
+        .pref-collapse-btn {
+          width: 40px;
+          height: 40px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 0 0 40px;
+        }
+        .pref-segmented,
+        .pref-tile-segmented {
+          max-width: 100%;
+          flex-wrap: wrap;
+        }
+        .pref-seg-btn {
+          min-height: 40px;
+          flex: 1 1 160px;
+        }
+        .pref-search-bar {
+          margin-left: -22px;
+          margin-right: -22px;
+          padding-left: 22px;
+          padding-right: 22px;
+        }
+        @media (max-width: 900px) {
+          .pref-shell { grid-template-columns: minmax(176px, 200px) minmax(0, 1fr); }
+          .pref-section-actions { flex-basis: 100%; justify-content: flex-start; }
+          .pref-api-input-row { grid-template-columns: minmax(0, 1fr) auto; }
+          .pref-api-input-row > a.pref-btn { grid-column: 1 / -1; width: 100%; }
+        }
+        @media (max-width: 680px) {
+          .pref-shell { display: block; min-height: 0; }
+          .pref-sidenav {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 8px 12px;
+            border-right: 0;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+          }
+          .pref-sidenav-item {
+            flex: 0 0 auto;
+            min-height: 40px;
+            border-left: 0;
+            border-bottom: 3px solid transparent;
+            border-radius: var(--radius-sm, 8px);
+            white-space: nowrap;
+          }
+          .pref-sidenav-item.active { border-left-color: transparent; border-bottom-color: var(--accent, #06b6d4); }
+          .pref-main { padding: 16px 14px 24px; max-height: none; }
+          .pref-search-bar { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+          .pref-section-header > :first-child,
+          .pref-section > header > :first-child { min-width: 100%; flex-basis: 100%; }
+          .pref-section-actions { width: 100%; justify-content: flex-start; }
+          .pref-card-grid,
+          .pref-card-grid--2col,
+          .pref-api-key-grid { grid-template-columns: 1fr !important; }
+          .pref-api-input-row { grid-template-columns: minmax(0, 1fr) auto; }
+          .pref-api-input-row > a.pref-btn { grid-column: 1 / -1; }
+        }
+        @media (max-width: 420px) {
+          .pref-section { padding: 14px; }
+          .pref-section-actions > * { flex: 1 1 auto; }
+          .pref-segmented,
+          .pref-tile-segmented { width: 100%; }
+          .pref-seg-btn { flex-basis: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .pref-root *,
+          .pref-root *::before,
+          .pref-root *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+        }
+
         /* ── Button hover utilities (Phase 157) ─────────────────────────── */
         .pref-btn--warning {
           background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3);
@@ -3871,6 +4146,1099 @@
         .pref-loading { text-align: center; padding: 60px 20px; color: #888; }
         .pref-loading-icon { font-size: 32px; margin-bottom: 8px; }
         .pref-loading-text { font-size: 12px; font-weight: 700; }
+        /* ── Identity/profile chip ─────────────────────────────────────── */
+        .pref-identity-header {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 2px 8px;
+          border-radius: 6px;
+          min-width: 0;
+        }
+        .pref-identity-avatar-wrap {
+          position: relative;
+          flex: 0 0 auto;
+        }
+        .pref-identity-avatar {
+          position: relative;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          overflow: hidden;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          font-weight: 900;
+          color: #fff;
+        }
+        .pref-identity-initial {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
+          position: relative;
+          z-index: 1;
+        }
+        .pref-identity-image {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          z-index: 2;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .pref-identity-pro-pill,
+        .pref-identity-dev-pill {
+          position: absolute;
+          color: #fff;
+          font-size: 8px;
+          font-weight: 900;
+          padding: 1px 4px;
+          border-radius: 6px;
+          letter-spacing: 0.5px;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.7);
+          border: 1.5px solid #1a1a1a;
+          line-height: 1;
+          z-index: 3;
+        }
+        .pref-identity-pro-pill {
+          top: -4px;
+          right: -4px;
+          background: linear-gradient(135deg, #f59e0b, #e67e22);
+          color: #000;
+        }
+        .pref-identity-dev-pill {
+          bottom: -4px;
+          left: -4px;
+          background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+        }
+        .pref-identity-copy {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          max-width: 200px;
+        }
+        .pref-identity-name,
+        .pref-identity-email {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          line-height: 1.15;
+        }
+        .pref-identity-name {
+          font-size: 11px;
+          font-weight: 800;
+          color: #fff;
+        }
+        .pref-identity-email {
+          font-size: 9px;
+          color: #888;
+          font-weight: 600;
+        }
+
+        /* ── Canonical section collapse control ────────────────────────── */
+        .pref-section-header {
+          align-items: center;
+        }
+        .pref-section-heading {
+          align-items: center;
+        }
+        .pref-section-actions {
+          align-items: center;
+        }
+        .pref-collapse-btn {
+          width: 28px;
+          height: 28px;
+          flex: 0 0 28px;
+          padding: 0;
+          border: 0;
+          border-radius: 50%;
+          background: rgba(6, 182, 212, 0.12);
+          color: var(--accent, #06b6d4);
+          font-size: 0;
+          line-height: 1;
+          transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .pref-collapse-btn:hover {
+          background: rgba(6, 182, 212, 0.25);
+          color: var(--text-primary, #f8fafc);
+          border: 1px solid rgba(6, 182, 212, 0.3);
+        }
+        .pref-collapse-btn:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4);
+          outline-offset: 2px;
+        }
+        .pref-collapse-btn .wg-sec-chevron {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
+          font-size: 11px;
+          font-weight: 800;
+          line-height: 1;
+          transition: transform 0.2s ease, color 0.15s ease;
+        }
+        .pref-section.collapsed .pref-collapse-btn {
+          transform: none;
+          background: rgba(255, 255, 255, 0.06);
+          color: var(--text-tertiary, #64748b);
+        }
+        .pref-section.collapsed .pref-collapse-btn .wg-sec-chevron {
+          transform: rotate(-90deg);
+        }
+        @media (max-width: 680px) {
+          .pref-section-header { align-items: center; }
+          .pref-section-actions { align-items: center; }
+        }
+
+        /* ── Compact section header refinement ─────────────────────────── */
+        .pref-section-header {
+          gap: 10px;
+          padding-bottom: 6px;
+          margin-bottom: 4px;
+          align-items: center;
+        }
+        .pref-section-heading {
+          gap: 2px;
+          align-items: center;
+          min-height: 32px;
+        }
+        .pref-section-heading > :last-child {
+          min-width: 0;
+        }
+        .pref-section-title {
+          line-height: 1.15;
+        }
+        .pref-section-desc {
+          margin-top: 2px;
+          line-height: 1.25;
+        }
+        .pref-section-actions {
+          align-items: center;
+          justify-content: flex-end;
+          gap: 6px;
+          min-height: 32px;
+        }
+        .pref-section-actions .pref-recent-chip {
+          min-height: 28px;
+        }
+        /* Extensions has two bulk actions plus the collapse affordance. Keep
+           that rail compact beside the heading instead of allowing the shared
+           tablet flex-basis rule to turn each control into a tall stack. */
+        .pref-section-actions--plugins {
+          display: inline-flex;
+          flex: 0 1 auto;
+          flex-wrap: nowrap;
+          white-space: nowrap;
+        }
+        .pref-section-actions--plugins > .pref-btn {
+          flex: 0 0 auto;
+          white-space: nowrap;
+        }
+        .pref-section-actions--plugins .pref-recent-chip {
+          flex: 0 0 auto;
+          white-space: nowrap;
+        }
+        .pref-collapse-btn {
+          width: 44px;
+          min-width: 44px;
+          height: 44px;
+          min-height: 44px;
+          flex: 0 0 44px;
+          padding: 0 10px;
+          border-radius: 999px;
+        }
+        .pref-collapse-btn .wg-sec-chevron {
+          width: 24px;
+          height: 24px;
+          font-size: 12px;
+        }
+        @media (max-width: 900px) {
+          /* Keep the compact action rail beside the heading on tablet widths;
+             only the narrow mobile breakpoint should stack it below. */
+          .pref-section-actions {
+            flex-basis: auto;
+            width: auto;
+            justify-content: flex-end;
+          }
+        }
+        @media (max-width: 680px) {
+          .pref-section-header {
+            gap: 6px;
+            padding-bottom: 5px;
+          }
+          .pref-section-actions {
+            gap: 5px;
+            min-height: 44px;
+          }
+        }
+        @media (max-width: 560px) {
+          /* At phone widths the full labels cannot fit beside the heading;
+             wrap the compact rail as a single unit, not one control per row. */
+          .pref-section-actions--plugins {
+            flex-basis: 100%;
+            width: 100%;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            white-space: normal;
+          }
+        }
+
+        /* ── API key card refinement ───────────────────────────────────── */
+        .pref-api-card {
+          gap: 14px;
+          padding: 16px;
+          min-width: 0;
+          background: linear-gradient(145deg, rgba(17, 26, 46, 0.92), rgba(10, 16, 31, 0.88));
+          border-color: var(--border-mockup, rgba(255,255,255,0.08));
+        }
+        .pref-api-card.has-key { border-color: rgba(16,185,129,0.32); }
+        .pref-api-card-header,
+        .pref-api-card-identity {
+          display: flex;
+          align-items: center;
+          min-width: 0;
+        }
+        .pref-api-card-header { justify-content: space-between; gap: 12px; }
+        .pref-api-card-identity { gap: 10px; }
+        .pref-api-card-titles { min-width: 0; }
+        .pref-api-card-title {
+          font-family: 'Outfit', sans-serif;
+          font-size: 14px;
+          line-height: 1.2;
+          letter-spacing: 0.1px;
+        }
+        .pref-api-card-meta {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          max-width: 34ch;
+        }
+        .pref-api-status {
+          width: 24px;
+          height: 24px;
+          font-size: 11px;
+          box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+        }
+        .pref-api-status.empty { box-shadow: none; }
+        .pref-api-card-body { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+        .pref-api-input-row { display: block; min-width: 0; }
+        .pref-api-input-wrap {
+          width: 100%;
+          min-height: 44px;
+          box-sizing: border-box;
+          padding: 0 12px;
+          border-color: rgba(255,255,255,0.14);
+        }
+        .pref-api-input-wrap.is-neutral { border-color: rgba(255,255,255,0.14); }
+        .pref-api-input-wrap.is-ok { border-color: rgba(16,185,129,0.6); }
+        .pref-api-input-wrap.is-warn { border-color: rgba(245,158,11,0.6); }
+        .pref-api-input-wrap.is-error { border-color: rgba(239,68,68,0.65); }
+        .pref-api-input {
+          min-height: 42px;
+          font-size: 12px;
+        }
+        .pref-api-toggle-vis {
+          min-width: 36px;
+          min-height: 36px;
+          padding: 0;
+        }
+        .pref-api-validation {
+          margin: 0;
+          min-height: 18px;
+          line-height: 1.4;
+        }
+        .pref-api-format-hint {
+          font-size: 10px;
+          line-height: 1.35;
+          color: var(--text-tertiary, #64748b);
+          opacity: 0;
+          max-height: 0;
+          overflow: hidden;
+          transition: opacity 0.2s ease, max-height 0.2s ease;
+        }
+        .pref-api-card:focus-within .pref-api-format-hint {
+          opacity: 1;
+          max-height: 32px;
+        }
+        .pref-api-card-footer {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+          padding-top: 2px;
+          border-top: 1px solid rgba(255,255,255,0.06);
+        }
+        .pref-api-footer-status { min-width: 0; }
+        .pref-api-badge-verified,
+        .pref-api-badge-missing {
+          display: inline-flex;
+          align-items: center;
+          min-height: 28px;
+          padding: 0 9px;
+          border-radius: 999px;
+          font-size: 10px;
+          font-weight: 800;
+          white-space: nowrap;
+        }
+        .pref-api-badge-verified {
+          color: var(--success, #10b981);
+          background: rgba(16,185,129,0.12);
+          border: 1px solid rgba(16,185,129,0.25);
+        }
+        .pref-api-badge-missing {
+          color: var(--text-tertiary, #64748b);
+          background: rgba(255,255,255,0.04);
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+        }
+        .pref-api-footer-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .pref-api-footer-actions .pref-btn {
+          min-height: 36px;
+          white-space: nowrap;
+        }
+        .pref-api-test-feedback {
+          grid-column: 1 / -1;
+          min-height: 16px;
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 1.4;
+        }
+        .pref-api-test-feedback.neutral { color: var(--text-tertiary, #64748b); }
+        .pref-api-test-feedback.ok { color: var(--success, #10b981); }
+        .pref-api-test-feedback.warn { color: var(--warning, #f59e0b); }
+        .pref-api-test-feedback.error { color: var(--critical, #ef4444); }
+        @media (max-width: 520px) {
+          .pref-api-card-footer { grid-template-columns: 1fr; }
+          .pref-api-footer-actions { justify-content: flex-start; }
+          .pref-api-footer-actions .pref-btn,
+          .pref-api-footer-actions a.pref-btn { flex: 1 1 auto; justify-content: center; }
+        }
+
+        /* ── Full-panel interaction polish ─────────────────────────────── */
+        .pref-section-heading {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .pref-section-heading > :last-child { min-width: 0; }
+        .pref-sidenav-item.locked { cursor: pointer; }
+        .pref-sidenav-item.locked:hover,
+        .pref-sidenav-item.locked:focus-visible {
+          color: var(--text-primary, #f8fafc);
+          background: rgba(245, 158, 11, 0.08);
+          border-color: rgba(245, 158, 11, 0.28);
+        }
+        .pref-sidenav-pro--dev {
+          background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple));
+          color: #fff;
+        }
+        .pref-section-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          flex: 0 1 auto;
+          flex-wrap: wrap;
+          gap: 8px;
+          min-width: 0;
+        }
+        .pref-api-actions {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+          min-height: 36px;
+        }
+        .pref-api-actions .pref-btn,
+        .pref-api-input-row > .pref-btn,
+        .pref-api-input-row > a.pref-btn {
+          min-height: 36px;
+          white-space: nowrap;
+        }
+        .pref-dev-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 12px;
+          color: var(--text-secondary, #94a3b8);
+          font-size: 11px;
+          line-height: 1.5;
+        }
+        .pref-dev-status-dot {
+          display: inline-block;
+          width: 8px;
+          height: 8px;
+          flex: 0 0 8px;
+          border-radius: 50%;
+          background: var(--success, #10b981);
+        }
+        .pref-dev-actions {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        /* ── Extracted canonical Preferences presentation classes ─────── */
+        .pref-root [hidden] { display: none !important; }
+        .pref-nowrap { white-space: nowrap; }
+        .pref-plugin-key-status {
+          margin-top: 6px;
+          font-size: 10px;
+          font-weight: 700;
+        }
+        .pref-plugin-key-status--verified { color: var(--success, #10b981); }
+        .pref-tile-badge--basic { background: var(--success, #10b981); }
+        .pref-tile-badge--pro { background: var(--warning, #f59e0b); }
+        .pref-root [data-pref-card-state="pro-locked"] {
+          opacity: 0.55;
+          cursor: pointer;
+        }
+        .pref-root [data-pref-card-state="key-missing"] {
+          background: rgba(245,158,11,0.05);
+          border: 1px dashed rgba(245,158,11,0.4);
+          cursor: pointer;
+        }
+        .pref-plugins-empty-title {
+          margin: 0;
+          color: var(--accent, #06b6d4);
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 1.2px;
+        }
+        .pref-plugins-empty-state {
+          padding: 18px;
+          color: var(--text-secondary, #94a3b8);
+          font-size: 12px;
+        }
+        .pref-plugin-subsection { margin-top: 4px; }
+        .pref-plugin-subsection-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          width: 100%;
+          margin: 8px 0 12px;
+          font-size: 11px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 1.2px;
+        }
+        .pref-plugin-subsection-title--basic { color: var(--success, #10b981); }
+        .pref-plugin-subsection-title--pro { color: var(--warning, #f59e0b); }
+        .pref-plugin-subsection-count {
+          margin-right: auto;
+          padding: 2px 6px;
+          border-radius: 999px;
+          background: rgba(255,255,255,0.06);
+          color: var(--text-secondary, #94a3b8);
+          font-size: 9px;
+          font-weight: 700;
+        }
+        .pref-basic-mode-banner {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 14px;
+          border: 1px dashed rgba(245,158,11,0.3);
+          border-radius: var(--radius, 12px);
+          background: rgba(245,158,11,0.06);
+        }
+        .pref-basic-mode-icon { flex: 0 0 auto; font-size: 22px; }
+        .pref-basic-mode-copy { flex: 1 1 auto; min-width: 0; }
+        .pref-basic-mode-title {
+          color: var(--warning, #f59e0b);
+          font-size: 13px;
+          font-weight: 800;
+        }
+        .pref-basic-mode-desc {
+          margin-top: 2px;
+          color: var(--text-secondary, #94a3b8);
+          font-size: 11px;
+          line-height: 1.4;
+        }
+        .pref-plugin-group-label {
+          margin-bottom: 4px;
+          color: var(--text-tertiary, #64748b);
+          font-size: 10px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.8px;
+        }
+        .pref-plugin-group-label--pro { margin-top: 8px; }
+        .pref-plugin-table-status-heading { text-align: right; }
+        .pref-api-status--compact { width: 16px; height: 16px; font-size: 9px; }
+        .pref-act-grid.is-disabled { pointer-events: none; opacity: 0.5; }
+        .pref-developer-badge {
+          padding: 2px 5px;
+          border-radius: 4px;
+          background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple));
+          color: var(--text-primary, #f8fafc);
+          font-size: 8px;
+          letter-spacing: 0.5px;
+        }
+        .pref-support-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 14px;
+          padding: 6px 0 2px;
+        }
+        .pref-support-icon { flex: 0 0 auto; font-size: 24px; }
+        .pref-support-copy { flex: 1 1 220px; min-width: 200px; }
+        .pref-support-title {
+          margin-bottom: 2px;
+          color: var(--text-primary, #f8fafc);
+          font-size: 13px;
+          font-weight: 800;
+        }
+        .pref-support-desc {
+          color: var(--text-secondary, #94a3b8);
+          font-size: 11px;
+          line-height: 1.4;
+        }
+        .pref-cta--bmc {
+          flex: 0 0 auto;
+          padding: 10px 22px;
+          border: 0;
+          border-radius: var(--radius-sm, 8px);
+          background: linear-gradient(135deg, var(--warning), var(--warning));
+          color: var(--card, #111a2e);
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.4px;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .pref-tier-segmented {
+          display: inline-flex;
+          gap: 3px;
+          margin: 0;
+          padding: 3px;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius, 12px);
+          background: rgba(255,255,255,0.04);
+        }
+        .pref-tier-seg-btn {
+          min-height: 40px;
+          margin: 0;
+          padding: 8px 18px;
+          border: 0;
+          border-radius: 7px;
+          color: var(--text-secondary, #94a3b8);
+          background: transparent;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.3px;
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease, filter 0.15s ease;
+        }
+        .pref-tier-seg-btn.is-active.is-basic {
+          background: rgba(16,185,129,0.18);
+          color: var(--success, #10b981);
+        }
+        .pref-tier-seg-btn.is-active.is-pro {
+          background: rgba(245,158,11,0.18);
+          color: var(--warning, #f59e0b);
+        }
+        .pref-tier-seg-btn:hover { filter: brightness(1.12); }
+        .pref-tier-seg-btn:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4);
+          outline-offset: 2px;
+        }
+        .pref-global-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 5px 14px;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+          background: rgba(0,0,0,0.3);
+        }
+        .pref-global-actions {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-shrink: 0;
+        }
+        .pref-search-row { display: flex; align-items: center; gap: 10px; }
+        .pref-search-input-wrap { position: relative; flex: 1; min-width: 0; }
+        .pref-search-icon {
+          position: absolute;
+          top: 50%;
+          left: 10px;
+          transform: translateY(-50%);
+          color: var(--text-tertiary, #64748b);
+          font-size: 12px;
+          pointer-events: none;
+        }
+        .pref-search-count[hidden],
+        .pref-autosave-chip[hidden] { display: none !important; }
+
+        /* Detail inspector presentation extracted from generated markup. */
+        .pref-surface-row {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          padding: 6px 0;
+          border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .pref-surface-type-icon {
+          flex: 0 0 20px;
+          width: 20px;
+          font-size: 14px;
+          text-align: center;
+        }
+        .pref-surface-content { flex: 1; min-width: 0; }
+        .pref-surface-title {
+          margin-bottom: 2px;
+          color: var(--text-primary, #f8fafc);
+          font-size: 11px;
+          font-weight: 700;
+        }
+        .pref-surface-count {
+          color: var(--accent, #06b6d4);
+          font-family: 'Outfit', sans-serif;
+          font-size: 10px;
+          font-weight: 800;
+        }
+        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .pref-surface-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          padding: 2px 6px;
+          border-radius: 4px;
+          background: rgba(255,255,255,0.03);
+          color: var(--text-tertiary, #64748b);
+          font-size: 10px;
+        }
+        .pref-surface-item-icon { margin-right: 2px; font-size: 10px; }
+        .pref-surface-more { color: var(--text-tertiary, #64748b); font-size: 9px; }
+        .pref-detail-tier-wrap { margin-bottom: 12px; }
+        .pref-detail-tier {
+          display: inline-block;
+          padding: 3px 10px;
+          border: 1px solid transparent;
+          border-radius: 6px;
+          font-size: 9px;
+          font-weight: 800;
+        }
+        .pref-detail-tier--basic { background: rgba(16,185,129,0.1); color: var(--success, #10b981); border-color: rgba(16,185,129,0.2); }
+        .pref-detail-tier--pro { background: rgba(245,158,11,0.1); color: var(--warning, #f59e0b); border-color: rgba(245,158,11,0.2); }
+        .pref-detail-description { margin: 0 0 12px; color: var(--text-secondary, #94a3b8); font-size: 12px; line-height: 1.5; }
+        .pref-detail-empty { padding-top: 8px; color: var(--text-tertiary, #64748b); font-size: 12px; }
+        .pref-detail-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex: 0 0 44px;
+          width: 44px;
+          height: 44px;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius-sm, 8px);
+          background: rgba(255,255,255,0.06);
+          font-size: 22px;
+        }
+        .pref-dev-btn {
+          min-height: 44px;
+        }
+        .pref-dev-icon { flex: 0 0 16px; font-size: 16px; }
+        .pref-dev-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+        .pref-dev-arrow { flex: 0 0 auto; opacity: 0.35; font-size: 14px; }
+        @media (max-width: 680px) {
+          .pref-section-heading,
+          .pref-section-actions { width: 100%; }
+          .pref-section-actions { justify-content: flex-start; }
+          .pref-api-input-row { grid-template-columns: minmax(0, 1fr) auto; }
+          .pref-api-input-row > a.pref-btn { grid-column: 1 / -1; justify-self: start; }
+        }
+        @media (max-width: 420px) {
+          .pref-api-input-row { grid-template-columns: minmax(0, 1fr); }
+          .pref-api-input-row > .pref-btn,
+          .pref-api-input-row > a.pref-btn { width: 100%; justify-content: center; }
+        }
+
+        /* Shared Preferences view switcher. One control at the top governs
+           every section; both modes use stable, component-owned alignment. */
+        .pref-global-header,
+        .pref-global-actions { min-width: 0; }
+        .pref-global-actions {
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          align-items: center;
+          align-content: center;
+        }
+        /* AGENTS.md flex-alignment contract: the legacy global form rules
+           apply margin-top, padding, and width to every button. Reset only
+           this compact rail so Grid/Table stay centered instead of dropping
+           below the header baseline. */
+        .pref-global-actions > * { margin-top: 0; margin-bottom: 0; }
+        .pref-global-actions button { margin: 0; }
+        .pref-view-switcher {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          flex: 0 0 auto;
+          padding: 3px;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius-sm, 8px);
+          background: rgba(255,255,255,0.04);
+        }
+        /* Keep both segmented options in one centered row and neutralize the
+           global button width/margin defaults without affecting other panels. */
+        .pref-view-switcher > * { margin-top: 0; margin-bottom: 0; }
+        .pref-view-switcher button {
+          width: auto;
+          margin: 0;
+        }
+        .pref-view-option {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          min-width: 44px;
+          min-height: 44px;
+          box-sizing: border-box;
+          padding: 5px 9px;
+          border: 1px solid transparent;
+          border-radius: 6px;
+          background: transparent;
+          color: var(--text-secondary, #94a3b8);
+          cursor: pointer;
+          font: 800 10px/1.2 'Inter', sans-serif;
+          transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .pref-view-option:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.06); }
+        .pref-view-option[aria-pressed="true"] {
+          background: rgba(6,182,212,0.16);
+          border-color: rgba(6,182,212,0.45);
+          color: #67e8f9;
+          box-shadow: inset 0 0 0 1px rgba(6,182,212,0.18);
+        }
+        .pref-view-option:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+        /* Extensions owns the only alternate DOM table. Keep its header and
+           rows on the exact same column template so labels never drift. */
+        .pref-root[data-view-mode="grid"] #ext-table,
+        .pref-root:not([data-view-mode="table"]) #ext-table { display: none !important; }
+        .pref-root[data-view-mode="table"] #ext-grid { display: none !important; }
+        .pref-root[data-view-mode="table"] #ext-table { display: flex !important; }
+        .pref-root[data-view-mode="table"] .pref-plugin-table-header,
+        .pref-root[data-view-mode="table"] .pref-plugin-table-row {
+          grid-template-columns: 32px minmax(0, 1fr) 120px 72px;
+          column-gap: 10px;
+          align-items: center;
+        }
+
+        /* Table mode is a single readable row per card. Do not turn nested
+           card footers into unrelated columns; the cards keep their own
+           controls aligned using their existing component layout. */
+        .pref-root[data-view-mode="table"] .pref-card-grid,
+        .pref-root[data-view-mode="table"] .pref-api-key-grid {
+          grid-template-columns: minmax(0, 1fr) !important;
+          gap: 10px;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile {
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-top {
+          display: grid;
+          grid-template-columns: 40px minmax(0, 1fr) auto;
+          align-items: stretch;
+          gap: 12px;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-body {
+          min-width: 0;
+          align-self: stretch;
+          display: flex;
+          flex-direction: column;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-open-btn {
+          align-self: flex-start;
+          margin-top: auto !important;
+        }
+
+        /* API cards use named areas so identity, key field, and actions share
+           a baseline without stretching buttons or validation text. */
+        .pref-root[data-view-mode="table"] .pref-api-card {
+          display: grid;
+          grid-template-columns: minmax(190px, 0.8fr) minmax(260px, 1.2fr) minmax(280px, 1fr);
+          grid-template-areas: "identity body footer";
+          align-items: center;
+          column-gap: 16px;
+          row-gap: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-card-header {
+          grid-area: identity;
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-card-body {
+          grid-area: body;
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-card-footer {
+          grid-area: footer;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-footer-actions {
+          justify-content: flex-start;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-test-feedback { min-height: 0; }
+
+        /* Support remains a three-part row. Developer actions become a
+           deliberate table-style action list so Table mode is visibly
+           different from the default stacked action cards. */
+        .pref-root[data-view-mode="table"] .pref-support-row {
+          display: grid !important;
+          grid-template-columns: 40px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 14px;
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-actions {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+          overflow: hidden;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius-sm, 8px);
+          background: rgba(255,255,255,0.02);
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-btn {
+          width: 100%;
+          min-width: 0;
+          min-height: 56px;
+          border: 0;
+          border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: 0;
+          background: transparent;
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-btn:last-child {
+          border-bottom: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-btn:hover {
+          background: rgba(6,182,212,0.08);
+        }
+
+        /* Table mode applies to every Preferences section, not only the
+           Extensions-specific #ext-table. Provider overview cards become
+           one record per row, while plugin tiles use the same icon / content /
+           status columns as the core preference tiles. */
+        .pref-root[data-view-mode="table"] .pref-api-overview-grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-overview-card {
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          min-height: 56px;
+          padding: 8px 12px;
+          border-radius: var(--radius-sm, 8px);
+        }
+        .pref-root[data-view-mode="table"] [data-plugin-card] {
+          display: grid;
+          grid-template-columns: 40px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 12px;
+          min-width: 0;
+          padding: 10px 12px;
+        }
+        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top {
+          display: contents;
+        }
+        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-footer {
+          grid-column: 2;
+          margin: 0;
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-plugin-configure {
+          grid-column: 3;
+          grid-row: 2;
+          justify-self: end;
+        }
+
+        @media (max-width: 1100px) {
+          .pref-root[data-view-mode="table"] .pref-api-card {
+            grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.2fr);
+            grid-template-areas: "identity body" "footer footer";
+            row-gap: 12px;
+          }
+          .pref-root[data-view-mode="table"] .pref-api-card-footer {
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.06);
+          }
+        }
+        @media (max-width: 720px) {
+          .pref-root[data-view-mode="table"] .pref-api-card {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "identity" "body" "footer";
+            row-gap: 10px;
+          }
+          .pref-root[data-view-mode="table"] .pref-api-card-footer { padding-top: 10px; }
+          .pref-root[data-view-mode="table"] .pref-plugin-table-header,
+          .pref-root[data-view-mode="table"] .pref-plugin-table-row {
+            grid-template-columns: 28px minmax(0, 1fr) 60px;
+          }
+          .pref-root[data-view-mode="table"] .pref-plugin-table-row > :nth-child(3),
+          .pref-root[data-view-mode="table"] .pref-plugin-table-header > :nth-child(3) { display: none; }
+        }
+        @media (max-width: 560px) {
+          .pref-global-header { align-items: flex-start !important; flex-wrap: wrap; }
+          .pref-global-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+          .pref-root[data-view-mode="table"] .pref-tile-top {
+            grid-template-columns: 36px minmax(0, 1fr);
+            align-items: start;
+          }
+          .pref-root[data-view-mode="table"] .pref-tile-open-btn {
+            grid-column: 2;
+            justify-self: start;
+          }
+          .pref-root[data-view-mode="table"] .pref-support-row {
+            grid-template-columns: 36px minmax(0, 1fr);
+          }
+          .pref-root[data-view-mode="table"] .pref-support-row > .pref-cta--bmc {
+            grid-column: 2;
+            justify-self: start;
+            max-width: 100%;
+          }
+          .pref-root[data-view-mode="table"] [data-plugin-card] {
+            grid-template-columns: 36px minmax(0, 1fr);
+            align-items: start;
+          }
+          .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-plugin-configure {
+            grid-column: 2;
+            grid-row: auto;
+            justify-self: start;
+          }
+          .pref-root[data-view-mode="table"] .pref-api-overview-card {
+            grid-template-columns: minmax(0, 1fr) auto;
+          }
+          .pref-root[data-view-mode="table"] .pref-api-overview-card .pref-api-overview-configure {
+            grid-column: 1 / -1;
+            justify-self: start;
+          }
+        }
+        /* Compact API overview: provider identity + verification mark +
+           one Configure action. Entry fields live in ApiKeysPanel. */
+        .pref-api-overview-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+          gap: 10px;
+        }
+        .pref-api-overview-card {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+          min-height: 64px;
+          padding: 10px 12px;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: var(--radius, 12px);
+          background: rgba(255,255,255,0.03);
+          transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+        }
+        .pref-api-overview-card:hover {
+          border-color: rgba(6,182,212,0.32);
+          background: rgba(6,182,212,0.05);
+          transform: translateY(-1px);
+        }
+        .pref-api-overview-identity {
+          display: flex;
+          align-items: center;
+          min-width: 0;
+          gap: 9px;
+        }
+        .pref-api-overview-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 30px;
+          height: 30px;
+          flex: 0 0 30px;
+          border-radius: 8px;
+          background: rgba(6,182,212,0.1);
+          font-size: 16px;
+        }
+        .pref-api-overview-copy {
+          display: flex;
+          min-width: 0;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .pref-api-overview-copy strong {
+          overflow: hidden;
+          color: var(--text-primary, #f8fafc);
+          font-family: 'Outfit', sans-serif;
+          font-size: 12px;
+          font-weight: 800;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .pref-api-overview-copy small {
+          overflow: hidden;
+          color: var(--text-tertiary, #64748b);
+          font-size: 9px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .pref-api-overview-status {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 22px;
+          height: 22px;
+          flex: 0 0 22px;
+          border-radius: 50%;
+          font-size: 13px;
+          font-weight: 900;
+        }
+        .pref-api-overview-status.is-configured { background: rgba(16,185,129,0.16); color: var(--success, #10b981); }
+        .pref-api-overview-status.is-missing { border: 1px solid rgba(245,158,11,0.45); background: rgba(245,158,11,0.08); color: var(--warning, #f59e0b); }
+        .pref-api-overview-configure {
+          display: inline-flex;
+          min-width: 40px;
+          min-height: 40px;
+          align-items: center;
+          justify-content: center;
+          padding: 7px 10px;
+          border: 1px solid rgba(6,182,212,0.28);
+          border-radius: var(--radius-sm, 8px);
+          background: rgba(6,182,212,0.08);
+          color: #67e8f9;
+          cursor: pointer;
+          font: 800 10px/1.2 'Inter', sans-serif;
+          white-space: nowrap;
+        }
+        .pref-api-overview-configure:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.5); }
+        .pref-api-overview-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        @media (max-width: 560px) {
+          .pref-api-overview-card { grid-template-columns: minmax(0, 1fr) auto; }
+          .pref-api-overview-configure { grid-column: 1 / -1; justify-self: start; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .pref-view-option,
+          .pref-api-overview-card { transition: none; }
+          .pref-api-overview-card:hover { transform: none; }
+        }
+
       </style>
     `;
   }
@@ -3972,29 +5340,39 @@
   window.wirePreferenceHandlers = wirePreferenceHandlers;
   window.__resolveAvatarUrl = __resolveAvatarUrl;
 
-  window.wireExtensionsViewToggle = function (root) {
+  window.wirePreferencesViewToggle = function (root) {
     var scope = root || document;
-    var toggleBtn = scope.querySelector('#ext-view-toggle');
-    var grid = scope.querySelector('#ext-grid');
-    var table = scope.querySelector('#ext-table');
-    if (!toggleBtn || !grid || !table) return;
+    var prefRoot = scope.matches && scope.matches('[data-pref-root]')
+      ? scope
+      : scope.querySelector('[data-pref-root]');
+    if (!prefRoot) return;
+    var options = prefRoot.querySelectorAll('[data-pref-view-option]');
+    if (!options.length) return;
 
-    function setView(isGrid) {
-      grid.style.display = isGrid ? '' : 'none';
-      table.style.display = isGrid ? 'none' : '';
-      toggleBtn.setAttribute('aria-pressed', String(!!isGrid));
-      toggleBtn.textContent = isGrid ? '☷ Grid' : '≡ Table';
-      if (!isGrid) table.querySelectorAll('.pref-plugin-table-row').forEach(function(row, i) {
-        row.style.animationDelay = (i * 18) + 'ms';
-        row.classList.add('pref-plugin-table-row--in');
+    function setView(mode, persist) {
+      var viewMode = mode === 'table' ? 'table' : 'grid';
+      prefRoot.setAttribute('data-view-mode', viewMode);
+      options.forEach(function (option) {
+        option.setAttribute('aria-pressed', option.getAttribute('data-pref-view-option') === viewMode ? 'true' : 'false');
       });
+      if (persist) {
+        try { localStorage.setItem('pref_view_mode', viewMode); } catch (_) { /* best effort */ }
+      }
     }
-    toggleBtn.addEventListener('click', function () {
-      var next = grid.style.display === 'none';
-      setView(next);
+
+    options.forEach(function (option) {
+      if (option.getAttribute('data-view-bound') === 'true') return;
+      option.setAttribute('data-view-bound', 'true');
+      option.addEventListener('click', function () {
+        setView(option.getAttribute('data-pref-view-option'), true);
+      });
     });
-    setView(true);
+
+    setView(prefRoot.getAttribute('data-view-mode') || 'grid', false);
   };
+
+  // Compatibility alias for callers from the Extensions-only implementation.
+  window.wireExtensionsViewToggle = window.wirePreferencesViewToggle;
 
   /**
    * Populate the async section content of a mounted Preferences panel.
@@ -4053,9 +5431,9 @@
            } else {
              wirePreferenceHandlers(root, section);
            }
-           if (typeof window.wireExtensionsViewToggle === 'function') {
-             window.wireExtensionsViewToggle(root);
-           }
+  if (typeof window.wirePreferencesViewToggle === 'function') {
+    window.wirePreferencesViewToggle(root);
+  }
           if (typeof window.globalReapplyI18n === 'function') {
             window.globalReapplyI18n();
           }

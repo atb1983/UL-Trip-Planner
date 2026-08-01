@@ -13,6 +13,12 @@ const absent = (source, marker, label) => {
 };
 
 const component = read('src/components/Preferences.html');
+const shell = read('src/views/index-shell.html');
+const unitsPanel = read('src/panels/UnitsPanel.mjs');
+const unitsCss = read('src/panels/UnitsPanel.css');
+const apiKeysPanel = read('src/panels/ApiKeysPanel.mjs');
+const apiKeysCss = read('src/panels/ApiKeysPanel.css');
+const rightConfigCss = read('src/panels/RightConfigPanel.css');
 const dictionary = read('js/i18n-dict.mjs');
 const englishDictionary = dictionary.slice(dictionary.indexOf('\n  en: {'), dictionary.indexOf('\n  es: {'));
 const spanishDictionary = dictionary.slice(dictionary.indexOf('\n  es: {'));
@@ -31,6 +37,12 @@ if (rendererStart < 0 || rendererEnd < 0) {
   throw new Error('Could not isolate getCondensedMarkup()');
 }
 const renderer = component.slice(rendererStart, rendererEnd);
+const apiOverviewRendererStart = component.indexOf('function renderApiKeysPanel(');
+const apiOverviewRendererEnd = component.indexOf('\n  function ', apiOverviewRendererStart + 1);
+if (apiOverviewRendererStart < 0 || apiOverviewRendererEnd < 0) {
+  throw new Error('Could not isolate renderApiKeysPanel()');
+}
+const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOverviewRendererEnd);
 
 [
   ['<section class="pref-condensed-hero"', 'canonical condensed hero'],
@@ -43,16 +55,212 @@ const renderer = component.slice(rendererStart, rendererEnd);
   ['data-i18n="preferences.condensed.apiKeysReady"', 'API-key stat i18n hook'],
   ['data-i18n="preferences.condensed.extensions"', 'extensions stat i18n hook'],
   ['class="pref-condensed-api-status"', 'API status summary'],
+  ['class="pref-section-heading"', 'full-panel section heading layout'],
+  ['class="pref-section-actions"', 'wrapping section actions'],
+  ['class="pref-section-actions pref-section-actions--plugins"', 'compact Extensions action rail'],
+  ['class="pref-api-overview-grid"', 'compact API overview grid'],
+  ['class="pref-api-overview-card"', 'compact API provider card'],
+  ['data-api-overview-status="', 'API overview verification status'],
+  ['data-api-overview-configure="', 'API overview Configure action'],
+  ['data-i18n="preferences.apiKey.configure"', 'API overview Configure i18n hook'],
+  ['class="pref-dev-actions"', 'developer action stack'],
+  ['data-dev-action="tools"', 'delegated developer tools action'],
+  ['data-dev-action="factory"', 'delegated factory reset action'],
+  ['data-dev-action="cache"', 'delegated cache action'],
+  ['pref-sidenav-item locked', 'locked Pro navigation state'],
+  ['data-pro-locked="true"', 'Pro navigation upgrade state'],
+  ['.pref-sidenav-item.locked:hover', 'locked navigation hover state'],
+  ['@media (max-width: 680px)', 'narrow full-panel layout'],
+  ['class="pref-collapse-btn"', 'canonical collapse controls'],
+  ['class="wg-sec-chevron"', 'canonical chevron icon'],
+  ['/* ── Compact section header refinement', 'compact section-header refinement'],
+  ['padding-bottom: 6px;', 'compact header bottom spacing'],
+  ['min-width: 44px;', 'wide chevron hit area'],
+  ['height: 44px;', 'accessible chevron hit area height'],
+  ['.pref-section-actions {', 'centered action rail'],
+  ['.pref-section.collapsed .pref-collapse-btn .wg-sec-chevron', 'inner chevron collapsed rotation'],
+  ['align-items: center;', 'vertically centered header controls'],
+  ['class="pref-identity-header"', 'identity header class'],
+  ['class="pref-identity-avatar"', 'identity avatar class'],
+  ['class="pref-identity-image"', 'identity image class'],
+  ['pref-identity-pro-pill', 'identity Pro badge class'],
+  ['pref-identity-dev-pill', 'identity developer badge class'],
+  ['data-pref-identity-image', 'delegated avatar fallback hook'],
+  ['data-open-inspector="units"', 'Unit Preferences inspector CTA'],
+  ['data-i18n="preferences.units.open"', 'Unit Preferences CTA i18n hook'],
+  ['data-pref-view-switcher', 'top-level Preferences view switcher'],
+  ['data-pref-view-option="grid"', 'global Grid view option'],
+  ['data-pref-view-option="table"', 'global Table view option'],
+  ['data-view-mode="${__initialViewMode}"', 'persisted initial view mode'],
+  ['.pref-global-actions > * { margin-top: 0; margin-bottom: 0; }', 'view rail direct-child margin reset'],
+  ['.pref-global-actions {\n          flex-wrap: wrap;', 'view rail flex wrapping contract'],
+  ['align-content: center;', 'view rail centered flex lines'],
+  ['.pref-view-switcher > * { margin-top: 0; margin-bottom: 0; }', 'view switcher direct-child margin reset'],
+  ['.pref-view-switcher button {\n          width: auto;', 'view switcher button width reset'],
+  ['min-height: 44px;', 'accessible view option touch target'],
+  ['grid-template-columns: repeat(2, minmax(0, 1fr)) !important;', 'fixed desktop two-column Preferences grid'],
+  ['grid-auto-rows: auto;', 'content-sized Preferences grid rows'],
+  ['grid-template-rows: none;', 'mobile natural card rows'],
+  ['.pref-card-grid--2col > .pref-tile {', 'compact Preferences grid cards'],
+  ['min-height: 0;', 'no forced tile minimum height'],
+  ['.pref-card-grid--2col > .pref-tile .pref-tile-open-btn {', 'compact Preferences actions'],
+  ['margin-top: 8px !important;', 'compact CTA spacing'],
+  ['width: auto;\n          min-height: 44px;', 'content-width accessible tile CTA'],
+  ['.pref-root[data-view-mode="table"] .pref-tile-open-btn', 'Table mode action alignment'],
+  ['.pref-root[data-view-mode="table"] .pref-tile-body {', 'Table mode stretched tile body'],
+  ['align-self: flex-start;', 'consistent action alignment'],
+  ['.pref-section-actions--plugins {', 'horizontal Extensions action rail'],
+  ['flex-wrap: nowrap;', 'single-line Extensions action rail'],
+  ['@media (max-width: 560px)', 'narrow Extensions rail fallback'],
+  ['.pref-section-actions--plugins {\n            flex-basis: 100%;', 'controlled narrow rail wrapping'],
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
 
 checkAbsent(renderer, 'style="', 'condensed renderer inline styles');
+checkAbsent(component, 'grid-template-rows: repeat(2, minmax(220px, 1fr));', 'forced desktop empty Preferences row');
+const compactGridStart = component.indexOf('/* Core Preferences tiles stay equal within each occupied grid row');
+const compactGridEnd = component.indexOf('\n        .pref-tile,', compactGridStart);
+if (compactGridStart < 0 || compactGridEnd < 0) throw new Error('Could not isolate compact Preferences tile CSS');
+const compactGridCss = component.slice(compactGridStart, compactGridEnd);
+checkAbsent(compactGridCss, 'min-height: 220px;', 'forced Preferences tile minimum height');
+checkAbsent(compactGridCss, 'margin-top: auto !important;', 'auto-pushed Preferences tile CTA');
+checkAbsent(component, 'onclick=', 'full-panel inline click attributes');
+checkAbsent(component, 'onerror=', 'inline avatar error handlers');
+checkAbsent(component, 'style="', 'static Preferences inline style attributes');
+[
+  ['pref-plugin-key-status', 'extracted plugin key status class'],
+  ['pref-tile-badge--basic', 'semantic Basic tier badge class'],
+  ['pref-tile-badge--pro', 'semantic Pro tier badge class'],
+  ['data-pref-card-state="pro-locked"', 'semantic Pro-locked card state'],
+  ['data-pref-card-state="key-missing"', 'semantic missing-key card state'],
+  ['tile.removeAttribute(' + "'data-pref-card-state'" + ')', 'verified key clears semantic card state'],
+  ['pref-basic-mode-banner', 'extracted Basic mode banner class'],
+  ['pref-support-copy', 'extracted Support copy class'],
+  ['pref-tier-segmented', 'extracted tier switcher class'],
+  ['pref-search-input-wrap', 'extracted search input wrapper class'],
+  ['pref-surface-row', 'extracted detail surface row class'],
+  ['.pref-root [hidden] { display: none !important; }', 'scoped hidden-state rule']
+].forEach(([marker, label]) => checkPresent(component, marker, label));
+checkAbsent(component, 'data-open-inspector="font-size" style="margin-top: 8px;"', 'inline Font Size action spacing');
+checkAbsent(component, 'data-open-inspector="language" style="margin-top: 8px;"', 'inline Language action spacing');
+checkAbsent(component, 'data-open-inspector="color-tint" style="margin-top: 8px;"', 'inline Color Tint action spacing');
+checkAbsent(component, 'VALIDATION_TONE_CSS', 'obsolete inline validation tone constants');
+checkAbsent(component, 'VALIDATION_INPUT_BORDER', 'obsolete inline validation border constants');
+checkAbsent(component, 'currentSettingsUnit', 'obsolete inline unit state read');
+checkAbsent(component, 'id="ext-view-toggle"', 'Extensions-only view toggle');
+checkAbsent(component, 'id="ext-view-toggle"', 'duplicate local view toggle');
+checkPresent(component, "localStorage.getItem('pref_view_mode')", 'shared view mode persistence read');
+checkPresent(component, "localStorage.setItem('pref_view_mode', viewMode)", 'shared view mode persistence write');
+checkPresent(component, 'window.wirePreferencesViewToggle', 'shared view mode handler');
+checkPresent(component, 'grid-template-columns: minmax(0, 1fr) auto auto;', 'table-mode API/plugin record columns');
+checkPresent(component, 'grid-template-columns: 36px minmax(0, 1fr);', 'narrow table-mode record columns');
+checkPresent(component, '.pref-switch::before {', 'compact switch visual track');
+checkPresent(component, 'width: 44px; height: 44px;', '44px switch hit area');
+checkPresent(component, 'top: 10px; left: 0;', 'centered compact switch track');
+checkPresent(component, '.pref-root[data-view-mode="table"] .pref-dev-actions {', 'distinct Developer table action list');
+checkPresent(component, 'overflow: hidden;', 'Developer table row grouping');
+checkPresent(component, 'border-bottom: 1px solid var(--border-mockup', 'Developer table row separators');
+checkPresent(component, '.pref-root[data-view-mode="table"] .pref-dev-btn:last-child', 'Developer final row separator reset');
+checkPresent(component, 'window.wireExtensionsViewToggle = window.wirePreferencesViewToggle', 'legacy view handler alias');
+checkPresent(shell, "include('src/panels/UnitsPanel.css')", 'Units inspector stylesheet include');
+checkPresent(shell, "include('src/panels/UnitsPanel.mjs')", 'Units inspector script include');
+checkPresent(shell, "registerPanel('units', window.UnitsPanel)", 'Units inspector registration');
+checkPresent(shell, "include('src/panels/ApiKeysPanel.css')", 'API inspector stylesheet include');
+checkPresent(shell, "include('src/panels/ApiKeysPanel.mjs')", 'API inspector script include');
+checkPresent(shell, "registerPanel('api-keys', window.ApiKeysPanel)", 'API inspector registration');
+checkPresent(apiKeysPanel, 'data-api-config-input=', 'API inspector input hook');
+checkPresent(apiKeysPanel, 'data-api-config-visibility=', 'API inspector visibility hook');
+checkPresent(apiKeysPanel, 'data-api-config-copy=', 'API inspector copy hook');
+checkPresent(apiKeysPanel, 'data-api-config-verify=', 'API inspector verification hook');
+checkPresent(apiKeysPanel, 'focusKey', 'API inspector focused-provider support');
+checkPresent(apiKeysPanel, 'window.__preferencesApiKeys', 'API inspector bridge usage');
+checkPresent(apiKeysCss, '.api-cfg-card', 'API inspector card styling');
+checkPresent(apiKeysCss, 'min-height: 44px;', 'API inspector input/toggle touch target');
+checkPresent(apiKeysCss, 'border-left: 1px solid var(--border-mockup', 'API visibility control divider');
+checkPresent(apiKeysCss, '.api-cfg-visibility {', 'API visibility control styling');
+checkPresent(apiKeysCss, '.api-cfg-input:focus-visible {', 'API key input focus ring');
+checkPresent(apiKeysCss, 'justify-content: center;', 'API visibility control centering');
+checkPresent(apiKeysCss, 'grid-template-columns: repeat(3, minmax(0, 1fr));', 'uniform API action group');
+checkPresent(apiKeysCss, '.api-cfg-btn:hover,', 'uniform API action hover state');
+checkPresent(apiKeysCss, '@media (max-width: 520px)', 'API action group mobile fallback');
+checkPresent(apiKeysCss, 'padding: 2px 0 16px;', 'API mobile panel spacing');
+checkPresent(apiKeysCss, 'padding: 12px 10px;', 'API mobile card spacing');
+checkPresent(apiKeysCss, 'text-overflow: ellipsis;', 'API mobile key overflow protection');
+checkPresent(apiKeysCss, 'grid-template-columns: repeat(2, minmax(0, 1fr));', 'API mobile two-column actions');
+checkPresent(apiKeysCss, 'grid-column: 1 / -1;', 'API mobile primary action span');
+checkPresent(apiKeysCss, 'min-height: 44px;', 'API mobile action touch target');
+checkPresent(apiKeysCss, '@media (max-width: 380px)', 'extra narrow API fallback');
+checkPresent(apiKeysCss, 'padding-inline: 8px;', 'extra narrow API card spacing');
+checkPresent(apiKeysCss, '.api-cfg-status.is-configured', 'API inspector verification styling');
+checkPresent(apiKeysCss, 'animation: api-cfg-verify-success 0.28s ease-out both;', 'API verification success animation');
+checkPresent(apiKeysCss, '@keyframes api-cfg-verify-success', 'API verification animation keyframes');
+checkPresent(apiKeysCss, '.api-cfg-feedback.ok { animation: none; }', 'reduced-motion verification override');
+checkPresent(shell, "include('src/panels/RightConfigPanel.css')", 'shared right config stylesheet include');
+checkPresent(rightConfigCss, '.act-cfg-custom-row {', 'compact Activities form row');
+checkPresent(rightConfigCss, 'grid-template-columns: minmax(0, 1fr) minmax(126px, 0.55fr);', 'compact Activities form columns');
+checkPresent(rightConfigCss, '.net-cfg-actions {', 'compact Network action group');
+checkPresent(rightConfigCss, 'grid-template-columns: repeat(2, minmax(0, 1fr));', 'equal Network action buttons');
+checkPresent(rightConfigCss, '.notif-cfg-feed-link', 'compact Notifications feed action');
+checkPresent(rightConfigCss, 'color: var(--accent, #06b6d4);', 'tokenized shared action color');
+checkAbsent(rightConfigCss, '.insp-cfg-row', 'shared CSS does not restyle Inspiration rows');
+checkAbsent(rightConfigCss, '.necfg-row', 'shared CSS does not restyle Near Events rows');
+checkAbsent(rightConfigCss, '.notif-cfg-row', 'shared CSS does not restyle notification toggle rows');
+checkPresent(unitsPanel, "window.UnitsPanel = UnitsPanel", 'Units panel global registration');
+checkPresent(unitsPanel, "Storage.agm.getWeightUnit", 'Units panel canonical state read');
+checkPresent(unitsPanel, "window.globalSetWeightUnit(value)", 'Units panel global state bridge');
+checkPresent(unitsPanel, 'aria-pressed="', 'Units panel accessible selection state');
+checkPresent(unitsCss, '.units-option[aria-pressed="true"]', 'Units panel selected state styling');
+checkPresent(component, 'window.__preferencesApiKeys = {', 'API provider bridge');
+checkPresent(component, 'window.globalRefreshApiKeyOverview = function', 'API overview refresh bridge');
+checkAbsent(apiOverviewRenderer, 'data-api-key-input=', 'inline API key input removed from API overview');
+checkAbsent(apiOverviewRenderer, 'data-test-key=', 'inline API verification controls removed from API overview');
+checkAbsent(apiOverviewRenderer, 'data-copy-key=', 'inline API copy controls removed from API overview');
+[
+  '.pref-root[data-view-mode="table"] .pref-card-grid',
+  '.pref-root[data-view-mode="table"] .pref-api-key-grid',
+  '.pref-root[data-view-mode="table"] .pref-tile-top',
+  '.pref-root[data-view-mode="table"] .pref-api-card',
+  '.pref-root[data-view-mode="table"] .pref-support-row',
+  '.pref-root[data-view-mode="table"] .pref-dev-actions',
+  '.pref-root[data-view-mode="table"] #ext-table',
+  '.pref-root[data-view-mode="table"] .pref-api-overview-grid',
+  '.pref-root[data-view-mode="table"] .pref-api-overview-card',
+  '.pref-root[data-view-mode="table"] [data-plugin-card]',
+  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top',
+  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-footer'
+].forEach((marker) => checkPresent(component, marker, 'global Table mode section layout'));
+
+const supportRendererStart = component.indexOf('function renderSupportPanel()');
+const supportRendererEnd = component.indexOf('\n  function renderSectionPanels(', supportRendererStart);
+if (supportRendererStart < 0 || supportRendererEnd < 0) throw new Error('Could not isolate Support renderer');
+const supportRenderer = component.slice(supportRendererStart, supportRendererEnd);
+checkPresent(supportRenderer, 'id="sec-support"', 'Support section root');
+checkPresent(supportRenderer, 'id="sec-support" data-section="support">', 'Support section data contract');
+checkPresent(supportRenderer, '\n      </div>\n      </div>\n    `;', 'Support section closes body and root containers');
+checkPresent(component, 'id="sec-developer" data-section="developer"', 'Developer section sibling root');
+const supportRootClose = supportRenderer.lastIndexOf('\n      </div>\n      </div>\n    `;');
+if (supportRootClose < 0) throw new Error('Support renderer root is not closed before Developer renderer assembly');
+checkAbsent(component, 'class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true">▼</button>', 'legacy collapse glyph markup');
+const collapseMarkupCount = (component.match(/class="pref-collapse-btn"/g) || []).length;
+if (collapseMarkupCount !== 5) throw new Error('Expected 5 Preferences collapse controls, found ' + collapseMarkupCount);
+checks += 1;
+const compactHeaderStart = component.indexOf('/* ── Compact section header refinement');
+const compactHeaderEnd = component.indexOf('/* ── API key card refinement', compactHeaderStart);
+if (compactHeaderStart < 0 || compactHeaderEnd < 0) throw new Error('Could not isolate compact header CSS');
+const compactHeaderCss = component.slice(compactHeaderStart, compactHeaderEnd);
+checkPresent(compactHeaderCss, 'align-items: center;', 'compact header vertical alignment');
+checkPresent(compactHeaderCss, 'justify-content: flex-end;', 'right-aligned header actions');
+checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
 [
   "'preferences.condensed.workspace':",
   "'preferences.condensed.apiKeysReady':",
   "'preferences.condensed.extensions':",
   "'preferences.condensed.ready':",
   "'preferences.condensed.partial':",
-  "'preferences.condensed.add':"
+  "'preferences.condensed.add':",
+  "'preferences.units.open':",
+  "'preferences.apiKey.configure':",
+  "'preferences.view.grid':",
+  "'preferences.view.table':"
 ].forEach((marker) => {
   checkPresent(englishDictionary, marker, 'English compact Preferences translations');
   checkPresent(spanishDictionary, marker, 'Spanish compact Preferences translations');

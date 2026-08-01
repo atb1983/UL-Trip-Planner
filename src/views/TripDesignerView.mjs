@@ -72,7 +72,7 @@ var HEADER_TEMPLATE = `
     </div>
     <div class="td-hero-ring" id="td-hero-ring" aria-label="Completion progress" title="0 of 5 required fields complete">
       <svg viewBox="0 0 100 100" class="td-hero-ring-svg" aria-hidden="true">
-        <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="7" />
+        <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="7" />
         <circle cx="50" cy="50" r="40" fill="none" stroke="var(--td-accent)" stroke-width="7" stroke-linecap="round"
           stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345"
           class="td-hero-ring-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />
