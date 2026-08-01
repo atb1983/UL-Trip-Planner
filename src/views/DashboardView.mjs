@@ -360,8 +360,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
-      <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>
-      <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
@@ -391,7 +389,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
-  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
+  'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events', 'slot-pitch'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
@@ -406,8 +404,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-inspiration': 'inspiration',
   'slot-tips': 'tips',
   'slot-history': 'history',
-  'slot-favourites-rotor': 'locations',
-  'slot-discovery-rotor': 'locations',
   'slot-support': 'donate',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'lifetime',
@@ -432,8 +428,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Inspiration': 'inspiration',
   'Tips': 'tips',
   'TripHistory': 'history',
-  'FavouritesRotor': 'locations',
-  'DiscoveryRotor': 'locations',
   'Support': 'donate',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
@@ -467,8 +461,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Insights': 'slot-insights',
   'Score': 'slot-score',
   'MissionTips': 'slot-mission-tips',
-  'FavouritesRotor': 'slot-favourites-rotor',
-  'DiscoveryRotor': 'slot-discovery-rotor',
   'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
@@ -1033,8 +1025,6 @@ function globalOpenWidgetFullPanel(widgetName) {
     'SavedRoutes': 'saved-routes',
     'LunarPhase': 'lunar',
     'Skyline': 'skytime',
-    'FavouritesRotor': 'favourites',
-    'DiscoveryRotor': 'discovery',
     'TripHistory': 'trip-history',
     'UserLocation': 'set-location',
     'LifetimeStats': 'stats',
