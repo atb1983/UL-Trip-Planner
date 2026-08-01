@@ -86,3 +86,144 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+
+  /* ── Canonical CTA button (Phase CTA-PR-N) ──────────────────────
+     Replaces per-widget bottom-CTA classes (.dashboard-qa-btn / -qa-primary,
+     .widget-cta, .gc-cta-primary, .gc-cta, .sr-cta, .insp-cta, .dash-map-*,
+     .spt-mini-cta / .spt-cta / .at-insp-supp-cta, .mp-calc-route-btn,
+     .gc-cta-open, .dw-empty-cta, .map-location-cta, .sp-hero-cta).
+     Modifier picks visual intent: --primary cyan, --success green,
+     --warning amber, --ghost low-emphasis, --solid filled cyan (Inspiration),
+     --sm compact smaller. AGENTS.md tokens only — no #3498db, no #2ecc71. */
+  .ul-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s, filter 0.15s;
+  }
+  .ul-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    color: var(--text-primary, #f8fafc);
+  }
+  .ul-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .ul-cta[aria-disabled="true"],
+  .ul-cta:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* Cyan tier uses --accent (strong, #06b6d4) for primary CTAs but --text-accent (soft-glow, #22d3ee) is reserved for .w-meta.accent badges. This is a deliberate bold-vs-pill visual hierarchy — do not swap --accent → --text-accent here for "consistency" with --text-warning/--text-success tiers, which use the soft-glow for both. */
+  .ul-cta--primary {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+  }
+  .ul-cta--primary:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(6, 182, 212, 0.5);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.22);
+  }
+
+  .ul-cta--success {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: var(--text-success, #34d399);
+  }
+  .ul-cta--success:hover {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.5);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+  }
+
+  .ul-cta--warning {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: var(--text-warning, #fbbf24);
+  }
+  .ul-cta--warning:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.5);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+  }
+
+  /* True ghost — text-only until hover. For a subtle-fill pill use a future .ul-cta--soft modifier. */
+  .ul-cta--ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-tertiary, #64748b);
+  }
+  .ul-cta--ghost:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.10);
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .ul-cta--solid {
+    background: linear-gradient(135deg, var(--accent, #06b6d4), #0891b2);
+    border: none;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.25);
+  }
+  .ul-cta--solid:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.38);
+  }
+
+  .ul-cta--sm {
+    min-height: 28px;
+    padding: 5px 10px;
+    font-size: 10px;
+    border-radius: 6px;
+    letter-spacing: 0.2px;
+  }
+
+  /* Computed-state modifier — MapPanel's calculate-route button toggles
+     .has-route once a route resolves; carrying the cyan-tint visual so
+     the success state stays anchored to the same button. Generic on
+     .ul-cta so any future panel can reuse the pattern. */
+  .ul-cta.has-route {
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+  }
+  .ul-cta.has-route:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(6, 182, 212, 0.55);
+    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.22);
+  }
+
+  /* AGENTS.md §6 — kill motion + filter on every .ul-cta variant under reduced-motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .ul-cta,
+    .ul-cta:hover,
+    .ul-cta--primary,
+    .ul-cta--primary:hover,
+    .ul-cta--success:hover,
+    .ul-cta--warning:hover,
+    .ul-cta--ghost:hover,
+    .ul-cta--solid,
+    .ul-cta--solid:hover,
+    .ul-cta.has-route:hover {
+      transition: none !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }

@@ -124,7 +124,7 @@
         '<div class="sr-empty-body">' +
           '<div class="sr-empty-ico" aria-hidden="true">🗺️</div>' +
           '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No saved routes yet. Create your first route to see it here.</p>' +
-          '<button type="button" class="sr-cta" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">＋</span> Create Route</button>' +
+          '<button type="button" class="ul-cta ul-cta--primary" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">＋</span> Create Route</button>' +
         '</div>' +
       '</div>',
       null,

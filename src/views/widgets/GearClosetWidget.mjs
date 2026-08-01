@@ -189,10 +189,10 @@
       body += '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);margin-bottom:3px;" data-i18n="dashboard.widget.gearCloset.emptyTitle">Gear closet is empty</div>';
       body += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:12px;" data-i18n="dashboard.widget.gearCloset.emptyDesc">Add items to track your pack weight and optimize your loadout for every adventure.</div>';
       body += '<div style="display:flex;flex-direction:column;gap:6px;">';
-      body += '<button type="button" class="gc-cta gc-cta-primary" id="gc-add-item-btn" style="width:100%;padding:8px 14px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);border-radius:8px;color:#34d399;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">➕ Add New Item</button>';
+      body += '<button type="button" class="ul-cta ul-cta--success" id="gc-add-item-btn" style="width:100%;">➕ Add New Item</button>';
       body += '<div style="display:flex;gap:6px;">';
-      body += '<button type="button" class="gc-cta" id="gc-import-csv-btn" style="flex:1;padding:6px 10px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.25);border-radius:8px;color:var(--accent,#06b6d4);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;">📥 Import CSV</button>';
-      body += '<button type="button" class="gc-cta" id="gc-load-defaults-btn" style="flex:1;padding:6px 10px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:8px;color:var(--warning,#f59e0b);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;">✨ Defaults</button>';
+      body += '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="gc-import-csv-btn" style="flex:1;">📥 Import CSV</button>';
+      body += '<button type="button" class="ul-cta ul-cta--warning ul-cta--sm" id="gc-load-defaults-btn" style="flex:1;">✨ Defaults</button>';
       body += '</div></div></div>';
     }
 

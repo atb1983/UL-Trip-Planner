@@ -74,6 +74,20 @@ function buildMockSlot() {
       }
       return null;
     },
+    querySelectorAll(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        const matches = [];
+        let idx = 0;
+        while (this._innerHTML.indexOf(fp, idx) !== -1) {
+          matches.push(this._mkNode(fp));
+          idx = this._innerHTML.indexOf(fp, idx) + fp.length;
+        }
+        return matches;
+      }
+      return [];
+    },
     _mkNode(fp) {
       const self = this;
       const style = {};

@@ -646,26 +646,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   line-height: 1.4;
 }
 
-.insp-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 99px;
-  background: #fff;
-  color: #0b0f19;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  border: none;
-  cursor: pointer;
-  transition: filter 0.15s ease;
-}
-
-.insp-cta:hover {
-  filter: brightness(1.08);
-}
 
 /* Achievements & Stats sheet (PR-P.1) */
 .ach-progress-row {

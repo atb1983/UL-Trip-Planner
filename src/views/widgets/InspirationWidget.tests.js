@@ -47,6 +47,10 @@ function buildSlot() {
       if (selector === '#insp-hero-root' && this._innerHTML.includes('id="insp-hero-root"')) {
         const owner = this;
         return {
+          // _renderChoice now sets hero.style.backgroundImage for full-bleed photos.
+          // An empty `style` object keeps the canonical-result tests asserting on
+          // slot._innerHTML content without crashing on a missing DOM prop.
+          style: {},
           set innerHTML(value) { owner._innerHTML = String(value); },
           get innerHTML() { return owner._innerHTML; }
         };

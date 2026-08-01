@@ -353,7 +353,7 @@
       slotEl.innerHTML = '<style>' + FCF_CSS + '</style>' + window.BaseWidget.container(
         h + '<div class="fcf-empty">' +
           '<p class="fcf-empty-text">Set your home location to see the weather forecast.</p>' +
-          '<button type="button" class="dashboard-qa-btn" id="fcf-set-location-btn" aria-label="Set home location to enable forecast"><span>📍 Set Location</span></button>' +
+          '<button type="button" class="ul-cta ul-cta--primary" id="fcf-set-location-btn" aria-label="Set home location to enable forecast"><span>📍 Set Location</span></button>' +
         '</div>', 'forecast-full-widget'
       );
       var cta = slotEl.querySelector('#fcf-set-location-btn');

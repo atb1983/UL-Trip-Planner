@@ -186,7 +186,7 @@
       + '<div>'
       + '<div class="mp-section-title" style="margin-top:4px;" data-i18n="panel.map.actions">Actions</div>'
       + '<div class="mp-calc-wrap" id="mp-calc-wrap">'
-      + '<button type="button" class="mp-calc-route-btn" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
+      + '<button type="button" class="ul-cta ul-cta--primary" id="mp-calc-route-btn" data-i18n="panel.map.calcRoute">🧭 Calculate Route</button>'
       + '<div class="mp-transport-popover" id="mp-transport-popover" role="menu" hidden>'
       + '<div class="mp-transport-popover-label" data-i18n="panel.map.transportLabel">Transport</div>'
       + '<div class="mp-transport-item" data-transport="walk" role="menuitem" tabindex="0"><span aria-hidden="true">🚶</span> <span data-i18n="panel.map.transportWalk">Walk</span></div>'

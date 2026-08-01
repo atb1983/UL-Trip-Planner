@@ -168,75 +168,10 @@
     height: 100%;
   }
 
-  /* Action buttons — uniform sizing per mockup .qa-btn / .qa-primary.
-     All 3 hero buttons share the same height/padding so the row looks
-     balanced; the primary CTA stands out via gradient + shadow only. */
-  .dashboard-qa-btn {
-    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium, 0.1));
-    color: var(--text-secondary, #94a3b8);
-    border-radius: 10px;
-    padding: 9px 13px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    min-height: 44px;
-    /* WCAG 2.5.5 minimum touch target */
-  }
-
-  /* The base rule sets display:inline-flex, which would override the UA
-     [hidden] { display:none } and keep toggled-off CTAs visible. Re-assert
-     hiding so only the active CTA (Plan New Trip vs Plan Your First Trip)
-     shows. */
-  .dashboard-qa-btn[hidden] {
-    display: none !important;
-  }
-
-  .dashboard-qa-btn:hover:not([aria-disabled="true"]):not(:disabled) {
-    color: var(--text-primary, #f8fafc);
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-
-  .dashboard-qa-btn[aria-disabled="true"],
-  .dashboard-qa-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .dashboard-qa-btn[aria-disabled="true"]:hover,
-  .dashboard-qa-btn:disabled:hover {
-    color: var(--text-secondary, #94a3b8);
-    border-color: rgba(255, 255, 255, 0.08);
-    transform: none;
-    filter: none;
-  }
-
-  .dashboard-qa-primary {
-    background: linear-gradient(135deg,
-        var(--palette-success, #10b981) 0%,
-        #059669 100%);
-    color: #fff;
-    font-weight: 800;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-    border-color: rgba(16, 185, 129, 0.3);
-    /* Same sizing as base button — gradient + shadow provide the
-       visual hierarchy (matches modern consistent-button pattern). */
-    padding: 9px 13px;
-    font-size: 11px;
-    min-height: 44px;
-    /* WCAG 2.5.5 minimum touch target */
-  }
-
-  .dashboard-qa-primary:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
+  /* Hero CTAs — migrated to .ul-cta + .ul-cta--primary / --success base
+     (defined in src/styles/styles/_buttons.css). The dashboard-specific
+     .dashboard-resume-cta and .dashboard-plan-cta.warn variants below
+     keep the per-state styling for active-trip hero states. */
 
   /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
   .dashboard-resume-cta {
@@ -804,27 +739,7 @@
     color: var(--palette-cyan, #06b6d4);
   }
 
-  .widget-cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 10px;
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-family: inherit;
-    font-weight: 800;
-    font-size: 11.5px;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-  }
 
-  .widget-cta:hover {
-    filter: brightness(1.08);
-  }
 
   /* Quick-link tiles (jump back into the active trip workspace) */
   .tp-quick-grid {
@@ -878,13 +793,13 @@
   /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
 
-    .dashboard-qa-primary:hover,
+    .ul-cta:hover,
     .widget:hover {
       transform: none !important;
       filter: none !important;
     }
 
-    .dashboard-qa-btn,
+    .ul-cta,
     .widget {
       transition: none !important;
     }
@@ -931,24 +846,7 @@
     margin: 0;
   }
 
-  .dw-empty-cta {
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.25);
-    color: #67e8f9;
-    padding: 8px 16px;
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.15s ease;
-  }
 
-  .dw-empty-cta:hover {
-    background: rgba(6, 182, 212, 0.22);
-    border-color: rgba(6, 182, 212, 0.4);
-    transform: translateY(-1px);
-  }
   /* ── Map Widget (interactive map canvas) ───────────────────── */
   /* Location banner — cyan-tinted glass card showing the active
      location name + an "Explore Map" CTA button. Fixed layout so
@@ -1262,23 +1160,7 @@
     min-width: 0;
   }
 
-  .gc-cta {
-    width: 100%;
-    margin-top: 10px;
-    padding: 8px;
-    border-radius: 8px;
-    border: 1px solid rgba(6,182,212,0.4);
-    background: rgba(6,182,212,0.12);
-    color: var(--accent, #06b6d4);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  .gc-cta:hover {
-    background: rgba(6,182,212,0.20);
-  }
+  /* Gear Closet widget footer add-row → migrated to .ul-cta + modifiers. */
 
 </style>
 
