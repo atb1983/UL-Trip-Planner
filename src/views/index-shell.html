@@ -1182,6 +1182,10 @@
   <style id="plan-css"><?!= include('src/panels/PlanPanel.css'); ?></style>
   <!-- PreferencesPanel.css — canonical CSS -->
   <style id="pref-css"><?!= include('src/panels/PreferencesPanel.css'); ?></style>
+  <!-- UnitsPanel.css — canonical Standard Units inspector styles -->
+  <style id="units-css"><?!= include('src/panels/UnitsPanel.css'); ?></style>
+  <!-- ApiKeysPanel.css — shared API configuration inspector styles -->
+  <style id="api-keys-css"><?!= include('src/panels/ApiKeysPanel.css'); ?></style>
   <!-- ProfilePanel.css — canonical CSS -->
   <style id="prof-css"><?!= include('src/panels/ProfilePanel.css'); ?></style>
   <!-- SetLocationPanel.css — canonical CSS -->
@@ -1192,6 +1196,9 @@
   <style id="weather-css"><?!= include('src/panels/WeatherPanel.css'); ?></style>
   <!-- WidgetPanel.css — canonical CSS -->
   <style id="widget-css"><?!= include('src/panels/WidgetPanel.css'); ?></style>
+  <!-- RightConfigPanel.css — shared compact form/action primitives. Keep this
+       last in the panel CSS block so its layout contract wins predictably. -->
+  <style id="right-config-css"><?!= include('src/panels/RightConfigPanel.css'); ?></style>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
@@ -1231,6 +1238,8 @@
   <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
   <?!= include('src/panels/FontSizePanel.mjs'); ?>
   <?!= include('src/panels/LanguagePanel.mjs'); ?>
+  <?!= include('src/panels/UnitsPanel.mjs'); ?>
+  <?!= include('src/panels/ApiKeysPanel.mjs'); ?>
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
   <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
   <?!= include('src/panels/WeatherPanel.mjs'); ?>
@@ -1266,6 +1275,8 @@
         if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
         if (window.FontSizePanel) window.globalRightInspector.registerPanel('font-size', window.FontSizePanel);
         if (window.LanguagePanel) window.globalRightInspector.registerPanel('language', window.LanguagePanel);
+        if (window.UnitsPanel) window.globalRightInspector.registerPanel('units', window.UnitsPanel);
+        if (window.ApiKeysPanel) window.globalRightInspector.registerPanel('api-keys', window.ApiKeysPanel);
         if (window.ColorTintPanel) window.globalRightInspector.registerPanel('color-tint', window.ColorTintPanel);
         if (window.NotificationFeedPanel) window.globalRightInspector.registerPanel('notification-feed', window.NotificationFeedPanel);
       } catch (_) { /* best-effort */ }

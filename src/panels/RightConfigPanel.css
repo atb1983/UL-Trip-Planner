@@ -1,0 +1,104 @@
+/*
+ * RightConfigPanel.css
+ * Shared compact layout language for right-side configuration panels.
+ * Panel-specific styles remain responsible for colors and content; these
+ * primitives only establish predictable sizing, alignment, and focus states.
+ */
+
+/* Compact two-control form rows, e.g. custom activity name + intensity. */
+.act-cfg-custom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(126px, 0.55fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.act-cfg-input,
+.act-cfg-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(0,0,0,0.26);
+  color: var(--text-primary, #f8fafc);
+  font: 600 11px/1.2 'Inter', sans-serif;
+}
+
+.act-cfg-input:focus-visible,
+.act-cfg-select:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+/* Equal, consistently colored action controls. */
+.net-cfg-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+}
+
+.net-cfg-action,
+.notif-cfg-feed-link {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  border: 1px solid rgba(6,182,212,0.32);
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(6,182,212,0.1);
+  color: var(--accent, #06b6d4);
+  font: 800 10px/1.2 'Inter', sans-serif;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.net-cfg-action,
+.notif-cfg-feed-link { cursor: pointer; }
+
+.net-cfg-action:hover,
+.net-cfg-action:focus-visible,
+.notif-cfg-feed-link:hover,
+.notif-cfg-feed-link:focus-visible {
+  border-color: rgba(6,182,212,0.55);
+  background: rgba(6,182,212,0.18);
+  color: var(--text-primary, #f8fafc);
+}
+
+.net-cfg-action:focus-visible,
+.notif-cfg-feed-link:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+/* Keep the form/action bodies from shrinking or overflowing. Toggle-list
+   rows retain their own panel-specific card treatment. */
+.act-cfg-label,
+.net-cfg-body {
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .act-cfg-custom-row,
+  .net-cfg-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .net-cfg-action,
+  .notif-cfg-feed-link {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .net-cfg-action,
+  .notif-cfg-feed-link { transition: none; }
+}

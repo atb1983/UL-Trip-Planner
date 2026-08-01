@@ -1,0 +1,235 @@
+/**
+ * ApiKeysPanel — shared right-inspector configuration for all API providers.
+ * ========================================================================
+ *
+ * The Preferences page keeps a compact provider overview. This panel owns
+ * entry, validation, persistence, copy, visibility, and verification actions.
+ * Provider rules and server behavior remain in the Preferences API bridge.
+ *
+ * NO import statements — GAS include-pipeline requirement.
+ */
+
+function _apiKeysBridge() {
+  return (typeof window !== 'undefined' && window.__preferencesApiKeys) || null;
+}
+
+function _apiKeysEscape(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char];
+  });
+}
+
+function _apiKeysCurrentValue(keyName) {
+  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+  return String(keys[keyName] || '');
+}
+
+function _apiKeysBuildHtml(props) {
+  var bridge = _apiKeysBridge();
+  var infos = bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [];
+  var focusKey = props && props.focusKey ? String(props.focusKey) : '';
+  var cards = infos.map(function (info) {
+    var currentValue = _apiKeysCurrentValue(info.keyName);
+    var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+    var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    var hasDevKey = isDev && !!(devKeys[info.keyName] && String(devKeys[info.keyName]).trim());
+    var hasKey = currentValue.trim().length > 0 || hasDevKey;
+    var maskedTail = hasKey
+      ? '••••••••' + (currentValue ? currentValue.slice(-4) : devKeys[info.keyName].slice(-4))
+      : 'Paste your API key…';
+    var message = bridge && typeof bridge.validationMessage === 'function'
+      ? bridge.validationMessage(info, currentValue)
+      : { tone: 'neutral', text: '' };
+    if (hasDevKey && !currentValue.trim()) message = { tone: 'ok', text: '✓ Active via developer .env config' };
+    var isFocused = focusKey === info.keyName;
+    return ''
+      + '<article class="api-cfg-card' + (isFocused ? ' is-focused' : '') + '" data-api-config-card="' + _apiKeysEscape(info.keyName) + '">'
+      +   '<div class="api-cfg-card-head">'
+      +     '<div class="api-cfg-identity">'
+      +       '<span class="api-cfg-icon" aria-hidden="true">' + info.icon + '</span>'
+      +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(info.usedBy || 'App services') + '</span></div>'
+      +     '</div>'
+      +     '<span class="api-cfg-status ' + (hasKey ? 'is-configured' : 'is-missing') + '" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" aria-label="' + (hasKey ? 'API key configured' : 'API key missing') + '">' + (hasKey ? '✓' : '•') + '</span>'
+      +   '</div>'
+      +   '<div class="api-cfg-field">'
+      +     '<label for="api-cfg-input-' + _apiKeysEscape(info.keyName) + '">API key</label>'
+      +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
+      +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="' + _apiKeysEscape(currentValue) + '" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" />'
+      +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">👁️</button>'
+      +     '</div>'
+      +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
+      +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
+      +   '</div>'
+      +   '<div class="api-cfg-actions">'
+      +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">✓ Verify key</button>'
+      +     '<button type="button" class="api-cfg-btn" data-api-config-copy="' + _apiKeysEscape(info.keyName) + '">📋 Copy</button>'
+      +     '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">＋ Get key</a>'
+      +   '</div>'
+      +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
+      + '</article>';
+  }).join('');
+
+  return ''
+    + '<div class="api-cfg-panel">'
+    +   '<div class="api-cfg-intro">Configure every provider here. Keys are saved securely and applied to dependent extensions.</div>'
+    +   '<div class="api-cfg-summary" role="status" aria-live="polite" data-api-config-summary></div>'
+    +   '<div class="api-cfg-list">' + cards + '</div>'
+    + '</div>';
+}
+
+function _apiKeysRefreshOverview() {
+  if (typeof window.globalRefreshApiKeyOverview === 'function') {
+    window.globalRefreshApiKeyOverview();
+  }
+}
+
+function _apiKeysGetValue(input) {
+  if (!input) return '';
+  return input.value.trim() || input.getAttribute('data-current-value') || '';
+}
+
+function _apiKeysSetValidation(slotEl, keyName, value) {
+  var bridge = _apiKeysBridge();
+  var info = bridge && typeof bridge.getInfo === 'function'
+    ? bridge.getInfo().find(function (item) { return item.keyName === keyName; })
+    : null;
+  if (!info || !bridge) return;
+  var message = bridge.validationMessage(info, value);
+  var hint = slotEl.querySelector('[data-api-config-validation="' + keyName + '"]');
+  var wrap = slotEl.querySelector('[data-api-config-input="' + keyName + '"]')
+    && slotEl.querySelector('[data-api-config-input="' + keyName + '"]').closest('.api-cfg-input-wrap');
+  if (hint) {
+    hint.textContent = message.text;
+    hint.classList.remove('neutral', 'ok', 'warn', 'error');
+    hint.classList.add(message.tone);
+  }
+  if (wrap) {
+    wrap.classList.remove('is-neutral', 'is-ok', 'is-warn', 'is-error');
+    wrap.classList.add('is-' + message.tone);
+  }
+}
+
+function _apiKeysUpdateSummary(slotEl) {
+  var bridge = _apiKeysBridge();
+  var infos = bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [];
+  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+  var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+  var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+  var configured = infos.filter(function (info) {
+    return !!String(keys[info.keyName] || '').trim()
+      || (isDev && !!String(devKeys[info.keyName] || '').trim());
+  }).length;
+  var summary = slotEl.querySelector('[data-api-config-summary]');
+  if (summary) summary.textContent = configured + ' of ' + infos.length + ' providers configured';
+}
+
+function _apiKeysUpdateCardStatus(slotEl, keyName) {
+  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
+  var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
+  var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+  var configured = !!String(keys[keyName] || '').trim()
+    || (isDev && !!String(devKeys[keyName] || '').trim());
+  var status = slotEl.querySelector('[data-api-config-status="' + keyName + '"]');
+  if (!status) return;
+  status.classList.toggle('is-configured', configured);
+  status.classList.toggle('is-missing', !configured);
+  status.textContent = configured ? '✓' : '•';
+  status.setAttribute('aria-label', configured ? 'API key configured' : 'API key missing');
+}
+
+function _apiKeysPersistAndRefresh(slotEl, bridge, keyName, value) {
+  return Promise.resolve(bridge.persist(slotEl, keyName, value)).then(function () {
+    _apiKeysUpdateCardStatus(slotEl, keyName);
+    _apiKeysRefreshOverview();
+    _apiKeysUpdateSummary(slotEl);
+  });
+}
+
+function _apiKeysMount(slotEl, props) {
+  if (!slotEl) return;
+  var bridge = _apiKeysBridge();
+  if (!bridge) {
+    slotEl.innerHTML = '<div class="api-cfg-empty">API configuration is still loading. Reopen this panel in a moment.</div>';
+    return;
+  }
+  slotEl.innerHTML = _apiKeysBuildHtml(props || {});
+  _apiKeysUpdateSummary(slotEl);
+
+  var timers = {};
+  slotEl.querySelectorAll('[data-api-config-input]').forEach(function (input) {
+    var keyName = input.getAttribute('data-api-config-input');
+    input.addEventListener('input', function () {
+      input.dataset.userEdited = 'true';
+      _apiKeysSetValidation(slotEl, keyName, input.value);
+      if (timers[keyName]) clearTimeout(timers[keyName]);
+      timers[keyName] = setTimeout(function () {
+        _apiKeysPersistAndRefresh(slotEl, bridge, keyName, input.value);
+      }, 600);
+    });
+    input.addEventListener('blur', function () {
+      if (timers[keyName]) clearTimeout(timers[keyName]);
+      // A user can tab through an untouched masked field without intending
+      // to clear its saved value. Only persist on blur after an actual edit.
+      if (input.dataset.userEdited !== 'true') return;
+      _apiKeysPersistAndRefresh(slotEl, bridge, keyName, input.value);
+    });
+  });
+
+  slotEl.querySelectorAll('[data-api-config-visibility]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var input = slotEl.querySelector('[data-api-config-input="' + button.getAttribute('data-api-config-visibility') + '"]');
+      if (!input) return;
+      var visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.textContent = visible ? '🙈' : '👁️';
+    });
+  });
+
+  slotEl.querySelectorAll('[data-api-config-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var keyName = button.getAttribute('data-api-config-copy');
+      var input = slotEl.querySelector('[data-api-config-input="' + keyName + '"]');
+      var value = _apiKeysGetValue(input);
+      if (!value) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('No API key to copy', 'error');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(function () {
+          button.textContent = '✓ Copied';
+          setTimeout(function () { button.textContent = '📋 Copy'; }, 1600);
+        });
+      }
+    });
+  });
+
+  slotEl.querySelectorAll('[data-api-config-verify]').forEach(function (button) {
+    button.addEventListener('click', async function () {
+      var keyName = button.getAttribute('data-api-config-verify');
+      var feedback = slotEl.querySelector('[data-api-config-feedback="' + keyName + '"]');
+      var value = _apiKeysGetValue(slotEl.querySelector('[data-api-config-input="' + keyName + '"]'));
+      if (feedback) {
+        feedback.textContent = '⏳ Testing…';
+        feedback.className = 'api-cfg-feedback warn';
+      }
+      var result = await bridge.test(keyName, value);
+      if (feedback) {
+        feedback.textContent = result.msg;
+        feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : 'error');
+      }
+    });
+  });
+}
+
+function apiKeysPanelMount(slotEl, props) { _apiKeysMount(slotEl, props || {}); }
+function apiKeysPanelUnmount() { /* no-op */ }
+function apiKeysPanelRefresh(slotEl, props) { _apiKeysMount(slotEl, props || {}); }
+
+var ApiKeysPanel = {
+  mount: apiKeysPanelMount,
+  unmount: apiKeysPanelUnmount,
+  refresh: apiKeysPanelRefresh,
+  getContent: function (props) { return _apiKeysBuildHtml(props || {}); }
+};
+
+if (typeof window !== 'undefined') window.ApiKeysPanel = ApiKeysPanel;
