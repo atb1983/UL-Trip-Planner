@@ -26,7 +26,11 @@
     + '.stat-row .lbl{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;letter-spacing:0.2px}'
     + '.stat-row .val{display:inline-flex;align-items:baseline;gap:4px}'
     + '.stat-row .val strong{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.stat-row .val .u{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.5px}';
+    + '.stat-row .val .u{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.5px}'
+    + '.ls-mini-cell{display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:4px 10px}'
+    + '.ls-mini-cell strong{font-family:Sora,sans-serif;font-weight:850;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.ls-mini-cell small{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.4px}'
+    + '.ls-mini-level{flex-direction:row;gap:4px;margin-left:auto;color:var(--accent,#06b6d4);font-weight:800;font-size:10px;padding:6px 10px}';
 
   var ZERO_STATS = {
     totalDistance: 0,
@@ -109,6 +113,11 @@
       { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
+      '<div class="widget-mini-preview ls-mini" style="gap:6px;">' +
+        '<span class="ls-mini-cell"><strong data-bind="lifetime-stats-mini-dist">0</strong><small>km</small></span>' +
+        '<span class="ls-mini-cell"><strong data-bind="lifetime-stats-mini-elev">0</strong><small>m</small></span>' +
+        '<span class="ls-mini-cell ls-mini-level" data-bind="lifetime-stats-mini-level">Scout</span>' +
+      '</div>' +
       '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +
       '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.distance" style="color:var(--text-secondary,#94a3b8);">Total Distance</span>' +
@@ -150,6 +159,9 @@
     setText('lifetime-stats-elev', formatInt(data.totalElevation));
     setText('lifetime-stats-long', formatInt(data.longestTrip));
     setText('lifetime-stats-bw', formatKg(data.avgBaseWeight));
+    setText('lifetime-stats-mini-dist', formatInt(data.totalDistance));
+    setText('lifetime-stats-mini-elev', formatInt(data.totalElevation));
+    setText('lifetime-stats-mini-level', data.level || ZERO_STATS.level);
 
     renderTrend('lifetime-stats-trend-dist', data.trendDistance, '%');
     renderTrend('lifetime-stats-trend-elev', data.trendElevation, '%');

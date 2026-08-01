@@ -2,7 +2,13 @@
  * SavedRoutesWidget.mjs — dashboard saved-routes widget.
  * ======================================================
  *
- * Shows a compact summary of saved routes from localStorage (td_saved_routes).
+ * Shows a compact summary of saved routes from localStorage (td_saved_routes):
+ * a 3-chip stats strip (routes / total km / activities), up to 3 recent
+ * route rows, and a "View all" footer. Clicking any row opens the Saved
+ * Routes right panel with that route pre-selected (deep-link via
+ * globalRightInspector.mountPanel('saved-routes', { routeId })); clicking
+ * the footer/CTA opens the panel directly.
+ *
  * Mirrors the ForecastWidget pattern: BaseWidget chrome, mini-preview for
  * collapsed state, empty state CTA, and PluginEventBus re-render on updates.
  *
@@ -22,24 +28,48 @@
   var SR_CSS = ''
     + '.sr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     + '.sr-widget-root .sr-w-body{padding:4px 2px 6px}'
-    + '.sr-route-row{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:6px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);transition:background 0.15s ease}'
-    + '.sr-route-row:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.2)}'
-    + '.sr-route-ico{font-size:14px;flex-shrink:0;width:18px;text-align:center}'
+    // ── Summary chips strip ──
+    + '.sr-summary-strip{display:flex;gap:6px;margin-bottom:8px}'
+    + '.sr-sum-chip{flex:1;min-width:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center;transition:border-color 0.15s ease}'
+    + '.sr-sum-chip:hover{border-color:rgba(6,182,212,0.25)}'
+    + '.sr-sum-val{font-family:Outfit,sans-serif;font-weight:850;font-size:13px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums}'
+    + '.sr-sum-val.accent{color:var(--accent,#06b6d4)}'
+    + '.sr-sum-val.green{color:var(--success,#10b981)}'
+    + '.sr-sum-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // ── Route rows (clickable) ──
+    + '.sr-route-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,transform 0.15s ease}'
+    + '.sr-route-row:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25);transform:translateX(2px)}'
+    + '.sr-route-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.sr-route-ico{font-size:15px;flex-shrink:0;width:26px;height:26px;border-radius:7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.18);display:flex;align-items:center;justify-content:center}'
     + '.sr-route-name{font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.sr-route-meta{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap}'
-    + '.sr-route-badge{font-size:7px;font-weight:800;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:0.3px;flex-shrink:0}'
+    + '.sr-route-meta{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.sr-route-badge{font-size:7px;font-weight:800;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.3px;flex-shrink:0}'
     + '.sr-route-badge.hiking{background:rgba(16,185,129,0.12);color:var(--success,#10b981);border:1px solid rgba(16,185,129,0.25)}'
     + '.sr-route-badge.cycling{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.25)}'
     + '.sr-route-badge.running{background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b);border:1px solid rgba(245,158,11,0.25)}'
     + '.sr-route-badge.walking{background:rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);border:1px solid rgba(148,163,184,0.25)}'
-    + '.sr-mini-preview{display:none;gap:8px}'
+    + '.sr-route-list{display:flex;flex-direction:column;gap:5px}'
+    // ── View-all footer ──
+    + '.sr-view-all{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:8px;padding:6px 8px;border-radius:8px;border:1px dashed rgba(6,182,212,0.3);background:rgba(6,182,212,0.05);color:var(--accent,#06b6d4);font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
+    + '.sr-view-all:hover{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.5)}'
+    + '.sr-view-all:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // ── Mini preview ──
+    + '.sr-mini-preview{display:none;gap:8px;align-items:center}'
     + '[data-widget-state="mini"] .sr-card-strip{display:none!important}'
+    + '[data-widget-state="mini"] .sr-summary-strip{display:none!important}'
+    + '[data-widget-state="mini"] .sr-view-all{display:none!important}'
     + '[data-widget-state="mini"] .sr-mini-preview{display:flex!important}'
-    + '.sr-empty-body{padding:6px 0 4px;text-align:center}'
-    + '.sr-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
-    + '.sr-cta{height:30px;padding:0 12px;border-radius:6px;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}'
-    + '.sr-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px)}'
-    + '@media (prefers-reduced-motion:reduce){.sr-route-row,.sr-cta{transition:none!important}}';
+    + '.sr-mp-ico{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(6,182,212,0.10));border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}'
+    + '.sr-mp-count{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
+    + '.sr-mp-sub{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:1px}'
+    // ── Empty state ──
+    + '.sr-empty-body{padding:8px 0 4px;text-align:center}'
+    + '.sr-empty-ico{font-size:30px;margin-bottom:6px;opacity:0.9}'
+    + '.sr-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 10px}'
+    + '.sr-cta{height:34px;padding:0 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}'
+    + '.sr-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px);box-shadow:0 4px 14px rgba(6,182,212,0.25)}'
+    + '.sr-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '@media (prefers-reduced-motion:reduce){.sr-route-row,.sr-sum-chip,.sr-view-all,.sr-cta{transition:none!important}.sr-route-row:hover{transform:none}.sr-cta:hover{transform:none}}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -60,10 +90,31 @@
     return [];
   }
 
+  // Open the Saved Routes panel. When routeId is provided, pre-select that
+  // route (deep-link). Falls back to the legacy globalShowPanel path when the
+  // right inspector isn't available.
+  function _openPanel(routeId) {
+    if (typeof window === 'undefined') return;
+    var props = routeId ? { routeId: routeId } : null;
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('saved-routes', props);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('saved-routes');
+    } catch (_) {}
+  }
+
   function _activityBadge(act) {
     var cls = (act === 'hiking' || act === 'cycling' || act === 'running' || act === 'walking') ? act : 'walking';
     var label = act.charAt(0).toUpperCase() + act.slice(1);
     return '<span class="sr-route-badge ' + _esc(cls) + '">' + _esc(label) + '</span>';
+  }
+
+  function _activityIco(act) {
+    return (act === 'hiking' ? '⛰️' : act === 'cycling' ? '🚴' : act === 'running' ? '🏃' : act === 'walking' ? '🚶' : '📍');
   }
 
   var EMPTY_TEMPLATE = (function () {
@@ -71,8 +122,9 @@
     return '<style>' + SR_CSS + '</style>' + window.BaseWidget.container(
       '<div class="sr-widget-root">' + h +
         '<div class="sr-empty-body">' +
-          '<p class="sr-empty-text">No saved routes yet. Create your first route to see it here.</p>' +
-          '<button type="button" class="sr-cta" id="sr-widget-cta"><span aria-hidden="true">＋</span> Create Route</button>' +
+          '<div class="sr-empty-ico" aria-hidden="true">🗺️</div>' +
+          '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No saved routes yet. Create your first route to see it here.</p>' +
+          '<button type="button" class="sr-cta" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">＋</span> Create Route</button>' +
         '</div>' +
       '</div>',
       null,
@@ -84,18 +136,23 @@
     var h = window.BaseWidget.header('📂', 'Saved Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
 
     var miniPreview = '<div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview">' +
-      '<span style="font-size:16px;" aria-hidden="true" data-bind="sr-mp-ico">📂</span>' +
-      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);" data-bind="sr-mp-count">0 routes</span>' +
+      '<div class="sr-mp-ico" aria-hidden="true">📂</div>' +
+      '<div><div class="sr-mp-count" data-bind="sr-mp-count">0 routes</div>' +
+      '<div class="sr-mp-sub" data-bind="sr-mp-sub">--</div></div>' +
     '</div>';
 
-    var cardsHtml = '<div class="sr-card-strip" id="sr-cards-row">' +
-      '<div class="sr-route-row" data-bind="sr-route-0"><span class="sr-route-ico" data-bind="sr-ico-0">📍</span><span class="sr-route-name" data-bind="sr-name-0">--</span><span class="sr-route-meta" data-bind="sr-dist-0">--</span></div>' +
-      '<div class="sr-route-row" data-bind="sr-route-1"><span class="sr-route-ico" data-bind="sr-ico-1">📍</span><span class="sr-route-name" data-bind="sr-name-1">--</span><span class="sr-route-meta" data-bind="sr-dist-1">--</span></div>' +
-      '<div class="sr-route-row" data-bind="sr-route-2"><span class="sr-route-ico" data-bind="sr-ico-2">📍</span><span class="sr-route-name" data-bind="sr-name-2">--</span><span class="sr-route-meta" data-bind="sr-dist-2">--</span></div>' +
+    var summaryStrip = '<div class="sr-summary-strip">' +
+      '<div class="sr-sum-chip"><div class="sr-sum-val" data-bind="sr-sum-routes">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.routes">routes</div></div>' +
+      '<div class="sr-sum-chip"><div class="sr-sum-val accent" data-bind="sr-sum-km">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.totalKm">total km</div></div>' +
+      '<div class="sr-sum-chip"><div class="sr-sum-val green" data-bind="sr-sum-act">0</div><div class="sr-sum-lbl" data-i18n="widget.savedRoutes.activities">activities</div></div>' +
     '</div>';
+
+    var cardsHtml = '<div class="sr-route-list sr-card-strip" id="sr-cards"></div>';
+
+    var viewAll = '<button type="button" class="sr-view-all" id="sr-view-all" data-i18n="widget.savedRoutes.viewAll">View all routes →</button>';
 
     return '<style>' + SR_CSS + '</style>' + window.BaseWidget.container(
-      '<div class="sr-widget-root">' + h + miniPreview + '<div class="sr-w-body">' + cardsHtml + '</div></div>',
+      '<div class="sr-widget-root">' + h + miniPreview + '<div class="sr-w-body">' + summaryStrip + cardsHtml + viewAll + '</div></div>',
       null,
       { labelledBy: 'saved-routes-widget-title' }
     );
@@ -106,39 +163,79 @@
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
     };
-    var setHtml = function (bind, val) {
-      var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
-      for (var i = 0; i < els.length; i++) { els[i].innerHTML = String(val == null ? '' : val); }
-    };
 
     if (!routes || routes.length === 0) {
       slotEl.innerHTML = EMPTY_TEMPLATE;
       var cta = slotEl.querySelector('#sr-widget-cta');
       if (cta && typeof cta.addEventListener === 'function') {
-        cta.addEventListener('click', function () {
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('saved-routes');
-          }
+        cta.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          _openPanel();
         });
       }
       return;
     }
 
+    slotEl.innerHTML = POPULATED_TEMPLATE;
+
     var sorted = routes.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     var top = sorted.slice(0, 3);
 
+    // ── Summary chips ──
+    var totalKm = 0;
+    var actSet = {};
+    for (var ri = 0; ri < routes.length; ri++) {
+      totalKm += (routes[ri].distance || 0);
+      actSet[routes[ri].activity || 'hiking'] = true;
+    }
+    setText('sr-sum-routes', routes.length);
+    setText('sr-sum-km', totalKm > 0 ? totalKm.toFixed(1) : '0');
+    setText('sr-sum-act', Object.keys(actSet).length);
     setText('sr-mp-count', routes.length + ' route' + (routes.length !== 1 ? 's' : ''));
+    setText('sr-mp-sub', (totalKm > 0 ? totalKm.toFixed(1) + ' km' : '') + ' · ' + Object.keys(actSet).length + ' activities');
 
-    for (var di = 0; di < 3; di++) {
-      if (di < top.length) {
-        var r = top[di];
-        setHtml('sr-ico-' + di, (r.activity === 'hiking' ? '⛰️' : r.activity === 'cycling' ? '🚴' : r.activity === 'running' ? '🏃' : r.activity === 'walking' ? '🚶' : '📍'));
-        setText('sr-name-' + di, r.name || 'Untitled');
-        setText('sr-dist-' + di, (r.distance || 0).toFixed(1) + ' km');
-      } else {
-        setText('sr-name-' + di, '--');
-        setText('sr-dist-' + di, '--');
+    // ── Route rows (up to 3, clickable → deep-link) ──
+    var listEl = slotEl.querySelector('#sr-cards');
+    if (listEl) {
+      var rowsHtml = '';
+      for (var di = 0; di < 3; di++) {
+        if (di < top.length) {
+          var r = top[di];
+          rowsHtml += '<div class="sr-route-row" data-route-id="' + _esc(r.id || '') + '" role="button" tabindex="0" aria-label="Open route ' + _esc(r.name || 'Untitled') + '">' +
+            '<span class="sr-route-ico" aria-hidden="true">' + _activityIco(r.activity) + '</span>' +
+            '<span class="sr-route-name">' + _esc(r.name || 'Untitled') + '</span>' +
+            '<span class="sr-route-meta">' + (r.distance != null ? r.distance.toFixed(1) + ' km' : '--') + '</span>' +
+            _activityBadge(r.activity) +
+          '</div>';
+        }
       }
+      listEl.innerHTML = rowsHtml;
+
+      // Wire row clicks + keyboard activation
+      var rows = listEl.querySelectorAll ? listEl.querySelectorAll('.sr-route-row') : [];
+      for (var ci = 0; ci < rows.length; ci++) {
+        (function (row) {
+          var open = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            _openPanel(row.getAttribute('data-route-id'));
+          };
+          if (typeof row.addEventListener === 'function') {
+            row.addEventListener('click', open);
+            row.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
+            });
+          }
+        })(rows[ci]);
+      }
+    }
+
+    // ── View-all footer → open panel ──
+    var viewAllBtn = slotEl.querySelector('#sr-view-all');
+    if (viewAllBtn && typeof viewAllBtn.addEventListener === 'function') {
+      viewAllBtn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        _openPanel();
+      });
     }
   }
 

@@ -232,6 +232,14 @@
       i18nKey: 'widget.title.achievements'
     });
 
+    // Mini-preview (collapsed state) — earned/total count + percent
+    var miniHtml =
+      '<div class="widget-mini-preview">' +
+        '<span style="font-size:14px;" aria-hidden="true">🏆</span>' +
+        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + earnedCount + ' / ' + totalCount + ' badges</span>' +
+        '<span style="margin-left:auto;font-size:12px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +
+      '</div>';
+
     var bodyHtml =
       nearestHtml +
       '<div style="display:flex;gap:10px;">' +
@@ -242,7 +250,7 @@
         '' + _t('stats.panel.view.all') + ' <span style="font-size:7px;">↳</span>' +
       '</div>';
 
-    return window.BaseWidget.container(headerHtml + bodyHtml, 'achievements-widget', { labelledBy: 'achievements-widget-title' });
+    return window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'achievements-widget', { labelledBy: 'achievements-widget-title' });
   }
 
   function applyI18n(rootHtml, locale) {

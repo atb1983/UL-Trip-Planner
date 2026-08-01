@@ -40,13 +40,19 @@
     + '.adv-stats{display:flex;gap:10px;margin-top:auto;padding-top:8px;font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '.adv-stats span strong{color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:850;margin-right:2px}'
     + '.last-adventure-empty-body{padding:6px 0 4px}'
-    + '.last-adventure-empty-text{font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 14px}';
+    + '.last-adventure-empty-text{font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 14px}'
+    + '.la-mini-name{flex:1;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
+    + '.la-mini-stats{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-left:auto;white-space:nowrap}';
 
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('🤾', 'Last Adventure', 'None', { titleId: 'last-adventure-widget-title', i18nKey: 'widget.title.lastAdventure' });
     return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
-      h + '<div class="widget-body" style="text-align:center;padding:10px 4px 4px;">'+
+      h + '<div class="widget-mini-preview" style="gap:8px;">'+
+        '<span style="font-size:15px;" aria-hidden="true">🏔️</span>'+
+        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</span>'+
+      '</div>'+
+      '<div class="widget-body" style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🏔️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.lastAdventure.emptyDesc">Plan your first trip and start exploring the outdoors.</div>'+
@@ -60,7 +66,12 @@
   var POPULATED_TEMPLATE = (function () {var h = window.BaseWidget.header('🤾', 'Last Adventure', null,
       { titleId: 'last-adventure-widget-title', metaHtml: '<span class="w-meta" data-bind="last-adventure-meta" style="color:#10b981;background:rgba(16,185,129,0.12);">Completed</span>', i18nKey: 'widget.title.lastAdventure' });
     return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
-      h + '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
+      h + '<div class="widget-mini-preview" style="gap:8px;">'+
+        '<span style="font-size:15px;" aria-hidden="true">⛰️</span>'+
+        '<span class="la-mini-name" data-bind="last-adventure-mini-name">Last trip</span>'+
+        '<span class="la-mini-stats" data-bind="last-adventure-mini-stats"></span>'+
+      '</div>'+
+      '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
         '<div class="adv-img" aria-hidden="true">⛰️</div>'+
         '<div class="adv-body">'+
           '<h3 class="adv-name" data-bind="last-adventure-name"></h3>'+
@@ -196,6 +207,18 @@
     if (bw !== null) statsParts.push('<span><strong>' + bw.toFixed(1) + ' kg</strong></span>');
     var statsEl = slotEl.querySelector('[data-bind="last-adventure-stats"]');
     if (statsEl) statsEl.innerHTML = statsParts.join('');
+
+    // Mini-preview (collapsed state) — emoji + name + compact stat line
+    var miniNameEl = slotEl.querySelector('[data-bind="last-adventure-mini-name"]');
+    if (miniNameEl) miniNameEl.textContent = name;
+    var miniStatsEl = slotEl.querySelector('[data-bind="last-adventure-mini-stats"]');
+    if (miniStatsEl) {
+      var mParts = [];
+      if (km !== null) mParts.push(Math.round(km) + ' km');
+      if (elev !== null) mParts.push(Math.round(elev).toLocaleString() + 'm');
+      if (when) mParts.push(when);
+      miniStatsEl.textContent = mParts.join(' · ');
+    }
   }
 
   function unmountLastAdventureWidget(slotEl) {

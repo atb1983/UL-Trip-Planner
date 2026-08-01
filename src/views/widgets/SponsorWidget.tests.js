@@ -1,12 +1,12 @@
 /**
- * SponsorWidget.tests.js — dashboard "Enjoying Trip Dialed?" support card tests.
+ * SponsorWidget.tests.js — dashboard "Sponsored Gear" carousel tests.
  *
  * Coverage (5 groups):
- *   1. Source check — no ESM, window-attached.
- *   2. Mount renders support card with coffee emoji + CTA link.
- *   3. CTA link points to Buy Me a Coffee URL.
- *   4. Locale folding — en vs es.
- *   5. Unmount clears slot.
+ *   1. Source check — no ESM, window-attached contract.
+ *   2. Mount renders the carousel card with sponsor content + CTA.
+ *   3. CTA link points to the sponsor URL (target=_blank, noopener).
+ *   4. Slide indicators (dots) render for every sponsor.
+ *   5. Unmount clears slot + locale folding en/es.
  *
  * Run:    node src/views/widgets/SponsorWidget.tests.js
  */
@@ -20,7 +20,7 @@ const vm = require('vm');
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
-    console.log(`\n${name}`);
+    console.log('\n' + name);
     const t = new SimpleTester();
     return Promise.resolve(fn(t)).then(() => {
       this.passed += t.passed; this.failed += t.failed;
@@ -29,11 +29,11 @@ class SimpleTester {
   }
   assert(cond, msg) {
     if (cond) { this.passed++; }
-    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
   }
   report() {
-    console.log(`\n${this.passed} passed, ${this.failed} failed`);
-    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
     return this.failed === 0;
   }
 }
@@ -51,16 +51,20 @@ function buildMockSlot() {
   const slot = {
     id: 'slot-sponsor',
     _innerHTML: '',
-    _clickHandlers: {},
-    _textByFingerprint: {},
+    _attrs: {},
+    _handlers: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    getAttribute(k) { return this._attrs[k] || null; },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); },
+    removeAttribute(k) { delete this._attrs[k]; },
     addEventListener(type, fn) {
-      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
-      this._clickHandlers[type].push(fn);
+      if (!this._handlers[type]) this._handlers[type] = [];
+      this._handlers[type].push(fn);
     },
     querySelector() { return null; },
-    _mkNode() { return null; },
+    querySelectorAll() { return []; },
   };
   return slot;
 }
@@ -70,11 +74,31 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const win = {
-    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: { getItem() { return locale; }, setItem() {}, removeItem() {} },
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
+    matchMedia() { return { matches: false }; },
     addEventListener() {},
     console: console,
+    BaseWidget: {
+      header: function (emoji, title, meta, opts2) {
+        const i18nKey = opts2 && opts2.i18nKey;
+        let displayTitle = title;
+        if (i18nKey && win.i18nDict && win.i18nDict[i18nKey]) {
+          const entry = win.i18nDict[i18nKey];
+          displayTitle = entry[locale] || entry.en || title;
+        }
+        return '<div class="w-h" id="' + ((opts2 && opts2.titleId) || '') + '"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + displayTitle + '</span></div>';
+      },
+      container: function (body, extraClass, cOpts) {
+        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '" role="region"' +
+          (cOpts && cOpts.labelledBy ? ' aria-labelledby="' + cOpts.labelledBy + '"' : '') + '>' + body + '</div>';
+      }
+    },
+    WidgetRegistry: {
+      register: function () {},
+      has: function () { return false; }
+    }
   };
   const sb = {
     console: console,
@@ -89,9 +113,9 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?',   es: '¿Disfrutando Trip Dialed?' },
-    'dashboard.widget.sponsor.body':  { en: 'Support development with a small donation.', es: 'Apoya el desarrollo con una pequeña donación.' },
-    'dashboard.widget.sponsor.cta':   { en: '☕ Buy me a coffee',       es: '☕ Invítame un café' },
+    'widget.title.sponsoredGear': { en: 'Sponsored Gear', es: 'Equipo Patrocinado' },
+    'sponsorSlideshow.pill': { en: 'SPONSORED', es: 'PATROCINADO' },
+    'sponsorSlideshow.cta': { en: 'Shop Now ↗', es: 'Comprar Ahora ↗' },
   };
 }
 
@@ -107,59 +131,64 @@ async function runTests() {
       'mount function attached to window.mountSponsorWidget');
     t.assert(/window\.unmountSponsorWidget\s*=/.test(mjsSrc),
       'unmount function attached to window.unmountSponsorWidget');
+    t.assert(!/f1c40f/.test(mjsSrc),
+      'legacy flat-yellow #f1c40f removed');
+    t.assert(/sponsor-widget/.test(mjsSrc),
+      'container class sponsor-widget present');
   });
 
-  await tester.group('mount renders support card with coffee emoji + CTA link', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+  await tester.group('mount renders the carousel card with sponsor content', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot);
-    t.assert(slot._innerHTML.includes('support-widget'),
-      'support template mounted');
-    t.assert(slot._innerHTML.includes('Enjoying Trip Dialed?'),
-      'widget title rendered');
-    t.assert(slot._innerHTML.includes('Support development'),
-      'widget body text rendered');
-    t.assert(slot._innerHTML.includes('Buy me a coffee'),
-      'CTA text rendered');
+    t.assert(slot._innerHTML.includes('sponsor-widget'), 'renders widget card class');
+    t.assert(slot._innerHTML.includes('sp-carousel'), 'renders carousel region');
+    t.assert(slot._innerHTML.includes('sp-hero-card'), 'renders hero card');
+    t.assert(slot._innerHTML.includes('UltaMid 2'), 'renders first sponsor name');
+    t.assert(slot._innerHTML.includes('Hyperlite Mountain Gear'), 'renders sponsor brand');
+    t.assert(slot._innerHTML.includes('sp-sponsored-pill'), 'renders SPONSORED pill');
+    t.assert(slot._innerHTML.includes('sp-hero-cta'), 'renders CTA link');
+    t.assert(slot._innerHTML.includes('sp-carousel-dot'), 'renders slide dots');
+    t.assert(slot.getAttribute('data-sp-slot-key'), 'stores slot key attribute for timer cleanup');
   });
 
-  await tester.group('CTA link points to Buy Me a Coffee URL', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+  await tester.group('CTA link points to the sponsor URL securely', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot);
-    t.assert(slot._innerHTML.includes('buymeacoffee.com'),
-      'CTA link contains buymeacoffee.com URL');
-    t.assert(slot._innerHTML.includes('tripdialed'),
-      'CTA link references tripdialed username');
-    t.assert(slot._innerHTML.includes('target="_blank"'),
-      'CTA opens in new tab');
-    t.assert(slot._innerHTML.includes('rel="noopener noreferrer"'),
-      'CTA has noopener noreferrer for security');
+    t.assert(slot._innerHTML.includes('hyperlitemountaingear.com/products/ultamid-2'),
+      'CTA href references the first sponsor product');
+    t.assert(slot._innerHTML.includes('target="_blank"'), 'CTA opens in new tab');
+    t.assert(slot._innerHTML.includes('rel="noopener nofollow"'),
+      'CTA has noopener nofollow for security');
   });
 
-  await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
+  await tester.group('slide indicators render for every sponsor', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountSponsorWidget(slot);
+    // Match the dot buttons only — `sp-carousel-dots` (container) must NOT count.
+    const dotMatches = slot._innerHTML.match(/class="sp-carousel-dot(\s|")/g) || [];
+    t.assert(dotMatches.length === 5, 'renders 5 dots for 5 sponsors (got ' + dotMatches.length + ')');
+    t.assert(slot._innerHTML.includes('aria-selected="true"'), 'active dot has aria-selected=true');
+    t.assert(slot._innerHTML.includes('--sp-accent:'), 'card carries accent CSS var');
+  });
+
+  await tester.group('locale folding — es renders Spanish without English leak', (t) => {
+    const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot, { locale: 'es' });
-    t.assert(slot._innerHTML.includes('¿Disfrutando Trip Dialed?'),
-      'locale=es: widget.title renders Spanish');
-    t.assert(slot._innerHTML.includes('Apoya el desarrollo'),
-      'locale=es: widget.body renders Spanish');
-    t.assert(slot._innerHTML.includes('Invítame un café'),
-      'locale=es: widget.cta renders Spanish');
-    t.assert(slot._innerHTML.indexOf('Enjoying Trip Dialed?') === -1,
-      'locale=es does NOT leak English title');
+    t.assert(slot._innerHTML.includes('Equipo Patrocinado'), 'locale=es: widget title renders Spanish');
+    t.assert(slot._innerHTML.includes('PATROCINADO'), 'locale=es: SPONSORED pill renders Spanish');
+    t.assert(slot._innerHTML.indexOf('Sponsored Gear') === -1, 'locale=es does NOT leak English title');
   });
 
   await tester.group('unmountSponsorWidget clears the slot', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot);

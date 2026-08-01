@@ -184,6 +184,27 @@
   });
 
 
+  WR.registerMeta('PackWeightSummary', {
+    label: 'Pack Weight', icon: '⚖️', accent: '#a78bfa',
+    category: 'gear', type: 'grid',
+    desc: 'Quick pack weight total and carry/worn/consumable breakdown.',
+    pluginId: 'gearInventory'
+  });
+
+  WR.registerMeta('ElevationProfile', {
+    label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b',
+    category: 'activity', type: 'grid',
+    desc: 'Elevation gain/loss preview for your most recent saved route.',
+    pluginId: 'map'
+  });
+
+  WR.registerMeta('HydrationTracker', {
+    label: 'Hydration', icon: '💧', accent: '#3b82f6',
+    category: 'activity', type: 'grid',
+    desc: 'Daily water target, rate, and electrolytes for your next trip.',
+    pluginId: 'nutrition'
+  });
+
   WR.registerMeta('Forecast', {
     label: 'Weather Window', icon: '🌤️', accent: '#3b82f6',
     category: 'cond', type: 'grid',

@@ -305,6 +305,11 @@ function makeMockNode(canvas, fingerprint) {
     _className: attrs['class'] || '',
     _fingerprint: fingerprint,
     _attrs: attrs,
+    // _slotHasVisibleWidget() reads el.style.display during the mount
+    // path (globalArrangeDashboardWidgets / globalUpdateCanvasTools) —
+    // without a style object that read throws and the customize-button
+    // wiring (which lives after it) never runs.
+    style: {},
     _clickHandlers: canvas._clickHandlers,
     addEventListener(type, fn) {
       // Push onto the SHARED canvas._clickHandlers (same object reference)
@@ -413,6 +418,16 @@ function makeMockNode(canvas, fingerprint) {
       var scope = html.substring(fpIdx, fpIdx + 4000);
       return _mockQuerySelectorAll(scope, selector, canvas);
     },
+    // Delegate querySelector to the parent canvas (scoped to fingerprint)
+    // so compound lookups like toolsBar.querySelector('.pill') resolve
+    // instead of throwing on a missing method.
+    querySelector: function (selector) {
+      var html = canvas._innerHTML;
+      var fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return null;
+      var scope = html.substring(fpIdx, fpIdx + 4000);
+      return _simpleQuerySelector(scope, selector, canvas);
+    },
   };
   return node;
 }
@@ -503,7 +518,23 @@ function buildSandbox(opts) {
 
   const canvas = buildMockCanvas();
   const mockDoc = {
-    getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
+    getElementById(id) {
+      if (id === 'shell-canvas') return canvas;
+      // General fallback: resolve any element whose id is present in the
+      // canvas markup (canvas is the only mount surface in this suite).
+      // This lets globalUpdateCanvasTools() reach its customize-button
+      // wiring (it early-returns when #dashboard-canvas-tools or the two
+      // grids resolve to null) — the D.4 group dispatches clicks on that
+      // button. Mirrors the headerMock null-query pattern below.
+      return canvas.querySelector('#' + id);
+    },
+    // Mount path queries document-level elements (home-location chip,
+    // WAM slot lists, canvas-filters-bar). Delegate to the canvas mock
+    // (the only mount surface in this suite) so the full mount path
+    // — including globalUpdateCanvasTools()'s customize-button wiring —
+    // can run. Selectors the canvas mock can't resolve return null.
+    querySelector(sel) { return canvas.querySelector(sel); },
+    querySelectorAll() { return { length: 0, forEach: function () {} }; },
   };
 
   const sb = {
@@ -953,7 +984,9 @@ async function runTests() {
       // Track which function was called.
       var panelCalls = [];
       var modalCalls = [];
+      var toastCalls = [];
       sb.sandbox.window.globalShowPanel = function (id, props) { panelCalls.push({ id: id, props: props }); };
+      sb.sandbox.window.globalShowToast = function (title, msg, opts) { toastCalls.push({ title: title, msg: msg, opts: opts }); };
       sb.sandbox.window.globalOpenPreferencesModal = function (section) { modalCalls.push(section); };
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
@@ -971,14 +1004,19 @@ async function runTests() {
       const click3 = new sb.sandbox.window.Event('click', { bubbles: true });
       customize.dispatchEvent(click3);
       t.assert(panelCalls.length === 3, 'all 3 clicks call globalShowPanel (got ' + panelCalls.length + ')');
-      // Fallback: when globalShowPanel is missing, uses globalOpenPreferencesModal.
+      // Fallback: when globalShowPanel is missing, the customize chain
+      // falls through to the last-resort globalShowToast (the
+      // globalOpenPreferencesModal fallback was removed when the chain was
+      // consolidated — mirror the current handler's real fallback).
       delete sb.sandbox.window.globalShowPanel;
       panelCalls.length = 0;
       modalCalls.length = 0;
+      toastCalls.length = 0;
       const click4 = new sb.sandbox.window.Event('click', { bubbles: true });
       customize.dispatchEvent(click4);
       t.assert(panelCalls.length === 0, 'no globalShowPanel call when function missing');
-      t.assert(modalCalls.length === 1, 'fallback: globalOpenPreferencesModal called (got ' + modalCalls.length + ')');
+      t.assert(toastCalls.length === 1, 'fallback: last-resort globalShowToast called (got ' + toastCalls.length + ')');
+      t.assert(modalCalls.length === 0, 'globalOpenPreferencesModal NOT in the customize chain (got ' + modalCalls.length + ')');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
