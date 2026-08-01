@@ -1024,8 +1024,8 @@
 
     const cachedFavs = localStorage.getItem('insp_cache_favorites');
     const cachedFavsTime = localStorage.getItem('insp_cache_favorites_timestamp');
-    const cachedAstro = localStorage.getItem('insp_cache_astro');
-    const cachedAstroTime = localStorage.getItem('insp_cache_astro_timestamp');
+    const cachedAstro = localStorage.getItem('insp_cache_astro_v3');
+    const cachedAstroTime = localStorage.getItem('insp_cache_astro_v3_timestamp');
     const cachedNearby = localStorage.getItem('insp_cache_nearby');
     const cachedNearbyLat = localStorage.getItem('insp_cache_nearby_lat');
     const cachedNearbyLon = localStorage.getItem('insp_cache_nearby_lon');
@@ -1080,8 +1080,8 @@
             localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
           }
           if (data.astroEventsData) {
-            localStorage.setItem('insp_cache_astro', JSON.stringify(data.astroEventsData));
-            localStorage.setItem('insp_cache_astro_timestamp', Date.now().toString());
+            localStorage.setItem('insp_cache_astro_v3', JSON.stringify(data.astroEventsData));
+            localStorage.setItem('insp_cache_astro_v3_timestamp', Date.now().toString());
           }
           if (data.discoveryPlaces) {
             localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
@@ -1090,7 +1090,7 @@
           }
 
           const favs = JSON.parse(localStorage.getItem('insp_cache_favorites') || '[]');
-          const astro = JSON.parse(localStorage.getItem('insp_cache_astro') || '{}');
+          const astro = JSON.parse(localStorage.getItem('insp_cache_astro_v3') || '{}');
           const nearby = JSON.parse(localStorage.getItem('insp_cache_nearby') || '[]');
 
           handleAllData(favs, nearby, astro, false);

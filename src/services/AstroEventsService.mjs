@@ -33,6 +33,20 @@ import { execFileSync } from 'child_process';
 import { createTtlCache } from '../../Utils/Cache.mjs';
 import { formatDateYMD } from '../../Utils/Date.mjs';
 import { getApiKey } from '../../Utils/EnvKey.mjs';
+// Astronomy Engine (npm, MIT) — computes REAL upcoming celestial events
+// locally (solar/lunar eclipses, new/full moons, planet conjunctions).
+// Synchronous and dependency-free at runtime (no API keys, no rate
+// limits) — it fits this service's sync execFileSync model. Meteor-shower
+// peaks come from the annual almanac below (they recur on fixed calendar
+// dates every year — real events, not fabricated entries).
+//
+// IMPORTANT — build-pipeline constraint: this import MUST stay on a
+// single line. server/build-legacy-pipeline.js strips lines starting
+// with `import` from .mjs files inlined into the browser bundle; a
+// multi-line import leaves the orphaned `} from 'astronomy-engine';`
+// behind, which surfaces as "unexpected garbage after module" and
+// breaks the whole <script type="module"> block.
+import { SearchGlobalSolarEclipse, SearchLunarEclipse, SearchMoonQuarter, PairLongitude, Body } from 'astronomy-engine';
 
 // ─── Native equivalents (replacing gas-shim globals) ─────────────
 
@@ -56,6 +70,143 @@ function isNasaKeyMissing() {
 }
 function getIpgKey() {
   return getApiKey('IPGEOLOCATION_KEY');
+}
+
+/**
+ * Real annual meteor-shower peak almanac (major northern-hemisphere
+ * showers). Dates are the canonical published peak nights; these are REAL
+ * recurring astronomical events — NOT fabricated entries.
+ */
+const REAL_METEOR_SHOWERS = [
+  { month: 1,  day: 3,  name: 'Quadrantids',     zhr: 120 },
+  { month: 4,  day: 22, name: 'Lyrids',          zhr: 18 },
+  { month: 5,  day: 6,  name: 'Eta Aquariids',   zhr: 50 },
+  { month: 7,  day: 30, name: 'Delta Aquariids', zhr: 25 },
+  { month: 8,  day: 12, name: 'Perseids',        zhr: 100 },
+  { month: 10, day: 21, name: 'Orionids',        zhr: 20 },
+  { month: 11, day: 17, name: 'Leonids',         zhr: 15 },
+  { month: 12, day: 13, name: 'Geminids',        zhr: 150 },
+  { month: 12, day: 22, name: 'Ursids',          zhr: 10 }
+];
+
+/**
+ * True only in the Node/server context where the `astronomy-engine`
+ * import above resolves. In the browser-inlined copy the build pipeline
+ * strips the import line, so `Body`/`SearchGlobalSolarEclipse` etc. are
+ * undefined — guard every usage so the inlined module still parses and
+ * the computed-events path degrades to [] instead of throwing.
+ */
+const ASTRONOMY_ENGINE_AVAILABLE =
+  typeof SearchGlobalSolarEclipse === 'function' &&
+  typeof Body === 'object' && Body !== null;
+
+/** Major planet pairs scanned for geocentric ecliptic-longitude conjunctions. */
+const PLANET_CONJ_PAIRS = ASTRONOMY_ENGINE_AVAILABLE ? [
+  [Body.Mercury, Body.Venus, 'Mercury', 'Venus'],
+  [Body.Mercury, Body.Mars, 'Mercury', 'Mars'],
+  [Body.Mercury, Body.Jupiter, 'Mercury', 'Jupiter'],
+  [Body.Mercury, Body.Saturn, 'Mercury', 'Saturn'],
+  [Body.Venus, Body.Mars, 'Venus', 'Mars'],
+  [Body.Venus, Body.Jupiter, 'Venus', 'Jupiter'],
+  [Body.Venus, Body.Saturn, 'Venus', 'Saturn'],
+  [Body.Mars, Body.Jupiter, 'Mars', 'Jupiter'],
+  [Body.Mars, Body.Saturn, 'Mars', 'Saturn'],
+  [Body.Jupiter, Body.Saturn, 'Jupiter', 'Saturn']
+] : [];
+
+/**
+ * Compute REAL upcoming celestial events with astronomy-engine (solar/lunar
+ * eclipses, new/full moons, planet conjunctions) plus the meteor-shower
+ * almanac, all within [startDate, startDate + daysAhead]. Synchronous.
+ * Never throws — returns [] on any failure so the NASA NEO path always
+ * survives. This replaces the old fabricated `_getMockEvents` calendar
+ * entries with events that genuinely happen.
+ */
+function _computeRealUpcomingEvents(startDate, daysAhead) {
+  if (!ASTRONOMY_ENGINE_AVAILABLE) return [];
+  const events = [];
+  try {
+    const startMs = startDate.getTime();
+    const windowEnd = startMs + daysAhead * 86400000;
+    const pushIfInWindow = (name, d, type, extra) => {
+      if (!d) return;
+      const t = d instanceof Date ? d.getTime() : new Date(d).getTime();
+      if (isNaN(t) || t < startMs || t > windowEnd) return;
+      const ev = { name, date: new Date(t), type };
+      if (extra) Object.assign(ev, extra);
+      events.push(ev);
+    };
+
+    // Solar eclipses (loop to catch multiple within the window)
+    let solarFrom = startDate;
+    for (let i = 0; i < 4; i++) {
+      const info = SearchGlobalSolarEclipse(solarFrom, daysAhead);
+      if (!info || !info.peak || !info.peak.date) break;
+      const kind = info.kind === 'total' ? 'Total Solar Eclipse'
+        : info.kind === 'annular' ? 'Annular Solar Eclipse'
+        : info.kind === 'partial' ? 'Partial Solar Eclipse'
+        : 'Solar Eclipse';
+      pushIfInWindow(kind, info.peak.date, 'eclipse');
+      solarFrom = new Date(info.peak.date.getTime() + 86400000);
+    }
+
+    // Lunar eclipses
+    let lunarFrom = startDate;
+    for (let i = 0; i < 4; i++) {
+      const info = SearchLunarEclipse(lunarFrom, daysAhead);
+      if (!info || !info.peak || !info.peak.date) break;
+      const kind = info.kind === 'total' ? 'Total Lunar Eclipse'
+        : info.kind === 'partial' ? 'Partial Lunar Eclipse'
+        : info.kind === 'penumbral' ? 'Penumbral Lunar Eclipse'
+        : 'Lunar Eclipse';
+      pushIfInWindow(kind, info.peak.date, 'eclipse');
+      lunarFrom = new Date(info.peak.date.getTime() + 86400000);
+    }
+
+    // New & full moons (quarter 0 = new, 2 = full)
+    let quarterFrom = startDate;
+    for (let i = 0; i < 30; i++) {
+      const q = SearchMoonQuarter(quarterFrom, daysAhead);
+      if (!q || !q.time || !q.time.date) break;
+      if (q.quarter === 0) pushIfInWindow('New Moon', q.time.date, 'moon');
+      else if (q.quarter === 2) pushIfInWindow('Full Moon', q.time.date, 'moon');
+      quarterFrom = new Date(q.time.date.getTime() + 86400000);
+    }
+
+    // Planet conjunctions — geocentric ecliptic-longitude zero crossings
+    const stepMs = 86400000;
+    for (const [b1, b2, n1, n2] of PLANET_CONJ_PAIRS) {
+      let prevDiff = null;
+      let prevDate = null;
+      for (let i = 0; i <= daysAhead; i++) {
+        const d = new Date(startMs + i * stepMs);
+        const diff = PairLongitude(b1, b2, d);
+        // A true zero crossing near 0° (small |prevDiff| guard avoids the
+        // ±180° wraparound being misread as a conjunction)
+        if (prevDiff !== null && prevDiff > 0 && diff <= 0 && prevDiff < 5 && diff > -5) {
+          const f = prevDiff / (prevDiff - diff); // linear interp within the day
+          const crossMs = prevDate.getTime() + f * stepMs;
+          pushIfInWindow(`Conjunction: ${n1} & ${n2}`, new Date(crossMs), 'planet');
+        }
+        prevDiff = diff;
+        prevDate = d;
+      }
+    }
+
+    // Meteor-shower almanac — annual real peaks (current or next year)
+    const year = startDate.getFullYear();
+    for (const sh of REAL_METEOR_SHOWERS) {
+      for (const y of [year, year + 1]) {
+        const d = new Date(y, sh.month - 1, sh.day, 12, 0, 0);
+        if (d.getTime() >= startMs && d.getTime() <= windowEnd) {
+          pushIfInWindow(`Meteor Shower: ${sh.name}`, d, 'meteor', { zhr: sh.zhr });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[ASTRO] astronomy-engine computation failed:', e && e.message ? e.message : e);
+  }
+  return events;
 }
 
 // 5) Sync HTTP wrapper that mimics UrlFetchApp's response shape
@@ -150,7 +301,11 @@ function fetchSyncUrl(url, options = {}) {
 // ─── Main export ─────────────────────────────────────────────────
 
 export const AstroEventsService = {
-  _cacheKey: "ASTRO_EVENTS_CACHE",
+  // V3 — real astronomy-engine computed events (eclipses, new/full moons,
+  // planet conjunctions, meteor-shower almanac) are now merged into live
+  // results, so bump the cache key to invalidate older payloads that
+  // contained neither the fabricated mocks (V1) nor the computed events (V2).
+  _cacheKey: "ASTRO_EVENTS_CACHE_V3",
 
   /**
    * Fetches astronomical events for a given location and date range.
@@ -168,7 +323,8 @@ export const AstroEventsService = {
     const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
     console.log(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
 
-    // Differentiate cache by mode and location to prevent "sticky" mock data
+    // Differentiate cache by mode and location to prevent stale data
+    // leaking across modes/locations.
     const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
 
@@ -194,13 +350,6 @@ export const AstroEventsService = {
 
     // Ensure startDate is a valid Date object for both logic and formatting
     const safeDate = (startDate instanceof Date && !isNaN(startDate.getTime())) ? startDate : new Date();
-
-    // If in mock mode, bypass all API calls and return mock data directly
-    if (weatherMode === 'mock') {
-      console.log(`> [ASTRO] MOCK MODE ACTIVE: Suppressing all external API calls for ${searchSource}`);
-      const mocks = this._getMockEvents(safeDate, daysAhead);
-      return { events: mocks, lastUpdated: Date.now(), isMock: true };
-    }
 
     // Phase 7: per-user API key from globalThis.currentUser.apiKeys
     // (set by the /api/rpc dispatcher in server.js). Falls back to
@@ -237,13 +386,26 @@ export const AstroEventsService = {
           neos[dateKey].forEach(obj => {
             count++;
             if (obj.close_approach_data && obj.close_approach_data.length > 0) {
-              apiEvents.push({ // Removed duplicate icon from name
+              const ca = obj.close_approach_data[0];
+              // NEO dates: prefer the precise epoch; fall back to the
+              // close_approach_date (YYYY-MM-DD) string when the epoch is
+              // missing/0 so the NEO never lands in the panel with a null
+              // date (which would drop it from the Celestial table/grid).
+              let neoDate = null;
+              if (typeof ca.epoch_date_close_approach === 'number' && ca.epoch_date_close_approach > 0) {
+                neoDate = new Date(ca.epoch_date_close_approach);
+              }
+              if ((!neoDate || isNaN(neoDate.getTime())) && ca.close_approach_date) {
+                neoDate = new Date(ca.close_approach_date + 'T12:00:00');
+              }
+              apiEvents.push({
                 name: `NEO: ${obj.name.replace(/\(|\)/g, '')}`,
-                date: new Date(obj.close_approach_data[0].epoch_date_close_approach),
+                date: (neoDate && !isNaN(neoDate.getTime())) ? neoDate : null,
                 type: "neo",
-                zhr: Math.round(obj.estimated_diameter.meters.estimated_diameter_max),
-              dist: parseFloat(obj.close_approach_data[0].miss_distance.kilometers),
-              link: obj.nasa_jpl_url
+                zhr: obj.estimated_diameter && obj.estimated_diameter.meters
+                  ? Math.round(obj.estimated_diameter.meters.estimated_diameter_max) : null,
+                dist: ca.miss_distance ? parseFloat(ca.miss_distance.kilometers) : null,
+                link: obj.nasa_jpl_url
               });
             }
           });
@@ -275,12 +437,36 @@ export const AstroEventsService = {
       }
     }
 
-    console.log(`> [ASTRO] API Operations Complete. Merging with calendar mocks...`);
-    const mocks = this._getMockEvents(safeDate, daysAhead);
+    console.log(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);
 
-    // Combine and limit to top 50 events.
-    // Handle mixed string/Date types defensively to prevent engine hangs.
-    const combined = [...apiEvents, ...mocks]
+    // Real API events + REAL computed upcoming events. Fabricated calendar
+    // entries (the old _getMockEvents Conjunction/Supermoon/scheduled-shower
+    // rows) are intentionally NOT merged — they confused the Near Events
+    // widget + Celestial Outlook into showing fake events. Astronomy Engine
+    // replaces them with events that genuinely happen (eclipses, moon
+    // phases, planet conjunctions) + a real meteor-shower almanac. Limit to
+    // top 50; handle mixed string/Date types defensively to avoid hangs.
+    const combined = [...apiEvents, ..._computeRealUpcomingEvents(safeDate, daysAhead)]
+      // Dedup by (normalized name|day, except eclipse rows keyed by type|day):
+      // the IPG astronomy API can flag an eclipse happening TODAY while
+      // astronomy-engine also computes it — under different names
+      // ("Solar Eclipse: Active" vs "Total Solar Eclipse") — so a pure
+      // name|day key would miss the duplicate and render two rows. Two
+      // distinct eclipses never occur on the same calendar day, so
+      // type|day for the eclipse type is a safe collapse key.
+      .filter((() => {
+        const seen = new Map();
+        return (ev) => {
+          const t = ev.date instanceof Date ? ev.date.getTime() : new Date(ev.date).getTime();
+          const day = isNaN(t) ? '?' : new Date(t).toISOString().slice(0, 10);
+          const key = ev.type === 'eclipse'
+            ? 'eclipse|' + day
+            : (ev.name || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + day;
+          if (seen.has(key)) return false;
+          seen.set(key, true);
+          return true;
+        };
+      })())
       .sort((a, b) => {
         const timeA = (a.date instanceof Date ? a.date : new Date(a.date)).getTime();
         const timeB = (b.date instanceof Date ? b.date : new Date(b.date)).getTime();
@@ -306,68 +492,6 @@ export const AstroEventsService = {
     return { ...dataToCache, keyMissing: !!nasaKeyMissing };
   },
 
-  /**
-   * Generates mock astronomical events for testing and demonstration.
-   * @param {Date} startDate - The base date for generating events.
-   * @param {number} daysAhead - How many days into the future to generate events.
-   * @returns {Array<Object>} Mock astronomical events.
-   */
-  _getMockEvents(startDate, daysAhead) {
-    const events = [];
-    const baseYear = startDate.getFullYear();
-
-    const addEvent = (name, month, day, type, yearOffset = 0, zhr = 0) => {
-      const eventDate = new Date(baseYear + yearOffset, month, day);
-      if (eventDate >= startDate && (eventDate - startDate) / (1000 * 60 * 60 * 24) <= daysAhead) {
-        events.push({ name, date: eventDate, type, zhr });
-      }
-    };
-
-
-
-    // NEW: Event for "right now" (at the start of the mission window)
-    events.push({
-      name: "Conjunction: Jupiter & Saturn", // Removed duplicate icon from name
-      date: new Date(startDate.getTime()), // Right now, relative to startDate
-      type: "planet",
-      zhr: 0, // Not applicable for conjunction
-      dist: null,
-      link: "https://www.nasa.gov/solar-system/planets/jupiter/"
-    });
-
-    // NEW: Event for "tomorrow" (24 hours from the start of the mission window)
-    events.push({
-      name: "Meteor Shower: Alpha Centaurids", // Removed duplicate icon from name
-      date: new Date(startDate.getTime() + 24 * 60 * 60 * 1000), // Tomorrow, relative to startDate
-      type: "meteor",
-      zhr: 75, // High intensity
-      dist: null,
-      link: "https://www.amsmeteors.org/"
-    });
-
-    // Meteor Showers (Peak Dates)
-    addEvent("Quadrantids", 0, 4, "meteor", 0, 120); // Removed duplicate icon from name
-    addEvent("Lyrids", 3, 22, "meteor", 0, 18); // Removed duplicate icon from name
-    addEvent("Eta Aquariids", 4, 6, "meteor", 0, 50); // Removed duplicate icon from name
-    addEvent("Perseids", 7, 12, "meteor", 0, 100); // Removed duplicate icon from name
-    addEvent("Orionids", 9, 21, "meteor", 0, 25); // Removed duplicate icon from name
-    addEvent("Leonids", 10, 17, "meteor", 0, 15); // Removed duplicate icon from name
-    addEvent("Geminids", 11, 14, "meteor", 0, 150); // Removed duplicate icon from name
-    addEvent("Ursids", 11, 22, "meteor", 0, 10); // Removed duplicate icon from name
-
-    // Planetary & Special Events
-    addEvent("Jupiter at Opposition (Peak View)", 11, 7, "planet");
-    addEvent("Supermoon (Perigee)", 9, 17, "moon");
-    addEvent("Blue Moon", 7, 19, "moon");
-    addEvent("Saturn at Opposition", 8, 8, "planet");
-
-    // Eclipses (Example dates for 2024-2026)
-    addEvent("Total Solar Eclipse", 7, 12, "eclipse", 0); // Adjusted to 2024 for 180-day visibility
-
-    // Sort events chronologically
-    events.sort((a, b) => a.date.getTime() - b.date.getTime());
-    return events;
-  }
 };
 
 if (typeof window !== 'undefined') {

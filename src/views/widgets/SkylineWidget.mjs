@@ -141,7 +141,7 @@
     } catch (_) {}
 
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_astro_events');
+      var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
       if (raw) {
         var data = JSON.parse(raw);
         if (data) {

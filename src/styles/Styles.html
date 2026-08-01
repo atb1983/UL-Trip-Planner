@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-01T06:29:42.390Z
+  Generated: 2026-08-01T08:01:20.562Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -7962,6 +7962,144 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 .cel-hero-accent { color: var(--accent, #06b6d4) !important; }
 .cel-hero-warning { color: var(--warning, #f59e0b) !important; }
+
+/* Clickable hero stat (filter chip behavior) */
+.cel-hero-stat {
+  background: transparent; border: 0; padding: 4px 8px; margin: -4px -4px;
+  border-radius: 6px; cursor: pointer; font: inherit; color: inherit;
+  display: inline-flex; align-items: center; gap: 0;
+  transition: background 0.15s ease, transform 0.15s ease;
+  min-height: 32px;
+}
+.cel-hero-stat:hover { background: rgba(6,182,212,0.10); }
+.cel-hero-stat:active { transform: translateY(1px); }
+.cel-hero-stat:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* Hero icon glow — tied to the next event type via the root data-mode */
+.cel-hero[data-mode="meteor"] .cel-hero-ico { animation: celIcoPulseMeteor 2.4s ease-in-out infinite; }
+.cel-hero[data-mode="moon"]   .cel-hero-ico { animation: celIcoPulseMoon 3s ease-in-out infinite; }
+.cel-hero[data-mode="eclipse"] .cel-hero-ico { animation: celIcoPulseEclipse 2.6s ease-in-out infinite; }
+.cel-hero[data-mode="planet"] .cel-hero-ico { animation: celIcoPulsePlanet 3.4s ease-in-out infinite; }
+.cel-hero[data-mode="neo"]    .cel-hero-ico { animation: celIcoPulseNeo 2.8s ease-in-out infinite; }
+.cel-hero:not([data-mode]) .cel-hero-ico,
+.cel-hero[data-mode="default"] .cel-hero-ico { animation: celIcoPulseDefault 2.4s ease-in-out infinite; }
+
+@keyframes celIcoPulseMeteor {
+  0%, 100% { box-shadow: 0 0 24px rgba(167,139,250,0.12); }
+  50% { box-shadow: 0 0 30px 4px rgba(167,139,250,0.45); }
+}
+@keyframes celIcoPulseMoon {
+  0%, 100% { box-shadow: 0 0 24px rgba(248,250,252,0.10); }
+  50% { box-shadow: 0 0 30px 4px rgba(248,250,252,0.30); }
+}
+@keyframes celIcoPulseEclipse {
+  0%, 100% { box-shadow: 0 0 24px rgba(245,158,11,0.12); }
+  50% { box-shadow: 0 0 30px 4px rgba(245,158,11,0.45); }
+}
+@keyframes celIcoPulsePlanet {
+  0%, 100% { box-shadow: 0 0 24px rgba(167,139,250,0.12); }
+  50% { box-shadow: 0 0 30px 4px rgba(167,139,250,0.38); }
+}
+@keyframes celIcoPulseNeo {
+  0%, 100% { box-shadow: 0 0 24px rgba(6,182,212,0.12); }
+  50% { box-shadow: 0 0 30px 4px rgba(6,182,212,0.5); }
+}
+@keyframes celIcoPulseDefault {
+  0%, 100% { box-shadow: 0 0 24px rgba(6,182,212,0.12); }
+  50% { box-shadow: 0 0 28px 3px rgba(6,182,212,0.42); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cel-hero .cel-hero-ico { animation: none !important; }
+}
+
+/* Next-event spotlight strip inside the hero */
+.cel-hero-spotlight {
+  /* .cel-hero is a flex row with wrap — force the spotlight onto its own
+     full-width row below the title/stats instead of beside them. */
+  flex-basis: 100%; flex-shrink: 0;
+  margin-top: 12px; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: var(--radius-sm, 8px);
+  background: linear-gradient(90deg, rgba(6,182,212,0.12), rgba(167,139,250,0.05));
+  border: 1px solid rgba(6,182,212,0.22);
+  cursor: pointer; user-select: none;
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+  max-width: 100%; min-width: 0;
+}
+.cel-hero-spotlight:hover { border-color: rgba(6,182,212,0.5); box-shadow: 0 0 18px rgba(6,182,212,0.14); }
+.cel-hero-spotlight:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.cel-hero-spot-ico {
+  width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
+  display: grid; place-items: center; font-size: 17px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+}
+.cel-hero-spot-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cel-hero-spot-label {
+  font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--text-tertiary, #64748b);
+}
+.cel-hero-spot-name {
+  font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 15px;
+  color: var(--text-primary, #f8fafc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-hero-spot-meta {
+  font-size: 12px; font-weight: 700; color: var(--text-secondary, #94a3b8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-hero-spot-count {
+  flex-shrink: 0; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12.5px;
+  color: var(--accent, #06b6d4); padding: 5px 12px; border-radius: 999px;
+  background: rgba(6,182,212,0.14); white-space: nowrap;
+}
+
+/* Per-type pulse glow on the spotlight icon (mirrors NearEvents hero modes) */
+.cel-hero-spotlight[data-mode="meteor"] .cel-hero-spot-ico { animation: celSpotPulseMeteor 2.2s ease-in-out infinite; }
+.cel-hero-spotlight[data-mode="moon"]   .cel-hero-spot-ico { animation: celSpotPulseMoon 3s ease-in-out infinite; }
+.cel-hero-spotlight[data-mode="eclipse"] .cel-hero-spot-ico { animation: celSpotPulseEclipse 2.6s ease-in-out infinite; }
+.cel-hero-spotlight[data-mode="planet"] .cel-hero-spot-ico { animation: celSpotPulsePlanet 3.4s ease-in-out infinite; }
+.cel-hero-spotlight[data-mode="neo"]    .cel-hero-spot-ico { animation: celSpotPulseNeo 2.8s ease-in-out infinite; }
+.cel-hero-spotlight:not([data-mode]) .cel-hero-spot-ico,
+.cel-hero-spotlight[data-mode="default"] .cel-hero-spot-ico { animation: celSpotPulseDefault 2.4s ease-in-out infinite; }
+
+@keyframes celSpotPulseMeteor {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); }
+  50% { box-shadow: 0 0 14px 2px rgba(167,139,250,0.55); }
+}
+@keyframes celSpotPulseMoon {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248,250,252,0); }
+  50% { box-shadow: 0 0 14px 3px rgba(248,250,252,0.35); }
+}
+@keyframes celSpotPulseEclipse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
+  50% { box-shadow: 0 0 14px 2px rgba(245,158,11,0.55); }
+}
+@keyframes celSpotPulsePlanet {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); }
+  50% { box-shadow: 0 0 14px 3px rgba(167,139,250,0.45); }
+}
+@keyframes celSpotPulseNeo {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); }
+  50% { box-shadow: 0 0 14px 2px rgba(6,182,212,0.6); }
+}
+@keyframes celSpotPulseDefault {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); }
+  50% { box-shadow: 0 0 12px 2px rgba(6,182,212,0.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cel-hero-spotlight .cel-hero-spot-ico { animation: none !important; }
+}
+
+/* Flash highlight when a hero stat jumps to an event */
+.cel-flash-pulse { animation: celFlashPulse 1.6s ease-out; }
+@keyframes celFlashPulse {
+  0% { box-shadow: 0 0 0 0 rgba(6,182,212,0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(6,182,212,0); }
+  100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cel-flash-pulse { animation: none !important; }
+}
 
 /* Toolbar */
 .cel-full-toolbar {

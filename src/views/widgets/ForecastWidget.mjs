@@ -59,6 +59,18 @@
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
+    // ── Compact header (Forecast first pilot) ────────────────────────
+    // The shared .w-h chrome reserves ~28px for the WAM trigger + 6px
+    // padding + 10px margin ≈ 45px before content. Scoped override for
+    // this widget: tighter card padding, slim header row, smaller trigger.
+    + '[data-widget="Forecast"] .widget{padding:12px 14px}'
+    + '[data-widget="Forecast"] .widget .w-h{padding-bottom:3px;border-bottom-color:rgba(255,255,255,0.08);margin-bottom:6px}'
+    + '[data-widget="Forecast"] .widget .w-h .w-emoji{font-size:13px}'
+    + '[data-widget="Forecast"] .widget .w-h .w-title{font-size:10px;letter-spacing:0.8px}'
+    + '[data-widget="Forecast"] .widget .w-h .wam-trigger{width:22px;height:22px;border-radius:5px}'
+    // Keep the collapsed mini state flush (overrides the compact padding).
+    + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
+    + '[data-widget="Forecast"] .widget[data-widget-state="mini"] .w-h{padding-bottom:0;margin-bottom:0;border-bottom:none}'
     + '@media (prefers-reduced-motion:reduce){.fc-day-card{transition:none!important}.fc-hero,.fc-trend-svg{animation:none!important}}';
 
   function _esc(s) {

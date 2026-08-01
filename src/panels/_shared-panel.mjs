@@ -184,7 +184,7 @@
     var px = opts.classPrefix || '';
     var cp = px ? px + '-' : '';  // "fav-v2-" or ""
 
-    var html = '<div class="' + cp + 'hero">' +
+    var html = '<div class="' + cp + 'hero"' + (opts.mode ? ' data-mode="' + _esc(String(opts.mode)) + '"' : '') + '>' +
       '<div class="' + cp + 'hero-ico" aria-hidden="true">' + (opts.icon || '📋') + '</div>' +
       '<div class="' + cp + 'hero-body">' +
         '<div class="' + cp + 'hero-title">' + (opts.title || '') + '</div>';
@@ -196,9 +196,31 @@
         var strongCls = '';
         if (s.accent) strongCls = ' class="' + cp + 'hero-accent"';
         else if (s.warning) strongCls = ' class="' + cp + 'hero-warning"';
-        html += '<span>' + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</span>';
+        // When a stat carries a `filter` value it renders as a clickable
+        // button so panels can wire it (e.g. activate a category chip).
+        if (s.filter) {
+          html += '<button type="button" class="' + cp + 'hero-stat" data-filter="' + _esc(String(s.filter)) + '">'
+            + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</button>';
+        } else {
+          html += '<span>' + (s.icon ? s.icon + ' ' : '') + '<strong' + strongCls + '>' + _esc(String(s.value)) + '</strong>' + (s.label ? ' ' + s.label : '') + '</span>';
+        }
       }
       html += '</div>';
+    }
+
+    // Optional next-event spotlight strip (live countdown + type-tied glow).
+    // { icon, label, name, type, dateMs, dateText, countdownId }
+    if (opts.nextEvent && opts.nextEvent.name) {
+      var ne = opts.nextEvent;
+      html += '<div class="' + cp + 'hero-spotlight"' + (ne.type ? ' data-mode="' + _esc(String(ne.type)) + '"' : '') + ' role="button" tabindex="0" aria-label="' + _esc(ne.label || 'Next event') + ': ' + _esc(ne.name) + '">'
+        + '<span class="' + cp + 'hero-spot-ico" aria-hidden="true">' + (ne.icon || '🔭') + '</span>'
+        + '<span class="' + cp + 'hero-spot-body">'
+        +   '<span class="' + cp + 'hero-spot-label">' + _esc(ne.label || 'Next event') + '</span>'
+        +   '<span class="' + cp + 'hero-spot-name">' + _esc(ne.name) + '</span>'
+        +   (ne.dateText ? '<span class="' + cp + 'hero-spot-meta">📅 ' + _esc(ne.dateText) + '</span>' : '')
+        + '</span>'
+        + '<span class="' + cp + 'hero-spot-count" id="' + (ne.countdownId || (cp + 'hero-countdown')) + '" data-ts="' + (ne.dateMs || '') + '">' + _esc(ne.countdownText || '') + '</span>'
+        + '</div>';
     }
 
     html += '</div>'; // .hero-body

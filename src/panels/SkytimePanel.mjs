@@ -123,7 +123,7 @@
     } catch (_) {}
 
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_astro_events');
+      var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
       if (raw) {
         var data = JSON.parse(raw);
         if (data) {
@@ -705,7 +705,7 @@
       // Header
       + '<div class="sky-detail-header sky-detail-hdr-v2">'
       +   '<div class="sky-detail-ico">' + icon + '</div>'
-      +   '<div class="pp-flex-1""">'
+      +   '<div class="pp-flex-1">'
       +     '<div class="sky-detail-title">' + timeStr + '</div>'
       +     '<div class="sky-detail-time">🏷️ ' + periodLabel + '</div>'
       +     '<span class="sky-detail-type-pill">' + periodLabel + '</span>'
@@ -791,7 +791,7 @@
       // ── Header: avatar + title + time + type pill ──
       + '<div class="sky-detail-header sky-detail-hdr-v2">'
       +   '<div class="sky-detail-ico">' + icon + '</div>'
-      +   '<div class="pp-flex-1""">'
+      +   '<div class="pp-flex-1">'
       +     '<div class="sky-detail-title">' + _esc(evtTitle || 'Sky Event') + '</div>'
       +     '<div class="sky-detail-time">⏰ ' + _esc(evtTime || '—') + '</div>'
       +     '<span class="sky-detail-type-pill">' + typePill + '</span>'
