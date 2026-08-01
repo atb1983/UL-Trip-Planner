@@ -168,6 +168,30 @@
     return 'https://tile.openstreetmap.org/' + t.zoom + '/' + t.x + '/' + t.y + '.png';
   }
 
+  /** Open the canonical inspector MapPanel, never the legacy MapView modal. */
+  function _openCanonicalMap(props) {
+    // Favourite locations are reference points, not route drafts. Keep this
+    // surface intentionally simple and view-only while preserving the
+    // canonical inspector navigation stack.
+    props = Object.assign({}, props || {}, { readOnly: true });
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        var mounted = window.globalRightInspector.mountPanel('map', props, { push: true });
+        if (mounted !== false) return true;
+      }
+    } catch (_) {}
+    // Do not use globalShowPanel here: its fallback renders getContent() as
+    // static modal HTML and does not boot Leaflet or hydrate Favourite markers.
+    // Failing closed is safer than presenting a misleading blank map, and it
+    // never reintroduces the legacy globalOpenMapView modal.
+    try {
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Map view is not available right now.', 'warning');
+      }
+    } catch (_) {}
+    return false;
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Persistence helpers
   // ═════════════════════════════════════════════════════════════════════
@@ -1709,10 +1733,14 @@
           e.stopPropagation();
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
-          var name = mapBtn.getAttribute('data-name');
-          if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
-            window.globalOpenMapView(lat, lon, name);
-          } else if (typeof globalShowToast === 'function') {
+          var name = mapBtn.getAttribute('data-name');            if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
+              lat: lat,
+              lon: lon,
+              name: name,
+              waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+            })) {
+              return;
+            } else if (typeof globalShowToast === 'function') {
             globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
           }
         });
@@ -2349,10 +2377,14 @@
         e.stopPropagation();
         var lat = parseFloat(btn.getAttribute('data-lat'));
         var lon = parseFloat(btn.getAttribute('data-lon'));
-        var name = btn.getAttribute('data-name');
-        if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
-          window.globalOpenMapView(lat, lon, name);
-        } else if (typeof globalShowToast === 'function') {
+        var name = btn.getAttribute('data-name');          if (!isNaN(lat) && !isNaN(lon) && _openCanonicalMap({
+            lat: lat,
+            lon: lon,
+            name: name,
+            waypoints: [{ lat: lat, lon: lon, name: name, type: 'origin' }]
+          })) {
+            return;
+          } else if (typeof globalShowToast === 'function') {
           globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
         }
       });
@@ -2498,9 +2530,26 @@
           if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'info');
           return;
         }
-        if (typeof window.globalOpenMapView === 'function') {
-          window.globalOpenMapView(center.lat, center.lon, center.name);
-        } else if (typeof globalShowToast === 'function') {
+        var mapPoints = [];
+        for (var pi = 0; pi < places.length; pi++) {
+          var place = places[pi];
+          var placeLat = parseFloat(place.lat);
+          var placeLon = parseFloat(place.lon);
+          if (!isNaN(placeLat) && !isNaN(placeLon)) {
+            mapPoints.push({
+              lat: placeLat,
+              lon: placeLon,
+              name: place.name || '',
+              type: 'waypt'
+            });
+          }
+        }
+        if (!_openCanonicalMap({
+          lat: parseFloat(center.lat),
+          lon: parseFloat(center.lon),
+          name: center.name || '',
+          waypoints: mapPoints
+        }) && typeof globalShowToast === 'function') {
           globalShowToast('Map view is not available.', 'warning');
         }
       });

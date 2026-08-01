@@ -24,30 +24,13 @@
   //    <style> tag never receives `undefined` — the original file had
   //    TEMPLATE reference NE_CSS before its var declaration) ──────────
   var NE_CSS = ''
-    // ── Hero banner — night-sky gradient + rotating starfield ──
-    + '.ne-hero{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius,12px);border:1px solid rgba(167,139,250,0.22);background:linear-gradient(135deg,rgba(167,139,250,0.10) 0%,rgba(6,182,212,0.06) 55%,rgba(245,158,11,0.05) 100%),rgba(7,10,19,0.6);overflow:hidden;margin-bottom:10px}'
-    // Faint scan-line grid (subtle texture, no extra DOM)
-    + '.ne-hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.03) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(255,255,255,0.03) 0 1px,transparent 1px 26px);pointer-events:none}'
-    // Starfield — box-shadow dots on a rotating pseudo-element (same
-    // technique as LunarPhaseWidget's .lunar-emoji-wrap star layers)
-    + '.ne-hero::after{content:"";position:absolute;inset:-20px;background:transparent;border-radius:50%;box-shadow:'
-      + '10px 14px 0 0 rgba(255,255,255,0.45),'
-      + '48px 20px 0 0 rgba(255,255,255,0.32),'
-      + '90px 12px 0 0 rgba(255,255,255,0.4),'
-      + '140px 30px 0 0 rgba(255,255,255,0.3),'
-      + '190px 16px 0 0 rgba(255,255,255,0.35),'
-      + '58px 52px 0 0 rgba(255,255,255,0.28),'
-      + '120px 64px 0 0 rgba(255,255,255,0.36),'
-      + '170px 74px 0 0 rgba(255,255,255,0.3),'
-      + '30px 78px 0 0 rgba(255,255,255,0.26),'
-      + '212px 58px 0 0 rgba(255,255,255,0.33);'
-      + 'animation:ne-stars-drift 16s linear infinite;pointer-events:none}'
-    + '@keyframes ne-stars-drift{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}'
-    // Frosted 🔭 medallion
-    + '.ne-medal{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;border-radius:50%;font-size:22px;background:linear-gradient(135deg,rgba(167,139,250,0.22),rgba(6,182,212,0.14));border:1px solid rgba(167,139,250,0.4);box-shadow:0 0 14px rgba(167,139,250,0.25),inset 0 1px 0 rgba(255,255,255,0.08)}'
+    // ── Hero banner — flat event summary (no grid or random starfield) ──
+    + '.ne-hero{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius,12px);border:1px solid rgba(167,139,250,0.22);background:linear-gradient(135deg,rgba(167,139,250,0.12),rgba(6,182,212,0.07)),var(--card,#111a2e);overflow:hidden;margin-bottom:10px}'
+    + '.ne-medal{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;border-radius:12px;font-size:22px;background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.4);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}'
     + '.ne-hero-body{position:relative;z-index:1;flex:1;min-width:0}'
     + '.ne-hero-tag{font-size:8.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent-purple,#a78bfa);margin-bottom:2px}'
     + '.ne-hero-name{font-family:Outfit,sans-serif;font-weight:800;font-size:13.5px;color:var(--text-primary,#f8fafc);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.ne-hero-when{position:relative;z-index:1;margin-top:3px;font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ne-hero-count{position:relative;z-index:1;flex-shrink:0;font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--warning,#f59e0b);background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.3);padding:3px 9px;border-radius:999px}'
     // ── Event list + cards ──
     + '.ne-list{display:flex;flex-direction:column;gap:8px}'
@@ -80,12 +63,25 @@
     + '.ne-urgency.future{color:var(--text-secondary,#94a3b8);background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.18)}'
     // Empty state
     + '.ne-empty{text-align:center;padding:14px 8px;font-size:10.5px;color:var(--text-tertiary,#64748b)}'
-    // Mini (collapsed) preview
-    + '.ne-mini{display:flex;align-items:center;gap:10px}'
-    + '.ne-mini-ico{display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex-shrink:0;border-radius:9px;font-size:15px;background:linear-gradient(135deg,rgba(167,139,250,0.2),rgba(6,182,212,0.12));border:1px solid rgba(167,139,250,0.3)}'
+    // Mini preview — compact, opaque, and tied to the leading event.
+    + '.ne-mini{display:flex;align-items:center;gap:9px;padding:6px 8px;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.035)}'
+    + '.ne-mini-visual{position:relative;display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;font-size:16px;background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.32);overflow:hidden}'
+    + '.ne-mini-visual::after{content:"";position:absolute;left:5px;right:5px;bottom:4px;height:2px;border-radius:2px;background:currentColor;opacity:.35;transform-origin:left center}'
+    + '.ne-mini-visual[data-mode="sun"]{color:var(--warning,#f59e0b);background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.35);animation:ne-mini-sun 2.8s ease-in-out infinite}'
+    + '.ne-mini-visual[data-mode="meteor"],.ne-mini-visual[data-mode="neo"]{color:var(--accent-purple,#a78bfa);animation:ne-mini-flight 1.8s ease-in-out infinite}'
+    + '.ne-mini-visual[data-mode="eclipse"]{color:var(--text-secondary,#94a3b8);background:rgba(148,163,184,0.14);border-color:rgba(148,163,184,0.32);animation:ne-mini-eclipse 3s ease-in-out infinite}'
+    + '.ne-mini-visual[data-mode="moon"]{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.32);animation:ne-mini-moon 3.2s ease-in-out infinite}'
+    + '.ne-mini-visual[data-mode="planet"]{color:var(--accent-blue,#3b82f6);background:rgba(59,130,246,0.14);border-color:rgba(59,130,246,0.32);animation:ne-mini-planet 3.2s ease-in-out infinite}'
+    + '.ne-mini-visual[data-mode="season"]{color:var(--success,#10b981);background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.32);animation:ne-mini-season 3.4s ease-in-out infinite}'
+    + '@keyframes ne-mini-sun{50%{transform:scale(1.06);box-shadow:0 0 12px rgba(245,158,11,0.42)}}'
+    + '@keyframes ne-mini-flight{0%,100%{transform:translate(0,0)}50%{transform:translate(2px,-2px)}}'
+    + '@keyframes ne-mini-eclipse{50%{box-shadow:inset 7px 0 0 rgba(15,23,42,0.38)}}'
+    + '@keyframes ne-mini-moon{50%{transform:translateY(-1px);box-shadow:0 0 10px rgba(6,182,212,0.35)}}'
+    + '@keyframes ne-mini-planet{50%{transform:rotate(4deg);box-shadow:0 0 10px rgba(59,130,246,0.35)}}'
+    + '@keyframes ne-mini-season{50%{transform:translateY(-1px)}}'
     + '.ne-mini-count{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
     + '.ne-mini-first{font-size:10px;color:var(--text-secondary,#94a3b8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}'
-    // Reduced-motion: kill decorative animation + hover lift
+    // Reduced-motion: keep the event cue static when requested.
     // Hero animation reflects the NEAREST event (data-mode set at mount):
     // each event type gets its own medallion glow pulse + border tint.
     + '.ne-hero[data-mode="sun"]{border-color:rgba(245,158,11,0.45)}'
@@ -113,7 +109,7 @@
     + '.ne-hero[data-mode="moon"] .ne-medal{animation:ne-glow-moon 3s ease-in-out infinite}'
     + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     // Reduced-motion: kill decorative animation + hover lift
-    + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-hero .ne-medal,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-medal,.ne-mini-visual,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}'
     // ── Reskin polish: stronger hierarchy, compact metadata, and state cues ──
     + '.ne-hero{padding:14px 15px;border-radius:var(--radius-lg,16px);gap:13px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 8px 22px rgba(0,0,0,0.18)}'
     + '.ne-medal{width:46px;height:46px;font-size:23px;box-shadow:0 0 18px rgba(167,139,250,0.28),inset 0 1px 0 rgba(255,255,255,0.12)}'
@@ -123,6 +119,10 @@
     + '.ne-hero-count{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:42px;padding:5px 8px;border-radius:12px;line-height:1}'
     + '.ne-hero-count-value{font-family:Outfit,sans-serif;font-size:16px;line-height:1;color:var(--text-primary,#f8fafc)}'
     + '.ne-hero-count-label{font-size:7px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--warning,#f59e0b)}'
+    + '.ne-card.ne-card-featured{background:linear-gradient(105deg,rgba(167,139,250,0.13),rgba(255,255,255,0.025));border-color:rgba(167,139,250,0.36);box-shadow:inset 3px 0 0 rgba(167,139,250,0.85),inset 0 1px 0 rgba(255,255,255,0.06)}'
+    + '.ne-card.ne-card-featured:hover{border-color:rgba(167,139,250,0.58);box-shadow:inset 3px 0 0 rgba(167,139,250,0.95),0 9px 22px rgba(0,0,0,0.24)}'
+    + '.ne-priority{display:inline-flex;align-items:center;gap:3px;width:max-content;margin-bottom:2px;padding:2px 5px;border-radius:999px;color:var(--accent-purple,#a78bfa);background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.25);font-size:7px;font-weight:850;letter-spacing:.55px;text-transform:uppercase;line-height:1}'
+    + '.ne-card-featured .ne-title{color:var(--accent-purple,#a78bfa)}'
     + '.ne-list{gap:7px}'
     + '.ne-card{position:relative;gap:11px;padding:10px 11px;border-radius:var(--radius,12px);min-height:52px;background:linear-gradient(105deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018));box-shadow:inset 0 1px 0 rgba(255,255,255,0.035)}'
     + '.ne-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(0,0,0,0.24),inset 0 1px 0 rgba(255,255,255,0.06)}'
@@ -144,7 +144,7 @@
     + '.ne-loading::before{content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 12px rgba(6,182,212,0.75);animation:ne-loading-pulse 1.2s ease-in-out infinite}'
     + '@keyframes ne-loading-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}'
     + '@media (max-width:420px){.ne-card{padding:9px}.ne-hero-count{min-width:38px}.ne-hero-count-label{font-size:6.5px}.ne-urgency{padding-inline:6px}.ne-title{font-size:11px}}'
-    + '@media (prefers-reduced-motion:reduce){.ne-loading::before{animation:none!important;opacity:.55}}';
+    + '@media (prefers-reduced-motion:reduce){.ne-loading::before{animation:none!important;opacity:.55}.ne-mini-visual::after{transform:none}}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🔭', 'Near Events', null, {
@@ -154,7 +154,7 @@
     return '<style>' + NE_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview ne-mini">' +
-        '<span class="ne-mini-ico" aria-hidden="true">🔭</span>' +
+        '<span class="ne-mini-visual" data-bind="ne-mini-visual" data-mode="default" aria-hidden="true">🔭</span>' +
         '<span class="ne-mini-count" data-bind="ne-count">0</span>' +
         '<span class="ne-mini-first" data-bind="ne-first-event">--</span>' +
       '</div>' +
@@ -163,8 +163,9 @@
         '<div class="ne-hero-body">' +
           '<div class="ne-hero-tag" data-i18n="dashboard.widget.nearEvents.hero">Sky Watch</div>' +
           '<div class="ne-hero-name" data-bind="ne-first-event">--</div>' +
+          '<div class="ne-hero-when" data-bind="ne-first-when">--</div>' +
         '</div>' +
-        '<span class="ne-hero-count" aria-label="Events in the next 7 days"><strong class="ne-hero-count-value" data-bind="ne-count">0</strong><small class="ne-hero-count-label" data-i18n="widget.nearEvents.next7Days">next 7 days</small></span>' +
+        '<span class="ne-hero-count" aria-label="Events in the planning horizon"><strong class="ne-hero-count-value" data-bind="ne-count">0</strong><small class="ne-hero-count-label" data-i18n="widget.nearEvents.eventsAhead">events ahead</small></span>' +
       '</div>' +
       '<div class="ne-list" data-bind="ne-list" role="list" aria-live="polite" aria-busy="true">' +
         '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
@@ -323,21 +324,30 @@
     return 'ne-tile-default';
   }
 
-  // ── Category registry (priority + filter keys) ──────────────────────
-  // Lower priority value = more important. The widget sorts by urgency
-  // (today → tomorrow → future) and THEN by category importance, so the
-  // top 3-4 cards shown are the most notable events for today rather than
-  // whatever the API happened to return first.
+  // ── Category registry (significance + filter keys) ──────────────────
+  // Lower value = more significant. Rare, high-signal events deliberately
+  // outrank routine daily events even when they are weeks or months away.
+  // Proximity remains the tie-breaker within a category.
   var CATEGORY_PRIORITY = {
     eclipse: 10,
-    moon: 20,
-    meteor: 30,
-    sun: 40,
-    golden: 50,
+    meteor: 20,
+    planet: 30,
+    neo: 40,
+    moon: 50,
     season: 60,
-    planet: 70,
-    neo: 80
+    sun: 70,
+    golden: 80
   };
+  var EVENT_LOOKAHEAD_DAYS = 180;
+
+  function _eventPriority(type) {
+    return CATEGORY_PRIORITY[type] != null ? CATEGORY_PRIORITY[type] : 99;
+  }
+
+  function _isFeaturedEvent(event) {
+    var type = event && event.type;
+    return type === 'eclipse' || type === 'meteor' || type === 'planet' || type === 'neo';
+  }
 
   // A category is enabled unless the user explicitly disabled it in the
   // Near Events config panel (localStorage key `ne_cat_<key>` = 'false').
@@ -373,20 +383,25 @@
     var urgencyLabel = '';
     if (event.urgency === 'today') urgencyLabel = _t('widget.nearEvents.today', 'Today');
     else if (event.urgency === 'tomorrow') urgencyLabel = _t('widget.nearEvents.tomorrow', 'Tomorrow');
-    else if (event.daysUntil != null) urgencyLabel = event.daysUntil + 'd';
+    else if (event.daysUntil != null) {
+      urgencyLabel = _t('widget.nearEvents.inDays', 'In {n} days').replace('{n}', event.daysUntil);
+    }
 
     var timeStr = event.time || '';
     var title = event.name;
     if (timeStr) title += ' · ' + timeStr;
 
     var isTodayClass = event.urgency === 'today' ? ' is-today' : '';
+    var featuredClass = _isFeaturedEvent(event) ? ' ne-card-featured' : '';
+    var featuredBadge = _isFeaturedEvent(event) ? '<span class="ne-priority">✦ Featured</span>' : '';
     // data-img-name / data-img-q feed the shared EventImageHelper chain:
     // cache → Wikipedia thumbnail (key-less) → Unsplash → emoji fallback.
     var typeClass = String(event.type || 'default').replace(/[^a-z0-9_-]/gi, '');
-    return '<div class="ne-card ne-card-' + typeClass + isTodayClass + '" role="listitem">' +
+    return '<div class="ne-card ne-card-' + typeClass + featuredClass + isTodayClass + '" role="listitem">' +
       '<div class="ne-card-main">' +
         '<span class="ne-tile ' + _tileClass(event.type) + '" data-img-name="' + _esc(event.name || '') + '" data-img-q="' + _esc((event.name || '') + ' astronomy') + '" aria-hidden="true">' + event.emoji + '</span>' +
         '<div class="ne-body">' +
+          featuredBadge +
           '<div class="ne-title">' + _esc(title) + '</div>' +
           '<div class="ne-desc">' + _esc(event.desc || '') + '</div>' +
         '</div>' +
@@ -497,7 +512,7 @@
           if (isNaN(evDate.getTime())) continue;
 
           var days2 = Math.ceil((evDate - today) / (1000 * 60 * 60 * 24));
-          if (days2 < 0 || days2 > 7) continue;
+          if (days2 < 0 || days2 > EVENT_LOOKAHEAD_DAYS) continue;
 
           var urgency2 = days2 === 0 ? 'today' : (days2 === 1 ? 'tomorrow' : 'future');
           var typeEmoji = '✨';
@@ -549,33 +564,44 @@
         return isCategoryEnabled(ev.type);
       });
 
-      // Sort: urgency → category importance → proximity. Keeps the top 3-4
-      // shown as the most notable events for today, not arbitrary order.
+      // Significance first: a rare eclipse or meteor shower should lead the
+      // card even when a routine sunrise happens today. Proximity breaks ties
+      // within the same significance tier, keeping the list predictable.
       events.sort(function (a, b) {
-        var order = { today: 0, tomorrow: 1, future: 2 };
-        var ua = order[a.urgency] || 3;
-        var ub = order[b.urgency] || 3;
-        if (ua !== ub) return ua - ub;
-        var pa = CATEGORY_PRIORITY[a.type] != null ? CATEGORY_PRIORITY[a.type] : 99;
-        var pb = CATEGORY_PRIORITY[b.type] != null ? CATEGORY_PRIORITY[b.type] : 99;
+        var pa = _eventPriority(a.type);
+        var pb = _eventPriority(b.type);
         if (pa !== pb) return pa - pb;
-        return (a.daysUntil || 0) - (b.daysUntil || 0);
+        var da = typeof a.daysUntil === 'number' ? a.daysUntil : EVENT_LOOKAHEAD_DAYS + 1;
+        var db = typeof b.daysUntil === 'number' ? b.daysUntil : EVENT_LOOKAHEAD_DAYS + 1;
+        if (da !== db) return da - db;
+        return String(a.name || '').localeCompare(String(b.name || ''));
       });
 
+      var totalEventCount = events.length;
       events = events.slice(0, 4);
 
-      // Point the hero animation at the nearest event (type-tinted glow).
+      // Point the hero animation at the most significant event (type-tinted glow).
       var heroEl = slotEl.querySelector('.ne-hero');
       if (heroEl) {
         heroEl.setAttribute('data-mode', events.length ? (events[0].type || 'default') : 'default');
         var medalEl = heroEl.querySelector('.ne-medal');
         if (medalEl) medalEl.textContent = events.length ? (events[0].emoji || '🔭') : '🔭';
       }
+      var miniVisualEl = slotEl.querySelector('[data-bind="ne-mini-visual"]');
+      if (miniVisualEl) {
+        var leadingEvent = events.length ? events[0] : null;
+        miniVisualEl.setAttribute('data-mode', leadingEvent ? (leadingEvent.type || 'default') : 'default');
+        miniVisualEl.textContent = leadingEvent ? (leadingEvent.emoji || '🔭') : '🔭';
+      }
 
-      for (var ci = 0; ci < countEls.length; ci++) countEls[ci].textContent = String(events.length);
+      for (var ci = 0; ci < countEls.length; ci++) countEls[ci].textContent = String(totalEventCount);
       var firstEls = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
       for (var fe = 0; fe < firstEls.length; fe++) {
         firstEls[fe].textContent = (events.length > 0 && events[0].name) ? events[0].name : '--';
+      }
+      var whenEls = slotEl.querySelectorAll('[data-bind="ne-first-when"]');
+      for (var wi = 0; wi < whenEls.length; wi++) {
+        whenEls[wi].textContent = events.length > 0 ? (events[0].desc || '') : '';
       }
 
       if (listEl) {

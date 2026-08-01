@@ -797,7 +797,6 @@ function _openCelestialEventDetail(eventObj) {
   var detailHtml = '<div class="cel-detail-root">'
     // ── Header: avatar + title + date + type pill ──
     + '<div class="cel-detail-hdr">'
-    +   '<div class="cel-detail-ava ' + _celAvaCls(eventObj.type) + '">' + icon + '</div>'
     +   '<div class="pp-flex-1">'
     +     '<div class="cel-detail-title">' + _escCele(eventObj.name) + '</div>'
     +     '<div class="cel-detail-date">📅 ' + _escCele(dateStr) + '</div>'

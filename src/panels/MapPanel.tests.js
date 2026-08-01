@@ -61,6 +61,7 @@ function loadMapPanel(mockWindow) {
       addEventListener: () => {},
     }),
     getElementById: () => null,
+    querySelectorAll: () => [],
     addEventListener: () => {},
     body: { contains: () => false },
   };
@@ -71,6 +72,14 @@ function loadMapPanel(mockWindow) {
       document: mockDocument,
       console: { log: () => {}, warn: () => {}, error: () => {} },
       MapService: null,
+      mapLeaflet: {
+        readHomeLocation: (props) => ({
+          lat: typeof (props && props.lat) === 'number' ? props.lat : 38.9839,
+          lon: typeof (props && props.lon) === 'number' ? props.lon : -3.9306,
+          name: (props && props.name) || 'Ciudad Real, ES',
+        }),
+        rescueMapModal: () => {},
+      },
     },
     mockWindow || {}
   );
@@ -142,6 +151,64 @@ async function runTests() {
   t.assert(content3.indexOf('mp-open-full-btn') !== -1, 'getContent() includes open-full CTA in condensed view');
   t.assert(content3.indexOf('mp-cond-map') !== -1, 'getContent() condensed view includes map preview div');
   t.assert(content3.indexOf('mp-cond-tiles') === -1, 'getContent() condensed view does NOT include tile chips (replaced by map preview)');
+
+  // Read-only viewer contract used by Favourite locations: preserve the
+  // canonical map container while removing route-planning affordances.
+  var readOnlyContent = win2.MapPanel.getContent({
+    lat: 40.0, lon: -3.0, name: 'Saved Place', readOnly: true,
+    waypoints: [{ lat: 40.0, lon: -3.0, name: 'Saved Place', type: 'origin' }]
+  });
+  t.assert(readOnlyContent.indexOf('map-readonly') !== -1,
+    'read-only MapPanel content marks the map container as map-readonly');
+  t.assert(readOnlyContent.indexOf('mp-readonly-mode') !== -1,
+    'read-only MapPanel content includes the viewer mode class');
+  t.assert(readOnlyContent.indexOf('mp-open-full-btn') !== -1,
+    'read-only condensed content retains the standard panel contract');
+
+  // Mount a read-only map in a full sheet: supplied locations are retained as
+  // viewer markers, while the normal editable route mode remains separate.
+  var readOnlySlot = createSlotEl();
+  var fullWrapper = { classList: { contains: function (name) { return name === 'fullscreen'; } } };
+  readOnlySlot.closest = function () { return fullWrapper; };
+  var readOnlyWin = loadMapPanel({
+    mapLeaflet: { rescueMapModal: function () {} }
+  });
+  readOnlyWin.MapPanel.mount(readOnlySlot, {
+    readOnly: true,
+    lat: 40.0,
+    lon: -3.0,
+    name: 'Saved Place',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Saved Place', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Second Place', type: 'waypt' }
+    ]
+  });
+  t.assert(readOnlySlot._innerHTML.indexOf('mp-readonly-mode') !== -1,
+    'full read-only mount includes the viewer mode class');
+  t.assert(readOnlySlot._innerHTML.indexOf('map-readonly') !== -1,
+    'full read-only mount marks the map container read-only');
+  t.assert(readOnlyWin.MapPanel.getWaypoints().length === 2,
+    'full read-only mount retains supplied Favourite locations as markers');
+  t.assert(readOnlySlot._innerHTML.indexOf('mp-search') !== -1,
+    'read-only markup keeps optional controls structurally available for CSS hiding');
+  readOnlyWin.MapPanel.unmount();
+
+  // Reuse the same MapPanel singleton for both transitions so this verifies
+  // real transient-state cleanup rather than two unrelated sandboxes.
+  var ordinarySlot = createSlotEl();
+  ordinarySlot.closest = function () { return fullWrapper; };
+  readOnlyWin.MapPanel.mount(ordinarySlot, { lat: 40.0, lon: -3.0, name: 'Ordinary Map' });
+  t.assert(readOnlyWin.MapPanel.getWaypoints().length === 0,
+    'ordinary mount starts clean after a read-only viewer');
+  readOnlyWin.MapPanel.unmount();
+
+  // A normal new-route mount must still start with an empty editable route.
+  var routeSlot = createSlotEl();
+  routeSlot.closest = function () { return fullWrapper; };
+  readOnlyWin.MapPanel.mount(routeSlot, { newRoute: true });
+  t.assert(readOnlyWin.MapPanel.getWaypoints().length === 0,
+    'new-route mount remains empty and is not polluted by read-only markers');
+  readOnlyWin.MapPanel.unmount();
 
   // ── 4. View transitions ─────────────────────────────────────────────
   console.log('\n4. View transitions');

@@ -520,7 +520,7 @@
   flex-direction: row;
   flex-wrap: nowrap;
 }
-.cel-full-root .cel-hero-stat { margin: 0; padding: 5px 9px; white-space: nowrap; }
+.cel-full-root .cel-hero-stat { margin: 0; padding: 5px 9px; gap: 6px; white-space: nowrap; }
 /* Ultra-narrow safety: the hero has overflow:hidden (starfield), so if the
    panel is ever narrower than the pills' combined width, allow the stats
    row to wrap as a unit instead of clipping. Normal widths stay one line.
@@ -530,17 +530,21 @@
   .cel-full-root .cel-hero-stats { flex-wrap: wrap; }
 }
 .cel-full-root .cel-hero-spotlight {
-  /* Keep the featured card compact and left-aligned. The base hero rule
-     gives this item a full-width flex basis; reset that here so the card
-     measures to its content instead of creating a tall, stretched row. */
+  /* Keep the featured card compact vertically, but let it use the full hero
+     width so the event body and countdown badge are not crammed to the left. */
   margin-top: 0;
-  flex: 0 1 auto;
-  width: fit-content;
+  flex: 1 1 100%;
+  width: auto;
   min-width: 0;
   max-width: 100%;
-  margin-left: 0;
-  align-self: flex-start;
+  align-self: stretch;
+  gap: 14px;
+  padding: 10px 16px;
   justify-content: flex-start;
+}
+.cel-full-root .cel-hero-spot-count { margin-left: auto; }
+@media (max-width: 500px) {
+  .cel-full-root .cel-hero-spotlight { gap: 10px; padding: 8px 12px; }
 }
 .cel-full-root .cel-hero::before {
   content: "";

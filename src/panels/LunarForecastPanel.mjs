@@ -74,65 +74,6 @@ function _hasHomeLocation() {
   return h.lat != null && h.lon != null;
 }
 
-/** Render an SVG illumination curve line chart over the visible date range. */
-function _renderIlluminationCurve(days, pageOffset) {
-  var L = LU();
-  if (!L) return '';
-  var now = Date.now();
-  var data = [];
-  for (var i = 0; i < days; i++) {
-    var dayTs = now + (pageOffset + i) * 86400000;
-    var f = L.lunarFrac(dayTs);
-    var il = L.lunarIllum(f);
-    data.push({ ts: dayTs, illum: il, phase: L.lunarCellClass(f), label: new Date(dayTs).getDate() });
-  }
-  var maxVal = 100;
-  var width = 340, height = 70, padLeft = 4, padBottom = 14, padRight = 4, padTop = 4;
-  var chartW = width - padLeft - padRight, chartH = height - padBottom - padTop;
-  var points = [];
-  for (var j = 0; j < data.length; j++) {
-    var x = padLeft + (j / (data.length - 1)) * chartW;
-    var y = (height - padBottom) - (data[j].illum / maxVal) * chartH;
-    points.push({ x: x, y: y, val: data[j].illum, phase: data[j].phase, date: data[j].ts });
-  }
-  // Smooth bezier curve
-  var pathD = 'M ' + points[0].x + ' ' + points[0].y;
-  for (var pk = 1; pk < points.length; pk++) {
-    var cx = (points[pk - 1].x + points[pk].x) / 2;
-    pathD += ' C ' + cx + ' ' + points[pk - 1].y + ', ' + cx + ' ' + points[pk].y + ', ' + points[pk].x + ' ' + points[pk].y;
-  }
-  var areaD = pathD + ' L ' + points[points.length - 1].x + ' ' + (height - padBottom) + ' L ' + points[0].x + ' ' + (height - padBottom) + ' Z';
-  var uid = '_lc' + Math.random().toString(36).slice(2, 6);
-  var svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" class="lunar-illum-curve-svg">'
-    + '<defs><linearGradient id="g' + uid + '" x1="0" y1="0" x2="0" y2="1">'
-    +   '<stop offset="0%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.25"/>'
-    +   '<stop offset="100%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.0"/>'
-    + '</linearGradient></defs>'
-    + '<line x1="' + padLeft + '" y1="' + (height - padBottom) + '" x2="' + (width - padRight) + '" y2="' + (height - padBottom) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>'
-    + '<path d="' + areaD + '" fill="url(#g' + uid + ')"/>'
-    + '<path d="' + pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  // Mark new moon and full moon circles
-  for (var mk = 0; mk < points.length; mk++) {
-    var pt = points[mk];
-    var isNew = pt.phase === 'new';
-    var isFull = pt.phase === 'full';
-    if (!isNew && !isFull) {
-      // Check for nearby new/full (halfway markers)
-      continue;
-    }
-    var dotColor = isNew ? 'var(--accent,#06b6d4)' : 'var(--warning,#f59e0b)';
-    var dotR = isNew ? 4 : 3.5;
-    var dotLabel = isNew ? '🌑' : '🌕';
-    svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + dotR + '" fill="' + dotColor + '" stroke="var(--card,#111a2e)" stroke-width="1.5" class="lunar-illum-pt pp-pointer" data-illum="' + pt.val + '" data-phase="' + pt.phase + '" />';
-    // Only label the first new moon to avoid clutter
-    if (mk === 0 || isNew) {
-      svg += '<text x="' + pt.x + '" y="' + (pt.y - 8) + '" font-size="7" fill="' + dotColor + '" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600">' + dotLabel + '</text>';
-    }
-  }
-  svg += '</svg>';
-  return svg;
-}
-
 /**
  * Build the panel body HTML string. Extracted from mount() so `getContent()`
  * can return the same markup without mutating any DOM node.
@@ -234,8 +175,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   var lunarDays = _getLunarDays();
   var pageOffset = (props && typeof props.pageOffset === 'number') ? props.pageOffset : _getLunarPageOffset();
-  var lunarCurveShow = true;
-  try { lunarCurveShow = localStorage.getItem('lunar_curve_visible') !== 'hide'; } catch (_) {}
 
   // ── Condensed view ──
   var html = '<div class="sheet-condensed">';
@@ -300,22 +239,9 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 + '<button class="panel-overflow-chk' + (lunarDays === 60 ? ' active' : '') + '" data-days="60" type="button" role="menuitem">📅 60 Days</button>'
 + '</div>'
 + '</div>'
-+ '<div class="panel-overflow-section">'
-+ '<div class="panel-overflow-section-label">Curve</div>'
-+ '<div class="panel-overflow-row">'
-+ '<button class="panel-overflow-chk' + (lunarCurveShow ? ' active' : '') + '" data-curve="show" type="button" role="menuitem">📈 Show Curve</button>'
-+ '<button class="panel-overflow-chk' + (lunarCurveShow ? '' : ' active') + '" data-curve="hide" type="button" role="menuitem">📈 Hide Curve</button>'
-+ '</div>'
-+ '</div>'
 + '</div>'
 + '</div>'
 + '</div>';
-
-  // Illumination curve (toggleable, shown by default)
-  html += '<div class="lunar-illum-curve-wrap' + (lunarCurveShow ? '' : ' hidden') + '" id="lunar-illum-curve-wrap">'
-    + '<div class="lunar-section-title pp-mb6" ><span>📈 Illumination Curve</span></div>'
-    + _renderIlluminationCurve(lunarDays, pageOffset)
-    + '</div>';
 
   // Pagination nav bar
   var navLeftDisabled = pageOffset <= 0;
@@ -447,8 +373,8 @@ function _openLunarNightDetail(nightIndex) {
     + '<p><strong>Moonrise / Moonset:</strong> ⬆️ ' + rs.moonrise + ' · ⬇️ ' + rs.moonset + '</p>'
     + '<p><strong>Peak Viewing Time:</strong> 👁️ ' + L.lunarTransitTime(f) + ' (moon highest in sky)' + '</p>'
     + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">'
-    + '<button type="button" class="lunar-plan-btn" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 Plan Trip</button>'
-    + '<button type="button" class="lunar-calendar-btn" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + phase + ' \u00B7 ' + dateStr + '\', \'' + _esc(hint) + '\')">📅 Calendar</button>'
+    + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 Plan Trip</button>'
+    + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + phase + ' \u00B7 ' + dateStr + '\', \'' + _esc(hint) + '\')">📅 Calendar</button>'
     + '</div>'
     + '<div class="lunar-resources">'
     + '<button class="lunar-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">📚 Learn more about moon phases</button>'
@@ -869,28 +795,6 @@ function lunarForecastPanelMount(slotEl, props) {
         }
       });
     })(dayChips[dc]);
-  }
-
-  // Wire illumination curve toggle from overflow menu
-  var curveWrap = slotEl.querySelector('#lunar-illum-curve-wrap');
-  var curveChips = slotEl.querySelectorAll('.panel-overflow-chk[data-curve]');
-  var _curveVisible = true;
-  try { _curveVisible = localStorage.getItem('lunar_curve_visible') !== 'hide'; } catch (_) {}
-  if (curveWrap) curveWrap.classList.toggle('hidden', !_curveVisible);
-  for (var cv = 0; cv < curveChips.length; cv++) {
-    (function (chip) {
-      chip.addEventListener('click', function () {
-        var val = chip.getAttribute('data-curve');
-        var show = val === 'show';
-        for (var ck = 0; ck < curveChips.length; ck++) {
-          curveChips[ck].classList.toggle('active', curveChips[ck].getAttribute('data-curve') === val);
-        }
-        _curveVisible = show;
-        if (curveWrap) curveWrap.classList.toggle('hidden', !show);
-        if (ovPopover) ovPopover.hidden = true;
-        try { localStorage.setItem('lunar_curve_visible', show ? 'show' : 'hide'); } catch (_) {}
-      });
-    })(curveChips[cv]);
   }
 
   // Wire pagination prev/next buttons

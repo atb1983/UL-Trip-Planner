@@ -982,6 +982,41 @@
   line-height: 1.5; max-width: 220px;
 }
 
+/* ── Simple read-only viewer mode ─────────────────────────────────
+   Used by Favourite locations: keep the canonical MapPanel/Leaflet
+   surface, but remove route-planning chrome and editing affordances. */
+.mp-readonly-mode .mp-open-full-btn,
+.mp-readonly-mode .mp-header-toolbar,
+.mp-readonly-mode .mp-sidebar,
+.mp-readonly-mode .mp-elevation {
+  display: none !important;
+}
+.mp-readonly-mode .mp-header {
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.mp-readonly-mode .mp-body {
+  min-height: 220px;
+}
+.mp-readonly-mode .mp-map {
+  width: 100%;
+  min-height: 220px;
+}
+.mp-readonly-mode .mp-cond-map {
+  min-height: 180px;
+}
+.mp-readonly-mode #map-inline-container.map-readonly {
+  pointer-events: auto;
+  user-select: none;
+}
+.mp-readonly-mode .mp-header-title::after {
+  content: ' · VIEW ONLY';
+  color: var(--accent, #06b6d4);
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  font-weight: 800;
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    MAPVIEW INLINE MODE OVERRIDES
    Hide MapView's internal chrome when it renders inside our panel's

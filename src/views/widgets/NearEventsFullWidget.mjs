@@ -111,7 +111,7 @@
           var evDate = new Date(ev.date);
           if (isNaN(evDate.getTime())) continue;
           var days = Math.ceil((evDate - today) / (1000 * 60 * 60 * 24));
-          if (days < 0 || days > 7) continue;
+          if (days < 0 || days > 180) continue;
 
           var typeEmoji = '✨';
           if (ev.type === 'meteor') typeEmoji = '🌠';
@@ -163,12 +163,9 @@
         return isCategoryEnabled(ev.type);
       });
 
-      // Sort: urgency → category importance → proximity.
+      // Significance first: rare events lead even when they are weeks away;
+      // proximity remains the tie-breaker within each category.
       events.sort(function (a, b) {
-        var order = { today: 0, tomorrow: 1, future: 2 };
-        var ua = order[a.urgency] || 3;
-        var ub = order[b.urgency] || 3;
-        if (ua !== ub) return ua - ub;
         var pa = CATEGORY_PRIORITY[a.type] != null ? CATEGORY_PRIORITY[a.type] : 99;
         var pb = CATEGORY_PRIORITY[b.type] != null ? CATEGORY_PRIORITY[b.type] : 99;
         if (pa !== pb) return pa - pb;
