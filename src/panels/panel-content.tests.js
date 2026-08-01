@@ -236,6 +236,18 @@ async function runTests() {
         t.assert(typeof html === 'string' && html.indexOf('gear-opt-panel-open-full') === -1,
           `GearOptimizerPanel.getContent() does NOT ship a broken CTA (A.6 closeout)`);
       }
+      if (p.global === 'DiscoveryPanel') {
+        const discoverySrc = fs.readFileSync(path.join(__dirname, p.file), 'utf8');
+        const executableDiscoverySrc = discoverySrc
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\/\/.*$/gm, '');
+        t.assert(/id=\\?['\"]disc-map-all-btn/.test(discoverySrc),
+          'DiscoveryPanel exposes the show-all-on-map action');
+        t.assert(/openReadOnlyLocationsMap/.test(discoverySrc),
+          'DiscoveryPanel routes show-all-on-map through the shared helper');
+        t.assert(!/globalOpenMapView/.test(executableDiscoverySrc),
+          'DiscoveryPanel does not use the legacy globalOpenMapView map modal');
+      }
       if (p.global === 'FavouritesPanel') {
         // Footer CTA was removed — sheet chrome provides the fullscreen toggle.
         // Assert it doesn't accidentally reappear (regression guard).
@@ -255,6 +267,8 @@ async function runTests() {
           'FavouritesPanel routes Map actions through globalRightInspector.mountPanel(\'map\')');
         t.assert(/readOnly\s*:\s*true/.test(favouritesSrc),
           'FavouritesPanel requests the read-only MapPanel viewer mode');
+        t.assert(/mapLeaflet\.openReadOnlyLocationsMap/.test(favouritesSrc),
+          'FavouritesPanel prefers the shared read-only multi-location map helper');
         t.assert(!/globalOpenMapView/.test(executableFavouritesSrc),
           'FavouritesPanel does not call the legacy globalOpenMapView() modal');
         t.assert(!/window\.globalShowPanel\s*\(\s*[\'\"]map[\'\"]/.test(executableFavouritesSrc),

@@ -170,10 +170,16 @@
 
   /** Open the canonical inspector MapPanel, never the legacy MapView modal. */
   function _openCanonicalMap(props) {
-    // Favourite locations are reference points, not route drafts. Keep this
-    // surface intentionally simple and view-only while preserving the
-    // canonical inspector navigation stack.
+    // Shared mapLeaflet owns normalization + the canonical read-only
+    // multi-location Inspector route. Keep this local wrapper only as a
+    // defensive early-boot fallback for isolated/test environments.
     props = Object.assign({}, props || {}, { readOnly: true });
+    try {
+      if (window.mapLeaflet && typeof window.mapLeaflet.openReadOnlyLocationsMap === 'function') {
+        var sharedPoints = Array.isArray(props.waypoints) ? props.waypoints : [];
+        if (window.mapLeaflet.openReadOnlyLocationsMap(sharedPoints, props)) return true;
+      }
+    } catch (_) {}
     try {
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
         var mounted = window.globalRightInspector.mountPanel('map', props, { push: true });
@@ -182,8 +188,6 @@
     } catch (_) {}
     // Do not use globalShowPanel here: its fallback renders getContent() as
     // static modal HTML and does not boot Leaflet or hydrate Favourite markers.
-    // Failing closed is safer than presenting a misleading blank map, and it
-    // never reintroduces the legacy globalOpenMapView modal.
     try {
       if (typeof globalShowToast === 'function') {
         globalShowToast('Map view is not available right now.', 'warning');

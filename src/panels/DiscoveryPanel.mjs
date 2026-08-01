@@ -1596,24 +1596,49 @@
     if (mapAllBtn) {
       mapAllBtn.addEventListener('click', function () {
         var allPlaces = _readPlaces();
-        if (!allPlaces.length) {
-          if (typeof globalShowToast === 'function') globalShowToast('No locations to show on map.', 'info');
-          return;
-        }
-        var center = null;
+        var mapPoints = [];
         for (var mi = 0; mi < allPlaces.length; mi++) {
-          if (allPlaces[mi].lat != null && allPlaces[mi].lon != null) {
-            center = allPlaces[mi];
-            break;
+          var placeLat = parseFloat(allPlaces[mi].lat);
+          var placeLon = parseFloat(allPlaces[mi].lon);
+          if (!isNaN(placeLat) && !isNaN(placeLon)) {
+            mapPoints.push({
+              lat: placeLat,
+              lon: placeLon,
+              name: allPlaces[mi].name || '',
+              type: 'waypt'
+            });
           }
         }
-        if (!center) {
-          if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'info');
+        if (!mapPoints.length) {
+          if (typeof globalShowToast === 'function') globalShowToast(
+            allPlaces.length ? 'No locations with valid coordinates.' : 'No locations to show on map.',
+            'info'
+          );
           return;
         }
-        if (typeof window.globalOpenMapView === 'function') {
-          window.globalOpenMapView(center.lat, center.lon, center.name);
-        } else if (typeof globalShowToast === 'function') {
+        var mapProps = {
+          lat: mapPoints[0].lat,
+          lon: mapPoints[0].lon,
+          name: mapPoints[0].name,
+          waypoints: mapPoints,
+          readOnly: true
+        };
+        var opened = false;
+        try {
+          if (window.mapLeaflet && typeof window.mapLeaflet.openReadOnlyLocationsMap === 'function') {
+            opened = window.mapLeaflet.openReadOnlyLocationsMap(mapPoints, mapProps);
+          }
+        } catch (_) {}
+        // Defensive early-boot fallback: keep the same canonical Inspector
+        // route if mapLeaflet has not finished registering its shared helper.
+        if (!opened) {
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              opened = window.globalRightInspector.mountPanel('map', mapProps, { push: true }) !== false;
+            }
+          } catch (_) {}
+        }
+        if (!opened && typeof globalShowToast === 'function') {
           globalShowToast('Map view is not available.', 'warning');
         }
       });

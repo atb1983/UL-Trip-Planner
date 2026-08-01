@@ -180,8 +180,77 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * 'td_home_location' → canonical fallback (Ciudad Real, ES).
      * Returns { lat, lon, name }.
      */
-    function readHomeLocation(props) {
-      if (props && typeof props.lat === 'number' && typeof props.lon === 'number') {
+  /**
+   * Open the canonical read-only MapPanel with a collection of locations.
+   *
+   * This is the shared entry point for reference-location surfaces such as
+   * Favourites and Discovery. It deliberately uses the Inspector navigation
+   * stack rather than the legacy globalOpenMapView modal, so the MapPanel can
+   * hydrate markers, frame all supplied points, and provide a working back
+   * action. Returns false when the route or payload is unavailable.
+   */
+  function openReadOnlyLocationsMap(points, options) {
+    options = options || {};
+    var rawPoints = Array.isArray(points) ? points.slice() : [];
+    var normalized = [];
+    for (var i = 0; i < rawPoints.length; i++) {
+      var raw = rawPoints[i] || {};
+      var lat = parseFloat(raw.lat);
+      var lon = parseFloat(raw.lon);
+      if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+      normalized.push({
+        lat: lat,
+        lon: lon,
+        name: raw.name || ('Location ' + (normalized.length + 1)),
+        type: raw.type || 'waypt'
+      });
+    }
+
+    // Preserve the single-location callers' center metadata when they do not
+    // pass an explicit waypoint array, while still using one shared contract.
+    if (!normalized.length) {
+      var centerLat = parseFloat(options.lat);
+      var centerLon = parseFloat(options.lon);
+      if (!isNaN(centerLat) && !isNaN(centerLon)
+          && centerLat >= -90 && centerLat <= 90
+          && centerLon >= -180 && centerLon <= 180) {
+        normalized.push({
+          lat: centerLat,
+          lon: centerLon,
+          name: options.name || 'Location',
+          type: 'origin'
+        });
+      }
+    }
+    if (!normalized.length) return false;
+
+    var center = normalized[0];
+    var optionLat = parseFloat(options.lat);
+    var optionLon = parseFloat(options.lon);
+    if (!isNaN(optionLat) && !isNaN(optionLon)
+        && optionLat >= -90 && optionLat <= 90
+        && optionLon >= -180 && optionLon <= 180) {
+      center = { lat: optionLat, lon: optionLon, name: options.name || normalized[0].name };
+    }
+
+    var props = Object.assign({}, options, {
+      lat: center.lat,
+      lon: center.lon,
+      name: center.name || '',
+      waypoints: normalized,
+      readOnly: true
+    });
+    try {
+      if (typeof window !== 'undefined' && window.globalRightInspector
+          && typeof window.globalRightInspector.mountPanel === 'function') {
+        return window.globalRightInspector.mountPanel('map', props, { push: options.push !== false }) !== false;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function readHomeLocation(props) {
+    if (props && typeof props.lat === 'number' && typeof props.lon === 'number') {
         return { lat: props.lat, lon: props.lon, name: props.name || '' };
       }
       if (typeof window === 'undefined' || !window.localStorage) {
@@ -446,6 +515,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       setActiveTileButton: setActiveTileButton,
       getConfig: getConfig,
       readHomeLocation: readHomeLocation,
+      openReadOnlyLocationsMap: openReadOnlyLocationsMap,
       bootInlineMap: bootInlineMap,
       makeWaypointMarker: makeWaypointMarker,
       applyMarkerColors: applyMarkerColors,
