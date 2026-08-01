@@ -29,7 +29,7 @@
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🗺️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.userLocation.empty">No location set</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;" data-i18n="dashboard.widget.userLocation.emptyDesc">Set your home base for local forecasts and trailheads.</div>'+
-        '<button id="user-location-set-btn" type="button" class="widget-cta" style="font-size:11px;">📍 Set Location</button>'+
+        '<button id="user-location-set-btn" type="button" class="ul-cta ul-cta--primary">📍 Set Location</button>'+
       '</div>',
       'user-location-widget empty',
       { labelledBy: 'user-location-title' }
@@ -51,8 +51,7 @@
             '<div class="ul-name" data-bind="ul-name" style="font-family:\'Outfit\',sans-serif;font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Home</div>'+
             '<div class="ul-coords" data-bind="ul-coords" style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">0.00, 0.00</div>'+
           '</div>'+
-        '</div>'+
-        '<button id="user-location-change-btn" type="button" class="widget-cta" style="width:100%;padding:6px;font-size:11px;">Change Location</button>'+
+        '</div>'+            '<button id="user-location-change-btn" type="button" class="ul-cta ul-cta--primary" style="width:100%;">Change Location</button>'+
       '</div>',
       'user-location-widget',
       { labelledBy: 'user-location-title' }

@@ -117,7 +117,7 @@
   // .wam-trigger sits inside .w-h at the natural flex end (right).
   // .wam-menu is the dropdown, positioned absolute below the trigger.
   var WAM_CSS = ''
-    + '.wam-trigger{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:0;width:24px;height:24px;padding:0;background:transparent;border:none;border-radius:4px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:16px;line-height:1;transition:background 0.15s ease,color 0.15s ease;outline:none;z-index:1}'
+    + '.wam-trigger{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:0;width:24px;height:24px;padding:0;margin-top:0;margin-bottom:0;background:transparent;border:none;border-radius:4px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:16px;line-height:1;transition:background 0.15s ease,color 0.15s ease;outline:none;z-index:1}'
     + '.wam-trigger:hover{background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}'
     + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4)}'
@@ -427,7 +427,9 @@
         slotEl.insertAdjacentHTML('afterbegin', triggerHTML);
       }
       triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
-      slotEl.insertAdjacentHTML('beforeend', menuHTML);
+      // Anchor dropdown next to trigger so its absolute top:100% pins to the header, not the slot
+      var menuParent = triggerEl ? triggerEl.parentNode : slotEl;
+      menuParent.insertAdjacentHTML('beforeend', menuHTML);
       menuEl = slotEl.querySelector('.' + MENU_CLASS);
     } else {
       return false;

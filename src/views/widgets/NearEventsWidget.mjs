@@ -109,9 +109,9 @@
     + '.ne-hero[data-mode="moon"] .ne-medal{animation:ne-glow-moon 3s ease-in-out infinite}'
     + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     // Reduced-motion: kill decorative animation + hover lift
-    + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-medal,.ne-mini-visual,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.ne-hero .ne-medal,.ne-mini-visual,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}.ne-hero .ne-hero-scene,.ne-hero .ne-hero-scene::before,.ne-hero .ne-hero-scene::after{animation:none!important;transform:none!important}}'
     // ── Reskin polish: stronger hierarchy, compact metadata, and state cues ──
-    + '.ne-hero{padding:14px 15px;border-radius:var(--radius-lg,16px);gap:13px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 8px 22px rgba(0,0,0,0.18)}'
+    + '.ne-hero{padding:14px 15px;border-radius:var(--radius-lg,16px);gap:13px;margin-bottom:12px;min-height:108px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 8px 22px rgba(0,0,0,0.18)}'
     + '.ne-medal{width:46px;height:46px;font-size:23px;box-shadow:0 0 18px rgba(167,139,250,0.28),inset 0 1px 0 rgba(255,255,255,0.12)}'
     + '.ne-hero-tag{display:inline-flex;align-items:center;gap:5px;font-size:8px;letter-spacing:1.4px;color:var(--accent-purple,#a78bfa);margin-bottom:4px}'
     + '.ne-hero-tag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.8)}'
@@ -144,7 +144,46 @@
     + '.ne-loading::before{content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 12px rgba(6,182,212,0.75);animation:ne-loading-pulse 1.2s ease-in-out infinite}'
     + '@keyframes ne-loading-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}'
     + '@media (max-width:420px){.ne-card{padding:9px}.ne-hero-count{min-width:38px}.ne-hero-count-label{font-size:6.5px}.ne-urgency{padding-inline:6px}.ne-title{font-size:11px}}'
-    + '@media (prefers-reduced-motion:reduce){.ne-loading::before{animation:none!important;opacity:.55}.ne-mini-visual::after{transform:none}}';
+    // ── Per-type 2D scenes layered behind the hero content (CSS-only, GPU-light) ──
+    + '.ne-hero-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}'
+    + '.ne-hero[data-mode="default"] .ne-hero-scene{background:radial-gradient(circle at 78% 28%,rgba(167,139,250,0.20) 0%,transparent 45%)}'
+    + // Sun scene — rotating conic-gradient rays + warm-glow pulse
+    + '.ne-hero[data-mode="sun"] .ne-hero-scene{background:radial-gradient(circle at 82% 30%,var(--text-warning,rgba(251,191,36,0.4)) 0%,rgba(245,158,11,0.10) 30%,transparent 60%)}'
+    + '.ne-hero[data-mode="sun"] .ne-hero-scene::before{content:"";position:absolute;right:-6px;top:-6px;width:88px;height:88px;border-radius:50%;background:conic-gradient(from 0deg,rgba(251,191,36,0.7) 0deg,rgba(251,146,60,0.18) 30deg,rgba(251,191,36,0.7) 60deg,rgba(251,146,60,0.18) 90deg,rgba(251,191,36,0.7) 120deg,rgba(251,146,60,0.18) 150deg,rgba(251,191,36,0.7) 180deg,rgba(251,146,60,0.18) 210deg,rgba(251,191,36,0.7) 240deg,rgba(251,146,60,0.18) 270deg,rgba(251,191,36,0.7) 300deg,rgba(251,146,60,0.18) 330deg,rgba(251,191,36,0.7) 360deg);filter:blur(4px);animation:ne-scene-spin 9s linear infinite}'
+    + // Golden scene — same conic technique, slower spin, deeper orange corona (token-tinted via existing rgba(251,146,60,...) convention)
+    + '.ne-hero[data-mode="golden"] .ne-hero-scene{background:radial-gradient(circle at 82% 30%,rgba(251,146,60,0.5) 0%,rgba(245,158,11,0.12) 28%,transparent 55%)}'
+    + '.ne-hero[data-mode="golden"] .ne-hero-scene::before{content:"";position:absolute;right:-6px;top:-6px;width:88px;height:88px;border-radius:50%;background:conic-gradient(from 0deg,rgba(251,146,60,0.7) 0deg,rgba(251,146,60,0.18) 30deg,rgba(251,146,60,0.7) 60deg,rgba(251,146,60,0.18) 90deg,rgba(251,146,60,0.7) 120deg,rgba(251,146,60,0.18) 150deg,rgba(251,146,60,0.7) 180deg,rgba(251,146,60,0.18) 210deg,rgba(251,146,60,0.7) 240deg,rgba(251,146,60,0.18) 270deg,rgba(251,146,60,0.7) 300deg,rgba(251,146,60,0.18) 330deg,rgba(251,146,60,0.7) 360deg);filter:blur(5px);animation:ne-scene-spin 11s linear infinite}'
+    + // Moon scene — half-disc rotating 0→180° simulates phase change; the dark side uses --card so the moon "night" reads as the existing card surface
+    + '.ne-hero[data-mode="moon"] .ne-hero-scene{background:radial-gradient(circle at 82% 30%,rgba(6,182,212,0.32) 0%,transparent 55%)}'
+    + '.ne-hero[data-mode="moon"] .ne-hero-scene::before{content:"";position:absolute;right:8px;top:8px;width:84px;height:84px;border-radius:50%;background:linear-gradient(90deg,var(--card,#111a2e) 0%,var(--card,#111a2e) 50%,rgba(186,230,253,0.75) 50%,rgba(186,230,253,0.75) 100%);box-shadow:inset -12px 0 24px -10px rgba(15,23,42,0.95),0 0 28px rgba(6,182,212,0.5);animation:ne-scene-moon-spin 4.5s ease-in-out infinite}'
+    + // Meteor scene — 4px comet trail + radial head via linear-gradient + box-shadow glow (avoids sub-pixel aliasing on 2px lines)
+    + '.ne-hero[data-mode="meteor"] .ne-hero-scene{background:radial-gradient(circle at 18% 80%,rgba(167,139,250,0.32) 0%,transparent 55%)}'
+    + '.ne-hero[data-mode="meteor"] .ne-hero-scene::before{content:"";position:absolute;left:6%;top:62%;width:120px;height:4px;border-radius:4px;background:linear-gradient(90deg,transparent 0%,rgba(167,139,250,0.95) 65%,rgba(255,255,255,0.98) 100%);box-shadow:0 0 14px 2px rgba(167,139,250,0.55);transform:rotate(-22deg);transform-origin:left center;animation:ne-scene-meteor 2.6s ease-in infinite}'
+    + // Eclipse scene — single corona element with a sliding occluding-shadow layer via background-position (avoids browser keyframe desync from synchronizing two pseudo-elements)
+    + '.ne-hero[data-mode="eclipse"] .ne-hero-scene{background:radial-gradient(circle at 82% 30%,rgba(148,163,184,0.32) 0%,transparent 55%)}'
+    + '.ne-hero[data-mode="eclipse"] .ne-hero-scene::before{content:"";position:absolute;right:8px;top:8px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 50%,rgba(15,23,42,0.85) 0%,rgba(15,23,42,0.85) 28%,transparent 32%),radial-gradient(circle at center,rgba(248,250,252,0.45) 0%,rgba(186,199,211,0.2) 30%,transparent 65%);box-shadow:0 0 24px rgba(148,163,184,0.5);animation:ne-scene-eclipse 3.4s ease-in-out infinite}'
+    + // NEO scene — rotating radar wedge + ping dot (uses ::before + ::after on the scene element)
+    + '.ne-hero[data-mode="neo"] .ne-hero-scene{background:radial-gradient(circle at 82% 30%,rgba(239,68,68,0.3) 0%,transparent 55%)}'
+    + '.ne-hero[data-mode="neo"] .ne-hero-scene::before{content:"";position:absolute;right:-22px;top:-14px;width:130px;height:130px;background:conic-gradient(from 0deg,rgba(239,68,68,0.7) 0deg,rgba(239,68,68,0.5) 30deg,transparent 60deg);border-radius:50%;filter:blur(1px);animation:ne-scene-radar-spin 1.6s linear infinite}'
+    + '.ne-hero[data-mode="neo"] .ne-hero-scene::after{content:"";position:absolute;right:22px;top:22px;width:14px;height:14px;border-radius:50%;background:rgba(248,250,252,0.95);box-shadow:0 0 16px rgba(239,68,68,0.95);animation:ne-scene-radar-ping 1.6s ease-in-out infinite}'
+    + // Planet scene — 5-point translate arc (avoids `calc()` in `@keyframes`)
+    + '.ne-hero[data-mode="planet"] .ne-hero-scene{background:radial-gradient(ellipse at 70% 50%,rgba(59,130,246,0.28) 0%,transparent 55%)}'
+    + '.ne-hero[data-mode="planet"] .ne-hero-scene::before{content:"";position:absolute;left:8%;right:8%;top:54%;height:1px;background:linear-gradient(90deg,transparent,rgba(59,130,246,0.30),transparent)}'
+    + '.ne-hero[data-mode="planet"] .ne-hero-scene::after{content:"";position:absolute;top:54%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:radial-gradient(circle,rgba(248,250,252,0.95) 0%,rgba(59,130,246,0.4) 70%,transparent 100%);box-shadow:0 0 18px rgba(59,130,246,0.7);animation:ne-scene-planet-orbit 4.2s linear infinite}'
+    + // Season scene — gentle hue-rotate on the scene canvas + a falling-leaf-shaped ::before
+    + '.ne-hero[data-mode="season"] .ne-hero-scene{background:radial-gradient(ellipse at 70% 50%,rgba(16,185,129,0.26) 0%,transparent 55%);animation:ne-scene-season-shift 5s ease-in-out infinite}'
+    + '.ne-hero[data-mode="season"] .ne-hero-scene::before{content:"";position:absolute;right:36px;top:24px;width:18px;height:12px;background:radial-gradient(ellipse,rgba(16,185,129,0.85) 0%,rgba(16,185,129,0.45) 70%,transparent 100%);transform:rotate(-25deg);transform-origin:center;animation:ne-scene-leaf 3.6s ease-in-out infinite}'
+    + // Scene keyframes (per-type 2D motion)
+    + '@keyframes ne-scene-spin{to{transform:rotate(360deg)}}'
+    + '@keyframes ne-scene-moon-spin{0%,100%{transform:rotate(0deg)}50%{transform:rotate(180deg)}}'
+    + '@keyframes ne-scene-meteor{0%{transform:translate(-30px,0) rotate(-22deg);opacity:0}15%{opacity:1}70%{opacity:1}100%{transform:translate(220px,-58px) rotate(-22deg);opacity:0}}'
+    + '@keyframes ne-scene-eclipse{0%,100%{background-position:30% 50%,center;opacity:1}50%{background-position:50% 50%,center;opacity:0.95}}'
+    + '@keyframes ne-scene-radar-spin{to{transform:rotate(360deg)}}'
+    + '@keyframes ne-scene-radar-ping{0%,100%{transform:scale(0.6);opacity:0.5}50%{transform:scale(1);opacity:1}}'
+    + '@keyframes ne-scene-planet-orbit{0%{left:8%;top:54%}25%{left:50%;top:34%}50%{left:92%;top:54%}75%{left:50%;top:74%}100%{left:8%;top:54%}}'
+    + '@keyframes ne-scene-season-shift{50%{filter:hue-rotate(20deg)}}'
+    + '@keyframes ne-scene-leaf{0%,100%{transform:rotate(-25deg) translateY(0)}50%{transform:rotate(-12deg) translateY(10px)}}'
+    + '@media (prefers-reduced-motion:reduce){.ne-loading::before{animation:none!important;opacity:.55}.ne-mini-visual::after{transform:none}.ne-hero .ne-hero-scene,.ne-hero .ne-hero-scene::before,.ne-hero .ne-hero-scene::after{animation:none!important;transform:none!important}}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🔭', 'Near Events', null, {
@@ -159,6 +198,7 @@
         '<span class="ne-mini-first" data-bind="ne-first-event">--</span>' +
       '</div>' +
       '<div class="ne-hero" data-mode="default">' +
+        '<div class="ne-hero-scene" aria-hidden="true"></div>' +
         '<span class="ne-medal" aria-hidden="true">🔭</span>' +
         '<div class="ne-hero-body">' +
           '<div class="ne-hero-tag" data-i18n="dashboard.widget.nearEvents.hero">Sky Watch</div>' +
@@ -578,7 +618,9 @@
       });
 
       var totalEventCount = events.length;
-      events = events.slice(0, 4);
+      // Trim to 3 cards per the user-facing spec: the hero carries the
+      // featured 2D animation, and the inspector carries anything deeper.
+      events = events.slice(0, 3);
 
       // Point the hero animation at the most significant event (type-tinted glow).
       var heroEl = slotEl.querySelector('.ne-hero');

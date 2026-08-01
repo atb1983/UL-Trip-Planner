@@ -56,7 +56,7 @@
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🏔️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.lastAdventure.emptyDesc">Plan your first trip and start exploring the outdoors.</div>'+
-        '<button id="last-adventure-empty-cta" type="button" class="widget-cta" style="font-size:12px;">🚀 Plan Trip →</button>'+
+        '<button id="last-adventure-empty-cta" type="button" class="ul-cta ul-cta--primary">🚀 Plan Trip →</button>'+
       '</div>',
       'last-adventure-widget empty',
       { labelledBy: 'last-adventure-widget-title' }

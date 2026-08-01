@@ -80,7 +80,7 @@
             '<div class="dash-map-empty-ico" aria-hidden="true">🌍</div>' +
             '<div class="dash-map-empty-title" data-i18n="widget.map.emptyTitle">No location set</div>' +
             '<div class="dash-map-empty-desc" data-i18n="widget.map.emptyDesc">Set your home base for local info and maps.</div>' +
-            '<button id="dash-map-set-btn" type="button" class="dash-map-set-btn" data-i18n="widget.map.setLocation">📍 Set Location</button>' +
+            '<button id="dash-map-set-btn" type="button" class="ul-cta ul-cta--success" data-i18n="widget.map.setLocation">📍 Set Location</button>' +
           '</div>' +
         '</div>',
         'dashboard-map-widget empty',
@@ -115,7 +115,7 @@
           '<div class="dash-map-summary" data-bind="map-summary"></div>' +
           '<a class="dash-map-wiki-link" id="dash-map-wiki-link" target="_blank" rel="noopener noreferrer" hidden data-i18n="widget.map.learnMore">📖 Learn more</a>' +
           '<div class="dash-map-actions">' +
-            '<button type="button" id="dash-map-explore-btn" class="dash-map-primary" data-i18n="widget.map.openMap">🗺️ Open Map</button>' +
+            '<button type="button" id="dash-map-explore-btn" class="ul-cta ul-cta--primary" data-i18n="widget.map.openMap">🗺️ Open Map</button>' +
             '<button type="button" id="dash-map-change-btn" class="dash-map-secondary" title="Change location" aria-label="Change location" data-i18n-aria-label="widget.map.changeLocationAria">✏️</button>' +
           '</div>' +
         '</div>',

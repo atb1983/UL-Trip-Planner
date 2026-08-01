@@ -71,7 +71,7 @@
           '<div class="at-insp-supp-row"><span class="at-insp-supp-ico" aria-hidden="true">🌱</span><span class="at-insp-supp-txt"><strong data-i18n="widget.supportFull.rowCommunity">Community driven</strong><em data-i18n="widget.supportFull.rowCommunitySub">Roadmap shaped by user feedback like yours.</em></span></div>' +
         '</div>' +
 
-        '<a class="at-insp-supp-cta" id="at-insp-supp-link" data-i18n="dashboard.widget.support.cta" ' +
+        '<a class="ul-cta ul-cta--primary" id="at-insp-supp-link" data-i18n="dashboard.widget.support.cta" ' +
           'target="_blank" rel="noopener noreferrer" ' +
           'href="' + SUPPORT_URL + '">☕ Buy a Coffee</a>' +
         '<div class="at-insp-supp-foot" data-i18n="widget.supportFull.footer">Trip Dialed · free ultralight trip planner</div>' +

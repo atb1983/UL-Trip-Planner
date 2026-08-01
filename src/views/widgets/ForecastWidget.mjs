@@ -67,6 +67,7 @@
     + '[data-widget="Forecast"] .widget .w-h{padding-bottom:3px;border-bottom-color:rgba(255,255,255,0.08);margin-bottom:6px}'
     + '[data-widget="Forecast"] .widget .w-h .w-emoji{font-size:13px}'
     + '[data-widget="Forecast"] .widget .w-h .w-title{font-size:10px;letter-spacing:0.8px}'
+    // UA vertical-margin reset promoted to shared WAM_CSS
     + '[data-widget="Forecast"] .widget .w-h .wam-trigger{width:22px;height:22px;border-radius:5px}'
     // Keep the collapsed mini state flush (overrides the compact padding).
     + '[data-widget="Forecast"] .widget[data-widget-state="mini"]{padding:10px 14px}'
@@ -220,7 +221,7 @@
       h +
       '<div class="fc-empty-body">' +
         '<p class="fc-empty-text">Set your home location to see the weather forecast.</p>' +
-        '<button type="button" class="dashboard-qa-btn" id="forecast-set-location-btn" ' +
+        '<button type="button" class="ul-cta ul-cta--primary" id="forecast-set-location-btn" ' +
                 'aria-label="Set home location to enable forecast">' +
           '<span>📍 Set Location</span>' +
         '</button>' +

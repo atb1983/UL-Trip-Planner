@@ -4,6 +4,7 @@
       --bg: #0b0f19;
       --card: #111a2e;
       --accent: #06b6d4; /* Refactored to cyan per mockup spec */
+      --text-accent: #22d3ee; /* Soft-glow cyan for accent state text/badges (paired with --accent as the strong tint). */
       --accent-blue: #3b82f6;
       --accent-purple: #a78bfa;
       --accent-green: #10b981;
@@ -12,6 +13,9 @@
       --sun: hsl(45, 80%, 55%);
       --sky-extract: hsl(220, 65%, 45%);
       --success: #10b981;
+      --text-success: #34d399; /* Soft-glow green for success state text/badges (paired with --success as the strong tint). */
+      --warning: #f59e0b;
+      --text-warning: #fbbf24; /* Soft-glow amber for warning state text/badges (paired with --warning as the strong tint). */
       --critical: #ef4444;
 
       /* Glass theme design tokens from mockup */
