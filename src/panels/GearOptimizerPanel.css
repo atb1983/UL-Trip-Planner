@@ -1,3 +1,23 @@
 /* ═══════════════════════════════════════════════════════════════════
    GearOptimizerPanel — canonical CSS classes
    ═══════════════════════════════════════════════════════════════════ */
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --gop-gt18: #fcd34d;
+  --gop-r15: #fbbf24;
+  --gop-r12: #34d399;
+  --gop-r8: #67e8f9;
+  --gop-r2: #c4b5fd;
+  --gop-lt0: #fca5a5;
+  --gop-l0: #fdba74;
+  --gop-l1: #93c5fd;
+  --gop-l2: #6ee7b7;
+  --gop-l3: #fda4af;
+  --gop-l4: #7dd3fc;
+  --gop-grad1: #22d3ee;
+  --gop-grad2: #60a5fa;
+  --gop-grad3: #c084fc;
+  --gop-hover: #e2e8f0;
+  --gop-chk: #060b16;
+}

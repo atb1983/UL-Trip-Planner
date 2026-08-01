@@ -121,6 +121,13 @@
     + '.wam-trigger:hover{background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}'
     + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4)}'
+    + '.wam-dots{display:inline-flex;align-items:center;justify-content:center;line-height:0}'
+    // When the trigger is embedded in the widget header (.w-h), drop the
+    // absolute card-corner anchoring and let the flex row place it at the
+    // top-right of the header. Meta-badges keep their own auto margin and
+    // the trigger follows with a small gap.
+    + '.widget .w-h .wam-trigger{position:static;top:auto;right:auto;margin-left:auto;align-self:center}'
+    + '.widget .w-h .w-meta + .wam-trigger{margin-left:8px}'
     + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
     + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
     + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
@@ -133,9 +140,14 @@
 
   // ── Menu trigger HTML ─────────────────────────────────────
   // Injected inside .w-h (widget header) at the natural flex end.
+  // aria-label is locale-aware so screen readers get the right language
+  // (matches the locale-switched menu items below).
 
-  var TRIGGER_HTML = '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options">' +
-    '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
+  function buildTriggerHTML(locale) {
+    var label = locale === 'es' ? 'Opciones de widget' : 'Widget options';
+    return '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="' + label + '">' +
+      '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
+  }
 
   // ── Action handlers ───────────────────────────────────────
   // Store the detected locale so action handlers use it for labels.
@@ -175,7 +187,7 @@
 
   /**
    * Refresh the widget by invoking the widget-specific
-   * `window.refresh{WidgetName}Widget` hook. Conventionally exposes the    * canonical `refreshTodayWeatherWidget(symbolEl)` shape per widget file;
+   * `window.refresh{WidgetName}Widget` hook. Conventionally exposes the    * canonical `refreshForecastWidget(symbolEl)` shape per widget file;
    * when the hook is absent the ⋯ menu simply doesn't render this item
    * (handled in buildMenuHTML above), so this handler is defensive.
    */
@@ -395,12 +407,25 @@
       document.head.appendChild(wamStyleEl);
     }
 
-    // Inject trigger button and dropdown menu as direct children of .widget (the card).
-    // This places the ⋯ trigger at the top-right corner of the card, not inside the header.
+    // Inject the ⋯ trigger INSIDE the widget header (.w-h) at the flex end
+    // (top-right of the header row), so it always sits with the title.
+    // Widgets without a .w-h header fall back to the card's top-right corner.
+    // The dropdown menu stays a slot-level child so .widget's overflow:hidden
+    // never clips it.
     var widgetEl = slotEl.querySelector('.widget');
     if (widgetEl) {
+      // Save the prior inline position so detach can restore it exactly
+      // (the slot gets position:relative only while WAM is attached, so the
+      // absolutely-positioned dropdown anchors to it).
+      slotEl.__wamSavedPosition = slotEl.style.position || '';
       slotEl.style.position = 'relative';
-      slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
+      var triggerHTML = buildTriggerHTML(locale);
+      var headerEl = widgetEl.querySelector('.w-h');
+      if (headerEl && typeof headerEl.insertAdjacentHTML === 'function') {
+        headerEl.insertAdjacentHTML('beforeend', triggerHTML);
+      } else {
+        slotEl.insertAdjacentHTML('afterbegin', triggerHTML);
+      }
       triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
       slotEl.insertAdjacentHTML('beforeend', menuHTML);
       menuEl = slotEl.querySelector('.' + MENU_CLASS);
@@ -435,6 +460,34 @@
 
     // Mark as wired
     slotEl.setAttribute(DATA_WIRED, 'true');
+
+    // ── Self-healing re-injection ────────────────────────────────
+    // Widget re-renders (weather refresh, Inspiration cycles, profile
+    // changes, visibility toggles) replace slotEl.innerHTML, which silently
+    // wipes the injected .wam-trigger + .wam-menu. DashboardView re-attaches
+    // on timers only; a MutationObserver here re-injects the trigger the
+    // moment ANY re-render drops it, so the ⋯ stays consistently visible
+    // across all widgets. Cleaned up in detach().
+    var healObserver = null;
+    if (typeof MutationObserver !== 'undefined' && slotEl.isConnected) {
+      try {
+        healObserver = new MutationObserver(function () {
+          if (!slotEl.isConnected) return;
+          // Trigger still intact, or widget card fully gone → nothing to do.
+          if (slotEl.querySelector('.' + MENU_TRIGGER_CLASS)) return;
+          if (!slotEl.querySelector('.widget')) return;
+          // Full teardown of the previous attach BEFORE re-injecting.
+          // __wamCleanup disconnects this observer (legal from inside the
+          // callback — stops future deliveries), removes the document-level
+          // click/keydown listeners, restores slot position, and clears
+          // DATA_WIRED — so no listeners leak across heal cycles.
+          try { if (typeof slotEl.__wamCleanup === 'function') slotEl.__wamCleanup(); } catch (_) {}
+          attach(slotEl, widgetName, pluginId, slotId);
+        });
+        healObserver.observe(slotEl, { childList: true, subtree: true });
+        slotEl.__wamObserver = healObserver;
+      } catch (_) { healObserver = null; }
+    }
 
     // ── Event listeners (stored on the slot for cleanup) ────
     // Trigger click: open/close menu
@@ -510,12 +563,21 @@
 
     // Store cleanup references on the slot itself
     slotEl.__wamCleanup = function () {
+      if (slotEl.__wamObserver) {
+        try { slotEl.__wamObserver.disconnect(); } catch (_) {}
+        slotEl.__wamObserver = null;
+      }
       if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
       if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
       if (doc) doc.removeEventListener('click', onOutsideClick, true);
       if (doc) doc.removeEventListener('keydown', onKeydown);
       if (triggerEl) triggerEl.removeEventListener('click', onTriggerClick);
       if (menuEl) menuEl.removeEventListener('click', onMenuClick);
+      // Restore the slot's prior inline position (see attach).
+      if (slotEl.__wamSavedPosition !== undefined) {
+        slotEl.style.position = slotEl.__wamSavedPosition;
+        slotEl.__wamSavedPosition = undefined;
+      }
       slotEl.removeAttribute(DATA_WIRED);
       slotEl.__wamCleanup = null;
     };

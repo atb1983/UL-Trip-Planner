@@ -173,7 +173,6 @@
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
       ],
       widget: [
-        { slot: 'slot-todayweather', span: 1, tint: 'blue', label: 'Today\'s Weather', focus: ['first-time', 'returning', 'active'] },
         { slot: 'slot-forecast',   span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
       ],
       active: [
@@ -220,6 +219,7 @@
       designer: [],
       inspector: [
         { panelId: 'celestial', file: 'src/panels/CelestialOutlookPanel.mjs' },
+        { panelId: 'near-events-config', file: 'src/panels/NearEventsConfigPanel.mjs' },
       ],
       badge: [],
     },

@@ -76,9 +76,9 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding-bottom: 10px;
+    padding-bottom: 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .widget .w-h .w-emoji {
@@ -1279,6 +1279,27 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
     opacity: 1;
+}
+
+/* Trigger embedded in the header row: static flex item, vertically
+   centered against the title. Kills the absolute corner anchor (top/right)
+   inherited from the base rule so it can't float above the header text
+   with a stray top gap. */
+.widget .w-h .wam-trigger {
+    position: static;
+    top: auto;
+    right: auto;
+    margin-left: auto;
+    align-self: center;
+}
+
+/* The ⋯ glyph: pin it dead-center inside the button regardless of the
+   font's baseline, so it never looks pushed down by the line box. */
+.wam-dots {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
 }
 
 /* ── Collapse/expand button REMOVED (Phase 131 PR-N). ── */

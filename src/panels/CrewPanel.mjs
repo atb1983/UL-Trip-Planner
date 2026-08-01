@@ -376,7 +376,7 @@
     var avatarUrl = member.imgUrl || '';
     var avatarStyle = avatarUrl
       ? 'background-image:url(' + _escAttr(avatarUrl) + ')'
-      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
     var initials = avatarUrl ? '' : _initials(member.name);
     var idx = _allMembers.indexOf(member);
 
@@ -450,7 +450,7 @@
       var avatarUrl = m.imgUrl || '';
       var bg = avatarUrl
         ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center'
-        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
+        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ')';
       var initials = avatarUrl ? '' : _initials(m.name);
       var roleDisplay = isLeader ? _t('panel.crew.tripLeader', 'Trip Leader') : (m.role || (isPet ? _t('panel.crew.partner', 'Trail Partner') : _t('panel.crew.explorer', 'Explorer')));
       // Condensed cards should only open the full panel, not trigger edit/details
@@ -608,7 +608,7 @@
     var avatarUrl = m.imgUrl || '';
     var avatarStyle = avatarUrl
       ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
-      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(m.name || '?');
 
     var html = '<div class="cv2-form-root"><div class="cv2-form-scroll">' +
@@ -688,7 +688,7 @@
 
       // Pet Size — shown directly for pets, hidden for humans
       '<div id="edit-pet-section" class="cv2-edit-pet-section' + (isPet ? '' : ' cv2-hidden') + '">' +
-        '<label class="cv2-form-label" style="margin-bottom:8px;">' + _t('panel.crew.size', 'Size') + ': <span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + ((isPet ? m.weight : 25) || 25).toFixed(1) + ' kg</span></label>' +
+        '<label class="cv2-form-label pp-mb8" >' + _t('panel.crew.size', 'Size') + ': <span id="edit-pet-weight-val" class="cv2-edit-weight-val">' + ((isPet ? m.weight : 25) || 25).toFixed(1) + ' kg</span></label>' +
         '<div class="cv2-pet-chips" id="edit-pet-size">' +
           PET_SIZES.map(function (s) { return '<button class="cv2-pet-chip' + (m.petSize === s ? ' active' : '') + '" data-size="' + s + '" type="button">' + s + '</button>'; }).join('') +
         '</div>' +
@@ -783,7 +783,7 @@
     var avatarUrl = member.imgUrl || '';
     var bg = avatarUrl
       ? 'background-image:url(' + _escAttr(avatarUrl) + ');background-size:cover;background-position:center;'
-      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
+      : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
     var initials = avatarUrl ? '' : _initials(member.name);
     var isActive = member.isActive !== false;
     var isSelf = _isSelf(member);
@@ -961,7 +961,7 @@
       var isPet = currentType === 'partner';
       var bg = imgUrl
         ? 'background-image:url(' + imgUrl + ');background-size:cover;background-position:center;'
-        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),#7c3aed' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
+        : 'background:linear-gradient(135deg,' + (isPet ? 'var(--accent-purple,#a78bfa),var(--cv2-pet, #7c3aed)' : 'var(--accent,#06b6d4),var(--accent-blue,#3b82f6)') + ');';
       preview.style.cssText = 'width:80px;height:80px;border-radius:50%;margin:0 auto 14px;' + bg + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.40)' : 'rgba(6,182,212,0.35)') + ';box-shadow:0 10px 24px rgba(0,0,0,0.45),0 0 24px rgba(6,182,212,0.08);display:grid;place-items:center;font-size:30px';
       preview.innerHTML = imgUrl ? '' : '<span>' + _esc(initials) + '</span>';
     }

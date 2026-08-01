@@ -106,7 +106,7 @@
     setBind(slotEl, 'ov-hydro-src', hData.sources);
 
     var card = slotEl.querySelector('#ov-hydration-card');
-    if (card && card.style) card.style.borderLeft = '4px solid #3b82f6';
+    if (card && card.style) card.style.borderLeft = '4px solid var(--accent-blue, #3b82f6)';
 
     // ── Wire: Open hydration plan button ────────────────────────────
     var expandBtn = slotEl.querySelector('#ov-hydration-expand');

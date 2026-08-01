@@ -5,6 +5,10 @@
  * Quick total + breakdown without opening Gear Closet.
  * Reads from window.lastApiResult.totalList + td_gear_checklist.
  *
+ * Chrome: uses the canonical window.BaseWidget.header() + container()
+ * (standard .w-h / .w-title / .w-meta chrome — see BaseWidget.mjs),
+ * matching ForecastWidget / HydrationTrackerWidget / SavedRoutesWidget.
+ *
  * Mount: window.mountPackWeightSummaryWidget(slotEl, props)
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
@@ -14,15 +18,17 @@
 
   var CSS = ''
     + '.pw-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.pw-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}'
-    + '.pw-title{font-family:Outfit,sans-serif;font-weight:800;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px}'
-    + '.pw-emoji{font-size:14px}'
-    + '.pw-total{font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--accent,#06b6d4)}'
     + '.pw-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,0.04);font-size:11px}'
     + '.pw-row:last-of-type{border-bottom:none}'
+    + '.pw-row-base{border-top:1px solid rgba(255,255,255,0.08);margin-top:2px;padding-top:6px}'
     + '.pw-lbl{display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8)}'
     + '.pw-dot{width:8px;height:8px;border-radius:99px;flex-shrink:0}'
-    + '.pw-val{font-family:Outfit,sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px}'
+    + '.pw-dot.carry{background:var(--accent,#06b6d4)}'
+    + '.pw-dot.worn{background:var(--text-tertiary,#64748b)}'
+    + '.pw-dot.cons{background:var(--warning,#f59e0b)}'
+    + '.pw-dot.base{background:var(--success,#10b981)}'
+    + '.pw-val{font-family:Outfit,sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px;font-variant-numeric:tabular-nums}'
+    + '.pw-val.base{color:var(--accent,#06b6d4);font-size:14px}'
     + '.pw-target{padding-top:6px;margin-top:4px;border-top:1px dashed rgba(255,255,255,0.06);font-size:10px;color:var(--text-tertiary,#64748b);display:flex;align-items:center;justify-content:space-between}'
     + '.pw-target .pw-val{font-size:11px}'
     + '.pw-over{color:var(--warning,#f59e0b)!important}'
@@ -30,16 +36,18 @@
     + '.pw-scale{height:5px;background:rgba(255,255,255,0.04);border-radius:99px;position:relative;overflow:hidden;margin:6px 0 3px}'
     + '.pw-scale-fill{position:absolute;inset:0;border-radius:99px;background:linear-gradient(90deg,var(--success,#10b981) 0%,var(--success,#10b981) 78%,var(--warning,#f59e0b) 78%,var(--warning,#f59e0b) 100%,var(--critical,#ef4444) 100%)}'
     + '.pw-labels{display:flex;justify-content:space-between;font-size:6.5px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:0.3px}'
+    + '.pw-labels .ok{color:var(--success,#10b981)}'
+    + '.pw-labels .warn{color:var(--warning,#f59e0b)}'
+    + '.pw-labels .crit{color:var(--critical,#ef4444)}'
     + '.pw-empty{text-align:center;padding:8px 0;font-size:10px;color:var(--text-tertiary,#64748b)}'
+    // ── Collapse preview — standard .widget-mini-preview pattern ──
+    + '.pw-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}'
+    + '.pw-mp-ico{font-size:16px;line-height:1;flex-shrink:0}'
+    + '.pw-mp-val{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.pw-mp-lbl{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '.widget-mini-preview .pw-body{display:none}'
     + '[data-widget-state="mini"] .pw-body{display:none!important}'
     + '@media (prefers-reduced-motion:reduce){.pw-scale-fill{transition:none!important}}';
-
-  function _fmtWt(g) {
-    if (g == null || isNaN(g)) return '--';
-    if (g >= 1000) return (g / 1000).toFixed(2) + ' kg';
-    return Math.round(g) + ' g';
-  }
 
   function _fmtKg(g) {
     if (g == null || isNaN(g)) return '--';
@@ -100,32 +108,35 @@
     var delta = baseWt - targetUl;
     var pct = Math.min(150, Math.round((baseWt / targetUl) * 100));
 
-    var miniPreview = '<div class="widget-mini-preview" style="display:flex;align-items:center;gap:8px;padding:4px 2px 6px;">'
-      + '<span style="font-size:16px;" aria-hidden="true">⚖️</span>'
-      + '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">' + _fmtKg(baseWt) + '</span>'
-      + '<span style="font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;">base weight</span>'
+    var miniPreview = '<div class="widget-mini-preview pw-mini-preview">'
+      + '<span class="pw-mp-ico" aria-hidden="true">⚖️</span>'
+      + '<span class="pw-mp-val">' + _fmtKg(baseWt) + '</span>'
+      + '<span class="pw-mp-lbl">base weight</span>'
     + '</div>';
 
     var bodyHtml = '<div class="pw-body">'
-      + '<div class="pw-head">'
-        + '<span class="pw-title"><span class="pw-emoji" aria-hidden="true">⚖️</span>Pack Weight</span>'
-        + '<span class="pw-total">' + _fmtKg(baseWt) + '</span>'
-      + '</div>'
-      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot" style="background:var(--accent,#06b6d4);"></span>Carry</span><span class="pw-val">' + _fmtKg(carryWt) + '</span></div>'
-      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot" style="background:#94a3b8;"></span>Worn</span><span class="pw-val">' + _fmtKg(wornWt) + '</span></div>'
-      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot" style="background:var(--warning,#f59e0b);"></span>Consumables</span><span class="pw-val">' + _fmtKg(consWt) + '</span></div>'
-      + '<div class="pw-row" style="border-top:1px solid rgba(255,255,255,0.08);margin-top:2px;padding-top:6px;"><span class="pw-lbl"><span class="pw-dot" style="background:var(--success,#10b981);"></span>Base weight</span><span class="pw-val" style="color:var(--accent,#06b6d4);font-size:14px;">' + _fmtKg(baseWt) + '</span></div>'
+      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot carry" aria-hidden="true"></span>Carry</span><span class="pw-val">' + _fmtKg(carryWt) + '</span></div>'
+      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot worn" aria-hidden="true"></span>Worn</span><span class="pw-val">' + _fmtKg(wornWt) + '</span></div>'
+      + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot cons" aria-hidden="true"></span>Consumables</span><span class="pw-val">' + _fmtKg(consWt) + '</span></div>'
+      + '<div class="pw-row pw-row-base"><span class="pw-lbl"><span class="pw-dot base" aria-hidden="true"></span>Base weight</span><span class="pw-val base">' + _fmtKg(baseWt) + '</span></div>'
       + '<div class="pw-target">'
         + '<span class="pw-lbl">🎯 UL target (5 kg)</span>'
         + '<span class="pw-val ' + (over ? 'pw-over' : 'pw-under') + '">' + (over ? '+' : '') + _fmtKg(Math.abs(delta)) + (over ? ' over' : ' under') + '</span>'
       + '</div>'
       + '<div class="pw-scale"><div class="pw-scale-fill" style="width:' + pct + '%;"></div></div>'
-      + '<div class="pw-labels"><span>0</span><span style="color:var(--success);">5</span><span style="color:var(--warning);">6.5</span><span style="color:var(--critical);">8+ kg</span></div>'
+      + '<div class="pw-labels"><span>0</span><span class="ok">5</span><span class="warn">6.5</span><span class="crit">8+ kg</span></div>'
     + '</div>';
+
+    // Canonical header — total shown as the .w-meta badge (standard chrome).
+    var h = window.BaseWidget.header('⚖️', 'Pack Weight', null, {
+      titleId: 'pack-weight-widget-title',
+      i18nKey: 'widget.title.packWeight',
+      metaHtml: '<span class="w-meta accent">' + _fmtKg(baseWt) + '</span>'
+    });
 
     var html = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="pw-root">' + miniPreview + bodyHtml + '</div>',
+        '<div class="pw-root">' + h + miniPreview + bodyHtml + '</div>',
         'pack-weight-summary-widget',
         { labelledBy: 'pack-weight-widget-title' }
       );

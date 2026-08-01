@@ -1684,9 +1684,54 @@
       text-decoration: none;
       outline: 2px solid #fff;
     }
+    /* ── Landing → app bridge overlay (returning-user handoff) ── */
+    .auth-bridge-overlay {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(1200px 800px at 50% 20%, rgba(59,130,246,0.16), transparent 60%), var(--bg, #0b0f19);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .auth-bridge-overlay.active { opacity: 1; visibility: visible; pointer-events: auto; }
+    .auth-bridge-card {
+      text-align: center; padding: 40px 48px;
+      border: 1px solid var(--border, rgba(255,255,255,0.08));
+      border-radius: 20px; background: rgba(17,25,40,0.85);
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      transform: translateY(8px); transition: transform 0.35s ease;
+    }
+    .auth-bridge-overlay.active .auth-bridge-card { transform: translateY(0); }
+    .auth-bridge-logo { font-size: 40px; line-height: 1; margin-bottom: 14px; }
+    .auth-bridge-title { font-size: 22px; font-weight: 900; color: var(--text, #f3f4f6); margin-bottom: 8px; }
+    .auth-bridge-sub { font-size: 13px; color: var(--text-secondary, #9ca3af); font-family: var(--font-body, 'Inter', sans-serif); }
+    .auth-bridge-skip {
+      display: inline-block; margin-top: 20px;
+      font-size: 12px; font-weight: 700; color: var(--text-secondary, #9ca3af);
+      text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+      background: none; border: none; font-family: inherit;
+    }
+    .auth-bridge-skip:hover { color: var(--accent, #3b82f6); }
+    @media (prefers-reduced-motion: reduce) {
+      .auth-bridge-overlay, .auth-bridge-card { transition: none; }
+    }
   </style>
 </head>
 <body><a href="#main-content" class="skip-to-content" style="position: absolute; top: -100px; left: 0; background: var(--accent, #3498db); color: #fff; padding: 12px 18px; z-index: 100000; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 0 0 8px 0; transition: top 0.2s;">Skip to main content</a>
+  <!-- Landing → app bridge: brief branded handoff shown when a returning,
+       already-authenticated user lands on the marketing shell. The overlay
+       is visibility:hidden + pointer-events:none by default, so it never
+       blocks the page for anonymous visitors. -->
+  <div class="auth-bridge-overlay" id="auth-bridge-overlay">
+    <div class="auth-bridge-card">
+      <div class="auth-bridge-copy" role="status" aria-live="polite">
+        <div class="auth-bridge-logo" aria-hidden="true">⛰️</div>
+        <div class="auth-bridge-title" data-i18n="bridge.title">Welcome back</div>
+        <div class="auth-bridge-sub" data-i18n="bridge.sub">Taking you to your trip planner…</div>
+      </div>
+      <button type="button" class="auth-bridge-skip" id="auth-bridge-skip" data-i18n="bridge.skip">Stay on this page</button>
+    </div>
+  </div>
   <style>.skip-to-content:focus { top: 0 !important; outline: 3px solid #f39c12; outline-offset: 2px; }</style>
   
   <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1). Hidden until focused via :focus-visible, then appears top-left per the standard pattern. Matches the SkipLink.mjs runtime-mount used by Dialog.html — the 4 standalone pages don't import the module (deployed via GAS, not Vite), so the link + CSS is inlined here. -->
@@ -2727,6 +2772,9 @@
         'hero.subtitle': 'Elevate your wilderness adventures with the ultimate ultralight trip planner. Optimize base weight, analyze gear lists, sync real-time weather forecasts, and track astronomical conditions.',
         'hero.launch': 'Launch Web App',
         'hero.learn': 'Learn More',
+        'bridge.title': 'Welcome back',
+        'bridge.sub': 'Taking you to your trip planner…',
+        'bridge.skip': 'Stay on this page',
         // Phase 108 PR-N: Spanish counterparts of the Try Demo CTA
         // keys added in the en hero block above. 'Probar un viaje de
         // muestra' + 'sin registro' preserve the marketing tone.
@@ -2886,6 +2934,9 @@
         'hero.subtitle': 'Mejora tus aventuras en la naturaleza con el mejor planificador ultraligero. Optimiza el peso base, analiza listas de equipo, sincroniza pronósticos meteorológicos en tiempo real y sigue las condiciones astronómicas.',
         'hero.launch': 'Abrir la Web',
         'hero.learn': 'Saber Más',
+        'bridge.title': 'Bienvenido de nuevo',
+        'bridge.sub': 'Te llevamos a tu planificador…',
+        'bridge.skip': 'Quedarme en esta página',
         'mockup.title': 'Estadísticas en Vivo',
         'mockup.weightLabel': 'Peso Base',
         'mockup.ultralight': 'Categoría Ultraligera',
@@ -3030,6 +3081,50 @@
         i18n.setLocale(i18n.locale === 'es' ? 'en' : 'es');
       }
     });
+  </script>
+  <script>
+    // ── Landing → app bridge ────────────────────────────────────────────
+    // Returning users who land on the marketing shell while already
+    // authenticated are carried into the app with a brief branded
+    // transition, instead of re-seeing the marketing page. Uses the same
+    // best-effort /api/auth/check pattern Login.html relies on. If the
+    // check fails or the visitor is anonymous, the marketing page renders
+    // unchanged. The URL literals and the tag characters in this script
+    // are kept on separate lines so the build-pipeline //-trap (which
+    // escapes '<' after a // URL) cannot touch the markup below.
+    (function () {
+      function bridgeToApp() {
+        fetch('/api/auth/check', { credentials: 'same-origin' })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (!data || !data.authenticated) return; // anonymous — stay on marketing
+            var overlay = document.getElementById('auth-bridge-overlay');
+            var skipBtn = document.getElementById('auth-bridge-skip');
+            var redirectTimer = null;
+            var go = function () { window.location.href = '/'; };
+            var reduceMotion = window.matchMedia &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var delay = reduceMotion ? 0 : 550;
+            if (skipBtn) {
+              skipBtn.addEventListener('click', function () {
+                clearTimeout(redirectTimer);
+                if (overlay) overlay.classList.remove('active');
+              });
+            }
+            if (overlay) overlay.classList.add('active');
+            // Move focus to the escape hatch so keyboard users can stay on
+            // the marketing page; skip when reduced-motion (immediate nav).
+            if (skipBtn && !reduceMotion) skipBtn.focus();
+            redirectTimer = setTimeout(go, delay);
+          })
+          .catch(function () { /* best-effort: stay on the marketing page */ });
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bridgeToApp);
+      } else {
+        bridgeToApp();
+      }
+    })();
   </script>
   <noscript>
     <div class="noscript-banner">Trip Dialed needs JavaScript for the locale switcher + interactive features. Without it, the page renders in English by default.</div>

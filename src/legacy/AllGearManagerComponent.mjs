@@ -455,7 +455,7 @@ export var Component_AllGearManager = {
         </th>
         <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
           <div class="header-title-wrap">
-            <span>📂 Category <span class="sort-indicator">⇅</span><span class="agm-tier-legend" data-legend="Tier legend:&#10;🔵 wear   (clothing layers)&#10;🟣 shelter (tent, pad, bag)&#10;🟠 tech    (electronics)&#10;🟡 food    (cooking, food)&#10;🟢 water   (hydration)&#10;🔴 safety  (first aid, tools)" aria-label="Tier color legend">?</span></span>
+            <span>📂 Category <span class="sort-indicator">⇅</span><span class="agm-tier-legend" data-legend="Tier legend:&#10;🔵 wear   (clothing layers)&#10;🟣 shelter (tent, pad, bag)&#10;🟠 tech    (electronics)&#10;🟡 food    (cooking, food)&#10;🟢 hydration (filters, bottles)&#10;🔴 safety  (first aid, tools)" aria-label="Tier color legend">?</span></span>
             <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
             <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
               <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">

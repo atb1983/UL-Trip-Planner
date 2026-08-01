@@ -67,7 +67,7 @@ function getHomeLocation() {
  * Returns { lat, lon, name } | null so widget consumers don't each
  * need to inline the same 30-line fallback chain. Shared by PitchWidget,
  * ForecastWidget, MapWidget, DiscoveryRotorWidget, FavouritesRotorWidget,
- * TodayWeatherWidget, and any future widget that needs home coords.
+ * and any future widget that needs home coords.
  */
 function getHomeLocationFlat() {
   try {

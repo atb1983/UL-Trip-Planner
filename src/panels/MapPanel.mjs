@@ -125,7 +125,7 @@
       + '<div class="mp-header-toolbar">'
 
       // Tile selector popover
-      + '<div style="position:relative;" id="mp-tile-wrap">'
+      + '<div class="pp-relative" id="mp-tile-wrap">'
       + '<button type="button" class="mp-pill active" id="mp-tile-pill" aria-haspopup="true" aria-expanded="false">'
       + '<span aria-hidden="true">' + TILE_ICONS[_panelState.activeTileId] + '</span> '
       + '<span id="mp-tile-label">' + TILE_LABELS[_panelState.activeTileId] + '</span> ▾'
@@ -142,7 +142,7 @@
 
 
       // More (⋮) popover
-      + '<div style="position:relative;" id="mp-more-wrap">'
+      + '<div class="pp-relative" id="mp-more-wrap">'
       + '<button type="button" class="mp-more-btn" id="mp-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">⋮</button>'
       + '<div class="mp-popover right" id="mp-more-popover" role="menu" hidden>'
       + '<div class="mp-popover-item" data-action="import-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.importGpx">📥 Import GPX</div>'
@@ -245,11 +245,11 @@
       + '</div>'
       + '<div class="mp-elevation-chart" id="mp-elevation-chart">'
       + '<svg viewBox="0 0 400 60" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart">'
-      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
-      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.3"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/></linearGradient></defs>'
+      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>'
+      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.3"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0"/></linearGradient></defs>'
       + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12 L 400 60 L 0 60 Z" fill="url(#mpElevArea)"/>'
       + '<path d="M 0 45 Q 40 30 80 38 T 160 25 T 240 35 T 320 18 T 400 12" fill="none" stroke="url(#mpElevLine)" stroke-width="2" stroke-linecap="round"/>'
-      + '<text x="4" y="56" fill="#94a3b8" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="#94a3b8" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="#94a3b8" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="#94a3b8" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="#94a3b8" font-size="9" font-weight="600">40km</text>'
+      + '<text x="4" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">0km</text><text x="95" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">10km</text><text x="190" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">20km</text><text x="285" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">30km</text><text x="380" y="56" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="600">40km</text>'
       + '</svg></div></div>';
 
     h += '</div>'; // .mp-body-root flex wrapper
@@ -505,7 +505,7 @@
     var wps = _panelState.waypoints;
     if (!wps.length) { mi._mpWpGroup = null; return; }
     var group = L.layerGroup();
-    var COLORS = { origin: '#10b981', dest: '#e67e22', waypt: '#3b82f6' };
+    var COLORS = { origin: 'var(--success, #10b981)', dest: 'var(--mp-dest, #e67e22)', waypt: 'var(--accent-blue, #3b82f6)' };
     for (var w = 0; w < wps.length; w++) {
       var wp = wps[w];
       var color = COLORS[wp.type] || COLORS.waypt;
@@ -1523,7 +1523,7 @@
         var mLat = latlngs[d][0] * pct + latlngs[d - 1][0] * (1 - pct);
         var mLon = latlngs[d][1] * pct + latlngs[d - 1][1] * (1 - pct);
         var dot = L.circleMarker([mLat, mLon], {
-          radius: 4, fillColor: '#fbbf24', fillOpacity: 0.9,
+          radius: 4, fillColor: 'var(--mp-step, #fbbf24)', fillOpacity: 0.9,
           color: '#fff', weight: 1.5, opacity: 1,
           className: 'mp-dist-marker-dot'
         });
@@ -1580,7 +1580,7 @@
         var stp = allSteps[stepIdx];
         var distM = stp.distance || 0;
         var distStr = distM >= 1000 ? (distM / 1000).toFixed(1) + ' km' : Math.round(distM) + ' m';
-        _stepTooltip.setLatLng(e.latlng).setContent('<b>' + (stepIdx + 1) + '.</b> ' + (stp.instruction || 'Continue') + ' <span style="color:#94a3b8;font-size:9px;">· ' + distStr + '</span>');
+        _stepTooltip.setLatLng(e.latlng).setContent('<b>' + (stepIdx + 1) + '.</b> ' + (stp.instruction || 'Continue') + ' <span style="color:var(--text-secondary, #94a3b8);font-size:9px;">· ' + distStr + '</span>');
         if (!mi.hasLayer(_stepTooltip)) _stepTooltip.addTo(mi);
       } else {
         if (mi.hasLayer(_stepTooltip)) mi.removeLayer(_stepTooltip);
@@ -1713,7 +1713,7 @@
     // Waypoint positions on the profile (closest on route geometry → chart X)
     var wps = _panelState.waypoints;
     var wpMarkers = [];
-    var wpColors = { origin: '#10b981', dest: '#e67e22' };
+    var wpColors = { origin: 'var(--success, #10b981)', dest: 'var(--mp-dest, #e67e22)' };
     for (var wi = 0; wi < wps.length; wi++) {
       var wp = wps[wi];
       var bestCi = 0, bestDist = Infinity;
@@ -1724,7 +1724,7 @@
       }
       var wpx = padX + (cumDists[bestCi] / totalDist) * (W - padX * 2);
       var wpy = padY + (1 - (coords[bestCi][2] - minE) / range) * (H - padY * 2);
-      var wpc = wpColors[wp.type] || '#3b82f6';
+      var wpc = wpColors[wp.type] || 'var(--accent-blue, #3b82f6)';
       wpMarkers.push({ x: wpx, y: wpy, color: wpc, num: wi + 1 });
     }
     _buildElevSvg(chartEl, W, H, padX, padY, pts, areaPath, minE, maxE, range, totalDist, wpMarkers, elevs, cumDists, coords);
@@ -1748,7 +1748,7 @@
       var kx = padX + (km / totalDist) * (W - padX * 2);
       if (kx > W - padX) break;
       kmMarkers += '<line x1="' + kx.toFixed(1) + '" y1="' + padY + '" x2="' + kx.toFixed(1) + '" y2="' + (H - padY + 4) + '" stroke="rgba(255,255,255,0.06)" stroke-width="0.5"/>';
-      kmMarkers += '<text x="' + kx.toFixed(0) + '" y="' + (H - 2) + '" fill="#64748b" font-size="8" font-weight="700" text-anchor="middle" font-family="Outfit,sans-serif">' + km + '</text>';
+      kmMarkers += '<text x="' + kx.toFixed(0) + '" y="' + (H - 2) + '" fill="var(--text-tertiary, #64748b)" font-size="8" font-weight="700" text-anchor="middle" font-family="Outfit,sans-serif">' + km + '</text>';
     }
     // ── Waypoint dots on the chart ──
     var wpDots = '';
@@ -1758,8 +1758,8 @@
       wpDots += '<text x="' + wm.x.toFixed(0) + '" y="' + (wm.y - 8) + '" fill="' + wm.color + '" font-size="9" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + wm.num + '</text>';
     }
     chartEl.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile chart" id="mp-elev-svg">'
-      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>'
-      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/></linearGradient></defs>'
+      + '<defs><linearGradient id="mpElevLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>'
+      + '<linearGradient id="mpElevArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>'
       // Grid lines
       + gridLines + kmMarkers
       // Area fill + profile line
@@ -1768,10 +1768,10 @@
       // Waypoint markers
       + wpDots
       // Min/max elevation labels
-      + '<text x="' + padX + '" y="12" fill="#94a3b8" font-size="9" font-weight="700" font-family="Outfit,sans-serif">' + Math.round(minE).toLocaleString() + 'm</text>'
-      + '<text x="' + (W - padX) + '" y="12" fill="#94a3b8" font-size="9" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + Math.round(maxE).toLocaleString() + 'm</text>'
+      + '<text x="' + padX + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Outfit,sans-serif">' + Math.round(minE).toLocaleString() + 'm</text>'
+      + '<text x="' + (W - padX) + '" y="12" fill="var(--text-secondary, #94a3b8)" font-size="9" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + Math.round(maxE).toLocaleString() + 'm</text>'
       // Total distance label
-      + '<text x="' + (W / 2) + '" y="' + (H - 2) + '" fill="#06b6d4" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + totalDist.toFixed(0) + ' km</text>'
+      + '<text x="' + (W / 2) + '" y="' + (H - 2) + '" fill="var(--accent, #06b6d4)" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + totalDist.toFixed(0) + ' km</text>'
       // Interactive cursor line + tooltip (hidden initially)
       + '<line x1="0" y1="' + padY + '" x2="0" y2="' + (H - padY) + '" class="mp-elev-cursor" id="mp-elev-cursor" style="display:none;"/>'
       + '<rect x="0" y="0" width="0" height="0" class="mp-elev-tooltip" id="mp-elev-tooltip" style="display:none;"/>'
@@ -1871,8 +1871,8 @@
     } else {
       mi._mpElevHoverMarker = L.circleMarker([lat, lon], {
         radius: 8,
-        color: '#06b6d4',
-        fillColor: '#06b6d4',
+        color: 'var(--accent, #06b6d4)',
+        fillColor: 'var(--accent, #06b6d4)',
         fillOpacity: 0.35,
         weight: 2,
         interactive: false,

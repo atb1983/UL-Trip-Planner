@@ -12,7 +12,7 @@
         '<span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>' +
       '</div>' +
       '<div class="at-insp-score-hero">' +
-        '<div class="at-insp-score-ring" id="at-insp-score-ring" style="--ring-pct:0;--ring-color:#10b981;">' +
+        '<div class="at-insp-score-ring" id="at-insp-score-ring" style="--ring-pct:0;--ring-color:var(--success,#10b981);">' +
           '<span class="rv"><b data-bind="at-insp-score-value">--</b><span class="rl">/ 100</span></span>' +
         '</div>' +
         '<div class="at-insp-score-lead">' +
@@ -29,7 +29,7 @@
       '</div>' +
       '<div class="at-insp-score-base">' +
         '<span>Base score <b>100</b></span>' +
-        '<span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:#ff7675;">--</b></span>' +
+        '<span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:var(--critical,#ef4444);">--</b></span>' +
       '</div>' +
     '</div>';
 
@@ -79,7 +79,9 @@
       var ringEl = slotEl.querySelector('#at-insp-score-ring');
       if (ringEl && ringEl.style) {
         ringEl.style.setProperty('--ring-pct', String(sc));
-        ringEl.style.setProperty('--ring-color', sc >= 80 ? '#10b981' : (sc >= 60 ? '#f1c40f' : '#ff7675'));
+        // Color thresholds map to design tokens (success / warning / critical) —
+        // Note: uses --warning instead of the banned legacy amber literal (AGENTS.md).
+        ringEl.style.setProperty('--ring-color', sc >= 80 ? 'var(--success,#10b981)' : (sc >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)'));
       }
     } catch (_) {}
     var fillIds = ['at-insp-score-s1-fill', 'at-insp-score-s2-fill', 'at-insp-score-s3-fill', 'at-insp-score-s4-fill', 'at-insp-score-s5-fill'];

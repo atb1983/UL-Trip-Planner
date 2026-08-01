@@ -7,10 +7,10 @@
 
   State machine
   -------------
-  - Default: `#shell { display: none }` (hidden). The legacy wizard/result
-    flow stays the canonical user experience until P2/P3/P4 ship the
-    real mode views (Dashboard / Trip Designer / Active Trip).
-  - On `?shell=new` (or persisted localStorage flag), globalMountShell()
+  - Default: `#shell { display: none }` (hidden). Phase 105: the shell
+    is the SINGLE canonical shell — the feature-flag system
+    (?shell=new|old / localStorage.td_shell_v2) is DECOMMISSIONED, so
+    globalMountShell() always runs when `#shell` is in the DOM and
     toggles `.active-new-shell` which flips to `display: grid`. The grid
     layout mirrors proposal/active_trip_workspace_mockup.html:
       topbar (28px) | header (auto) | footer (28px) chrome rows
@@ -41,13 +41,14 @@
 -->
 
 <style>
-  /* ── Hidden by default — opt-in via ?shell=new ──────────────────── */
+  /* ── Hidden until globalMountShell activates it ─────────────────── */
   /* Single source of truth: `#shell { display: none }` hides the shell
      on initial paint. globalMountShell adds `.active-new-shell` (which
-     wins via `!important`) to flip to `display: grid` when the feature
-     flag activates. No JS-required class fallback — if the module
-     script fails to load, the shell stays hidden (no FOUC). Mirrors
-     the §17.1 "no FOUC" requirement. */
+     wins via `!important`) to flip to `display: grid`. Phase 105: the
+     mount is unconditional (no ?shell=new / td_shell_v2 flag). No
+     JS-required class fallback — if the module script fails to load,
+     the shell stays hidden (no FOUC). Mirrors the §17.1 "no FOUC"
+     requirement. */
   #shell {
     display: none;
     background: var(--bg, #0b0f19);

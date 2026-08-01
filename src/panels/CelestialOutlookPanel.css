@@ -384,3 +384,11 @@
     color: var(--accent, #06b6d4);
     font-size: 12px; font-weight: 700; cursor: pointer;
 }
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --cel-meteor: #6c5ce7;
+  --cel-eclipse: #d97706;
+  --cel-neo: #0891b2;
+  --cel-darkText: #0f172a;
+}

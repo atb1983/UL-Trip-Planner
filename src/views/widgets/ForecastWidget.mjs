@@ -145,7 +145,7 @@
     for (var i2 = 0; i2 < n; i2++) {
       var xi = x(i2).toFixed(1);
       var label = (i2 === 0 ? 'Today' : (days[i2].weekday || ''));
-      labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? '#06b6d4' : '#64748b') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + _esc(label) + '</text>';
+      labels += '<text x="' + xi + '" y="' + (h - 7) + '" fill="' + (i2 === 0 ? 'var(--accent,#06b6d4)' : 'var(--text-tertiary,#64748b)') + '" font-size="9" font-weight="800" text-anchor="middle" font-family="Outfit,sans-serif">' + _esc(label) + '</text>';
       if (highs[i2] !== null) {
         var yh = y(highs[i2]).toFixed(1);
         hiPts.push(xi + ',' + yh);
@@ -166,8 +166,8 @@
     var gradId = idPrefix + 'Area';
     return '<svg class="fc-trend-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Temperature trend chart">' +
       '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#06b6d4" stop-opacity="0.22"/>' +
-      '<stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/>' +
+      '<stop offset="0%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.22"/>' +
+      '<stop offset="100%" stop-color="var(--accent,#06b6d4)" stop-opacity="0.02"/>' +
       '</linearGradient></defs>' +
       grid +
       (area ? '<path d="' + area + '" fill="url(#' + gradId + ')"/>' : '') +

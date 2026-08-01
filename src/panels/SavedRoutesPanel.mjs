@@ -134,6 +134,17 @@
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(routes));
     } catch (_) {}
+    // Notify dashboard widgets (SavedRoutesWidget) that the route store
+    // changed so they re-render without a full reload. The widget subscribes
+    // to ('saved-routes', 'data:updated') in its mount; without this emit,
+    // saving a new route (draw mode, MapPanel saveRoute, duplicate, delete)
+    // leaves the dashboard widget stale until the next full mount.
+    try {
+      if (typeof window !== 'undefined' && window.PluginEventBus
+          && typeof window.PluginEventBus.emit === 'function') {
+        window.PluginEventBus.emit('saved-routes', 'data:updated', { routes: routes || [] });
+      }
+    } catch (_) {}
   }
 
   function _loadSidebarState() {
@@ -280,7 +291,7 @@
     // (Draw mode's container intentionally has NO such class — it must stay
     // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
-      '<div id="map-inline-container" class="map-readonly" style="width:100%;height:100%;"></div>' +
+      '<div id="map-inline-container" class="map-readonly pp-fill" ></div>' +
       '<div class="sr-map-overlay-info">' +
       '<span class="dot origin"></span> Start' +
       '<span class="dot dest"></span> End' +
@@ -339,8 +350,8 @@
       '</div></div>' +
       '<div class="sr-elev-chart">' +
       '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">' +
-      '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>' +
-      '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/><stop offset="100%" stop-color="#06b6d4" stop-opacity="0.02"/></linearGradient></defs>' +
+      '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>' +
+      '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>' +
       '<line x1="' + VB.padX + '" y1="' + VB.padY + '" x2="' + (VB.W - VB.padX) + '" y2="' + VB.padY + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
       '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH / 2) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH / 2) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
       '<line x1="' + VB.padX + '" y1="' + (VB.padY + chartH) + '" x2="' + (VB.W - VB.padX) + '" y2="' + (VB.padY + chartH) + '" stroke="rgba(255,255,255,0.04)" stroke-width="0.5"/>' +
@@ -353,16 +364,16 @@
       var delev = wps[d].elev != null ? wps[d].elev : minE + eRange / 2;
       var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
       var isEndpoint = (d === 0 || d === wps.length - 1);
-      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? '#10b981' : (d === wps.length - 1 ? '#e67e22' : '#3b82f6')) + '" stroke="#0b0c10" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
+      svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : (d === wps.length - 1 ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';
       if (isEndpoint) {
-        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? '#10b981' : '#e67e22') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + (d + 1) + '</text>';
+        svg += '<text x="' + dx.toFixed(1) + '" y="' + (dy - 8) + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : 'var(--sr-dest, #e67e22)') + '" font-size="8" font-weight="900" text-anchor="middle" font-family="Outfit,sans-serif">' + (d + 1) + '</text>';
       }
     }
 
     // Axis labels
     var totalDist = route.distance || 0;
-    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>' +
-      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="#64748b" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
+    svg += '<text x="' + VB.padX + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Outfit,sans-serif">0</text>' +
+      '<text x="' + (VB.W - VB.padX) + '" y="' + (VB.H + 4) + '" fill="var(--text-tertiary, #64748b)" font-size="7" font-weight="700" font-family="Outfit,sans-serif" text-anchor="end">' + totalDist.toFixed(1) + ' km</text>';
 
     svg += '</svg></div></div>';
     return svg;
@@ -414,10 +425,10 @@
   function _buildDrawMode() {
     var n = _drawWaypoints.length;
     return '<div class="sr-draw-map" id="sr-draw-map">' +
-      '<div id="map-inline-container" style="width:100%;height:100%;"></div>' +
+      '<div id="map-inline-container" class="pp-fill"></div>' +
       '<div class="sr-draw-toolbar">' +
       '<span class="sr-draw-hint">🗺️ ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
-      '<span class="sr-draw-hint" style="flex:1;"></span>' +
+      '<span class="sr-draw-hint pp-flex" ></span>' +
       '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
       '<button type="button" class="sr-draw-cancel-btn" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
       '<button type="button" class="sr-draw-save-btn" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
@@ -886,7 +897,7 @@
       latlngs.push([wp.lat, wp.lon]);
       var isFirst = w === 0;
       var isLast = w === wps.length - 1 && wps.length >= 2;
-      var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
+      var color = isFirst ? 'var(--success, #10b981)' : (isLast ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)');
       var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, w + 1, color);
       group.addLayer(marker);
     }
@@ -1038,7 +1049,7 @@
         var wp = _drawWaypoints[w];
         var isFirst = w === 0;
         var isLast = w === _drawWaypoints.length - 1 && _drawWaypoints.length >= 2;
-        var color = isFirst ? '#10b981' : (isLast ? '#e67e22' : '#3b82f6');
+        var color = isFirst ? 'var(--success, #10b981)' : (isLast ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)');
         var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, w + 1, color);
         marker._srWpIdx = w;
         // Right-click to remove

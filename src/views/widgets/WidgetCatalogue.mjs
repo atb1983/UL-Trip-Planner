@@ -37,13 +37,6 @@
   // These appear in the dashboard's 3-column widget grid (data-widget in
   // DashboardView.html / DashboardView.mjs).
 
-  WR.registerMeta('TodayWeather', {
-    label: 'Today\'s Weather', icon: '🌡️', accent: '#3b82f6',
-    category: 'cond', type: 'grid',
-    desc: 'Hourly weather, wind, and atmospheric conditions at your location.',
-    pluginId: 'weather'
-  });
-
   WR.registerMeta('LastAdventure', {
     label: 'Last Adventure', icon: '🏔️', accent: '#10b981',
     category: 'activity', type: 'grid',
@@ -199,9 +192,9 @@
   });
 
   WR.registerMeta('HydrationTracker', {
-    label: 'Hydration', icon: '💧', accent: '#3b82f6',
+    label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
-    desc: 'Daily water target, rate, and electrolytes for your next trip.',
+    desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
     pluginId: 'nutrition'
   });
 

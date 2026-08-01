@@ -353,3 +353,14 @@
 
 /* ── Location warning chip ── */
 .sky-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --sky-sunrise: #fde68a;
+  --sky-noon: #fbbf24;
+  --sky-day: #38bdf8;
+  --sky-night: #1e293b;
+  --sky-twilight: #6366f1;
+  --sky-moonUp: #e2e8f0;
+  --sky-firstLight: #818cf8;
+}

@@ -125,7 +125,6 @@ function buildMockDom(opts) {
   };
   if (!opts.noGrids) {
     doc._byId['dw-focus-grid'] = _mkGrid('dw-focus-grid', [
-      _mkSlot('slot-todayweather', 'TodayWeather'),
       _mkSlot('slot-forecast', 'Forecast')
     ]);
     doc._byId['dw-secondary-grid'] = _mkGrid('dw-secondary-grid', [
@@ -157,7 +156,6 @@ function buildSandbox(opts) {
     WidgetRegistry: {
       getMeta: function (name) {
         const meta = {
-          'TodayWeather': { label: "Today's Weather", icon: '🌡️' },
           'Forecast': { label: 'Forecast', icon: '⛅' },
           'SavedRoutes': { label: 'Saved Routes', icon: '🧭' },
           'Skyline': { label: 'Skyline & Sun Curve', icon: '🌅' }
@@ -209,9 +207,9 @@ async function runTests() {
     t.assert(texts.indexOf('🎯 Focus') !== -1, 'renders Focus section header');
     t.assert(texts.indexOf('📂 Everything else') !== -1, 'renders Everything-else section header');
     const items = (menu ? menu._children : []).filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
-    t.assert(items.length === 4, 'lists all 4 widget slots (2 focus + 2 secondary)');
-    t.assert(items[0] && items[0].getAttribute('data-slot') === 'slot-todayweather', 'first item is first focus slot');
-    t.assert(items[3] && items[3].getAttribute('data-slot') === 'slot-skyline', 'last item is last secondary slot');
+    t.assert(items.length === 3, 'lists all 3 widget slots (1 focus + 2 secondary)');
+    t.assert(items[0] && items[0].getAttribute('data-slot') === 'slot-forecast', 'first item is first focus slot');
+    t.assert(items[2] && items[2].getAttribute('data-slot') === 'slot-skyline', 'last item is last secondary slot');
   });
 
   await tester.group('toggling a widget persists + re-arranges', (t) => {
@@ -224,13 +222,13 @@ async function runTests() {
     t.assert(first.getAttribute('aria-checked') === 'true', 'widget starts visible (aria-checked true)');
     first._listeners.click[0]({ stopPropagation: function () {} });
     const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
-    t.assert(vis['slot-todayweather'] === false, 'persists hidden=false for toggled slot');
+    t.assert(vis['slot-forecast'] === false, 'persists hidden=false for toggled slot');
     t.assert(first.getAttribute('aria-checked') === 'false', 'aria-checked flips to false');
     t.assert(arrangeCalls.count === 1, 'globalArrangeDashboardWidgets called once');
     // Toggle back on.
     first._listeners.click[0]({ stopPropagation: function () {} });
     const vis2 = JSON.parse(storage['td_widget_visibility'] || '{}');
-    t.assert(vis2['slot-todayweather'] === true, 'second toggle re-shows widget');
+    t.assert(vis2['slot-forecast'] === true, 'second toggle re-shows widget');
   });
 
   await tester.group('WidgetRegistry meta resolved for labels/icons', (t) => {
@@ -239,8 +237,8 @@ async function runTests() {
     sandbox.window.globalOpenDashboardCustomize();
     const menu = doc.body._children[doc.body._children.length - 1];
     const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
-    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-label' && c.textContent === "Today's Weather"), 'label from WidgetRegistry meta');
-    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-ico' && c.textContent === '🌡️'), 'icon from WidgetRegistry meta');
+    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-label' && c.textContent === 'Forecast'), 'label from WidgetRegistry meta');
+    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-ico' && c.textContent === '⛅'), 'icon from WidgetRegistry meta');
   });
 
   await tester.group('missing grids → returns false (panel fallback)', (t) => {

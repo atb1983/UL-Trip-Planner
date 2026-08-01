@@ -51,6 +51,10 @@
     'Other': '📦'
   };
   function _catIcon(cat) { var k = String(cat || '').trim(); return CAT_ICONS[k] || '📦'; }
+  // Display-label canonicalization: legacy/CSV gear data may use "Water" as
+  // the category while the rest of the app uses "Hydration". Unify the
+  // visible label; icon lookup stays tolerant of both spellings above.
+  function _catLabel(cat) { var k = String(cat || '').trim(); return k === 'Water' ? 'Hydration' : k; }
 
   /* ── HTML builder ─────────────────────────────────────────────── */
   function _buildHtml() {
@@ -62,7 +66,9 @@
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var w = (typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
-      var cat = (it.category || 'Other').toString().trim();
+      // Normalize the category key at aggregation time so legacy 'Water'
+      // and canonical 'Hydration' entries merge into one bucket/chip.
+      var cat = _catLabel((it.category || 'Other').toString().trim());
       categories[cat] = (categories[cat] || 0) + 1;
       var isW = it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1);
       var isC = it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2);
@@ -126,7 +132,7 @@
 
       // Donut card
       html += '<div class="gc-donut-card">'
-        + '<div class="gc-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
+        + '<div class="gc-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         + '<div class="gc-donut-center"><div class="gc-donut-val">' + baseKg + '</div><div class="gc-donut-label">kg base</div></div></div>'
         + '<div class="gc-donut-body">'
         + '<div class="gc-donut-title">' + totalItems + ' items in closet</div>'
@@ -143,7 +149,7 @@
           var c = catByWeight[j];
           var pct = Math.round((categoryWeight[c] / maxCW) * 100);
           html += '<div class="gc-bars-row">'
-            + '<span class="gc-bars-label">' + _catIcon(c) + ' ' + _esc(c) + '</span>'
+            + '<span class="gc-bars-label">' + _catIcon(c) + ' ' + _esc(_catLabel(c)) + '</span>'
             + '<div class="gc-bars-track"><div class="gc-bars-fill" style="width:' + pct + '%"></div></div>'
             + '<span class="gc-bars-val">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
         }
@@ -164,7 +170,7 @@
             + '<div class="gc-heavy-rank ' + RANKS[h] + '">' + (h + 1) + '</div>'
             + '<div class="gc-heavy-left"><span class="gc-heavy-ico">' + _catIcon(hi.category) + '</span>'
             + '<div class="gc-heavy-body"><div class="gc-heavy-name">' + _esc(hi.name || hi.displayName || 'Item') + '</div>'
-            + '<div class="gc-heavy-sub">' + _esc(hi.brand || hi.category || 'Gear') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
+            + '<div class="gc-heavy-sub">' + _esc(hi.brand || _catLabel(hi.category) || 'Gear') + ' · <span class="pct">' + hpct + '%</span> of pack</div>'
             + '</div></div>'
             + '<span class="gc-heavy-wt">' + _fmtWeight(hi.weight) + '</span></div>';
         }
@@ -173,12 +179,12 @@
 
       // Condensed table
       html += '<div class="gc-cond-table-sect"><div class="gc-cond-table-title"><span>Gear Items (' + totalItems + ')</span></div>'
-        + '<table class="gc-cond-table"><thead><tr><th>Item</th><th>Category</th><th style="text-align:right">Weight</th></tr></thead><tbody>';
+        + '<table class="gc-cond-table pp-right"><thead><tr><th>Item</th><th>Category</th><th >Weight</th></tr></thead><tbody>';
       for (var p = 0; p < Math.min(items.length, 8); p++) {
         var pi = items[p];
         var pw = (typeof pi.weight === 'number' && isFinite(pi.weight)) ? pi.weight : 0;
         html += '<tr><td class="gc-ctd-name">' + _catIcon(pi.category) + ' ' + _esc(pi.name || pi.displayName || 'Item') + '</td>'
-          + '<td class="gc-ctd-cat">' + _esc(pi.category || 'Other') + '</td>'
+          + '<td class="gc-ctd-cat">' + _esc(_catLabel(pi.category || 'Other')) + '</td>'
           + '<td class="gc-ctd-wt">' + _fmtWeight(pw) + '</td></tr>';
       }
       html += '</tbody></table></div>';
@@ -273,7 +279,7 @@
           + '<button type="button" class="gc-chip active" data-cat="all">All Items (' + totalItems + ')</button>';
         for (var k = 0; k < catList.length; k++) {
           var cn = catList[k];
-          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(cn) + ' (' + categories[cn] + ')</button>';
+          html += '<button type="button" class="gc-chip" data-cat="' + _esc(cn) + '">' + _catIcon(cn) + ' ' + _esc(_catLabel(cn)) + ' (' + categories[cn] + ')</button>';
         }
         html += '</div>';
       }
@@ -287,7 +293,7 @@
 
       html += '<div class="gc-analytics">'
         + '<div class="gc-analytics-donut-card">'
-        +   '<div class="gc-analytics-donut-ring" style="background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
+        +   '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
         +     '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
         +   '</div>'
         +   '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
@@ -302,7 +308,7 @@
         var c2 = catByWeight[j2];
         var pct2 = Math.round((categoryWeight[c2] / maxCW2) * 100);
         html += '<div class="gc-analytics-bar-row">'
-          + '<span class="gc-analytics-bar-label">' + _catIcon(c2) + ' ' + _esc(c2) + '</span>'
+          + '<span class="gc-analytics-bar-label">' + _catIcon(c2) + ' ' + _esc(_catLabel(c2)) + '</span>'
           + '<div class="gc-analytics-bar-track"><div class="gc-analytics-bar-fill" style="width:' + pct2 + '%"></div></div>'
           + '<span class="gc-analytics-bar-val">' + _fmtWeight(categoryWeight[c2]) + '</span></div>';
       }
@@ -317,12 +323,12 @@
         var gisC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
         var gtype = gisW ? 'Worn' : (gisC ? 'Consumable' : 'Base Pack');
         var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
-        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(git.category || 'Other') + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
+        html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
           + '<div class="gc-card-top">'
           +   '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
           +   '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
           +   '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          +     '<div class="gc-card-brand">' + _esc(git.brand || git.category || 'Gear') + '</div>'
+          +     '<div class="gc-card-brand">' + _esc(git.brand || _catLabel(git.category) || 'Gear') + '</div>'
           +   '</div>'
           + '</div>'
           + '<div class="gc-card-footer">'
@@ -349,11 +355,11 @@
         var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
         var mtype = misW ? 'Worn' : (misC ? 'Consumable' : 'Base Pack');
         var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
-        html += '<tr class="gc-table-row" data-cat="' + _esc(mit.category || 'Other') + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '">'
+        html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '">'
           + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
           + '<td class="gc-td-name">' + _catIcon(mit.category) + ' ' + _esc(mit.name || mit.displayName || 'Item') + '</td>'
           + '<td class="gc-td-brand">' + _esc(mit.brand || '—') + '</td>'
-          + '<td class="gc-td-cat">' + _esc(mit.category || 'Other') + '</td>'
+          + '<td class="gc-td-cat">' + _esc(_catLabel(mit.category || 'Other')) + '</td>'
           + '<td class="gc-td-wt">' + _fmtWeight(miw) + '</td>'
           + '<td><span class="gc-table-type-badge ' + mtypeCls + '">' + mtype + '</span></td>'
           + '<td><button type="button" class="gc-table-edit-btn gc-edit-item-btn" data-idx="' + m + '">✏️ Edit</button></td>'
@@ -734,14 +740,14 @@
       + '</div>'
       + '<div class="sp-detail-body">'
       +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>Category</label><div class="val">' + _esc(item.category || 'Other') + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>Category</label><div class="val">' + _esc(_catLabel(item.category || 'Other')) + '</div></div>'
       +     '<div class="sp-detail-cell"><label>Weight</label><div class="val">' + _fmtWeight(itemW) + '</div></div>'
       +   '</div>'
       +   '<div class="sp-detail-row">'
       +     '<div class="sp-detail-cell"><label>Weight Type</label><div class="val">' + typeLabel + '</div></div>'
       +     '<div class="sp-detail-cell"><label>Brand</label><div class="val">' + _esc(item.brand || '—') + '</div></div>'
       +   '</div>'
-      +   (item.notes ? '<div class="sp-detail-cell" style="margin-bottom:12px;"><label>Notes</label><div class="val">' + _esc(item.notes) + '</div></div>' : '')
+      +   (item.notes ? '<div class="sp-detail-cell pp-mb12" ><label>Notes</label><div class="val">' + _esc(item.notes) + '</div></div>' : '')
       +   '<div class="sp-detail-actions">'
       +     '<button type="button" class="sp-btn sp-btn--primary" onclick="window.GearClosetPanel._slotEl&&(window.GearClosetPanel._slotEl._gearFetched=false,window.GearClosetPanel.mount(window.GearClosetPanel._slotEl))">✏️ Edit</button>'
       +     '<button type="button" class="sp-btn sp-btn--ghost" onclick="window.globalRightInspector&&window.globalRightInspector.close()">Close</button>'

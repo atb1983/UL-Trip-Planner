@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-29T19:07:52.112Z
+  Generated: 2026-08-01T06:29:42.390Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3648,9 +3648,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     display: flex;
     align-items: center;
     gap: 8px;
-    padding-bottom: 10px;
+    padding-bottom: 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .widget .w-h .w-emoji {
@@ -4852,6 +4852,27 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     opacity: 1;
 }
 
+/* Trigger embedded in the header row: static flex item, vertically
+   centered against the title. Kills the absolute corner anchor (top/right)
+   inherited from the base rule so it can't float above the header text
+   with a stray top gap. */
+.widget .w-h .wam-trigger {
+    position: static;
+    top: auto;
+    right: auto;
+    margin-left: auto;
+    align-self: center;
+}
+
+/* The ⋯ glyph: pin it dead-center inside the button regardless of the
+   font's baseline, so it never looks pushed down by the line box. */
+.wam-dots {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+}
+
 /* ── Collapse/expand button REMOVED (Phase 131 PR-N). ── */
 
 /* Dropdown menu — glass surface positioned below the trigger */
@@ -4953,7 +4974,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* -- Shared glass surface ------------------------------------------------- */
 #all-gear-manager-root,
 #logic-manager-root,
-.rail-sheet-body,
 #gear-optimizer-rules-container {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important;
   border-radius: 16px !important;
@@ -4962,6 +4982,11 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04) !important;
 }
+
+/* .rail-sheet-body intentionally excluded from the shared glass surface —
+   it lives inside .rail-sheet-panel which already provides the backdrop +
+   border. Keeping it flush avoids a nested-card look and saves vertical
+   space so panel content fits on screen without scrolling. */
 
 /* ==========================================================================
    GEAR OPTIMIZER -- Rules Table
@@ -8567,6 +8592,23 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   margin-right: 20px;
   box-sizing: border-box;
 }
+
+/* ── Layout/typography utilities (audit:uikit CHECK 3 cleanup) ─────────
+   Replace repeated static inline styles with these classes. Dynamic
+   data-bound styles (width:X%, display:none toggles via .style.display)
+   stay inline per AGENTS.md data-bind exception. */
+.pp-flex { flex: 1; }
+.pp-flex-1 { flex: 1; min-width: 0; }
+.pp-relative { position: relative; }
+.pp-pointer { cursor: pointer; }
+.pp-fill { width: 100%; height: 100%; }
+.pp-right { text-align: right; }
+.pp-mb4 { margin-bottom: 4px; }
+.pp-mb6 { margin-bottom: 6px; }
+.pp-mb8 { margin-bottom: 8px; }
+.pp-mb12 { margin-bottom: 12px; }
+.pp-pad10 { padding: 10px; }
+.pp-flex-center { display: flex; align-items: center; }
 </style>
 
 <!-- ── shared-ui ──────────────────────────────────── -->

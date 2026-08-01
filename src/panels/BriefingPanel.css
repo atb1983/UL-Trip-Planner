@@ -1,3 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════
    BriefingPanel — placeholder CSS file
    ═══════════════════════════════════════════════════════════════════ */
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --br-moon1: #f5f3ce;
+  --br-moon2: #c9c5a0;
+  --br-moon3: #1a1a1a;
+}

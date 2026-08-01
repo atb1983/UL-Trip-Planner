@@ -5,8 +5,8 @@
  * Tracks the current shell mode (`dashboard` | `designing` | `deployed`),
  * applies the matching CSS class to `#shell`, and notifies subscribers
  * on change. The mode is read from `?mode=<mode>` query param (e.g.,
- * `?shell=new&mode=deployed`) with localStorage `td_shell_mode` as
- * floor. Default = `dashboard` (per Sprint 1 spec).
+ * `?mode=deployed`) with localStorage `td_shell_mode` as floor.
+ * Default = `dashboard` (per Sprint 1 spec).
  *
  * Modes drive chrome accent (via `--shell-chroma` CSS var, defined in
  * src/shell/chrome/Shell.html) + footer pulse label:
@@ -19,7 +19,8 @@
  * patterns from P1.1). No `import` statements — references go via
  * `window.globalShellMode` because the GAS include pipeline inlines
  * each module into a single `<script type="module">` block; the
- * `?shell=new` user opted into this scaffold via URL flag (no DI).
+ * globalMountShell mounts the shell unconditionally (Phase 105 — no
+ * shell flag; only the mode query param remains).
  *
  * Tests: src/shell/shell.tests.js (groups 13–16)
  */

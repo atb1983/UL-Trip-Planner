@@ -251,7 +251,7 @@
           '<span class="pct" data-bind="atp-progress-pct">' + pctDisplay + '%</span>' +
         '</div>' +
         '<div class="atp-progress">' +
-          '<div class="atp-progress-fill" style="width:' + pctDisplay + '%;background:linear-gradient(90deg,#10b981,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.3);"></div>' +
+          '<div class="atp-progress-fill" style="width:' + pctDisplay + '%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));box-shadow:0 0 6px rgba(6,182,212,0.3);"></div>' +
         '</div>' +
 
         // Waypoints
@@ -277,7 +277,7 @@
         '</div>' +
 
         '<div class="atp-progress">' +
-          '<div class="atp-progress-fill" style="width:27%;background:linear-gradient(90deg,#3b82f6,#06b6d4);box-shadow:0 0 6px rgba(59,130,246,0.3);"></div>' +
+          '<div class="atp-progress-fill" style="width:27%;background:linear-gradient(90deg,var(--accent-blue,#3b82f6),var(--accent,#06b6d4));box-shadow:0 0 6px rgba(59,130,246,0.3);"></div>' +
         '</div>' +
 
         '<div class="atp-hydro-foot">' +

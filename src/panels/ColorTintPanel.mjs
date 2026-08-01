@@ -47,25 +47,25 @@ var TINT_MIGRATIONS = {
 };
 
 var COLOR_TINTS = [
-  { id: 'tod',      label: 'Time of Day',   color: 'linear-gradient(135deg, #ffd700, #ff4500, #4faafb, #0b1021)', desc: 'Auto-changes with the hour', icon: '🌤️', isToD: true },
+  { id: 'tod',      label: 'Time of Day',   color: 'linear-gradient(135deg, var(--ct-tod1, #ffd700), var(--ct-tod2, #ff4500), var(--ct-tod3, #4faafb), var(--ct-tod4, #0b1021))', desc: 'Auto-changes with the hour', icon: '🌤️', isToD: true },
   { id: 'unsplash', label: 'Unsplash Adventures', color: 'url(https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=200&q=60)', desc: 'Curated outdoor photography — no API key needed', icon: '📷', isUnsplash: true },
-  { id: 'default',  label: 'Deep Navy',     color: '#0b0f19', desc: 'Original dark theme',             icon: '🌑' },
-  { id: 'forest',   label: 'Forest',        color: '#0d1b0f', desc: 'Deep green ambient',              icon: '🌲' },
-  { id: 'ocean',    label: 'Ocean',         color: '#08101a', desc: 'Cool blue depths',                icon: '🌊' },
-  { id: 'teal',     label: 'Teal',          color: '#0a1418', desc: 'Dark cyan-teal wash',              icon: '🦚' },
-  { id: 'slate',    label: 'Slate',         color: '#0f1215', desc: 'Neutral gray cast',               icon: '🪨' },
-  { id: 'warm',     label: 'Warm',          color: '#141210', desc: 'Lighter warm gray',                icon: '☀️' },
-  { id: 'moss',     label: 'Moss',          color: '#0a140d', desc: 'Deep forest floor',                icon: '🍃' },
-  { id: 'violet',   label: 'Violet',        color: '#0f0a1a', desc: 'Deep purple-violet ambient',       icon: '💜' },
-  { id: 'magenta',  label: 'Magenta',       color: '#1a0818', desc: 'Bold pink-purple statement',       icon: '🟪' },
-  { id: 'midnight', label: 'Midnight',      color: '#0d0a1a', desc: 'Purple-blue night sky',            icon: '🌌' },
-  { id: 'rose',     label: 'Rose',          color: '#1a0e14', desc: 'Warm pink-rose tint',              icon: '🌸' },
-  { id: 'coral',    label: 'Coral',         color: '#1a0c0e', desc: 'Warm pink-red coral reef',          icon: '🪸' },
-  { id: 'golden',   label: 'Golden',        color: '#1a1408', desc: 'Warm golden-yellow',               icon: '🌟' },
-  { id: 'ember',    label: 'Ember',         color: '#1a0e08', desc: 'Warm firelight glow',              icon: '🔥' },
-  { id: 'sunset',   label: 'Sunset Orange', color: '#1a0e0a', desc: 'Warm sunset gradient',             icon: '🌅' },
-  { id: 'terra',    label: 'Terra',         color: '#14100c', desc: 'Earthy brown terrain',             icon: '🏔️' },
-  { id: 'fog',      label: 'Fog',           color: '#141418', desc: 'Light neutral mist',               icon: '🌫️' }
+  { id: 'default',  label: 'Deep Navy',     color: 'var(--bg, #0b0f19)', desc: 'Original dark theme',             icon: '🌑' },
+  { id: 'forest',   label: 'Forest',        color: 'var(--ct-forest, #0d1b0f)', desc: 'Deep green ambient',              icon: '🌲' },
+  { id: 'ocean',    label: 'Ocean',         color: 'var(--ct-ocean, #08101a)', desc: 'Cool blue depths',                icon: '🌊' },
+  { id: 'teal',     label: 'Teal',          color: 'var(--ct-teal, #0a1418)', desc: 'Dark cyan-teal wash',              icon: '🦚' },
+  { id: 'slate',    label: 'Slate',         color: 'var(--ct-slate, #0f1215)', desc: 'Neutral gray cast',               icon: '🪨' },
+  { id: 'warm',     label: 'Warm',          color: 'var(--ct-warm, #141210)', desc: 'Lighter warm gray',                icon: '☀️' },
+  { id: 'moss',     label: 'Moss',          color: 'var(--ct-moss, #0a140d)', desc: 'Deep forest floor',                icon: '🍃' },
+  { id: 'violet',   label: 'Violet',        color: 'var(--ct-violet, #0f0a1a)', desc: 'Deep purple-violet ambient',       icon: '💜' },
+  { id: 'magenta',  label: 'Magenta',       color: 'var(--ct-magenta, #1a0818)', desc: 'Bold pink-purple statement',       icon: '🟪' },
+  { id: 'midnight', label: 'Midnight',      color: 'var(--ct-midnight, #0d0a1a)', desc: 'Purple-blue night sky',            icon: '🌌' },
+  { id: 'rose',     label: 'Rose',          color: 'var(--ct-rose, #1a0e14)', desc: 'Warm pink-rose tint',              icon: '🌸' },
+  { id: 'coral',    label: 'Coral',         color: 'var(--ct-coral, #1a0c0e)', desc: 'Warm pink-red coral reef',          icon: '🪸' },
+  { id: 'golden',   label: 'Golden',        color: 'var(--ct-golden, #1a1408)', desc: 'Warm golden-yellow',               icon: '🌟' },
+  { id: 'ember',    label: 'Ember',         color: 'var(--ct-ember, #1a0e08)', desc: 'Warm firelight glow',              icon: '🔥' },
+  { id: 'sunset',   label: 'Sunset Orange', color: 'var(--ct-sunset, #1a0e0a)', desc: 'Warm sunset gradient',             icon: '🌅' },
+  { id: 'terra',    label: 'Terra',         color: 'var(--ct-terra, #14100c)', desc: 'Earthy brown terrain',             icon: '🏔️' },
+  { id: 'fog',      label: 'Fog',           color: 'var(--ct-fog, #141418)', desc: 'Light neutral mist',               icon: '🌫️' }
 ];
 
 /** Mini gradient previews for the ToD bucket times. */
@@ -174,7 +174,7 @@ function _tintBuildHtml() {
     }
     return ''
       + '<button type="button" class="tint-btn' + cls + '" data-tint-id="' + t.id + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
-      +   '<span class="tint-swatch" style="background: ' + swatchBg + ';' + (active ? ' box-shadow: 0 0 0 3px #06b6d4, 0 0 16px rgba(6,182,212,0.3);' : '') + '">'
+      +   '<span class="tint-swatch" style="background: ' + swatchBg + ';' + (active ? ' box-shadow: 0 0 0 3px var(--accent, #06b6d4), 0 0 16px rgba(6,182,212,0.3);' : '') + '">'
       +     '<span class="tint-swatch-icon">' + t.icon + '</span>'
       +     (active ? '<span class="tint-swatch-check">✓</span>' : '')
       +   '</span>'
@@ -226,7 +226,7 @@ function colorTintPanelMount(slotEl) {
       btn.setAttribute('aria-pressed', 'true');
       var activeSwatch = btn.querySelector('.tint-swatch');
       if (activeSwatch) {
-        activeSwatch.style.boxShadow = '0 0 0 3px #06b6d4, 0 0 16px rgba(6,182,212,0.3)';
+        activeSwatch.style.boxShadow = '0 0 0 3px var(--accent, #06b6d4), 0 0 16px rgba(6,182,212,0.3)';
         var checkEl = document.createElement('span');
         checkEl.className = 'tint-swatch-check';
         checkEl.textContent = '✓';

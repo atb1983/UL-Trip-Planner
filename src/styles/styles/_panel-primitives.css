@@ -1398,3 +1398,20 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   margin-right: 20px;
   box-sizing: border-box;
 }
+
+/* ── Layout/typography utilities (audit:uikit CHECK 3 cleanup) ─────────
+   Replace repeated static inline styles with these classes. Dynamic
+   data-bound styles (width:X%, display:none toggles via .style.display)
+   stay inline per AGENTS.md data-bind exception. */
+.pp-flex { flex: 1; }
+.pp-flex-1 { flex: 1; min-width: 0; }
+.pp-relative { position: relative; }
+.pp-pointer { cursor: pointer; }
+.pp-fill { width: 100%; height: 100%; }
+.pp-right { text-align: right; }
+.pp-mb4 { margin-bottom: 4px; }
+.pp-mb6 { margin-bottom: 6px; }
+.pp-mb8 { margin-bottom: 8px; }
+.pp-mb12 { margin-bottom: 12px; }
+.pp-pad10 { padding: 10px; }
+.pp-flex-center { display: flex; align-items: center; }

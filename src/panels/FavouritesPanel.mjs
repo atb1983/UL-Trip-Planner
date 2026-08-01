@@ -2140,9 +2140,9 @@
             '<div style="padding:14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.12);margin-bottom:16px;text-align:center;font-size:12px;color:var(--text-secondary,#94a3b8);">📍 No home location set yet</div>'
           ) +
           // ── Use current location button ──
-          '<button type="button" id="fav-setloc-gps" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.32);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(6,182,212,0.06));color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;margin-bottom:16px;">📡 Use current location</button>' +
+          '<button type="button" id="fav-setloc-gps" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.32);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(6,182,212,0.06));color:var(--accent, #06b6d4);font-size:12px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;margin-bottom:16px;">📡 Use current location</button>' +
           // ── Manual inputs ──
-          '<div style="margin-bottom:12px;">' +
+          '<div class="pp-mb12">' +
             '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Location name</label>' +
             '<input id="fav-setloc-name" type="text" value="' + _esc(nameStr) + '" placeholder="e.g., Madrid" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
           '</div>' +
@@ -2157,7 +2157,7 @@
             '</div>' +
           '</div>' +
           // ── Save button ──
-          '<button type="button" id="fav-setloc-save" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.35);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));color:#06b6d4;font-size:13px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;">' + (hasLocation ? 'Update home location' : 'Set home location') + '</button>' +
+          '<button type="button" id="fav-setloc-save" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.35);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));color:var(--accent, #06b6d4);font-size:13px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;">' + (hasLocation ? 'Update home location' : 'Set home location') + '</button>' +
         '</div>';
 
       var sub = window.globalRightInspector.openSubPanel('fav-setloc', {

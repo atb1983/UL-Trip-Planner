@@ -25,7 +25,7 @@
   rgba(R,G,B,var(--alpha-*)) so font/contrast stays in sync with the
   rest of the chrome. Inline rgba literals avoided per AGENTS.md §1.
 
-  Tests: src/views/DashboardView.tests.js          src/views/widgets/{QuickActionWidget,TodayWeatherWidget,LastAdventureWidget}.tests.js
+  Tests: src/views/DashboardView.tests.js          src/views/widgets/{QuickActionWidget,LastAdventureWidget}.tests.js
 -->
 
 <style>
@@ -1341,13 +1341,6 @@
 
     // ── Quick Action widget (P2.1 closeout) ─────────────────────────
     // ── Conditions widget (P2.1 closeout) ──────────────────────────
-    'dashboard.widget.conditions.title': { en: "Today's Conditions", es: 'Condiciones de hoy' },
-    'dashboard.widget.conditions.empty': { en: 'Set home location to see conditions', es: 'Configura tu ubicación base para ver el clima' },
-    'dashboard.widget.conditions.emptyCta': { en: '📍 Set Location', es: '📍 Configurar ubicación' },
-    'dashboard.widget.conditions.cell.wind': { en: 'Wind', es: 'Viento' },
-    'dashboard.widget.conditions.cell.rain': { en: 'Rain', es: 'Lluvia' },
-    'dashboard.widget.conditions.cell.uv': { en: 'UV', es: 'UV' },
-    'dashboard.widget.conditions.cell.sun': { en: 'Sun', es: 'Sol' },
 
     'dashboard.widget.lastAdventure.title': { en: 'Last Adventure', es: 'Última Aventura' },
     'dashboard.widget.lastAdventure.empty': { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
@@ -1433,6 +1426,8 @@
     'dashboard.canvas.filter.gear': { en: 'Gear', es: 'Equipo' },
     'dashboard.canvas.filter.activity': { en: 'Activity', es: 'Actividad' },
     'dashboard.canvas.customize': { en: '⚙️ Customize', es: '⚙️ Personalizar' },
+    'dashboard.empty.allHidden': { en: 'No widgets are visible. Enable widgets in Preferences or the Widgets panel to see them here.', es: 'No hay widgets visibles. Activa widgets en Preferencias o el panel Widgets para verlos aquí.' },
+    'dashboard.empty.manage': { en: '⚙ Manage Widgets', es: '⚙ Gestionar widgets' },
 
     // ── Active-trip widgets (shown when a trip is in progress) ───
     'dashboard.widget.tripPrep.title': { en: 'Active Trip', es: 'Viaje Activo' },
