@@ -1,0 +1,287 @@
+/**
+ * DashboardCustomizeMenu.tests.js — dashboard widget-visibility popover tests.
+ *
+ * Coverage (6 groups):
+ *   1. Static source check — no ESM, window-global contract, persistence key.
+ *   2. Opens popover listing widget slots in DOM (grid) order with sections.
+ *   3. Toggling a widget persists td_widget_visibility + re-arranges dashboard.
+ *   4. WidgetRegistry meta (label/icon) is resolved for display.
+ *   5. Missing grids → returns false (caller falls back to Widgets panel).
+ *   6. Escape dismisses the popover; footer opens the full Widgets gallery.
+ *
+ * Run:    node src/views/DashboardCustomizeMenu.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(f => console.log('  - ' + f));
+    return this.failed === 0;
+  }
+}
+
+const VIEW_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(VIEW_DIR, 'DashboardCustomizeMenu.mjs'), 'utf8');
+
+// ── Minimal DOM mock (matches project test conventions) ───────────────
+function _mkEl(tag) {
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    className: '',
+    id: '',
+    style: {},
+    parentNode: null,
+    _children: [],
+    _attrs: {},
+    _html: '',
+    _text: '',
+    _listeners: {},
+    appendChild(child) { child.parentNode = this; this._children.push(child); return child; },
+    removeChild(child) {
+      const i = this._children.indexOf(child);
+      if (i >= 0) { this._children.splice(i, 1); child.parentNode = null; }
+      return child;
+    },
+    contains(node) {
+      let n = node;
+      while (n) { if (n === this) return true; n = n.parentNode; }
+      return false;
+    },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return this._attrs[k] || null; },
+    addEventListener(type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    },
+    removeEventListener() {},
+    querySelectorAll() { return []; },
+    get textContent() { return this._text; },
+    set textContent(v) { this._text = String(v); },
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = String(v); },
+    get offsetWidth() { return 240; },
+    get offsetHeight() { return 320; },
+    getBoundingClientRect() { return { left: 100, top: 100, bottom: 140, right: 320, width: 220, height: 40 }; },
+  };
+  return el;
+}
+
+function _mkSlot(id, name) {
+  const el = _mkEl('div');
+  el.id = id;
+  el._attrs.id = id;
+  el._attrs['data-widget'] = name;
+  el._html = '<span>content</span>'; // hasContent guard needs non-empty innerHTML
+  return el;
+}
+
+function _mkGrid(id, slots) {
+  const el = _mkEl('div');
+  el.id = id;
+  el._slots = slots || [];
+  el.querySelectorAll = function (sel) {
+    if (sel === '[data-widget]') return this._slots.slice();
+    return [];
+  };
+  return el;
+}
+
+function buildMockDom(opts) {
+  opts = opts || {};
+  const doc = {
+    body: _mkEl('body'),
+    _byId: {},
+    _listeners: {},
+    getElementById(id) { return this._byId[id] || null; },
+    createElement(tag) { return _mkEl(tag); },
+    addEventListener(type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._listeners[type] || [];
+      const i = arr.indexOf(fn);
+      if (i >= 0) arr.splice(i, 1);
+    },
+  };
+  if (!opts.noGrids) {
+    doc._byId['dw-focus-grid'] = _mkGrid('dw-focus-grid', [
+      _mkSlot('slot-todayweather', 'TodayWeather'),
+      _mkSlot('slot-forecast', 'Forecast')
+    ]);
+    doc._byId['dw-secondary-grid'] = _mkGrid('dw-secondary-grid', [
+      _mkSlot('slot-saved-routes', 'SavedRoutes'),
+      _mkSlot('slot-skyline', 'Skyline')
+    ]);
+  }
+  return doc;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const arrangeCalls = { count: 0 };
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
+    },
+    innerWidth: 1280,
+    innerHeight: 800,
+    globalArrangeDashboardWidgets: function () { arrangeCalls.count++; },
+    globalRightInspector: {
+      mountPanel: function (panelId) { return panelId === 'widgets'; }
+    },
+    globalShowPanel: function () { return true; },
+    globalT: function () { return undefined; },
+    WidgetRegistry: {
+      getMeta: function (name) {
+        const meta = {
+          'TodayWeather': { label: "Today's Weather", icon: '🌡️' },
+          'Forecast': { label: 'Forecast', icon: '⛅' },
+          'SavedRoutes': { label: 'Saved Routes', icon: '🧭' },
+          'Skyline': { label: 'Skyline & Sun Curve', icon: '🌅' }
+        };
+        return meta[name] || null;
+      }
+    }
+  };
+  const doc = buildMockDom(opts);
+  const sb = {
+    console: console,
+    // _wireDismiss registers its document listeners via setTimeout(0).
+    // Run it synchronously so the test can trigger Escape right after open.
+    setTimeout: function (fn) { if (typeof fn === 'function') fn(); return 0; },
+    clearTimeout: function () {},
+    setInterval: function () { return 0; },
+    clearInterval: function () {},
+    document: doc,
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb, doc: doc, storage: storage, arrangeCalls: arrangeCalls };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('DashboardCustomizeMenu.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/window\.globalOpenDashboardCustomize\s*=/.test(mjsSrc), 'window global attached');
+    t.assert(/'td_widget_visibility'/.test(mjsSrc), 'uses td_widget_visibility persistence key');
+    t.assert(/rail-ctx-item/.test(mjsSrc), 'reuses .rail-ctx-* popover chrome');
+    t.assert(/dw-focus-grid/.test(mjsSrc) && /dw-secondary-grid/.test(mjsSrc), 'reads both dashboard grids');
+    t.assert(/globalArrangeDashboardWidgets/.test(mjsSrc), 're-arranges dashboard after toggle');
+  });
+
+  await tester.group('opens popover with sections in DOM order', (t) => {
+    const { sandbox, doc } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    const opened = sandbox.window.globalOpenDashboardCustomize({ getBoundingClientRect: function () {
+      return { left: 10, top: 10, bottom: 40, right: 60, width: 50, height: 30 };
+    } });
+    t.assert(opened === true, 'returns true when grids exist');
+    const menu = doc.body._children[doc.body._children.length - 1];
+    t.assert(menu && menu.className === 'rail-ctx-menu', 'menu appended to body with rail-ctx-menu class');
+    // Section headers in grid order: Focus first, then Everything else.
+    const texts = (menu ? menu._children : []).map(c => c.textContent);
+    t.assert(texts.indexOf('🎯 Focus') !== -1, 'renders Focus section header');
+    t.assert(texts.indexOf('📂 Everything else') !== -1, 'renders Everything-else section header');
+    const items = (menu ? menu._children : []).filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    t.assert(items.length === 4, 'lists all 4 widget slots (2 focus + 2 secondary)');
+    t.assert(items[0] && items[0].getAttribute('data-slot') === 'slot-todayweather', 'first item is first focus slot');
+    t.assert(items[3] && items[3].getAttribute('data-slot') === 'slot-skyline', 'last item is last secondary slot');
+  });
+
+  await tester.group('toggling a widget persists + re-arranges', (t) => {
+    const { sandbox, doc, storage, arrangeCalls } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    const menu = doc.body._children[doc.body._children.length - 1];
+    const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    const first = items[0];
+    t.assert(first.getAttribute('aria-checked') === 'true', 'widget starts visible (aria-checked true)');
+    first._listeners.click[0]({ stopPropagation: function () {} });
+    const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
+    t.assert(vis['slot-todayweather'] === false, 'persists hidden=false for toggled slot');
+    t.assert(first.getAttribute('aria-checked') === 'false', 'aria-checked flips to false');
+    t.assert(arrangeCalls.count === 1, 'globalArrangeDashboardWidgets called once');
+    // Toggle back on.
+    first._listeners.click[0]({ stopPropagation: function () {} });
+    const vis2 = JSON.parse(storage['td_widget_visibility'] || '{}');
+    t.assert(vis2['slot-todayweather'] === true, 'second toggle re-shows widget');
+  });
+
+  await tester.group('WidgetRegistry meta resolved for labels/icons', (t) => {
+    const { sandbox, doc } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    const menu = doc.body._children[doc.body._children.length - 1];
+    const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-label' && c.textContent === "Today's Weather"), 'label from WidgetRegistry meta');
+    t.assert(items[0]._children.some(c => c.className === 'rail-ctx-ico' && c.textContent === '🌡️'), 'icon from WidgetRegistry meta');
+  });
+
+  await tester.group('missing grids → returns false (panel fallback)', (t) => {
+    const { sandbox } = buildSandbox({ noGrids: true });
+    vm.runInContext(mjsSrc, sandbox);
+    const opened = sandbox.window.globalOpenDashboardCustomize();
+    t.assert(opened === false, 'returns false when dashboard grids absent');
+  });
+
+  await tester.group('Escape dismisses; footer opens Widgets gallery', (t) => {
+    const { sandbox, doc } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    t.assert(doc.body._children.length === 1, 'precondition: menu in body');
+    // Dismiss handlers are wired via setTimeout(0) — flush and trigger Escape.
+    const keydowns = doc._listeners['keydown'] || [];
+    const menuBefore = doc.body._children[0];
+    t.assert(menuBefore && menuBefore.className === 'rail-ctx-menu', 'menu present before Escape');
+    // Trigger the last registered keydown (the one wired by _wireDismiss).
+    if (keydowns.length) keydowns[keydowns.length - 1]({ key: 'Escape' });
+    t.assert(doc.body._children.length === 0, 'Escape removes menu from body');
+
+    // Footer click opens the Widgets panel.
+    const mounted = [];
+    const sb2 = buildSandbox({});
+    sb2.sandbox.window.globalRightInspector.mountPanel = function (panelId) {
+      mounted.push(panelId); return true;
+    };
+    vm.runInContext(mjsSrc, sb2.sandbox);
+    sb2.sandbox.window.globalOpenDashboardCustomize();
+    const menu2 = sb2.doc.body._children[sb2.doc.body._children.length - 1];
+    const footer = menu2._children.filter(c => c.className === 'rail-ctx-item dwc-footer')[0];
+    t.assert(!!footer, 'footer item rendered');
+    footer._listeners.click[0]({ stopPropagation: function () {} });
+    t.assert(mounted.indexOf('widgets') !== -1, 'footer mounts the widgets panel');
+    t.assert(sb2.doc.body._children.length === 0, 'footer dismisses the popover (no DOM leak over the panel)');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

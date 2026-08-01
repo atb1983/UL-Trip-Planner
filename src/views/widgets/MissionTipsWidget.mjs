@@ -36,6 +36,11 @@
         metaHtml: '<span class="w-meta" data-bind="mt-counter">1 / 10</span>',
         i18nKey: 'widget.title.trailTips'
       }) +
+      '<div class="widget-mini-preview">'+
+        '<span data-bind="mt-mini-emoji" style="font-size:16px;line-height:1;flex-shrink:0;">🎒</span>'+
+        '<span data-bind="mt-mini-title" style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pack Light</span>'+
+        '<span data-bind="mt-mini-num" style="margin-left:auto;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);">1/10</span>'+
+      '</div>'+
       '<div class="mt-body" data-bind="mt-body" style="padding:2px 0 0;">'+
         '<div class="mt-card" data-bind="mt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
           '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:24px;line-height:1;flex-shrink:0;">🎒</span>'+
@@ -102,6 +107,9 @@
     var dotsEl = slotEl.querySelector('[data-bind="mt-dots"]');
     var counterEl = slotEl.querySelector('[data-bind="mt-counter"]');
     var cardEl = slotEl.querySelector('[data-bind="mt-card"]');
+    var miniEmojiEl = slotEl.querySelector('[data-bind="mt-mini-emoji"]');
+    var miniTitleEl = slotEl.querySelector('[data-bind="mt-mini-title"]');
+    var miniNumEl = slotEl.querySelector('[data-bind="mt-mini-num"]');
 
     function showTip(idx) {
       idx = ((idx % tips.length) + tips.length) % tips.length;
@@ -111,6 +119,9 @@
       if (titleEl) titleEl.textContent = tip.title;
       if (bodyEl) bodyEl.textContent = tip.body;
       if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + tips.length;
+      if (miniEmojiEl) miniEmojiEl.textContent = tip.emoji;
+      if (miniTitleEl) miniTitleEl.textContent = tip.title;
+      if (miniNumEl) miniNumEl.textContent = (idx + 1) + '/' + tips.length;
       if (dotsEl) {
         var dotsHtml = '';
         for (var d = 0; d < tips.length; d++) {

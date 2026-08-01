@@ -164,6 +164,8 @@
     + '.disc-rotor-dot{width:8px;height:8px;border-radius:50%;border:none;background:rgba(255,255,255,0.15);cursor:pointer;padding:0;transition:all 0.2s ease}'
     + '.disc-rotor-dot:hover{background:rgba(255,255,255,0.3)}'
     + '.disc-rotor-dot.active{background:var(--warning,#f59e0b);box-shadow:0 0 6px rgba(245,158,11,0.5);width:20px;border-radius:10px}'
+    + '.disc-mini-count{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc)}'
+    + '.disc-mini-nearest{font-size:10px;font-weight:700;color:var(--warning,#f59e0b);margin-left:auto;white-space:nowrap}'
     + '@media (prefers-reduced-motion:reduce){.disc-rotor-slide{transition:none}}';
   }
 
@@ -175,6 +177,7 @@
       return '<style>' + css + '</style>'
         + window.BaseWidget.container(
             window.BaseWidget.header('🧭', 'DISCOVER', null, { i18nKey: 'widget.title.discover' }) +
+            '<div class="widget-mini-preview"><span style="font-size:14px;" aria-hidden="true">🧭</span><span class="disc-mini-count">No destinations yet</span></div>' +
             '<div class="disc-rotor-empty"><div class="disc-rotor-empty-ico">🧭</div>'
             + '<div class="disc-rotor-empty-title">No destinations yet</div>'
             + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p>'
@@ -197,12 +200,8 @@
 
     var headerHtml = window.BaseWidget.header('🧭', 'DISCOVER', null, { metaHtml: metaExtra, i18nKey: 'widget.title.discover' });
 
-    var html = '<style>' + css + '</style>'
-      + window.BaseWidget.container(
-          headerHtml + slidesHtml + dotsHtml,
-          'disc-rotor-widget'
-        );
-
+    // Build slides + dots BEFORE html (html references them below — a prior
+    // var-hoisting bug left them undefined here, silently breaking the rotor).
     var slidesHtml = '<div class="disc-rotor-slides" id="disc-rotor-slides">';
     for (var k = 0; k < count; k++) slidesHtml += _buildSlideHtml(sorted[k], k, k === 0);
     slidesHtml += '</div>';
@@ -216,6 +215,20 @@
           + ' aria-label="Go to slide ' + (d+1) + '" data-disc-rotor-dot="' + d + '"></button>';
       dotsHtml += '</div>';
     }
+
+    var html = '<style>' + css + '</style>'
+      + window.BaseWidget.container(
+          headerHtml +
+          '<div class="widget-mini-preview">' +
+            '<span style="font-size:14px;" aria-hidden="true">🧭</span>' +
+            '<span class="disc-mini-count">' + count + (count === 1 ? ' destination' : ' destinations') + '</span>' +
+            (closestDist != null ? '<span class="disc-mini-nearest">' + closestDist + ' km nearest</span>' : '') +
+          '</div>' +
+          slidesHtml + dotsHtml,
+          'disc-rotor-widget'
+        );
+
+    return html;
   }
 
   function _goToSlide(slidesContainer, index, total) {

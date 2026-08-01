@@ -32,6 +32,15 @@ function buildMockSlot() {
         return { textContent: '' };
       }
       return null;
+    },
+    // Mount now updates all matching binds (count pill + hero badge +
+    // first-event name in both mini-preview and hero) via querySelectorAll.
+    // Without this, the mount crashes on the mock slot (pre-existing).
+    querySelectorAll(sel) {
+      if (sel === '[data-bind="ne-count"]' || sel === '[data-bind="ne-first-event"]') {
+        return [{ textContent: '' }];
+      }
+      return [];
     }
   };
 }
@@ -48,6 +57,20 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    // The widget template is built at module-eval time via BaseWidget
+    // (header/container), so the sandbox must provide a stub — without
+    // it the module throws 'Cannot read properties of undefined' on load.
+    BaseWidget: {
+      header: function (emoji, title, meta, opts) {
+        opts = opts || {};
+        var titleId = opts.titleId ? ' id="' + opts.titleId + '"' : '';
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title"' + titleId + '>' + title + '</span></div>';
+      },
+      container: function (body, extraClass) {
+        return '<div class="widget ' + (extraClass || '') + '">' + body + '</div>';
+      },
+      create: function () { return ''; }
+    },
     WidgetRegistry: {
       register() {},
       setProfile() {},

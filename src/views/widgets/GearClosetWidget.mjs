@@ -112,7 +112,14 @@
     var metaHtml = '<span class="w-meta" data-bind="gc-count" style="' + badgeColor + '">' + countText + '</span>';
     var h = window.BaseWidget.header('🎒', 'Gear Closet', null, { metaHtml: metaHtml, i18nKey: 'widget.title.gearCloset' });
 
-    var body = '';
+    // Mini-preview (collapsed state) — item count + total weight
+    var miniHtml = '<div class="widget-mini-preview" style="gap:8px;">' +
+      '<span style="font-size:15px;" aria-hidden="true">🎒</span>' +
+      '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + countText + '</span>' +
+      '<span style="margin-left:auto;font-size:11px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (count > 0 ? fmtWeight(stats.total) : '') + '</span>' +
+    '</div>';
+
+    var body = miniHtml;
 
     if (count > 0) {
       // ── Stats summary row (3 mini tiles) ──

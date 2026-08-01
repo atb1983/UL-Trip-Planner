@@ -906,22 +906,29 @@
             ? Math.round(sr.distance)
             : Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           // duration is stored in seconds (MapPanel converts h/m to sec) —
-          // round to whole hours for the travel pill.
-          const srHours = (typeof sr.duration === 'number' && sr.duration > 0)
-            ? Math.max(1, Math.round(sr.duration / 3600)) : null;
-          const target = {
-            name: (wp0 && wp0.name) || sr.name || 'Saved Route',
-            lat: hasCoords ? wp0.lat : (userLat || 0),
-            lon: hasCoords ? wp0.lon : (userLon || 0)
-          };
-          selectionPool.push({
-            badge: '🗺️ SAVED ROUTE', icon: '🗺️',
-            time: srHours ? String(srHours) : '1',
-            activity: actKey,
-            img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-            text: `Hey! Wanna revisit <span class="insp-highlight-loc">${String(target.name).split(',')[0]}</span>? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
-            place: target, weight: savedRouteWeight, requiresGeo: false
-          });
+          // the card renders `time` as DAYS (timeLabel: '1 day' / 'N days'),
+          // so convert seconds → days and floor at 1.
+          const srDays = (typeof sr.duration === 'number' && sr.duration > 0)
+            ? Math.max(1, Math.round(sr.duration / 86400)) : 1;
+          // Skip the idea when neither the waypoint nor the user has coords
+          // (the CTA pre-fills lat/lon — a 0,0 fallback would point nowhere).
+          // Guard the PUSH (not a bare return) so the weighted-selection
+          // + render below still runs with the remaining strategies.
+          if (hasCoords || userLat || userLon) {
+            const target = {
+              name: (wp0 && wp0.name) || sr.name || 'Saved Route',
+              lat: hasCoords ? wp0.lat : userLat,
+              lon: hasCoords ? wp0.lon : userLon
+            };
+            selectionPool.push({
+              badge: '🗺️ SAVED ROUTE', icon: '🗺️',
+              time: String(srDays),
+              activity: actKey,
+              img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
+              text: `Hey! Wanna revisit <span class="insp-highlight-loc">${String(target.name).split(',')[0]}</span>? Your saved <span class="insp-highlight-val">${routeKm}km</span> ${act.label.toLowerCase()} route is ready to go again.`,
+              place: target, weight: savedRouteWeight, requiresGeo: false
+            });
+          }
         }
       } catch (_e) { /* saved-route pool is best-effort */ }
     }

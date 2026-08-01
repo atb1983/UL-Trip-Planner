@@ -2,9 +2,12 @@
  * SponsorWidget.mjs — dashboard "Sponsored Gear" carousel.
  * =====================================================================
  *
- * Shows ONE sponsored gear item at a time with a big hero picture card,
+ * Shows ONE sponsored gear item at a time with a compact horizontal
+ * hero card (emoji tile + brand/name/meta + one-line pitch + CTA),
  * left/right arrow navigation, dot indicators, and auto-rotation every
- * 60 seconds. Mirrors the widget card chrome from sibling widgets.
+ * 60 seconds. Each sponsor tints the card with its own accent via CSS
+ * custom properties (--sp-accent / --sp-grad), so the palette stays
+ * token-driven and the legacy flat-yellow chrome is gone.
  *
  * Mount contract (SRP, mirrors sibling widgets + DashboardView.mjs):
  *   window.mountSponsorWidget(slotEl, props) → fills slot.innerHTML
@@ -22,33 +25,45 @@
   // ── Self-contained widget CSS ─────────────────────────────────────
   var SPONSOR_CSS = ''
     + '.sp-carousel{position:relative}'
-    + '.sp-hero-card{position:relative;width:100%;box-sizing:border-box;border-radius:12px;padding:20px 16px 24px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:180px;overflow:hidden}'
-    + '.sp-hero-visual{position:relative;margin-bottom:10px;transition:opacity 0.18s ease;width:100%}'
-    + '.sp-hero-emoji{font-size:36px;display:block;line-height:1.1}'
-    + '.sp-hero-info{transition:opacity 0.18s ease}'
-    + '.sp-sponsored-pill{display:inline-block;margin-top:4px;font-size:8px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#f1c40f;background:rgba(241,196,15,0.15);border:1px solid rgba(241,196,15,0.30);padding:2px 8px;border-radius:999px}'
-    + '.sp-hero-info{position:relative;z-index:1}'
-    + '.sp-hero-brand{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px}'
-    + '.sp-hero-name{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);margin-bottom:6px;line-height:1.2}'
-    + '.sp-hero-meta{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:6px;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
-    + '.sp-hero-cat{color:var(--accent,#06b6d4)}'
+    // Compact horizontal hero card — no fixed min-height
+    + '.sp-hero-card{--sp-accent:#06b6d4;--sp-pill-bg:rgba(6,182,212,0.14);--sp-tile:rgba(6,182,212,0.10);position:relative;width:100%;box-sizing:border-box;border-radius:var(--radius,12px);padding:12px 14px;display:flex;align-items:center;gap:12px;overflow:hidden;background:var(--sp-grad,linear-gradient(135deg,#0f172a 0%,#1e293b 100%));border:1px solid rgba(255,255,255,0.08);transition:border-color 0.2s ease,box-shadow 0.2s ease}'
+    + '.sp-hero-card:hover{border-color:rgba(255,255,255,0.16);box-shadow:0 6px 20px rgba(0,0,0,0.35)}'
+    + '.sp-hero-visual{flex-shrink:0;width:56px;height:56px;border-radius:12px;background:var(--sp-tile,rgba(255,255,255,0.06));border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04),0 4px 12px rgba(0,0,0,0.3);transition:transform 0.18s ease}'
+    + '.sp-hero-card:hover .sp-hero-visual{transform:scale(1.04)}'
+    + '.sp-hero-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;position:relative;z-index:1}'
+    + '.sp-hero-brand-row{display:flex;align-items:center;gap:6px}'
+    + '.sp-hero-brand{font-size:8px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.sp-sponsored-pill{flex-shrink:0;font-size:7px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:var(--sp-accent,#06b6d4);background:var(--sp-pill-bg,rgba(6,182,212,0.14));border:1px solid color-mix(in srgb,var(--sp-accent,#06b6d4) 40%,transparent);padding:2px 8px;border-radius:999px}'
+    + '.sp-hero-name{font-family:Outfit,sans-serif;font-weight:850;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.sp-hero-meta{display:flex;align-items:center;gap:8px;font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
+    + '.sp-hero-cat{color:var(--sp-accent,#06b6d4)}'
     + '.sp-hero-weight{font-family:Outfit,sans-serif;font-weight:800;color:var(--text-primary,#f8fafc)}'
-    + '.sp-hero-why{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px}'
-    + '.sp-hero-cta{display:inline-flex;align-items:center;gap:4px;padding:7px 16px;border-radius:8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:var(--text-primary,#f8fafc);transition:all 0.15s ease}'
-    + '.sp-hero-cta:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.25);transform:translateY(-1px)}'
-    + '.sp-nav-arrow{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);background:rgba(0,0,0,0.35);color:rgba(255,255,255,0.55);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;z-index:2;backdrop-filter:blur(2px)}'
-    + '.sp-nav-arrow:hover{background:rgba(0,0,0,0.55);color:#fff;border-color:rgba(255,255,255,0.25)}'
-    + '.sp-nav-prev{left:6px}'
-    + '.sp-nav-next{right:6px}'
-    + '.sp-carousel-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}'
-    + '.sp-carousel-dot{width:6px;height:6px;border-radius:50%;border:none;background:rgba(255,255,255,0.20);cursor:pointer;padding:0;transition:all 0.2s ease}'
-    + '.sp-carousel-dot:hover{background:rgba(255,255,255,0.40)}'
-    + '.sp-carousel-dot--active{background:#f1c40f;box-shadow:0 0 6px rgba(241,196,15,0.4);width:16px;border-radius:10px}'
+    + '.sp-hero-why{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.4;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}'
+    + '.sp-hero-cta{display:inline-flex;align-items:center;gap:4px;padding:6px 13px;border-radius:8px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;color:#f0feff;background:linear-gradient(135deg,var(--sp-accent,#06b6d4),color-mix(in srgb,var(--sp-accent,#06b6d4) 65%,#0891b2));box-shadow:0 2px 8px rgba(6,182,212,0.25);transition:all 0.15s ease;border:none;align-self:flex-start}'
+    + '.sp-hero-cta:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 6px 16px rgba(6,182,212,0.35)}'
+    + '.sp-hero-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.sp-nav-arrow{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);background:rgba(0,0,0,0.35);color:rgba(255,255,255,0.6);font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;z-index:2;backdrop-filter:blur(2px)}'
+    + '.sp-nav-arrow:hover{background:rgba(0,0,0,0.6);color:#fff;border-color:rgba(255,255,255,0.25)}'
+    + '.sp-nav-arrow:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.sp-nav-prev{left:5px}'
+    + '.sp-nav-next{right:5px}'
+    + '.sp-carousel-dots{position:absolute;bottom:7px;right:12px;display:flex;gap:5px;z-index:2}'
+    + '.sp-carousel-dot{width:6px;height:6px;border-radius:50%;border:none;background:rgba(255,255,255,0.22);cursor:pointer;padding:0;transition:all 0.2s ease}'
+    + '.sp-carousel-dot:hover{background:rgba(255,255,255,0.45)}'
+    + '.sp-carousel-dot:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.sp-carousel-dot--active{background:var(--sp-accent,#06b6d4);box-shadow:0 0 7px color-mix(in srgb,var(--sp-accent,#06b6d4) 60%,transparent);width:16px;border-radius:10px}'
     + '.sp-hero-transitioning .sp-hero-visual,.sp-hero-transitioning .sp-hero-info{opacity:0}'
+    // Mini (collapsed) preview — class-based
+    + '.sp-mini{display:flex;align-items:center;gap:10px}'
+    + '.sp-mini-ico{width:36px;height:36px;border-radius:9px;background:var(--sp-tile,rgba(6,182,212,0.10));border:1px solid color-mix(in srgb,var(--sp-accent,#06b6d4) 30%,rgba(255,255,255,0.08));display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}'
+    + '.sp-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.sp-mini-brand{margin-left:auto;font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}'
+    + '[data-widget-state="mini"] .sp-carousel{display:none!important}'
     + '@media (prefers-reduced-motion:reduce){'
     + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dot,.sp-nav-arrow,.sp-hero-cta{transition:none!important}'
     + '.sp-hero-cta:hover{transform:none}'
-    + '}';;
+    + '.sp-hero-card:hover .sp-hero-visual{transform:none}'
+    + '}';
 
   var SPONSORS = [
     {
@@ -56,7 +71,6 @@
       name: 'UltaMid 2',
       brand: 'Hyperlite Mountain Gear',
       emoji: '⛺',
-      desc: 'DCF mid shelter for 1–2 people with strong snow + wind load rating. Multi-season storm shelter.',
       why: 'Multi-season DCF shelter engineered for storm + snow load.',
       weight: '680g',
       category: 'Shelter',
@@ -69,7 +83,6 @@
       name: 'NeoAir XLite NXT',
       brand: 'Therm-a-Rest',
       emoji: '🛏️',
-      desc: 'Lightweight inflatable sleeping pad with R-value 4.5 for 4-season comfort at only 354g.',
       why: 'Industry-standard inflatable pad — 4-season warmth at 354g.',
       weight: '354g',
       category: 'Sleep System',
@@ -82,7 +95,6 @@
       name: 'Alpha Direct 60 Hoodie',
       brand: 'Senchi Designs',
       emoji: '🧥',
-      desc: 'Polartec Alpha Direct midlayer that breathes while you move. Top-rated active insulation for cool-weather hikes.',
       why: 'Top-rated active insulation for cool-weather hikes under 20°C.',
       weight: '173g',
       category: 'Active Insulation',
@@ -95,7 +107,6 @@
       name: 'PocketRocket Deluxe',
       brand: 'MSR',
       emoji: '🍳',
-      desc: 'Canister stove with built-in pressure regulator for cold-weather use at just 83g.',
       why: 'Compact canister stove that performs in cold + low fuel conditions.',
       weight: '83g',
       category: 'Cookware',
@@ -108,7 +119,6 @@
       name: 'Plex Solo Tent',
       brand: 'Zpacks',
       emoji: '🏕️',
-      desc: 'Ultralight single-wall shelter pitched with a single trekking pole. Lightest 3-season shelter under 600g.',
       why: 'Lightest 3-season shelter under 600g for fast-and-light trips.',
       weight: '538g',
       category: 'Shelter',
@@ -124,6 +134,25 @@
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /** Inline CSS custom properties for a sponsor (accent + gradient). */
+  function _spVars(s) {
+    var a = s.accent || '#06b6d4';
+    return '--sp-accent:' + a + ';--sp-grad:' + (s.gradient || '') + ';'
+      + '--sp-pill-bg:rgba(' + _hexRgb(a) + ',0.14);--sp-tile:rgba(' + _hexRgb(a) + ',0.10);';
+  }
+
+  /** '#3b82f6' → '59,130,246' (for rgba tinting). Handles 3/6-digit hex. */
+  function _hexRgb(hex) {
+    if (!hex || typeof hex !== 'string') return '6,182,212';
+    var h = hex.replace('#', '').trim();
+    if (h.length === 3) {
+      h = h.split('').map(function (c) { return c + c; }).join('');
+    }
+    var n = parseInt(h, 16);
+    if (isNaN(n) || h.length !== 6) return '6,182,212';
+    return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
   }
 
   /** Builds the full carousel HTML for a given slot index. */
@@ -142,41 +171,42 @@
     // Header row
     var h = window.BaseWidget.header('💎', 'Sponsored Gear', null, { titleId: 'sponsor-title', i18nKey: 'widget.title.sponsoredGear' });
 
-    // Mini-preview: current product name
-    var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
-      '<span style="font-size:18px;" aria-hidden="true">💎</span>' +
-      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(s.name) + '</span>' +
-      '<span style="margin-left:auto;font-size:9px;color:var(--text-tertiary,#64748b);">' + _esc(s.brand) + '</span>' +
+    // Mini-preview: current product name (class-based, token-tinted)
+    var miniPreview = '<div class="widget-mini-preview sp-mini" style="' + _spVars(s) + '">' +
+      '<div class="sp-mini-ico" aria-hidden="true">💎</div>' +
+      '<div class="sp-mini-name">' + _esc(s.name) + '</div>' +
+      '<div class="sp-mini-brand">' + _esc(s.brand) + '</div>' +
     '</div>';
 
-    // Body — single hero card with integrated arrows + dots
+    // Body — compact horizontal hero card with arrows + dots
     var body =
       '<div class="sp-carousel" role="region" aria-roledescription="carousel" aria-label="Sponsored gear recommendations">' +
 
-        '<div class="sp-hero-card" style="background:' + _esc(s.gradient) + ';">' +
+        '<div class="sp-hero-card" style="' + _spVars(s) + '">' +
           // ── Overlay arrows ──
           '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">◂</button>' +
           '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide">▸</button>' +
 
-          // ── Content ──
-          '<div class="sp-hero-visual" aria-hidden="true">' +
-            '<span class="sp-hero-emoji">' + s.emoji + '</span>' +
-            '<span class="sp-sponsored-pill">SPONSORED</span>' +
-          '</div>' +
+          // ── Emoji tile ──
+          '<div class="sp-hero-visual" aria-hidden="true">' + s.emoji + '</div>' +
+
+          // ── Info column ──
           '<div class="sp-hero-info">' +
-            '<div class="sp-hero-brand">' + _esc(s.brand) + '</div>' +
+            '<div class="sp-hero-brand-row">' +
+              '<span class="sp-hero-brand">' + _esc(s.brand) + '</span>' +
+              '<span class="sp-sponsored-pill" data-i18n="sponsorSlideshow.pill">SPONSORED</span>' +
+            '</div>' +
             '<div class="sp-hero-name">' + _esc(s.name) + '</div>' +
             '<div class="sp-hero-meta">' +
               '<span class="sp-hero-cat">' + _esc(s.category) + '</span>' +
+              '<span aria-hidden="true">·</span>' +
               '<span class="sp-hero-weight">' + _esc(s.weight) + '</span>' +
             '</div>' +
             '<div class="sp-hero-why">' + _esc(s.why) + '</div>' +
+            '<a class="sp-hero-cta" href="' + s.url + '" target="_blank" rel="noopener nofollow" role="button"><span data-i18n="sponsorSlideshow.cta">Shop Now</span> ↗</a>' +
           '</div>' +
-          '<a class="sp-hero-cta" href="' + s.url + '" target="_blank" rel="noopener nofollow" role="button">' +
-            'Shop Now ↗' +
-          '</a>' +
 
-          // ── Dots (inline at card bottom) ──
+          // ── Dots (inline at card bottom-right) ──
           '<div class="sp-carousel-dots" role="tablist" aria-label="Slide indicators">' +
             dots +
           '</div>' +
@@ -189,12 +219,12 @@
 
   /** Apply sponsor data to the hero card DOM — pure content swap, no animation. */
   function _applySlideContent(heroCard, s) {
-    heroCard.style.background = s.gradient;
+    heroCard.style.setProperty('--sp-accent', s.accent || '#06b6d4');
+    heroCard.style.setProperty('--sp-grad', s.gradient || '');
+    heroCard.style.setProperty('--sp-pill-bg', 'rgba(' + _hexRgb(s.accent) + ',0.14)');
+    heroCard.style.setProperty('--sp-tile', 'rgba(' + _hexRgb(s.accent) + ',0.10)');
     var visual = heroCard.querySelector('.sp-hero-visual');
-    if (visual) {
-      var emojiEl = visual.querySelector('.sp-hero-emoji');
-      if (emojiEl) emojiEl.textContent = s.emoji;
-    }
+    if (visual) visual.textContent = s.emoji;
     var brandEl = heroCard.querySelector('.sp-hero-brand');
     if (brandEl) brandEl.textContent = s.brand;
     var nameEl = heroCard.querySelector('.sp-hero-name');

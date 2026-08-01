@@ -356,6 +356,9 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-pack-weight" data-widget="PackWeightSummary" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-elevation" data-widget="ElevationProfile" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
       <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
@@ -387,7 +390,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
@@ -415,6 +418,10 @@ var WIDGET_PLUGIN_MAP = {
   'slot-user-location': 'geolocation',
   'slot-near-events': 'celestial',
   'slot-pitch': 'pitch',
+  'slot-gear-closet': 'gearInventory',
+  'slot-pack-weight': 'gearInventory',
+  'slot-elevation': null,
+  'slot-hydration': null,
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -439,6 +446,10 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Map': 'map',
   'UserLocation': 'geolocation',
   'Pitch': 'pitch',
+  'GearCloset': 'gearInventory',
+  'PackWeightSummary': 'gearInventory',
+  'ElevationProfile': 'map',
+  'HydrationTracker': null,
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.
@@ -470,6 +481,10 @@ var WIDGET_NAME_TO_SLOTID = {
   'UserLocation': 'slot-user-location',
   'NearEvents': 'slot-near-events',
   'Pitch': 'slot-pitch',
+  'GearCloset': 'slot-gear-closet',
+  'PackWeightSummary': 'slot-pack-weight',
+  'ElevationProfile': 'slot-elevation',
+  'HydrationTracker': 'slot-hydration',
 };
 
 // Dashboard widget profiles — replace the old FALLBACK_FOCUS_MAP +
@@ -966,9 +981,13 @@ function globalOpenWidgetFullPanel(widgetName) {
   var PANEL_MAP = {
     'Weather': 'weather',
     'TodayWeather': 'weather',
-    'Forecast': 'weather',
+    // 'Forecast' intentionally NOT mapped — clicking the Forecast widget
+    // opens the dedicated ForecastFull variant (step 2 below) instead of
+    // the generic weather detail panel.
     'GearCloset': 'gear-closet',
     'Map': 'map',
+    'DashboardMap': 'map',
+    'SavedRoutes': 'saved-routes',
     'LunarPhase': 'lunar',
     'Skyline': 'skytime',
     'FavouritesRotor': 'favourites',
@@ -1348,7 +1367,15 @@ function globalUpdateCanvasTools() {
     customizeBtn.addEventListener('click', function () {
       try {
         var opened = false;
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
+        // Dashboard widget-visibility popover (DashboardCustomizeMenu.mjs)
+        // — lists every available widget in the same order + sections as
+        // the rendered dashboard (🎯 Focus → 📂 Everything else) with a
+        // visible toggle. Falls back to the full Widgets panel when the
+        // popover can't open (e.g. not on the dashboard canvas).
+        if (typeof window !== 'undefined' && typeof window.globalOpenDashboardCustomize === 'function') {
+          opened = window.globalOpenDashboardCustomize(customizeBtn) === true;
+        }
+        if (!opened && typeof window !== 'undefined' && window.globalRightInspector &&
             typeof window.globalRightInspector.mountPanel === 'function') {
           opened = window.globalRightInspector.mountPanel('widgets');
         }

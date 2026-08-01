@@ -33,6 +33,10 @@
     var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h +
+      '<div class="widget-mini-preview">'+
+        '<span style="font-size:15px;" aria-hidden="true">🧭</span>'+
+        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
+      '</div>'+
       '<div style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🧭</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips logged yet</div>'+
@@ -48,7 +52,12 @@
     var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">0 trips</span>';
     var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
-      h + '<div class="thw-timeline">',
+      h + '<div class="widget-mini-preview thw-mini-preview">'+
+        '<span data-bind="thw-mini-count" style="font-size:12px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">0</span>'+
+        '<span data-bind="thw-mini-label" style="font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);">trips</span>'+
+        '<span data-bind="thw-mini-km" style="margin-left:auto;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);"></span>'+
+      '</div>'+
+      '<div class="thw-timeline">',
       'trip-history-widget',
       { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;', onclick: "window.globalShowPanel && window.globalShowPanel('trip-history')" }
     );
@@ -218,6 +227,19 @@
 
     // Add timeline connection line
     html += '<div style="position:absolute;left:9px;top:6px;bottom:6px;width:1.5px;background:var(--border-mockup,rgba(255,255,255,0.08));z-index:0;" aria-hidden="true"></div>';
+
+    // Mini-preview (collapsed state) — trips count + total distance
+    var miniCountEl = slotEl.querySelector('[data-bind="thw-mini-count"]');
+    if (miniCountEl) miniCountEl.textContent = items.length;
+    var miniLabelEl = slotEl.querySelector('[data-bind="thw-mini-label"]');
+    if (miniLabelEl) miniLabelEl.textContent = items.length !== 1 ? 'trips' : 'trip';
+    var totalKm = 0;
+    for (var mi = 0; mi < items.length; mi++) {
+      var mk = (typeof items[mi].distance === 'number') ? items[mi].distance : (typeof items[mi].km === 'number' ? items[mi].km : 0);
+      totalKm += (typeof mk === 'number' && isFinite(mk)) ? mk : 0;
+    }
+    var miniKmEl = slotEl.querySelector('[data-bind="thw-mini-km"]');
+    if (miniKmEl) miniKmEl.textContent = totalKm > 0 ? Math.round(totalKm).toLocaleString() + ' km total' : '';
 
     // Render each trip
     var rendered = 0;

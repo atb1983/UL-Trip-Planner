@@ -25,7 +25,15 @@
     + '.spt-title{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.spt-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:240px;margin:0 auto}'
     + '.spt-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:linear-gradient(135deg,rgba(241,196,15,0.25) 0%,rgba(245,158,11,0.18) 100%);border:1px solid rgba(241,196,15,0.35);color:var(--text-primary,#f8fafc);transition:all 0.15s ease;margin-top:4px}'
-    + '.spt-cta:hover{background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%);border-color:rgba(241,196,15,0.55);transform:translateY(-1px)}';
+    + '.spt-cta:hover{background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%);border-color:rgba(241,196,15,0.55);transform:translateY(-1px)}'
+    + '.spt-mini-cta{margin-left:auto;font-size:10px;font-weight:800;color:var(--warning,#f59e0b);text-decoration:none;white-space:nowrap}'
+    + '.spt-mini-cta:hover{color:#fbbf24;text-decoration:underline}';
+
+  var SUPPORT_MINI = '<div class="widget-mini-preview">'
+    + '<span style="font-size:15px;" aria-hidden="true">☕</span>'
+    + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Enjoying Trip Dialed?</span>'
+    + '<a class="spt-mini-cta" href="https://www.buymeacoffee.com/tripdialed" target="_blank" rel="noopener noreferrer" data-i18n="dashboard.widget.support.cta">☕ Buy a Coffee</a>'
+    + '</div>';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title', i18nKey: 'widget.title.support' });
@@ -38,7 +46,7 @@
       +     'target="_blank" rel="noopener noreferrer" '
       +     'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'
       + '</div>';
-    return '<style>' + SUPPORT_CSS + '</style>' + window.BaseWidget.container(h + body, 'support-widget', { labelledBy: 'sup-title' });
+    return '<style>' + SUPPORT_CSS + '</style>' + window.BaseWidget.container(h + SUPPORT_MINI + body, 'support-widget', { labelledBy: 'sup-title' });
   })();
 
   function applyI18n(rootHtml, locale) {

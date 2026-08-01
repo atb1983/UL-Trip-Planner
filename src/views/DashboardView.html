@@ -432,6 +432,13 @@
     padding: 8px 18px 16px 14px;
   }
 
+  /* Equal-height rows — stretch each widget card to fill its grid row so a
+     row never pairs a very tall card with a very short one (cards align at
+     top AND bottom). Collapsed (mini) widgets keep their compact height. */
+  .dashboard-widget-grid > [data-widget]:not([data-widget-state="mini"]) > .widget {
+    height: 100%;
+  }
+
   .grid-span-1 {
     grid-column: span 1;
   }
@@ -685,6 +692,39 @@
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.18);
     color: var(--text-primary, #f8fafc);
+  }
+
+  /* ── Dashboard customize popover (DashboardCustomizeMenu.mjs) ──
+     Reuses the global .rail-ctx-* popover chrome (Rail.html); only
+     dashboard-specific section headers + footer live here. */
+  .dwc-section {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: 4px;
+  }
+
+  .dwc-section--first {
+    border-top: 0;
+    margin-top: 0;
+  }
+
+  .dwc-footer {
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    justify-content: center;
+    color: var(--accent, #06b6d4);
+  }
+
+  .dwc-footer:hover {
+    background: rgba(6, 182, 212, 0.10);
   }
 
   /* ── Active Trip prep + quick-link widgets (dashboard active-trip state) ──

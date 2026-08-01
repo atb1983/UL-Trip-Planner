@@ -25,7 +25,11 @@
     + '.tips-card-ico{width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(255,255,255,0.03);border-radius:8px}'
     + '.tips-card-body{flex:1;min-width:0}'
     + '.tips-card-title{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
-    + '.tips-card-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.35}';
+    + '.tips-card-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.35}'
+    + '.tips-mini{display:flex;flex-direction:column;gap:6px;padding:4px 2px 2px}'
+    + '.tips-mini-row{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;color:var(--text-primary,#f8fafc);min-width:0}'
+    + '.tips-mini-row .tips-mini-ico{font-size:13px;flex-shrink:0}'
+    + '.tips-mini-row .tips-mini-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('💡', 'Today\'s Tips', null,
@@ -33,7 +37,12 @@
         metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>',
         i18nKey: 'widget.title.todaysTips' });
     return '<style>' + TIPS_CSS + '</style>' + window.BaseWidget.container(
-      h + '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
+      h + '<div class="widget-mini-preview tips-mini">'+
+        '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">📋</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card1Title">Try a Quick Preset</span></div>'+
+        '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">📍</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card2Title">Set Your Home Base</span></div>'+
+        '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">🔑</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card3Title">Connect API Key</span></div>'+
+      '</div>'+
+      '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
         '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
           '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">📋</span>'+
           '<div class="tips-card-body" style="flex:1;min-width:0;">'+

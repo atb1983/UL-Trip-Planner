@@ -31,7 +31,10 @@
     + '.insp-title{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:1.1;margin:0;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.insp-sub{font-size:12px;color:var(--text-secondary,#94a3b8);margin:0;line-height:1.4;font-weight:500}'
     + '.insp-cta{margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:flex-start;min-height:36px;border-radius:8px;background:linear-gradient(135deg,rgba(167,139,250,0.3) 0%,rgba(6,182,212,0.22) 100%);border:1px solid rgba(167,139,250,0.3);color:var(--text-primary,#f8fafc);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;cursor:pointer;transition:all 0.2s ease;padding:0 16px}'
-    + '.insp-cta:hover{border-color:var(--palette-purple,#a78bfa);background:linear-gradient(135deg,rgba(167,139,250,0.4) 0%,rgba(6,182,212,0.30) 100%);transform:translateY(-1px)}';
+    + '.insp-cta:hover{border-color:var(--palette-purple,#a78bfa);background:linear-gradient(135deg,rgba(167,139,250,0.4) 0%,rgba(6,182,212,0.30) 100%);transform:translateY(-1px)}'
+    + '.insp-mini-emoji{font-size:16px;line-height:1}'
+    + '.insp-mini-title{flex:1;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
+    + '.insp-mini-cta{color:var(--accent,#06b6d4);font-weight:800;margin-left:auto}';
 
   // ── Unsplash fallback pool — used when inspiration data has no photo ──
   // Sourced from fixtures/unsplash-assets.json5 adventures + inspiration pools.
@@ -356,6 +359,15 @@
       '</div>';
 
     _bindCta(slotEl, choice);
+
+    // Keep the collapsed mini-preview in sync with the generated choice
+    var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');
+    if (miniEmojiEl) miniEmojiEl.textContent = choice.emoji || (choice.place && choice.place.emoji) || '✨';
+    var miniTitleEl = slotEl.querySelector('[data-bind="insp-mini-title"]');
+    if (miniTitleEl) {
+      var cleanTitle = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      miniTitleEl.textContent = (cleanTitle ? cleanTitle.slice(0, 56) : 'Inspiration') + (cleanTitle.length > 56 ? '…' : '');
+    }
   }
 
   function mountInspirationWidget(slotEl, props) {
@@ -366,6 +378,10 @@
     if (!data) {
       slotEl.innerHTML = window.BaseWidget.container(
         window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        '<div class="widget-mini-preview">' +
+          '<span class="insp-mini-emoji" aria-hidden="true">✨</span>' +
+          '<span class="insp-mini-title">Save routes or favourite places for inspiration</span>' +
+        '</div>' +
         '<div style="padding:12px;text-align:center;">' +
           '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Save routes or favourite places to see inspiration here.</div>' +
         '</div>',
@@ -382,6 +398,11 @@
       '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        '<div class="widget-mini-preview">' +
+          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji" aria-hidden="true">' + (data.emoji || '✨') + '</span>' +
+          '<span class="insp-mini-title" data-bind="insp-mini-title">' + data.title + '</span>' +
+          '<span class="insp-mini-cta" aria-hidden="true">→</span>' +
+        '</div>' +
         '<div class="insp-hero" id="insp-hero-root">' +
           visualHtml +
           '<div class="insp-content">' +
@@ -398,6 +419,12 @@
       );
 
     slotEl.innerHTML = html;
+
+    // Keep the collapsed mini-preview in sync with the featured data
+    var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');
+    if (miniEmojiEl) miniEmojiEl.textContent = data.emoji || '✨';
+    var miniTitleEl = slotEl.querySelector('[data-bind="insp-mini-title"]');
+    if (miniTitleEl) miniTitleEl.textContent = data.title;
 
     _bindCta(slotEl, data);
 

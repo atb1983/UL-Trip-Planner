@@ -21,7 +21,11 @@
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'user-location-title', i18nKey: 'widget.title.myLocation' });
     return window.BaseWidget.container(
-      h + '<div class="widget-body" style="text-align:center;padding:8px 4px 4px;">'+
+      h + '<div class="widget-mini-preview">'+
+        '<span style="font-size:14px;" aria-hidden="true">📍</span>'+
+        '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No location set</span>'+
+      '</div>'+
+      '<div class="widget-body" style="text-align:center;padding:8px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🗺️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.userLocation.empty">No location set</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;" data-i18n="dashboard.widget.userLocation.emptyDesc">Set your home base for local forecasts and trailheads.</div>'+
@@ -35,7 +39,12 @@
   var POPULATED_TEMPLATE = (function () {var h = window.BaseWidget.header('📍', 'My Location', null,
       { titleId: 'user-location-title', metaHtml: '<span class="w-meta" data-bind="ul-status" style="color:#10b981;background:rgba(16,185,129,0.12);">Set</span>', i18nKey: 'widget.title.myLocation' });
     return window.BaseWidget.container(
-      h + '<div class="widget-body" style="padding:2px 4px 4px;">'+
+      h + '<div class="widget-mini-preview">'+
+        '<span style="font-size:14px;" aria-hidden="true">🏠</span>'+
+        '<span data-bind="ul-mini-name" style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Home</span>'+
+        '<span data-bind="ul-mini-coords" style="margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;">0.00, 0.00</span>'+
+      '</div>'+
+      '<div class="widget-body" style="padding:2px 4px 4px;">'+
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'+
           '<span style="font-size:22px;" aria-hidden="true">🏠</span>'+
           '<div style="min-width:0;">'+
@@ -123,6 +132,12 @@
 
     var coordsEl = slotEl.querySelector('[data-bind="ul-coords"]');
     if (coordsEl) coordsEl.textContent = coordsStr;
+
+    // Mini-preview (collapsed state) — name + coords
+    var miniNameEl = slotEl.querySelector('[data-bind="ul-mini-name"]');
+    if (miniNameEl) miniNameEl.textContent = name;
+    var miniCoordsEl = slotEl.querySelector('[data-bind="ul-mini-coords"]');
+    if (miniCoordsEl) miniCoordsEl.textContent = coordsStr;
 
     var changeBtn = slotEl.querySelector('#user-location-change-btn');
     if (changeBtn) {
