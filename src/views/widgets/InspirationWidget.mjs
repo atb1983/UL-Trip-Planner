@@ -25,7 +25,10 @@
     + '.insp-hero{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.18) 0%,rgba(6,182,212,0.10) 70%,transparent 100%),radial-gradient(ellipse at 80% 20%,rgba(255,255,255,0.06) 0%,transparent 60%),#0f172a;padding:16px;display:flex;flex-direction:row;align-items:stretch;gap:16px;min-height:124px;position:relative;overflow:hidden}'
     + '.insp-hero::before{content:\"\";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.04) 0px,rgba(255,255,255,0.04) 1px,transparent 1px,transparent 28px),repeating-linear-gradient(90deg,rgba(255,255,255,0.04) 0px,rgba(255,255,255,0.04) 1px,transparent 1px,transparent 28px)}'
     + '.insp-hero::after{content:\"\";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0.15) 0%,rgba(15,23,42,0.05) 40%,rgba(15,23,42,0.3) 100%);pointer-events:none}'
-    + '.insp-visual{width:160px;min-width:160px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:48px;background:linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.02));backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.05);background-size:cover;background-position:center;position:relative;z-index:1}'
+    + '.insp-visual{width:160px;min-width:160px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:48px;background:linear-gradient(135deg,rgba(255,255,255,0.1),rgba(255,255,255,0.02));backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.05);background-size:cover;background-position:center;position:relative;overflow:hidden;z-index:1}'
+    + '.insp-visual-image{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;position:absolute;inset:0;z-index:0}'
+    + '.insp-visual-fallback{position:relative;z-index:1;display:none}'
+    + '.insp-visual-fallback.is-visible{display:block}'
     + '.insp-content{display:flex;flex-direction:column;justify-content:center;gap:6px;flex:1;min-width:0;position:relative;z-index:1}'
     + '.insp-tag{font-size:9.5px;color:var(--palette-purple,#a78bfa);text-transform:uppercase;letter-spacing:1.2px;font-weight:800;opacity:0.95}'
     + '.insp-title{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:1.1;margin:0;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
@@ -34,7 +37,15 @@
     + '.insp-cta:hover{border-color:var(--palette-purple,#a78bfa);background:linear-gradient(135deg,rgba(167,139,250,0.4) 0%,rgba(6,182,212,0.30) 100%);transform:translateY(-1px)}'
     + '.insp-mini-emoji{font-size:16px;line-height:1}'
     + '.insp-mini-title{flex:1;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
-    + '.insp-mini-cta{color:var(--accent,#06b6d4);font-weight:800;margin-left:auto}';
+    + '.insp-mini-cta{color:var(--accent,#06b6d4);font-weight:800;margin-left:auto}'
+    + '.insp-loading{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(6,182,212,0.06)),#0f172a;min-height:124px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#94a3b8);position:relative;overflow:hidden}'
+    + '.insp-loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.08) 45%,transparent 70%);transform:translateX(-100%);animation:inspLoadingSweep 1.8s ease-in-out infinite}'
+    + '.insp-loading-label{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;position:relative;z-index:1}'
+    + '.insp-loading-ring{width:24px;height:24px;border:2px solid rgba(167,139,250,0.25);border-top-color:var(--palette-purple,#a78bfa);border-radius:50%;animation:inspLoadingSpin 0.8s linear infinite;position:relative;z-index:1}'
+    + '.insp-error{flex:1;min-height:124px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5}'
+    + '@keyframes inspLoadingSweep{to{transform:translateX(100%)}}'
+    + '@keyframes inspLoadingSpin{to{transform:rotate(360deg)}}'
+    + '@media (prefers-reduced-motion:reduce){.insp-loading::before,.insp-loading-ring{animation:none}}';
 
   // ── Unsplash fallback pool — used when inspiration data has no photo ──
   // Sourced from fixtures/unsplash-assets.json5 adventures + inspiration pools.
@@ -63,6 +74,43 @@
 
   function _pickUnsplash() {
     return UNSPLASH_FALLBACK[Math.floor(Math.random() * UNSPLASH_FALLBACK.length)];
+  }
+
+  function _isRenderableImage(value) {
+    if (typeof value !== 'string') return false;
+    var trimmed = value.trim();
+    return trimmed !== '' && trimmed !== 'null' && trimmed !== 'undefined';
+  }
+
+  function _escapeImageAttr(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _buildVisualHtml(imageUrl, emoji) {
+    var hasImage = _isRenderableImage(imageUrl);
+    var safeUrl = _escapeImageAttr(imageUrl);
+    var safeEmoji = _escapeImageAttr(emoji || '✨');
+    return '<div class="insp-visual">'
+      + (hasImage ? '<img class="insp-visual-image" src="' + safeUrl + '" alt="" loading="lazy">' : '')
+      + '<span class="insp-visual-fallback' + (hasImage ? '' : ' is-visible') + '" aria-hidden="true">' + safeEmoji + '</span>'
+      + '</div>';
+  }
+
+  function _wireVisualFallback(root) {
+    if (!root || typeof root.querySelector !== 'function') return;
+    var visual = root.querySelector('.insp-visual');
+    if (!visual) return;
+    var image = visual.querySelector('.insp-visual-image');
+    var fallback = visual.querySelector('.insp-visual-fallback');
+    if (!image || typeof image.addEventListener !== 'function') return;
+    image.addEventListener('error', function () {
+      if (image.parentNode) image.parentNode.removeChild(image);
+      if (fallback && fallback.classList && typeof fallback.classList.add === 'function') {
+        fallback.classList.add('is-visible');
+      }
+    }, { once: true });
   }
 
   var CURATED = [
@@ -286,6 +334,33 @@
     }
   }
 
+  function _buildLoadingMarkup() {
+    return '<style>' + INSP_CSS + '</style>' +
+      window.BaseWidget.container(
+        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        '<div class="widget-mini-preview" aria-hidden="true">' +
+          '<span class="insp-mini-emoji">✨</span>' +
+          '<span class="insp-mini-title">Loading inspiration…</span>' +
+        '</div>' +
+        '<div class="insp-loading" id="insp-hero-root" role="status" aria-live="polite" aria-label="Loading inspiration">' +
+          '<span class="insp-loading-ring" aria-hidden="true"></span>' +
+          '<span class="insp-loading-label">Preparing your next idea…</span>' +
+        '</div>',
+        'featured insp-widget insp-widget--loading',
+        { labelledBy: 'insp-widget-title' }
+      );
+  }
+
+  function _buildErrorMarkup() {
+    return '<style>' + INSP_CSS + '</style>' +
+      window.BaseWidget.container(
+        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        '<div class="insp-error" role="status" aria-live="polite">Could not load inspiration right now.<br>Please try refreshing.</div>',
+        'empty insp-widget',
+        { labelledBy: 'insp-widget-title' }
+      );
+  }
+
   function _renderChoice(slotEl, choice) {
     if (!slotEl || !choice) return;
     var hero = slotEl.querySelector('#insp-hero-root');
@@ -307,11 +382,11 @@
     }
 
     // Priority: generator's choice.img → place.img → place.imageUrl → Unsplash fallback
-    var imgUrl = choice.img || (choice.place ? (choice.place.img || choice.place.imageUrl) : '');
+    var imgUrl = _isRenderableImage(choice.img) ? choice.img : (choice.place && _isRenderableImage(choice.place.img) ? choice.place.img : (choice.place && _isRenderableImage(choice.place.imageUrl) ? choice.place.imageUrl : ''));
 
     // Fallback to a random Unsplash adventure photo when no image from data
-    var bgUrl = imgUrl || _pickUnsplash();
-    var visualHtml = '<div class="insp-visual" style="background-image:url(\'' + bgUrl.replace(/'/g, "\\'") + '\');"></div>';
+    var bgUrl = _isRenderableImage(imgUrl) ? imgUrl : _pickUnsplash();
+    var visualHtml = _buildVisualHtml(bgUrl, choice.emoji || (choice.place && choice.place.emoji) || '✨');
 
     // Extract data for accent chips
     var locName = choice.place ? (choice.place.name || '') : '';
@@ -358,6 +433,7 @@
         '</button>' +
       '</div>';
 
+    _wireVisualFallback(slotEl);
     _bindCta(slotEl, choice);
 
     // Keep the collapsed mini-preview in sync with the generated choice
@@ -373,26 +449,55 @@
   function mountInspirationWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-    var locale = props.locale || detectLocale();
-    var data = props.data || getFeatured();
-    if (!data) {
-      slotEl.innerHTML = window.BaseWidget.container(
-        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
-        '<div class="widget-mini-preview">' +
-          '<span class="insp-mini-emoji" aria-hidden="true">✨</span>' +
-          '<span class="insp-mini-title">Save routes or favourite places for inspiration</span>' +
-        '</div>' +
-        '<div style="padding:12px;text-align:center;">' +
-          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Save routes or favourite places to see inspiration here.</div>' +
-        '</div>',
-        'empty insp-widget',
-        { labelledBy: 'insp-widget-title' }
-      );
+
+    // Each mount owns one request generation. A late callback from an older
+    // mount/refresh must never repaint this slot with stale or random content.
+    var requestId = (slotEl.__inspRequestId || 0) + 1;
+    slotEl.__inspRequestId = requestId;
+    if (slotEl.__inspLoadTimeout) {
+      clearTimeout(slotEl.__inspLoadTimeout);
+      slotEl.__inspLoadTimeout = null;
+    }
+
+    var canGenerate = window.API && typeof window.API.rpc === 'function' &&
+      typeof window.globalGenerateInspiration === 'function';
+
+    // Do not paint getFeatured() here: it is a synchronous preview and was
+    // the source of the visible random-idea flash before the canonical
+    // generator finished. The loading shell remains stable until onChoice.
+    if (canGenerate) {
+      slotEl.innerHTML = _buildLoadingMarkup();
+      slotEl.__inspLoadTimeout = setTimeout(function () {
+        if (slotEl.__inspRequestId !== requestId) return;
+        slotEl.__inspRequestId += 1;
+        slotEl.__inspLoadTimeout = null;
+        slotEl.innerHTML = _buildErrorMarkup();
+      }, 15000);
+
+      window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice) {
+        if (slotEl.__inspRequestId !== requestId || !choice) return;
+        if (slotEl.__inspLoadTimeout) {
+          clearTimeout(slotEl.__inspLoadTimeout);
+          slotEl.__inspLoadTimeout = null;
+        }
+        _renderChoice(slotEl, choice);
+      });
       return;
     }
 
-    var bgUrl = data.image || _pickUnsplash();
-    var visualHtml = '<div class="insp-visual" style="background-image:url(\'' + bgUrl.replace(/'/g, "\\'") + '\');"></div>';
+    // Without the canonical generator, never invent a synchronous preview.
+    // Explicit data is safe to render; otherwise keep the same deterministic
+    // error state rather than calling getFeatured() / _pickUnsplash().
+    var data = props.data;
+    if (!data) {
+      slotEl.innerHTML = _buildErrorMarkup();
+      return;
+    }
+
+    // Explicit fallback data may render without a photo, but it must not
+    // introduce a new random image while the canonical source is unavailable.
+    var bgUrl = _isRenderableImage(data.image) ? data.image : '';
+    var visualHtml = _buildVisualHtml(bgUrl, data.emoji || '✨');
 
     var html =
       '<style>' + INSP_CSS + '</style>' +
@@ -426,17 +531,20 @@
     var miniTitleEl = slotEl.querySelector('[data-bind="insp-mini-title"]');
     if (miniTitleEl) miniTitleEl.textContent = data.title;
 
+    _wireVisualFallback(slotEl);
     _bindCta(slotEl, data);
 
-    if (window.API && typeof window.API.rpc === 'function' && typeof window.globalGenerateInspiration === 'function') {
-      window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice) {
-        _renderChoice(slotEl, choice);
-      });
-    }
   }
 
   function unmountInspirationWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // Invalidate any in-flight generator callback before clearing the DOM.
+    slotEl.__inspRequestId = (slotEl.__inspRequestId || 0) + 1;
+    if (slotEl.__inspLoadTimeout) {
+      clearTimeout(slotEl.__inspLoadTimeout);
+      slotEl.__inspLoadTimeout = null;
+    }
+    slotEl.innerHTML = '';
   }
 
   function refreshInspirationWidget(slotEl, data) {

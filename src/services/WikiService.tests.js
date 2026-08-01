@@ -1,0 +1,66 @@
+'use strict';
+
+const assert = require('assert');
+const path = require('path');
+
+async function run() {
+  const previousWindow = global.window;
+  const previousFetch = global.fetch;
+  const cacheStore = new Map();
+  let fetchCalls = 0;
+  let resolveFetch;
+
+  global.window = {
+    createTtlCache() {
+      return {
+        get(key) {
+          const entry = cacheStore.get(key);
+          if (!entry || Date.now() > entry.expiresAt) {
+            if (entry) cacheStore.delete(key);
+            return null;
+          }
+          return entry.value;
+        },
+        put(key, value, ttlSeconds) {
+          cacheStore.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+        },
+        clear() { cacheStore.clear(); }
+      };
+    }
+  };
+  global.fetch = function () {
+    fetchCalls += 1;
+    return new Promise(function (resolve) { resolveFetch = resolve; });
+  };
+
+  try {
+    const moduleUrl = 'file://' + path.resolve(__dirname, 'WikiService.mjs') + '?test=' + Date.now();
+    const { WikiService } = await import(moduleUrl);
+
+    // Concurrent callers for the same title share one network request.
+    const first = WikiService.getSummary('NEO: 2020 BK13');
+    const second = WikiService.getSummary('neo: 2020 bk13');
+    await Promise.resolve();
+    assert.strictEqual(fetchCalls, 1, 'concurrent summary calls coalesce');
+    resolveFetch({
+      ok: false,
+      status: 404,
+      json() { return Promise.resolve({}); }
+    });
+    assert.deepStrictEqual(await Promise.all([first, second]), [null, null], 'coalesced 404 calls resolve to null');
+
+    // A known miss is cached and does not trigger another request.
+    assert.strictEqual(await WikiService.getSummary('NEO: 2020 BK13'), null, 'negative cache returns null');
+    assert.strictEqual(fetchCalls, 1, 'negative cache prevents repeated 404 requests');
+
+    console.log('WikiService tests passed');
+  } finally {
+    global.window = previousWindow;
+    global.fetch = previousFetch;
+  }
+}
+
+run().catch(function (error) {
+  console.error(error);
+  process.exitCode = 1;
+});

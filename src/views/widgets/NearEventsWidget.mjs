@@ -66,6 +66,10 @@
     + '.ne-tile-planet{background:rgba(59,130,246,0.16);border-color:rgba(59,130,246,0.3)}'
     + '.ne-tile-moon{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.3)}'
     + '.ne-tile-default{background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.22)}'
+    // Thumbnail fill — the shared EventImageHelper chain resolves a photo
+    // (Wikipedia/Unsplash) and swaps it in place of the emoji tile.
+    + '.ne-tile.has-img{overflow:hidden;padding:0}'
+    + '.ne-tile-img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}'
     + '.ne-body{flex:1;min-width:0}'
     + '.ne-title{font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;line-height:1.3;margin-bottom:2px}'
     + '.ne-desc{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4}'
@@ -109,7 +113,38 @@
     + '.ne-hero[data-mode="moon"] .ne-medal{animation:ne-glow-moon 3s ease-in-out infinite}'
     + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85),inset 0 1px 0 rgba(255,255,255,0.08)}}'
     // Reduced-motion: kill decorative animation + hover lift
-    + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-hero .ne-medal,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-hero .ne-medal,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}'
+    // ── Reskin polish: stronger hierarchy, compact metadata, and state cues ──
+    + '.ne-hero{padding:14px 15px;border-radius:var(--radius-lg,16px);gap:13px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 8px 22px rgba(0,0,0,0.18)}'
+    + '.ne-medal{width:46px;height:46px;font-size:23px;box-shadow:0 0 18px rgba(167,139,250,0.28),inset 0 1px 0 rgba(255,255,255,0.12)}'
+    + '.ne-hero-tag{display:inline-flex;align-items:center;gap:5px;font-size:8px;letter-spacing:1.4px;color:var(--accent-purple,#a78bfa);margin-bottom:4px}'
+    + '.ne-hero-tag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 8px rgba(6,182,212,0.8)}'
+    + '.ne-hero-name{font-size:14px;line-height:1.25}'
+    + '.ne-hero-count{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:42px;padding:5px 8px;border-radius:12px;line-height:1}'
+    + '.ne-hero-count-value{font-family:Outfit,sans-serif;font-size:16px;line-height:1;color:var(--text-primary,#f8fafc)}'
+    + '.ne-hero-count-label{font-size:7px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--warning,#f59e0b)}'
+    + '.ne-list{gap:7px}'
+    + '.ne-card{position:relative;gap:11px;padding:10px 11px;border-radius:var(--radius,12px);min-height:52px;background:linear-gradient(105deg,rgba(255,255,255,0.045),rgba(255,255,255,0.018));box-shadow:inset 0 1px 0 rgba(255,255,255,0.035)}'
+    + '.ne-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(0,0,0,0.24),inset 0 1px 0 rgba(255,255,255,0.06)}'
+    + '.ne-card-main{display:flex;align-items:center;gap:11px;flex:1;min-width:0}'
+    + '.ne-card.ne-card-meteor{border-left:2px solid rgba(167,139,250,0.7)}'
+    + '.ne-card.ne-card-eclipse{border-left:2px solid rgba(148,163,184,0.7)}'
+    + '.ne-card.ne-card-moon{border-left:2px solid rgba(6,182,212,0.7)}'
+    + '.ne-card.ne-card-neo{border-left:2px solid rgba(239,68,68,0.7)}'
+    + '.ne-card.ne-card-planet{border-left:2px solid rgba(59,130,246,0.7)}'
+    + '.ne-card.ne-card-season{border-left:2px solid rgba(16,185,129,0.7)}'
+    + '.ne-card.ne-card-sun,.ne-card.ne-card-golden{border-left:2px solid rgba(245,158,11,0.7)}'
+    + '.ne-tile{width:36px;height:36px;border-radius:11px;font-size:17px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1)}'
+    + '.ne-body{display:flex;flex-direction:column;gap:2px}'
+    + '.ne-title{font-size:11.5px;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ne-desc{font-size:9.5px;line-height:1.3;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ne-urgency{font-size:8px;padding:4px 7px;letter-spacing:.45px}'
+    + '.ne-empty{display:flex;align-items:center;justify-content:center;min-height:54px;padding:12px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius,12px);background:rgba(255,255,255,0.02)}'
+    + '.ne-loading{color:var(--text-tertiary,#64748b)}'
+    + '.ne-loading::before{content:"";width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 12px rgba(6,182,212,0.75);animation:ne-loading-pulse 1.2s ease-in-out infinite}'
+    + '@keyframes ne-loading-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}'
+    + '@media (max-width:420px){.ne-card{padding:9px}.ne-hero-count{min-width:38px}.ne-hero-count-label{font-size:6.5px}.ne-urgency{padding-inline:6px}.ne-title{font-size:11px}}'
+    + '@media (prefers-reduced-motion:reduce){.ne-loading::before{animation:none!important;opacity:.55}}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🔭', 'Near Events', null, {
@@ -123,16 +158,16 @@
         '<span class="ne-mini-count" data-bind="ne-count">0</span>' +
         '<span class="ne-mini-first" data-bind="ne-first-event">--</span>' +
       '</div>' +
-      '<div class="ne-hero">' +
+      '<div class="ne-hero" data-mode="default">' +
         '<span class="ne-medal" aria-hidden="true">🔭</span>' +
         '<div class="ne-hero-body">' +
           '<div class="ne-hero-tag" data-i18n="dashboard.widget.nearEvents.hero">Sky Watch</div>' +
           '<div class="ne-hero-name" data-bind="ne-first-event">--</div>' +
         '</div>' +
-        '<span class="ne-hero-count" data-bind="ne-count">0</span>' +
+        '<span class="ne-hero-count" aria-label="Events in the next 7 days"><strong class="ne-hero-count-value" data-bind="ne-count">0</strong><small class="ne-hero-count-label" data-i18n="widget.nearEvents.next7Days">next 7 days</small></span>' +
       '</div>' +
-      '<div class="ne-list" data-bind="ne-list">' +
-        '<div class="ne-empty" data-bind="ne-empty">Loading events…</div>' +
+      '<div class="ne-list" data-bind="ne-list" role="list" aria-live="polite" aria-busy="true">' +
+        '<div class="ne-empty ne-loading" data-bind="ne-empty" data-i18n="widget.nearEvents.loading">Loading events…</div>' +
       '</div>',
       'near-events-widget',
       { labelledBy: 'ne-widget-title' }
@@ -345,14 +380,51 @@
     if (timeStr) title += ' · ' + timeStr;
 
     var isTodayClass = event.urgency === 'today' ? ' is-today' : '';
-    return '<div class="ne-card' + isTodayClass + '">' +
-      '<span class="ne-tile ' + _tileClass(event.type) + '" aria-hidden="true">' + event.emoji + '</span>' +
-      '<div class="ne-body">' +
-        '<div class="ne-title">' + _esc(title) + '</div>' +
-        '<div class="ne-desc">' + _esc(event.desc || '') + '</div>' +
+    // data-img-name / data-img-q feed the shared EventImageHelper chain:
+    // cache → Wikipedia thumbnail (key-less) → Unsplash → emoji fallback.
+    var typeClass = String(event.type || 'default').replace(/[^a-z0-9_-]/gi, '');
+    return '<div class="ne-card ne-card-' + typeClass + isTodayClass + '" role="listitem">' +
+      '<div class="ne-card-main">' +
+        '<span class="ne-tile ' + _tileClass(event.type) + '" data-img-name="' + _esc(event.name || '') + '" data-img-q="' + _esc((event.name || '') + ' astronomy') + '" aria-hidden="true">' + event.emoji + '</span>' +
+        '<div class="ne-body">' +
+          '<div class="ne-title">' + _esc(title) + '</div>' +
+          '<div class="ne-desc">' + _esc(event.desc || '') + '</div>' +
+        '</div>' +
       '</div>' +
-      (urgencyLabel ? '<span class="ne-urgency ' + _esc(event.urgency) + '">' + _esc(urgencyLabel) + '</span>' : '') +
+      (urgencyLabel ? '<span class="ne-urgency ' + _esc(event.urgency) + '" aria-label="' + _esc(urgencyLabel) + '">' + _esc(urgencyLabel) + '</span>' : '') +
     '</div>';
+  }
+
+  // Swap a card's emoji tile for a resolved thumbnail when the shared
+  // EventImageHelper chain finds one (cache → Wikipedia → Unsplash).
+  // Silent no-op when the helper is missing, when the DOM is unavailable
+  // (node test sandbox), or when no image resolves — the emoji stays.
+  function _wireCardThumbnails(listEl) {
+    try {
+      if (typeof window === 'undefined' || !window.EventImageHelper ||
+          typeof window.EventImageHelper.resolveEventImage !== 'function') return;
+      if (!listEl || typeof listEl.querySelectorAll !== 'function') return;
+      var tiles = listEl.querySelectorAll('.ne-tile[data-img-name]');
+      for (var i = 0; i < tiles.length; i++) {
+        (function (tile) {
+          var name = tile.getAttribute('data-img-name') || '';
+          var q = tile.getAttribute('data-img-q') || name;
+          if (!name) return;
+          window.EventImageHelper.resolveEventImage(name, q).then(function (url) {
+            if (!url || !tile || !tile.parentNode) return;
+            var origEmoji = tile.textContent || '';
+            tile.innerHTML = '';
+            var img = document.createElement('img');
+            img.className = 'ne-tile-img';
+            img.src = url;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.onerror = function () { tile.innerHTML = origEmoji; };
+            tile.appendChild(img);
+          }).catch(function () { /* keep emoji */ });
+        })(tiles[i]);
+      }
+    } catch (_) { /* never break the widget */ }
   }
 
   function mountNearEventsWidget(slotEl, props) {
@@ -507,14 +579,16 @@
       }
 
       if (listEl) {
+        listEl.setAttribute('aria-busy', 'false');
         if (events.length === 0) {
-          listEl.innerHTML = '<div class="ne-empty">No upcoming events</div>';
+          listEl.innerHTML = '<div class="ne-empty" data-bind="ne-empty" data-i18n="widget.nearEvents.empty">' + _esc(_t('widget.nearEvents.empty', 'No upcoming events')) + '</div>';
         } else {
           var html = '';
           for (var j = 0; j < events.length; j++) {
             html += buildEventCard(events[j]);
           }
           listEl.innerHTML = html;
+          _wireCardThumbnails(listEl);
         }
       }
     });
