@@ -123,7 +123,7 @@ function _renderIlluminationCurve(days, pageOffset) {
     var dotColor = isNew ? 'var(--accent,#06b6d4)' : 'var(--warning,#f59e0b)';
     var dotR = isNew ? 4 : 3.5;
     var dotLabel = isNew ? '🌑' : '🌕';
-    svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + dotR + '" fill="' + dotColor + '" stroke="var(--card,#111a2e)" stroke-width="1.5" class="lunar-illum-pt" data-illum="' + pt.val + '" data-phase="' + pt.phase + '" style="cursor:pointer;"/>';
+    svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="' + dotR + '" fill="' + dotColor + '" stroke="var(--card,#111a2e)" stroke-width="1.5" class="lunar-illum-pt pp-pointer" data-illum="' + pt.val + '" data-phase="' + pt.phase + '" />';
     // Only label the first new moon to avoid clutter
     if (mk === 0 || isNew) {
       svg += '<text x="' + pt.x + '" y="' + (pt.y - 8) + '" font-size="7" fill="' + dotColor + '" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600">' + dotLabel + '</text>';
@@ -175,7 +175,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var dashOffset = circumference - (illum / 100) * circumference;
     return '<div class="lunar-hero">'
       + '<div class="lunar-hero-glyph" aria-hidden="true">' + glyph + '</div>'
-      + '<div style="flex:1;min-width:0;">'
+      + '<div class="pp-flex-1">'
       + '<div class="lunar-hero-phase">' + phase + '</div>'
       + '<div class="lunar-hero-illum">' + illum + '% Illuminated</div>'
       + '<div class="lunar-hero-meta">Next full moon · ' + L.lunarDateLabel(nextFull) + '</div>'
@@ -313,7 +313,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   // Illumination curve (toggleable, shown by default)
   html += '<div class="lunar-illum-curve-wrap' + (lunarCurveShow ? '' : ' hidden') + '" id="lunar-illum-curve-wrap">'
-    + '<div class="lunar-section-title" style="margin-bottom:6px;"><span>📈 Illumination Curve</span></div>'
+    + '<div class="lunar-section-title pp-mb6" ><span>📈 Illumination Curve</span></div>'
     + _renderIlluminationCurve(lunarDays, pageOffset)
     + '</div>';
 
@@ -356,10 +356,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<table class="lunar-table">'
     + '<thead>'
     + '<tr><th style="padding:10px;width:36px;"></th>'
-    + '<th class="lunar-sort-th" data-sort="date" style="padding:10px;" aria-sort="none">Date ⇅</th>'
-    + '<th class="lunar-sort-th" data-sort="phase" style="padding:10px;" aria-sort="none">Phase Name ⇅</th>'
-    + '<th class="lunar-sort-th" data-sort="illum" style="padding:10px;" aria-sort="none">Illumination ⇅</th>'
-    + '<th class="lunar-sort-th" data-sort="vis" style="padding:10px;" aria-sort="none">Visibility ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="date"  aria-sort="none">Date ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="phase"  aria-sort="none">Phase Name ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="illum"  aria-sort="none">Illumination ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="vis"  aria-sort="none">Visibility ⇅</th>'
     + '<th style="padding:10px;text-align:right;">Action</th></tr>'
     + '</thead><tbody>';
   for (var k = pageOffset; k < pageOffset + lunarDays; k++) {
@@ -427,7 +427,7 @@ function _openLunarNightDetail(nightIndex) {
   var dashOffset = circumference - (illum / 100) * circumference;
   var detailHtml = '<div class="lunar-detail-wrapper" role="dialog" aria-modal="true" aria-label="' + phase + ' (' + dateStr + ')" style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
     + '<div class="lunar-detail-hero">'
-    + '<div class="lunar-detail-glyph" aria-hidden="true">' + glyph + '</div>'      + '<div style="flex:1;min-width:0;">'
+    + '<div class="lunar-detail-glyph pp-flex-1" aria-hidden="true">' + glyph + '</div>'      + '<div >'
       + '<div class="lunar-detail-phase">' + phase + '</div>'
       + '<div class="lunar-detail-illum">' + illum + '% Illuminated</div>'
       + '<div class="lunar-detail-meta">📅 ' + dateStr + '<br>Next full moon · ' + L.lunarDateLabel(nextFull) + '<br>🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '<br>👁️ Peak at ' + L.lunarTransitTime(f) + ' local</div>'

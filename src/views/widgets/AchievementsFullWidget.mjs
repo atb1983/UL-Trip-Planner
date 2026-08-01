@@ -81,7 +81,7 @@
     }
 
     return '<div style="position:relative;overflow:hidden;">' +
-      '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24,#f59e0b);opacity:0.9;"></div>' +
+      '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--warning,#f59e0b),#fbbf24,var(--warning,#f59e0b));opacity:0.9;"></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;margin-bottom:10px;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span style="font-size:16px;">🏆</span>' +
@@ -93,7 +93,7 @@
       '</div>' +
       '<div style="display:flex;align-items:center;gap:14px;padding:0 16px 10px;">' +
         '<div style="width:48px;height:48px;flex-shrink:0;border-radius:50%;' +
-          'background:conic-gradient(#f59e0b 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
+          'background:conic-gradient(var(--warning,#f59e0b) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
           'display:flex;align-items:center;justify-content:center;">' +
           '<div style="width:36px;height:36px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.04);">' +
             '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +

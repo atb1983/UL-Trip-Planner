@@ -82,7 +82,34 @@
     + '.ne-mini-count{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
     + '.ne-mini-first{font-size:10px;color:var(--text-secondary,#94a3b8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}'
     // Reduced-motion: kill decorative animation + hover lift
-    + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}';
+    // Hero animation reflects the NEAREST event (data-mode set at mount):
+    // each event type gets its own medallion glow pulse + border tint.
+    + '.ne-hero[data-mode="sun"]{border-color:rgba(245,158,11,0.45)}'
+    + '.ne-hero[data-mode="sun"] .ne-medal{animation:ne-glow-sun 2.6s ease-in-out infinite}'
+    + '@keyframes ne-glow-sun{0%,100%{box-shadow:0 0 10px rgba(245,158,11,0.35)}50%{box-shadow:0 0 26px rgba(245,158,11,0.8)}}'
+    + '.ne-hero[data-mode="golden"]{border-color:rgba(251,146,60,0.45)}'
+    + '.ne-hero[data-mode="golden"] .ne-medal{animation:ne-glow-golden 2.8s ease-in-out infinite}'
+    + '@keyframes ne-glow-golden{0%,100%{box-shadow:0 0 10px rgba(251,146,60,0.35)}50%{box-shadow:0 0 24px rgba(251,146,60,0.75)}}'
+    + '.ne-hero[data-mode="season"]{border-color:rgba(16,185,129,0.45)}'
+    + '.ne-hero[data-mode="season"] .ne-medal{animation:ne-glow-season 3.4s ease-in-out infinite}'
+    + '@keyframes ne-glow-season{0%,100%{box-shadow:0 0 10px rgba(16,185,129,0.3);transform:translateY(0)}50%{box-shadow:0 0 22px rgba(16,185,129,0.7);transform:translateY(-2px)}}'
+    + '.ne-hero[data-mode="meteor"]{border-color:rgba(167,139,250,0.5)}'
+    + '.ne-hero[data-mode="meteor"] .ne-medal{animation:ne-glow-meteor 1.8s ease-in-out infinite}'
+    + '@keyframes ne-glow-meteor{0%,100%{box-shadow:0 0 8px rgba(167,139,250,0.4)}50%{box-shadow:0 0 28px rgba(167,139,250,0.9)}}'
+    + '.ne-hero[data-mode="eclipse"]{border-color:rgba(148,163,184,0.5)}'
+    + '.ne-hero[data-mode="eclipse"] .ne-medal{animation:ne-glow-eclipse 3s ease-in-out infinite}'
+    + '@keyframes ne-glow-eclipse{0%,100%{box-shadow:0 0 6px rgba(148,163,184,0.3)}50%{box-shadow:0 0 20px rgba(148,163,184,0.65)}}'
+    + '.ne-hero[data-mode="neo"]{border-color:rgba(239,68,68,0.5)}'
+    + '.ne-hero[data-mode="neo"] .ne-medal{animation:ne-glow-neo 1.2s ease-in-out infinite}'
+    + '@keyframes ne-glow-neo{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.35)}50%{box-shadow:0 0 26px rgba(239,68,68,0.85)}}'
+    + '.ne-hero[data-mode="planet"]{border-color:rgba(59,130,246,0.5)}'
+    + '.ne-hero[data-mode="planet"] .ne-medal{animation:ne-glow-planet 3.2s ease-in-out infinite}'
+    + '@keyframes ne-glow-planet{0%,100%{box-shadow:0 0 10px rgba(59,130,246,0.35)}50%{box-shadow:0 0 26px rgba(59,130,246,0.8)}}'
+    + '.ne-hero[data-mode="moon"]{border-color:rgba(6,182,212,0.5)}'
+    + '.ne-hero[data-mode="moon"] .ne-medal{animation:ne-glow-moon 3s ease-in-out infinite}'
+    + '@keyframes ne-glow-moon{0%,100%{box-shadow:0 0 12px rgba(6,182,212,0.35)}50%{box-shadow:0 0 28px rgba(6,182,212,0.85)}}'
+    // Reduced-motion: kill decorative animation + hover lift
+    + '@media (prefers-reduced-motion:reduce){.ne-hero::after,.ne-hero .ne-medal,.ne-card.is-today{animation:none!important}.ne-card{transition:none!important}}';
 
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🔭', 'Near Events', null, {
@@ -248,6 +275,52 @@
     return 'ne-tile-default';
   }
 
+  // ── Category registry (priority + filter keys) ──────────────────────
+  // Lower priority value = more important. The widget sorts by urgency
+  // (today → tomorrow → future) and THEN by category importance, so the
+  // top 3-4 cards shown are the most notable events for today rather than
+  // whatever the API happened to return first.
+  var CATEGORY_PRIORITY = {
+    eclipse: 10,
+    moon: 20,
+    meteor: 30,
+    sun: 40,
+    golden: 50,
+    season: 60,
+    planet: 70,
+    neo: 80
+  };
+
+  // A category is enabled unless the user explicitly disabled it in the
+  // Near Events config panel (localStorage key `ne_cat_<key>` = 'false').
+  function isCategoryEnabled(catKey) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return true;
+      return window.localStorage.getItem('ne_cat_' + catKey) !== 'false';
+    } catch (_) { return true; }
+  }
+
+  // ── Moon phase computation (new / full moon dates) ──────────────────
+  // The astro API only reports named moon events (Supermoon, Blue Moon);
+  // the plain new/full moon cycle is computed locally from a known full
+  // moon epoch (2000-01-21 04:40 UTC) + the synodic month (29.5306 days).
+  function getMoonEvents(startDate, daysAhead) {
+    var SYNODIC = 29.530588853;
+    var KNOWN_FULL = Date.UTC(2000, 0, 21, 4, 40);
+    var out = [];
+    for (var i = 0; i <= daysAhead; i++) {
+      var d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i, 12, 0, 0);
+      var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
+      var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC; // 0 = new, 0.5 = full
+      if (phase < 0.025 || phase > 0.975) {
+        out.push({ name: 'New Moon', emoji: '🌑', type: 'moon', date: d });
+      } else if (Math.abs(phase - 0.5) < 0.025) {
+        out.push({ name: 'Full Moon', emoji: '🌕', type: 'moon', date: d });
+      }
+    }
+    return out;
+  }
+
   function buildEventCard(event) {
     var urgencyLabel = '';
     if (event.urgency === 'today') urgencyLabel = 'Today';
@@ -360,15 +433,50 @@
         }
       }
 
+      // Full & new moon phases in the 7-day window (computed locally —
+      // the astro API only reports named events like Supermoon/Blue Moon).
+      var moonEvents = getMoonEvents(now, 7);
+      for (var mi = 0; mi < moonEvents.length; mi++) {
+        var me = moonEvents[mi];
+        var meDays = daysUntil(me.date);
+        var meUrgency = meDays <= 0 ? 'today' : (meDays === 1 ? 'tomorrow' : 'future');
+        events.push({
+          name: me.name,
+          emoji: me.emoji,
+          type: 'moon',
+          urgency: meUrgency,
+          daysUntil: meDays,
+          desc: meDays === 0 ? 'Today' : 'In ' + meDays + ' day' + (meDays !== 1 ? 's' : '')
+        });
+      }
+
+      // Category visibility filter (ne_cat_* localStorage keys, default on)
+      events = events.filter(function (ev) {
+        return isCategoryEnabled(ev.type);
+      });
+
+      // Sort: urgency → category importance → proximity. Keeps the top 3-4
+      // shown as the most notable events for today, not arbitrary order.
       events.sort(function (a, b) {
         var order = { today: 0, tomorrow: 1, future: 2 };
         var ua = order[a.urgency] || 3;
         var ub = order[b.urgency] || 3;
         if (ua !== ub) return ua - ub;
+        var pa = CATEGORY_PRIORITY[a.type] != null ? CATEGORY_PRIORITY[a.type] : 99;
+        var pb = CATEGORY_PRIORITY[b.type] != null ? CATEGORY_PRIORITY[b.type] : 99;
+        if (pa !== pb) return pa - pb;
         return (a.daysUntil || 0) - (b.daysUntil || 0);
       });
 
       events = events.slice(0, 4);
+
+      // Point the hero animation at the nearest event (type-tinted glow).
+      var heroEl = slotEl.querySelector('.ne-hero');
+      if (heroEl) {
+        heroEl.setAttribute('data-mode', events.length ? (events[0].type || 'default') : 'default');
+        var medalEl = heroEl.querySelector('.ne-medal');
+        if (medalEl) medalEl.textContent = events.length ? (events[0].emoji || '🔭') : '🔭';
+      }
 
       for (var ci = 0; ci < countEls.length; ci++) countEls[ci].textContent = String(events.length);
       var firstEls = slotEl.querySelectorAll('[data-bind="ne-first-event"]');
@@ -407,9 +515,32 @@
     if (slotEl) slotEl.innerHTML = '';
   }
 
+  // Re-render the dashboard Near Events card (called by the config panel
+  // after a category toggle). Reuses the canonical dashboard arrange path
+  // (re-mounts + re-attaches the WAM ⋯ menu + re-applies mini state);
+  // falls back to a targeted slot re-mount if the arrange hook is absent.
+  function globalRegenerateNearEvents() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+        window.globalArrangeDashboardWidgets();
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof document === 'undefined' || typeof window === 'undefined') return;
+      var slots = document.querySelectorAll('[data-widget="NearEvents"]');
+      for (var i = 0; i < slots.length; i++) {
+        if (typeof window.mountNearEventsWidget === 'function') {
+          window.mountNearEventsWidget(slots[i], { locale: detectLocale() });
+        }
+      }
+    } catch (_) {}
+  }
+
   if (typeof window !== 'undefined') {
     window.mountNearEventsWidget = mountNearEventsWidget;
     window.unmountNearEventsWidget = unmountNearEventsWidget;
+    window.globalRegenerateNearEvents = globalRegenerateNearEvents;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
       window.WidgetRegistry.register('NearEvents', {
         mount: mountNearEventsWidget,

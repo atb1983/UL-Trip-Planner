@@ -103,7 +103,7 @@
       '.sf-ring-wrap { display:flex;align-items:center;gap:14px;margin-bottom:6px; }' +
       '.sf-ring { width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative; }' +
       '.sf-ring-inner { width:48px;height:48px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;flex-direction:column; }' +
-      '.sf-ring-val { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:18px;color:#f8fafc;line-height:1; }' +
+      '.sf-ring-val { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:18px;color:var(--text-primary,#f8fafc);line-height:1; }' +
       '.sf-ring-label { font-size:7px;color:var(--text-tertiary,#64748b);font-weight:700; }' +
       '.sf-verdict { font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px; }' +
       '.sf-verdict-sub { font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4; }' +
@@ -129,7 +129,7 @@
       // Tag
       '.sf-tag { display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:0.3px; }' +
       '.sf-tag-green { background:rgba(16,185,129,0.12);color:var(--success,#10b981); }' +
-      '.sf-tag-blue { background:rgba(59,130,246,0.12);color:#60a5fa; }' +
+      '.sf-tag-blue { background:rgba(59,130,246,0.12);color:var(--accent-blue,#3b82f6); }' +
       '.sf-tag-amber { background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b); }' +
       // Tip
       '.sf-tip { margin-top:8px;padding:6px 10px;border-radius:6px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);font-size:10px;display:flex;gap:7px; }' +
@@ -157,7 +157,7 @@
       sub: sc >= 80 ? 'Strong readiness. No major concerns.' :
            (sc >= 60 ? 'Good conditions, but review weather advisories.' :
             'Difficult conditions — consider adjusting route.'),
-      color: sc >= 80 ? '#10b981' : (sc >= 60 ? '#f59e0b' : '#ef4444')
+      color: sc >= 80 ? 'var(--success,#10b981)' : (sc >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)')
     };
   }
 
@@ -178,14 +178,14 @@
       { icon: '🛡️', label: 'Safety', key: 'safety' },
       { icon: '💧', label: 'Hydration', key: 'hydration' }
     ];
-    var colorMap = { weather: '#10b981', gear: '#06b6d4', route: '#3b82f6', safety: '#10b981', hydration: '#06b6d4' };
+    var colorMap = { weather: 'var(--success,#10b981)', gear: 'var(--accent,#06b6d4)', route: 'var(--accent-blue,#3b82f6)', safety: 'var(--success,#10b981)', hydration: 'var(--accent,#06b6d4)' };
     for (var si = 0; si < subData.length; si++) {
       var sd = subData[si];
       var val = subs[sd.key];
       subRows += '<div class="sf-subrow">' +
         '<span class="si">' + sd.icon + '</span>' +
         '<span class="sl">' + sd.label + '</span>' +
-        '<span class="sv" style="color:' + (val >= 80 ? colorMap[sd.key] : val >= 60 ? '#f59e0b' : '#ef4444') + ';">' + val + '/100</span>' +
+        '<span class="sv" style="color:' + (val >= 80 ? colorMap[sd.key] : val >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)') + ';">' + val + '/100</span>' +
         '<div class="sf-strack"><div class="sf-sfill" style="width:' + val + '%;background:' + colorMap[sd.key] + ';"></div></div>' +
         '</div>';
     }

@@ -1,0 +1,116 @@
+/**
+ * SupportFullWidget.mjs — inspector full version of the Support widget.
+ * =====================================================================
+ *
+ * Full inspector panel for the "Support the App" card (SupportWidget).
+ * Presents the same Buy-a-Coffee CTA inside the at-insp-panel chrome plus
+ * a "why it matters" feature list (free forever, no ads, community built)
+ * so supporters understand what their contribution enables. Reuses the
+ * base widget's i18n keys (widget.title.support, dashboard.widget.support.*)
+ * and its applyI18n mechanism.
+ *
+ * Mount: window.mountSupportFull(slotEl, props)
+ * NO `import`/`export` — GAS include-pipeline gotcha.
+ */
+
+(function () {
+  'use strict';
+
+  var SUPPORT_URL = 'https://www.buymeacoffee.com/tripdialed';
+
+  function applyI18n(rootHtml, locale) {
+    if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
+    if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
+    var dict = window.i18nDict;
+    return rootHtml.replace(
+      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      function (_m, tag, b, key, a, inner) {
+        var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
+        return '<' + tag + b + a + '>' + value + '</' + tag + '>';
+      }
+    );
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  // ── Mount ────────────────────────────────────────────────────────────
+
+  function mountSupportFull(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    var locale = props.locale || detectLocale();
+
+    var html =
+      '<div class="at-insp-panel" data-panel-name="support" id="at-insp-support" role="region" aria-labelledby="at-insp-support-title">' +
+        '<div class="at-insp-panel-head">' +
+          '<span class="at-insp-panel-icon" aria-hidden="true">☕</span>' +
+          '<span class="at-insp-panel-title" id="at-insp-support-title" data-i18n="widget.title.support">Support the App</span>' +
+          '<span class="at-insp-panel-badge" data-i18n="widget.supportFull.badge">Free forever</span>' +
+        '</div>' +
+
+        '<div class="at-insp-supp-hero">' +
+          '<span class="at-insp-supp-emoji" aria-hidden="true">☕</span>' +
+          '<div class="at-insp-supp-title" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</div>' +
+          '<p class="at-insp-supp-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>' +
+        '</div>' +
+
+        '<div class="at-insp-supp-rows">' +
+          '<div class="at-insp-supp-row"><span class="at-insp-supp-ico" aria-hidden="true">🆓</span><span class="at-insp-supp-txt"><strong data-i18n="widget.supportFull.rowFree">Free forever</strong><em data-i18n="widget.supportFull.rowFreeSub">No ads, no paywall, no tracking.</em></span></div>' +
+          '<div class="at-insp-supp-row"><span class="at-insp-supp-ico" aria-hidden="true">🥾</span><span class="at-insp-supp-txt"><strong data-i18n="widget.supportFull.rowHikers">Built by hikers</strong><em data-i18n="widget.supportFull.rowHikersSub">Every feature is field-tested on real trails.</em></span></div>' +
+          '<div class="at-insp-supp-row"><span class="at-insp-supp-ico" aria-hidden="true">🌱</span><span class="at-insp-supp-txt"><strong data-i18n="widget.supportFull.rowCommunity">Community driven</strong><em data-i18n="widget.supportFull.rowCommunitySub">Roadmap shaped by user feedback like yours.</em></span></div>' +
+        '</div>' +
+
+        '<a class="at-insp-supp-cta" id="at-insp-supp-link" data-i18n="dashboard.widget.support.cta" ' +
+          'target="_blank" rel="noopener noreferrer" ' +
+          'href="' + SUPPORT_URL + '">☕ Buy a Coffee</a>' +
+        '<div class="at-insp-supp-foot" data-i18n="widget.supportFull.footer">Trip Dialed · free ultralight trip planner</div>' +
+      '</div>';
+
+    slotEl.innerHTML = applyI18n(html, locale);
+  }
+
+  function unmountSupportFull(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  // ── Panel-scoped styles (namespaced at-insp-supp-*) ───────────────────
+  if (typeof document !== 'undefined' && !document.getElementById('supp-full-styles')) {
+    var style = document.createElement('style');
+    style.id = 'supp-full-styles';
+    style.textContent =
+      '.at-insp-supp-hero { text-align:center; padding:8px 4px 14px; } ' +
+      '.at-insp-supp-emoji { font-size:40px; display:block; line-height:1; margin-bottom:8px; } ' +
+      '.at-insp-supp-title { font-family:Outfit,sans-serif; font-weight:850; font-size:17px; color:var(--text-primary,#f8fafc); line-height:1.2; } ' +
+      '.at-insp-supp-sub { font-size:11px; color:var(--text-secondary,#94a3b8); line-height:1.5; max-width:260px; margin:6px auto 0; } ' +
+      '.at-insp-supp-rows { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; } ' +
+      '.at-insp-supp-row { display:flex; align-items:center; gap:10px; padding:8px 11px; border-radius:var(--radius-sm,8px); background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); } ' +
+      '.at-insp-supp-ico { font-size:15px; flex-shrink:0; } ' +
+      '.at-insp-supp-txt { display:flex; flex-direction:column; gap:1px; } ' +
+      '.at-insp-supp-txt strong { font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); } ' +
+      '.at-insp-supp-txt em { font-style:normal; font-size:9.5px; color:var(--text-tertiary,#64748b); } ' +
+      '.at-insp-supp-cta { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; padding:11px 18px; border-radius:var(--radius-sm,8px); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; text-decoration:none; cursor:pointer; background:linear-gradient(135deg,rgba(241,196,15,0.25) 0%,rgba(245,158,11,0.18) 100%); border:1px solid rgba(241,196,15,0.35); color:var(--text-primary,#f8fafc); transition:all 0.15s ease; box-sizing:border-box; } ' +
+      '.at-insp-supp-cta:hover { background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%); border-color:rgba(241,196,15,0.55); transform:translateY(-1px); } ' +
+      '.at-insp-supp-cta:focus-visible { outline:2px solid var(--warning,#f59e0b); outline-offset:2px; } ' +
+      '.at-insp-supp-foot { text-align:center; font-size:9px; font-weight:600; letter-spacing:0.4px; color:var(--text-tertiary,#64748b); margin-top:10px; }';
+    document.head.appendChild(style);
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountSupportFull = mountSupportFull;
+    window.unmountSupportFull = unmountSupportFull;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('SupportFull', { mount: mountSupportFull, unmount: unmountSupportFull });
+    }
+  }
+})();

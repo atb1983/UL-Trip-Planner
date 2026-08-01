@@ -133,11 +133,36 @@
         }
       }
 
+      // Full & new moon phases in the 7-day window (computed locally).
+      var moonEvents = getMoonEvents(now, 7);
+      for (var mi = 0; mi < moonEvents.length; mi++) {
+        var me = moonEvents[mi];
+        var meDays = daysUntil(me.date);
+        events.push({
+          name: me.name,
+          emoji: me.emoji,
+          type: 'moon',
+          urgency: meDays <= 0 ? 'today' : (meDays === 1 ? 'tomorrow' : 'future'),
+          daysUntil: meDays,
+          desc: meDays === 0 ? 'Today' : 'In ' + meDays + ' day' + (meDays !== 1 ? 's' : ''),
+          detail: me.name + ' — great for night hikes and dark-sky planning.'
+        });
+      }
+
+      // Category visibility filter (ne_cat_* localStorage keys, default on)
+      events = events.filter(function (ev) {
+        return isCategoryEnabled(ev.type);
+      });
+
+      // Sort: urgency → category importance → proximity.
       events.sort(function (a, b) {
         var order = { today: 0, tomorrow: 1, future: 2 };
         var ua = order[a.urgency] || 3;
         var ub = order[b.urgency] || 3;
         if (ua !== ub) return ua - ub;
+        var pa = CATEGORY_PRIORITY[a.type] != null ? CATEGORY_PRIORITY[a.type] : 99;
+        var pb = CATEGORY_PRIORITY[b.type] != null ? CATEGORY_PRIORITY[b.type] : 99;
+        if (pa !== pb) return pa - pb;
         return (a.daysUntil || 0) - (b.daysUntil || 0);
       });
 
@@ -232,6 +257,33 @@
       h = h % 12 || 12;
       return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
     } catch (_) { return null; }
+  }
+
+  // ── Category registry (priority + filter keys) — mirrors the widget ──
+  var CATEGORY_PRIORITY = {
+    eclipse: 10, moon: 20, meteor: 30, sun: 40, golden: 50, season: 60, planet: 70, neo: 80
+  };
+  function isCategoryEnabled(catKey) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return true;
+      return window.localStorage.getItem('ne_cat_' + catKey) !== 'false';
+    } catch (_) { return true; }
+  }
+  function getMoonEvents(startDate, daysAhead) {
+    var SYNODIC = 29.530588853;
+    var KNOWN_FULL = Date.UTC(2000, 0, 21, 4, 40);
+    var out = [];
+    for (var i = 0; i <= daysAhead; i++) {
+      var d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i, 12, 0, 0);
+      var elapsed = (d.getTime() - KNOWN_FULL) / 86400000;
+      var phase = (((elapsed % SYNODIC) + SYNODIC) % SYNODIC) / SYNODIC;
+      if (phase < 0.025 || phase > 0.975) {
+        out.push({ name: 'New Moon', emoji: '🌑', type: 'moon', date: d });
+      } else if (Math.abs(phase - 0.5) < 0.025) {
+        out.push({ name: 'Full Moon', emoji: '🌕', type: 'moon', date: d });
+      }
+    }
+    return out;
   }
 
   if (typeof window !== 'undefined') {

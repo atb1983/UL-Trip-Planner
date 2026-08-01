@@ -274,8 +274,8 @@ const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial'
 const DEFAULT_ACTIVE_TAB = 'briefing';
 
 // localStorage key for P1.3-floor persistence. Same naming scheme as
-// the existing `td_shell_mode` / `td_shell_v2` keys (see ShellMode +
-// globalMountShell for the contract).
+// the existing `td_shell_mode` key (see ShellMode + globalMountShell
+// for the contract; td_shell_v2 was removed in Phase 105).
 const ACTIVE_TAB_KEY = 'td_rail_active';
 
 // Legacy localStorage key — ResultDisplayView wrote `last_active_tab`

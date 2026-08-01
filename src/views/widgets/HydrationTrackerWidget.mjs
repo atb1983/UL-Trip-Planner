@@ -34,7 +34,13 @@
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
-    + '@media (prefers-reduced-motion:reduce){.ht-gauge{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.ht-gauge{transition:none!important}}'
+    // ── Nutrition sub-section (green-tinted, mirrors hydration meta) ──
+    + '.ht-nut-head{display:flex;align-items:center;gap:6px;margin:10px 0 6px}'
+    + '.ht-nut-title{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--success,#10b981)}'
+    + '.ht-nut-em{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);margin-left:auto;text-transform:none;letter-spacing:0.3px}'
+    + '.ht-cell.ht-nut-cell{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.2)}'
+    + '.ht-cell.ht-nut-cell .ht-k{color:var(--success,#10b981)}';
 
   function _fmtNum(n) {
     if (n == null || isNaN(n)) return '--';
@@ -81,6 +87,28 @@
     return { water: water, rate: rate, lytes: lytes, sources: sources, label: label };
   }
 
+  // Nutrition heuristic — mirrors the hydration model so the widget can
+  // present water + fuel side by side from the same trip draft.
+  function getNutritionData(draft) {
+    draft = draft || {};
+    var intensity = draft.intensity || 'mod';
+    var activity = draft.activity || 'Hiking';
+    var crew = draft.crew || 'Solo';
+    var baseCals;
+    if (intensity === 'low') baseCals = 2200;
+    else if (intensity === 'high') baseCals = 3600;
+    else baseCals = 2800;
+    if (activity === 'Hiking' || activity === 'hike') baseCals += 400;
+    if (crew === 'Solo' || crew === 'solo') baseCals = Math.round(baseCals * 0.9);
+    // Round to the nearest 50 kcal for a stable display value.
+    var cals = Math.round(baseCals / 50) * 50;
+    // ~4000 kcal/kg of packed food (nutrition-config consumables.kcalPerKg).
+    var foodKg = Math.round((cals / 4000) * 100) / 100;
+    // ~15% protein at 4 kcal/g, rounded to the nearest 5 g.
+    var protein = Math.round(((cals * 0.15) / 4) / 5) * 5;
+    return { cals: cals, foodKg: foodKg, protein: protein };
+  }
+
   function mountHydrationTrackerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -88,12 +116,13 @@
 
     var draft = props.draft || readTripDraft() || {};
     var hData = getHydrationData(draft);
+    var nData = getNutritionData(draft);
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-ico" aria-hidden="true">💧</div>'
       + '<div class="ht-mini-body">'
-        + '<div class="ht-mini-name">' + hData.water + ' L/day</div>'
-        + '<div class="ht-mini-sub">' + _esc(hData.label) + '</div>'
+        + '<div class="ht-mini-name">' + hData.water + ' L · ' + nData.cals.toLocaleString() + ' kcal</div>'
+        + '<div class="ht-mini-sub">' + _esc(hData.label) + ' · est. nutrition</div>'
       + '</div>'
     + '</div>';
 
@@ -110,9 +139,16 @@
         + '<div class="ht-cell"><div class="ht-k">Electrolytes</div><div class="ht-v" id="ht-lytes" data-bind="ht-lytes">' + hData.lytes + ' tabs</div></div>'
         + '<div class="ht-cell"><div class="ht-k">Sources</div><div class="ht-v" id="ht-src" data-bind="ht-src">' + _esc(hData.sources) + '</div></div>'
       + '</div>'
+      // ── Nutrition & Hydration: calorie/fuel estimate from the same draft ──
+      + '<div class="ht-nut-head"><span class="ht-nut-title" aria-hidden="true">🍎</span><span class="ht-nut-title">Nutrition</span><span class="ht-nut-em">est. per day</span></div>'
+      + '<div class="ht-meta">'
+        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Calories</div><div class="ht-v" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + ' kcal</div></div>'
+        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Food wt.</div><div class="ht-v" id="ht-food" data-bind="ht-food">' + nData.foodKg + ' kg</div></div>'
+        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Protein</div><div class="ht-v" id="ht-protein" data-bind="ht-protein">' + nData.protein + ' g</div></div>'
+      + '</div>'
     + '</div>';
 
-    var h = window.BaseWidget.header('💧', 'Hydration', null, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
+    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
 
     slotEl.innerHTML = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(

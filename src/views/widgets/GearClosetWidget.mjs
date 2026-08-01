@@ -43,6 +43,15 @@
     return CAT_ICONS[String(cat).trim()] || '📦';
   }
 
+  // Display-label canonicalization: legacy/CSV gear data may carry the
+  // category as "Water" while the rest of the app uses "Hydration"
+  // (see proposal/ux-ui-review.md naming item). Unify the visible label;
+  // icon lookup stays tolerant of both spellings above.
+  function _catLabel(cat) {
+    var k = String(cat || '').trim();
+    return k === 'Water' ? 'Hydration' : k;
+  }
+
   function _esc(str) {
     if (typeof str !== 'string') return String(str || '');
     return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -82,7 +91,10 @@
       if (wt === 1 || wt === 'worn') stats.wornWt += w;
       else if (wt === 2 || wt === 'consumable') stats.consWt += w;
       else stats.packWt += w;
-      var cat = item.category || 'Other';
+      // Normalize the category key at aggregation time so legacy 'Water'
+      // and canonical 'Hydration' entries merge into one bucket/chip
+      // (display-only spans — safe to merge; see _catLabel below).
+      var cat = _catLabel(item.category || 'Other');
       stats.categories[cat] = (stats.categories[cat] || 0) + 1;
       if (!stats.heaviest || w > stats.heaviest.weight) {
         stats.heaviest = { name: item.displayName || item.name || item.title || 'Item', weight: w, category: cat };
@@ -139,14 +151,14 @@
       body += '<div class="gc-weight-bar-labels" style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:3px;font-weight:700;">';
       body += '<span>Weight breakdown</span><span>' + totalWt + '</span></div>';
       body += '<div class="gc-weight-bar" style="display:flex;height:6px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,0.04);">';
-      if (stats.packWt > 0) body += '<div style="width:' + packPct + '%;background:#06b6d4;transition:width 0.3s;" title="Pack: ' + fmtWeight(stats.packWt) + '"></div>';
-      if (stats.wornWt > 0) body += '<div style="width:' + wornPct + '%;background:#a78bfa;transition:width 0.3s;" title="Worn: ' + fmtWeight(stats.wornWt) + '"></div>';
-      if (stats.consWt > 0) body += '<div style="width:' + consPct + '%;background:#f59e0b;transition:width 0.3s;" title="Consumable: ' + fmtWeight(stats.consWt) + '"></div>';
+      if (stats.packWt > 0) body += '<div style="width:' + packPct + '%;background:var(--accent,#06b6d4);transition:width 0.3s;" title="Pack: ' + fmtWeight(stats.packWt) + '"></div>';
+      if (stats.wornWt > 0) body += '<div style="width:' + wornPct + '%;background:var(--accent-purple,#a78bfa);transition:width 0.3s;" title="Worn: ' + fmtWeight(stats.wornWt) + '"></div>';
+      if (stats.consWt > 0) body += '<div style="width:' + consPct + '%;background:var(--warning,#f59e0b);transition:width 0.3s;" title="Consumable: ' + fmtWeight(stats.consWt) + '"></div>';
       body += '</div>';
       body += '<div class="gc-weight-legend" style="display:flex;gap:10px;margin-top:4px;font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:600;">';
-      if (stats.packWt > 0) body += '<span><span style="color:#06b6d4;">●</span> Pack ' + fmtWeight(stats.packWt) + '</span>';
-      if (stats.wornWt > 0) body += '<span><span style="color:#a78bfa;">●</span> Worn ' + fmtWeight(stats.wornWt) + '</span>';
-      if (stats.consWt > 0) body += '<span><span style="color:#f59e0b;">●</span> Consum. ' + fmtWeight(stats.consWt) + '</span>';
+      if (stats.packWt > 0) body += '<span><span style="color:var(--accent,#06b6d4);">●</span> Pack ' + fmtWeight(stats.packWt) + '</span>';
+      if (stats.wornWt > 0) body += '<span><span style="color:var(--accent-purple,#a78bfa);">●</span> Worn ' + fmtWeight(stats.wornWt) + '</span>';
+      if (stats.consWt > 0) body += '<span><span style="color:var(--warning,#f59e0b);">●</span> Consum. ' + fmtWeight(stats.consWt) + '</span>';
       body += '</div></div>';
 
       // ── Category chips (top 6) ──
@@ -155,7 +167,7 @@
       for (var j = 0; j < topCats.length; j++) {
         var c = topCats[j];
         var ico = getCatIcon(c);
-        body += '<span class="gc-chip">' + ico + ' ' + _esc(c) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
+        body += '<span class="gc-chip">' + ico + ' ' + _esc(_catLabel(c)) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
       }
       if (stats.catKeys.length > 6) {
         body += '<span class="gc-chip gc-chip-more">+' + (stats.catKeys.length - 6) + ' more</span>';

@@ -243,9 +243,9 @@
   <?!= include('src/components/Error'); ?>
 
   <!-- P1.1 PR-N: workspace shell skeleton (header/rail/canvas/inspector/footer).
-       Hidden by default; opt-in via ?shell=new (or persisted localStorage flag).
+       Hidden by default; globalMountShell activates it unconditionally (Phase 105 — no flag).
        See src/shell/chrome/Shell.html for slot structure + src/shell/globalMountShell.mjs
-       for the feature flag + mount entry point. Slot mount functions are
+       for the (unconditional, Phase 105) mount entry point. Slot mount functions are
        registered via window.globalShellRegistry.register(slotName, mountFn)
        and dispatched by globalMountShell on activation. -->
   <?!= include('src/shell/chrome/Shell'); ?>
@@ -1089,8 +1089,9 @@
        (vm.runInContext) load it without firing the mount. The bootstrap
        below waits for DOMContentLoaded + document.fonts.ready (prevents
        Inter/Outfit FOUC flicker on activation) before calling
-       window.globalMountShell(). Mount is no-op if ?shell=new isn't set
-       (or persisted via localStorage.td_shell_v2). -->
+       window.globalMountShell(). Phase 105: the feature-flag system
+       (?shell=new|old / localStorage.td_shell_v2) is DECOMMISSIONED —
+       the shell always mounts when #shell is present in the DOM. -->
   <!-- P2.1 PR-N: DashboardView WelcomeHero HTML chrome. MUST be OUTSIDE any
        <script> block — DashboardView.html contains its own inner <style>
        + <script> tags (the inline i18nDict seed), and nested <script>
@@ -1161,6 +1162,8 @@
   <style id="hist-css"><?!= include('src/panels/HistoryPanel.css'); ?></style>
   <!-- InspirationConfigPanel.css — extracted inline styles -->
   <style id="inspcfg-css"><?!= include('src/panels/InspirationConfigPanel.css'); ?></style>
+  <!-- NearEventsConfigPanel.css — extracted inline styles -->
+  <style id="necfg-css"><?!= include('src/panels/NearEventsConfigPanel.css'); ?></style>
   <!-- LanguagePanel.css — extracted inline styles -->
   <style id="lang-css"><?!= include('src/panels/LanguagePanel.css'); ?></style>
   <!-- MapPanel.css — canonical CSS -->
@@ -1221,6 +1224,7 @@
   <?!= include('src/panels/ProfilePanel.mjs'); ?>
   <?!= include('src/panels/SetLocationPanel.mjs'); ?>
   <?!= include('src/panels/InspirationConfigPanel.mjs'); ?>
+  <?!= include('src/panels/NearEventsConfigPanel.mjs'); ?>
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
   <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
@@ -1255,6 +1259,7 @@
         if (window.BriefingPanel) window.globalRightInspector.registerPanel('briefing', window.BriefingPanel);
         if (window.PlanPanel) window.globalRightInspector.registerPanel('plan', window.PlanPanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
+        if (window.NearEventsConfigPanel) window.globalRightInspector.registerPanel('near-events-config', window.NearEventsConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
         if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
@@ -1290,7 +1295,6 @@
     <?!= include('src/views/widgets/WidgetActionMenu.mjs'); ?>
   <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/DashboardCustomizeMenu.mjs'); ?>
-    <?!= include('src/views/widgets/TodayWeatherWidget.mjs'); ?>
     <?!= include('src/views/widgets/ForecastWidget.mjs'); ?>
     <?!= include('src/views/widgets/ForecastFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/SavedRoutesWidget.mjs'); ?>
@@ -1308,7 +1312,9 @@
     <?!= include('src/views/widgets/LunarPhaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearClosetWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearPackWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearPackFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearWeightWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearWeightFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/PackWeightSummaryWidget.mjs'); ?>
     <?!= include('src/views/widgets/PackWeightSummaryFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/ElevationProfileWidget.mjs'); ?>
@@ -1316,12 +1322,14 @@
     <?!= include('src/views/widgets/HydrationTrackerWidget.mjs'); ?>
     <?!= include('src/views/widgets/HydrationTrackerFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearCategoryWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearCategoryFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/MissionTipsWidget.mjs'); ?>
     <?!= include('src/views/widgets/MissionTipsFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/FavouritesRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/DiscoveryRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
     <?!= include('src/views/widgets/SupportWidget.mjs'); ?>
+    <?!= include('src/views/widgets/SupportFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>
     <?!= include('src/views/widgets/MapWidget.mjs'); ?>
       <?!= include('src/views/widgets/NearEventsWidget.mjs'); ?>

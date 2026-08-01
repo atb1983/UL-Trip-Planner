@@ -33,3 +33,27 @@
 .unsplash-shuffle-btn:active { transform: translateY(0); }
 .unsplash-note { font-size: 9.5px; color: var(--text-tertiary, #64748b); margin-top: 6px; text-align: center; font-style: italic; }
 .tint-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
+:root {
+  --ct-tod1: #ffd700;
+  --ct-tod2: #ff4500;
+  --ct-tod3: #4faafb;
+  --ct-tod4: #0b1021;
+  --ct-forest: #0d1b0f;
+  --ct-ocean: #08101a;
+  --ct-teal: #0a1418;
+  --ct-slate: #0f1215;
+  --ct-warm: #141210;
+  --ct-moss: #0a140d;
+  --ct-violet: #0f0a1a;
+  --ct-magenta: #1a0818;
+  --ct-midnight: #0d0a1a;
+  --ct-rose: #1a0e14;
+  --ct-coral: #1a0c0e;
+  --ct-golden: #1a1408;
+  --ct-ember: #1a0e08;
+  --ct-sunset: #1a0e0a;
+  --ct-terra: #14100c;
+  --ct-fog: #141418;
+}

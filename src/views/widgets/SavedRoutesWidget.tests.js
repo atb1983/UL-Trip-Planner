@@ -109,16 +109,34 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
+  // Functional bus mock: records subscription count AND can emit to real
+  // listeners so the re-render-on-update path is testable end-to-end.
   const bus = {
     _count: 0,
-    on() { this._count++; },
-    off() { this._count = Math.max(0, this._count - 1); }
+    _listeners: {},
+    on(pluginId, eventType, cb) {
+      this._count++;
+      const key = pluginId + ':' + eventType;
+      if (!this._listeners[key]) this._listeners[key] = [];
+      this._listeners[key].push(cb);
+    },
+    off(pluginId, eventType, cb) {
+      this._count = Math.max(0, this._count - 1);
+      const key = pluginId + ':' + eventType;
+      if (!this._listeners[key]) return;
+      this._listeners[key] = this._listeners[key].filter(function (f) { return f !== cb; });
+    },
+    emit(pluginId, eventType, data) {
+      const key = pluginId + ':' + eventType;
+      const cbs = (this._listeners[key] || []).slice();
+      for (var i = 0; i < cbs.length; i++) { try { cbs[i](data); } catch (_) {} }
+    }
   };
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
-      setItem() {},
-      removeItem() {},
+      setItem(k, v) { storage[k] = String(v); },
+      removeItem(k) { delete storage[k]; },
     },
     navigator: { language: locale + '-XX' },
     addEventListener() {},
@@ -232,6 +250,28 @@ async function runTests() {
     sb.sandbox.window.unmountSavedRoutesWidget(slot);
     t.assert(slot._innerHTML === '', 'slot cleared after unmount');
     t.assert(sb.sandbox.window.PluginEventBus._count === 0, 'unsubscribed after unmount');
+  });
+
+  await tester.group('re-renders when PluginEventBus emits data:updated (panel saved a route)', (t) => {
+    const sb = buildSandbox({ storage: {} }); // starts empty
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.document.querySelectorAll = function (sel) {
+      if (sel === '[data-widget="SavedRoutes"]') return [slot];
+      return [];
+    };
+    sb.sandbox.window.mountSavedRoutesWidget(slot, {});
+    t.assert(slot._innerHTML.indexOf('sr-widget-cta') !== -1, 'precondition: empty state rendered');
+
+    // Simulate SavedRoutesPanel._saveRoutes() — write + emit.
+    const newRoutes = [{ id: 'nr1', name: 'New Summit Route', activity: 'hiking', distance: 8.5, duration: 3600, createdAt: Date.now() }];
+    sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify(newRoutes));
+    sb.sandbox.window.PluginEventBus.emit('saved-routes', 'data:updated', { routes: newRoutes });
+
+    t.assert(slot._innerHTML.indexOf('sr-summary-strip') !== -1, 're-rendered to populated state');
+    const cardsHtml = slot._textByFingerprint['#sr-cards'] || '';
+    t.assert(cardsHtml.indexOf('New Summit Route') !== -1, 'newly saved route appears in widget');
+    t.assert(slot._textByFingerprint['data-bind="sr-sum-routes"'] === '1', 'summary chip updated to 1 route');
   });
 
   return tester.report();

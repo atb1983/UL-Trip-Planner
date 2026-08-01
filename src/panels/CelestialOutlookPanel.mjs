@@ -82,10 +82,10 @@ function _celIcon(type) {
 /** Avatar background per type (loose parity with the mockup gradients). */
 function _celAva(type) {
   switch (type) {
-    case 'moon': return 'linear-gradient(135deg,var(--text-primary,#f8fafc),var(--text-secondary,#cbd5e1));color:#0f172a;';  /* dark text for light gradient bg */
-    case 'meteor': return 'linear-gradient(135deg,var(--accent-purple,#a78bfa),#6c5ce7);';
-    case 'eclipse': return 'linear-gradient(135deg,var(--warning,#f59e0b),#d97706);';
-    case 'neo': return 'linear-gradient(135deg,var(--accent,#22d3ee),#0891b2);';
+    case 'moon': return 'linear-gradient(135deg,var(--text-primary,#f8fafc),var(--text-secondary,#cbd5e1));color:var(--cel-darkText, #0f172a);';  /* dark text for light gradient bg */
+    case 'meteor': return 'linear-gradient(135deg,var(--accent-purple,#a78bfa),var(--cel-meteor, #6c5ce7));';
+    case 'eclipse': return 'linear-gradient(135deg,var(--warning,#f59e0b),var(--cel-eclipse, #d97706));';
+    case 'neo': return 'linear-gradient(135deg,var(--accent,#22d3ee),var(--cel-neo, #0891b2));';
     default: return 'rgba(6,182,212,0.15);';
   }
 }
@@ -579,7 +579,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</div>'
         + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);">'
         +   '<span style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">📅 ' + _escCele(dateStr) + '</span>'
-        +   (ef.zhr ? '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.15);color:#f59e0b;">ZHR ' + ef.zhr + '/hr</span>' : '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>')
+        +   (ef.zhr ? '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.15);color:var(--warning, #f59e0b);">ZHR ' + ef.zhr + '/hr</span>' : '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>')
         + '</div>'
         + '</div>';
     }
@@ -630,7 +630,7 @@ function _celestialPanelBuildBodyHtml(props) {
       var dateStrD = ed.date ? _celDateLabel(ed.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
       html += '<div class="cel-item-clickable" data-event-idx="' + dg + '" data-cat="' + _escCele(ed.type) + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
         + '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + _celAva(ed.type) + ';flex-shrink:0;">' + _celIcon(ed.type) + '</div>'
-        + '<div style="flex:1;min-width:0;">'
+        + '<div class="pp-flex-1">'
         + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed.name) + '</div>'
         + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDescTranslated(S, ed)) + '</div></div>'
         + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD + '</div>'
@@ -650,7 +650,7 @@ function _celestialPanelBuildBodyHtml(props) {
         var dateStrD2 = ed2.date ? _celDateLabel(ed2.date) : S.t('panel.celestial.upcoming', 'UPCOMING');
         html += '<div class="cel-item-clickable" data-event-idx="' + (events.indexOf(ed2)) + '" data-cat="' + _escCele(ed2.type) + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
           + '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + _celAva(ed2.type) + ';flex-shrink:0;">' + _celIcon(ed2.type) + '</div>'
-          + '<div style="flex:1;min-width:0;">'
+          + '<div class="pp-flex-1">'
           + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed2.name) + '</div>'
           + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDescTranslated(S, ed2)) + '</div></div>'
           + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD2 + '</div>'
@@ -712,7 +712,7 @@ function _openCelestialEventDetail(eventObj) {
     // ── Header: avatar + title + date + type pill ──
     + '<div class="cel-detail-hdr">'
     +   '<div class="cel-detail-ava" style="background:' + _celAva(eventObj.type) + '">' + icon + '</div>'
-    +   '<div style="flex:1;min-width:0;">'
+    +   '<div class="pp-flex-1""">'
     +     '<div class="cel-detail-title">' + _escCele(eventObj.name) + '</div>'
     +     '<div class="cel-detail-date">📅 ' + _escCele(dateStr) + '</div>'
     +     '<span class="cel-detail-type-pill">' + typeDisplay + '</span>'

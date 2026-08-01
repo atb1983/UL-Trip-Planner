@@ -186,7 +186,7 @@
       + '<path d="' + pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     for (var k = 0; k < points.length; k++) {
       var pt = points[k];
-      svg += '<circle class="sp-chart-dp" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3" fill="var(--accent,#06b6d4)" stroke="var(--card,#111a2e)" stroke-width="1.5" style="cursor:pointer;"/>'
+      svg += '<circle class="sp-chart-dp pp-pointer" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3" fill="var(--accent,#06b6d4)" stroke="var(--card,#111a2e)" stroke-width="1.5" />'
         + '<text x="' + pt.x + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" text-anchor="middle" font-family="Inter,sans-serif" font-weight="500">' + pt.label + '</text>';
     }
     svg += '</svg>';
@@ -211,7 +211,7 @@
       var x = padLeft + i * (barW + 5);
       var barH = (data[i] / maxVal) * chartH;
       var y = (height - padBottom) - barH;
-      svg += '<rect class="sp-chart-bar" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" style="cursor:pointer;"/>'
+      svg += '<rect class="sp-chart-bar pp-pointer" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(2, barH) + '" rx="3" fill="url(#g' + uid + ')" />'
         + '<text x="' + (x + barW / 2) + '" y="' + (height - 2) + '" font-size="8" fill="var(--text-tertiary,#64748b)" font-weight="500" text-anchor="middle" font-family="Inter,sans-serif">' + months[i] + '</text>';
     }
     svg += '</svg>';

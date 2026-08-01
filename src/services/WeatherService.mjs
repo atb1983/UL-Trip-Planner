@@ -484,7 +484,7 @@ if (typeof window !== 'undefined') {
   // P6.1 cross-module seam: WeatherService instance created by TripDesignerView
   // is stored here so ActiveTripView can read it without an ESM import.
   // Default to WeatherInteractor so dashboard widgets (TodayWeatherFullWidget,
-  // TodayWeatherWidget) can fetch real data without an explicit
+  // ForecastWidget) can fetch real data without an explicit
   // DI bootstrap. TripDesignerView overwrites this when it creates its own
   // WeatherService instance with a provider.
   window.__tdWeatherService = WeatherInteractor;

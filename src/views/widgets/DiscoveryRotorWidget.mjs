@@ -155,8 +155,11 @@
     + '.disc-rotor-empty-ico{font-size:40px;margin-bottom:10px;opacity:0.5}'
     + '.disc-rotor-empty-title{font-family:Outfit,sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:6px}'
     + '.disc-rotor-empty-sub{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.5;max-width:320px;margin:0 auto}'
-    + '.disc-rotor-nav{width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease}'
+    // Nav arrows — overlay the slide area, vertically centered left/right.
+    + '.disc-rotor-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease;backdrop-filter:blur(4px)}'
     + '.disc-rotor-nav:hover{background:var(--glass-strong,rgba(7,10,19,0.75));color:#fbbf24;border-color:rgba(245,158,11,0.35)}'
+    + '.disc-rotor-prev{left:6px}'
+    + '.disc-rotor-next{right:6px}'
     + '.disc-rotor-cta{display:block;width:100%;text-align:center;padding:8px 0;margin-top:4px;font-size:10.5px;font-weight:700;color:var(--warning,#f59e0b);background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.2);border-radius:8px;cursor:pointer;font-family:inherit;transition:all 0.15s ease}'
     + '.disc-rotor-cta:hover{background:rgba(245,158,11,0.20);border-color:rgba(245,158,11,0.35)}'
     + '.disc-rotor-cta-empty{margin-top:14px}'
@@ -166,7 +169,7 @@
     + '.disc-rotor-dot.active{background:var(--warning,#f59e0b);box-shadow:0 0 6px rgba(245,158,11,0.5);width:20px;border-radius:10px}'
     + '.disc-mini-count{font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc)}'
     + '.disc-mini-nearest{font-size:10px;font-weight:700;color:var(--warning,#f59e0b);margin-left:auto;white-space:nowrap}'
-    + '@media (prefers-reduced-motion:reduce){.disc-rotor-slide{transition:none}}';
+    + '@media (prefers-reduced-motion:reduce){.disc-rotor-slide,.disc-rotor-nav{transition:none}}';
   }
 
   function _buildHtml() {
@@ -194,16 +197,17 @@
     var metaExtra = '<span class="w-meta" id="disc-rotor-counter">1 / ' + count + '</span>';
     if (closestDist != null) metaExtra += '<span class="w-meta" style="margin-left:6px;color:var(--warning,#f59e0b)">· ' + closestDist + ' km nearest</span>';
     metaExtra += '<div class="widget-actions">'
-      + '<button type="button" class="disc-rotor-open-btn" id="disc-rotor-open-btn" aria-label="Open discovery panel" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">↗</button>'
-      + '<button type="button" class="disc-rotor-nav disc-rotor-prev" aria-label="Previous destination" data-disc-rotor-prev>‹</button>'
-      + '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button></div>';
+      + '<button type="button" class="disc-rotor-open-btn" id="disc-rotor-open-btn" aria-label="Open discovery panel" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">↗</button></div>';
 
     var headerHtml = window.BaseWidget.header('🧭', 'DISCOVER', null, { metaHtml: metaExtra, i18nKey: 'widget.title.discover' });
 
     // Build slides + dots BEFORE html (html references them below — a prior
     // var-hoisting bug left them undefined here, silently breaking the rotor).
     var slidesHtml = '<div class="disc-rotor-slides" id="disc-rotor-slides">';
+    // Arrows only make sense with 2+ slides — same gate as the dots below.
+    if (count > 1) slidesHtml += '<button type="button" class="disc-rotor-nav disc-rotor-prev" aria-label="Previous destination" data-disc-rotor-prev>‹</button>';
     for (var k = 0; k < count; k++) slidesHtml += _buildSlideHtml(sorted[k], k, k === 0);
+    if (count > 1) slidesHtml += '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button>';
     slidesHtml += '</div>';
 
     var dotsHtml = '';

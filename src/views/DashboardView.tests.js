@@ -508,9 +508,6 @@ function buildSandbox(opts) {
     mountQuickActionWidget: function (slotEl, _props) {
       widgetMountCalls.quickAction.push({ slot: slotEl, props: _props || {} });
     },
-    mountTodayWeatherWidget: function (slotEl, _props) {
-      widgetMountCalls.conditions.push({ slot: slotEl, props: _props || {} });
-    },
     mountLastAdventureWidget: function (slotEl, _props) {
       widgetMountCalls.lastAdventure.push({ slot: slotEl, props: _props || {} });
     },
@@ -535,6 +532,27 @@ function buildSandbox(opts) {
     // can run. Selectors the canvas mock can't resolve return null.
     querySelector(sel) { return canvas.querySelector(sel); },
     querySelectorAll() { return { length: 0, forEach: function () {} }; },
+    // B12 — document.createElement() for the empty-state builder. Returns
+    // a detached mock node whose .serialize() renders back into the fake
+    // zone's HTML when appendChild runs (string-based mock convention).
+    createElement() {
+      const node = {
+        _id: '', _className: '', _attrs: {}, _innerHTML: '', _handlers: {},
+        set id(v) { this._id = String(v); }, get id() { return this._id; },
+        set className(v) { this._className = String(v); }, get className() { return this._className; },
+        setAttribute(n, v) { this._attrs[n] = String(v); },
+        getAttribute(n) { return this._attrs[n] || null; },
+        set innerHTML(v) { this._innerHTML = String(v); }, get innerHTML() { return this._innerHTML; },
+        addEventListener(t, fn) { (this._handlers[t] = this._handlers[t] || []).push(fn); },
+        querySelector() { return null; },
+        serialize() {
+          let attrs = ' id="' + this._id + '" class="' + this._className + '"';
+          for (const k in this._attrs) attrs += ' ' + k + '="' + this._attrs[k] + '"';
+          return '<div' + attrs + '>' + this._innerHTML + '</div>';
+        },
+      };
+      return node;
+    },
   };
 
   const sb = {
@@ -547,7 +565,32 @@ function buildSandbox(opts) {
 
   };
   vm.createContext(sb);
-  return { sandbox: sb, canvas: canvas };
+
+  // Fake #dashboard-widget-zone for the B12 empty-state functional test.
+  // String-backed (mirrors the canvas mock): appendChild serializes the
+  // created node into _html; querySelector('#dw-empty-state-msg') strips it
+  // on remove. Because the empty state is appended last, remove truncates
+  // from the marker onward — no nested-tag regex needed.
+  const fakeZone = {
+    _html: '',
+    get innerHTML() { return this._html; },
+    appendChild(child) {
+      if (child && typeof child.serialize === 'function') this._html += child.serialize();
+      return child;
+    },
+    querySelector(sel) {
+      if (sel !== '#dw-empty-state-msg') return null;
+      if (this._html.indexOf('id="dw-empty-state-msg"') === -1) return null;
+      const self = this;
+      return {
+        remove() {
+          const idx = self._html.indexOf('<div id="dw-empty-state-msg"');
+          if (idx !== -1) self._html = self._html.substring(0, idx);
+        },
+      };
+    },
+  };
+  return { sandbox: sb, canvas: canvas, fakeZone: fakeZone };
 }
 
 // ─── Test runner ──────────────────────────────────────────────────────────────
@@ -770,8 +813,6 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
       'canvas contains the .dashboard-widget-grid container');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-todayweather"') !== -1,
-      'slot-todayweather div present (TodayWeatherWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
       'slot-last-adventure div present (LastAdventureWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,
@@ -1601,6 +1642,92 @@ async function runTests() {
     } catch (e) {
       t.assert(false, '30 threw: ' + (e && e.message));
     }
+  });
+
+  // ─── B12: empty state for a fully-depleted dashboard ──────────────────
+
+  // Group B12a — Static: the B12 empty-state builder must use data-attributes
+  // (no inline onclick per AGENTS.md), be guarded, and reference real i18n keys.
+  await tester.group('B12: empty-state builder is guarded, AGENTS-compliant, i18n-keyed', (t) => {
+    t.assert(/data-dw-empty-cta/.test(mjsSrc),
+      'B12 CTA uses data-dw-empty-cta attribute (no inline onclick per AGENTS.md)');
+    t.assert(!/dw-empty-cta[^>]*onclick=/.test(mjsSrc),
+      'B12 CTA has NO inline onclick handler');
+    t.assert(/function _syncDashboardEmptyState\(/.test(mjsSrc),
+      '_syncDashboardEmptyState helper is extracted for testability');
+    t.assert(/window\._syncDashboardEmptyState\s*=\s*_syncDashboardEmptyState/.test(mjsSrc),
+      '_syncDashboardEmptyState exposed on window for tests');
+    t.assert(/data-i18n="dashboard\.empty\.allHidden"/.test(mjsSrc),
+      'empty-state text references dashboard.empty.allHidden i18n key');
+    t.assert(/data-i18n="dashboard\.empty\.manage"/.test(mjsSrc),
+      'empty-state CTA references dashboard.empty.manage i18n key');
+  });
+
+  // Group B12b — Static: i18n keys exist (en + es) in BOTH dicts
+  // (the canonical js/i18n-dict.mjs bridge dict + the co-located
+  // DashboardView.html inline dict per AGENTS.md §i18n).
+  await tester.group('B12: dashboard.empty.* i18n keys exist in both dicts (en + es)', (t) => {
+    const canonDictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const key of ['dashboard.empty.allHidden', 'dashboard.empty.manage']) {
+      // Canonical dict: flat string under en: {} and es: {}.
+      const enMatches = (canonDictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "': '[^']*'", 'g')) || []);
+      // The en + es sections each hold one entry → 2 occurrences of the key.
+      t.assert(enMatches.length >= 2,
+        'canonical js/i18n-dict.mjs has `' + key + '` in both en and es (found ' + enMatches.length + ')');
+      // Inline dict: { en: '...', es: '...' } object form.
+      const inlineRe = new RegExp(
+        "'" + key.replace(/\./g, '\\.') + "'\\s*:\\s*\\{[\\s\\S]+?en:\\s*['\"][^'\"]+['\"][\\s\\S]+?es:\\s*['\"][^'\"]+['\"][\\s\\S]+?\\}"
+      );
+      t.assert(inlineRe.test(htmlSrc),
+        'DashboardView.html inline dict has `' + key + '` with BOTH en and es');
+    }
+  });
+
+  // Group B12c — Functional: _syncDashboardEmptyState appends the 📭 card
+  // when all widgets are hidden and removes it once any widget is visible.
+  await tester.group('B12: _syncDashboardEmptyState shows 📭 when fCount+sCount=0 and removes when visible', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const sync = sb.sandbox.window._syncDashboardEmptyState;
+    t.assert(typeof sync === 'function', '_syncDashboardEmptyState available on window');
+
+    // Case 1: zero widgets visible → empty state appended.
+    sync(sb.fakeZone, 0, 0);
+    t.assert(sb.fakeZone.innerHTML.indexOf('id="dw-empty-state-msg"') !== -1,
+      'empty state appended when fCount=0 && sCount=0');
+    t.assert(sb.fakeZone.innerHTML.indexOf('📭') !== -1,
+      'empty state includes the 📭 icon');
+    t.assert(sb.fakeZone.innerHTML.indexOf('data-dw-empty-cta') !== -1,
+      'empty state CTA carries data-dw-empty-cta hook');
+    t.assert(sb.fakeZone.innerHTML.indexOf('data-i18n="dashboard.empty.allHidden"') !== -1,
+      'empty state text is i18n-keyed');
+
+    // Idempotent: calling again with 0/0 must NOT double-append.
+    sync(sb.fakeZone, 0, 0);
+    const occurrences = (sb.fakeZone.innerHTML.match(/id="dw-empty-state-msg"/g) || []).length;
+    t.assert(occurrences === 1, 're-sync with 0/0 is idempotent (exactly 1 empty state, got ' + occurrences + ')');
+
+    // Case 2: a widget becomes visible → empty state removed.
+    sync(sb.fakeZone, 1, 0);
+    t.assert(sb.fakeZone.innerHTML.indexOf('dw-empty-state-msg') === -1,
+      'empty state removed once a widget is visible');
+
+    // Case 3: locale resolved at creation time — the dynamic node is
+    // appended AFTER i18n walkers run, so the text must come from the dict
+    // directly (not rely on a later data-i18n walk).
+    const esDict = minimalI18nDict();
+    esDict['dashboard.empty.allHidden'] = { en: 'No widgets are visible.', es: 'No hay widgets visibles.' };
+    esDict['dashboard.empty.manage'] = { en: '⚙ Manage Widgets', es: '⚙ Gestionar widgets' };
+    const sbEs = buildSandbox({ locale: 'es', overrides: { i18nDict: esDict } });
+    vm.runInContext(stripEsm(mjsSrc), sbEs.sandbox);
+    sbEs.sandbox.window._syncDashboardEmptyState(sbEs.fakeZone, 0, 0);
+    t.assert(sbEs.fakeZone.innerHTML.indexOf('No hay widgets visibles.') !== -1,
+      'es locale: empty-state text resolved from dict at creation time');
+    t.assert(sbEs.fakeZone.innerHTML.indexOf('Gestionar widgets') !== -1,
+      'es locale: CTA label resolved from dict at creation time');
+    t.assert(sbEs.fakeZone.innerHTML.indexOf('No widgets are visible.') === -1,
+      'es locale: English fallback NOT leaked into the rendered text');
   });
 
   return tester.report();

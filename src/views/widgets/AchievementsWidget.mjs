@@ -175,7 +175,7 @@
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin:1px 0 6px;">' + _esc(label) + '</div>' +
           '<div style="display:flex;align-items:center;gap:8px;">' +
             '<div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;">' +
-              '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width 0.4s ease;"></div>' +
+              '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,var(--warning,#f59e0b),#fbbf24);transition:width 0.4s ease;"></div>' +
             '</div>' +
             '<span style="font-size:10px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>' +
           '</div>' +
@@ -193,7 +193,7 @@
     var donutHtml =
       '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
         '<div style="width:48px;height:48px;flex-shrink:0;border-radius:50%;position:relative;' +
-          'background:conic-gradient(#f59e0b 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
+          'background:conic-gradient(var(--warning,#f59e0b) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);' +
           'display:flex;align-items:center;justify-content:center;">' +
           '<div style="width:36px;height:36px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.04);">' +
             '<span style="font-size:10px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>' +

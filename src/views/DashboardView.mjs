@@ -6,7 +6,6 @@
  *   1. The WelcomeHero block from proposal/dashboard_mockup.html
  *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
  *   2. A responsive widget grid containing:
- *      - TodayWeatherWidget    (live weather preview + empty state)
  *      - LastAdventureWidget (most recent trip card + empty state)
  *      - InspirationWidget   (curated featured gradient card)
  *      - LifetimeStatsWidget (4 stat rows: distance/elevation/longest/weight)
@@ -37,7 +36,7 @@
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
  * Tests: src/views/DashboardView.tests.js
- *         src/views/widgets/{TodayWeatherWidget,LastAdventureWidget,
+ *         src/views/widgets/{LastAdventureWidget,
  *                            InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
  *                            TipsWidget,SponsorWidget,TripPrepWidget,TripQuickWidget}.tests.js
  */
@@ -343,7 +342,6 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
-      <div id="slot-todayweather" data-widget="TodayWeather" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-saved-routes" data-widget="SavedRoutes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
@@ -387,7 +385,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
@@ -400,7 +398,6 @@ var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-saved-routes', '
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
 // omitted because they are always-on.
 var WIDGET_PLUGIN_MAP = {
-  'slot-todayweather': 'weather',
   'slot-forecast': 'weather',
   'slot-saved-routes': 'savedRoutes',
   'slot-skyline': 'sky',
@@ -427,7 +424,6 @@ var WIDGET_PLUGIN_MAP = {
 // Widget name (data-widget attribute) → plugin ID for Settings action.
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
-  'TodayWeather': 'weather',
   'Forecast': 'weather',
   'SavedRoutes': 'savedRoutes',
   'Skyline': 'sky',
@@ -456,7 +452,6 @@ var WIDGET_NAME_TO_PLUGIN = {
 // Maps the display name to the canonical slot ID used by DW_ALL_SLOTS
 // and globalArrangeDashboardWidgets.
 var WIDGET_NAME_TO_SLOTID = {
-  'TodayWeather': 'slot-todayweather',
   'Forecast': 'slot-forecast',
   'SavedRoutes': 'slot-saved-routes',
   'Skyline': 'slot-skyline',
@@ -626,6 +621,66 @@ function _slotHasVisibleWidget(el) {
   if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
   return true;
 }
+
+/**
+ * B12 — Sync the "all widgets hidden" empty state into the widget zone.
+ * Extracted from globalArrangeDashboardWidgets so it is unit-testable and
+ * guarded: a missing DOM API (test sandboxes, odd hosts) can never break
+ * the arrange flow. When fCount + sCount are both 0 (all plugins disabled
+ * + all user-hidden), a friendly 📭 card is appended with a CTA that opens
+ * the Widgets panel. When any widget becomes visible again, the card is
+ * removed.
+ *
+ * The CTA is wired via addEventListener (no inline onclick per AGENTS.md
+ * no-inline-scripts rule — also immune to build-pipeline \' escaping).
+ *
+ * Exposed on window as _syncDashboardEmptyState for tests.
+ * @param {HTMLElement} zoneEl — #dashboard-widget-zone
+ * @param {number} fCount — visible widgets in the focus grid
+ * @param {number} sCount — visible widgets in the secondary grid
+ */
+function _syncDashboardEmptyState(zoneEl, fCount, sCount) {
+  if (!zoneEl || typeof zoneEl.querySelector !== 'function') return;
+  var existingEmpty = zoneEl.querySelector('#dw-empty-state-msg');
+  if (fCount === 0 && sCount === 0) {
+    if (!existingEmpty) {
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+      var emptyDiv = document.createElement('div');
+      emptyDiv.id = 'dw-empty-state-msg';
+      emptyDiv.className = 'dw-empty-state';
+      emptyDiv.setAttribute('role', 'status');
+      // Resolve the strings at creation time: this node is appended AFTER
+      // the i18n walkers run (mount-time applyI18n + bridge's
+      // DOMContentLoaded pass), so data-i18n alone would leave English
+      // fallback text for non-en locales. Read the dict directly (same
+      // shape as applyI18n: dict[key][locale] || dict[key].en). The
+      // data-i18n attrs stay so a later globalReapplyI18n (locale toggle)
+      // keeps them in sync.
+      var locale = detectLocale();
+      var emptyDict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
+      var allHiddenText = (emptyDict && emptyDict['dashboard.empty.allHidden'] &&
+        (emptyDict['dashboard.empty.allHidden'][locale] || emptyDict['dashboard.empty.allHidden'].en))
+        || 'No widgets are visible. Enable widgets in Preferences or the Widgets panel to see them here.';
+      var manageText = (emptyDict && emptyDict['dashboard.empty.manage'] &&
+        (emptyDict['dashboard.empty.manage'][locale] || emptyDict['dashboard.empty.manage'].en))
+        || '⚙ Manage Widgets';
+      emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">' + allHiddenText + '</p><button type="button" class="dw-empty-cta" data-dw-empty-cta data-i18n="dashboard.empty.manage">' + manageText + '</button>';
+      if (typeof zoneEl.appendChild !== 'function') return;
+      zoneEl.appendChild(emptyDiv);
+      var emptyCta = emptyDiv.querySelector ? emptyDiv.querySelector('.dw-empty-cta') : null;
+      if (emptyCta && typeof emptyCta.addEventListener === 'function') {
+        emptyCta.addEventListener('click', function () {
+          if (typeof window !== 'undefined' && window.globalRightInspector &&
+              typeof window.globalRightInspector.mountPanel === 'function') {
+            try { window.globalRightInspector.mountPanel('widgets'); } catch (_) {}
+          }
+        });
+      }
+    }
+  } else if (existingEmpty && typeof existingEmpty.remove === 'function') {
+    existingEmpty.remove();
+  }
+}
 // on the current dashboard profile. Uses mountProfile() to mount profile
 // widgets and clear non-profile slots, then applies user visibility
 // overrides and plugin-disabled checks.
@@ -647,7 +702,7 @@ function globalArrangeDashboardWidgets() {
     // P5.21d — Defensive re-attach hook. mountProfile() (and the per-widget
     // mount functions it calls) writes slotEl.innerHTML, which silently
     // wipes the WAM-injected .wam-trigger + .wam-collapse-btn + .wam-menu
-    // DOM. TodayWeather widget re-renders on every weather refresh;
+    // DOM. Forecast widget re-renders on every weather refresh;
     // Inspiration widget re-renders on every cycle; profile changes and
     // visibility toggles call mountProfile too. Without this reset the ⋯
     // appears on initial dashboard load then disappears the moment any
@@ -805,22 +860,11 @@ function globalArrangeDashboardWidgets() {
 
   // B12: Show empty state when all widgets are hidden
   // (all plugins disabled + all user-hidden).
-  var dwZone = document.getElementById('dashboard-widget-zone');
-  if (dwZone) {
-    var existingEmpty = document.getElementById('dw-empty-state-msg');
-    if (fCount === 0 && sCount === 0) {
-      if (!existingEmpty) {
-        var emptyDiv = document.createElement('div');
-        emptyDiv.id = 'dw-empty-state-msg';
-        emptyDiv.className = 'dw-empty-state';
-        emptyDiv.setAttribute('role', 'status');
-        emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">No widgets are visible. Enable widgets in Preferences or Widgets panel to see them here.</p><button type="button" class="dw-empty-cta" onclick="if(typeof window.globalRightInspector===\'object\'&&typeof window.globalRightInspector.mountPanel===\'function\')window.globalRightInspector.mountPanel(\'widgets\')">⚙ Manage Widgets</button>';
-        dwZone.appendChild(emptyDiv);
-      }
-    } else if (existingEmpty) {
-      existingEmpty.remove();
-    }
-  }
+  // Guarded so a missing DOM API (test sandboxes, odd hosts) can never
+  // break the arrange flow — the empty state is best-effort chrome.
+  try {
+    _syncDashboardEmptyState(document.getElementById('dashboard-widget-zone'), fCount, sCount);
+  } catch (_) { /* best-effort — never block arrange */ }
   // Apply persisted collapse state (after widgets are arranged).
   // P5.13 — also sync aria-expanded to the visual state. Without this,
   // the template's default aria-expanded="true" + P5.13's .collapsed class
@@ -869,7 +913,7 @@ function globalArrangeDashboardWidgets() {
   }
 
   // ── Deferred widget-state re-apply ──────────────────────────
-  // Async widgets (TodayWeather, Forecast, Inspiration, etc.) re-render
+  // Async widgets (Forecast, Inspiration, etc.) re-render
   // their DOM via cachedRpc().then(...) AFTER the initial mount, which
   // wipes the data-widget-state-hidden attributes AND the WAM ⋯ menu
   // (both set by the attach loop above). Re-apply persisted mini state
@@ -971,7 +1015,7 @@ function _wireWidgetFullPanelClicks() {
  *      Full widget as a temporary inspector panel.
  *   3. No Full variant found — no-op (widget keeps existing behavior).
  *
- * @param {string} widgetName — the data-widget name (e.g. "TodayWeather", "Achievements")
+ * @param {string} widgetName — the data-widget name (e.g. "Forecast", "Achievements")
  * @returns {boolean} — true if a panel was opened
  */
 function globalOpenWidgetFullPanel(widgetName) {
@@ -980,7 +1024,6 @@ function globalOpenWidgetFullPanel(widgetName) {
   // ── Step 1: known dedicated inspector panels ────────────────
   var PANEL_MAP = {
     'Weather': 'weather',
-    'TodayWeather': 'weather',
     // 'Forecast' intentionally NOT mapped — clicking the Forecast widget
     // opens the dedicated ForecastFull variant (step 2 below) instead of
     // the generic weather detail panel.
@@ -1055,6 +1098,9 @@ function globalOpenWidgetFullPanel(widgetName) {
 
 if (typeof window !== 'undefined') {
   window.globalOpenWidgetFullPanel = globalOpenWidgetFullPanel;
+  // B12 test hook — empty-state sync is exposed so the test suite can
+  // exercise the fCount===0 && sCount===0 branch directly.
+  window._syncDashboardEmptyState = _syncDashboardEmptyState;
 }
 
 // UX7: Canvas title default changed from empty to "Overview" — the hero
@@ -2272,7 +2318,7 @@ function globalUnmountDashboardView(canvasEl) {
 /// function globalRefreshDashboardView(data)
 ///   - data.stats: { tripsCount, totalKm, level } — overrides localStorage
 ///   - data.trip: most recent trip log (for LastAdventureWidget refresh)
-///   - data.weather: weather data (for TodayWeatherWidget refresh)
+///   - data.weather: weather data (pushed to the canvas via remount)
 ///
 /// R11: Debounced at 300ms to coalesce rapid successive calls (e.g.
 ///      from multiple widget refresh hooks) into a single re-mount.
@@ -2324,10 +2370,6 @@ function _globalRefreshDashboardViewImmediate(data) {
         window.scrollTo(0, savedScrollY);
       });
     } catch (_) { /* best-effort */ }
-  }
-  // Push data to widgets via their own refresh hooks (defensive).
-  if (data && data.weather && typeof window.refreshTodayWeatherWidget === 'function') {
-    try { window.refreshTodayWeatherWidget(canvasEl.querySelector('#slot-todayweather'), { weather: data.weather }); } catch (_) {}
   }
 }
 

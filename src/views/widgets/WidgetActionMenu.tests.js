@@ -88,6 +88,26 @@ function makeMockElement(tagName, attrs) {
     querySelector: function (sel) {
       // Simplified stub: check cached _inserted HTML fragments
       var html = this._innerHTML || '';
+      if (sel === '.widget') {
+        // Widget wrapper mock — hosts a .w-h header that shares the slot's
+        // innerHTML buffer (attach() now injects the ⋯ into .w-h).
+        return {
+          _children: [],
+          querySelector: function (s2) {
+            if (s2 === '.w-h') {
+              return {
+                _innerHTML: '',
+                insertAdjacentHTML: function (pos, h) {
+                  el._innerHTML += h;
+                  if (!el._inserted) el._inserted = [];
+                  el._inserted.push(h);
+                },
+              };
+            }
+            return null;
+          },
+        };
+      }
       if (sel === '.wam-trigger') {
         if (html.indexOf('wam-trigger') !== -1) {
           return {
@@ -168,8 +188,10 @@ function makeMockElement(tagName, attrs) {
       return null;
     },
     ownerDocument: null,
+    isConnected: false,
     // For __wamCleanup
     __wamCleanup: null,
+    __wamObserver: null,
   };
   return el;
 }
@@ -340,6 +362,43 @@ async function runTests() {
     sb.window.widgetActionMenu.attach(slot, 'Conditions');
     t.assert(slot.getAttribute('data-widget-state') === 'mini',
       'persisted mini state restored on slot');
+  });
+
+  // ─── 9. Self-heal: re-render wipe re-injects the trigger ──
+  await tester.group('WidgetActionMenu: trigger self-heals after re-render wipe', function (t) {
+    // MutationObserver stub so attach() wires the self-heal observer.
+    function MutationObserver(cb) { this._cb = cb; }
+    MutationObserver.prototype.observe = function () {};
+    MutationObserver.prototype.disconnect = function () {};
+
+    var sb = buildSandbox();
+    sb.MutationObserver = MutationObserver;
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+    slot.isConnected = true;
+
+    var attached = sb.window.widgetActionMenu.attach(slot, 'Conditions', 'weather');
+    t.assert(attached === true, 'attach succeeds');
+    t.assert(slot._innerHTML.indexOf('wam-trigger') !== -1, 'trigger injected into header');
+    t.assert(slot.__wamObserver && typeof slot.__wamObserver._cb === 'function',
+      'self-heal observer wired on slot');
+
+    // Simulate a widget re-render that wipes the slot innerHTML (the exact
+    // path that previously left widgets without a ⋯ until DashboardView's
+    // timer re-attach ran).
+    slot._innerHTML = '';
+    slot._inserted = [];
+    var obs = slot.__wamObserver;
+    obs._cb([], obs);
+
+    t.assert(slot._innerHTML.indexOf('wam-trigger') !== -1,
+      'trigger re-injected after innerHTML wipe');
+    t.assert(slot._innerHTML.indexOf('wam-menu') !== -1,
+      'menu re-injected after innerHTML wipe');
+    t.assert(slot.getAttribute('data-wam-wired') === 'true',
+      'wired flag re-set after re-attach');
   });
 
   await tester.group('WidgetActionMenu: closeMenu sets aria-expanded false + hides', function (t) {

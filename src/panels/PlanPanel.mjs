@@ -184,8 +184,8 @@ function _plDeriveAdvisories(draft) {
 }
 
 function _plSeverityClass(s) {
-  if (s === 'high') return 'color:#ef4444;background:rgba(239,68,68,0.06)';
-  if (s === 'med')  return 'color:#f59e0b;background:rgba(245,158,11,0.06)';
+  if (s === 'high') return 'color:var(--critical, #ef4444);background:rgba(239,68,68,0.06)';
+  if (s === 'med')  return 'color:var(--warning, #f59e0b);background:rgba(245,158,11,0.06)';
   return 'color:var(--accent);background:rgba(6,182,212,0.06)';
 }
 
@@ -195,8 +195,8 @@ function _plSeverityBadge(s) {
   return 'LOW';
 }
 function _plSeverityColor(s) {
-  if (s === 'high') return '#ef4444';
-  if (s === 'med')  return '#f59e0b';
+  if (s === 'high') return 'var(--critical, #ef4444)';
+  if (s === 'med')  return 'var(--warning, #f59e0b)';
   return 'var(--accent)';
 }
 
@@ -335,7 +335,7 @@ function _plBuildOverview(draft) {
     +     '<span class="pl-card-action">View details →</span>'
     +   '</div>'
     +   '<div class="pl-lunar-row">'
-    +     '<div class="pl-moon-icon" style="background:linear-gradient(135deg,#f5f3ce 0%,#c9c5a0 50%,#1a1a1a 50%)"></div>'
+    +     '<div class="pl-moon-icon" style="background:linear-gradient(135deg,var(--pl-moon1, #f5f3ce) 0%,var(--pl-moon2, #c9c5a0) 50%,var(--pl-moon3, #1a1a1a) 50%)"></div>'
     +     '<div class="pl-lunar-info">'
     +       '<div class="pl-lunar-name">' + moonName + '</div>'
     +       '<div class="pl-lunar-illum">' + moonIllum + ' illumination</div>'
@@ -350,7 +350,7 @@ function _plBuildOverview(draft) {
     + '<div class="pl-card pl-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
     +   '<div class="pl-card-head">'
     +     '<span class="pl-card-title">🚩 Quick Risks</span>'
-    +     '<span class="pl-card-action" style="color:#ef4444;">View details →</span>'
+    +     '<span class="pl-card-action" style="color:var(--critical, #ef4444);">View details →</span>'
     +   '</div>'
     +   '<div class="pl-risks-list">'
     +     (risks.length > 0
@@ -395,8 +395,8 @@ function _plMount(slotEl) {
     +     '.pl-sun-box.sunset { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); }'
     +     '.pl-sun-label { font-size: 8px; font-weight: 800; color: var(--text-tertiary,#64748b); text-transform: uppercase; letter-spacing: 0.5px; }'
     +     '.pl-sun-value { font-family: \'Outfit\',sans-serif; font-weight: 850; font-size: 18px; }'
-    +     '.pl-sun-value.amber { color: #f59e0b; }'
-    +     '.pl-sun-value.purple { color: #a78bfa; }'
+    +     '.pl-sun-value.amber { color: var(--warning, #f59e0b); }'
+    +     '.pl-sun-value.purple { color: var(--accent-purple, #a78bfa); }'
     +     '.pl-sun-daylight { font-size: 10px; color: var(--text-secondary,#94a3b8); margin-top: 8px; text-align: center; }'
     +     '.pl-cond-grid { display: flex; gap: 8px; }'
     +     '.pl-cond-box { flex: 1; text-align: center; padding: 10px 8px; border-radius: 8px; }'
@@ -404,7 +404,7 @@ function _plMount(slotEl) {
     +     '.pl-cond-box.cool { background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); }'
     +     '.pl-cond-label { font-size: 8px; font-weight: 800; color: var(--text-tertiary,#64748b); text-transform: uppercase; letter-spacing: 0.5px; }'
     +     '.pl-cond-value { font-family: \'Outfit\',sans-serif; font-weight: 850; font-size: 20px; }'
-    +     '.pl-cond-value.hot { color: #ef4444; }'
+    +     '.pl-cond-value.hot { color: var(--critical, #ef4444); }'
     +     '.pl-cond-value.cool { color: var(--accent,#06b6d4); }'
     +     '.pl-cond-desc { font-size: 10px; color: var(--text-secondary,#94a3b8); margin-top: 8px; }'
     +     '.pl-lunar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }'

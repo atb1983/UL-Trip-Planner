@@ -16,7 +16,6 @@
 
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-todayweather', label: 'Today\'s Weather', icon: '🌡️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
       { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Summary card of your most recent completed trip.' },
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'inspiration', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },

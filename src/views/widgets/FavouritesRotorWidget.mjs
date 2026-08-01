@@ -183,16 +183,18 @@
     + '.fav-rotor-cta{display:block;width:100%;text-align:center;padding:8px 0;margin-top:4px;font-size:10.5px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.2);border-radius:8px;cursor:pointer;font-family:inherit;transition:all 0.15s ease}'
     + '.fav-rotor-cta:hover{background:rgba(6,182,212,0.20);border-color:rgba(6,182,212,0.35)}'
     + '.fav-rotor-cta-empty{margin-top:14px}'
-    // Nav arrows
-    + '.fav-rotor-nav{width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease}'
+    // Nav arrows — overlay the slide area, vertically centered left/right.
+    + '.fav-rotor-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease;backdrop-filter:blur(4px)}'
     + '.fav-rotor-nav:hover{background:var(--glass-strong,rgba(7,10,19,0.75));color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.22)}'
+    + '.fav-rotor-prev{left:6px}'
+    + '.fav-rotor-next{right:6px}'
     // Dot indicators
     + '.fav-rotor-dots{display:flex;justify-content:center;gap:8px;padding:2px 0 6px}'
     + '.fav-rotor-dot{width:8px;height:8px;border-radius:50%;border:none;background:rgba(255,255,255,0.15);cursor:pointer;padding:0;transition:all 0.2s ease}'
     + '.fav-rotor-dot:hover{background:rgba(255,255,255,0.3)}'
     + '.fav-rotor-dot.active{background:var(--accent,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.5);width:20px;border-radius:10px}'
     // Reduced motion
-    + '@media (prefers-reduced-motion:reduce){.fav-rotor-slide{transition:none}}'
+    + '@media (prefers-reduced-motion:reduce){.fav-rotor-slide,.fav-rotor-nav{transition:none}}'
     // Mini-preview: visible only when the widget is collapsed by the dashboard
     // widget-state system. Gives users context (route count) without the full rotor.
     + '.fav-rotor-mini-preview{display:none;gap:8px;padding:4px 2px 6px}'
@@ -224,11 +226,7 @@
     }
 
     var headerHtml = window.BaseWidget.header('⭐', 'FAVOURITES', null, {
-      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>'
-        + '<div class="widget-actions">'
-        + '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>'
-        + '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>'
-        + '</div>',
+      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>',
       i18nKey: 'widget.title.favourites'
     });
 
@@ -236,8 +234,15 @@
 
     // Slides container
     var slidesHtml = '<div class="fav-rotor-slides" id="fav-rotor-slides">';
+    // Arrows only make sense with 2+ slides — same gate as the dots below.
+    if (count > 1) {
+      slidesHtml += '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>';
+    }
     for (var k = 0; k < count; k++) {
       slidesHtml += _buildSlideHtml(places[k], k, k === 0);
+    }
+    if (count > 1) {
+      slidesHtml += '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>';
     }
     slidesHtml += '</div>';
 

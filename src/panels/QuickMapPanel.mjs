@@ -152,7 +152,7 @@
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(function (pos) {
         var userMarker = L.marker([pos.coords.latitude, pos.coords.longitude], {
-          icon: L.divIcon({ className: 'qmp-marker-user', html: '<div style="width:12px;height:12px;border-radius:50%;background:#3b82f6;border:2px solid #fff;box-shadow:0 0 8px rgba(59,130,246,0.6);"></div>', iconSize: [12,12], iconAnchor: [6,6] })
+          icon: L.divIcon({ className: 'qmp-marker-user', html: '<div style="width:12px;height:12px;border-radius:50%;background:var(--accent-blue, #3b82f6);border:2px solid #fff;box-shadow:0 0 8px rgba(59,130,246,0.6);"></div>', iconSize: [12,12], iconAnchor: [6,6] })
         }).bindPopup('📍 ' + _t('quickmap.youAreHere', 'You are here')).addTo(_mapInstance);
         _markers.push(userMarker);
         if (_mapInstance) { _mapInstance.invalidateSize(); _fitAllMarkers(L); }
@@ -163,7 +163,7 @@
     // 2. Base location
     if (typeof props.lat === 'number' && typeof props.lon === 'number') {
       var baseMarker = L.marker([props.lat, props.lon], {
-        icon: L.divIcon({ className: 'qmp-marker-base', html: '<div style="width:14px;height:14px;border-radius:50%;background:#10b981;border:2px solid #fff;box-shadow:0 0 10px rgba(16,185,129,0.6);"></div>', iconSize: [14,14], iconAnchor: [7,7] })
+        icon: L.divIcon({ className: 'qmp-marker-base', html: '<div style="width:14px;height:14px;border-radius:50%;background:var(--success, #10b981);border:2px solid #fff;box-shadow:0 0 10px rgba(16,185,129,0.6);"></div>', iconSize: [14,14], iconAnchor: [7,7] })
       }).bindPopup('🏠 ' + _esc(props.name || 'Base')).addTo(_mapInstance);
       _markers.push(baseMarker);
     }
