@@ -123,12 +123,20 @@ async function runTests() {
   assert(/ne_cat_/.test(mjsSrc), 'widget reads ne_cat_* localStorage visibility keys');
   assert(/function isCategoryEnabled/.test(mjsSrc), 'isCategoryEnabled filter helper exists');
   assert(/function getMoonEvents/.test(mjsSrc), 'moon-phase event generator exists');
-  assert(/data-mode/.test(mjsSrc), 'hero animation is tied to nearest event via data-mode');
+  assert(/data-mode/.test(mjsSrc), 'event animation is tied to the leading event via data-mode');
+  assert(/ne-mini-visual/.test(mjsSrc), 'mini preview has an event-aware 2D visual');
+  assert(/data-bind="ne-mini-visual"/.test(mjsSrc), 'mini visual is updated from the leading event');
+  assert(!/ne-mini-ico/.test(mjsSrc), 'mini preview no longer uses the generic telescope tile');
+  assert(!/ne-stars-drift|repeating-linear-gradient/.test(mjsSrc), 'mini/hero preview has no random starfield or grid texture');
+  assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'mini visual respects reduced motion');
   assert(/aria-live="polite"/.test(mjsSrc), 'event list uses a polite live region');
   assert(/aria-busy="true"/.test(mjsSrc), 'event list starts in a busy loading state');
   assert(/ne-card-main/.test(mjsSrc), 'event cards use the reskinned main content wrapper');
   assert(/ne-hero-count-value/.test(mjsSrc), 'hero count has a dedicated visual value treatment');
-  assert(/widget\.nearEvents\.next7Days/.test(mjsSrc), 'hero count uses the next-seven-days i18n key');
+  assert(/widget\.nearEvents\.eventsAhead/.test(mjsSrc), 'hero count uses the planning-horizon i18n key');
+  assert(/EVENT_LOOKAHEAD_DAYS\s*=\s*180/.test(mjsSrc), 'widget uses a 180-day planning horizon');
+  assert(/Significance first/.test(mjsSrc), 'event ranking is significance-first');
+  assert(/ne-card-featured/.test(mjsSrc), 'significant events receive featured card treatment');
   assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
   assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
 
@@ -143,6 +151,7 @@ async function runTests() {
     assert(slot.innerHTML.includes('ne-list'), 'event list container exists');
     assert(slot.innerHTML.includes('aria-live="polite"'), 'event list live region is rendered');
     assert(slot.innerHTML.includes('ne-hero-count-value'), 'hero count value is rendered');
+    assert(slot.innerHTML.includes('ne-mini-visual'), 'event-aware mini visual is rendered');
     assert(/setAttribute\(['\"]aria-busy['\"],\s*['\"]false['\"]\)/.test(mjsSrc), 'event list clears its busy state after loading');
   }
 

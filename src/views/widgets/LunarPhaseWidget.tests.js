@@ -91,11 +91,28 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const win = {
-    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: { getItem(k) { return k === 'td_locale' ? locale : null; }, setItem() {}, removeItem() {} },
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    // Match the dashboard widget runtime contract used by sibling widget
+    // tests. LunarPhaseWidget builds its templates at module evaluation time.
+    BaseWidget: {
+      header: function (emoji, title, meta, opts) {
+        opts = opts || {};
+        var displayTitle = title;
+        if (opts.i18nKey && win.i18nDict && win.i18nDict[opts.i18nKey]) {
+          var entry = win.i18nDict[opts.i18nKey];
+          displayTitle = entry[locale] || entry.en || title;
+        }
+        var titleId = opts.titleId ? ' id="' + opts.titleId + '"' : '';
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title"' + titleId + '>' + displayTitle + '</span>' + (meta || '') + '</div>';
+      },
+      container: function (body, extraClass) {
+        return '<div class="widget ' + (extraClass || '') + '">' + body + '</div>';
+      },
+    },
   };
   const sb = {
     console: console,
@@ -110,7 +127,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.lunar.title': { en: 'Lunar Phase', es: 'Fase Lunar' },
+    'widget.title.lunarPhase': { en: 'Lunar Phase', es: 'Fase Lunar' },
     'dashboard.widget.lunar.unavailable': { en: 'Lunar data unavailable', es: 'Datos lunares no disponibles' },
   };
 }

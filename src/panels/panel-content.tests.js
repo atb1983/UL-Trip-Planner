@@ -241,6 +241,24 @@ async function runTests() {
         // Assert it doesn't accidentally reappear (regression guard).
         t.assert(typeof html === 'string' && html.indexOf('fav-panel-open-full') === -1,
           `FavouritesPanel.getContent() does NOT ship a broken footer CTA (sheet chrome provides fullscreen)`);
+
+        // Map actions must use the canonical inspector MapPanel. The legacy
+        // globalOpenMapView() opens the old full-screen MapView modal and must
+        // not return to this panel after the Favourite → Map migration.
+        const favouritesSrc = fs.readFileSync(path.join(__dirname, p.file), 'utf8');
+        const executableFavouritesSrc = favouritesSrc
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\/\/.*$/gm, '');
+        t.assert(/_openCanonicalMap\s*=|function\s+_openCanonicalMap\s*\(/.test(favouritesSrc),
+          'FavouritesPanel defines the canonical MapPanel opener');
+        t.assert(/globalRightInspector\.mountPanel\(\s*[\'\"]map[\'\"]/.test(favouritesSrc),
+          'FavouritesPanel routes Map actions through globalRightInspector.mountPanel(\'map\')');
+        t.assert(/readOnly\s*:\s*true/.test(favouritesSrc),
+          'FavouritesPanel requests the read-only MapPanel viewer mode');
+        t.assert(!/globalOpenMapView/.test(executableFavouritesSrc),
+          'FavouritesPanel does not call the legacy globalOpenMapView() modal');
+        t.assert(!/window\.globalShowPanel\s*\(\s*[\'\"]map[\'\"]/.test(executableFavouritesSrc),
+          'FavouritesPanel does not use the static globalShowPanel map fallback');
       }
     }
   });

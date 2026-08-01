@@ -68,6 +68,7 @@
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
+  var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
@@ -90,7 +91,7 @@
 
   // ── Condensed view (inspector slot) ──
   function _buildCondensedHtml(home) {
-    var h = '<div class="mp-condensed">';
+    var h = '<div class="mp-condensed' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
 
     // Hero card with location name + coords
     h += '<div class="mp-cond-hero">'
@@ -101,7 +102,7 @@
       + '</div></div>';
 
     // Small inline map preview (reuses map-inline-container ID for MapView inline-mode detection)
-    h += '<div class="mp-cond-map" id="map-inline-container"></div>';
+    h += '<div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="Read-only map preview"></div>';
 
     // Open Full Map CTA — data-i18n so Spanish users see translated label
     h += '<button type="button" class="mp-open-full-btn" id="mp-open-full-btn" data-i18n="panel.map.openFull">⛶ Open Full Map Canvas</button>'
@@ -114,7 +115,7 @@
 
   // ── Full view (expanded workspace) ──
   function _buildFullHtml(home) {
-    var h = '<div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">';
+    var h = '<div class="mp-full' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '" style="display:flex;flex-direction:column;height:100%;overflow:hidden;">';
 
     // Header
     h += '<div class="mp-header">'
@@ -159,7 +160,7 @@
     h += '<div class="mp-body">'
 
       // Map area
-      + '<div class="mp-map" id="map-inline-container">'
+      + '<div class="mp-map' + (_readOnlyMode ? ' map-readonly' : '') + '" id="map-inline-container" aria-label="Read-only map">'
       + '</div>'
 
       // Sidebar
@@ -258,6 +259,10 @@
 
   // ── Render waypoint list ──
   function _renderWaypointList() {
+    // Read-only maps intentionally have no waypoint editor. Avoid creating
+    // hidden rename/context/delete handlers; markers are rendered separately
+    // once Leaflet is ready.
+    if (_readOnlyMode) return;
     // Clean up any orphaned popovers lingering in document.body from previous renders
     var orphans = document.querySelectorAll('.mp-wp-ctx-popover');
     for (var o = 0; o < orphans.length; o++) {
@@ -520,7 +525,7 @@
       marker.on('contextmenu', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
-        if (_panelState.view === 'condensed') return;  // read-only preview — no delete menu
+        if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no delete menu
         var w = this._mpWpIdx;  // use marker-stored index, not loop var (closure bug)
         var wp = _panelState.waypoints[w];
         if (!wp) return;
@@ -716,8 +721,43 @@
     // Drill-in from SavedRoutesPanel "New Route": clear any stale module-level
     // drawing state (waypoints persist across mounts!) so the map starts blank
     // and the user places waypoints fresh. The CTA relabels to "Save Route".
+    var wasReadOnlyMode = _readOnlyMode;
     _newRouteMode = (props && props.newRoute === true);
-    if (_newRouteMode) {
+    _readOnlyMode = !!(props && props.readOnly === true) && !_newRouteMode;
+    if (wasReadOnlyMode && !_readOnlyMode && !_newRouteMode
+        && !(props && Array.isArray(props.waypoints))) {
+      // A normal map mount after the Favourite viewer starts clean instead of
+      // inheriting its temporary reference markers.
+      _panelState.waypoints = [];
+      _routeFeature = null;
+      _routeElevCoords = null;
+      _routeLoadFromProps = false;
+    }
+    if (_readOnlyMode) {
+      // A viewer mount must never inherit a previous editable route from the
+      // module singleton. Keep only the supplied Favourite locations.
+      _panelState.waypoints = [];
+      _routeFeature = null;
+      _routeElevCoords = null;
+      _routeLoadFromProps = false;
+      _lastTransportMode = '';
+      _pendingWaypoint = null;
+      _clearPendingMarker();
+      if (props && Array.isArray(props.waypoints)) {
+        for (var ri = 0; ri < props.waypoints.length; ri++) {
+          var readOnlyWp = props.waypoints[ri];
+          var readOnlyLat = parseFloat(readOnlyWp && readOnlyWp.lat);
+          var readOnlyLon = parseFloat(readOnlyWp && readOnlyWp.lon);
+          if (isNaN(readOnlyLat) || isNaN(readOnlyLon)) continue;
+          _panelState.waypoints.push({
+            lat: readOnlyLat,
+            lon: readOnlyLon,
+            name: readOnlyWp.name || ('Location ' + (_panelState.waypoints.length + 1)),
+            type: readOnlyWp.type || 'waypt'
+          });
+        }
+      }
+    } else if (_newRouteMode) {
       _panelState.waypoints = [];
       _routeFeature = null;
       _routeElevCoords = null;
@@ -826,7 +866,9 @@
     _wpCtxCloser = null;
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
     // before innerHTML destroys the old DOM (blank-map prevention).
-    window.mapLeaflet.rescueMapModal(_slotEl);
+    if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      window.mapLeaflet.rescueMapModal(_slotEl);
+    }
     var isFull = _panelState.view === 'full';
     _slotEl.innerHTML = isFull ? _buildFullHtml(home) : ('<div class="sheet-condensed"><div class="mp-condensed">' + _buildCondensedHtml(home) + '</div></div>');
     _applyI18n(_slotEl);
@@ -857,7 +899,16 @@
     _mounted = false;
     _mapInitialized = false;
     _geocodedName = '';
+    var wasReadOnlyMode = _readOnlyMode;
     _newRouteMode = false;
+    _readOnlyMode = false;
+    _routeLoadFromProps = false;
+    if (wasReadOnlyMode) {
+      // Favourite markers are transient viewer state, not an editable route.
+      _panelState.waypoints = [];
+      _routeFeature = null;
+      _routeElevCoords = null;
+    }
     _clearPendingWaypoint();
     _clearWaypointMarkers();
     clearTimeout(_initTimer);
@@ -873,7 +924,9 @@
     _wpCtxCloser = null;
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to body
     // before InspectorSlot clears the slot's innerHTML (blank-map prevention).
-    window.mapLeaflet.rescueMapModal(_slotEl);
+    if (window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      window.mapLeaflet.rescueMapModal(_slotEl);
+    }
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }
@@ -907,13 +960,21 @@
             _updateStatsFromRoute(_routeFeature);
             _pushElevationData(_routeFeature);
             _renderRouteDetails();
-          } else if (_routeLoadFromProps) {
-            // Route was loaded from props without geometry — frame the
-            // waypoints. Only auto-fit on explicit route load, not on
-            // plain view switches (which re-init the map too).
+          } else if (_routeLoadFromProps || _readOnlyMode) {
+            // Frame explicit route points and read-only Favourite markers.
+            // A single saved location gets a useful local zoom; multiple
+            // locations fit together so the viewer never opens on home while
+            // all Favourite markers sit outside the viewport.
             var _mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
             if (_mi && _mi._mpWpGroup) {
-              try { _mi.fitBounds(_mi._mpWpGroup.getBounds(), { padding: [30, 30] }); } catch (_) {}
+              try {
+                if (_readOnlyMode && _panelState.waypoints.length === 1) {
+                  var _singleWp = _panelState.waypoints[0];
+                  _mi.setView([_singleWp.lat, _singleWp.lon], 13);
+                } else {
+                  _mi.fitBounds(_mi._mpWpGroup.getBounds(), { padding: [30, 30] });
+                }
+              } catch (_) {}
             }
           }
           _routeLoadFromProps = false;
@@ -1004,6 +1065,11 @@
 
       return;
     }
+
+    // Simple viewer mounts deliberately expose no search, waypoint, route,
+    // import/export, or trip-creation interactions. Leaflet still provides
+    // its normal pan/zoom gestures and the supplied markers remain visible.
+    if (_readOnlyMode) return;
 
     // ── Full view events ──
 
@@ -2155,13 +2221,21 @@
       mount(slotEl, props);
     },
     getContent: function (props) {
+      // Keep the modal fallback consistent with mounted panels: Favourite
+      // callers can still request a simple viewer even if the inspector
+      // bridge is temporarily unavailable. Rendering must not mutate the
+      // persistent panel mode or waypoint state.
+      var previousReadOnlyMode = _readOnlyMode;
+      _readOnlyMode = !!(props && props.readOnly);
       var home = _mapPanelReadHome(props);
-      return _panelState.view === 'full' ? _buildFullHtml(home) : _buildCondensedHtml(home);
+      var html = _panelState.view === 'full' ? _buildFullHtml(home) : _buildCondensedHtml(home);
+      _readOnlyMode = previousReadOnlyMode;
+      return html;
     },
     /** Public hook for MapView's right-click context menu. */
     addWaypoint: function (lat, lon, name) {
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
-      if (_panelState.view === 'condensed') return;  // read-only preview
+      if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview
       _clearPendingWaypoint();  // clear any pending draft
       var n = _panelState.waypoints.length;
       var type = n === 0 ? 'origin' : 'waypt';
@@ -2180,7 +2254,7 @@
     /** Called by MapView's right-click context menu — removes a waypoint by index. */
     removeWaypoint: function (idx) {
       if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return;
-      if (_panelState.view === 'condensed') return;  // read-only preview
+      if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview
       var wp = _panelState.waypoints[idx];
       var name = wp.name || ('Waypoint ' + (idx + 1));
       _panelState.waypoints.splice(idx, 1);
@@ -2195,7 +2269,7 @@
     setPendingWaypoint: function (lat, lon) {
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
       if (!_mounted) return;  // panel not active — don't draft on another panel's map
-      if (_panelState.view === 'condensed') return;  // read-only preview — no drafting
+      if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no drafting
       // Remove previous pending marker from the Leaflet map
       _clearPendingMarker();
       _pendingWaypoint = { lat: lat, lon: lon };
