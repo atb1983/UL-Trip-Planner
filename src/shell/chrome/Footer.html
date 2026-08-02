@@ -121,6 +121,75 @@
     flex-shrink: 0 !important;
   }
 
+  /* Right-side footer group — keeps build info + the Report button as a
+     single flex unit so the footer's space-between layout keeps the
+     mode pulse (left) and shortcuts (center) balanced. */
+  #shell-footer .footer-right {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* "Report issue or feature" button — the one interactive element in
+     the 28px footer strip. Sub-44px by design (documented chrome
+     exception, same as the topbar); hover + focus-visible states carry
+     the affordance and the tappable area spans the full strip height. */
+  #shell-footer .footer-report {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    height: 22px !important;
+    padding: 0 10px !important;
+    border-radius: 11px !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.75)) !important;
+    font-family: inherit !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.3px !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    margin: 0 !important;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
+  }
+
+  #shell-footer .footer-report:hover {
+    background: color-mix(in srgb, var(--shell-chroma, #2ecc71) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--shell-chroma, #2ecc71) 45%, transparent) !important;
+    color: #fff !important;
+  }
+
+  #shell-footer .footer-report:focus-visible {
+    outline: 2px solid var(--shell-chroma, #2ecc71) !important;
+    outline-offset: 1px !important;
+  }
+
+  #shell-footer .footer-report:active {
+    transform: translateY(1px) !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #shell-footer .footer-report {
+      transition: none !important;
+    }
+
+    #shell-footer .footer-report:active {
+      transform: none !important;
+    }
+  }
+
+  /* Narrow-width safeguard: the footer is overflow:hidden, so on smaller
+     viewports the longer "Report issue or feature" button could push the
+     center shortcuts out of view. Dropping the decorative BUILD label
+     first keeps the right group compact. */
+  @media (max-width: 1100px) {
+    #shell-footer .footer-build-label {
+      display: none !important;
+    }
+  }
+
   #shell-footer .footer-build-label {
     opacity: 0.6 !important;
   }
