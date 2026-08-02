@@ -652,7 +652,11 @@ function _syncDashboardEmptyState(zoneEl, fCount, sCount) {
       var manageText = (emptyDict && emptyDict['dashboard.empty.manage'] &&
         (emptyDict['dashboard.empty.manage'][locale] || emptyDict['dashboard.empty.manage'].en))
         || '⚙ Manage Widgets';
-      emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">' + allHiddenText + '</p><button type="button" class="dw-empty-cta" data-dw-empty-cta data-i18n="dashboard.empty.manage">' + manageText + '</button>';
+      // B12 CTA migrated to the shared .ul-cta UI-kit spec (_buttons.css) —
+      // the old .dw-empty-cta class was dropped by the migration and had no
+      // CSS left. Keep .dw-empty-cta as a hook class for the querySelector
+      // below and data-dw-empty-cta for wiring/tests (AGENTS.md UI-kit reuse).
+      emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">' + allHiddenText + '</p><button type="button" class="ul-cta ul-cta--primary dw-empty-cta" data-dw-empty-cta data-i18n="dashboard.empty.manage">' + manageText + '</button>';
       if (typeof zoneEl.appendChild !== 'function') return;
       zoneEl.appendChild(emptyDiv);
       var emptyCta = emptyDiv.querySelector ? emptyDiv.querySelector('.dw-empty-cta') : null;
