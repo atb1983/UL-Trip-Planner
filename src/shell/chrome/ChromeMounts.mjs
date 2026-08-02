@@ -1186,13 +1186,35 @@ function globalMountFooter(container) {
       }
     } catch (_) { /* best-effort */ }
     const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Localized "Report issue or feature" label. Resolves via the shell's
+    // i18n bridge (window.globalT — index-shell.html) when available so
+    // mode-change re-renders keep the translation; hardcoded English
+    // fallback otherwise (same pattern as the shortcut hints).
+    let reportLabel = 'Report issue or feature';
+    try {
+      if (window.globalT && typeof window.globalT === 'function') {
+        const localized = window.globalT('shell.footer.report');
+        if (localized && localized !== 'shell.footer.report') reportLabel = localized;
+      }
+    } catch (_) { /* best-effort */ }
+    const safeReportLabel = String(reportLabel)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     container.innerHTML = `
       <div class="footer-inner">
         <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
         ${shortcutsHtml(mode)}
-        <span class="footer-build-info">
-          <span class="footer-build-label">BUILD</span>
-          <span class="footer-build-version">local-dev</span>
+        <span class="footer-right">
+          <span class="footer-build-info">
+            <span class="footer-build-label">BUILD</span>
+            <span class="footer-build-version">local-dev</span>
+          </span>
+          <button type="button" class="footer-report" id="footer-report"
+            title="${safeReportLabel}" aria-label="${safeReportLabel}"
+            data-i18n-title="shell.footer.report" data-i18n-aria-label="shell.footer.report">
+            <span aria-hidden="true">💬</span>
+            <span data-i18n="shell.footer.report">${safeReportLabel}</span>
+          </button>
         </span>
         <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
           <span class="topbar-status-dot-led" aria-hidden="true"></span>
@@ -1202,6 +1224,27 @@ function globalMountFooter(container) {
     `;
     const pulse = container.querySelector('#footer-mode-pulse');
     if (pulse) pulse.dataset.mode = mode;
+    // Wire the Report button click → existing FEEDBACK & BUG REPORTS modal
+    // (globalOpenAccountFeedbackModal, ModalsController.html). Each render
+    // replaces the button node, so a fresh listener here is safe (no
+    // accumulation). Best-effort guard mirrors the topbar pill wiring —
+    // the shell test sandbox's mock DOM lacks addEventListener.
+    try {
+      const reportBtn = container.querySelector('#footer-report');
+      if (reportBtn) {
+        reportBtn.addEventListener('click', function () {
+          // The FEEDBACK & BUG REPORTS modal is always loaded on the shell
+          // page (ModalsController.html), so a missing opener is effectively
+          // unreachable — fail silently rather than surface a hardcoded,
+          // non-localized toast.
+          try {
+            if (typeof window.globalOpenAccountFeedbackModal === 'function') {
+              window.globalOpenAccountFeedbackModal();
+            }
+          } catch (_) { /* best-effort */ }
+        });
+      }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
   }
 
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
