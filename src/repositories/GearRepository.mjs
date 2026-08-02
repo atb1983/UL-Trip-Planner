@@ -45,6 +45,12 @@
  */
 import { SLEEP_MODE_ULTRALIGHT, SLEEP_MODE_COMFORT } from '../utils/Config.mjs';
 import { createTtlCache } from '../../Utils/Cache.mjs';
+// PR-R1.8: the effective userId prefers the AsyncLocalStorage request
+// context (server/user-context.js) so concurrent requests can never
+// observe each other's user through the shared boot-time instance's
+// `this.userId` field. `this.userId` remains a constructor/fallback value
+// for boot-time and unscoped callers.
+import { getCurrentUserId } from '../../Utils/UserContext.mjs';
 
 const COLLECTION = 'sheets';
 const SHEETS = {
@@ -74,8 +80,18 @@ export default class GearRepository {
   }
 
   // ── Cache helpers (internal) ───────────────────────────────
+  /**
+   * Effective userId for this call: the per-request context wins (so two
+   * concurrent requests on the shared instance stay isolated), falling
+   * back to the constructor-provided value for boot/admin paths.
+   * @returns {string}
+   */
+  _getUserId() {
+    return getCurrentUserId() || this.userId || '';
+  }
+
   _getCacheKey(sheetName) {
-    return `${this.userId}::${sheetName.replace(/\s+/g, '_')}`;
+    return `${this._getUserId()}::${sheetName.replace(/\s+/g, '_')}`;
   }
 
   _cacheGet(key) {
@@ -133,7 +149,7 @@ export default class GearRepository {
 
     let doc = null;
     try {
-      doc = await this.collection.findOne({ category: sheetName, userId: this.userId });
+      doc = await this.collection.findOne({ category: sheetName, userId: this._getUserId() });
     } catch (e) {
       if (typeof console !== 'undefined' && console.warn) {
         console.warn(`> [GEAR_REPO] Failed to fetch ${sheetName}: ${e.message}`);
@@ -351,9 +367,10 @@ export default class GearRepository {
   // ── Write API ───────────────────────────────────────────────
   async _writeValues(sheetName, rows) {
     try {
+      const effectiveUserId = this._getUserId();
       await this.collection.updateOne(
-        { category: sheetName, userId: this.userId },
-        { $set: { category: sheetName, userId: this.userId, rows, updatedAt: new Date().toISOString() } },
+        { category: sheetName, userId: effectiveUserId },
+        { $set: { category: sheetName, userId: effectiveUserId, rows, updatedAt: new Date().toISOString() } },
         { upsert: true }
       );
       this._cacheRemove(this._getCacheKey(sheetName));

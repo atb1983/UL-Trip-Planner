@@ -207,16 +207,16 @@ async function runTests() {
       });
   });
 
-  // 4. METHOD_TTLS — method-specific TTL is used (weather = 900s).
-  await tester.group('cachedRpc — METHOD_TTLS method-specific TTL', function (t) {
+  // 4. METHOD_POLICIES — method-specific TTL is used (weather = 21600s).
+  await tester.group('cachedRpc — METHOD_POLICIES method-specific TTL', function (t) {
     var cache = makeMockAppCache();
     var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache });
 
     return cachedRpc('getCurrentWeather', { lat: 10 }).then(function () {
       var entry = cache._peek('getCurrentWeather', { lat: 10 });
       t.assert(entry !== null, 'entry stored in cache');
-      // getCurrentWeather has METHOD_TTLS of 900s (not default 10800)
-      t.assert(entry.ttl === 900, 'getCurrentWeather uses METHOD_TTLS of 900s (not default 10800)');
+      // getCurrentWeather policy ttl = 21600s (6h, not default 10800)
+      t.assert(entry.ttl === 21600, 'getCurrentWeather uses METHOD_POLICIES ttl of 21600s (not default 10800)');
     });
   });
 
@@ -357,7 +357,65 @@ async function runTests() {
       });
   });
 
-  // 12. File-level parse guard.
+  // 12. getCachePolicies() — declared policy per method (PR-R1.7).
+  await tester.group('cachedRpc — getCachePolicies declares TTL/privacy/owner/invalidation', function (t) {
+    var cachedRpc = loadCachedRpcInSandbox({});
+    var policies = cachedRpc.getCachePolicies();
+
+    t.assert(policies.getCurrentWeather.ttl === 21600, 'weather ttl declared');
+    t.assert(policies.getCurrentWeather.private === false, 'weather declared public');
+    t.assert(policies.getFavoritePlaces.private === true, 'favourites declared PRIVATE');
+    t.assert(policies.getFavoritePlaces.owner === 'user', 'favourites owner declared as user');
+    t.assert(policies.getFavoritePlaces.ttl === 0, 'private favourites declared never-cache');
+    t.assert(policies.getGearData.private === true && policies.getGearData.ttl === 0,
+      'user gear data declared private + never-cache');
+    t.assert(policies.getLastMissionState.private === true, 'mission state declared private');
+    t.assert(policies.reverseGeocode.invalidation === 'location-change', 'invalidation event declared');
+    t.assert(policies.getGearLibraryFull.invalidation === 'gear-import', 'gear library invalidation declared');
+  });
+
+  // 13. Private methods are never stored in the shared cache (R1.7).
+  await tester.group('cachedRpc — private methods never touch the shared cache', function (t) {
+    var apiCallCount = 0;
+    var apiRpc = makeMockApiRpc(function () {
+      apiCallCount++;
+      return { user: 'B', favourite: 'alps' };
+    });
+    var cache = makeMockAppCache();
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc });
+
+    return cachedRpc('getFavoritePlaces', {}, { ttl: 99999 })
+      .then(function () {
+        t.assert(apiCallCount === 1, 'first call hits API');
+        return cachedRpc('getFavoritePlaces', {});
+      })
+      .then(function (result) {
+        t.assert(apiCallCount === 2, 'second call ALSO hits API (private method never served from cache)');
+        t.assert(result.user === 'B', 'returns fresh API data');
+        t.assert(cache._peek('getFavoritePlaces', {}) === null,
+          'private method was never stored in the shared cache (even with an explicit opts.ttl)');
+      });
+  });
+
+  // 14. Cross-user regression — a leaked user-A cache entry can never be
+  //     served to user B for a private method (R1.7 isolation contract).
+  await tester.group('cachedRpc — no user-A private data can surface for user B', function (t) {
+    var apiRpc = makeMockApiRpc(function () { return { user: 'B', gear: 'new' }; });
+    var cache = makeMockAppCache();
+    // Simulate a pre-fix leaked entry for user A sitting in the store.
+    cache.put('getGearData', { trip: 1 }, { user: 'A', gear: 'leaked' });
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc });
+
+    return cachedRpc('getGearData', { trip: 1 })
+      .then(function (result) {
+        t.assert(result.user === 'B', 'user B receives their own fresh data, not user A cache');
+        t.assert(result.gear === 'new', 'data came from the API call, not the leaked entry');
+        t.assert(cache._peek('getGearData', { trip: 1 }) !== null,
+          'pre-existing leaked entry untouched (real logout path clears it via AppCache.clear())');
+      });
+  });
+
+  // 15. File-level parse guard.
   await tester.group('cachedRpc — cached-rpc.mjs parses cleanly', function (t) {
     var src = fs.readFileSync(path.join(__dirname, 'cached-rpc.mjs'), 'utf8');
     var parseOk = true;

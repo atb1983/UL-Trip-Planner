@@ -24,16 +24,19 @@ import { httpFetch } from '../../Utils/Net.mjs';
 import { WikiService } from './WikiService.mjs';
 // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md:
 // server/gas-shim.js was retired, so `HtmlService.createTemplateFromFile`
-// is gone. We call `renderTemplate` from server/render-template.mjs
+// is gone. We call `renderTemplate` from server/legacy/render-template.mjs
 // directly — pass the SocialShareCard templateVars through it.
 // ESM-to-ESM import (post-Phase-8b ship-blocker: .js mirror retired + -string suffix dropped):
-// server/render-template.mjs is pure ESM (no top-level await). server.js's
-// `require('./server/render-template.mjs')` at the top of its
+// server/legacy/render-template.mjs is pure ESM (no top-level await). server.js's
+// `require('./legacy/render-template.mjs')` at the top of its
 // synchronous boot works because Node 22.12+ added stable `require(esm)`
 // interop for synchronous .mjs modules; the leading require is valid at
 // top-level sync boot. Our ESM `import { renderTemplate } from './server/
-// render-template.mjs'` here reads the same `export { renderTemplate }`
+// legacy/render-template.mjs'` here reads the same `export { renderTemplate }`
 // binding Node set up at ESM-load time.
+//
+// PR-R1.4: the evaluator moved under server/legacy/ (temporary
+// compatibility boundary) and now runs a deny-list expression guard.
 //
 // Load-bearing detail: the explicit `.mjs` extension on BOTH the require
 // (server.js) and the import (here) is required — CJS `require` does NOT
@@ -42,8 +45,8 @@ import { WikiService } from './WikiService.mjs';
 // future refactors without updating this rationale.
 //
 // Migration history: ARCHITECTURE.md §10 row 8b + `git log --follow --
-// server/render-template.mjs`.
-import { renderTemplate } from '../../server/render-template.mjs';
+// server/legacy/render-template.mjs`.
+import { renderTemplate } from '../../server/legacy/render-template.mjs';
 
 /**
  * JournalService: Encapsulates server-side business logic for trip logging, reporting, and external media integrations.
@@ -352,7 +355,7 @@ export const JournalService = {
 
     // PR 3 / Step C of the renderTemplate migration. Pre-compute the
     // tags HTML so src/views/SocialShareCard.html's loop block + script block can
-    // be deleted (render-template.mjs follows GAS-marker semantics
+    // be deleted (legacy/render-template.mjs follows GAS-marker semantics
     // and only resolves `<?!= ... ?>` / `<?= ... ?>` markers — not the
     // plain `<? var … ?>` script blocks the old template used). Matches
     // the previous loop's inline `<span><?= tagList[i] ?></span>` output

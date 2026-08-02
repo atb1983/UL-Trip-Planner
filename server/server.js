@@ -1,4 +1,54 @@
 require('dotenv').config();
+const { getRuntimeConfig } = require('./env-contract');
+const {
+  applyPrivateCacheHeaders,
+  applySecurityHeaders,
+  getSessionClearCookieOptions,
+  getSessionCookieOptions,
+  isProduction: isProductionEnvironment,
+} = require('./security-baseline');
+const {
+  createPublicFixtureHandler,
+} = require('./public-fixtures');
+// PR-R0.3 — request IDs, rate limiting, and abuse controls.
+const { createRequestIdMiddleware } = require('./request-context');
+const { createRateLimiter, defaultKeyFn: keyByIp, keyByUserFn: keyByUser } = require('./rate-limit');
+// PR-R0.4 — CSRF and origin protection for cookie-authenticated mutations.
+const { createCsrfProtection, createCsrfTokenHandler } = require('./csrf');
+// PR-R1.5 — single email service (escaping, plain-text alternatives,
+// explicit recipient routing, and a fail-closed dev simulator).
+const { createEmailService, getEmailBaseUrl } = require('./email-service');
+// PR-R1.1 — at-rest encryption + masked status DTO for user API keys.
+const apiKeyCrypto = require('./api-key-crypto');
+const { buildApiKeyStatusDto } = require('./api-keys-dto');
+// PR-R1.2 — canonical public-user projection + defensive redaction.
+const { toPublicUser } = require('./user-dto');
+// PR-R1.6 — unified external-provider transport (bounded timeouts,
+// response-size caps, jittered retries, redacted logging, stable errors).
+const { externalFetch } = require('./external-http');
+// PR-R1.8 — per-request user context via AsyncLocalStorage. Replaces the
+// mutable globalThis.currentUser mirror: every /api/rpc handler runs inside
+// runWithUser(...) so concurrent requests can never observe each other's
+// user. Browser-safe ESM readers use Utils/UserContext.mjs against the
+// bridge installed by this module.
+const { runWithUser, getCurrentUser } = require('./user-context');
+// PR-R1.8 — database boundary: startup index management + idempotent
+// account-deletion manifest (see server/mongo-indexes.js and
+// server/account-deletion.js).
+const { ensureIndexes } = require('./mongo-indexes');
+const { deleteUserData, verifyUserDataDeleted, USER_OWNED_COLLECTIONS } = require('./account-deletion');
+
+let runtimeConfig;
+try {
+  runtimeConfig = getRuntimeConfig(process.env);
+  for (const warning of runtimeConfig.warnings) {
+    console.warn('[CONFIG] ' + warning);
+  }
+} catch (error) {
+  console.error('[CONFIG] Invalid environment configuration: ' + error.message);
+  process.exit(1);
+}
+
 const express = require('express');
 const mongoose = require('mongoose');
 const session = require('express-session');
@@ -15,7 +65,8 @@ const { rpcSchemas } = require('./rpc-schemas');
 // Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
 // evaluator that lived inline as `vm.runInContext` for ~5 years has been
-// extracted to server/render-template.mjs (PR 1; .js mirror
+// extracted to server/legacy/render-template.mjs (PR-R1.4 isolated the
+// evaluator under server/legacy/; PR 1 moved it out of server.js; .js mirror
 // retired in Phase 8b; filename `-string` suffix dropped in PR 8 freebies
 // after the function rename `renderTemplateString` → `renderTemplate`
 // landed in Phase 8b's ship-blocker fix). The thin delegate function
@@ -29,7 +80,7 @@ const { rpcSchemas } = require('./rpc-schemas');
 // is sync (only fs/path side effects, no awaits) so the require()
 // interop loads it cleanly. The .js mirror of this file was retired
 // in Phase 8b; the .mjs is now the canonical impl.
-const { renderTemplate: renderTemplateImpl } = require('./render-template.mjs');
+const { renderTemplate: renderTemplateImpl } = require('./legacy/render-template.mjs');
 // Phase 129 PR-N — unified boot-log helper. Same icon/format contract
 // as the browser-side `window.__bootLog` defined inline in
 // src/views/index-shell.html <head>. See src/utils/BootLog.mjs JSDoc
@@ -44,17 +95,44 @@ bootLog('BOOT', 'Trip Dialed server starting (node ' + process.version + ', NODE
 // Express + Mongo — see api-keys.tests.js.
 const { getDevEnvKeys, buildEffectiveApiKeys } = require('./utils/api-keys');
 
+// PR-R1.1 — user API keys are encrypted at rest with an application key
+// managed outside MongoDB (required in production by env-contract). The
+// key never leaves the server; development without it stores plaintext.
+const apiKeyEncryptionKey = runtimeConfig.apiKeyEncryptionKey;
+
 const app = express();
+const productionEnvironment = isProductionEnvironment(process.env);
+
+// Trust exactly one reverse-proxy hop in production so secure cookies and
+// req.protocol reflect the TLS-terminating proxy without trusting arbitrary
+// client-supplied X-Forwarded-* headers in local development.
+app.set('trust proxy', productionEnvironment ? 1 : false);
+
+// PR-R0.3 — per-request correlation ID (X-Request-Id). Logged with every
+// security event (rate-limit rejections, CSRF failures) so a user report
+// or log line can be traced across the request lifecycle.
+app.use(createRequestIdMiddleware());
+
+// Apply a conservative baseline to every response. API responses receive a
+// stricter private-cache policy below; static assets retain their normal
+// cache behavior unless their route explicitly overrides it.
+app.use((req, res, next) => {
+  applySecurityHeaders(res, process.env);
+  next();
+});
+
+// Session/authenticated API responses must never be stored by a browser,
+// intermediary, or service worker. This is intentionally mounted before the
+// route declarations and does not affect the public static asset mounts.
+app.use('/api', (req, res, next) => {
+  applyPrivateCacheHeaders(res);
+  next();
+});
 
 const { MongoStore } = require('connect-mongo');
 
-const uri = process.env.MONGO_URI;
-if (!uri) {
-  console.error("Error: MONGO_URI is not defined in the environment variables.");
-  bootLog('DB', 'MONGO_URI missing in environment — aborting', 'error');
-  process.exit(1);
-}
-bootLog('CONFIG', 'Loaded MONGO_URI (db: ' + (process.env.MONGO_DB || 'trip-planner') + ')');
+const uri = runtimeConfig.mongoUri;
+bootLog('CONFIG', 'Loaded MongoDB configuration (db: ' + runtimeConfig.mongoDb + ')');
 
 // Initialize MongoClient
 const client = new MongoClient(uri, {
@@ -66,30 +144,71 @@ const client = new MongoClient(uri, {
 });
 
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'a-secure-secret-for-development',
+  name: 'tripdialed.sid',
+  secret: runtimeConfig.sessionSecret,
   resave: false,
   saveUninitialized: false,
   store: MongoStore.create({
     clientPromise: client.connect(),
-    dbName: process.env.MONGO_DB || 'trip-planner',
+    dbName: runtimeConfig.mongoDb,
     ttl: 14 * 24 * 60 * 60 // 14 days
   }),
-  cookie: {
-    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
-  }
+  cookie: getSessionCookieOptions(process.env)
 }));
 // Phase 129 PR-N — the session store IS a Mongo-backed cache
 // (lazy-connect on first session write). Logged at boot to confirm
 // the cache layer is configured.
-bootLog('CACHE', 'MongoStore session cache configured (14-day TTL, lazy connect on first session write, db: ' + (process.env.MONGO_DB || 'trip-planner') + ')');
+bootLog('CACHE', 'MongoStore session cache configured (14-day TTL, lazy connect on first session write, db: ' + runtimeConfig.mongoDb + ')');
 
-const port = process.env.PORT || 3000;
+// PR-R0.4 — CSRF/origin protection for every state-changing /api request.
+// Mounted after the session middleware (it reads the session token) and
+// before the body parsers (it does not need the body). Browsers pass via
+// same-origin Origin/Referer validation; non-browser/API clients must
+// obtain a session token from GET /api/auth/csrf and echo it as the
+// X-CSRF-Token header. GET/HEAD/OPTIONS are read-only and pass through.
+app.use('/api', createCsrfProtection({ env: process.env }));
+
+// ── PR-R0.3 — rate limiting ────────────────────────────────────────────
+// In-memory fixed-window limiters. Pre-auth endpoints (login, register,
+// forgot/reset password, resend verification) are keyed by IP; endpoints
+// behind ensureAuthenticated are keyed by user ID so a legitimate user is
+// not throttled by shared-NAT neighbors. Documented limitation: buckets
+// are per-process — a multi-instance deployment must move to a shared
+// store (roadmap PR-R0.3 follow-up).
+const rateLimits = {
+  register: createRateLimiter({ name: 'auth:register', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
+  login: createRateLimiter({ name: 'auth:login', windowMs: 15 * 60 * 1000, max: 10, keyFn: keyByIp }),
+  forgotPassword: createRateLimiter({ name: 'auth:forgot-password', windowMs: 60 * 60 * 1000, max: 5, keyFn: keyByIp }),
+  resetPassword: createRateLimiter({ name: 'auth:reset-password', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
+  resendVerification: createRateLimiter({ name: 'auth:resend-verification', windowMs: 60 * 60 * 1000, max: 5, keyFn: keyByIp }),
+  apiKeys: createRateLimiter({ name: 'auth:api-keys', windowMs: 60 * 60 * 1000, max: 60, keyFn: keyByUser }),
+  feedback: createRateLimiter({ name: 'feedback', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
+  rpc: createRateLimiter({ name: 'rpc', windowMs: 60 * 1000, max: 300, keyFn: keyByUser }),
+  networkTotals: createRateLimiter({ name: 'network-totals', windowMs: 60 * 1000, max: 120, keyFn: keyByUser }),
+  trips: createRateLimiter({ name: 'trips', windowMs: 60 * 60 * 1000, max: 120, keyFn: keyByUser }),
+};
+
+const port = runtimeConfig.port;
 
 // Middleware
-app.use(express.json({ limit: '15mb' }));
+// PR-R0.3 — the global JSON body limit drops from 15mb to a conservative
+// 1mb. The RPC transport carries bulk CSV-import payloads (gear rows,
+// logic rules), so it gets a dedicated larger limit; because express.json
+// skips already-parsed bodies, registering the RPC parser first lets the
+// route-specific limit win for /api/rpc while every other endpoint stays
+// on the global limit. Oversized bodies are rejected (413) before any
+// business logic runs.
+app.post('/api/rpc', express.json({ limit: '5mb' }), (req, res, next) => { next(); });
+app.use(express.json({ limit: '1mb' }));
 app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
-app.use('/fixtures', express.static(path.join(__dirname, '..', 'fixtures')));
+// Only the three CSV files used by the browser import flow are public. Do
+// not mount the whole fixtures directory: it also contains server/build
+// configuration and schema sources that are not browser assets.
+app.get('/fixtures/:filename', createPublicFixtureHandler({
+  fixturesRoot: path.join(__dirname, '..', 'fixtures'),
+  sendFile: res.sendFile,
+}));
 // Fragments (3 lazy-loaded components: logic-tuner, all-gear-manager,
 // map-view) are emitted to public/fragments/ by vite.config.mjs's
 // fragmentsEmitPlugin and fetched by src/controllers/ModalsController.html's FragmentLoader
@@ -123,6 +242,17 @@ app.use('/styles', express.static(
 app.use(passport.initialize());
 app.use(passport.session());
 
+// Any authenticated response outside `/api` (for example the authenticated
+// app shell, CSV exports, or protected compatibility modules) is private too.
+// Public static assets remain cacheable because they are mounted before the
+// session stack and never carry user-specific content.
+app.use((req, res, next) => {
+  if (typeof req.isAuthenticated === 'function' && req.isAuthenticated()) {
+    applyPrivateCacheHeaders(res);
+  }
+  next();
+});
+
 let db;
 
 // 1. Phase 24 / PR 5 — the GAS emulation layer is gone. We keep the
@@ -151,7 +281,7 @@ const context = new Proxy({}, {
 function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {    // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md: thin delegate.
     // The scriptlet-eval + include-resolution + escape work that lived inline
     // (via vm.runInContext against a GAS-shaped VM context) has moved to
-    // server/render-template.mjs. That module reads globalThis directly
+    // server/legacy/render-template.mjs. That module reads globalThis directly
   // and supports recursive include with cycle detection — semantics
   // identical to the inline version for every pattern this codebase uses:
   // <?!= include ?>, <?!= expr ?>, <?= expr ?> (with typeof guards inside
@@ -160,6 +290,11 @@ function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {  
   // render Express routes) keep working unchanged.
   return renderTemplateImpl(filename, templateVars, _callStack);
 }
+// PR-R1.4 — the legacy scriptlet evaluator remains the active server-side
+// renderer but is now isolated under server/legacy/ with a deny-list
+// expression guard. Runtime usage is measurable via
+// legacy/render-template.mjs → getRenderTemplateStats().
+bootLog('LEGACY', 'render-template evaluator active (server/legacy/render-template.mjs — guarded + measured)');
 
 
 const userSchema = new mongoose.Schema({
@@ -204,45 +339,24 @@ const userSchema = new mongoose.Schema({
 const User = mongoose.model('User', userSchema);
 
 // ============================================
-// EMAIL — Resend SDK
+// EMAIL — single service (PR-R1.5)
 // ============================================
-const _resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const resendClient = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'atb1983@gmail.com';
-bootLog('CONFIG', 'Email provider: ' + (_resend ? 'Resend (live)' : 'dev simulator'));
-
-async function sendEmail({ to, subject, html }) {
-  // Determine FROM address dynamically to use loaded config, falling back to the Resend dev address.
-  const fromEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_onboarding :   'onboarding@resend.dev';
-  const toEmail = (context.CONFIG && context.CONFIG.EMAIL) ? context.CONFIG.EMAIL.DEV_to_email : 'onboarding@resend.dev';
-
-  const FROM_ADDRESS = `Trip Dialed <${fromEmail}>`;
-  const TO_ADDRESS = `Trip Dialed <${toEmail}>`; // TODO Remove this once we have the domain verirfied !
-
-  if (!_resend) {
-    // Dev mode: print to console
-    console.log('\n\n\x1b[33m📧 ========== DEV EMAIL SIMULATION ========== 📧\x1b[0m');
-    console.log(`\x1b[36mTo:\x1b[0m      ${TO_ADDRESS}`);
-    console.log(`\x1b[36mFrom:\x1b[0m    ${FROM_ADDRESS}`);
-    console.log(`\x1b[36mSubject:\x1b[0m ${subject}`);
-    const links = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-    if (links.length > 0) {
-      console.log('\x1b[32mAction Link:\x1b[0m \x1b[4m' + links[0] + '\x1b[0m');
-    }
-    console.log('\x1b[33m==============================================\x1b[0m\n\n');
-    return { devMode: true };
-  }
-  const { data, error } = await _resend.emails.send({
-    from: FROM_ADDRESS, to: TO_ADDRESS, subject, html });
-  if (error) {
-    console.error(`📧 Resend error sending to ${TO_ADDRESS}:`, error);
-    throw new Error(error.message || 'Email send failed');
-  }
-  console.log(`📧 Email sent to ${to} via Resend: ${data?.id}`);
-  return data;
-}
+const emailService = createEmailService({
+  isProduction: productionEnvironment,
+  // Resolve lazily: context.CONFIG is populated after boot's loadScripts.
+  fromAddress: () => process.env.EMAIL_FROM
+    || (context.CONFIG && context.CONFIG.EMAIL && context.CONFIG.EMAIL.DEV_onboarding)
+    || 'onboarding@resend.dev',
+  allowDevSend: process.env.EMAIL_ALLOW_DEV_SEND === 'true',
+  client: resendClient,
+});
+bootLog('CONFIG', 'Email provider: ' + (emailService.canSendReal() ? 'Resend (live)' : 'dev simulator')
+  + ' (recipients honored, HTML escaped, plain-text alternatives included)');
 
 function getBaseUrl(req) {
-  return process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
+  return getEmailBaseUrl({ configuredBaseUrl: process.env.APP_BASE_URL, req });
 }
 
 // ============================================
@@ -279,12 +393,15 @@ async function verifyTurnstileToken(req) {
     formBody.append('response', token);
     if (remoteIp) formBody.append('remoteip', remoteIp);
 
-    const verifyRes = await fetch(
+    // PR-R1.6: unified transport — bounded timeout, redacted logging, and
+    // stable errors; POST is not auto-retried (non-idempotent).
+    const verifyRes = await externalFetch(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formBody.toString()
+        body: formBody.toString(),
+        timeoutMs: 5000
       }
     );
     const verifyData = await verifyRes.json();
@@ -338,30 +455,34 @@ function setupAuthentication() {
     }
   ));
 
-  passport.use(new GoogleStrategy({
-    clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
-    callbackURL: callbackURL
-  },
-    async (accessToken, refreshToken, profile, done) => {
-      try {
-        const existingUser = await User.findOne({ googleId: profile.id });
-        if (existingUser) {
-          return done(null, existingUser);
+  if (process.env.GOOGLE_AUTH_CLIENT_ID && process.env.GOOGLE_AUTH_CLIENT_SECRET) {
+    passport.use(new GoogleStrategy({
+      clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
+      callbackURL: callbackURL
+    },
+      async (accessToken, refreshToken, profile, done) => {
+        try {
+          const existingUser = await User.findOne({ googleId: profile.id });
+          if (existingUser) {
+            return done(null, existingUser);
+          }
+          const newUser = await new User({
+            googleId: profile.id,
+            displayName: profile.displayName,
+            email: profile.emails[0].value,
+            photo: profile.photos[0].value,
+            isEmailVerified: true, // Google-authenticated emails are already verified
+          }).save();
+          done(null, newUser);
+        } catch (err) {
+          done(err);
         }
-        const newUser = await new User({
-          googleId: profile.id,
-          displayName: profile.displayName,
-          email: profile.emails[0].value,
-          photo: profile.photos[0].value,
-          isEmailVerified: true, // Google-authenticated emails are already verified
-        }).save();
-        done(null, newUser);
-      } catch (err) {
-        done(err);
       }
-    }
-  ));
+    ));
+  } else {
+    console.warn('[AUTH] Google OAuth is not configured; Google sign-in is disabled.');
+  }
 
   passport.serializeUser((user, done) => {
     done(null, user.id);
@@ -374,7 +495,7 @@ function setupAuthentication() {
   });
 
   // Local auth routes
-  app.post('/api/auth/register', async (req, res) => {
+  app.post('/api/auth/register', rateLimits.register, async (req, res) => {
     try {
       const { username, email, password } = req.body;
 
@@ -395,8 +516,11 @@ function setupAuthentication() {
         $or: [{ email }, { username }]
       });
 
+      // PR-R0.3 — normalize registration failures so the response does not
+      // reveal whether an email/username is already registered (account
+      // enumeration). Same 400 status, generic message.
       if (existingUser) {
-        return res.status(400).json({ error: 'User with this email or username already exists' });
+        return res.status(400).json({ error: 'Unable to create an account with those details. Please try again.' });
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
@@ -417,10 +541,11 @@ function setupAuthentication() {
       const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
       const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
 
-      await sendEmail({
+      await emailService.send({
         to: newUser.email,
         subject: 'Trip Dialed - Verify Your Email',
-        html: emailHtml
+        html: emailHtml,
+        text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
       });
 
       await newUser.save();
@@ -436,13 +561,9 @@ function setupAuthentication() {
         }
         return res.status(201).json({
           success: true,
-          user: {
-            id: newUser._id,
-            username: newUser.username,
-            email: newUser.email,
-            displayName: newUser.displayName,
-            isEmailVerified: newUser.isEmailVerified
-          }
+          // PR-R1.2: canonical public-user DTO (allowlist — secrets can
+          // never leak even if the schema gains fields).
+          user: toPublicUser(newUser)
         });
       });
     } catch (err) {
@@ -451,7 +572,7 @@ function setupAuthentication() {
     }
   });
 
-  app.post('/api/auth/login', async (req, res, next) => {
+  app.post('/api/auth/login', rateLimits.login, async (req, res, next) => {
     // Run the captcha check before delegating to Passport so a missing or
     // invalid token short-circuits the auth flow with a clear 400 error
     // rather than a generic 401 from the LocalStrategy.
@@ -473,41 +594,43 @@ function setupAuthentication() {
         }
         return res.json({
           success: true,
-          user: {
-            id: user._id,
-            username: user.username,
-            email: user.email,
-            displayName: user.displayName,
-            isEmailVerified: user.isEmailVerified
-          }
+          // PR-R1.2: canonical public-user DTO.
+          user: toPublicUser(user)
         });
       });
     })(req, res, next);
   });
 
   app.post('/api/auth/logout', (req, res) => {
-    req.logout((err) => {
-      if (err) {
+    req.logout((logoutError) => {
+      if (logoutError) {
         return res.status(500).json({ error: 'Logout failed' });
       }
-      res.json({ success: true });
+      req.session.destroy((sessionError) => {
+        if (sessionError) {
+          return res.status(500).json({ error: 'Logout failed' });
+        }
+        res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env));
+        return res.json({ success: true });
+      });
     });
   });
+
+  // PR-R0.4 — CSRF token issuance. Returns the session-bound synchronizer
+  // token and mirrors it into the non-HttpOnly td_csrf_token cookie so
+  // fetch() callers can echo it as X-CSRF-Token and sendBeacon telemetry
+  // presents it automatically. Browser requests are additionally protected
+  // by same-origin Origin/Referer validation, so this endpoint is the
+  // documented contract for non-browser/API clients: call it once with the
+  // session cookie, then send the token header on every mutation.
+  app.get('/api/auth/csrf', createCsrfTokenHandler(process.env));
 
   app.get('/api/auth/check', (req, res) => {
     if (req.isAuthenticated()) {
       return res.json({
         authenticated: true,
-        user: {
-          id: req.user._id,
-          username: req.user.username,
-          email: req.user.email,
-          displayName: req.user.displayName,
-          photo: req.user.photo,
-          authType: req.user.authType,
-          isEmailVerified: req.user.isEmailVerified,
-          isDeveloper: req.user.isDeveloper
-        }
+        // PR-R1.2: canonical public-user DTO.
+        user: toPublicUser(req.user)
       });
     }
     res.json({ authenticated: false });
@@ -567,7 +690,7 @@ function setupAuthentication() {
     }
   });
 
-  app.post('/api/user/network-totals', ensureAuthenticated, async (req, res) => {
+  app.post('/api/user/network-totals', ensureAuthenticated, rateLimits.networkTotals, async (req, res) => {
     try {
       const deltaDown = Number(req.body && req.body.deltaDown) || 0;
       const deltaUp = Number(req.body && req.body.deltaUp) || 0;
@@ -625,13 +748,20 @@ function setupAuthentication() {
       // mean the client sees a key like `"abc123"` with literal quote
       // characters while GAS-side readers of the same env var would see
       // `abc123`. Both consumers should agree on the unquoted value.
+      // PR-R1.1: stored values are encrypted envelopes; decrypt here so the
+      // browser gets plaintext (the §3.4 migration exception for client-side
+      // providers). `status` is an additive masked DTO — it never carries
+      // usable key material and is safe for any consumer that only needs
+      // configured/masked status.
+      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
       const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
-      const effectiveApiKeys = buildEffectiveApiKeys(user.apiKeys || {}, devEnvKeys);
+      const effectiveApiKeys = buildEffectiveApiKeys(plainUserKeys, devEnvKeys);
       res.json({
-        apiKeys: user.apiKeys || {},
+        apiKeys: plainUserKeys,
         isDeveloper: user.isDeveloper,
         devEnvKeys,
-        effectiveApiKeys
+        effectiveApiKeys,
+        status: buildApiKeyStatusDto(effectiveApiKeys)
       });
     } catch (err) {
       console.error('Get API keys error:', err);
@@ -639,7 +769,7 @@ function setupAuthentication() {
     }
   });
 
-  app.post('/api/auth/api-keys', ensureAuthenticated, async (req, res) => {
+  app.post('/api/auth/api-keys', ensureAuthenticated, rateLimits.apiKeys, async (req, res) => {
     try {
       const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
       const user = await User.findById(req.user.id);
@@ -647,13 +777,14 @@ function setupAuthentication() {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      user.apiKeys = {
+      // PR-R1.1: encrypt at rest. Empty values stay '' (nothing to protect).
+      user.apiKeys = apiKeyCrypto.encryptApiKeys({
         openweather: openweather || '',
         nasa: nasa || '',
         ipgeolocation: ipgeolocation || '',
         unsplash: unsplash || '',
         openrouteservice: openrouteservice || ''
-      };
+      }, apiKeyEncryptionKey);
       user.markModified('apiKeys');
       await user.save();
       // Phase 36 PR-N — return the freshly merged effectiveApiKeys so
@@ -661,21 +792,36 @@ function setupAuthentication() {
       // mirror in public/index.html) can update window.currentPluginsApiKeys
       // without a follow-up GET round-trip. Devs get .env keys back as
       // the effective runtime key; non-devs get just their saved keys.
+      // `status` is the additive masked DTO (PR-R1.1).
+      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys, apiKeyEncryptionKey);
       const effectiveApiKeys = buildEffectiveApiKeys(
-        user.apiKeys,
+        plainUserKeys,
         user.isDeveloper ? getDevEnvKeys() : {}
       );
-      res.json({ success: true, message: 'API keys saved successfully.', effectiveApiKeys });
+      res.json({
+        success: true,
+        message: 'API keys saved successfully.',
+        effectiveApiKeys,
+        status: buildApiKeyStatusDto(effectiveApiKeys)
+      });
     } catch (err) {
       console.error('Save API keys error:', err);
       res.status(500).json({ error: 'Failed to save API keys.' });
     }
   });
 
-  app.get('/api/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+  app.get('/api/auth/google', (req, res, next) => {
+    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
+      return res.status(503).json({ error: 'Google sign-in is not configured.' });
+    }
+    return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
+  });
 
   // Enhanced callback with detailed error logging
   app.get('/api/auth/google/callback', (req, res, next) => {
+    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
+      return res.status(503).json({ error: 'Google sign-in is not configured.' });
+    }
     passport.authenticate('google', (err, user, info) => {
       if (err) {
         console.error("DETAILED OAUTH ERROR:", err);
@@ -700,7 +846,18 @@ function setupAuthentication() {
   });
 
   app.get('/api/auth/logout', (req, res) => {
-    req.logout(() => res.redirect('/login.html'));
+    req.logout((logoutError) => {
+      if (logoutError) {
+        return res.status(500).send('Logout failed');
+      }
+      req.session.destroy((sessionError) => {
+        if (sessionError) {
+          return res.status(500).send('Logout failed');
+        }
+        res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env));
+        return res.redirect('/login.html');
+      });
+    });
   });
 
   // Email Verification Route
@@ -729,7 +886,7 @@ function setupAuthentication() {
   });
 
   // Forgot Password Route
-  app.post('/api/auth/forgot-password', async (req, res) => {
+  app.post('/api/auth/forgot-password', rateLimits.forgotPassword, async (req, res) => {
     try {
       const { email } = req.body;
       const user = await User.findOne({ email, authType: 'local' });
@@ -742,7 +899,12 @@ function setupAuthentication() {
 
         const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
         const emailHtml = `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`;
-        await sendEmail({ to: user.email, subject: 'Trip Dialed - Password Reset', html: emailHtml });
+        await emailService.send({
+          to: user.email,
+          subject: 'Trip Dialed - Password Reset',
+          html: emailHtml,
+          text: 'A password reset was requested for your Trip Dialed account. Open this link to choose a new password (valid for 1 hour): ' + resetUrl
+        });
       }
 
       res.json({ success: true, message: 'If an account with that email exists, a password reset link has been sent.' });
@@ -753,7 +915,7 @@ function setupAuthentication() {
   });
 
   // Reset Password Route
-  app.post('/api/auth/reset-password', async (req, res) => {
+  app.post('/api/auth/reset-password', rateLimits.resetPassword, async (req, res) => {
     try {
       const { token, password } = req.body;
       const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
@@ -821,14 +983,42 @@ function setupAuthentication() {
         }
       }
 
-      // Delete the user from DB
-      await User.findByIdAndDelete(req.user.id);
+      // PR-R1.8: delete every user-owned collection (trips, logs,
+      // favourites, gear, rules, drafts, crew, feedback, sheets), sweep
+      // leftover sessions, then delete the user document. Idempotent.
+      const userId = req.user._id.toString();
+      const deletion = await deleteUserData(db, userId, { deleteUserDoc: true });
+      const remaining = await verifyUserDataDeleted(db, userId);
+
+      // If any owned records remain (collection-level errors), surface an
+      // auditable pending state instead of claiming success.
+      const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
+      const pending = Object.keys(remaining);
 
       req.logout((err) => {
         if (err) {
           return res.status(500).json({ error: 'Failed to clear session.' });
         }
-        res.json({ success: true, message: 'Account deleted.' });
+        if (hadErrors || pending.length > 0) {
+          return res.status(500).json({
+            success: false,
+            message: 'Account deletion is incomplete. Please contact support or retry.',
+            pending,
+            deletion: {
+              collections: deletion.collections,
+              sessions: deletion.sessions,
+              users: deletion.users,
+            },
+          });
+        }
+        res.json({
+          success: true,
+          message: 'Account deleted.',
+          deletion: {
+            collections: deletion.collections,
+            sessions: deletion.sessions,
+          },
+        });
       });
     } catch (err) {
       console.error('Delete account error:', err);
@@ -837,7 +1027,7 @@ function setupAuthentication() {
   });
 
   // POST endpoint to receive user feedback
-  app.post('/api/feedback', ensureAuthenticated, async (req, res) => {
+  app.post('/api/feedback', ensureAuthenticated, rateLimits.feedback, async (req, res) => {
     try {
       const { text, type = 'feedback' } = req.body;
       if (!text || !text.trim()) {
@@ -861,17 +1051,21 @@ function setupAuthentication() {
         console.warn('DB connection not fully established, logging feedback:', text);
       }
 
-      // Send confirmation email to the user
+      // Send confirmation email to the user. User-controlled values are
+      // HTML-escaped before interpolation (PR-R1.5); plain-text is derived
+      // from the HTML body by the service.
       try {
-        await sendEmail({
+        const escapedName = emailService.escapeHtml(userName);
+        const escapedFeedback = emailService.escapeHtml(text);
+        await emailService.send({
           to: userEmail,
           subject: 'Trip Dialed — Thanks for your feedback! 🙌',
           html: `
             <div style="font-family:sans-serif;max-width:540px;margin:0 auto;color:#1a1a2e;">
-              <h2 style="color:#3498db;">Thanks for reaching out, ${userName}!</h2>
+              <h2 style="color:#3498db;">Thanks for reaching out, ${escapedName}!</h2>
               <p>We've received your message and will review it shortly.</p>
               <blockquote style="border-left:3px solid #3498db;margin:16px 0;padding:8px 16px;background:#f0f7ff;border-radius:4px;color:#333;">
-                ${text.replace(/\n/g, '<br>')}
+                ${escapedFeedback.replace(/\r\n|\r|\n/g, '<br>')}
               </blockquote>
               <p style="color:#666;font-size:13px;">— Trip Dialed Team</p>
             </div>
@@ -881,20 +1075,26 @@ function setupAuthentication() {
         console.warn('Could not send feedback confirmation email:', emailErr.message);
       }
 
-      // Notify admin
+      // Notify admin. In dev-simulation mode the configured dev inbox is
+      // used (nothing is actually sent); in real-send mode the admin
+      // address is honored. User-controlled values are escaped.
       try {
-        const adminRecipient = !_resend && context.CONFIG?.EMAIL?.DEV_to_email
+        const adminRecipient = !emailService.canSendReal() && context.CONFIG?.EMAIL?.DEV_to_email
           ? context.CONFIG.EMAIL.DEV_to_email
           : ADMIN_EMAIL;
-        await sendEmail({
+        const escapedType = emailService.escapeHtml(type);
+        const escapedName = emailService.escapeHtml(userName);
+        const escapedEmail = emailService.escapeHtml(userEmail);
+        const escapedText = emailService.escapeHtml(text);
+        await emailService.send({
           to: adminRecipient,
           subject: `📬 New ${type} from ${userName} <${userEmail}>`,
           html: `
             <div style="font-family:sans-serif;max-width:540px;color:#1a1a2e;">
-              <h3>New ${type} received</h3>
-              <p><strong>From:</strong> ${userName} (${userEmail})</p>
+              <h3>New ${escapedType} received</h3>
+              <p><strong>From:</strong> ${escapedName} (${escapedEmail})</p>
               <blockquote style="border-left:3px solid #e67e22;margin:16px 0;padding:8px 16px;background:#fff8f0;border-radius:4px;">
-                ${text.replace(/\n/g, '<br>')}
+                ${escapedText.replace(/\r\n|\r|\n/g, '<br>')}
               </blockquote>
             </div>
           `
@@ -911,7 +1111,7 @@ function setupAuthentication() {
   });
 
   // Resend Verification Email Route (no auth required — unverified users can't log in)
-  app.post('/api/auth/resend-verification', async (req, res) => {
+  app.post('/api/auth/resend-verification', rateLimits.resendVerification, async (req, res) => {
     try {
       let user;
 
@@ -936,10 +1136,11 @@ function setupAuthentication() {
       const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
       const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
 
-      await sendEmail({
+      await emailService.send({
         to: user.email,
         subject: 'Trip Dialed - Verify Your Email',
-        html: emailHtml
+        html: emailHtml,
+        text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
       });
 
       await user.save();
@@ -1097,6 +1298,19 @@ async function startServer() {
 
     console.log(`Using database: "${dbName}"`);
     db = client.db(dbName);
+
+    // PR-R1.8: create all declared compound indexes at startup. Failures
+    // are logged loudly (never silently deferred to first use like the old
+    // lazy `try { createIndex } catch (_) {}` handler sites).
+    const indexResult = await ensureIndexes(db);
+    for (const failure of indexResult.failed) {
+      console.error(`[INDEX] Failed to create index on ${failure.collection}: ${failure.error}`);
+    }
+    if (indexResult.failed.length > 0) {
+      console.error(`[INDEX] ${indexResult.failed.length} index creation(s) failed — see lines above. Resolve before relying on uniqueness constraints.`);
+    } else {
+      console.log(`[INDEX] ${indexResult.created.length} indexes ensured at startup.`);
+    }
 
     context.db = db; // Pass the db object to the VM context
 
@@ -1661,7 +1875,7 @@ try {
                 try {
                   // renderTemplate is hoisted at the top of server.js —
                   // closes over renderTemplateImpl from
-                  // server/render-template.mjs, which reads
+                  // server/legacy/render-template.mjs, which reads
                   // globalThis and supports recursive
                   // `<?!= include('X') ?>` directives.
                   return renderTemplate(name, vars);
@@ -1749,15 +1963,15 @@ try {
     //   addLogicRule          = z.tuple([z.string().min(1), looseObj]) // section, payload
     //   copyLogicRule         = z.tuple([stringKey, stringKey])
     //   duplicateLogicRule    = z.tuple([stringKey, stringKey])
-    //   importCSVRules        = z.tuple([z.array(looseObj)])           // CSV rows
+    //   importCSVRules        = z.tuple([section, z.array(looseObj)])   // (section, rows)
     //   exportLogicRules      = z.tuple([z.string().optional()])
-    //   importDefaultRules    = z.tuple([])
+    //   importDefaultRules    = z.tuple([z.string().min(1)])          // section
     //
     // SCHEMA PIN: addLogicRule is z.tuple([z.string().min(1), looseObj])
     // — the leading string slot is the ruleSection. Phase 16 PR-N
     // tightened this after the broken z.tuple([looseObj]) shape caused
     // every add call to fail Zod with "Too big: expected array to have
-    // <=1 items". Don't drop the leading string without updating this
+    // at most 1 item". Don't drop the leading string without updating this
     // stub's signature — the api.service.tests.js Phase 16 group
     // pins the exact shape.
     //
@@ -2389,8 +2603,11 @@ try {
         var description = undefined;
         try {
           var summaryUrl = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiTitle;
-          var summaryRes = await fetch(summaryUrl, {
-            headers: { 'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)' }
+          // PR-R1.6: unified transport — bounded timeout, response-size cap,
+          // and redacted logging. GET is retried per the idempotent policy.
+          var summaryRes = await externalFetch(summaryUrl, {
+            headers: { 'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)' },
+            timeoutMs: 8000
           });
           if (summaryRes.ok) {
             var summary = await summaryRes.json();
@@ -2601,7 +2818,7 @@ try {
     // 5) getGearLogicHtml — allowlisted in server/rpc-schemas.js since
     //    Phase 11 (widened from z.tuple([]) to permissive after the
     //    Logic Tuner fired `Validation failed for 'getGearLogicHtml':
-    //    Too big: expected array to have <=0 items` when the client
+    //    Too big: expected array to have at most 0 items` when the client
     //    called `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`).
     //    Called by Component_LogicTuner.html / public/fragments/logic-tuner.html
     //    `loadGearLogicManager()` after the fragment + FragmentLoader have
@@ -3168,7 +3385,8 @@ try {
       const ZERO_STATS = { engineRulesCount: 0, tripsCount: 0, favoritesCount: 0, gearCount: 0 };
       const getUserProfileStats = async () => {
         try {
-          const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+          const currentUser = getCurrentUser();
+          const userId = currentUser ? (currentUser.id || currentUser._id) : null;
           if (!userId) {
             // Unauthenticated / pre-dispatch path — return the zeros
             // object so any future caller that destructures these four
@@ -3530,7 +3748,7 @@ app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) =
 // `context[method](...args)` pattern which could be probed by any
 // client (or `curl` bot) that knew a function name registered by
 // `loadScripts()`.
-app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
+app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
   const { method, args } = req.body || {};
   const userId = req.user._id.toString();
 
@@ -3574,7 +3792,9 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       id: userId,
       email: req.user.email,
       isDeveloper: req.user.isDeveloper || false,
-      apiKeys: req.user.apiKeys || {}
+      // PR-R1.1: stored envelopes are decrypted for the server-side provider
+      // boundary (PropertiesService.getProperty reads these server-side).
+      apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
     };
     try {
       const col = db.collection('gear_logic_rules');
@@ -3882,7 +4102,8 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   if (method === 'getCrewMembers') {
     try {
       var crewCol = db.collection('crew_members');
-      var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).toArray();
+      // PR-R1.8: bounded read — stable sort + default limit.
+      var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
       return res.json({ result: members });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
@@ -3951,7 +4172,8 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   if (method === 'getFavouritePlaces') {
     try {
       var favCol = db.collection('favourite_places');
-      var favs = await favCol.find({ userId }).sort({ createdAt: -1 }).toArray();
+      // PR-R1.8: bounded read — stable sort + default limit.
+      var favs = await favCol.find({ userId }).sort({ createdAt: -1 }).limit(1000).toArray();
       return res.json({ result: favs });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
@@ -3998,7 +4220,9 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   if (method === 'getGearItems') {
     try {
       var col = db.collection('gear_items');
-      var items = await col.find({ userId }).toArray();
+      // PR-R1.8: bounded read — gear items are per-user but unbounded by
+      // default; a generous default limit keeps memory bounded.
+      var items = await col.find({ userId }).limit(5000).toArray();
       return res.json({ result: items });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
@@ -4149,7 +4373,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   if (method === 'importDefaultRules') {
     const [section] = validArgs;
     try {
-      context.currentUser = { id: userId, email: req.user.email, isDeveloper: req.user.isDeveloper || false, apiKeys: req.user.apiKeys || {} };
+      context.currentUser = { id: userId, email: req.user.email, isDeveloper: req.user.isDeveloper || false, apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey) };
       globalThis.currentUser = context.currentUser;
       if (context.GearRepositoryInstance) context.GearRepositoryInstance.userId = userId;
 
@@ -4195,8 +4419,9 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
   if (method === 'getUserLogicRules') {
     try {
       var col = db.collection('gear_logic_rules');
-      var clothingRules = await col.find({ userId, section: 'clothing' }).toArray();
-      var sleepRules = await col.find({ userId, section: 'sleep' }).toArray();
+      // PR-R1.8: bounded reads — per-user logic rules are capped by default.
+      var clothingRules = await col.find({ userId, section: 'clothing' }).limit(2000).toArray();
+      var sleepRules = await col.find({ userId, section: 'sleep' }).limit(2000).toArray();
       // Phase 137: overrides layer retired — rules are returned as-is with no merge.
       return res.json({ result: { clothing: clothingRules, sleep: sleepRules } });
     } catch (e) {
@@ -4222,10 +4447,16 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     }
   }
 
-  // importCSVRules(rows) — bulk-insert CSV-imported rules.
-  // rows is an array of rule objects; each must carry a `section` field.
+  // importCSVRules(section, rows) — bulk-insert CSV-imported rules.
+  // The real client contract is 2 positional args: the section string and
+  // the parsed rules array (src/components/logicTuner/logicTuner.html:
+  // `API.rpc('importCSVRules', section, parsedRules)`). The previous
+  // schema/handler pair expected a single `rows` array, which rejected
+  // every real call with VALIDATION_ERROR (and would have misread the
+  // section string as `rows` had validation passed). Rows may still carry
+  // their own `section` field; the explicit arg wins as the default.
   if (method === 'importCSVRules') {
-    const [rows] = validArgs;
+    const [section, rows] = validArgs;
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.json({ result: { success: true, count: 0, note: 'no rows to import' } });
     }
@@ -4242,7 +4473,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
         }
         return {
           userId,
-          section: clean.section || 'clothing',
+          section: clean.section || section || 'clothing',
           key: clean.key || '',
           activity: clean.activity,
           temp: clean.temp,
@@ -4275,7 +4506,8 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       const col = db.collection('gear_logic_rules');
       const query = { userId };
       if (section) query.section = section;
-      const rules = await col.find(query).toArray();
+      // PR-R1.8: bounded read — export caps the rule set by default.
+      const rules = await col.find(query).limit(2000).toArray();
       const cols = ['section', 'key', 'activity', 'temp', 'loadout',
         'active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories',
         'pad', 'tent', 'bag', 'base'];
@@ -4315,8 +4547,9 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
       id: userId,
       email: req.user.email,
       isDeveloper: req.user.isDeveloper || false,
-      // Pass API keys into the context for PropertiesService to use
-      apiKeys: req.user.apiKeys || {}
+      // Pass API keys into the context for PropertiesService to use.
+      // PR-R1.1: decrypt the stored envelopes for this server-side boundary.
+      apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
     };
     context.currentUser = currentUser;
     // Phase 7: mirror onto globalThis so .mjs files (which evaluate
@@ -4337,34 +4570,31 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     if (context.GearRepositoryInstance) {
       context.GearRepositoryInstance.userId = userId;
     }
-    const result = await context[method](...validArgs);
+    // PR-R1.8: bind the AsyncLocalStorage user context for the full async
+    // chain of the handler so every awaited repository/service read sees
+    // this request's user. Concurrent requests can never observe another
+    // request's user (the old globalThis.currentUser mirror race is gone).
+    const result = await runWithUser(currentUser, () => context[method](...validArgs));
     res.json({ result });
   } catch (err) {
     console.error(`[RPC Error] in method '${method}':`, err);
     res.json({ error: err.message, code: 'RPC_EXECUTION_ERROR' });
   } finally {
-    // Phase 7: best-effort cleanup of `globalThis.currentUser`.
-    //
-    // Today this is benign — the only consumer (src/services/AstroEventsService.mjs)
-    // reads it from inside a fully-synchronous `fetchEvents`, so the
-    // read happens BEFORE the `await` yields the event loop. No
-    // interleaving is possible.
-    //
-    // If a future contributor adds an `await` to a read site (or
-    // introduces another globalThis.currentUser reader), this
-    // pattern is no longer safe — the cleanup can clobber another
-    // in-flight request's mirror. The correct fix in that case is
-    // to switch the mirror to `AsyncLocalStorage` (Node 14+, built
-    // into `async_hooks`) and drop this finally block.
-    //
-    // For now, `delete` (not `= undefined`) so `typeof currentUser
-    // !== 'undefined'` checks in consumers behave correctly.
+    // Legacy mirror cleanup retained for classic-script compatibility only.
+    // PR-R1.8 replaced the mirror as the authoritative per-request user
+    // with AsyncLocalStorage (server/user-context.js): the handler above
+    // runs inside runWithUser(currentUser, ...), so every migrated reader
+    // (repositories, Utils/EnvKey.mjs, Component_Inspiration, stats) reads
+    // the ALS store — which is cleaned up automatically when the async
+    // context completes. `delete` (not `= undefined`) so legacy `typeof
+    // currentUser !== 'undefined'` checks in unmigrated classic readers
+    // keep behaving correctly.
     delete globalThis.currentUser;
   }
 });
 
 // POST endpoint to save trips
-app.post('/api/trips', ensureAuthenticated, async (req, res) => {
+app.post('/api/trips', ensureAuthenticated, rateLimits.trips, async (req, res) => {
   try {
     const payload = req.body;
     if (!payload || Object.keys(payload).length === 0) {
@@ -4393,23 +4623,35 @@ app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
     const userIdStr = req.user._id.toString();
     console.log(`> [SYSTEM] Initiating factory reset for user: ${req.user.email} (${userIdStr})`);
 
-    // 1. Delete user trips
-    await db.collection("trips").deleteMany({ userId: userIdStr });
+    // PR-R1.8: delete every user-owned collection via the canonical
+    // manifest (trips, logs, favourite_places + favorite_places, gear,
+    // rules, drafts, crew, feedback, sheets) and sweep leftover sessions.
+    // The account document is kept (this is a data reset, not deletion).
+    const deletion = await deleteUserData(db, userIdStr, { deleteUserDoc: false });
+    const remaining = await verifyUserDataDeleted(db, userIdStr);
+    const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
+    const pending = Object.keys(remaining);
 
-    // 2. Delete user trip logs
-    await db.collection("trip_logs").deleteMany({ userId: userIdStr });
-
-    // 3. Delete user favorite places
-    await db.collection("favourite_places").deleteMany({ userId: userIdStr });
-
-    // 4. Logout session
+    // Logout session
     req.logout((err) => {
       if (err) {
         console.error('Logout error during reset:', err);
         return res.status(500).json({ error: 'Failed to logout after reset' });
       }
       req.session.destroy(() => {
-        res.json({ success: true, message: 'User account and all data have been completely deleted.' });
+        if (hadErrors || pending.length > 0) {
+          return res.status(500).json({
+            success: false,
+            message: 'Factory reset is incomplete. Some user data could not be removed.',
+            pending,
+            deletion: deletion.collections,
+          });
+        }
+        res.json({
+          success: true,
+          message: 'All user data has been reset.',
+          deletion: deletion.collections,
+        });
       });
     });
 

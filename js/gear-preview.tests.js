@@ -21,7 +21,6 @@ import assert from 'node:assert/strict';
 // safe in a Node environment without jsdom. The side-effect attach
 // guards on `typeof window !== 'undefined'` so it no-ops server-side.
 globalThis.window = globalThis.window || {};
-// eslint-disable-next-line import/first
 const utils = await import('./gear-preview.mjs');
 
 test('module exposes the 3 documented functions', () => {

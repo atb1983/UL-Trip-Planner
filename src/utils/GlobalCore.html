@@ -30,6 +30,21 @@
 <script>
   // Polyfill google.script.run to route via our REST API rpc endpoint in both local dev and production
   if (typeof google === 'undefined') {
+    // PR-R0.4 — session-bound CSRF token cache for the legacy polyfill.
+    // Mirrors js/api.service.mjs's getCsrfToken() so both RPC transports
+    // attach the same X-CSRF-Token header. Degrades to no header on
+    // failure — same-origin browser requests remain protected by the
+    // server's Origin/Referer validation.
+    let __csrfTokenPromise = null;
+    function __getCsrfToken() {
+      if (!__csrfTokenPromise) {
+        __csrfTokenPromise = fetch('/api/auth/csrf', { credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { return (d && d.token) || null; })
+          .catch(function () { __csrfTokenPromise = null; return null; });
+      }
+      return __csrfTokenPromise;
+    }
     function createRunner(successHandler, failureHandler, userObject) {
       return new Proxy({}, {
         get(target, propKey) {
@@ -55,9 +70,12 @@
           }
           return async function (...args) {
             try {
+              const headers = { 'Content-Type': 'application/json' };
+              const csrf = await __getCsrfToken();
+              if (csrf) headers['X-CSRF-Token'] = csrf;
               const response = await fetch('/api/rpc', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ method: propKey, args })
               });
               const data = await response.json();

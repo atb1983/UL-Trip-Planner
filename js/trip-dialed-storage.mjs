@@ -1,0 +1,277 @@
+/**
+ * js/trip-dialed-storage.mjs — versioned, app-owned localStorage namespace.
+ * ====================================================================
+ *
+ * PR-R1.7 (private-data cache and storage contract). The codebase writes
+ * dozens of flat keys directly into `localStorage` with no namespace, so
+ * account/login resets have historically used `localStorage.clear()`,
+ * which also erases unrelated APPLICATION preferences (theme, units,
+ * widget layout, locale) on the same origin.
+ *
+ * This adapter introduces a versioned namespace for app-owned keys:
+ *
+ *     TripDialedStorage.set('td_hist_sort', 'newest')
+ *       → localStorage['tripdialed.storage.v1.td_hist_sort'] = '"newest"'
+ *
+ *   • VERSION-prefixed keys make future format changes a clean one-line
+ *     bump (old keys are simply ignored once the version moves).
+ *   • get() falls back to the legacy FLAT key when the namespaced key is
+ *     absent, so existing users keep their stored preferences while we
+ *     migrate call sites incrementally (new code writes through the
+ *     adapter; set(..., { migrate: true }) retires the flat key).
+ *   • resetOwned() is the app-owned reset: it removes namespaced keys,
+ *     the shared API cache (__app_cache), and the USER-OWNED flat keys
+ *     in the manifest below — but leaves application preferences intact.
+ *     This is what login/logout flows call instead of localStorage.clear().
+ *
+ * Owner classification (the "owner" half of the R1.7 policy contract):
+ *   • USER_OWNED_KEYS / USER_OWNED_PREFIXES — per-user data (gear,
+ *     favourites, trips, journal, mission state, location, stats) that a
+ *     logout or account reset MUST wipe so user B never sees user A's
+ *     data on a shared browser.
+ *   • Everything else is treated as an application preference and is
+ *     preserved across resets (locale, theme, units, widget visibility,
+ *     plugin toggles, dismissed banners, view modes).
+ *
+ * Raw API keys: user-supplied provider keys (pref_apikey_*, map routing
+ * keys) remain application preferences per the documented §3.4
+ * client-provider exception; removing them from localStorage is tracked
+ * with the provider-boundary work, not this reset contract.
+ *
+ * NO `import` statements — GAS include-pipeline gotcha. Exposed as
+ * window.TripDialedStorage for classic-script consumers.
+ */
+
+(function () {
+  'use strict';
+
+  var VERSION = 1;
+  var KEY_NAMESPACE = 'tripdialed.storage';
+  var PREFIX = KEY_NAMESPACE + '.v' + VERSION + '.';
+  var APP_CACHE_KEY = '__app_cache';
+
+  /**
+   * Exact flat localStorage keys that hold USER-OWNED data. A logout or
+   * account reset removes these (plus USER_OWNED_PREFIXES below).
+   * Keep this list in sync with the server-side account-deletion manifest
+   * (PR-R1.8) — both enumerate user-owned client/server state.
+   */
+  var USER_OWNED_KEYS = [
+    // gear closet + gear cache
+    'td_gear_closet',
+    'trip_dialed_master_gear_cache',
+    // favourites / saved places / routes
+    'td_favourite_places',
+    'saved_favorite_places',
+    'td_saved_routes',
+    'td_fav_view_mode',
+    'td_fav_sort_order',
+    'td_fav_group_by',
+    // home / destination / location
+    'td_home_location',
+    'td_dest_location',
+    'dest_location_coords',
+    'dest_location_name',
+    'user_location_name',
+    'user_location_coords',
+    'location_history',
+    // mission / trip / journal state
+    'is_mission_locked',
+    'is_mission_completed',
+    'mission_deployed_at',
+    'mission_just_completed',
+    'journal_draft',
+    'journal_mode',
+    'gear_checklist_state',
+    'active_mission_photo_url',
+    'last_mission_params',
+    'td_active_trip_briefing_expanded',
+    'td_shell_designer_draft',
+    // user profile / stats / roster / tier / achievements
+    'td_user_profile',
+    'td_user_stats',
+    'td_achievements',
+    'user_tier',
+    'crew_explorers_list',
+    'crew_partners_list',
+    'crew_partner_icon',
+    // custom gear-logic rules (per-user) + their derived counters
+    'gear_logic_overrides',
+    'glm_rules_count',
+    'glm_rules_count_ts',
+    // last computed trip plan (location/gear/weather detail)
+    'lastApiResult',
+    // location-derived caches + astro cache
+    'td_astro_events_v3',
+    'nearby_discovery_cache',
+    'nearby_inspiration_cache',
+    'trip_dialed_pastLogs_cache',
+    'td_discovery_places',
+    // transient auth/login flags
+    'show_dashboard_on_load',
+    'td_signed_in_once'
+  ];
+
+  /**
+   * Prefix patterns for user-owned keys that are generated per-record
+   * (e.g. `journal-section-<date>`, `insp_cache_favorites`).
+   */
+  var USER_OWNED_PREFIXES = [
+    'journal-section-',
+    'insp_cache_',
+    'notif_trip_',
+    'notif_day_'
+  ];
+
+  /** Wrap a key in the versioned namespace. */
+  function nsKey(key) {
+    return PREFIX + key;
+  }
+
+  /** Safe JSON parse; returns null when the value is not JSON data. */
+  function tryJsonParse(value) {
+    if (typeof value !== 'string') return null;
+    try {
+      return JSON.parse(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  var TripDialedStorage = {
+    VERSION: VERSION,
+    KEY_NAMESPACE: KEY_NAMESPACE,
+
+    /**
+     * Read a value. Prefers the versioned namespaced key; falls back to
+     * the legacy flat key when the namespaced one is absent (incremental
+     * migration: existing stored data keeps working until the next write
+     * retires the flat key via set(key, value, { migrate: true })).
+     * @param {string} key - logical key (no namespace prefix).
+     * @param {*} [fallback] - returned when neither key holds a value.
+     * @returns {*} parsed value (JSON-decoded) or the raw legacy string.
+     */
+    get: function (key, fallback) {
+      try {
+        var namespaced = window.localStorage.getItem(nsKey(key));
+        if (namespaced !== null && namespaced !== undefined) {
+          var parsed = tryJsonParse(namespaced);
+          return parsed !== null ? parsed : namespaced;
+        }
+        var legacy = window.localStorage.getItem(key);
+        if (legacy !== null && legacy !== undefined) {
+          var legacyParsed = tryJsonParse(legacy);
+          return legacyParsed !== null ? legacyParsed : legacy;
+        }
+      } catch (_) { /* private mode / quota */ }
+      return fallback;
+    },
+
+    /**
+     * Write a value under the versioned namespace.
+     * @param {string} key - logical key.
+     * @param {*} value - JSON-serializable value.
+     * @param {Object} [opts]
+     * @param {boolean} [opts.migrate] - when true, also remove the legacy
+     *   flat key after a successful namespaced write (retires it).
+     */
+    set: function (key, value, opts) {
+      try {
+        window.localStorage.setItem(nsKey(key), JSON.stringify(value));
+        if (opts && opts.migrate === true) {
+          window.localStorage.removeItem(key);
+        }
+      } catch (_) { /* private mode / quota */ }
+    },
+
+    /** Remove both the namespaced key and the legacy flat key. */
+    remove: function (key) {
+      try {
+        window.localStorage.removeItem(nsKey(key));
+        window.localStorage.removeItem(key);
+      } catch (_) { /* private mode / quota */ }
+    },
+
+    /** @returns {boolean} whether the namespaced OR legacy key holds a value. */
+    has: function (key) {
+      try {
+        return window.localStorage.getItem(nsKey(key)) !== null ||
+               window.localStorage.getItem(key) !== null;
+      } catch (_) {
+        return false;
+      }
+    },
+
+    /** @returns {string[]} logical keys currently stored under the namespace. */
+    listKeys: function () {
+      var keys = [];
+      try {
+        var len = window.localStorage.length;
+        for (var i = 0; i < len; i++) {
+          var raw = window.localStorage.key(i);
+          if (raw && raw.indexOf(KEY_NAMESPACE + '.') === 0) {
+            keys.push(raw.slice(PREFIX.length));
+          }
+        }
+      } catch (_) { /* private mode */ }
+      return keys;
+    },
+
+    /**
+     * Copy a legacy flat key into the namespace and remove the flat key.
+     * Used for one-time migration of a known key.
+     */
+    migrate: function (key) {
+      try {
+        var legacy = window.localStorage.getItem(key);
+        if (legacy === null || legacy === undefined) return;
+        window.localStorage.setItem(nsKey(key), legacy);
+        window.localStorage.removeItem(key);
+      } catch (_) { /* private mode / quota */ }
+    },
+
+    /** @returns {boolean} whether a flat key is classified as user-owned. */
+    isUserOwnedKey: function (key) {
+      if (typeof key !== 'string' || key.length === 0) return false;
+      if (key === APP_CACHE_KEY) return true;
+      if (USER_OWNED_KEYS.indexOf(key) !== -1) return true;
+      for (var i = 0; i < USER_OWNED_PREFIXES.length; i++) {
+        if (key.indexOf(USER_OWNED_PREFIXES[i]) === 0) return true;
+      }
+      return false;
+    },
+
+    /**
+     * App-owned reset: remove every namespaced key, the shared API cache,
+     * and every USER-OWNED flat key (exact + prefix patterns). Application
+     * preferences (locale, theme, units, widget layout, plugin toggles,
+     * view modes, dismissed banners) are intentionally preserved.
+     *
+     * This is the replacement for `localStorage.clear()` in the
+     * login/logout/account-boundary flows (PR-R1.7).
+     */
+    resetOwned: function () {
+      var removed = [];
+      try {
+        var keysToRemove = [];
+        var len = window.localStorage.length;
+        for (var i = 0; i < len; i++) {
+          var key = window.localStorage.key(i);
+          if (key === null || key === undefined) continue;
+          if (key.indexOf(KEY_NAMESPACE + '.') === 0 || this.isUserOwnedKey(key)) {
+            keysToRemove.push(key);
+          }
+        }
+        for (var j = 0; j < keysToRemove.length; j++) {
+          window.localStorage.removeItem(keysToRemove[j]);
+          removed.push(keysToRemove[j]);
+        }
+      } catch (_) { /* private mode — best effort */ }
+      return removed;
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.TripDialedStorage = TripDialedStorage;
+  }
+})();

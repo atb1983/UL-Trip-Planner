@@ -47,6 +47,14 @@
   var STORAGE_KEY = '__app_cache';
   var DEFAULT_TTL = 10800; // 3 hours in seconds
 
+  // ── Bounded cache size (PR-R1.7) ──────────────────────────────
+  // localStorage is a shared per-origin resource; an unbounded cache
+  // grows forever and crowds out other app data. When a put() would
+  // exceed MAX_ENTRIES, the oldest entries (by ts) are evicted first
+  // (rough LRU). Private/user-owned responses never reach this store —
+  // that classification lives in cached-rpc.mjs.
+  var MAX_ENTRIES = 200;
+
   // ── Per-method cache key versions ──────────────────────────────
   // Bump the version when a method's response payload format changes
   // (e.g. V2: astro events no longer merge fabricated mock calendar
@@ -108,6 +116,32 @@
       if (entry && entry.ts && entry.ttl && (now - entry.ts) > (entry.ttl * 1000)) {
         delete store[keys[i]];
       }
+    }
+    return store;
+  }
+
+  /**
+   * Enforce MAX_ENTRIES by evicting the oldest entries (by ts) once the
+   * store exceeds the cap. Rough LRU: we never touch timestamps on read,
+   * so this is insertion-order LRU rather than access-order LRU — good
+   * enough for rate-limit cache eviction and deterministic to test.
+   */
+  function _evictOldest(store) {
+    var keys = Object.keys(store);
+    while (keys.length > MAX_ENTRIES) {
+      var oldestKey = null;
+      var oldestTs = Infinity;
+      for (var i = 0; i < keys.length; i++) {
+        var entry = store[keys[i]];
+        var ts = (entry && entry.ts) ? entry.ts : 0;
+        if (ts < oldestTs) {
+          oldestTs = ts;
+          oldestKey = keys[i];
+        }
+      }
+      if (oldestKey === null) break;
+      delete store[oldestKey];
+      keys = Object.keys(store);
     }
     return store;
   }
@@ -180,6 +214,7 @@
       ttl: ttl
     };
     _purgeExpired(store);
+    _evictOldest(store);
     _writeStore(store);
     _cacheLog('STORE', method, key + ' ttl=' + ttl + 's');
   },
@@ -205,7 +240,30 @@
     },
 
     /**
-     * Clear all cached entries.
+     * Delete every cached entry for a method (any params, any version
+     * suffix). PR-R1.7 deterministic mutation invalidation: call this
+     * after a write RPC mutates the data a method caches.
+     * @param {string} method - RPC method name, e.g. 'getFavoritePlaces'.
+     */
+    invalidateMethod: function (method) {
+      var store = _readStore();
+      var prefix = method + '::';
+      var keys = Object.keys(store);
+      var removed = 0;
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf(prefix) === 0) {
+          delete store[keys[i]];
+          removed++;
+        }
+      }
+      if (removed > 0) _writeStore(store);
+      _cacheLog('SKIP', method, 'invalidateMethod removed=' + removed);
+      return removed;
+    },
+
+    /**
+     * Clear all cached entries. PR-R1.7: call this on logout/user-switch
+     * so one user's cached responses can never be served to another user.
      */
     clear: function () {
       try {

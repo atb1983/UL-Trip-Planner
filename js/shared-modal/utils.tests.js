@@ -38,7 +38,6 @@ import assert from 'node:assert/strict';
 // (a) is simpler and matches the actual browser-environment contract,
 // so we mirror the precise shape (`window._smcX = ...` 5 side-effects).
 globalThis.window = globalThis.window || {};
-// eslint-disable-next-line import/first
 const utils = await import('./utils.mjs');
 
 // ─── _smcEscapeHtml ────────────────────────────────────────────────

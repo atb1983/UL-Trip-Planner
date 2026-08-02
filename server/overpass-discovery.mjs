@@ -61,7 +61,16 @@
 
 'use strict';
 
+import { createRequire } from 'node:module';
 import { WikiService } from '../src/services/WikiService.mjs';
+
+// PR-R1.6: the unified external-provider transport lives in the CJS module
+// server/external-http.js (bounded timeout, response-size cap, jittered
+// retries, redacted logging, stable error codes). This ESM module loads it
+// via createRequire so the whole server shares one transport policy.
+const require = createRequire(import.meta.url);
+const { externalFetch } = require('./external-http.js');
+const OVERPASS_MAX_BYTES = 10 * 1024 * 1024; // Overpass area scans can be large
 
 // ── Overpass endpoints ──────────────────────────────────────────────
 // Primary: kumi.systems (community instance, typically faster than the
@@ -140,28 +149,26 @@ export async function fetchNearbyLocations(
       var endpoint = OVERPASS_ENDPOINTS[epIdx];
       console.log('[Discovery] 🔗 Endpoint', (epIdx + 1) + '/' + OVERPASS_ENDPOINTS.length + ':', endpoint);
       try {
-        var controller = new AbortController();
-        var timer = setTimeout(function () { console.log('[Discovery] ⏰ Timeout — aborting fetch to', endpoint); controller.abort(); }, OVERPASS_TIMEOUT_MS);
-        var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+        // PR-R1.6: unified transport — bounded timeout, 10MB response cap,
+        // redacted logging. Overpass queries are read-only, so the caller
+        // opts into retries for the non-idempotent POST method.
         console.log('[Discovery] 📡 Sending POST to', endpoint, '(timeout:', OVERPASS_TIMEOUT_MS + 'ms)…');
-        var resp = await fetchFn(endpoint, {
+        var resp = await externalFetch(endpoint, {
           method: 'POST',
+          retryable: true,
+          timeoutMs: OVERPASS_TIMEOUT_MS,
+          maxBytes: OVERPASS_MAX_BYTES,
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
             'User-Agent': 'TripDialed/1.0 (+https://tripdialed.com; server-side discovery)'
           },
-          body: 'data=' + encodeURIComponent(query),
-          signal: controller.signal
+          body: 'data=' + encodeURIComponent(query)
         });
-        clearTimeout(timer);
         console.log('[Discovery] 📬 Response from', endpoint, '— status:', resp.status, 'ok:', resp.ok);
 
-        if (!resp.ok) {
-          lastError = 'HTTP ' + resp.status;
-          console.log('[Discovery] ⚠️ Non-2xx from', endpoint, '— trying next endpoint');
-          continue;  // try next endpoint
-        }
-
+        // externalFetch only returns for 2xx — non-2xx throws HTTP_ERROR /
+        // HTTP_429 / HTTP_5XX, which the catch below routes to the next
+        // endpoint.
         var data = await resp.json();
         console.log('[Discovery] ✅ HTTP 200 — elements:', data && data.elements ? data.elements.length : 0, '| data keys:', data ? Object.keys(data).join(',') : 'null');
         if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {

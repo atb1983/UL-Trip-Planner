@@ -20,7 +20,7 @@
     The site key below is a Cloudflare-published *demo* key (1x00000000000000000000AA)
     so the widget always renders in development. Replace
     TURNSTILE_SITE_KEY at the top of the inline <script> with the key from your
-    Cloudflare dashboard and set TURNSTILE_SECRET_KEY in server/.env so the
+    Cloudflare dashboard and set TURNSTILE_SECRET_KEY in the root .env so the
     server actually accepts the token.
   -->
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer>
@@ -1450,7 +1450,7 @@
     // 2. Add a new site, copy the *site key* (not the secret key) and
     //    replace the data-sitekey attribute on the two .cf-turnstile
     //    divs below (search for "1x00000000000000000000AA").
-    // 3. Also set TURNSTILE_SECRET_KEY in server/.env so the server-side
+    // 3. Also set TURNSTILE_SECRET_KEY in the root .env so the server-side
     //    verify endpoint accepts the token.
     // The "1x00000000000000000000AA" key is Cloudflare's published demo
     // key — it always passes verification, so you can use it to test the
@@ -1595,11 +1595,70 @@
     // though the user already completed the wizard on a previous
     // session. (The user reported: "if the user completes the wizard
     // we need to persist it and don't show it again.")
+    // PR-R1.7: this auth page is standalone (no shell modules), so the
+    // owned-key manifest below mirrors the canonical list in
+    // js/trip-dialed-storage.mjs (USER_OWNED_KEYS + USER_OWNED_PREFIXES).
+    // Keep the two in sync. If the shell's TripDialedStorage is ever
+    // available here, we delegate to it instead.
+    const LOGIN_RESET_OWNED_KEYS = [
+      // gear closet + gear cache
+      'td_gear_closet', 'trip_dialed_master_gear_cache',
+      // favourites / saved places / routes
+      'td_favourite_places', 'saved_favorite_places', 'td_saved_routes',
+      'td_fav_view_mode', 'td_fav_sort_order', 'td_fav_group_by',
+      // home / destination / location
+      'td_home_location', 'td_dest_location', 'dest_location_coords',
+      'dest_location_name', 'user_location_name', 'user_location_coords',
+      'location_history',
+      // mission / trip / journal state
+      'is_mission_locked', 'is_mission_completed', 'mission_deployed_at',
+      'mission_just_completed', 'journal_draft', 'journal_mode',
+      'gear_checklist_state', 'active_mission_photo_url', 'last_mission_params',
+      'td_active_trip_briefing_expanded', 'td_shell_designer_draft',
+      // user profile / stats / roster / tier / achievements
+      'td_user_profile', 'td_user_stats', 'td_achievements', 'user_tier',
+      'crew_explorers_list', 'crew_partners_list', 'crew_partner_icon',
+      // custom gear-logic rules (per-user) + their derived counters
+      'gear_logic_overrides', 'glm_rules_count', 'glm_rules_count_ts',
+      // last computed trip plan (location/gear/weather detail)
+      'lastApiResult',
+      // location-derived caches + astro cache
+      'td_astro_events_v3', 'nearby_discovery_cache', 'nearby_inspiration_cache',
+      'trip_dialed_pastLogs_cache', 'td_discovery_places',
+      // transient auth/login flags + the shared API cache
+      'show_dashboard_on_load', 'td_signed_in_once', '__app_cache'
+    ];
+    const LOGIN_RESET_OWNED_PREFIXES = [
+      'journal-section-', 'insp_cache_', 'notif_trip_', 'notif_day_'
+    ];
+
+    function resetOwnedLocalStorageKeys() {
+      const keysToRemove = [];
+      const len = localStorage.length;
+      for (let i = 0; i < len; i++) {
+        const key = localStorage.key(i);
+        if (key === null || key === undefined) continue;
+        if (key.indexOf('tripdialed.storage.') === 0 ||
+            LOGIN_RESET_OWNED_KEYS.indexOf(key) !== -1 ||
+            LOGIN_RESET_OWNED_PREFIXES.some(p => key.indexOf(p) === 0)) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    }
+
     function clearLocalStoragePreservingLocale() {
       try {
         const savedLocale = localStorage.getItem('td_locale');
         const signedInOnce = localStorage.getItem('td_signed_in_once');
-        localStorage.clear();
+        if (typeof window.TripDialedStorage === 'object' &&
+            typeof window.TripDialedStorage.resetOwned === 'function') {
+          window.TripDialedStorage.resetOwned();
+        } else {
+          // App-owned reset: wipes user-owned data + caches, preserves
+          // application preferences (PR-R1.7).
+          resetOwnedLocalStorageKeys();
+        }
         if (savedLocale) localStorage.setItem('td_locale', savedLocale);
         if (signedInOnce) localStorage.setItem('td_signed_in_once', signedInOnce);
       } catch (e) { /* localStorage may be unavailable */ }

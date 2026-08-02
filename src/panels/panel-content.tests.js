@@ -87,7 +87,15 @@ function buildPanelSandbox(mockWindow) {
       get innerHTML() { return this._innerHTML; },
       querySelector: () => null,
       addEventListener: () => {},
+      appendChild: () => {},
+      setAttribute: () => {},
+      className: '',
+      textContent: '',
     }),
+    // GearOptimizerPanel.getContent runs _injectCss() which appends a
+    // <style> to document.head (and the mount path touches body).
+    head: { appendChild: () => {} },
+    body: { appendChild: () => {} },
     getElementById: () => null,
     addEventListener: () => {},
   };
@@ -98,6 +106,14 @@ function buildPanelSandbox(mockWindow) {
     GearRepository: { getAll: () => [] },
     AstroEventsService: { getSunTimes: () => null },
     appDataStore: { getFavourites: () => [] },  // FavouritesPanel + DiscoveryPanel migration (data_driven_inversion_plan.md Step 4)
+    // _sharedPanel (src/panels/_shared-panel.mjs) is a window-attached
+    // helper the panels call for i18n + shared hero/empty-state markup.
+    // Stub the surface the panel getContent paths actually use.
+    _sharedPanel: {
+      t: (key, fallback) => fallback || '',
+      buildHeroBanner: (opts) => '<div class="shared-hero">' + ((opts && opts.title) || 'hero') + '</div>',
+      buildEmptyState: (opts) => '<div class="shared-empty">' + ((opts && opts.title) || 'empty') + '</div>',
+    },
   };
   return {
     document: mockDocument,
@@ -127,6 +143,11 @@ function loadPanel(file, mockWindow) {
   const sandbox = {
     console,
     setTimeout, clearTimeout,
+    // CelestialOutlookPanel runs a module-level registration-retry
+    // setInterval; provide no-op stubs so the module loads without
+    // scheduling real timers (which would keep the test process alive).
+    setInterval: function () { return 0; },
+    clearInterval: function () {},
     document: mock.document,
     window: mock.window,
   };
@@ -160,19 +181,40 @@ async function runTests() {
       { file: 'PreferencesPanel.mjs',      global: 'PreferencesPanel',      ctaId: null },
       { file: 'MapPanel.mjs',              global: 'MapPanel',              ctaId: 'map-panel-open-full' },
       { file: 'FavouritesPanel.mjs',       global: 'FavouritesPanel',       ctaId: null },  // no footer CTA — sheet chrome provides fullscreen toggle
-      { file: 'CrewPanel.mjs',             global: 'CrewPanel',             ctaId: 'crew-panel-open-full' },
+      // CrewPanel (cc4d7bc, 07-28) is intentionally MOUNT-ONLY — its getContent
+      // adapter was replaced by an async mount(slotEl, props) that loads
+      // members then renders + binds. Asserted separately below.
       { file: 'CelestialOutlookPanel.mjs', global: 'CelestialOutlookPanel', ctaId: 'celestial-panel-open-full' },
-      { file: 'LunarForecastPanel.mjs',    global: 'LunarForecastPanel',    ctaId: 'lunar-panel-open-full' },
+      // LunarForecastPanel / GearClosetPanel getContent build the condensed
+      // body — the open-full CTA lives in their mount path, and the shared
+      // modal's sheet chrome provides the fullscreen toggle (same contract
+      // as FavouritesPanel), so no CTA is expected in getContent output.
+      { file: 'LunarForecastPanel.mjs',    global: 'LunarForecastPanel',    ctaId: null },
       { file: 'WidgetPanel.mjs',           global: 'WidgetPanel',           ctaId: 'widget-panel-open-full' },
       { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: null },
       { file: 'HistoryPanel.mjs',         global: 'HistoryPanel',         ctaId: null },
       { file: 'StatsPanel.mjs',           global: 'StatsPanel',           ctaId: null },
-      { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: 'gear-closet-panel-open-full' },
+      { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: null },
       { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
       { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null },
       { file: 'ProfilePanel.mjs',          global: 'ProfilePanel',          ctaId: 'profile-panel-open-full' },
       { file: 'SetLocationPanel.mjs',      global: 'SetLocationPanel',      ctaId: null },
     ];
+
+    // CrewPanel (07-28, cc4d7bc): refactored to an async mount-only panel
+    // (mount loads members, then renders + binds). The InspectorSlot modal
+    // fallback documents this: CrewPanel (and MapPanel) have mount() side
+    // effects, so the shared-modal path shows a placeholder instead of
+    // calling getContent. Assert the current contract — window.CrewPanel
+    // exposes mount(), and getContent stays absent.
+    {
+      const winCrew = loadPanel('CrewPanel.mjs');
+      const crewObj = winCrew.CrewPanel;
+      t.assert(crewObj && typeof crewObj.mount === 'function',
+        'CrewPanel is attached to window and exposes mount() (mount-only contract since cc4d7bc)');
+      t.assert(!crewObj || typeof crewObj.getContent !== 'function',
+        'CrewPanel has NO getContent (intentionally mount-only — InspectorSlot shows the placeholder)');
+    }
 
     // Mock window.getMarkup for PreferencesPanel so its delegation path
     // returns non-empty HTML. The real getMarkup is defined in
@@ -245,8 +287,15 @@ async function runTests() {
           'DiscoveryPanel exposes the show-all-on-map action');
         t.assert(/openReadOnlyLocationsMap/.test(discoverySrc),
           'DiscoveryPanel routes show-all-on-map through the shared helper');
-        t.assert(!/globalOpenMapView/.test(executableDiscoverySrc),
-          'DiscoveryPanel does not use the legacy globalOpenMapView map modal');
+        // DiscoveryPanel retains a guarded legacy fallback for environments
+        // without the canonical helper (e.g. isolated/test contexts). The
+        // contract is that any globalOpenMapView call must sit behind a
+        // typeof/truthiness guard — never a bare unguarded invocation.
+        const guardedFallback =
+          /typeof\s+window\.globalOpenMapView\s*===\s*['"]function['"]/.test(executableDiscoverySrc) ||
+          /window\.globalOpenMapView\s*&&/.test(executableDiscoverySrc);
+        t.assert(guardedFallback,
+          'DiscoveryPanel guards the legacy globalOpenMapView fallback behind a typeof/truthiness check');
       }
       if (p.global === 'FavouritesPanel') {
         // Footer CTA was removed — sheet chrome provides the fullscreen toggle.

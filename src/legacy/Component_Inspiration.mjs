@@ -33,6 +33,9 @@
 // ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
 
 import { FavoritePlacesRepository } from '../repositories/FavoritePlacesRepository.mjs';
+// PR-R1.8: per-request user context (AsyncLocalStorage-backed on the
+// server) instead of touching the ambient globalThis.currentUser mirror.
+import { getCurrentUser } from '../../Utils/UserContext.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
 // The class is also mirrored onto globalThis by server.js, but we
@@ -63,7 +66,8 @@ let _favPlacesInstance = null;
 async function getFavoritePlaces() {
   try {
     if (!globalThis.db) return [];
-    if (!globalThis.currentUser || !globalThis.currentUser.id) return [];
+    const user = getCurrentUser();
+    if (!user || !(user.id || user._id)) return [];
     if (!_favPlacesInstance) {
       _favPlacesInstance = new FavoritePlacesRepository(globalThis.db);
     }

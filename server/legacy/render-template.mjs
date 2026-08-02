@@ -1,6 +1,10 @@
 /**
- * server/render-template.mjs
+ * server/legacy/render-template.mjs
  * ─────────────────────────────────────────────────────────────────────────
+ * LEGACY BOUNDARY — the GAS-style scriptlet evaluator. Moved under
+ * server/legacy/ in PR-R1.4 (safe template/config parsing) to make its
+ * compatibility status explicit. Do not expand its surface.
+ *
  * Phase 24 / PR 1 of the renderTemplate migration (see
  * server/migration-plans/renderTemplate-scriptlet-VM.md).
  *
@@ -66,7 +70,78 @@ import path from 'node:path';
 
 import { escapeIncludeDirectivesInComments } from './template-strip-helpers.mjs';
 
-const PROJ_DIR = path.join(import.meta.dirname, '..');
+const PROJ_DIR = path.join(import.meta.dirname, '..', '..');
+
+/**
+ * PR-R1.4 expression guard.
+ *
+ * Scriptlet expressions are evaluated with `new Function`, so this module
+ * is the one remaining dynamic-code-evaluation boundary in the server.
+ * The expressions themselves come from trusted template SOURCE files
+ * under `src/` (see the trust-boundary note in renderTemplate), never
+ * from request bodies — but this deny-list guard keeps that property
+ * true even if a templateVars value or a future refactor ever lets an
+ * attacker influence the expression text.
+ *
+ * The guard rejects access to Node/runtime internals, statement
+ * separators, template literals, and constructor calls. Every expression
+ * the current templates use is an identifier chain, a `||` fallback, a
+ * `typeof X !== 'undefined' && X ? ... : ...` ternary, or a plain
+ * `JSON.stringify(...)` call, so none of these patterns collide with the
+ * deny-list (verified by server/render-template.tests.js).
+ *
+ * Strictness note: the patterns are substring scans, so a STRING LITERAL
+ * that merely contains a denied word (e.g. `'this'`, or text with a `;`)
+ * is also rejected. No current scriptlet does this, and rejection is
+ * fail-safe (warn + empty output), so tightening later is unnecessary.
+ */
+const EXPRESSION_GUARD = {
+  maxLength: 2000,
+  forbidden: [
+    /\brequire\s*\(/,
+    /\bimport\s*\(/,
+    /\bprocess\b/,
+    /\bglobalThis\b/,
+    /\bglobal\b/,
+    /\bwindow\b/,
+    /\bdocument\b/,
+    /\beval\b/,
+    /\bFunction\b/,
+    /\bconstructor\b/,
+    /\bprototype\b/,
+    /\b__proto__\b/,
+    /\bthis\b/,
+    /;/,
+    /`/,
+    /=>/,
+    /\bnew\s+[A-Za-z_$]/,
+  ],
+};
+
+/**
+ * PR-R1.4 measurable-usage counter. Exported via getRenderTemplateStats()
+ * so the legacy evaluator's activity (and any guard rejections) can be
+ * observed in tests and operational tooling instead of being invisible.
+ */
+const __usage = { evaluations: 0, rejected: 0, lastRejectedCode: null };
+
+/**
+ * Reject expression text that must never reach `new Function`.
+ * @throws {Error} with a stable message when the expression is unsafe.
+ */
+function assertSafeExpression(code) {
+  if (typeof code !== 'string' || code.length === 0) {
+    throw new Error('scriptlet expression must be a non-empty string');
+  }
+  if (code.length > EXPRESSION_GUARD.maxLength) {
+    throw new Error(`scriptlet expression exceeds ${EXPRESSION_GUARD.maxLength} characters`);
+  }
+  for (const pattern of EXPRESSION_GUARD.forbidden) {
+    if (pattern.test(code)) {
+      throw new Error(`scriptlet expression contains a forbidden pattern (${pattern})`);
+    }
+  }
+}
 
 /**
  * HTML escape — must match server.js's old chain verbatim so the same
@@ -102,10 +177,24 @@ function resolveIncludePath(filename) {
  * inside a `with(ctx)` block so property-access expressions like
  * `MissionWindowService.START_DATE_OPTIONS` work without prefix.
  *
+ * PR-R1.4: the expression must pass `assertSafeExpression` first (the
+ * deny-list guard above). Rejected expressions are counted in `__usage`
+ * and logged, then swallowed (`return ''`) exactly like evaluation
+ * errors, so a hostile expression cannot execute NOR break the render.
+ *
  * Errors are logged then swallowed (`return ''`) — see the file header
  * for the reasoning. The TEMPLATE itself survives the failure.
  */
 function evalExpression(code, ctx) {
+  try {
+    assertSafeExpression(code);
+  } catch (e) {
+    __usage.rejected += 1;
+    __usage.lastRejectedCode = code;
+    console.warn(`[render-template] expression rejected by guard: "${code}":`, e.message);
+    return '';
+  }
+  __usage.evaluations += 1;
   try {
     // `with(ctx){return (code);}` exposes `ctx` properties to the bare
     // identifier resolution chain. For `code = 'a.b.c'`, V8 walks the
@@ -138,6 +227,25 @@ function evalExpression(code, ctx) {
  *   for rendering templates that shouldn't reach into shim state.
  * @returns {string} The fully-resolved HTML string with all markers
  *   substituted.
+ *
+ * TRUST BOUNDARY (PR-R1.4):
+ *   • SCRIPTLET EXPRESSIONS (`<?!= expr ?>` / `<?= expr ?>`) come from
+ *     template SOURCE files under `src/` — trusted, developer-authored,
+ *     build-time/render-time static data. They are NEVER derived from
+ *     request input. The deny-list guard above is defense-in-depth for
+ *     this invariant.
+ *   • `templateVars` are constructed server-side at each render site in
+ *     server.js (DialogSavedLocation, AstroEventsDialog, LunarPhaseDialog)
+ *     and in JournalService (SocialShareCard) from validated server data
+ *     — DB records, provider responses, server-computed flags. Values
+ *     that ultimately contain request-echoed content (e.g. a saved
+ *     location name rendered through `<?= ?>`) are auto-escaped at the
+ *     marker; raw `<?!= ?>` output is reserved for server-constructed
+ *     markup (e.g. `tagsHtml`).
+ *   • server.js's thin delegate calls this module WITHOUT the `globals`
+ *     parameter, so `ctx` contains only the per-render `templateVars`
+ *     plus runtime globals the engine resolves naturally (`JSON`, etc.)
+ *     — no GAS-shim VM globals leak into expressions.
  */
 export function renderTemplate(filename, templateVars = {}, _callStack = new Set(), globals = null) {
   // Cycle detection — same `_callStack` shape as server.js's old
@@ -217,3 +325,16 @@ export function renderTemplate(filename, templateVars = {}, _callStack = new Set
     _callStack.delete(filename);
   }
 }
+
+/**
+ * PR-R1.4 measurable-usage surface. Returns a snapshot of how many
+ * scriptlet expressions were evaluated and how many were rejected by the
+ * guard since the module was loaded.
+ */
+export function getRenderTemplateStats() {
+  return { ...__usage };
+}
+
+// evalExpression is exported as a test seam only (server/render-template
+// .tests.js pins the guard contract). Application code calls renderTemplate.
+export { evalExpression };

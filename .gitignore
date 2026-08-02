@@ -1,5 +1,14 @@
 .clasp.json
 node_modules/
+
+# Local environment files may contain database credentials, OAuth secrets,
+# provider API keys, and session secrets. Keep only the safe template tracked.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 public/index.html
 .venv/
 public/assets/

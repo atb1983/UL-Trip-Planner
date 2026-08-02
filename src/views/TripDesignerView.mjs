@@ -1860,11 +1860,16 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdSetDuration(canvasEl, 0.25);
   }
 
-  var startInput = canvasEl.querySelector('#td-start');
+  // P3.5-refresh (b8cf108): the start-date input id is #td-panel-start-date.
+  // The old #td-start selector silently no-opped after the rename, breaking
+  // default-date seeding + the min constraint — restored here.
+  var startInput = canvasEl.querySelector('#td-panel-start-date');
   if (startInput) {
-    startInput.value = state.startDate || '';
+    // type="date" inputs only accept YYYY-MM-DD — strip the time portion
+    // carried by state.startDate (same split as tdSyncPanelFromState).
+    startInput.value = state.startDate ? state.startDate.split('T')[0] : '';
     try {
-      startInput.setAttribute('min', new Date().toISOString().slice(0, 16));
+      startInput.setAttribute('min', new Date().toISOString().slice(0, 10));
     } catch (_) {}
   }
   var dateHint = canvasEl.querySelector('#td-date-hint');
@@ -5430,9 +5435,11 @@ function tdClearForm(canvasEl) {
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
   for (let i = 0; i < activityOpts.length; i++) activityOpts[i].setAttribute('aria-checked', 'false');
 
-  // Reset start date.
-  const startInput = canvasEl.querySelector('#td-start');
-  if (startInput) startInput.value = tdDefaultStartISO();
+  // Reset start date (P3.5-refresh: #td-panel-start-date, was #td-start).
+  // type="date" inputs only accept YYYY-MM-DD; tdDefaultStartISO() returns
+  // a full datetime, so write the date-only portion.
+  const startInput = canvasEl.querySelector('#td-panel-start-date');
+  if (startInput) startInput.value = tdDefaultStartISO().split('T')[0];
 
   // Reset duration slider to default (4).
   const pct = (4 - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100;
@@ -5756,9 +5763,10 @@ function tdLoadMostRecentDraft(canvasEl) {
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
     tdRenderCrewMembers(canvasEl);
-    // Start date input.
-    var startInput = canvasEl.querySelector('#td-start');
-    if (startInput && st.startDate) startInput.value = st.startDate;
+    // Start date input (P3.5-refresh: #td-panel-start-date, was #td-start).
+    // type="date" inputs only accept YYYY-MM-DD — strip the time portion.
+    var startInput = canvasEl.querySelector('#td-panel-start-date');
+    if (startInput && st.startDate) startInput.value = st.startDate.split('T')[0];
     // Duration slider — reuse tdSetDuration (P5.0 dedup: was inline dup).
     tdSetDuration(canvasEl, st.durationDays);
     // Always-LIVE weather service.

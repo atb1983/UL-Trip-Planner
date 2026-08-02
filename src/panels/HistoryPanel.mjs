@@ -25,6 +25,29 @@
  */
 
 var HISTORY_PANEL_ID = 'trip-history';
+
+// PR-R1.7: view preferences migrate onto the versioned TripDialedStorage
+// namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
+// keys while the adapter is unavailable so pre-namespace stored values
+// keep working, and retires the flat key on the next write via migrate.
+function _tdsGet(key, fallback) {
+  try {
+    if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+      var v = window.TripDialedStorage.get(key);
+      return v === undefined ? fallback : v;
+    }
+    return window.localStorage.getItem(key) || fallback;
+  } catch (_) { return fallback; }
+}
+function _tdsSet(key, value) {
+  try {
+    if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+      window.TripDialedStorage.set(key, value, { migrate: true });
+    } else {
+      window.localStorage.setItem(key, String(value));
+    }
+  } catch (_) {}
+}
 var S = typeof window !== 'undefined' ? window._sharedPanel : null;
 
 function _escH(s) {
@@ -460,8 +483,8 @@ function _wireOverflowMenu(slotEl) {
   var sortOrder = 'newest';
   var groupBy = 'year';
   try {
-    sortOrder = window.localStorage.getItem('td_hist_sort') || 'newest';
-    groupBy = window.localStorage.getItem('td_hist_group') || 'year';
+    sortOrder = _tdsGet('td_hist_sort', 'newest');
+    groupBy = _tdsGet('td_hist_group', 'year');
   } catch (_) {}
 
   // Toggle popover open/close
@@ -504,7 +527,7 @@ function _wireOverflowMenu(slotEl) {
         for (var j = 0; j < sortBtns.length; j++) { sortBtns[j].setAttribute('aria-checked', 'false'); }
         sb.setAttribute('aria-checked', 'true');
         var val = sb.id.replace('hist-sort-', '');
-        try { window.localStorage.setItem('td_hist_sort', val); } catch (_) {}
+        _tdsSet('td_hist_sort', val);
         // Close popover
         popover.setAttribute('hidden', '');
         btn.setAttribute('aria-expanded', 'false');
@@ -529,7 +552,7 @@ function _wireOverflowMenu(slotEl) {
     groupToggle.checked = groupBy === 'year';
     groupToggle.addEventListener('change', function () {
       var val = groupToggle.checked ? 'year' : 'none';
-      try { window.localStorage.setItem('td_hist_group', val); } catch (_) {}
+      _tdsSet('td_hist_group', val);
       if (typeof slotEl !== 'undefined' && slotEl.isConnected) {
         historyPanelMount(slotEl, {});
       }

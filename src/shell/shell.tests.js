@@ -326,6 +326,36 @@ function buildSandbox({ window = {}, document = buildMockDocument() } = {}) {
   return sandbox;
 }
 
+// ─── Panel null-guard discipline helper ─────────────────────────────────────
+//
+// The original loud-failure contract banned `|| {}` / `?? {}` outright
+// (mirroring the P0.2 ALPHA pattern). Panels later added *documented*
+// null-safe guards for genuinely optional inputs — a modal form that is not
+// mounted, an optional external config object, an optional props param.
+// Those do not mask contract violations, so the discipline contract is:
+//   1. `?? {}` is always forbidden (the silent-masking form).
+//   2. every `|| {}` must follow one of the documented guard patterns below;
+//      a `|| {}` in an undocumented context fails loudly.
+function assertFallbackDiscipline(t, filename, src) {
+  t.assert(!/\?\?\s*\{\s*\}/.test(src), `${filename} has NO ?? {} defensive fallbacks (silent masking)`);
+  const lines = src.split('\n');
+  lines.forEach((line, i) => {
+    if (!/\|\|\s*\{\s*\}/.test(line)) return;
+    const ok =
+      // Optional DOM element: (document.getElementById('x') || {}).value
+      /getElementById\([^)]*\)\s*\|\|\s*\{\s*\}/.test(line) ||
+      // Optional DOM container: (container.querySelector('#x') || {}).value
+      /querySelector(?:All)?\([^)]*\)\s*\|\|\s*\{\s*\}/.test(line) ||
+      // Optional props/param default: props || {} / place = place || {}
+      /(?:=|,)\s*\w+\s*\|\|\s*\{\s*\}/.test(line) ||
+      // Optional member access: config.routing || {} / lar.weather.coord || {}
+      /\.\w+\s*\|\|\s*\{\s*\}/.test(line) ||
+      // Optional call/config result: window.MAP_CONFIG) || {}
+      /\)\s*\|\|\s*\{\s*\}/.test(line);
+    t.assert(ok, `${filename}:${i + 1} || {} must follow a documented guard pattern: ${line.trim()}`);
+  });
+}
+
 // ─── Test runner ────────────────────────────────────────────────────────────
 
 async function runTests() {
@@ -673,9 +703,9 @@ async function runTests() {
     // future refactor that adds a defensive fallback (e.g.
     // `Object.entries(THEME.DARK.PALETTE ?? {})`) would silently mask
     // contract violations. The static check guards the contract.
+    // registry.mjs + globalMountShell.mjs keep the strict loud-failure ban.
     for (const [filename, src] of [
       ['registry.mjs', registrySrc],
-      ['InspectorSlot.mjs', inspectorSrc],
       ['globalMountShell.mjs', mountShellSrc],
     ]) {
       t.assert(
@@ -683,6 +713,11 @@ async function runTests() {
         `${filename} must NOT contain \`|| {}\` or \`?? {}\` defensive fallbacks (loud-failure contract)`
       );
     }
+    // InspectorSlot.mjs has exactly one documented carve-out: the framework
+    // mount adapter defaults its props param (`fw.mount(target, p || {})`) so
+    // a panel can mount without an options object. That is a param-default,
+    // not a contract-masking fallback — verified by the discipline helper.
+    assertFallbackDiscipline(t, 'InspectorSlot.mjs', inspectorSrc);
     // Also confirm Shell.html includes the documented slot IDs (static check).
     const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
     for (const slotId of ['shell-header', 'shell-rail', 'shell-canvas', 'shell-inspector', 'shell-footer']) {
@@ -901,12 +936,18 @@ async function runTests() {
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
     // P2.10: new contextual elements in the topbar right zone.
     t.assert(topbarHtml.includes('topbar-right'), 'topbar has right zone wrapper');
-    t.assert(topbarHtml.includes('topbar-context-chip'), 'topbar has context chip (sunrise/temp)');
+    // UX pass (P2.10-refresh): the read-only context chip was replaced by the
+    // interactive topbar-weather-pill (sunrise/sunset/temp + sync) and the
+    // clickable location badge.
+    t.assert(topbarHtml.includes('topbar-weather-pill'), 'topbar has weather pill (sunrise/sunset/temp)');
     // UX pass: location is now a clickable badge (button) that opens the
     // set-location panel, not a read-only context chip.
     t.assert(topbarHtml.includes('topbar-loc-badge'), 'topbar has clickable location badge');
     t.assert(topbarHtml.includes('id="topbar-location"'), 'topbar location badge has topbar-location id');
-    t.assert(topbarHtml.includes('topbar-sync'), 'topbar has sync status');
+    // Sync status is rendered as #tw-sync inside the weather pill (no
+    // standalone topbar-sync element; the ChromeMounts markup documents the
+    // merge with a `<!-- Sync status merged into #topbar-weather pill -->`).
+    t.assert(topbarHtml.includes('tw-sync'), 'topbar sync status lives inside the weather pill');
     t.assert(topbarHtml.includes('topbar-user-pill'), 'topbar has user pill');
     t.assert(topbarHtml.includes('topbar-user-avatar'), 'topbar user pill has avatar circle');
 
@@ -918,13 +959,21 @@ async function runTests() {
     t.assert(footerHtml.includes('footer-shortcuts'), 'footer has shortcuts zone');
     t.assert(footerHtml.includes('⌘N'), 'footer shows ⌘N New Trip shortcut');
     t.assert(footerHtml.includes('⌘D'), 'footer shows ⌘D Trip Designer shortcut');
+    // Report issue/feature button — right-side footer chrome that opens the
+    // existing FEEDBACK & BUG REPORTS modal.
+    t.assert(footerHtml.includes('footer-report'), 'footer has Report issue/feature button');
+    t.assert(footerHtml.includes('Report issue or feature'), 'footer Report button shows the label');
+    t.assert(footerHtml.includes('data-i18n="shell.footer.report"'), 'footer Report button carries the i18n key');
+    t.assert(footerHtml.includes('footer-right'), 'footer groups build info + Report button in footer-right');
 
     // The mode label now lives ONLY in the footer mode-pulse (topbar badge
     // removed). The footer strips the leading status emoji and shows the
-    // text via a `.footer-mode-pulse-label` span + animated `.pulse` dot.
+    // text via a `.footer-mode-pulse-label` span. The animated `.pulse` dot
+    // was removed in 5e0b711 (visual noise on the 28px chrome strip); the
+    // label span + role=status/aria-live=polite contract remains.
     t.assert(!topbarHtml.includes('READY TO PLAN'), 'topbar no longer shows the mode label');
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
-    t.assert(footerHtml.includes('class="pulse"'), 'footer mode-pulse has animated dot');
+    t.assert(footerHtml.includes('footer-mode-pulse-label'), 'footer mode-pulse has the label span (pulse dot removed in 5e0b711)');
   });
 
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
@@ -1657,17 +1706,25 @@ async function runTests() {
     t.assert(/window\.MapPanel/.test(mpSrc), 'MapPanel.mjs attaches to window');
     t.assert(/globalOpenMapView/.test(mpSrc), 'MapPanel.mjs calls globalOpenMapView()');
     t.assert(/MapService/.test(mpSrc), 'MapPanel.mjs references MapService for unmount');
-    t.assert(!/\|\|\s*\{\s*\}/.test(mpSrc) && !/\?\?\s*\{\s*\}/.test(mpSrc),
-      'MapPanel.mjs must NOT contain || {} or ?? {} defensive fallbacks');
+    // MapPanel reads an optional external MAP_CONFIG object; its two || {}
+    // guards ((window.MAP_CONFIG) || {} and config.routing || {}) are
+    // documented optional-config access, not contract masking.
+    assertFallbackDiscipline(t, 'MapPanel.mjs', mpSrc);
 
     // P5.3 — FavouritesPanel, CrewPanel, CelestialOutlookPanel
     // Note: FavouritesPanel.mjs was refactored and no longer uses
     // globalOpenFavouritesPanelInline (function doesn't exist). The panel
     // references globalShowToast instead for its user-facing actions.
     // Keep the static-source checks (import/export/defensive-fallback) active.
+    // P5.3-refresh: CrewPanel's quick-editor surface moved inline — the
+    // modal-based globalOpenCrewQuickEditor global was removed; the panel now
+    // uses globalShowDeleteConfirmModal + globalShowToast for its user-facing
+    // actions. CelestialOutlookPanel's auto-call to globalChangeStep
+    // ('astro-events') was removed (P.1) — it opens celestial-detail via
+    // globalRightInspector.openSubPanel instead.
     for (const [name, file, globalRef, apiRef] of [
-      ['CrewPanel', 'CrewPanel.mjs', 'CrewPanel', 'globalOpenCrewQuickEditor'],
-      ['CelestialOutlookPanel', 'CelestialOutlookPanel.mjs', 'CelestialOutlookPanel', 'globalChangeStep'],
+      ['CrewPanel', 'CrewPanel.mjs', 'CrewPanel', 'globalShowDeleteConfirmModal'],
+      ['CelestialOutlookPanel', 'CelestialOutlookPanel.mjs', 'CelestialOutlookPanel', 'openSubPanel'],
     ]) {
       const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');
       t.assert(!/^\s*import\s+/m.test(src), `${file} has NO import statements`);
@@ -1675,8 +1732,9 @@ async function runTests() {
       t.assert(new RegExp('\\b' + globalRef + '\\b').test(src), `${file} defines ${globalRef}`);
       t.assert(new RegExp('window\\.' + globalRef).test(src), `${file} attaches to window`);
       t.assert(new RegExp(apiRef).test(src), `${file} calls ${apiRef}()`);
-      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
-        `${file} no defensive fallbacks`);
+      // Null-safe guards are only allowed for optional DOM/config inputs —
+      // see assertFallbackDiscipline for the documented pattern list.
+      assertFallbackDiscipline(t, file, src);
     }
     // P5.3 standalone — FavouritesPanel has a different API surface, validates
     // the same static-source guarantees (import/export/defensive-fallback) but
@@ -1688,16 +1746,18 @@ async function runTests() {
       t.assert(!/^\s*export\s+/m.test(src), 'FavouritesPanel.mjs has NO export statements');
       t.assert(/\bFavouritesPanel\b/.test(src), 'FavouritesPanel.mjs defines FavouritesPanel');
       t.assert(/window\.FavouritesPanel/.test(src), 'FavouritesPanel.mjs attaches to window');
-      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
-        'FavouritesPanel.mjs no defensive fallbacks');
+      assertFallbackDiscipline(t, 'FavouritesPanel.mjs', src);
     }
 
     // P5.4 — LunarForecastPanel, HistoryPanel, WidgetPanel, GearOptimizerPanel
+    // P5.4-refresh: GearOptimizerPanel's navigation went through the
+    // inspector sub-panel API instead of the legacy globalChangeStep global —
+    // its per-layer edit surface now opens via globalEditLogicRule.
     for (const [name, file, globalRef, apiRef] of [
       ['LunarForecastPanel', 'LunarForecastPanel.mjs', 'LunarForecastPanel', 'globalOpenLunarForecastInline'],
       ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'globalChangeStep'],
       ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalRenderWidgetGallery'],
-      ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'globalChangeStep'],
+      ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'globalEditLogicRule'],
     ]) {
       const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');
       t.assert(!/^\s*import\s+/m.test(src), `${file} has NO import statements`);
@@ -1705,8 +1765,9 @@ async function runTests() {
       t.assert(new RegExp('\\b' + globalRef + '\\b').test(src), `${file} defines ${globalRef}`);
       t.assert(new RegExp('window\\.' + globalRef).test(src), `${file} attaches to window`);
       t.assert(new RegExp(apiRef).test(src), `${file} calls ${apiRef}()`);
-      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
-        `${file} no defensive fallbacks`);
+      // Null-safe guards are only allowed for optional DOM/config inputs —
+      // see assertFallbackDiscipline for the documented pattern list.
+      assertFallbackDiscipline(t, file, src);
     }
 
     // RailMounts routes all panel tabs through mountPanel

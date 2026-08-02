@@ -10,10 +10,12 @@
  * that came with it.
  *
  * Constructor takes the live `db` from server.js. The per-user scoping
- * is driven by `globalThis.currentUser.id`, which the /api/rpc
- * dispatcher in server.js writes before each call. ESM is fine reading
- * this — `globalThis` is a shared cross-context object — so the legacy
- * `_scopeFilter()` lookup continues to work without refactoring.
+ * is driven by the request user context (PR-R1.8): the /api/rpc
+ * dispatcher runs every handler inside AsyncLocalStorage
+ * (server/user-context.js) and this class reads it through
+ * Utils/UserContext.mjs. Concurrent requests can no longer observe each
+ * other's user — the previous `globalThis.currentUser` mirror is retained
+ * only as a legacy fallback for unscoped boot/admin-seeding paths.
  *
  * Backwards compat: server.js mirrors `FavoritePlacesRepository` onto
  * `context.X` and `globalThis.X`. The classic-script AppGlobals.js
@@ -21,6 +23,7 @@
  * keep the class on globalThis at request-dispatch time (which server.js
  * does for the un-migrated AppGlobals.js path).
  */
+import { getCurrentUser, getCurrentUserId } from '../../Utils/UserContext.mjs';
 export class FavoritePlacesRepository {
   constructor(dbClient) {
     this.db = dbClient;
@@ -32,17 +35,17 @@ export class FavoritePlacesRepository {
    * update all stay in sync.
    */
   _scopeFilter(extra = {}) {
-    const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+    const userId = getCurrentUserId();
     return { ...extra, ...(userId ? { userId } : {}) };
   }
 
   /**
    * Throws a clear, user-readable error if (userId, name) is already taken.
-   * Skipped for the GLOBAL migration path (no currentUser) so admins can
+   * Skipped for the GLOBAL migration path (no user context) so admins can
    * seed defaults.
    */
   async _assertUnique(name) {
-    if (!globalThis.currentUser) return; // bypass during admin seeding
+    if (!getCurrentUserId()) return; // bypass during admin seeding
     if (!name) throw new Error('FavoritePlacesRepository: name is required for uniqueness check');
     const existing = await this.db.collection('favorite_places').findOne(
       this._scopeFilter({ name: name })
@@ -61,9 +64,13 @@ export class FavoritePlacesRepository {
   async getAll() {
     try {
       if (!this.db) throw new Error('MongoDB client not initialized in FavoritePlacesRepository.');
+      // PR-R1.8: bounded read — stable sort + a generous default limit so
+      // a large account can never produce an unbounded result set.
       const documents = await this.db
         .collection('favorite_places')
         .find(this._scopeFilter())
+        .sort({ createdAt: -1 })
+        .limit(1000)
         .toArray();
       return documents;
     } catch (e) {
@@ -83,9 +90,17 @@ export class FavoritePlacesRepository {
 
       await this._assertUnique(place.name);
 
+      // PR-R1.8: normal single writes reject a null user id. Unscoped
+      // writes are reserved for the documented admin-seeding path (addMany
+      // with no user context); add() is a user action and fails closed.
+      const userId = getCurrentUserId();
+      if (!userId) {
+        throw new Error('FavoritePlacesRepository.add: requires an authenticated user');
+      }
+
       const doc = {
         ...place,
-        userId: globalThis.currentUser ? globalThis.currentUser.id : null,
+        userId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -162,7 +177,7 @@ export class FavoritePlacesRepository {
       }
 
       const now = new Date().toISOString();
-      const userId = globalThis.currentUser ? globalThis.currentUser.id : null;
+      const userId = getCurrentUserId();
       const documents = places.map(place => ({
         ...place,
         userId,

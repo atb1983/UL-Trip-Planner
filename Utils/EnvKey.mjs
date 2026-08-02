@@ -24,7 +24,14 @@
  * Usage:
  *   import { getApiKey } from './Utils/EnvKey.mjs';
  *   const key = getApiKey('OPENWEATHER_KEY');
+ *
+ * PR-R1.8: the per-user read no longer touches `globalThis.currentUser`
+ * directly; it reads through Utils/UserContext.mjs, which prefers the
+ * AsyncLocalStorage request context (server/user-context.js bridge) and
+ * falls back to the legacy mirror. Same per-user priority order, no
+ * cross-request mutation hazard.
  */
+import { getCurrentUser } from './UserContext.mjs';
 const USER_KEY_MAP = {
   'OPENWEATHER_KEY': 'openweather',
   'NASA_API_KEY': 'nasa',
@@ -47,7 +54,7 @@ function normalizeEnv(raw) {
 }
 
 export function getApiKey(name) {
-  const user = globalThis.currentUser;
+  const user = getCurrentUser();
 
   if (Object.prototype.hasOwnProperty.call(USER_KEY_MAP, name)) {
     const keyName = USER_KEY_MAP[name];

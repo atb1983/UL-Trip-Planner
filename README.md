@@ -18,13 +18,16 @@ A modern, self-hostable trip planner application, migrated from a Google Apps Sc
 
 2.  **Install backend dependencies:**
     ```bash
-    cd server
     npm install
     ```
 
 3.  **Set up your environment:**
-    -   Copy `server/.env.example` to `server/.env`.
-    -   Edit `server/.env` and configure your `MONGODB_URI` and other variables.
+    ```bash
+    cp .env.example .env
+    ```
+    -   Edit `.env` and configure `MONGO_URI` and the optional integrations you use.
+    -   Never commit `.env`; only `.env.example` belongs in Git.
+    -   Production requires an explicit `SESSION_SECRET` and `MONGO_URI`; startup fails closed when required values are missing.
 
 4.  **Build the frontend:**
     ```bash

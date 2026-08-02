@@ -26,6 +26,29 @@
 
 var CELESTIAL_PANEL_ID = 'celestial';
 
+// PR-R1.7: view preferences migrate onto the versioned TripDialedStorage
+// namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
+// keys while the adapter is unavailable, and retires the flat key on the
+// next write via migrate.
+function _tdsGet(key, fallback) {
+  try {
+    if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+      var v = window.TripDialedStorage.get(key);
+      return v === undefined ? fallback : v;
+    }
+    return window.localStorage.getItem(key) || fallback;
+  } catch (_) { return fallback; }
+}
+function _tdsSet(key, value) {
+  try {
+    if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+      window.TripDialedStorage.set(key, value, { migrate: true });
+    } else {
+      window.localStorage.setItem(key, String(value));
+    }
+  } catch (_) {}
+}
+
 function _escCele(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -38,10 +61,10 @@ var _DAYS_AHEAD_OPTIONS = [
   { label: '6 Months', days: 180 }
 ];
 
-/** Read the user's preferred range from localStorage (default 180 = 6 months). */
+/** Read the user's preferred range (default 180 = 6 months). */
 function _getCelRange() {
   try {
-    var val = parseInt(window.localStorage.getItem('cel_range_days'), 10);
+    var val = parseInt(String(_tdsGet('cel_range_days', 180)), 10);
     if (val > 0) return val;
   } catch (_) {}
   return 180;
@@ -49,14 +72,14 @@ function _getCelRange() {
 
 /** Persist the user's preferred range and return the new value. */
 function _setCelRange(days) {
-  try { window.localStorage.setItem('cel_range_days', String(days)); } catch (_) {}
+  _tdsSet('cel_range_days', String(days));
   return days;
 }
 
-/** Read the user's preferred view mode from localStorage (default 'grid'). */
+/** Read the user's preferred view mode (default 'grid'). */
 function _getCelView() {
   try {
-    var val = window.localStorage.getItem('cel_view_mode');
+    var val = _tdsGet('cel_view_mode');
     if (val === 'grid' || val === 'table') return val;
   } catch (_) {}
   return 'grid';
@@ -64,13 +87,13 @@ function _getCelView() {
 
 /** Persist the user's preferred view mode ('grid' | 'table'). */
 function _setCelView(mode) {
-  try { window.localStorage.setItem('cel_view_mode', mode); } catch (_) {}
+  _tdsSet('cel_view_mode', mode);
 }
 
-/** Read the user's preferred grouping mode from localStorage (default 'month'). */
+/** Read the user's preferred grouping mode (default 'month'). */
 function _getCelGroupMode() {
   try {
-    var val = window.localStorage.getItem('cel_group_mode');
+    var val = _tdsGet('cel_group_mode');
     if (val === 'month' || val === 'type' || val === 'none') return val;
   } catch (_) {}
   return 'month';
@@ -79,7 +102,7 @@ function _getCelGroupMode() {
 /** Persist the user's preferred grouping mode. */
 function _setCelGroupMode(mode) {
   if (mode !== 'month' && mode !== 'type' && mode !== 'none') return;
-  try { window.localStorage.setItem('cel_group_mode', mode); } catch (_) {}
+  _tdsSet('cel_group_mode', mode);
 }
 
 /** Map the persisted view mode to the VIEW_CYCLE index (grid=0, table=1). */

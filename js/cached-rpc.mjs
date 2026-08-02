@@ -46,20 +46,33 @@
   // the cascade of microtask-triggered re-renders.
   var _pending = {};
 
-  // ── Unified cache TTL registry (single source of truth) ──
-  // Override DEFAULT_TTL per-method. Keys are RPC method names.
-  // Values are TTL in seconds. 0 = never cache.
-  var METHOD_TTLS = {
-    getCurrentWeather:   21600,    // 6h — weather changes slowly enough to avoid rate limits
-    getAstroEventsData: 43200,  // 12h — celestial events are stable
-    reverseGeocode:     21600,  // 6h — location names rarely change
-    getGearLibraryFull:  3600,  // 1h — gear library is admin-controlled
-    getFavoritePlaces:  21600,  // 6h — favorite places are user-managed
-    getIpLocation:      21600,  // 6h — IP location rarely changes    getLunarForecastData: 43200,  // 12h — lunar data is stable
-    getLastMissionState:     0, // never cache (always fresh)
-    hasUserGearData:        0, // never cache
-    getGearData:            0, // never cache (user-specific, heavy)
-    searchUnsplash:       3600,  // 1h — Unsplash API is rate-limited (50 req/h free)
+  // ── Unified cache policy registry (single source of truth) ──
+  // PR-R1.7: cache policy is DECLARED per method — TTL (seconds, 0 =
+  // never cache), privacy (private responses are NEVER stored in the
+  // shared localStorage cache by default), owner, and the invalidation
+  // event that makes a cached entry stale.
+  //
+  // Privacy rule: `private: true` methods return the LOGGED-IN USER's
+  // data. Caching them in the shared `__app_cache` store would leak
+  // user A's response to user B on a shared browser after a user switch,
+  // so they are never stored by default. (Per-user scoped caching is a
+  // future enhancement; `AppCache.invalidateMethod` + logout clearing
+  // would back it.)
+  var METHOD_POLICIES = {
+    // public / location-based (cacheable, safe across users)
+    getCurrentWeather:    { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
+    getAstroEventsData:   { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
+    reverseGeocode:       { ttl: 21600, private: false, owner: 'public', invalidation: 'location-change' },
+    getIpLocation:        { ttl: 21600, private: false, owner: 'public', invalidation: 'none' },
+    getLunarForecastData: { ttl: 43200, private: false, owner: 'public', invalidation: 'none' },
+    searchUnsplash:       { ttl: 3600,  private: false, owner: 'public', invalidation: 'none' },
+    // shared catalog (admin-controlled, not per-user)
+    getGearLibraryFull:   { ttl: 3600,  private: false, owner: 'shared', invalidation: 'gear-import' },
+    // USER-PRIVATE — never stored in the shared cache by default (R1.7)
+    getFavoritePlaces:    { ttl: 0,     private: true,  owner: 'user',   invalidation: 'favourite-mutation' },
+    getLastMissionState:  { ttl: 0,     private: true,  owner: 'user',   invalidation: 'mission-change' },
+    hasUserGearData:      { ttl: 0,     private: true,  owner: 'user',   invalidation: 'gear-import' },
+    getGearData:          { ttl: 0,     private: true,  owner: 'user',   invalidation: 'none' }
   };
 
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */
@@ -127,13 +140,17 @@
     }
 
     var forceRefresh = opts.forceRefresh === true;
-    // Resolve TTL: explicit opts.ttl > method-specific default > global default
-    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0)
+    var policy = METHOD_POLICIES.hasOwnProperty(method) ? METHOD_POLICIES[method] : null;
+    // Resolve TTL: explicit opts.ttl > method policy > global default.
+    // Private methods ignore opts.ttl and are never cached by default.
+    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0 && !(policy && policy.private))
       ? opts.ttl
-      : (METHOD_TTLS.hasOwnProperty(method) && METHOD_TTLS[method] > 0
-          ? METHOD_TTLS[method]
+      : (policy && policy.ttl > 0
+          ? policy.ttl
           : DEFAULT_TTL);
-    var neverCache = METHOD_TTLS.hasOwnProperty(method) && METHOD_TTLS[method] === 0;
+    // neverCache: policy says ttl 0, OR the response is user-private and
+    // must not live in the shared store (R1.7 fail-closed for privacy).
+    var neverCache = (policy && (policy.ttl === 0 || policy.private === true));
 
     // The cache key is based on method + the first param (typically the
     // data-fetching params object, not 'live'/'detail' strings).
@@ -207,6 +224,20 @@
     _pending[dedupKey] = promise;
     return promise;
   }
+
+  // PR-R1.7 — expose the declared cache policy so tests, tooling, and the
+  // roadmap acceptance criterion ("cache policy is declared per method")
+  // can inspect TTL / privacy / owner / invalidation at runtime. Returns a
+  // shallow copy so callers cannot mutate the live registry.
+  cachedRpc.getCachePolicies = function () {
+    var copy = {};
+    for (var m in METHOD_POLICIES) {
+      if (Object.prototype.hasOwnProperty.call(METHOD_POLICIES, m)) {
+        copy[m] = { ...METHOD_POLICIES[m] };
+      }
+    }
+    return copy;
+  };
 
   if (typeof window !== 'undefined') {
     window.cachedRpc = cachedRpc;

@@ -39,19 +39,77 @@
 // parse and the whole `window.API` registration at the bottom of this
 // file would never run — taking the migrated `await API.rpc(...)` call
 // sites down with it.
-export const API_BASE_URL = (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
+/**
+ * PR-R1.6: API-origin resolution is explicit and fail-closed. The app is
+ * same-origin by design — the server's CSRF/origin protection rejects
+ * cross-origin mutations, so a separate API origin is not a supported
+ * topology. In a browser the API root is therefore derived from the page
+ * origin (never a guessed host); the API_URL env override applies only in
+ * Node/test contexts, with the documented localhost dev default as the
+ * last resort.
+ */
+export function resolveApiBaseUrl() {
+  if (typeof window !== 'undefined' && window.location && window.location.origin) {
+    return window.location.origin + '/api';
+  }
+  return (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+// ── PR-R0.4 — CSRF token ────────────────────────────────────────────────
+// The server issues a session-bound synchronizer token at GET /api/auth/csrf
+// and mirrors it into a non-HttpOnly cookie. Browser requests are already
+// protected by the server's same-origin Origin/Referer validation, so this
+// header is defense in depth — and it is the documented contract for
+// non-browser/API clients. The token is fetched once per page load and
+// cached; a failed fetch degrades gracefully (no header) rather than
+// breaking the request.
+let csrfTokenPromise = null;
+
+export function getCsrfToken() {
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = fetch('/api/auth/csrf', { credentials: 'same-origin' })
+      .then((response) => {
+        if (!response.ok) throw new Error(`CSRF token fetch failed (HTTP ${response.status})`);
+        return response.json();
+      })
+      .then((data) => (data && data.token) || null)
+      .catch((err) => {
+        csrfTokenPromise = null;
+        throw err;
+      });
+  }
+  return csrfTokenPromise;
+}
+
+async function csrfHeaders() {
+  // Only browser contexts attach the token; Node tests/exports skip it.
+  if (typeof window === 'undefined') return {};
+  try {
+    const token = await getCsrfToken();
+    return token ? { 'X-CSRF-Token': token } : {};
+  } catch (_) {
+    return {};
+  }
+}
 
 /**
  * Generic API request handler
  */
 export async function apiRequest(endpoint, method = 'GET', data = null) {
   const url = `${API_BASE_URL}${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+  };
   const options = {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers,
   };
+
+  if (method !== 'GET' && method !== 'HEAD' && typeof window !== 'undefined') {
+    Object.assign(headers, await csrfHeaders());
+  }
 
   if (data) {
     options.body = JSON.stringify(data);
@@ -109,11 +167,14 @@ export async function rpc(method, ...args) {
     controller.abort();
   }, requestTimeout);
 
+  const headers = { 'Content-Type': 'application/json' };
+  Object.assign(headers, await csrfHeaders());
+
   let response;
   try {
     response = await fetch('/api/rpc', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       credentials: 'same-origin',
       body: JSON.stringify({ method, args }),
       signal: controller.signal
@@ -267,4 +328,12 @@ if (typeof window !== 'undefined') {
     checkHealth,
     API_BASE_URL
   };
+
+  // PR-R0.4 — warm the session-bound CSRF token at boot so the td_csrf_token
+  // cookie exists before the first telemetry beacon. sendBeacon cannot set
+  // custom headers, so the cookie (compared against the session token) is
+  // the only token path available to it in browsers that omit Origin on
+  // same-origin beacons. Best-effort and cached: the first rpc()/apiRequest()
+  // reuses this promise instead of issuing a second request.
+  getCsrfToken().catch(function () { /* non-fatal — Origin still protects browsers */ });
 }
