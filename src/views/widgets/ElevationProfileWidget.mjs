@@ -33,7 +33,32 @@
     + '.ep-mini-gain{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
     + '.widget-mini-preview .ep-body{display:none}'
     + '[data-widget-state="mini"] .ep-body{display:none!important}'
-    + '@media (prefers-reduced-motion:reduce){.ep-chart svg{transition:none!important}}';
+    // Polish -- peak label readability + chart stroke-dash animation.
+    + '.ep-spark-peak-label{font-family:Outfit,sans-serif;font-size:8px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
+    + '.ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
+    + '.ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
+    + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'
+    + '@keyframes epSparkFade{to{opacity:1}}'
+    + '@media (prefers-reduced-motion:reduce){'
+    + '.ep-spark-line,.ep-spark-area{animation:none !important}'
+    + '.ep-spark-line{stroke-dasharray:none;stroke-dashoffset:0}'
+    + '.ep-spark-area{opacity:1}'
+    + '.ep-chart svg{transition:none!important}'
+    + '}';
+
+  /** Compute ascent (+Delta) + descent (-Delta) in metres from a series of {elev} points.
+   *  Used as a fallback when the saved route doc doesn't persist ascent/descent. */
+  function _computeAscentDescent(pts) {
+    if (!pts || pts.length < 2) return { ascent: 0, descent: 0 };
+    var a = 0, d = 0;
+    for (var k = 1; k < pts.length; k++) {
+      var delta = pts[k].elev - pts[k - 1].elev;
+      if (!isFinite(delta)) continue;
+      if (delta > 0) a += delta;
+      else d -= delta;
+    }
+    return { ascent: a, descent: d };
+  }
 
   function _esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -72,30 +97,42 @@
 
   function _buildSparkline(pts, width, height) {
     if (!pts || pts.length < 2) return '';
-    var minE = Infinity, maxE = -Infinity;
+    var minE = Infinity, maxE = -Infinity, peakIdx = 0, troughIdx = 0;
     for (var i = 0; i < pts.length; i++) {
-      if (pts[i].elev < minE) minE = pts[i].elev;
-      if (pts[i].elev > maxE) maxE = pts[i].elev;
+      if (pts[i].elev < minE) { minE = pts[i].elev; troughIdx = i; }
+      if (pts[i].elev > maxE) { maxE = pts[i].elev; peakIdx = i; }
     }
     var range = maxE - minE || 1;
     var pad = 4;
     var w = width - pad * 2;
     var h = height - pad * 2;
+    var xOf = function (j) { return pad + (j / (pts.length - 1)) * w; };
+    var yOf = function (j) { return pad + h - ((pts[j].elev - minE) / range) * h; };
     var path = '';
     for (var j = 0; j < pts.length; j++) {
-      var x = pad + (j / (pts.length - 1)) * w;
-      var y = pad + h - ((pts[j].elev - minE) / range) * h;
-      path += (j === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+      path += (j === 0 ? 'M' : 'L') + xOf(j).toFixed(1) + ',' + yOf(j).toFixed(1);
     }
     var area = path + ' L' + (width - pad).toFixed(1) + ',' + (height - pad).toFixed(1) + ' L' + pad.toFixed(1) + ',' + (height - pad).toFixed(1) + ' Z';
     var gradId = 'ep-grad-' + Math.random().toString(36).slice(2, 8);
-    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none">'
+    var pX = xOf(peakIdx).toFixed(1);
+    var pY = yOf(peakIdx).toFixed(1);
+    var tX = xOf(troughIdx).toFixed(1);
+    var tY = yOf(troughIdx).toFixed(1);
+    var pTxt = Math.round(pts[peakIdx].elev);
+    var tTxt = Math.round(pts[troughIdx].elev);
+    var pLabelY = Math.max(12, parseFloat(pY) - 4).toFixed(1);
+    var tLabelY = Math.min(height - 3, parseFloat(tY) + 9).toFixed(1);
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="Elevation profile: peak ' + (Number.isFinite(pTxt) ? pTxt : '?') + ' m, low ' + (Number.isFinite(tTxt) ? tTxt : '?') + ' m">'
       + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
         + '<stop offset="0%" stop-color="rgba(6,182,212,0.35)"/>'
         + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
       + '</linearGradient></defs>'
-      + '<path d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
-      + '<path d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
+      + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<circle cx="' + pX + '" cy="' + pY + '" r="2.5" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.5"/>'
+      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(pX) + 4).toFixed(1) + "\" y=\"" + pLabelY + "\">" + '▲' + " " + pTxt + 'm</text>'
+      + '<circle cx="' + tX + '" cy="' + tY + '" r="2.5" fill="rgba(245,158,11,0.95)" stroke="#0f172a" stroke-width="1.5"/>'
+      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(tX) + 4).toFixed(1) + "\" y=\"" + tLabelY + "\">" + '▼' + " " + tTxt + 'm</text>'
     + '</svg>';
   }
 
@@ -126,8 +163,10 @@
       return;
     }
 
-    var ascent = Math.round(route.ascent || 0);
-    var descent = Math.round((route.ascent || 0) * 0.7);
+    // Prefer persisted ascent/descent; fall back to a point-derived estimate.
+    var computedAD = _computeAscentDescent(elevPts);
+    var ascent = Math.round((typeof route.ascent === 'number' && route.ascent > 0) ? route.ascent : computedAD.ascent);
+    var descent = Math.round((typeof route.descent === 'number' && route.descent > 0) ? route.descent : computedAD.descent);
     var elevPts = _extractElevationPoints(route);
     var hasChart = elevPts.length >= 2;
 

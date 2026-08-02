@@ -70,15 +70,20 @@ function buildMockSlot() {
     },
     _mkNode(fp) {
       const self = this;
+      const attrs = {};
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        _attrs: attrs,
         _fingerprint: fp,
+        style: {},
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
         },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return attrs[k] != null ? attrs[k] : null; },
       };
       return node;
     },

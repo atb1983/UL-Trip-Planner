@@ -59,10 +59,24 @@
     + '.sp-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.sp-mini-brand{margin-left:auto;font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}'
     + '[data-widget-state="mini"] .sp-carousel{display:none!important}'
+    // Polish -- photographic hero, 2-line pitch, UL badge, pause-on-hover.
+    + '.sp-hero-img-wrap{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;background:var(--sp-grad,linear-gradient(135deg,#0f172a 0%,#1e293b 100%))}'
+    + '.sp-hero-img{width:100%;height:100%;object-fit:cover;display:block;opacity:0.55;transition:opacity 0.4s ease,transform 0.6s ease}'
+    + '.sp-hero-card[data-sp-img="missing"] .sp-hero-img{display:none}'
+    + '.sp-hero-card:hover .sp-hero-img{opacity:0.78;transform:scale(1.04)}'
+    + '.sp-hero-overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,rgba(7,10,19,0.82) 0%,rgba(7,10,19,0.55) 50%,rgba(7,10,19,0.32) 100%)}'
+    + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dots{position:relative;z-index:2}'
+    + '.sp-hero-card[data-sp-img="present"] .sp-hero-visual{width:44px;height:44px;font-size:20px;border-radius:10px}'
+    + '.sp-hero-card[data-sp-img="present"] .sp-hero-info{padding-left:4px}'
+    + '.sp-hero-why{-webkit-line-clamp:2;line-clamp:2}'
+    + '.sp-weight-ul{display:inline-flex;align-items:center;gap:2px;font-size:7.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#051018;background:linear-gradient(135deg,#67e8f9,#22d3ee);border:1px solid rgba(103,232,249,0.6);padding:1px 6px;border-radius:99px;margin-right:4px;box-shadow:0 1px 3px rgba(0,0,0,0.4)}'
+    + '.sp-weight-ul::before{content:"⚡"}'
+    + '.sp-carousel-pause-hint{position:absolute;bottom:7px;left:8px;z-index:3;font-size:7.5px;color:var(--text-secondary,#94a3b8);opacity:0;transition:opacity 0.2s ease;pointer-events:none;background:rgba(7,10,19,0.5);padding:1px 6px;border-radius:99px}'
+    + '.sp-hero-card.sp-hero-paused .sp-carousel-pause-hint{opacity:0.95}'
     + '@media (prefers-reduced-motion:reduce){'
-    + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dot,.sp-nav-arrow,.sp-hero-cta{transition:none!important}'
+    + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dot,.sp-nav-arrow,.sp-hero-cta,.sp-hero-img{transition:none!important}'
     + '.sp-hero-cta:hover{transform:none}'
-    + '.sp-hero-card:hover .sp-hero-visual{transform:none}'
+    + '.sp-hero-card:hover .sp-hero-visual,.sp-hero-card:hover .sp-hero-img{transform:none}'
     + '}';
 
   var SPONSORS = [
@@ -76,7 +90,9 @@
       category: 'Shelter',
       url: 'https://www.hyperlitemountaingear.com/products/ultamid-2',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 40%, #1a2332 100%)',
-      accent: '#3b82f6'
+      accent: '#3b82f6',
+      image: 'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
+      alt: 'Ultralight DCF tent pitched on a mountain ridge'
     },
     {
       id: 'therm-a-rest-xlite',
@@ -88,7 +104,9 @@
       category: 'Sleep System',
       url: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1c2a1f 40%, #1a2321 100%)',
-      accent: '#10b981'
+      accent: '#10b981',
+      image: 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
+      alt: 'Hiker resting on a ridge -- ultralight sleep system in action'
     },
     {
       id: 'senchi-alpha-60-hoodie',
@@ -100,7 +118,9 @@
       category: 'Active Insulation',
       url: 'https://senchidesigns.com/products/alpha-direct-60-hoodie',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #251a2e 40%, #1d1a2e 100%)',
-      accent: '#a78bfa'
+      accent: '#a78bfa',
+      image: 'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=800&q=80',
+      alt: 'Cold-weather hiking on a snowy ridge'
     },
     {
       id: 'msr-pocketrocket-deluxe',
@@ -112,7 +132,9 @@
       category: 'Cookware',
       url: 'https://www.msrgear.com/p/pocketrocket-deluxe',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #2a1f1a 40%, #231f1a 100%)',
-      accent: '#f59e0b'
+      accent: '#f59e0b',
+      image: 'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=800&q=80',
+      alt: 'Backcountry canyon scenery -- stove-friendly trip'
     },
     {
       id: 'zpacks-plex-sol',
@@ -124,7 +146,9 @@
       category: 'Shelter',
       url: 'https://zpacks.com/products/plex-solo',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1a2a2e 40%, #15232a 100%)',
-      accent: '#06b6d4'
+      accent: '#06b6d4',
+      image: 'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=800&q=80',
+      alt: 'Ultralight single-wall shelter under forest canopy'
     }
   ];
 
@@ -155,6 +179,21 @@
     return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
   }
 
+  /** Parse a suffixed weight string ('680g', '0.4 kg') into grams. */
+  function _getWeightGrams(weight) {
+    var s = String(weight == null ? '' : weight);
+    var m = s.match(/(\d+(?:\.\d+)?)/);
+    if (!m) return 0;
+    var n = parseFloat(m[1]);
+    if (/kg/i.test(s)) return n * 1000;
+    return n;
+  }
+  /** True when the gear qualifies as ultralight (< 500g). */
+  function _isUl(weight) {
+    var grams = _getWeightGrams(weight);
+    return grams > 0 && grams < 500;
+  }
+
   /** Builds the full carousel HTML for a given slot index. */
   function _buildHtml(slotIdx) {
     slotIdx = typeof slotIdx === 'number' ? slotIdx : 0;
@@ -182,7 +221,9 @@
     var body =
       '<div class="sp-carousel" role="region" aria-roledescription="carousel" aria-label="Sponsored gear recommendations">' +
 
-        '<div class="sp-hero-card" style="' + _spVars(s) + '">' +
+        '<div class="sp-hero-card" data-sp-img="' + (s.image ? 'present' : 'missing') + '" style="' + _spVars(s) + '">' +
+          (s.image ? '<div class="sp-hero-img-wrap"><img class="sp-hero-img" src="' + s.image + '" alt="' + _esc(s.alt || s.name) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>' : '') +
+          '<div class="sp-hero-overlay" aria-hidden="true"></div>' +
           // ── Overlay arrows ──
           '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">◂</button>' +
           '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide">▸</button>' +
@@ -200,14 +241,15 @@
             '<div class="sp-hero-meta">' +
               '<span class="sp-hero-cat">' + _esc(s.category) + '</span>' +
               '<span aria-hidden="true">·</span>' +
-              '<span class="sp-hero-weight">' + _esc(s.weight) + '</span>' +
+              '<span class="sp-hero-weight">' + (_isUl(s.weight) ? '<span class="sp-weight-ul">UL</span>' : '') + _esc(s.weight) + '</span>' +
             '</div>' +
             '<div class="sp-hero-why">' + _esc(s.why) + '</div>' +
             '<a class="sp-hero-cta" href="' + s.url + '" target="_blank" rel="noopener nofollow" role="button"><span data-i18n="sponsorSlideshow.cta">Shop Now</span> ↗</a>' +
           '</div>' +
 
           // ── Dots (inline at card bottom-right) ──
-          '<div class="sp-carousel-dots" role="tablist" aria-label="Slide indicators">' +
+          '<div class="sp-carousel-pause-hint" aria-hidden="true">⏸ paused</div>' +
+        '<div class="sp-carousel-dots" role="tablist" aria-label="Slide indicators">' +
             dots +
           '</div>' +
         '</div>' +
@@ -223,6 +265,17 @@
     heroCard.style.setProperty('--sp-grad', s.gradient || '');
     heroCard.style.setProperty('--sp-pill-bg', 'rgba(' + _hexRgb(s.accent) + ',0.14)');
     heroCard.style.setProperty('--sp-tile', 'rgba(' + _hexRgb(s.accent) + ',0.10)');
+    // Swap the staged photo overlay (s.image changes per slide)
+    var img = heroCard.querySelector('.sp-hero-img');
+    if (img) {
+      if (s.image) {
+        img.src = s.image;
+        img.alt = s.alt || s.name || '';
+        heroCard.setAttribute('data-sp-img', 'present');
+      } else {
+        heroCard.setAttribute('data-sp-img', 'missing');
+      }
+    }
     var visual = heroCard.querySelector('.sp-hero-visual');
     if (visual) visual.textContent = s.emoji;
     var brandEl = heroCard.querySelector('.sp-hero-brand');
@@ -362,6 +415,28 @@
     return 'en';
   }
 
+  /**
+   * Pause auto-rotation while the user is reading / hovering / has keyboard
+   * focus on the hero card. Resume on mouseleave/blur. Honors
+   * prefers-reduced-motion via _startTimer's existing guard.
+   */
+  function _wirePauseHover(wrapperEl, slotKey) {
+    var heroCard = wrapperEl.querySelector('.sp-hero-card');
+    if (!heroCard) return;
+    function pause() {
+      _stopTimer(slotKey);
+      heroCard.classList.add('sp-hero-paused');
+    }
+    function resume() {
+      heroCard.classList.remove('sp-hero-paused');
+      _startTimer(wrapperEl, slotKey);
+    }
+    heroCard.addEventListener('mouseenter', pause);
+    heroCard.addEventListener('mouseleave', resume);
+    heroCard.addEventListener('focusin', pause);
+    heroCard.addEventListener('focusout', resume);
+  }
+
   function mountSponsorWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -391,6 +466,7 @@
     var wrapper = slotEl.querySelector('.sp-carousel');
     if (wrapper) {
       _wireNav(wrapper, slotKey);
+      _wirePauseHover(wrapper, slotKey);
       _startTimer(wrapper, slotKey);
     }
   }

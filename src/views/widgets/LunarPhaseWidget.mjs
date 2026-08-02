@@ -28,12 +28,10 @@
     + '.lunar-hero-content{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}'
     + '.lunar-eyebrow{font-size:8px;font-weight:850;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent-purple,#a78bfa)}'
     + '.lunar-phase-name{font-family:Outfit,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
-    + '.lunar-illum-copy{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700}'
-    + '.lunar-illum-copy strong{font-family:Outfit,sans-serif;font-size:14px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
-    + '.lunar-illumination-progress{display:block;width:100%;height:6px;margin:2px 0 1px;border:0;border-radius:99px;overflow:hidden;background:rgba(255,255,255,0.08);accent-color:var(--accent,#06b6d4)}'
-    + '.lunar-illumination-progress::-webkit-progress-bar{background:rgba(255,255,255,0.08);border-radius:99px}'
-    + '.lunar-illumination-progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-blue,#3b82f6),var(--accent-purple,#a78bfa),var(--accent,#06b6d4));border-radius:99px;transition:width 0.35s ease}'
-    + '.lunar-illumination-progress::-moz-progress-bar{background:linear-gradient(90deg,var(--accent-blue,#3b82f6),var(--accent-purple,#a78bfa),var(--accent,#06b6d4));border-radius:99px}'
+    + '.lunar-illum-copy{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}'
+    + '.lunar-illum-copy strong{font-family:Outfit,sans-serif;font-size:17px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;line-height:1}'
+    + '.lunar-illum-bar{flex-basis:100%;position:relative;display:block;width:100%;height:6px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.05);overflow:hidden}'
+    + '.lunar-illum-bar-fill{position:absolute;top:0;left:0;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent-blue,#3b82f6) 0%,var(--accent-purple,#a78bfa) 50%,var(--accent,#06b6d4) 100%);box-shadow:0 0 10px rgba(6,182,212,0.4)}'
     + '.lunar-stargazing{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700}'
     + '.lunar-stargazing::before{content:"✦";color:var(--warning,#f59e0b);font-size:11px}'
     + '.lunar-next-card{flex-shrink:0;min-width:92px;padding:8px 9px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:right}'
@@ -44,13 +42,17 @@
     + '.lunar-mini-emoji{font-size:22px;line-height:1}'
     + '.lunar-mini-phase{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
     + '.lunar-mini-illum{margin-left:auto;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
-    + '.lunar-emoji-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;border-radius:50%;overflow:hidden}'
+    + '.lunar-emoji-wrap{position:relative;display:flex;align-items:center;justify-content:center;width:84px;height:84px;flex-shrink:0;border-radius:50%;overflow:visible}'
     // Starfield canvas — animated pseudo-elements + multi-layered box-shadows
-    + '.lunar-emoji-wrap::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at center,rgba(10,20,40,0.85) 0%,rgba(5,10,25,0.95) 100%)}'
-    // Stars layer 1 — slow twinkle (12 small dots)
+    + '.lunar-emoji-wrap::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at center,rgba(10,20,40,0.92) 0%,rgba(5,10,25,0.98) 100%)}'
+    // Stars layer 1 — slow twinkle (12 small dots), clipped to the orb circle
     + '.lunar-emoji-wrap .lunar-stars{position:absolute;inset:0;border-radius:50%;overflow:hidden}'
-    // Rotating glow halo — orbital ring behind the moon
-    + '.lunar-emoji-wrap::after' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:3px;z-index:1;border-radius:50%;border:1.5px solid transparent;border-top-color:rgba(167,139,250,0.35);border-right-color:rgba(167,139,250,0.18);border-bottom-color:rgba(167,139,250,0.08);border-left-color:rgba(167,139,250,0.08);box-shadow:inset 0 0 12px rgba(167,139,250,0.12),0 0 8px rgba(167,139,250,0.1);animation:lunar-halo-spin 8s linear infinite}'
+    // SVG stroke ring — illumination arc that visually represents the % lit.
+    // Track + fill use stroke-dasharray/stroke-dashoffset against `pathLength="100"`,
+    // so JS only needs to set stroke-dashoffset = (100 - illum).
+    + '.lunar-orb-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}'
+    + '.lunar-orb-pct{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:99px;border:1px solid rgba(167,139,250,0.45);background:rgba(7,10,19,0.78);backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(0,0,0,0.35)}'
+    + '.lunar-orb-pct strong{font-family:Outfit,sans-serif;font-weight:850;font-size:11px;color:rgba(255,255,255,0.96);font-variant-numeric:tabular-nums;letter-spacing:.3px}'
     + '.lunar-emoji-wrap .lunar-stars::before' + String.fromCharCode(123) + 'content:' + String.fromCharCode(39,39) + ';position:absolute;inset:-10px;background:transparent;box-shadow:'
       + '8px 12px 0 0 rgba(255,255,255,0.5),'
       + '52px 18px 0 0 rgba(255,255,255,0.3),'
@@ -77,10 +79,9 @@
       + '34px 28px 0 0 rgba(255,255,255,0.22);'
       + 'border-radius:50%;animation:lunar-stars-drift 8s linear infinite reverse}'
     // Moon emoji — sits on top with glow
-    + '.lunar-emoji-wrap .lunar-emoji{position:relative;z-index:2;font-size:38px;line-height:1;filter:drop-shadow(0 0 8px rgba(167,139,250,0.4)) drop-shadow(0 0 2px rgba(255,255,255,0.6));transition:filter 0.3s ease,opacity 0.35s ease;animation:lunar-glow-pulse 3s ease-in-out infinite}'
+    + '.lunar-emoji-wrap .lunar-emoji{position:relative;z-index:2;font-size:42px;line-height:1;filter:drop-shadow(0 0 8px rgba(167,139,250,0.4)) drop-shadow(0 0 2px rgba(255,255,255,0.6));transition:filter 0.3s ease,opacity 0.35s ease;animation:lunar-glow-pulse 3s ease-in-out infinite}'
     + '.lunar-emoji-wrap.is-changing .lunar-emoji{opacity:.25;transform:scale(.88)}'
     + '@keyframes lunar-stars-drift{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}'
-    + '@keyframes lunar-halo-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}'
     + '@keyframes lunar-glow-pulse{0%,100%{filter:drop-shadow(0 0 8px rgba(167,139,250,0.4)) drop-shadow(0 0 2px rgba(255,255,255,0.6))}50%{filter:drop-shadow(0 0 14px rgba(167,139,250,0.55)) drop-shadow(0 0 4px rgba(255,255,255,0.8))}}'
     // Phase name + next transition
     + '.lunar-phase-name{font-family:Outfit,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);line-height:1.15;margin:0}'
@@ -90,8 +91,8 @@
     + '.lunar-empty{padding-bottom:8px;text-align:center}'
     + '.lunar-empty-text{font-size:11px;color:var(--text-tertiary,#64748b)}'
     // Reduced-motion: kill animations
-    + '@media (max-width:420px){.lunar-hero-card{gap:10px;padding:10px}.lunar-emoji-wrap{width:64px;height:64px}.lunar-emoji-wrap .lunar-emoji{font-size:33px}.lunar-next-card{min-width:78px;padding-inline:7px}.lunar-phase-name{font-size:14px}}'
-    + '@media (prefers-reduced-motion:reduce){.lunar-emoji-wrap .lunar-stars::before,.lunar-emoji-wrap .lunar-stars::after,.lunar-emoji-wrap .lunar-emoji,.lunar-emoji-wrap::after{animation:none!important;transition:none!important}.lunar-illumination-progress::-webkit-progress-value{transition:none!important}}';
+    + '@media (max-width:420px){.lunar-hero-card{gap:10px;padding:10px}.lunar-emoji-wrap{width:68px;height:68px}.lunar-emoji-wrap .lunar-emoji{font-size:34px}.lunar-orb-pct{bottom:4px;font-size:9.5px}.lunar-next-card{min-width:78px;padding-inline:7px}.lunar-phase-name{font-size:14px}.lunar-illum-copy strong{font-size:15px}}'
+    + '@media (prefers-reduced-motion:reduce){.lunar-emoji-wrap .lunar-stars::before,.lunar-emoji-wrap .lunar-stars::after,.lunar-emoji-wrap .lunar-emoji{animation:none!important;transition:none!important}}';
 
   var LUNAR_EMOJI = {
     'new moon': '🌑',
@@ -118,12 +119,23 @@
           '<div class="lunar-emoji-wrap">'+
             '<div class="lunar-stars" aria-hidden="true"></div>'+
             '<span class="lunar-emoji" data-bind="lunar-emoji">🌕</span>'+
+            '<svg class="lunar-orb-ring" viewBox="0 0 100 100" aria-hidden="true">'+
+              '<defs>'+
+                '<linearGradient id="lunarRingGrad" x1="0" y1="0" x2="1" y2="1">'+
+                  '<stop offset="0%" stop-color="#3b82f6"/>'+
+                  '<stop offset="55%" stop-color="#a78bfa"/>'+
+                  '<stop offset="100%" stop-color="#06b6d4"/>'+
+                '</linearGradient>'+
+              '</defs>'+
+              '<circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="3"/>'+
+              '<circle data-bind="lunar-orb-ring-fill" cx="50" cy="50" r="46" fill="none" stroke="url(#lunarRingGrad)" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 4px rgba(6,182,212,0.55))"/>'+
+            '</svg>'+
+            '<div class="lunar-orb-pct" aria-hidden="true"><strong data-bind="lunar-orb-pct">--%</strong></div>'+
           '</div>'+
           '<div class="lunar-hero-content">'+
             '<div class="lunar-eyebrow" data-i18n="dashboard.widget.lunar.current">Current phase</div>'+
             '<div class="lunar-phase-name" data-bind="lunar-phase">Full Moon</div>'+
-            '<div class="lunar-illum-copy"><strong data-bind="lunar-illumination">--%</strong> <span data-i18n="dashboard.widget.lunar.illuminated">illuminated</span></div>'+
-            '<progress class="lunar-illumination-progress" data-bind="lunar-illumination-progress" max="100" value="0" aria-label="Moon illumination"></progress>'+
+            '<div class="lunar-illum-copy"><strong data-bind="lunar-illumination">--%</strong> <span data-i18n="dashboard.widget.lunar.illuminated">illuminated</span><div class="lunar-illum-bar" role="progressbar" aria-label="Moon illumination" aria-valuemin="0" aria-valuemax="100" data-bind="lunar-illum-bar"><i class="lunar-illum-bar-fill" data-bind="lunar-illum-bar-fill" style="width:0%"></i></div></div>'+
             '<div class="lunar-stargazing" data-bind="lunar-stargazing">Good for stargazing</div>'+
           '</div>'+
           '<div class="lunar-next-card">'+
@@ -289,14 +301,16 @@
     setText('lunar-next', data.nextDate || data.nextPhase || '—');
     setText('lunar-stargazing', _stargazingLabel(Number(data.illumination) || 0));
 
-    var progress = slotEl.querySelector('[data-bind="lunar-illumination-progress"]');
-    if (progress) {
+    var bar = slotEl.querySelector('[data-bind="lunar-illum-bar"]');
+    var barFill = slotEl.querySelector('[data-bind="lunar-illum-bar-fill"]');
+    var ringFill = slotEl.querySelector('[data-bind="lunar-orb-ring-fill"]');
+    var orbPct = slotEl.querySelector('[data-bind="lunar-orb-pct"]');
+    if (barFill || ringFill || orbPct) {
       var safeIllum = Math.max(0, Math.min(100, Number(data.illumination) || 0));
-      progress.value = safeIllum;
-      if (typeof progress.setAttribute === 'function') {
-        progress.setAttribute('aria-valuenow', String(safeIllum));
-        progress.setAttribute('aria-label', safeIllum + '% illuminated');
-      }
+      if (barFill && barFill.style) barFill.style.width = safeIllum + '%';
+      if (bar && bar.setAttribute) bar.setAttribute('aria-valuenow', String(safeIllum));
+      if (ringFill && ringFill.setAttribute) ringFill.setAttribute('stroke-dashoffset', String(100 - safeIllum));
+      if (orbPct) orbPct.textContent = safeIllum + '%';
     }
 
     var openBtn = slotEl.querySelector('#lunar-phase-open-full');

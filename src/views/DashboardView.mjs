@@ -364,7 +364,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
-      <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
       <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
     </div>
@@ -390,7 +389,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-support', 'slot-sponsor',
-  'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events', 'slot-pitch'];
+  'slot-achievements', 'slot-map', 'slot-near-events', 'slot-pitch'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
@@ -408,7 +407,6 @@ var WIDGET_PLUGIN_MAP = {
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'lifetime',
   'slot-map': 'map',
-  'slot-user-location': 'geolocation',
   'slot-near-events': 'celestial',
   'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearInventory',
@@ -434,7 +432,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Achievements': 'lifetime',
   'Insights': 'insights',
   'Map': 'map',
-  'UserLocation': 'geolocation',
   'Pitch': 'pitch',
   'GearCloset': 'gearInventory',
   'PackWeightSummary': 'gearInventory',
@@ -465,7 +462,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
   'Map': 'slot-map',
-  'UserLocation': 'slot-user-location',
   'NearEvents': 'slot-near-events',
   'Pitch': 'slot-pitch',
   'GearCloset': 'slot-gear-closet',
@@ -1026,7 +1022,6 @@ function globalOpenWidgetFullPanel(widgetName) {
     'LunarPhase': 'lunar',
     'Skyline': 'skytime',
     'TripHistory': 'trip-history',
-    'UserLocation': 'set-location',
     'LifetimeStats': 'stats',
     'NearEvents': 'celestial',
   };

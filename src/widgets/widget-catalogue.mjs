@@ -28,7 +28,6 @@
       { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'donate', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
-      { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
       { id: 'slot-skyline', label: 'Skyline & Sun Curve', icon: '🌄', accent: '#06b6d4', category: 'celestial', type: 'grid', pluginId: 'celestial', desc: 'Sunrise/sunset timeline and golden-hour windows for your location.' },
       { id: 'slot-insights', label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4', category: 'planning', type: 'grid', pluginId: 'insights', desc: 'Tactical warnings, advisories, and safety highlights for your trip.' },
