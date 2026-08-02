@@ -78,7 +78,7 @@
   function _isRenderableImage(value) {
     if (typeof value !== 'string') return false;
     var trimmed = value.trim();
-    return trimmed !== '' && trimmed !== 'null' && trimmed !== 'undefined';
+    return trimmed.length > 0 && trimmed !== 'null' && trimmed !== 'undefined' && trimmed !== 'false';
   }
 
   function _safeBgUrl(s) {
@@ -114,41 +114,78 @@
     return 'en';
   }
 
+  // ── Local-storage discovery reader (real photos for the Inspiration card) ──
+  // DiscoveryPanel stores browsed destinations in `td_discovery_places` with an
+  // `image` field (real Unsplash URL when the spot was populated by the server).
+  // We merge these with favourites so the Inspiration hero previews a real
+  // photo even when the user has not yet favorited the place.
+  function _readPlacesByKey(key) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return [];
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
   function getPlaces() {
+    var merged = [];
+    var seen = {};
+    var source;
+    function _getLat(p) {
+      if (p.coords && p.coords.lat != null) return p.coords.lat;
+      if (p.lat != null) return p.lat;
+      return '';
+    }
+    function _getLon(p) {
+      // Lon fallback through the messy alias chain: coords.lon first, then
+      // coords.lng (some panels serialize as `lng`), then top-level lon/lng.
+      if (p.coords) {
+        if (p.coords.lon != null) return p.coords.lon;
+        if (p.coords.lng != null) return p.coords.lng;
+      }
+      if (p.lon != null) return p.lon;
+      if (p.lng != null) return p.lng;
+      return '';
+    }
+    function _coordKey(p) {
+      var name = String(p.name || p.title || p.locationName || '').trim().toLowerCase();
+      var lat = _getLat(p);
+      var lon = _getLon(p);
+      // Normalize coords to 4-decimal precision (~11m grid) so "47" vs "47.0"
+      // dedupe identically — pickFeatured's date-seeded modulo would otherwise
+      // pick both for the same place at different precision levels.
+      var latKey = (typeof lat === 'number') ? (Math.round(lat * 10000) / 10000) : String(lat);
+      var lonKey = (typeof lon === 'number') ? (Math.round(lon * 10000) / 10000) : String(lon);
+      return name + '|' + latKey + ',' + lonKey;
+    }
+    function pushAll(arr, cap) {
+      // Walk newest-first when cap is set: td_discovery_places appends on every
+      // radius search, so cap to the last 30 to keep mount-time parse bounded
+      // even after months of exploration (would otherwise grow to 200+ entries).
+      var start = Math.max(0, arr.length - (cap || arr.length));
+      for (var i = start; i < arr.length; i++) {
+        var p = arr[i];
+        if (!p || !(p.name || p.title || p.locationName)) continue;
+        var key = _coordKey(p);
+        if (seen[key]) continue;
+        seen[key] = true;
+        merged.push(p);
+      }
+    }
+    // Priority: appDataStore (canonical) > td_favourite_places > td_discovery_places > td_saved_places.
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getFavourites === 'function') {
-        var favs = window.appDataStore.getFavourites();
-        if (Array.isArray(favs) && favs.length > 0) {
-          var valid = [];
-          for (var fi = 0; fi < favs.length; fi++) {
-            if (favs[fi] && (favs[fi].name || favs[fi].title || favs[fi].locationName)) {
-              valid.push(favs[fi]);
-            }
-          }
-          if (valid.length > 0) return valid;
-        }
+        source = window.appDataStore.getFavourites();
+        if (Array.isArray(source) && source.length > 0) pushAll(source);
       }
     } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_favourite_places');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      }
-    } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw2 = window.localStorage.getItem('td_saved_places');
-        if (raw2) {
-          var parsed2 = JSON.parse(raw2);
-          if (Array.isArray(parsed2) && parsed2.length > 0) return parsed2;
-        }
-      }
-    } catch (_) {}
-    return [];
+    pushAll(_readPlacesByKey('td_favourite_places'));
+    pushAll(_readPlacesByKey('td_discovery_places'), 30);
+    pushAll(_readPlacesByKey('td_saved_places'));
+    return merged;
   }
 
   function pickFeatured(places) {
@@ -169,7 +206,17 @@
     var name = place.name || place.title || place.locationName || 'Unknown destination';
     var region = place.region || place.country || '';
     var details = place.details || place.excerpt || place.description || place.desc || '';
-    var imgUrl = place.img || place.image || place.imageUrl || '';
+    // Discovery + Favourites historically used different image field names
+    // (`image`, `img`, `imgUrl`, `imageUrl`, `photoUrl`, `photo`). Walk the
+    // candidate list in canonical order so the Inspiration hero always
+    // prefers a real photo when any field is populated.
+    var imgUrl = (typeof place.image === 'string' && _isRenderableImage(place.image)) ? place.image
+               : (typeof place.img === 'string' && _isRenderableImage(place.img)) ? place.img
+               : (typeof place.imgUrl === 'string' && _isRenderableImage(place.imgUrl)) ? place.imgUrl
+               : (typeof place.imageUrl === 'string' && _isRenderableImage(place.imageUrl)) ? place.imageUrl
+               : (typeof place.photoUrl === 'string' && _isRenderableImage(place.photoUrl)) ? place.photoUrl
+               : (typeof place.photo === 'string' && _isRenderableImage(place.photo)) ? place.photo
+               : '';
     var emoji = place.emoji || INSPIRATION_EMOJIS[Math.floor(Math.random() * INSPIRATION_EMOJIS.length)];
     var tags = place.tags || [];
     var tag = tags.length > 0 ? tags.slice(0, 2).join(' · ') : (region || 'Saved location');
@@ -356,10 +403,21 @@
       }
     }
 
-    // Priority: generator's choice.img → place.img → place.imageUrl → Unsplash fallback
-    var imgUrl = _isRenderableImage(choice.img) ? choice.img : (choice.place && _isRenderableImage(choice.place.img) ? choice.place.img : (choice.place && _isRenderableImage(choice.place.imageUrl) ? choice.place.imageUrl : ''));
+    // Priority: generator's choice.img → place.image → place.img → place.imgUrl → place.imageUrl → Unsplash fallback.
+    // Discovery places store the canonical field as `image`, while historically
+    // favourite writes used `img`-prefixed aliases — read in canonical order so
+    // the Inspiration hero previews a real photo whenever any field is set.
+    var imgUrl = _isRenderableImage(choice.img) ? choice.img
+              : (choice.place && _isRenderableImage(choice.place.image) ? choice.place.image
+              : (choice.place && _isRenderableImage(choice.place.img) ? choice.place.img
+              : (choice.place && _isRenderableImage(choice.place.imgUrl) ? choice.place.imgUrl
+              : (choice.place && _isRenderableImage(choice.place.imageUrl) ? choice.place.imageUrl
+              : (choice.place && _isRenderableImage(choice.place.photoUrl) ? choice.place.photoUrl
+              : '')))));
 
-    // Fallback to a random Unsplash adventure photo when no image from data
+    // Fallback to a random Unsplash adventure photo when no image from data.
+    // Only the URL is inline (data-driven). Size / position / repeat stay on
+    // the .insp-hero CSS class so the stylesheet is the single source of truth.
     var bgUrl = _isRenderableImage(imgUrl) ? imgUrl : _pickUnsplash();
     hero.style.backgroundImage = "url('" + _safeBgUrl(bgUrl) + "')";
 
@@ -470,7 +528,7 @@
     // introduce a new random image while the canonical source is unavailable.
     var bgUrl = _isRenderableImage(data.image) ? data.image : '';
     var heroInlineStyle = _isRenderableImage(bgUrl)
-      ? ' style="background-image:url(\'' + _safeBgUrl(bgUrl) + '\');background-size:cover;background-position:center;"'
+      ? ' style="background-image:url(\'' + _safeBgUrl(bgUrl) + '\');"'
       : '';
 
     var html =

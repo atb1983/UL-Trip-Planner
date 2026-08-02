@@ -132,14 +132,8 @@
     pluginId: 'sponsorslideshow'
   });
 
-  WR.registerMeta('UserLocation', {
-    label: 'My Location', icon: '📍', accent: '#3b82f6',
-    category: 'cond', type: 'grid',
-    desc: 'Your saved home location with quick-set CTA.'
-  });
-
   WR.registerMeta('DashboardMap', {
-    label: 'Location Info', icon: '📍', accent: '#10b981',
+    label: 'My Location', icon: '📍', accent: '#10b981',
     category: 'cond', type: 'grid',
     desc: 'Compact location info with Wikipedia summary and photo.',
     pluginId: 'map'
