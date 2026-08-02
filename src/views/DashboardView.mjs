@@ -307,12 +307,12 @@ var HERO_TEMPLATE = `
         </div>
       </div>
       <div class="dashboard-hero-actions">
-        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
+        <button type="button" class="ul-cta ul-cta--primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
           <span aria-hidden="true">🔁</span>
           <span data-i18n="dashboard.hero.action.resume"></span>
         </button>
-        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
+        <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
@@ -1270,7 +1270,13 @@ var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   // globalUpdateCanvasTools() ID-query + the 6 DashboardView.tests.js
   // assertions on that ID stay green untouched.
   + '<div class="canvas-tools" id="dashboard-canvas-tools">'
-  + '<button type="button" class="pill pill-customize" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  // P5.10+ — Customize is now the standard .ul-cta button (UI-kit), not a
+  // filter pill. Keeps id="dashboard-btn-customize" so the canonical wiring
+  // in globalUpdateCanvasTools() + the DashboardView.tests.js assertions on
+  // that ID stay green untouched. Only bar-spacing CSS lives in
+  // DashboardView.html (.canvas-tools .ul-cta) — the visual is the shared
+  // .ul-cta --primary / --sm spec from _buttons.css.
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div>'
   + '</div>';
 

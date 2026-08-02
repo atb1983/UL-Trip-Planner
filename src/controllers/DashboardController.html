@@ -1577,6 +1577,23 @@ function globalUpdateStatusBadges() {
   const locText = document.getElementById('status-badge-location-text');
   if (!locBadge && !connBadge && !dataBadge) return;
 
+  // ── Per-badge visibility (badge_hide_<id>) ────────────────────────
+  // Written by the extension-details surface toggles (Preferences right
+  // panel). A hidden badge is display:none'd BEFORE any state styling so
+  // the per-badge logic below never flashes it back. Re-evaluated on
+  // every refresh tick so toggles apply immediately.
+  // status-badge-notifications is included for contract completeness (the
+  // notifications plugin surfaces it in the catalog); getElementById returns
+  // null today so the loop skips it — harmless until a live element exists.
+  const badgeIds = ['status-badge-location', 'status-badge-connection', 'status-badge-data', 'status-badge-notifications'];
+  for (let bi = 0; bi < badgeIds.length; bi++) {
+    const el = document.getElementById(badgeIds[bi]);
+    if (!el) continue;
+    let hidden = false;
+    try { hidden = localStorage.getItem('badge_hide_' + badgeIds[bi]) === 'true'; } catch (_) {}
+    el.style.display = hidden ? 'none' : '';
+  }
+
   // ── Location badge ──
   if (locBadge) {
     const coords = localStorage.getItem('user_location_coords');

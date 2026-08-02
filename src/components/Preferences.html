@@ -324,6 +324,75 @@
     window.__phase141UpsellInit();
   }
 
+  /* ── Surface-item visibility toggles (sidebar / widgets / badges) ──
+     The toggle chips live inside the dynamically-injected plugin-detail
+     subpanel (globalRightInspector.openSubPanel), so a single guarded
+     document-level listener handles clicks wherever they land. Each chip
+     carries data-surface-vis="<type>:<key>"; the handler persists through
+     the same localStorage contracts the live consumers read and nudges
+     them to re-render immediately. */
+  window.__prefSurfaceVisInit = function () {
+    if (window.__prefSurfaceVisBound) return;
+    window.__prefSurfaceVisBound = true;
+    document.addEventListener('click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('[data-surface-vis]') : null;
+      if (!chip) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var raw = chip.getAttribute('data-surface-vis') || '';
+      var sep = raw.indexOf(':');
+      if (sep < 1) return;
+      var type = raw.slice(0, sep);
+      var key = raw.slice(sep + 1);
+      var visible = chip.getAttribute('aria-pressed') !== 'false';
+      var next = !visible;
+      try {
+        if (type === 'sidebar') {
+          // The global API persists sidebar_hide_<tab> AND refreshes the rail;
+          // fall back to a manual write only when it isn't available (sandbox).
+          if (typeof window.globalSetSidebarItemVisibility === 'function') {
+            window.globalSetSidebarItemVisibility(key, next);
+          } else {
+            localStorage.setItem('sidebar_hide_' + key, next ? 'false' : 'true');
+          }
+        } else if (type === 'widget') {
+          var rawVis = localStorage.getItem('td_widget_visibility');
+          var vis = rawVis ? JSON.parse(rawVis) : {};
+          vis[key] = next;
+          localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+          if (typeof window.globalArrangeDashboardWidgets === 'function') {
+            try { window.globalArrangeDashboardWidgets(); } catch (_) {}
+          }
+          // Keep the rail's widgets-tab badge count in sync with the grid.
+          if (typeof window.globalRefreshSidebarBadges === 'function') {
+            try { window.globalRefreshSidebarBadges(); } catch (_) {}
+          }
+        } else if (type === 'badge') {
+          localStorage.setItem('badge_hide_' + key, next ? 'false' : 'true');
+          if (typeof window.globalUpdateStatusBadges === 'function') {
+            try { window.globalUpdateStatusBadges(); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      // Reflect the new state on the chip in place. The tooltip label comes
+      // from the render-time data-surface-label (NOT a regex strip of
+      // textContent — a character-class regex like [\ud83d\udc41\ud83d\ude48]
+      // would also match the \ud83d high surrogate of unrelated emojis such
+      // as 📌 and corrupt the label).
+      chip.classList.toggle('is-hidden', !next);
+      chip.setAttribute('aria-pressed', next ? 'true' : 'false');
+      var eye = chip.querySelector('.pref-surface-eye');
+      if (eye) eye.textContent = next ? '\ud83d\udc41' : '\ud83d\ude48';
+      var label = chip.getAttribute('data-surface-label') || key;
+      chip.title = (next ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + label;
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefSurfaceVisInit);
+  } else {
+    window.__prefSurfaceVisInit();
+  }
+
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
     return `
       <div class="pref-tile" ${wrapAttrs || ''}>
@@ -440,7 +509,7 @@
     if (s.sidebar && s.sidebar.length) depItems.push({ icon: '📌', label: 'Sidebar', count: s.sidebar.length });
     if (s.badge && s.badge.length) depItems.push({ icon: '🔔', label: 'Badge' + (s.badge.length !== 1 ? 's' : ''), count: s.badge.length });
     if (s.active && s.active.length) depItems.push({ icon: '📍', label: 'Active Trip', count: s.active.length });
-    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', label: 'Inspector', count: s.inspector.length });
+    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', label: 'Right Panel', count: s.inspector.length });
     if (s.designer && s.designer.length) depItems.push({ icon: '✏️', label: 'Designer', count: s.designer.length });
     if (depItems.length) {
       depChipsHtml = '<div class="pref-dep-chips">'
@@ -521,7 +590,7 @@
     const proEntry = withTier.filter(e => e.tier === 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
 
-    const renderSubsection = (headingKey, headingLabel, accentColor, entries) => {
+    const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId) => {
       if (!entries.length) return '';
       return `
         <div class="pref-plugin-subsection">
@@ -529,7 +598,7 @@
             <span data-i18n="${headingKey}">${headingLabel}</span>
             <span class="pref-plugin-subsection-count">${entries.length}</span>
           </h4>
-          <div class="pref-card-grid">
+          <div class="pref-card-grid" ${gridId ? 'id="' + gridId + '"' : ''}>
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
           </div>
         </div>
@@ -549,13 +618,7 @@
             </div>
           </div>
           <div class="pref-section-actions pref-section-actions--plugins">
-            <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
-            <button type="button" class="pref-btn pref-btn-ghost" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
-              <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
-            </button>
-            <button type="button" class="pref-btn pref-btn-ghost" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
-              <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
-            </button>
+            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
@@ -569,10 +632,15 @@
             </div>
           ` : ''}
           <div class="pref-section-body">
-          <div class="pref-plugin-group-label pref-plugin-group-label--basic">🟢 Basic Extensions</div>
-          <div class="pref-card-grid" id="ext-grid">
-            ${basicEntry.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
+          <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
+            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
+              <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
+            </button>
+            <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions (Basic and Pro)">
+              <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
+            </button>
           </div>
+          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid')}
           <div class="pref-plugin-table" id="ext-table">
             <div class="pref-plugin-table-header">
               <div></div>
@@ -591,7 +659,6 @@
               return '<div class="pref-plugin-table-row"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
             }).join('')}
           </div>
-          <div class="pref-plugin-group-label pref-plugin-group-label--pro">🟡 Pro Extensions</div>
           ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
         </div>
         </div>
@@ -619,7 +686,7 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
+            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
@@ -718,12 +785,14 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <span class="pref-recent-chip" title="Changed in this session"><span class="pref-recent-dot"></span>Recently changed</span>
-            <button class="pref-btn pref-btn-ghost" type="button">↺ Restore defaults</button>
+            <span class="pref-recent-chip" title="Changed in this session" hidden><span class="pref-recent-dot"></span>Recently changed</span>
             <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
+        <div class="pref-restore-row">
+          <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults data-i18n="preferences.restoreDefaults">↺ Restore defaults</button>
+        </div>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
       icon: '⚖️',
@@ -1037,6 +1106,62 @@
       }
     }
 
+    // ── Downgrade guard — helpers shared by both tier switcher paths ─────
+    // Switching to Basic silently force-disables every enabled Pro extension
+    // (globalSetUserTierPersist in PluginsManager.html writes plugin_<id>='false').
+    // Before applying the switch we surface a confirm dialog listing what will
+    // be disabled so the downgrade is never a surprise. Both the modal path
+    // (wireTierSwitcher below) and the inspector-slot path
+    // (globalWirePrefTierSwitcher further down) use these two helpers.
+    window.__prefEnabledProExtensions = window.__prefEnabledProExtensions || function () {
+      var out = [];
+      try {
+        var cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        cat.forEach(function (p) {
+          if (p && p.tier === 'pro' && window.localStorage.getItem('plugin_' + p.id) === 'true') {
+            out.push({ id: p.id, label: p.label || p.id });
+          }
+        });
+      } catch (_) { /* catalog or storage unavailable — treat as none enabled */ }
+      return out;
+    };
+
+    window.__prefConfirmDowngrade = window.__prefConfirmDowngrade || function (enabledPro, onConfirm) {
+      // Contract: returns true when a dialog was shown (the caller must return
+      // early and let the switch run via onConfirm); returns false when nothing
+      // blocks (caller proceeds with the silent switch exactly once). The
+      // helper NEVER invokes onConfirm itself — that would double-fire the
+      // switch (dialog-missing fallback + the caller's post-guard call).
+      if (!enabledPro || !enabledPro.length) return false;
+      var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+      var count = enabledPro.length;
+      var names = enabledPro.map(function (p) {
+        return String(p.label || p.id).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }).join(', ');
+      var fmt = function (s) {
+        return String(s).replace(/\{n\}/g, String(count)).replace(/\{names\}/g, names);
+      };
+      var title = t('preferences.tier.downgrade.title', 'Switch to Basic plan?');
+      var message = fmt(t('preferences.tier.downgrade.desc',
+        'You have {n} enabled Pro extension(s): {names}. They will be disabled when you switch to Basic. You can re-enable them anytime if you upgrade to Pro again.'));
+      if (typeof window.globalShowConfirmDialogV2 !== 'function') {
+        // No dialog available — return false so the caller's post-guard call
+        // runs the old silent switch exactly once.
+        return false;
+      }
+      window.globalShowConfirmDialogV2({
+        title: title,
+        message: message,
+        confirmLabel: t('preferences.tier.downgrade.confirm', 'Switch to Basic'),
+        cancelLabel: t('preferences.tier.downgrade.cancel', 'Keep Pro'),
+        iconHtml: '⚠️',
+        confirmBtnBg: '#ef4444',
+        type: 'danger',
+        onConfirm: function () { if (typeof onConfirm === 'function') onConfirm(); }
+      });
+      return true;
+    };
+
     // Tier switcher wiring — called on initial mount AND after every soft
     // refresh. Re-queries the pref-root each time because soft refreshes
     // replace the element. Hover handlers use data-tier-active so the
@@ -1061,6 +1186,20 @@
           // No-op if already on this tier (avoids a needless soft refresh).
           if (btn.getAttribute('data-tier-active') === '1') return;
 
+          // Downgrade guard: switching to Basic force-disables every enabled
+          // Pro extension. Warn first — the switch only runs on confirm.
+          if (newTier === 'basic') {
+            const enabledPro = (typeof window.__prefEnabledProExtensions === 'function')
+              ? window.__prefEnabledProExtensions() : [];
+            if (enabledPro.length > 0 &&
+                typeof window.__prefConfirmDowngrade === 'function' &&
+                window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
+              return;
+            }
+          }
+          _runTierSwitch();
+
+          function _runTierSwitch() {
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
           }
@@ -1132,6 +1271,7 @@
             const newMain = document.querySelector('[data-pref-main]');
             if (newMain) newMain.focus({ preventScroll: true });
           });
+          }
         });
       });
     }
@@ -1438,7 +1578,50 @@
       return it.slot || '';
     }
 
-    // Surface row builder: type icon + label + count, each item showing its real icon + label.
+    // Resolve the persisted visibility key for a toggleable surface item
+    // (sidebar → tab, widget → slot, badge → id). Read-only surface types
+    // (active / inspector / designer) return '' — their chips stay static.
+    function _surfaceVisKey(it, type) {
+      if (type === 'sidebar') return it.tab || '';
+      if (type === 'widget') return it.slot || '';
+      if (type === 'badge') return it.id || '';
+      return '';
+    }
+
+    // Resolve the CURRENT visibility state (true = visible) for a toggleable
+    // item, reading the same localStorage contracts the live consumers use:
+    //   - sidebar → sidebar_hide_<tab>   (RailMounts buildDashboardTabs)
+    //   - widget  → td_widget_visibility (WidgetsPanel / DashboardView)
+    //   - badge   → badge_hide_<id>      (DashboardController status badges)
+    function _surfaceIsVisible(it, type) {
+      var key = _surfaceVisKey(it, type);
+      if (!key) return true;
+      try {
+        if (type === 'sidebar') {
+          return localStorage.getItem('sidebar_hide_' + key) !== 'true';
+        }
+        if (type === 'badge') {
+          return localStorage.getItem('badge_hide_' + key) !== 'true';
+        }
+        if (type === 'widget') {
+          var raw = localStorage.getItem('td_widget_visibility');
+          var vis = raw ? JSON.parse(raw) : {};
+          if (Object.prototype.hasOwnProperty.call(vis, key)) return !!vis[key];
+          // No explicit override — fall back to the catalogue default.
+          var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
+          for (var wi = 0; wi < wc.length; wi++) {
+            if (wc[wi].id === key) return !wc[wi].hideDefault;
+          }
+          return true;
+        }
+      } catch (_) {}
+      return true;
+    }
+
+    // Surface row builder: type icon + label + count, each item showing its real
+    // icon + label. Sidebar / widget / badge items render as toggle buttons with a
+    // live visibility state (👁 visible / 🙈 hidden); the other surface types stay
+    // read-only chips until their consumers expose a hide contract.
     function _surfRow(typeIcon, label, items, type) {
       var n = _cnt(items);
       if (!n) return '';
@@ -1446,6 +1629,16 @@
         var itemIcon = _resolveItemIcon(it, type);
         var itemLabel = _resolveItemLabel(it, type);
         var iconHtml = itemIcon ? '<span class="pref-surface-item-icon">' + itemIcon + '</span>' : '';
+        var visKey = _surfaceVisKey(it, type);
+        if (visKey) {
+          var visible = _surfaceIsVisible(it, type);
+          var eye = visible ? '\ud83d\udc41' : '\ud83d\ude48'; // 👁 / 🙈
+          var stateCls = visible ? '' : ' is-hidden';
+          var tip = (visible ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + (itemLabel || visKey);
+          return '<button type="button" class="pref-surface-chip is-toggle' + stateCls + '" data-surface-vis="' + type + ':' + visKey + '" data-surface-label="' + (itemLabel || visKey).replace(/"/g, '&quot;') + '" aria-pressed="' + (visible ? 'true' : 'false') + '" title="' + tip.replace(/"/g, '&quot;') + '">'
+            + '<span class="pref-surface-eye" aria-hidden="true">' + eye + '</span>'
+            + iconHtml + (itemLabel || '') + '</button>';
+        }
         return '<span class="pref-surface-chip">'
           + iconHtml + (itemLabel || '') + '</span>';
       }).join(' ');
@@ -1469,7 +1662,7 @@
       + _surfRow('📌', 'Sidebar Buttons', s.sidebar, 'sidebar')
       + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
       + _surfRow('📍', 'Active Trip Panels', s.active, 'active')
-      + _surfRow('🔍', 'Inspector Panels', s.inspector, 'inspector')
+      + _surfRow('🔍', 'Right Panel', s.inspector, 'inspector')
       + _surfRow('✏️', 'Trip Designer Slots', s.designer, 'designer');
 
     // Check if any surface rows actually rendered; show fallback if none.
@@ -1653,7 +1846,7 @@
               window.globalRightInspector.openSubPanel(panelId, { icon: icon });
             } else if (typeof window.globalShowToast === 'function') {
               var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-              window.globalShowToast(t('preferences.inspector.unavailable', 'Inspector panel not available'), 'warn');
+              window.globalShowToast(t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
             }
           }
         });
@@ -1897,10 +2090,10 @@
             content.innerHTML = renderSectionPanels(tiers, userApiKeys);
             const newRoot = document.querySelector('[data-pref-root]');
             if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
-            flashSaved(newRoot);
+            flashSaved(newRoot, null, '#sec-preferences');
           });
         } else {
-          flashSaved(root);
+          flashSaved(root, null, '#sec-preferences');
         }
       });
     });
@@ -1966,10 +2159,10 @@
             content.innerHTML = renderSectionPanels(tiers, userApiKeys);
             const newRoot = document.querySelector('[data-pref-root]');
             if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
-            flashSaved(newRoot);
+            flashSaved(newRoot, null, '#sec-plugins');
           });
         } else {
-          flashSaved(root);
+          flashSaved(root, null, '#sec-plugins');
         }
       }
     });
@@ -2441,7 +2634,7 @@
     }
   }
 
-  function flashSaved(root, elementToHighlight = null) {
+  function flashSaved(root, elementToHighlight = null, sectionSelector = null) {
     // The Auto-saved chip is hidden by default and only surfaces after a
     // save event — per the user-facing UX contract, idle = invisible.
     // On every save we expose the chip with a "Saved ✓" message for ~1.3s,
@@ -2456,6 +2649,24 @@
     // that we stash the in-flight timer IDs on the chip itself and clear
     // them on every new flash.
     const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
+
+    // Recently-changed indicator: the chip is hidden by default and only
+    // appears once a change lands in its section. Locate the section that
+    // was edited — from the changed element when one is passed, or from an
+    // explicit section selector for call sites that re-render the content
+    // (bulk enable/disable, restore defaults) or act on inputs outside any
+    // .pref-section (API-key inspector).
+    let sectionEl = null;
+    if (sectionSelector) {
+      sectionEl = scope.querySelector(sectionSelector);
+    } else if (elementToHighlight && typeof elementToHighlight.closest === 'function') {
+      sectionEl = elementToHighlight.closest('.pref-section');
+    }
+    if (sectionEl) {
+      const recentChip = sectionEl.querySelector('.pref-recent-chip');
+      if (recentChip) recentChip.hidden = false;
+    }
+
     const chips = scope.querySelectorAll('[data-autosave-status]');
     var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     chips.forEach(chip => {
@@ -2585,7 +2796,7 @@
             }
           }
         }
-        flashSaved(root, matchingInput);
+        flashSaved(root, matchingInput, '#sec-apikeys');
         if (info && typeof globalShowToast === 'function') {
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.saved', info.displayName + ' API key saved.'), 'success');
@@ -2828,10 +3039,6 @@
         <header class="pref-global-header">
           ${identityHtml}
           <div class="pref-global-actions">
-            <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
-              <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}">☷ <span data-i18n="preferences.view.grid">Grid</span></button>
-              <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}">≡ <span data-i18n="preferences.view.table">Table</span></button>
-            </div>
             ${tierSegHtml}
             <span class="pref-autosave-chip" data-autosave-status hidden><span data-i18n="preferences.saved">Saved</span></span>
           </div>
@@ -2842,11 +3049,15 @@
             <div class="pref-search-bar">
               <div class="pref-search-row">
                 <div class="pref-search-input-wrap">
-                  <span class="pref-search-icon" aria-hidden="true">🔍</span>
-                  <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
-                    aria-label="Search preferences" class="search-input-canonical" />
-                  <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
-                </div>
+                <span class="pref-search-icon" aria-hidden="true">🔍</span>
+                <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
+                  aria-label="Search preferences" class="search-input-canonical" />
+                <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
+              </div>
+              <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
+                <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}">☷ <span data-i18n="preferences.view.grid">Grid</span></button>
+                <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}">≡ <span data-i18n="preferences.view.table">Table</span></button>
+              </div>
               </div>
               <div data-pref-search-count class="pref-search-count" hidden aria-live="polite"></div>
               <div data-pref-search-empty class="pref-search-empty" data-i18n="preferences.search.noMatches">No matches found</div>
@@ -3534,6 +3745,12 @@
           white-space: nowrap;
         }
 
+        /* Idle = invisible. The chip only surfaces after a change lands in
+           its section (revealed by markPrefSectionChanged). The [hidden]
+           override must beat the display:inline-flex above — same trap as
+           the Auto-saved chip. */
+        .pref-recent-chip[hidden] { display: none !important; }
+
         .pref-recent-dot {
           width: 6px;
           height: 6px;
@@ -3597,6 +3814,23 @@
           align-items: center;
         }
 
+        /* Base .pref-btn — the shared UI-kit button reset. The legacy global
+           'button { width: 100% }' rule (src/styles/styles/_buttons.css)
+           stretches every raw <button>; making .pref-btn an inline-flex
+           centered rail of fit-content width restores compact content-sized
+           buttons (Enable All / Disable All / Restore defaults, …) and
+           centers their inner <span> instead of baseline-pushing it to the
+           bottom of the 40px min-height box. Descendant rules that
+           intentionally force full width (e.g. .pref-api-input-row > a.pref-btn)
+           still win via higher specificity. */
+        .pref-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: fit-content;
+          max-width: 100%;
+        }
+
         .pref-btn-ghost {
           background: rgba(255,255,255,0.04);
           border: 1px solid rgba(255,255,255,0.1);
@@ -3614,6 +3848,40 @@
           background: rgba(255,255,255,0.08);
           color: var(--text-primary, #f8fafc);
           border-color: rgba(255,255,255,0.2);
+        }
+
+        /* ── Ghost-button color tints (Phase 158 PR-N + task) ───────────────
+           Bulk-action helpers layered on top of .pref-btn-ghost. Same spec
+           (10px, weight 800, padding/border-radius) so chroma is the only
+           difference — the row stays visually coherent regardless of which
+           modifier dominates. Tokens: --success / --critical. */
+        .pref-btn-ghost-success {
+          background: rgba(16,185,129,0.10);
+          border: 1px solid rgba(16,185,129,0.32);
+          color: var(--text-success, #34d399);
+        }
+        .pref-btn-ghost-success:hover {
+          background: rgba(16,185,129,0.20);
+          border-color: rgba(16,185,129,0.55);
+          color: #6ee7b7;
+        }
+        .pref-btn-ghost-success:focus-visible {
+          outline: 2px solid var(--success, #10b981);
+          outline-offset: 2px;
+        }
+        .pref-btn-ghost-danger {
+          background: rgba(239,68,68,0.10);
+          border: 1px solid rgba(239,68,68,0.32);
+          color: #fca5a5;
+        }
+        .pref-btn-ghost-danger:hover {
+          background: rgba(239,68,68,0.20);
+          border-color: rgba(239,68,68,0.55);
+          color: #fecaca;
+        }
+        .pref-btn-ghost-danger:focus-visible {
+          outline: 2px solid var(--critical, #ef4444);
+          outline-offset: 2px;
         }
 
         /* ── Condensed Preferences panel — canonical panel hierarchy ──── */
@@ -4278,7 +4546,7 @@
           justify-content: center;
           width: 100%;
           height: 100%;
-          font-size: 11px;
+          font-size: 16px;
           font-weight: 800;
           line-height: 1;
           transition: transform 0.2s ease, color 0.15s ease;
@@ -4327,17 +4595,14 @@
         .pref-section-actions .pref-recent-chip {
           min-height: 28px;
         }
-        /* Extensions has two bulk actions plus the collapse affordance. Keep
-           that rail compact beside the heading instead of allowing the shared
-           tablet flex-basis rule to turn each control into a tall stack. */
+        /* Extensions header rail keeps only the Recently-changed chip plus
+           the collapse affordance — the Enable All / Disable All bulk actions
+           moved to .pref-plugin-bulk-row in the section body (they would
+           stack vertically in this compact rail beside the heading). */
         .pref-section-actions--plugins {
           display: inline-flex;
           flex: 0 1 auto;
           flex-wrap: nowrap;
-          white-space: nowrap;
-        }
-        .pref-section-actions--plugins > .pref-btn {
-          flex: 0 0 auto;
           white-space: nowrap;
         }
         .pref-section-actions--plugins .pref-recent-chip {
@@ -4356,7 +4621,7 @@
         .pref-collapse-btn .wg-sec-chevron {
           width: 24px;
           height: 24px;
-          font-size: 12px;
+          font-size: 16px;
         }
         @media (max-width: 900px) {
           /* Keep the compact action rail beside the heading on tablet widths;
@@ -4387,6 +4652,46 @@
             flex-wrap: wrap;
             white-space: normal;
           }
+        }
+
+        /* ── Preferences restore-defaults action ─────────────────────────
+           The Restore defaults button moved out of the header rail into the
+           section body (same rationale as .pref-plugin-bulk-row: the compact
+           rail cannot hold it beside the heading without wrapping). Left
+           aligned to match the Extensions bulk row for a consistent look. */
+        .pref-restore-row {
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          margin-bottom: 10px;
+        }
+        /* Explicit fit-to-content for the section-body action buttons
+           (belt-and-braces on top of the base .pref-btn rule): the legacy
+           global 'button { width: 100% }' (_buttons.css) would otherwise
+           stretch Restore defaults / Enable All / Disable All across the
+           whole section body. flex: 0 0 auto + width: fit-content keeps them
+           compact content-sized chips. */
+        .pref-restore-row .pref-btn,
+        .pref-plugin-bulk-row .pref-btn {
+          flex: 0 0 auto;
+          width: fit-content;
+          max-width: 100%;
+          white-space: nowrap;
+        }
+
+        /* ── Bulk extension actions ──────────────────────────────────────
+           Enable All / Disable All live in their own row inside the section
+           body (not the header rail) so they can always sit side by side
+           instead of competing with the heading for horizontal space. */
+        .pref-plugin-bulk-row {
+          display: flex;
+          align-items: center;
+          flex-wrap: nowrap;
+          gap: 8px;
+          margin-bottom: 10px;
+        }
+        @media (max-width: 560px) {
+          .pref-plugin-bulk-row { flex-wrap: wrap; }
         }
 
         /* ── API key card refinement ───────────────────────────────────── */
@@ -4670,15 +4975,6 @@
           font-size: 11px;
           line-height: 1.4;
         }
-        .pref-plugin-group-label {
-          margin-bottom: 4px;
-          color: var(--text-tertiary, #64748b);
-          font-size: 10px;
-          font-weight: 800;
-          text-transform: uppercase;
-          letter-spacing: 0.8px;
-        }
-        .pref-plugin-group-label--pro { margin-top: 8px; }
         .pref-plugin-table-status-heading { text-align: right; }
         .pref-api-status--compact { width: 16px; height: 16px; font-size: 9px; }
         .pref-act-grid.is-disabled { pointer-events: none; opacity: 0.5; }
@@ -4774,8 +5070,25 @@
           gap: 6px;
           flex-shrink: 0;
         }
-        .pref-search-row { display: flex; align-items: center; gap: 10px; }
-        .pref-search-input-wrap { position: relative; flex: 1; min-width: 0; }
+        .pref-search-row { display: flex; align-items: stretch; gap: 10px; }
+        .pref-search-input-wrap {
+          position: relative;
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          align-items: stretch;
+        }
+        /* AGENTS.md flex-alignment contract: the shared .search-input-canonical
+           class sizes its height from text line-height (~48px) while the
+           Grid/Table switcher is a deterministic ~50px (3px rail padding +
+           44px touch-target options + borders). Stretching both children to
+           the row's cross-size makes them exactly equal height and centered
+           against each other, instead of drifting by the line-height delta. */
+        .pref-search-row .search-input-canonical {
+          flex: 1 1 auto;
+          min-width: 0;
+          align-self: stretch;
+        }
         .pref-search-icon {
           position: absolute;
           top: 50%;
@@ -4826,6 +5139,32 @@
           color: var(--text-tertiary, #64748b);
           font-size: 10px;
         }
+        /* Toggleable surface chips (sidebar / widgets / badges) — button
+           affordance: border, hover lift, focus ring, dimmed + line-through
+           hidden state. The eye glyph (👁/🙈) makes state non-color-only. */
+        .pref-surface-chip.is-toggle {
+          border: 1px solid rgba(255,255,255,0.06);
+          background: rgba(255,255,255,0.04);
+          color: var(--text-secondary, #94a3b8);
+          cursor: pointer;
+          outline: none;
+          transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+        }
+        .pref-surface-chip.is-toggle:hover,
+        .pref-surface-chip.is-toggle:focus-visible {
+          background: rgba(255,255,255,0.09);
+          border-color: rgba(6,182,212,0.40);
+          color: var(--text-primary, #f8fafc);
+        }
+        .pref-surface-chip.is-toggle:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4);
+          outline-offset: 2px;
+        }
+        .pref-surface-chip.is-hidden {
+          opacity: 0.45;
+          text-decoration: line-through;
+        }
+        .pref-surface-eye { margin-right: 2px; font-size: 10px; line-height: 1; }
         .pref-surface-item-icon { margin-right: 2px; font-size: 10px; }
         .pref-surface-more { color: var(--text-tertiary, #64748b); font-size: 9px; }
         .pref-detail-tier-wrap { margin-bottom: 12px; }
@@ -5102,6 +5441,12 @@
         @media (max-width: 560px) {
           .pref-global-header { align-items: flex-start !important; flex-wrap: wrap; }
           .pref-global-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+          /* The Grid/Table switcher moved from the header rail into the search
+             row (right of the search input). On phones let the input take the
+             full row and drop the toggle below it instead of squeezing the
+             input next to the ~96px segmented control. */
+          .pref-search-row { flex-wrap: wrap; }
+          .pref-search-input-wrap { flex-basis: 100%; }
           .pref-root[data-view-mode="table"] .pref-tile-top {
             grid-template-columns: 36px minmax(0, 1fr);
             align-items: start;
@@ -5485,6 +5830,20 @@
           // No-op if already on this tier (avoids a needless re-render).
           if (btn.getAttribute('data-tier-active') === '1') return;
 
+          // Downgrade guard: switching to Basic force-disables every enabled
+          // Pro extension. Warn first — the switch only runs on confirm.
+          if (newTier === 'basic') {
+            const enabledPro = (typeof window.__prefEnabledProExtensions === 'function')
+              ? window.__prefEnabledProExtensions() : [];
+            if (enabledPro.length > 0 &&
+                typeof window.__prefConfirmDowngrade === 'function' &&
+                window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
+              return;
+            }
+          }
+          _runTierSwitch();
+
+          function _runTierSwitch() {
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
           }
@@ -5541,6 +5900,7 @@
 
         window.globalWirePrefTierSwitcher(newRoot);
         window.globalLoadPreferencesContent(newRoot, section);
+          }
       });
     });
   };

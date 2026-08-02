@@ -490,6 +490,7 @@ function globalMountRail(container) {
     container.innerHTML = `
     <div class="rail-inner">
       ${isDashboard ? `
+      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons">⋯</button>
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
           ${pinnedTopHtml}
@@ -515,8 +516,6 @@ function globalMountRail(container) {
           ${bottomHtml}
         </ul>
       </div>` : ''}
-      ${isDashboard ? `
-      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons">⋯</button>` : ''}
     </div>
   `;
 
@@ -604,9 +603,11 @@ function globalMountRail(container) {
         });
       }
 
-      // ⋯ footer trigger — opens the same visibility popover as the rail
+      // ⋯ top trigger — opens the same visibility popover as the rail
       // right-click, but works for touch users (no context menu available).
-      // Wired to globalOpenRailContextMenu (RailContextMenu.mjs).
+      // Rendered as the first child of .rail-inner (dashboard mode) so it
+      // sits at the top of the sidebar, easy to spot. Wired to
+      // globalOpenRailContextMenu (RailContextMenu.mjs).
       var ctxTrigger = container.querySelector('#rail-ctx-trigger');
       if (ctxTrigger && typeof ctxTrigger.addEventListener === 'function') {
         ctxTrigger.addEventListener('click', function (e) {
@@ -709,6 +710,24 @@ function globalMountRail(container) {
       window.globalShellMode.onChange(function (newMode) {
         renderRail(tabsForMode(newMode), newMode);
         setTimeout(refreshAllBadges, 0);
+      });
+    } catch (_) { /* best-effort */ }
+  }
+
+  // Subscribe to right-inspector close so the rail highlight follows the
+  // canvas: when a panel tab is selected, its button stays highlighted;
+  // when the inspector is closed again (ESC / ✕ / toggle), no right panel
+  // is shown — the user is back on the dashboard canvas, so the Dashboard
+  // (overview) tab becomes the selected one. Dashboard mode only: in
+  // deployed/designing modes the rail has its own active-tab semantics
+  // (briefing default, form-section anchors) and must not jump to overview.
+  if (typeof window !== 'undefined' && window.globalRightInspector &&
+      typeof window.globalRightInspector.onClose === 'function') {
+    try {
+      window.globalRightInspector.onClose(function () {
+        if (railMode() === 'dashboard') {
+          setActiveTab(container, 'overview');
+        }
       });
     } catch (_) { /* best-effort */ }
   }

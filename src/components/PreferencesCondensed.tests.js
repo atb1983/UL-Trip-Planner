@@ -138,8 +138,32 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['pref-tier-segmented', 'extracted tier switcher class'],
   ['pref-search-input-wrap', 'extracted search input wrapper class'],
   ['pref-surface-row', 'extracted detail surface row class'],
-  ['.pref-root [hidden] { display: none !important; }', 'scoped hidden-state rule']
+  ['data-surface-vis="', 'surface item visibility toggle hooks'],
+  ['pref-surface-chip is-toggle', 'toggleable surface chip class'],
+  ['is-hidden', 'surface chip hidden state class'],
+  ['pref-surface-eye', 'surface chip eye glyph'],
+  ["localStorage.setItem('sidebar_hide_' + key", 'sidebar toggle persists sidebar_hide_<tab>'],
+  ["localStorage.setItem('td_widget_visibility'", 'widget toggle persists td_widget_visibility'],
+  ["localStorage.setItem('badge_hide_' + key", 'badge toggle persists badge_hide_<id>'],
+  ['globalSetSidebarItemVisibility', 'sidebar toggle refreshes the rail'],
+  ['globalArrangeDashboardWidgets', 'widget toggle refreshes the dashboard grid'],
+  ['globalUpdateStatusBadges', 'badge toggle refreshes status badges'],
+  ['.pref-root [hidden] { display: none !important; }', 'scoped hidden-state rule'],
+  ['window.__prefEnabledProExtensions', 'downgrade guard — enabled Pro extension counter'],
+  ['window.__prefConfirmDowngrade', 'downgrade guard — confirm dialog helper'],
+  ["window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)", 'downgrade guard — switch deferred to confirm callback'],
+  ["t('preferences.tier.downgrade.title'", 'downgrade dialog title i18n hook'],
+  ["t('preferences.tier.downgrade.confirm'", 'downgrade dialog confirm label hook'],
+  ["localStorage.getItem('plugin_' + p.id) === 'true'", 'downgrade counter reads plugin enable flags'],
+  ['display: inline-flex;\n          align-items: center;\n          justify-content: center;\n          width: fit-content;', 'base .pref-btn inline-flex centered fit-content rule (legacy button stretch override)'],
+  ["renderSubsection('preferences.plugins.basicTitle'", 'basic Extensions subsection reuses renderSubsection with count badge'],
+  ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
+  ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid view toggle)']
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
+checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
+checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
+checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
+checkPresent(spanishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (es)');
 checkAbsent(component, 'data-open-inspector="font-size" style="margin-top: 8px;"', 'inline Font Size action spacing');
 checkAbsent(component, 'data-open-inspector="language" style="margin-top: 8px;"', 'inline Language action spacing');
 checkAbsent(component, 'data-open-inspector="color-tint" style="margin-top: 8px;"', 'inline Color Tint action spacing');
@@ -243,6 +267,31 @@ checkAbsent(component, 'class="pref-collapse-btn" aria-label="Collapse section" 
 const collapseMarkupCount = (component.match(/class="pref-collapse-btn"/g) || []).length;
 if (collapseMarkupCount !== 5) throw new Error('Expected 5 Preferences collapse controls, found ' + collapseMarkupCount);
 checks += 1;
+// Recently-changed chip: hidden by default (idle = invisible), revealed
+// per-section after a change lands via flashSaved(). All 3 section chips
+// must start hidden, the [hidden] override must beat the inline-flex
+// base rule, and the reveal wiring must exist in the save choke point.
+const recentChipMarkupCount = (component.match(/class="pref-recent-chip" title="Changed in this session" hidden>/g) || []).length;
+if (recentChipMarkupCount !== 3) throw new Error('Expected 3 hidden Recently-changed chips, found ' + recentChipMarkupCount);
+checks += 1;
+checkPresent(component, '.pref-recent-chip[hidden] { display: none !important; }', 'Recently-changed chip hidden-state rule');
+checkPresent(component, 'sectionEl.querySelector(\'.pref-recent-chip\')', 'Recently-changed chip reveal wiring');
+checkPresent(component, "flashSaved(newRoot, null, '#sec-preferences')", 'Restore-defaults reveals Preferences chip');
+checkPresent(component, "flashSaved(newRoot, null, '#sec-plugins')", 'Bulk actions reveal Extensions chip');
+checkPresent(component, "flashSaved(root, matchingInput, '#sec-apikeys')", 'API-key save reveals API Keys chip');
+// Bulk extension actions relocated from the header rail into a dedicated
+// row in the section body so Enable All / Disable All always sit side by
+// side instead of stacking vertically in the compact rail.
+checkPresent(component, 'class="pref-plugin-bulk-row"', 'relocated bulk extension action row');
+checkPresent(component, '.pref-plugin-bulk-row {', 'bulk action row layout rule');
+checkPresent(component, 'data-pref-bulk="enable-all"', 'bulk enable hook in body row');
+checkPresent(component, 'data-pref-bulk="disable-all"', 'bulk disable hook in body row');
+// Restore-defaults action relocated from the Preferences header rail into
+// its own row in the section body (same rationale as the bulk row), and
+// given the data-pref-restore-defaults hook so the existing handler binds.
+checkPresent(component, 'class="pref-restore-row"', 'relocated restore-defaults action row');
+checkPresent(component, '.pref-restore-row {', 'restore-defaults row layout rule');
+checkPresent(component, 'data-pref-restore-defaults', 'restore-defaults action hook');
 const compactHeaderStart = component.indexOf('/* ── Compact section header refinement');
 const compactHeaderEnd = component.indexOf('/* ── API key card refinement', compactHeaderStart);
 if (compactHeaderStart < 0 || compactHeaderEnd < 0) throw new Error('Could not isolate compact header CSS');

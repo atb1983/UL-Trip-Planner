@@ -168,10 +168,26 @@
     height: 100%;
   }
 
-  /* Hero CTAs — migrated to .ul-cta + .ul-cta--primary / --success base
-     (defined in src/styles/styles/_buttons.css). The dashboard-specific
-     .dashboard-resume-cta and .dashboard-plan-cta.warn variants below
-     keep the per-state styling for active-trip hero states. */
+  /* Hero CTAs — standard .ul-cta buttons (migrated from the dead
+     .dashboard-qa-btn / -qa-primary classes; base spec in
+     src/styles/styles/_buttons.css). Two dashboard-specific concerns
+     layered on top of the shared base:
+     • width:auto + flex:0 0 auto — defeat the global `button { width:100% }`
+       reset so each CTA hugs its label instead of stretching across the
+       hero rail (same defensive pattern as .canvas-tools .ul-cta / .pref-btn).
+     • [hidden] re-assert — .ul-cta sets display:inline-flex, which overrides
+       the UA's [hidden] { display:none }; re-assert hiding so the Resume
+       button stays invisible when there's no active trip (B10 pattern,
+       replaces the lost .dashboard-qa-btn[hidden] rule). */
+  .dashboard-hero-actions .ul-cta {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .dashboard-hero-actions .ul-cta[hidden] {
+    display: none !important;
+  }
 
   /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
   .dashboard-resume-cta {
@@ -187,10 +203,13 @@
   }
 
   /* Plan New Trip in active-trip state — destructive/orange (almost red)
-     warning, because starting a new trip discards the in-progress one. */
+     warning, because starting a new trip discards the in-progress one.
+     color:#fff beats .ul-cta--primary's cyan (same specificity, later
+     source order) so the label stays readable on the warm gradient. */
   .dashboard-plan-cta.warn {
     background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
     border-color: rgba(239, 68, 68, 0.4);
+    color: #fff;
     box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
     animation: plan-warn-pulse 2.4s ease-in-out infinite;
   }
@@ -256,8 +275,8 @@
 
   /* B10 — [hidden] override: .dashboard-chip sets display:inline-flex,
      which overrides the UA's [hidden] { display:none }. Same fix as
-     .dashboard-qa-btn[hidden] above — re-assert hiding so chips that
-     aren't relevant to the current state stay invisible. */
+     .dashboard-hero-actions .ul-cta[hidden] above — re-assert hiding so
+     chips that aren't relevant to the current state stay invisible. */
   .dashboard-chip[hidden] {
     display: none !important;
   }
@@ -608,25 +627,20 @@
     margin-left: 4px;
   }
 
-  .pill-customize {
-    /* D6: reduced from 6px → 4px to match inter-pill gap */
+  /* Customize is now the standard .ul-cta button (UI-kit) — only the bar
+     spacing lives here. The visual spec (.ul-cta --primary / --sm) is the
+     shared _buttons.css rule, so the button matches MapPanel's Calculate
+     Route CTA. width:auto overrides the global `button { width:100% }`
+     reset so the button hugs its label instead of stretching across the
+     canvas bar. */
+  .canvas-tools .ul-cta {
     margin-left: 4px;
-    /* P5.15 — small right margin so the canvas-bar's right edge has a
-       little breathing room from the customize pill (the bar has zero
-       horizontal padding, and justify-content:flex-end pushes the rightmost
-       item flush against the bar's right edge). 6px sits between the
-       existing 4px left margin and the parent's 8px gap rhythm. */
     margin-right: 6px;
-    padding-left: 10px;
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--text-primary, #f8fafc);
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-
-  .pill-customize:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.18);
-    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    width: auto;
+    /* Bulletproof against the global button{width:100%} reset + flex
+       shrink on tight bars (same defensive pattern as .pref-btn). */
+    flex: 0 0 auto;
   }
 
   /* ── Dashboard customize popover (DashboardCustomizeMenu.mjs) ──
@@ -1256,6 +1270,8 @@
     'dashboard.widget.inspiration.title': { en: 'Inspiration', es: 'Inspiración' },
     'dashboard.widget.inspiration.meta': { en: 'Curated for you · PRO', es: 'Curado para ti · PRO' },
     'dashboard.widget.inspiration.cta': { en: 'View Trip Inspiration →', es: 'Ver Inspiración de Viaje →' },
+    'dashboard.widget.inspiration.error': { en: 'Could not load inspiration right now.', es: 'No se pudo cargar la inspiración en este momento.' },
+    'dashboard.widget.inspiration.retry': { en: 'Try again', es: 'Intentar de nuevo' },
 
     // ── Lifetime Stats widget (P2.2 closeout) ─────────────────────
     'dashboard.widget.stats.title': { en: 'Lifetime Stats', es: 'Estadísticas de por vida' },

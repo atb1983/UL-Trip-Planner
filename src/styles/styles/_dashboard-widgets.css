@@ -44,7 +44,7 @@
   }
 
   .tracker-legend {
-    font-size: 9px;
+    font-size: var(--widget-font-xs);
     font-weight: 900;
     letter-spacing: 0.5px;
     text-transform: uppercase;
@@ -93,7 +93,7 @@
     align-items: center;
     justify-content: center;
     gap: 5px;
-    font-size: 10px;
+    font-size: var(--widget-font-xs);
     font-weight: 800;
     transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
     cursor: help;
@@ -132,7 +132,7 @@
     position: absolute;
     top: -15px;
     transform: translateX(-50%);
-    font-size: 8px;
+    font-size: var(--widget-font-xs);
     font-weight: 900;
     text-transform: uppercase;
     white-space: nowrap;
@@ -144,7 +144,7 @@
   button.tracker-pack-all-btn {
     width: auto; height: 36px; padding: 0 12px; margin: 0;
     background: #27ae60; border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px; color: #fff; font-size: 11px; font-weight: 800;
+    border-radius: 8px; color: #fff; font-size: var(--widget-font-xs); font-weight: 800;
     display: flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;
   }
   button.tracker-pack-all-btn:hover { background: rgba(255,255,255,0.1) !important; }
@@ -153,7 +153,7 @@
   .tracker-review-btn {
     width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
     background: transparent !important; border: 1px solid rgba(255,255,255,0.2) !important;
-    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: var(--widget-font-xs) !important; font-weight: 800 !important;
     cursor: pointer;
   }
   .tracker-review-btn:hover { border-color: var(--accent); }
@@ -163,7 +163,7 @@
     width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
     background: rgba(255, 255, 255, 0.08) !important; /* Subtle background */
     border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: var(--widget-font-xs) !important; font-weight: 800 !important;
     cursor: pointer;
     transition: all 0.2s ease;
   }
@@ -186,7 +186,7 @@
   }
 
   .tracker-stat {
-    font-size: 12px;
+    font-size: var(--widget-font-sm);
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -218,7 +218,7 @@
     text-align: right;
   }
   .global-segmented-weight-display .tracker-weight-display .weight-value {
-    font-size: 20px; /* Slightly smaller than main display but still prominent */
+    font-size: var(--widget-font-xl); /* Slightly smaller than main display but still prominent */
   }
 
   /* Integrated Pack All Button */
@@ -232,7 +232,7 @@
     display: flex !important;
     align-items: center;
     gap: 6px;
-    font-size: 11px !important;
+    font-size: var(--widget-font-xs) !important;
     border-radius: 8px !important;
     cursor: pointer;
     color: #fff !important;
@@ -247,7 +247,7 @@
     width: auto !important;
     margin: 0 !important;
     padding: 4px 10px !important;
-    font-size: 10px !important;
+    font-size: var(--widget-font-xs) !important;
     background: rgba(255, 255, 255, 0.05) !important;
     border: 1px solid rgba(255, 255, 255, 0.2) !important;
     color: var(--accent) !important;
@@ -271,7 +271,7 @@
     justify-content: center;
     gap: 15px;
     margin-top: 10px;
-    font-size: 10px;
+    font-size: var(--widget-font-xs);
     color: #aaa;
     font-weight: 600;
     text-transform: uppercase;
@@ -429,7 +429,7 @@
 .dashboard-chip-toggle:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.40); }
 .dashboard-chip-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .dashboard-chip-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.dashboard-chip-toggle .caret { display: inline-block; transition: transform 0.15s ease; margin-left: 4px; font-size: 10px; }
+.dashboard-chip-toggle .caret { display: inline-block; transition: transform 0.15s ease; margin-left: 4px; font-size: var(--widget-font-xs); }
 .dashboard-chip-toggle[aria-expanded="true"] .caret { transform: rotate(180deg); }
 .hero-details-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; animation: heroDetailsFadeIn 150ms ease-out; }
 .hero-details-row[hidden] { display: none; }
@@ -444,7 +444,7 @@
   width: 38px;
   height: 38px;
   padding: 0;
-  font-size: 16px;
+  font-size: var(--widget-font-lg);
   font-weight: 900;
   justify-content: center;
   line-height: 1;
@@ -473,7 +473,7 @@
   background: transparent;
   border: 0;
   color: var(--text-primary, #f8fafc);
-  font-size: 12px;
+  font-size: var(--widget-font-sm);
   font-weight: 600;
   border-radius: 6px;
   cursor: pointer;
@@ -519,9 +519,9 @@
      regular items. */
   padding: 14px 14px 14px 9px;
 }
-.thw-item.featured .thw-name { font-weight: 700; font-size: 13px; }
+.thw-item.featured .thw-name { font-weight: 700; font-size: var(--widget-font-sm); }
 .thw-ico {
-  font-size: 18px;
+  font-size: var(--widget-font-lg);
   line-height: 1.2;
   flex-shrink: 0;
   width: 24px;
@@ -529,7 +529,7 @@
 }
 .thw-body { flex: 1; min-width: 0; }
 .thw-name {
-  font-size: 12px;
+  font-size: var(--widget-font-sm);
   font-weight: 600;
   color: var(--text-primary, #f8fafc);
   overflow: hidden;
@@ -537,12 +537,12 @@
   white-space: nowrap;
 }
 .thw-meta {
-  font-size: 11px;
+  font-size: var(--widget-font-xs);
   color: var(--text-secondary, #94a3b8);
   margin-top: 2px;
 }
 .thw-time {
-  font-size: 10px;
+  font-size: var(--widget-font-xs);
   color: var(--text-tertiary, #64748b);
   white-space: nowrap;
   flex-shrink: 0;
@@ -565,7 +565,7 @@
   margin-left: 8px;
   padding: 1px 7px;
   border-radius: 99px;
-  font-size: 8.5px;
+  font-size: var(--widget-font-xs);
   font-weight: 800;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -580,7 +580,7 @@
 .thw-empty-body { text-align: center; padding: 20px 16px; }
 .thw-empty-text {
   color: var(--text-secondary, #94a3b8);
-  font-size: 12px;
+  font-size: var(--widget-font-sm);
   line-height: 1.4;
   margin: 0 auto 16px;
   max-width: 320px;
@@ -641,7 +641,7 @@
 }
 
 .gc-sum-k {
-  font-size: 9px;
+  font-size: var(--widget-font-xs);
   font-weight: 700;
   letter-spacing: .5px;
   text-transform: uppercase;
@@ -654,17 +654,17 @@
 .gc-sum-v {
   font-family: 'Sora', 'Outfit', sans-serif;
   font-weight: 850;
-  font-size: 17px;
+  font-size: var(--widget-font-lg);
   color: var(--text-primary);
 }
 
 .gc-sum-n {
-  font-size: 10px;
+  font-size: var(--widget-font-xs);
   color: var(--text-tertiary);
 }
 
 .gc-wt-badge {
-  font-size: 9px;
+  font-size: var(--widget-font-xs);
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 4px;
@@ -701,14 +701,14 @@
 .sheet-empty-state h3 {
   font-family: 'Sora', 'Outfit', sans-serif;
   font-weight: 850;
-  font-size: 18px;
+  font-size: var(--widget-font-lg);
   color: var(--text-primary);
   margin: 12px 0 8px;
 }
 
 .gc-empty-state p,
 .sheet-empty-state p {
-  font-size: 13px;
+  font-size: var(--widget-font-sm);
   color: var(--text-secondary);
   margin: 0 0 16px;
   max-width: 400px;

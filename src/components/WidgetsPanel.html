@@ -29,6 +29,11 @@
   .wg-gallery {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    padding: 18px 20px;
+  }
+
+  @media (max-width: 560px) {
+    .wg-gallery { padding: 14px; }
   }
 
   .wg-gallery * {
@@ -546,7 +551,7 @@
   }
 
   .wg-sec-chevron {
-    font-size: 11px;
+    font-size: 16px;
     font-weight: 800;
     color: var(--accent, #06b6d4);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
@@ -1003,7 +1008,7 @@
   }
 
   .wg-group-head .wg-sec-chevron {
-    font-size: 11px;
+    font-size: 16px;
     font-weight: 800;
     color: var(--accent, #06b6d4);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;

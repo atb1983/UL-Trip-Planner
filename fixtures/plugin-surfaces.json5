@@ -820,7 +820,7 @@
 
   {
     id: 'savedRoutes',
-    tier: 'basic',
+    tier: 'pro',
     category: 'Planning Utilities',
     label: 'Saved Routes',
     shortLabel: 'Routes',
