@@ -27,3 +27,5 @@ src/utils/ver.html
 
 
 public/.gitkeep
+.freebuff/desktop-v2.db
+.freebuff/desktop-v2.db-wal
