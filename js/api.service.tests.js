@@ -942,7 +942,12 @@ async function runTests() {
     //     so the toast reflects the current key state at click time.
     t.assert(!prefSrc.includes('data-plugin-key-missing'),
       'Phase 13.7 fix: the stale-cached data-plugin-key-missing hint is REMOVED — click handler uses live PluginKeyAvailability.computeStatus() instead');
-    const dataPluginIdIdx = prefSrc.indexOf('button[data-plugin-id]');
+    // Anchor on the canonical plugin-toggle listener rather than the first
+    // selector occurrence. Preferences also queries the same selector during
+    // initial rendering, so `indexOf('button[data-plugin-id]')` can land on
+    // the earlier refresh path and make this regression test inspect the
+    // wrong 3,500-character window.
+    const dataPluginIdIdx = prefSrc.indexOf("root.querySelectorAll('button[data-plugin-id]')");
     // Slice the click-handler region generously. The handler spans a
     // few thousand chars; we only need to verify the live computeStatus
     // call is present inside it.
