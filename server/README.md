@@ -11,7 +11,7 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
 
 ## Prerequisites
 
-- Node.js (v14 or higher)
+- Node.js 22.12 or higher (the server uses synchronous `require()` interop for `.mjs` modules)
 - MongoDB (local or Atlas)
 - npm or yarn
 
@@ -39,7 +39,7 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
    - Set a strong `SESSION_SECRET` in staging/production; local development may omit it and receive an ephemeral session secret.
    - Set a strong `API_KEY_ENCRYPTION_KEY` (>= 32 characters) in production; it encrypts user-supplied provider keys at rest in MongoDB. Development may omit it (plaintext local storage).
    - Configure optional provider keys only on the server. Never put them in browser code or commit `.env`.
-   - Configure both Google OAuth variables or neither.
+   - Configure both Google OAuth variables or neither. Production Google OAuth also requires `APP_BASE_URL`; its callback is `${APP_BASE_URL}/api/auth/google/callback`.
 
 4. Start the server:
    ```bash
@@ -51,6 +51,50 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
    ```
 
 The server will start on `http://localhost:3000` (or your configured PORT).
+
+### Database connection policy (PR-R1.9)
+
+The server uses ONE MongoDB connection pool, owned by Mongoose. The native
+client (used by MongoStore and the raw `db.collection()` surface) is derived
+from the mongoose connection — there is no second standalone `MongoClient`
+pool. Driver timeouts and pool bounds are configured explicitly and can be
+tuned per environment via `.env`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MONGO_SERVER_SELECTION_TIMEOUT_MS` | 15000 | Time the driver searches for a reachable server before an operation errors |
+| `MONGO_CONNECT_TIMEOUT_MS` | 15000 | TCP/TLS connect budget per socket |
+| `MONGO_SOCKET_TIMEOUT_MS` | 45000 | Inactivity budget per socket operation |
+| `MONGO_MAX_POOL_SIZE` | 50 | Max concurrent sockets per connection |
+| `MONGO_WAIT_QUEUE_TIMEOUT_MS` | 15000 | How long a queued operation waits for a free socket |
+| `MONGO_HEARTBEAT_FREQUENCY_MS` | 10000 | Server-monitor heartbeat interval (bounds lost-connection detection) |
+
+Invalid/negative values fall back to these defaults, and absurd overrides
+are clamped to a documented ceiling — the connection is never unbounded.
+
+The connection runs MongoDB Server API v1 with `strict: true` and
+`deprecationErrors: true`. This previously applied only to the raw native
+client; after the single-pool convergence (PR-R1.9) it now also applies to
+Mongoose's User-model operations and internal commands. Mongoose 7 targets
+the v1 API, but verify boot against your deployment's MongoDB version
+before relying on it; if a non-v1 command is ever emitted, strict mode will
+fail loudly at runtime rather than silently degrading.
+
+### Health endpoints
+
+- `GET /api/health` — dashboard badge contract `{ ok, db, ready }`.
+- `GET /api/health/live` — liveness: always 200 once the listener binds.
+  Does not depend on Mongo (a down database must not look like a dead
+  process to an orchestrator probing only liveness).
+- `GET /api/health/ready` — readiness: 200 only when the mongoose
+  connection, the native client topology, and the session store are all
+  available; otherwise 503 with the list of unreachable dependencies.
+
+The process shuts down gracefully on SIGINT/SIGTERM: it drains in-flight
+HTTP requests, closes the Vite dev middleware (development only), then
+disconnects the single Mongoose pool (which also closes MongoStore
+sessions). A 15s force-exit timer backs the drain so a stuck connection
+cannot hang the process.
 
 ## API Endpoints
 
@@ -174,7 +218,7 @@ Trip Dialed/
 
 1. Set `NODE_ENV=production` in the deployment environment (not in a committed file).
 2. Provide `MONGO_URI`, a strong, unique `SESSION_SECRET`, and `API_KEY_ENCRYPTION_KEY` (>= 32 characters, encrypts user API keys at rest); the server refuses to boot without them.
-3. Provide `APP_BASE_URL` when transactional email is enabled. Configure optional OAuth/provider integrations only when they are deployed.
+3. Provide `APP_BASE_URL` when transactional email or Google OAuth is enabled. Google OAuth uses `${APP_BASE_URL}/api/auth/google/callback`; register that exact HTTPS callback with Google.
 4. Run `npm run audit:secrets`, `npm run audit:static-surface`, and the route audits in CI; verify that no `.env` file or credential is tracked.
 5. Place exactly one trusted TLS-terminating reverse proxy in front of Node, or adjust the production `trust proxy` setting to match the actual topology before launch. The server emits `Secure`, `HttpOnly`, `SameSite=Lax` cookies and HSTS only for production.
 6. Use a process manager like PM2:

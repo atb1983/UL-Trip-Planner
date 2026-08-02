@@ -30,6 +30,25 @@ assert.equal(validateEnvironment({
   API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
 }).ok, true, 'production accepts an explicit non-placeholder session secret');
 assert.equal(validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  SESSION_SECRET: 'a'.repeat(64),
+  GOOGLE_AUTH_CLIENT_ID: 'client-id',
+  GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+}).ok, false, 'production Google OAuth requires the public application base URL');
+assert.equal(validateEnvironment({
+  NODE_ENV: 'production',
+  MONGO_URI: base.MONGO_URI,
+  SESSION_SECRET: 'a'.repeat(64),
+  APP_BASE_URL: 'http://tripdialed.app',
+  GOOGLE_AUTH_CLIENT_ID: 'client-id',
+  GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
+  TURNSTILE_SECRET_KEY: 'turnstile-secret',
+  API_KEY_ENCRYPTION_KEY: 'c'.repeat(48),
+}).ok, false, 'production Google OAuth rejects an insecure HTTP callback origin');
+assert.equal(validateEnvironment({
   NODE_ENV: 'development',
   MONGO_URI: base.MONGO_URI,
   GOOGLE_AUTH_CLIENT_ID: 'client-id',
@@ -96,7 +115,12 @@ assert.equal(getRuntimeConfig({
   ...base,
   API_KEY_ENCRYPTION_KEY: 'b'.repeat(48),
 }).apiKeyEncryptionKey, 'b'.repeat(48), 'runtime config exposes the normalized encryption key');
+assert.equal(getRuntimeConfig({ ...base, MONGO_URI: 'mongodb://127.0.0.1:27017/from-uri' }).mongoDb, 'from-uri',
+  'runtime config derives the database name from MONGO_URI when MONGO_DB is omitted');
+assert.equal(getRuntimeConfig({ ...base, MONGO_DB: 'explicit-db' }).mongoDb, 'explicit-db',
+  'explicit MONGO_DB remains the canonical database override');
 assert.equal(getRuntimeConfig(base).apiKeyEncryptionKey, '', 'development without the key exposes empty (plaintext passthrough)');
+assert.equal(getRuntimeConfig({ ...base, APP_BASE_URL: 'https://tripdialed.app/' }).appBaseUrl, 'https://tripdialed.app', 'runtime config normalizes the public application base URL');
 
 let randomCalls = 0;
 const generated = getSessionSecret(base, (size) => {

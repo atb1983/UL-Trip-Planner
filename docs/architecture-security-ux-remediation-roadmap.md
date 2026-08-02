@@ -26,7 +26,7 @@ The main problem is **coexistence without a hard boundary**. Legacy HTML include
 | Security | Important controls exist, but production gaps remain | Explicit threat model and blocking security gates |
 | Accessibility | Good intent and some strong patterns; legacy drift remains | Consistent WCAG 2.2 AA baseline |
 | Mobile UX | Desktop-first | Mobile-first inspector/navigation behavior |
-| Test quality | Many targeted tests and audits; suite currently not green | Green CI with risk-based coverage |
+| Test quality | Many targeted tests and audits; current `npm test` run is green, while deployment/browser coverage remains incomplete | Green CI with risk-based coverage |
 | Production readiness | Not ready for broad public exposure without hardening | Deployable with documented controls |
 
 ### Highest-priority risks
@@ -40,7 +40,7 @@ The main problem is **coexistence without a hard boundary**. Legacy HTML include
 7. `server/server.js` is approximately 4,400 lines and owns too many layers.
 8. The RPC allowlist is valuable, but many methods still accept `z.array(z.any())`.
 9. Widget visibility has a single storage key but multiple catalogues and ID conventions.
-10. `npm test` currently has one failing test: 185 passed and 1 failed.
+10. The repository suite is green in the latest local run (`npm test` exit 0); browser-level, production-integration, and deployment verification remain separate gates.
 11. Source still contains native `alert`, `confirm`, and `prompt` calls despite the project standard banning them.
 12. The fixed desktop rail and approximately 420px inspector do not yet provide a robust mobile mode.
 
@@ -66,6 +66,8 @@ There should be one canonical:
 - error/notification mechanism
 
 ### 2.3 Legacy is allowed, but must be contained
+
+**Policy: the GAS-style architecture is sunset-bound.** The Google Apps Script-style template/include pipeline (`<?!= include ?>` scriptlets), the VM-context global bridge (`context[method]` dispatch), and ad hoc `window.*` bridges are temporary compatibility infrastructure, not a target architecture. **No new GAS-style code may be added**: no new scriptlet-include dependencies, no new VM-context RPC dispatch, no new undocumented globals, no new classic-script (`<script src>`) bridges in new feature code. New code uses ESM modules and standard seams, and any legacy surface it must touch goes through the documented inventory (e.g. `server/rpc/legacy.js`) or a narrow adapter.
 
 The legacy GAS-style include pipeline should not be deleted in one risky rewrite. Instead:
 
@@ -748,10 +750,10 @@ Known scope notes (honest):
 
 Implementation completed in this work:
 
-- **Replaced the mutable `globalThis.currentUser` mirror with AsyncLocalStorage.** New `server/user-context.js` provides `runWithUser(user, fn)` / `getCurrentUser()`; the `/api/rpc` dispatcher now runs every handler inside `runWithUser(currentUser, ...)` so the full awaited chain sees the correct user. New browser-safe `Utils/UserContext.mjs` reads the ALS store via the `globalThis.__tdGetCurrentUser` bridge and falls back to the legacy mirror only for browser bundles and unscoped boot/admin paths. All former ambient readers were migrated: `Utils/EnvKey.mjs` (getApiKey), `FavoritePlacesRepository`, `TripLogsRepository`, `src/legacy/Component_Inspiration.mjs`, and the `getUserProfileStats` fallback. The legacy `globalThis.currentUser` write/delete in the dispatcher is retained for unmigrated classic-script readers only, documented as such. Added `server/user-context.tests.js` (concurrent interleaving isolation, await survival, null-outside-run, bridge resolution) and `Utils/UserContext.tests.js` (bridge vs fallback paths).
+- **Replaced the mutable `globalThis.currentUser` mirror with AsyncLocalStorage.** New `server/user-context.js` provides `runWithUser(user, fn)` / `getCurrentUser()`; the `/api/rpc` handler builds the per-request user once and runs its **entire** body — inline branches and the generic dispatch alike — inside `runWithUser(currentUser, ...)`, so the full awaited chain of every branch sees the correct user (the reviewer-flagged gap where inline gear/rule branches fell back to the shared instance's `userId` field is closed). New browser-safe `Utils/UserContext.mjs` reads the ALS store via the `globalThis.__tdGetCurrentUser` bridge and falls back to the legacy mirror only for browser bundles and unscoped boot/admin paths. All former ambient readers were migrated: `Utils/EnvKey.mjs` (getApiKey), `FavoritePlacesRepository`, `TripLogsRepository`, `src/legacy/Component_Inspiration.mjs`, and the `getUserProfileStats` fallback. `GearRepository` now resolves its effective userId from the ALS context first (`getCurrentUserId() || this.userId`) instead of trusting the shared instance field, eliminating the cross-request stale-user window on the boot-time instance. The legacy `globalThis.currentUser` write/delete in the dispatcher is retained for unmigrated classic-script readers only, documented as such. Added `server/user-context.tests.js` (concurrent interleaving isolation, await survival, null-outside-run, bridge resolution) and `Utils/UserContext.tests.js` (bridge vs fallback paths).
 - **Bounded every user-facing collection read by default.** `FavoritePlacesRepository.getAll()` → sort + `.limit(1000)`; `TripLogsRepository.getAll()` → sort + `.limit(500)`; `TripLogsRepository.find()` → default `.limit(500)` when no explicit limit; server.js inline reads (crew members, favourite places, gear items, clothing/sleep rules, export rules) now carry stable sorts + limits. `FavoritePlacesRepository.add()` now rejects null user ids (fail-closed for normal writes); the admin-seeding `addMany` null-user path remains documented.
 - **Moved index creation to startup with a declared manifest.** New `server/mongo-indexes.js` — `INDEX_DEFINITIONS` covers every user-owned collection with compound `(userId, sort/filter)` indexes and database-level uniqueness (`gear_items`, `gear_logic_rules`, `favourite_places`, `favorite_places`, `trip_drafts`, `mission_states`, `sheets`). `ensureIndexes(db)` runs in `startServer()` and reports failures loudly (never the old silent `catch (_) {}`); failures are logged and surfaced rather than deferred to first use. `server/mongo-indexes.tests.js` pins the manifest shape, the uniqueness matrix, and the loud-failure contract.
-- **Account-deletion manifest.** New `server/account-deletion.js` — `USER_OWNED_COLLECTIONS` covers trips, trip_logs, both favourite-place spellings, gear_items, gear_logic_rules, crew_members, trip_drafts, mission_states, sheets, and feedbacks (which stores ObjectId user ids — matched by both forms). `deleteUserData(db, userId, {deleteUserDoc})` is idempotent, sweeps leftover `sessions` whose serialized payload embeds `passport.user`, and `verifyUserDataDeleted()` reports any remaining records. `/api/auth/delete-account` and `/api/auth/reset` now use the manifest and return an explicit auditable pending state when any owned record remains. `server/account-deletion.tests.js` covers manifest completeness, userId scoping, ObjectId matching, idempotency, verify reporting, and the session sweep.
+- **Account-deletion manifest.** New `server/account-deletion.js` — `USER_OWNED_COLLECTIONS` covers trips, trip_logs, both favourite-place spellings, gear_items, gear_logic_rules, crew_members, trip_drafts, mission_states, sheets, and feedbacks (which stores ObjectId user ids — matched by both forms). `deleteUserData(db, userId, {deleteUserDoc})` is idempotent, sweeps leftover `sessions` whose serialized payload embeds `passport.user`, and `verifyUserDataDeleted()` reports any remaining records. `/api/auth/delete-account` **fails closed when the user document was not removed** (a surviving user doc would still authenticate its sessions even after owned data is wiped — the route returns a 500 pending state instead of logging the user out or claiming success) and surfaces an auditable pending state when any owned record remains. `/api/auth/reset` uses the manifest with `deleteUserDoc: false`. `server/account-deletion.tests.js` covers manifest completeness, userId scoping, ObjectId matching, idempotency, verify reporting, the session sweep, and the users-deleted count contract that powers the fail-closed check.
 
 Data-boundary note (documented, not silently fixed): `favourite_places` (server.js RPC path) and `favorite_places` (repository path) are two separate collections — the roadmap’s earlier assessment treated them as one. Both are indexed, both are in the deletion manifest, and the split is tracked as a follow-up consolidation (unifying on one spelling requires a data migration, out of scope here).
 
@@ -762,11 +764,11 @@ Tasks:
 - [x] Move index creation to startup/migrations; document and test compound indexes for `(userId, sort/filter fields)` — server/mongo-indexes.js manifest, ensured at startup, failures logged loudly.
 - [x] Enforce database uniqueness where application logic currently relies on preflight checks; use transactions for operations that must be atomic — uniqueness is now a database-level constraint in the index manifest; transactional multi-doc ops remain documented follow-up (replica-set transactions are not supported by the current single-node deployment posture).
 - [x] Create an account-deletion manifest covering users, sessions, gear, rules, drafts, trips, logs, favourites, feedback, and other user-owned collections — server/account-deletion.js covers all eleven + sessions sweep + user doc.
-- [x] Make deletion idempotent and verify that no owned records remain after completion — deleteMany is idempotent; verifyUserDataDeleted() returns remaining records and both routes surface an auditable pending state.
+- [x] Make deletion idempotent and verify that no owned records remain after completion — deleteMany is idempotent; verifyUserDataDeleted() returns remaining records and both routes surface an auditable pending state; delete-account additionally fails closed if the user document survives.
 
 Acceptance criteria:
 
-- [x] Concurrent requests cannot change or observe another request’s user context — proven by server/user-context.tests.js interleaving test; all data-access readers read the ALS store.
+- [x] Concurrent requests cannot change or observe another request’s user context — proven by server/user-context.tests.js interleaving test; the whole /api/rpc handler (inline branches included) runs under the ALS store; GearRepository prefers the ALS userId over the shared instance field.
 - [x] No user-facing collection read is unbounded by default — every read carries a default limit + stable sort; pinned by tests where practical.
 - [x] Index/bootstrap failures are visible at startup rather than silently deferred to first use — ensureIndexes() logs and returns failures; no silent catch remains.
 - [x] Account deletion removes all documented user-owned data and sessions, or reports an explicit, auditable pending state — manifest + verify pass wired into both routes.
@@ -775,20 +777,29 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Scope:** `server/server.js`, new database/bootstrap module, operational health routes
+**Status:** Done — single-pool connection convergence, explicit timeouts, liveness/readiness split, graceful shutdown; `npm test` green
+
+Implementation completed in this work:
+
+- **Connection convergence decision (task 1).** Mongoose and the native MongoDB driver are BOTH required as APIs — Mongoose for the User model (schema middleware, password hashing, `select('+password')`), the native driver for raw `db.collection()` access and the MongoStore session store. They now converge on ONE connection pool: Mongoose is the connection owner, and the native `Db`/`MongoClient` are derived from `mongoose.connection` (`.db` and `.getClient()`). The standalone `new MongoClient(...)` pool is removed; MongoStore receives a deferred `clientPromise` that resolves to the same native client after boot (sessions are only touched post-listen, so this is always resolved before first use). This eliminates the second connection pool and gives a single shutdown/readiness owner.
+- **Explicit driver timeouts (task 2).** New `server/db-lifecycle.js` — `getMongoDriverOptions(env)` returns bounded defaults for `serverSelectionTimeoutMS` (15s), `connectTimeoutMS` (15s), `socketTimeoutMS` (45s), `maxPoolSize` (50), `waitQueueTimeoutMS` (15s), `heartbeatFrequencyMS` (10s), plus `serverApi` v1 strict, all env-overridable with fail-safe fallbacks (never unbounded). These are forwarded through `mongoose.connect`, and documented per environment in `.env.example` and `server/README.md`. Absurd env overrides are clamped to a documented ceiling so the connection is never unbounded. **Runtime caveat (documented, not unit-testable):** Server API v1 strict previously applied only to the standalone native client; after convergence it now also covers Mongoose's User-model operations and internal commands. Mongoose 7 targets v1, but deployment boot should be verified against the target MongoDB version once (fail-loud by design if a non-v1 command is ever emitted).
+- **Graceful shutdown (task 3).** `createShutdownManager()` in `server/db-lifecycle.js` sequences HTTP drain (`server.close` waits for in-flight requests) → Vite dev-middleware close → Mongoose disconnect (closes the pool that also backs MongoStore). SIGINT/SIGTERM handlers are installed after the listener binds; a 15s force-exit timer backs every step so a stuck drain cannot hang the process. The shutdown manager is testable with fakes (injected logger + process ref).
+- **Liveness vs. readiness (task 4).** `/api/health` keeps the dashboard badge contract (`{ ok, db, ready }`); new `/api/health/live` (always 200 once the listener binds, independent of Mongo) and `/api/health/ready` (200 only when mongoose, native client topology, and session store are all available; 503 with the unreachable list otherwise). `computeReadiness()` is a pure shared function used by both the route and the tests so the contract cannot drift.
+- **Integration tests (task 5).** `server/db-lifecycle.tests.js` covers options defaults/overrides/fail-safe fallbacks, readiness transitions (including transient DB loss and the pre-bind session-store window), shutdown ordering + re-entry guard + force-exit timeout, and the route contract via a tiny Express app sharing `computeReadiness()` (503 → 200 → 503 transitions, liveness independent of DB state). Wired into `npm test`.
 
 Tasks:
 
-- Decide whether Mongoose and the native MongoDB driver are both required; otherwise converge on one application connection abstraction while preserving MongoStore requirements.
-- Configure explicit server-selection, connect, socket, pool, and wait-queue timeouts.
-- Add graceful `SIGINT`/`SIGTERM` shutdown for HTTP, Vite, Mongoose, native Mongo, and session store resources.
-- Split liveness from readiness and ensure readiness reflects Mongo/session dependency state.
-- Add integration tests for startup failure, transient database loss, readiness transitions, and shutdown.
+- [x] Decide whether Mongoose and the native MongoDB driver are both required; otherwise converge on one application connection abstraction while preserving MongoStore requirements — both APIs required; converged on one Mongoose-owned pool with derived native client (MongoStore `clientPromise` resolves to it).
+- [x] Configure explicit server-selection, connect, socket, pool, and wait-queue timeouts — bounded defaults + env overrides in `server/db-lifecycle.js`, forwarded via `mongoose.connect`, documented per environment.
+- [x] Add graceful `SIGINT`/`SIGTERM` shutdown for HTTP, Vite, Mongoose, native Mongo, and session store resources — sequenced drain with force-exit backstop; session store closes via its shared pool.
+- [x] Split liveness from readiness and ensure readiness reflects Mongo/session dependency state — `/api/health/live` + `/api/health/ready` (503 while deps unavailable); `/api/health` keeps the dashboard contract.
+- [x] Add integration tests for startup failure, transient database loss, readiness transitions, and shutdown — `server/db-lifecycle.tests.js`; startup failure remains covered by `server/env-contract.tests.js` (fail-closed config) and the existing boot `process.exit(1)` path.
 
 Acceptance criteria:
 
-- The process never reports ready while required data dependencies are unavailable.
-- Shutdown closes database resources without dropping in-flight writes unexpectedly.
-- Connection pool and timeout settings are documented per environment.
+- [x] The process never reports ready while required data dependencies are unavailable — `/api/health/ready` returns 503 with the unreachable list; liveness stays 200 only for process-level checks.
+- [x] Shutdown closes database resources without dropping in-flight writes unexpectedly — HTTP drain (`server.close`) resolves before Vite/Mongo teardown; force-exit timer is the documented backstop.
+- [x] Connection pool and timeout settings are documented per environment — `.env.example` + `server/README.md` table with defaults and meanings.
 
 ---
 
@@ -798,59 +809,181 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Scope:** First `server/server.js` decomposition slice
+**Status:** Done — bootstrap modules wired with focused composition tests; Mongo-dependent boot verification remains deployment-only
 
-Extract:
+Implementation completed in this work:
+
+- `server/bootstrap/config.mjs` now owns dotenv loading, environment validation, runtime configuration, and startup warnings. `server.js` consumes the validated contract instead of reimplementing it.
+- `server/bootstrap/database.mjs` now owns Mongo/Mongoose connection setup, bounded driver options, the startup ping, session-client resolution, and index initialization. The existing single-pool lifecycle from PR-R1.9 remains intact.
+- `server/bootstrap/middleware.mjs` now owns proxy configuration, request IDs, security/private-cache headers, session construction, CSRF middleware, body-parser limits, public static mounts, and Passport middleware initialization. Rate-limit construction lives beside the middleware composition in the same bootstrap boundary.
+- `server/bootstrap/vite.mjs` now owns development-only Vite middleware and the development root-module routes. Production remains independent of Vite.
+- `server/server.js` keeps feature routes, legacy compatibility bridges, and RPC behavior in place while delegating infrastructure composition. The extracted modules expose injectable session/store seams so their contracts can be tested without MongoDB.
+- `server/bootstrap.tests.js` pins the rate-limit inventory, production proxy setting, session-store configuration seam, body-parser/static registrations, non-development Vite no-op, and development/production environment branches. Existing `env-contract.tests.js`, `db-lifecycle.tests.js`, and security integration tests cover the adjacent contracts. Static-surface and DTO audits now follow the extracted composition/auth modules rather than assuming every route lives in `server.js`.
+
+Known scope note: the auth route/service extraction files currently present in the working tree belong to PR-R2.2. This PR-R2.1 entry only claims the infrastructure boundary; auth behavior and its route-level test matrix remain tracked under PR-R2.2.
+
+Extracted responsibilities:
 
 - environment validation
 - Mongo connection lifecycle
 - Express middleware setup
-- sessions and Passport initialization
+- sessions and Passport middleware initialization
 - Vite development integration
 
-Keep `server/server.js` as a thin compatibility entrypoint until the extraction is complete.
+Keep `server/server.js` as a compatibility composition entrypoint until the later route/RPC extraction slices are complete.
+
+Tasks:
+
+- [x] Extract environment validation and runtime configuration into a bootstrap module.
+- [x] Extract Mongo connection lifecycle and startup index setup into a bootstrap module.
+- [x] Extract Express middleware, sessions, body limits, static mounts, and Passport middleware initialization.
+- [x] Extract Vite development integration without making production depend on Vite.
+- [x] Add focused composition tests without requiring MongoDB or a running Vite server.
 
 Acceptance criteria:
 
-- Server boot behavior is unchanged.
-- New modules have unit tests or integration coverage.
-- `server/server.js` loses only infrastructure concerns, not behavior.
-- Development and production boot paths are tested separately.
+- [x] Server boot behavior remains unchanged at the composition boundary; existing route and RPC code remains in `server.js`.
+- [x] New modules have unit or integration coverage; bootstrap composition is covered by `server/bootstrap.tests.js`, while environment/database contracts retain their dedicated suites.
+- [x] `server/server.js` loses infrastructure concerns without changing feature-handler behavior.
+- [x] Development and production boot paths are represented by explicit tests; actual production Mongo/HTTPS verification remains a deployment gate.
 
 #### PR-R2.2 — Extract auth routes and auth service
 
 **Priority:** P1  
 **Scope:** Registration, login, OAuth, email verification, reset, password change, account deletion
+**Status:** Source-complete — extracted routes/service, bounded schemas, OAuth state protection, rate limits, CSRF via global API middleware, and focused mounted-route contracts; live Mongo/OAuth/Turnstile verification remains a deployment gate
+
+Implementation completed in this work:
+
+- Authentication routes now live in `server/auth/auth.routes.mjs`; password, token, email, Turnstile, and account-deletion policy lives in `server/auth/auth.service.mjs`; Passport strategies live in `server/auth/passport.mjs`.
+- Added bounded Zod schemas in `server/auth/auth.schemas.mjs` for registration, login, password reset/change, account deletion, verification resend, and API-key payloads. Invalid requests return a stable `AUTH_VALIDATION_ERROR` before business logic.
+- Added explicit rate limits for every auth mutation, including preferences, logout, password change, account deletion, and factory reset. Pre-auth routes use IP keys; authenticated routes use user keys. OAuth initiation/callback and token-link email verification also have dedicated IP limits.
+- The extracted router is mounted beneath the global `/api` CSRF/origin middleware; route-level tests pin that contract and every mutation policy. Google OAuth uses a session-bound, single-use state token, and GET logout is now a non-mutating compatibility redirect. Generic enumeration behavior remains in the service for registration, forgot-password, and verification resend.
+- Removed the duplicate legacy factory-reset route from `server.js`; compatibility auth behavior is now owned by the extracted router.
+- `server/auth/auth.tests.js`, `server/auth/oauth-state.tests.js`, `server/auth/passport.tests.js`, and `server/auth/auth.integration.tests.js` cover schemas, route policy, service ownership, OAuth replay rejection, deployment callback selection, CSRF composition, and mounted OAuth/email-verification limiter behavior. `server/user-dto.tests.js` and the full suite cover the extracted DTO response boundary.
+
+Tasks:
+
+- [x] Extract registration, login, OAuth, verification, reset, password-change, and account-deletion routes.
+- [x] Move validation, password operations, token lifecycle, email, and account rules into the auth service.
+- [x] Add bounded request schemas and stable validation errors.
+- [x] Apply rate limits to every auth mutation and preserve generic enumeration responses.
+- [x] Keep all cookie-authenticated mutations behind the global CSRF/origin middleware.
+- [x] Add focused route/schema/ownership tests without requiring MongoDB or third-party providers.
+- [x] Add mounted HTTP assertions for OAuth/email-verification limits, non-mutating GET logout, CSRF rejection, OAuth state replay rejection, and the canonical Mongo database-name handoff.
 
 Acceptance criteria:
 
-- Auth route handlers are thin.
-- Auth service owns validation, password operations, token lifecycle, and account rules.
-- Enumeration behavior is consistent.
-- All auth mutation routes have rate-limit and CSRF coverage.
+- [x] Auth route handlers are thin enough to delegate policy and persistence to the service.
+- [x] Auth service owns validation, password operations, token lifecycle, and account rules.
+- [x] Enumeration behavior is consistent for account creation, password recovery, and verification resend.
+- [x] All auth mutation routes have explicit rate-limit coverage and inherit CSRF/origin protection from `/api`.
+- [x] OAuth initiation/callback uses a validated deployment callback origin and single-use session-bound state; production provider/database verification remains a deployment gate.
 
 #### PR-R2.3 — Extract API, trip, gear, feedback, and health routes
 
 **Priority:** P1/P2  
 **Scope:** Remaining REST-style endpoints
 
+**Status:** Source-complete for the feedback, health, and trip endpoints; gear REST extraction remains deferred to PR-R2.4/RPC-domain work. Production deployment verification remains a separate gate.
+
 Acceptance criteria:
 
-- No database writes occur directly in route modules.
-- Route modules use service/repository boundaries.
-- Each route has request/response contract tests.
-- `server/server.js` becomes an app composition file rather than a feature module.
+- [x] No database writes occur directly in the extracted route modules.
+- [x] Route modules use service/repository boundaries (`feedbackService`/`tripsService`).
+- [x] Feedback, health, and trip routes have request/response contract tests, including authentication and rate-limit composition checks.
+- [x] Health liveness/readiness routes are mounted before database/auth initialization and evaluate live dependency state.
+- [x] `server.js` composes the extracted feedback, health, and trip routes; remaining RPC and gear work is explicitly out of scope.
+
+Intentional contract tightening: trip payloads now require a non-empty JSON object and enforce field/count/size bounds before persistence; the previous route only rejected an empty payload. Existing clients should be checked against these limits before production rollout.
 
 #### PR-R2.4 — Extract RPC handlers by domain
 
 **Priority:** P1/P2  
 **Scope:** `server/rpc/`
 
-Acceptance criteria:
+**Status:** Complete — the logic-rule, gear-library, crew, favourite-place, trip-state, gear-logic, and legacy bridge slices are all source-complete; the transport now owns allowlist/validation/auth/error-mapping for every RPC method and the VM-context bridge is limited to an explicitly documented inventory.
 
-- Transport, allowlist, validation, authorization, handler invocation, and error mapping are separate.
-- Domain handlers do not depend on Express `req`/`res`.
-- Each handler has an explicit user ID and authorization context.
-- Legacy context bridging is only used by explicitly listed legacy handlers.
+**Completed slice — documented legacy RPC inventory (final):**
+
+- Extracted the remaining allowlisted methods into `server/rpc/legacy.js` — a single, enumerated inventory (`LEGACY_RPC_INVENTORY`) of every RPC method that still bridges through the legacy VM-context mirror (`context[method]`), each with a documented owner, removal target, and `bridged`/`missing` status.
+- The `/api/rpc` transport no longer calls `context[method]` implicitly. The legacy handler is the last dispatch boundary: it may reach the VM context only for inventoried methods; any allowlisted method not claimed by a domain handler and not in the inventory fails closed with `METHOD_NOT_REGISTERED` (500). The old “allowlisted but missing from VM context” 500 contract is preserved inside the legacy handler.
+- Added `server/rpc/legacy.tests.js` with a completeness gate: allowlist == domain handlers ∪ legacy inventory with no gaps and no overlaps, no orphan inventory entries, full inventory documentation coverage, delegation through the injected context, and fail-closed behavior for both missing and non-inventoried methods. Wired into `npm test`.
+- Methods documented as `missing` (e.g. `addAstroEventToCalendar`, `getIpLocation`, `importGearBatch`) are deliberate, auditable gaps: allowlisted client callers exist but no server-side implementation has been ported yet; dispatching them yields `METHOD_NOT_REGISTERED` exactly as before the extraction.
+
+Slice acceptance criteria:
+
+- [x] The extracted logic-rule domain handler does not depend on Express `req`/`res`.
+- [x] Logic-rule handlers receive an explicit authenticated user ID and database boundary.
+- [x] Logic-rule request/result and error contracts have focused tests.
+- [x] Gear-library handlers have an explicit user/database boundary and focused persistence contracts.
+- [x] Crew handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Favourite-place handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Trip-draft and mission-state handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Mongo-backed gear-logic persistence handlers have an explicit user/database boundary and focused projection/isolation contracts.
+- [x] Google-Sheets-backed gear-logic reads/import-defaults use an injected service boundary and focused compatibility tests.
+- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are fully separated for every RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
+- [x] Legacy context bridging is limited to an explicitly documented handler inventory — `server/rpc/legacy.js` is the only key to `context[method]` and the completeness gate pins its exact contents.
+
+**Completed slice — logic rules:**
+
+- Extracted `duplicateLogicRule`, `addLogicRule`, `deleteLogicRule`, and `copyLogicRule` into `server/rpc/logic-rules.js`.
+- The handler has no Express dependency and receives the database through `getDb()` plus the authenticated `userId` explicitly.
+- Identity fields (`userId`, `section`, `key`) and timestamps are assigned at the domain boundary rather than trusted from payload data.
+- Preserved the legacy result contracts, including the boolean result for `duplicateLogicRule` and object results for the other three methods.
+- Added user-isolation, identity-override, storage-error, key-generation, and persistence contract tests in `server/rpc/logic-rules.tests.js`; the suite is wired into `npm test`.
+
+**Completed slice — gear library:**
+
+- Extracted `addGearItemServer`, `editGearItemServer`, `deleteGearItemServer`, `seedCategoryServer`, `bulkModifyGearLibraryCsvServer`, and `setGearWeightTypeServer` into `server/rpc/gear-items.js`.
+- Preserved user-scoped `gear_items` persistence, upsert/rename/merge behavior, CSV seeding, bulk delete/weight updates, and legacy response shapes.
+- Added explicit user-isolation, payload normalization, identity-boundary, validation, rename, seed, bulk-action, and persistence tests in `server/rpc/gear-items.tests.js`; the suite is wired into `npm test`.
+
+**Completed slice — crew roster:**
+
+- Extracted `getCrewMembers`, `saveCrewMember`, `deleteCrewMember`, and `reorderCrewMembers` into `server/rpc/crew.js`.
+- Preserved bounded sorting, user-scoped upserts/deletes/reordering, local-cache-compatible response shapes, and explicit validation errors.
+- Prevented incoming member payloads from overriding authenticated ownership, Mongo identity, or timestamps.
+- Added user-isolation, ordering, validation, deletion, and persistence tests in `server/rpc/crew.tests.js`; the suite is wired into `npm test`.
+
+**Completed slice — favourite places:**
+
+- Extracted `getFavouritePlaces`, `saveFavouritePlace`, and `deleteFavouritePlace` into `server/rpc/favourites.js`.
+- Preserved the legacy `favourite_places` collection, bounded newest-first reads, upsert response shape, and delete response shape used by the British-spelled panel callers.
+- Added an explicit authenticated `userId` and database boundary; incoming `_id`, ownership, timestamps, Mongo operator keys, and dotted-path keys cannot override domain-owned fields or become update operators.
+- Added user-isolation, identity-override, validation, storage-contract, and error-path tests in `server/rpc/favourites.tests.js`; the suite is wired into `npm test`.
+- Kept the American-spelled `getFavoritePlaces`/`deleteFavoritePlace` compatibility globals and the separate `favorite_places` repository path unchanged. Consolidating the two collection spellings remains a separate data-migration task documented in §3.2 and is intentionally outside this extraction slice.
+
+**Completed slice — trip drafts and mission state:**
+
+- Extracted `saveTripDraft`, `getTripDraft`, `saveMissionState`, and `getMissionState` into `server/rpc/trip-state.js`.
+- Preserved the `active` draft-key default, raw draft/state result contracts, bounded user-scoped document lookups, and success response shapes.
+- Added an explicit authenticated `userId` and database boundary; document ownership and timestamps are assigned by the handler while user-provided application data remains intact as payload data.
+- Added user-isolation, default-key, validation, persistence, identity-boundary, and missing-state tests in `server/rpc/trip-state.tests.js`; the suite is wired into `npm test`.
+- Deliberately left Google-Sheets-backed gear-logic reads/import-defaults in the next extraction slice because they depend on the legacy `GearLogicService` bridge and have broader compatibility behavior than pure persistence methods.
+
+**Completed slice — Mongo-backed gear-logic persistence:**
+
+- Extracted `updateGearOverride`, `resetGearOverride`, `getUserLogicRules`, `importCSVRules`, and `exportLogicRules` into `server/rpc/gear-logic.js`.
+- Preserved rule-field updates, reset-to-`-` behavior, bounded clothing/sleep projections, duplicate-tolerant imports, and the CSV export header/row contract.
+- Added an explicit authenticated `userId` and database boundary; imported and updated payloads are projected through an allowlist so ownership, Mongo identity, timestamps, and operator-shaped fields cannot be written.
+- Added user-isolation, update/reset, import/export, projection, reserved-field, validation, and persistence tests in `server/rpc/gear-logic.tests.js`; the suite is wired into `npm test`.
+- Added explicit service injection for `getClothingLogicData`, `getSleepLogicData`, and `importDefaultRules`; the handler now owns the transport boundary while `GearLogicService` remains the injected compatibility service for Google Sheets reads.
+- Preserved the service return shapes, the default `hiking` activity, the `sleep`/clothing import selection, duplicate-tolerant persistence, and user-owned Mongo documents.
+
+Slice acceptance criteria:
+
+- [x] The extracted logic-rule domain handler does not depend on Express `req`/`res`.
+- [x] Logic-rule handlers receive an explicit authenticated user ID and database boundary.
+- [x] Logic-rule request/result and error contracts have focused tests.
+- [x] Gear-library handlers have an explicit user/database boundary and focused persistence contracts.
+- [x] Crew handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Favourite-place handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Trip-draft and mission-state handlers have an explicit user/database boundary and focused user-isolation contracts.
+- [x] Mongo-backed gear-logic persistence handlers have an explicit user/database boundary and focused projection/isolation contracts.
+- [x] Google-Sheets-backed gear-logic reads/import-defaults use an injected service boundary and focused compatibility tests.
+- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are fully separated for every RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
+- [x] Legacy context bridging is limited to an explicitly documented handler inventory — `server/rpc/legacy.js` is the only key to `context[method]` and the completeness gate pins its exact contents.
 
 ---
 
@@ -1320,7 +1453,7 @@ Acceptance criteria:
 11. PR-R1.7 — private-data cache and storage contract
 12. PR-R1.8 — Mongo data boundary and deletion policy
 13. PR-R5.5 — concurrency, browser-flow, and resilience tests
-14. PR-R2.1 — bootstrap extraction
+14. PR-R2.1 — bootstrap extraction ✅
 15. PR-R1.9 — database lifecycle and readiness
 16. PR-R3.1 — widget persistence consolidation
 17. PR-R5.2 — high-risk tests
@@ -1329,9 +1462,9 @@ Acceptance criteria:
 
 18. PR-R3.5 — legacy inventory and quarantine policy
 19. PR-R3.6 — remove unreferenced backup artifacts
-20. PR-R2.2 — auth extraction
-21. PR-R2.3 — API route extraction
-22. PR-R2.4 — RPC domain extraction
+20. PR-R2.2 — auth extraction (source-complete; deployment verification pending)
+21. PR-R2.3 — API route extraction ✅ (source-complete for feedback, health, and trips; gear/RPC work deferred)
+22. PR-R2.4 — RPC domain extraction (in progress; logic-rule slice complete)
 23. PR-R3.2 — global namespace containment
 24. PR-R3.3 — panel contract and shared chrome
 25. PR-R4.1 — mobile shell/inspector
@@ -1403,7 +1536,7 @@ Acceptance criteria:
 
 | Metric | Baseline from review | Target |
 |---|---:|---:|
-| Main test suite | 185 pass / 1 fail (2026-08-02 snapshot) | 100% green |
+| Main test suite | Green local run, 0 failing commands (2026-08-02 latest validation) | 100% green CI plus required browser/deployment gates |
 | High-risk uncovered utility files | 4 identified | 0 without owner/waiver |
 | Raw API keys in browser responses | Present | 0 by default |
 | Permissive RPC methods | Many | 0 unapproved methods |
@@ -1431,7 +1564,7 @@ Acceptance criteria:
 | Mutable request user context | `globalThis.currentUser` is used by async RPC/repository paths (2026-08-02 snapshot) | Explicit immutable request context |
 | Unbounded persistence reads | Multiple direct `.toArray()` paths without default limits (2026-08-02 snapshot) | Bounded, projected, paginated reads |
 | Account deletion coverage | User document deletion is separate from broader collection cleanup (2026-08-02 snapshot) | Verified deletion manifest and completion |
-| Readiness semantics | Health can return `ok: true` while `db: false` (2026-08-02 snapshot) | Liveness/readiness split with dependency-aware status |
+| Readiness semantics | Health can return `ok: true` while `db: false` (2026-08-02 snapshot) | Liveness/readiness split with dependency-aware status ✅ (`/api/health/live` + `/api/health/ready`, 503 while deps unavailable) |
 
 Metrics should be reported as trends, not used as vanity scores. A temporary increase in warnings can be acceptable during a deliberate migration; an increase in P0 security findings is not.
 
@@ -1440,7 +1573,7 @@ Metrics should be reported as trends, not used as vanity scores. A temporary inc
 ## 8. Decisions to make before implementation
 
 1. Are user API keys required in the browser, or can provider calls be proxied server-side?
-2. Is the GAS include pipeline a temporary migration layer with a sunset date, or a permanent architecture?
+2. Is the GAS include pipeline a temporary migration layer with a sunset date, or a permanent architecture? — **Resolved: temporary.** The GAS-style architecture (scriptlet includes, VM-context global dispatch, ad hoc `window.*` bridges) is sunset-bound compatibility infrastructure. No new GAS-style code may be added (see §2.3); the legacy surface is inventoried and migrated one slice at a time via the documented handler/bridge inventories.
 3. Is the panel inspector the canonical navigation surface, or will modal and inspector systems coexist?
 4. Is widget placement a supported feature? If yes, define its semantics; if no, remove the controls.
 5. Which browser/mobile range is officially supported?

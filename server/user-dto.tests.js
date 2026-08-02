@@ -77,16 +77,21 @@ assert.equal(redactUserObject('string'), 'string', 'redactUserObject passes non-
 
 // ─── Static audit of server.js response boundaries ───────────────────────────
 const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+const authRoutesSrc = fs.readFileSync(path.join(__dirname, 'auth', 'auth.routes.mjs'), 'utf8');
 
 // No broad full-document user serialization.
 assert.ok(!/res\.json\(\s*req\.user\b/.test(serverSrc), 'server.js never calls res.json(req.user)');
 assert.ok(!/res\.json\(\s*user\s*\)/.test(serverSrc), 'server.js never calls res.json(user)');
 
 // The three auth user routes serialize through the canonical DTO.
-const dtoUses = (serverSrc.match(/user:\s*toPublicUser\(/g) || []).length;
+const dtoUses = (serverSrc.match(/user:\s*toPublicUser\(/g) || []).length
+  + (authRoutesSrc.match(/user:\s*toPublicUser\(/g) || []).length;
 assert.ok(dtoUses >= 3, 'register, login, and /api/auth/check use toPublicUser() (found ' + dtoUses + ')');
 
-// Extract the argument of every res.json(...) call (string-aware).
+// Extract the argument of every res.json(...) call (string-aware). Auth
+// responses now live in the extracted router, so scan both composition and
+// route modules.
+const responseSource = serverSrc + '\n' + authRoutesSrc;
 function extractResJsonArgs(source) {
   const args = [];
   const re = /res\.json\(/g;
@@ -146,7 +151,7 @@ const FORBIDDEN_SERIALIZED_FIELDS = [
 ];
 
 let apiKeyBlocksWithStatusDto = 0;
-for (const rawArg of extractResJsonArgs(serverSrc)) {
+for (const rawArg of extractResJsonArgs(responseSource)) {
   const arg = blankStringLiterals(rawArg);
   // Broad-document serialization in object-key and spread forms must not
   // appear inside a response body (apiKeys is a default-selected field, so

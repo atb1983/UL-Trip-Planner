@@ -49,6 +49,11 @@ function validateEnvironment(env = process.env) {
     errors.push('GOOGLE_AUTH_CLIENT_ID and GOOGLE_AUTH_CLIENT_SECRET must be configured together.');
   }
 
+  const googleConfigured = googleIdSet && googleSecretSet;
+  if (production && googleConfigured && !hasValue(env.APP_BASE_URL)) {
+    errors.push('APP_BASE_URL is required in production when Google OAuth is configured.');
+  }
+
   if (hasValue(env.RESEND_API_KEY) && !hasValue(env.APP_BASE_URL) && production) {
     errors.push('APP_BASE_URL is required in production when RESEND_API_KEY is configured.');
   }
@@ -64,6 +69,8 @@ function validateEnvironment(env = process.env) {
       const parsedBaseUrl = new URL(env.APP_BASE_URL.trim());
       if (parsedBaseUrl.protocol !== 'http:' && parsedBaseUrl.protocol !== 'https:') {
         errors.push('APP_BASE_URL must use http or https.');
+      } else if (production && googleConfigured && parsedBaseUrl.protocol !== 'https:') {
+        errors.push('APP_BASE_URL must use https in production when Google OAuth is configured.');
       }
     } catch (_) {
       errors.push('APP_BASE_URL must be a valid absolute URL.');
@@ -110,6 +117,21 @@ function getSessionSecret(env = process.env, randomBytes = crypto.randomBytes) {
   return randomBytes(32).toString('hex');
 }
 
+function getMongoDatabaseName(uri, configuredName) {
+  if (hasValue(configuredName)) return configuredName.trim();
+  try {
+    const raw = String(uri || '').replace(/^mongodb(?:\+srv)?:\/\//, '');
+    const slashIndex = raw.indexOf('/');
+    if (slashIndex >= 0) {
+      const pathPart = raw.slice(slashIndex + 1).split('?')[0].trim();
+      if (pathPart) return decodeURIComponent(pathPart);
+    }
+  } catch (_) {
+    // Fall back to the documented local database name below.
+  }
+  return 'trip-planner';
+}
+
 function getRuntimeConfig(env = process.env) {
   const validation = validateEnvironment(env);
   if (!validation.ok) {
@@ -118,7 +140,11 @@ function getRuntimeConfig(env = process.env) {
 
   return {
     mongoUri: env.MONGO_URI.trim(),
-    mongoDb: hasValue(env.MONGO_DB) ? env.MONGO_DB.trim() : 'trip-planner',
+    // One canonical database name is shared by Mongoose and MongoStore. If
+    // MONGO_DB is omitted, honor the database component in MONGO_URI rather
+    // than silently placing sessions in a different database.
+    mongoDb: getMongoDatabaseName(env.MONGO_URI, env.MONGO_DB),
+    appBaseUrl: hasValue(env.APP_BASE_URL) ? env.APP_BASE_URL.trim().replace(/\/+$/, '') : '',
     port: hasValue(env.PORT) ? Number(env.PORT) || 3000 : 3000,
     sessionSecret: getSessionSecret(env),
     apiKeyEncryptionKey: hasValue(env.API_KEY_ENCRYPTION_KEY) ? env.API_KEY_ENCRYPTION_KEY.trim() : '',
@@ -129,6 +155,7 @@ function getRuntimeConfig(env = process.env) {
 
 module.exports = {
   DEV_SESSION_SECRET_WARNING,
+  getMongoDatabaseName,
   getRuntimeConfig,
   getSessionSecret,
   isPlaceholder,

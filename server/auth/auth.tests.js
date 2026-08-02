@@ -1,0 +1,73 @@
+'use strict';
+
+/**
+ * PR-R2.2 auth extraction contracts. These tests avoid MongoDB and external
+ * providers; they pin the route policy and bounded request schemas.
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+(async () => {
+  const schemas = await import('./auth.schemas.mjs');
+  const routeSource = fs.readFileSync(path.join(__dirname, 'auth.routes.mjs'), 'utf8');
+  const serviceSource = fs.readFileSync(path.join(__dirname, 'auth.service.mjs'), 'utf8');
+  const middlewareSource = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'middleware.mjs'), 'utf8');
+
+  const validRegister = schemas.registerSchema.safeParse({
+    username: 'hiker',
+    email: 'hiker@example.com',
+    password: 'a-secure-password',
+  });
+  assert.equal(validRegister.success, true, 'valid registration payload is accepted');
+  assert.equal(schemas.registerSchema.safeParse({ username: '', email: 'bad', password: 'x' }).success, false);
+  assert.equal(schemas.registerSchema.safeParse({ username: 'hiker', email: 'hiker@example.com', password: 'x'.repeat(129) }).success, false);
+  assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'hiker@example.com' }).success, true);
+  assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'not-an-email' }).success, false);
+  assert.equal(schemas.apiKeysSchema.safeParse({ openweather: 'x'.repeat(501) }).success, false);
+  assert.equal(schemas.preferencesSchema.safeParse({ preferences: { theme: 'dark' } }).success, true);
+  assert.equal(schemas.preferencesSchema.safeParse({ preferences: 'x' }).success, false);
+  assert.equal(schemas.resetPasswordSchema.safeParse({ token: 'token', password: 'a-secure-password' }).success, true);
+
+  // Every auth mutation has an explicit route-level policy. Auth routes are
+  // mounted beneath the global /api CSRF middleware; pre-auth mutations also
+  // have IP limits, while authenticated mutations have user limits.
+  for (const route of [
+    "router.post('/register', rateLimits.register",
+    "router.post('/login', rateLimits.login",
+    "router.post('/logout', rateLimits.logout",
+    "router.post('/preferences', requireAuth, rateLimits.preferences, validateBody(preferencesSchema)",
+    "router.post('/api-keys', requireAuth, rateLimits.apiKeys",
+    "router.post('/forgot-password', rateLimits.forgotPassword",
+    "router.post('/reset-password', rateLimits.resetPassword",
+    "router.post('/change-password', requireAuth, rateLimits.changePassword",
+    "router.post('/delete-account', requireAuth, rateLimits.deleteAccount",
+    "router.post('/resend-verification', rateLimits.resendVerification",
+    "router.post('/reset', requireAuth, rateLimits.factoryReset",
+  ]) {
+    assert.ok(routeSource.includes(route), `auth mutation policy present: ${route}`);
+  }
+
+  // The service owns password/token/account policy; the route module does not
+  // reimplement bcrypt or token generation.
+  assert.match(serviceSource, /bcrypt\.hash/);
+  assert.match(serviceSource, /crypto\.randomBytes/);
+  assert.match(serviceSource, /deleteUserData/);
+  assert.doesNotMatch(routeSource, /bcrypt\.|crypto\.randomBytes/);
+
+  // The global middleware is the CSRF boundary for the extracted router.
+  assert.match(middlewareSource, /app\.use\('\/api', createCsrfProtection\(\{ env \}\)\)/);
+  assert.match(routeSource, /router\.get\('\/verify-email\/:token', rateLimits\.verifyEmail/);
+  assert.match(routeSource, /router\.get\('\/google', rateLimits\.oauth/);
+  assert.match(routeSource, /router\.get\('\/google\/callback', rateLimits\.oauth/);
+  assert.match(routeSource, /state: createOAuthState/);
+  assert.match(routeSource, /consumeOAuthState\(req, req\.query/);
+  assert.match(routeSource, /from '\.\/oauth-state\.mjs'/);
+  assert.match(routeSource, /Authentication is temporarily unavailable/);
+
+  console.log('auth.tests.js: all assertions passed');
+})().catch((error) => {
+  console.error('auth.tests.js FAILED:', error);
+  process.exitCode = 1;
+});

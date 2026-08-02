@@ -1,0 +1,254 @@
+/**
+ * server/auth/auth.service.mjs
+ * Business logic for authentication: registration, email verification,
+ * password lifecycle, and account deletion. Route handlers are thin;
+ * all policy lives here.
+ */
+import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
+import crypto from 'crypto';
+
+export function createAuthService({ emailService, getBaseUrl, deleteUserData, verifyUserDataDeleted, externalFetch, toPublicUser, db }) {
+  const User = mongoose.model('User');
+
+  /** Verify a Cloudflare Turnstile captcha token. */
+  async function verifyTurnstileToken(req) {
+    const secret = process.env.TURNSTILE_SECRET_KEY;
+    if (!secret) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[Turnstile] TURNSTILE_SECRET_KEY is not set in production — captcha is DISABLED.');
+        return { ok: false, error: 'Captcha is not configured on the server. Please contact the site administrator.' };
+      }
+      console.warn('[Turnstile] TURNSTILE_SECRET_KEY not set — captcha verification skipped (dev only).');
+      return { ok: true, skipped: true };
+    }
+
+    const token = req.body && req.body.captchaToken;
+    if (!token) {
+      return { ok: false, error: 'Captcha token is required. Please complete the human verification check.' };
+    }
+
+    try {
+      const remoteIp = (req.headers['cf-connecting-ip'] || req.ip || req.connection?.remoteAddress || '').toString();
+      const formBody = new URLSearchParams();
+      formBody.append('secret', secret);
+      formBody.append('response', token);
+      if (remoteIp) formBody.append('remoteip', remoteIp);
+
+      const verifyRes = await externalFetch(
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formBody.toString(),
+          timeoutMs: 5000
+        }
+      );
+      const verifyData = await verifyRes.json();
+      if (!verifyData.success) {
+        console.warn('[Turnstile] Verification failed:', verifyData['error-codes'] || verifyData);
+        return { ok: false, error: 'Captcha verification failed. Please try again.' };
+      }
+      return { ok: true };
+    } catch (err) {
+      console.error('[Turnstile] siteverify request failed:', err.message);
+      return { ok: false, error: 'Captcha verification could not be completed. Please try again.' };
+    }
+  }
+
+  /** Register a new local user. Returns { user } or throws. */
+  async function register(req) {
+    const captchaCheck = await verifyTurnstileToken(req);
+    if (!captchaCheck.ok) throw Object.assign(new Error(captchaCheck.error), { status: 400 });
+
+    const { username, email, password } = req.body;
+    if (!username || !email || !password) {
+      throw Object.assign(new Error('Username, email, and password are required'), { status: 400 });
+    }
+    if (password.length < 6) {
+      throw Object.assign(new Error('Password must be at least 6 characters'), { status: 400 });
+    }
+
+    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    if (existingUser) {
+      throw Object.assign(
+        new Error('Unable to create an account with those details. Please try again.'),
+        { status: 400 }
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const newUser = new User({ username, email, password: hashedPassword, authType: 'local', displayName: username });
+
+    const verifyToken = crypto.randomBytes(32).toString('hex');
+    newUser.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+    newUser.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
+
+    const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
+    await emailService.send({
+      to: newUser.email,
+      subject: 'Trip Dialed - Verify Your Email',
+      html: `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
+      text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
+    });
+
+    await newUser.save();
+    return { user: newUser };
+  }
+
+  /** Verify an email token. Returns { verified: true } or throws. */
+  async function verifyEmail(token) {
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({
+      emailVerifyToken: hashedToken,
+      emailVerifyExpires: { $gt: Date.now() }
+    });
+
+    if (!user) {
+      throw Object.assign(new Error('Token is invalid or has expired.'), { status: 400 });
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerifyToken = undefined;
+    user.emailVerifyExpires = undefined;
+    await user.save();
+    return { verified: true };
+  }
+
+  /** Send a password reset email. Always responds success to prevent enumeration. */
+  async function forgotPassword(req) {
+    const { email } = req.body;
+    const user = await User.findOne({ email, authType: 'local' });
+
+    if (user) {
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+      user.passwordResetExpires = Date.now() + 3600000; // 1 hour
+      await user.save();
+
+      const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
+      await emailService.send({
+        to: user.email,
+        subject: 'Trip Dialed - Password Reset',
+        html: `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`,
+        text: 'A password reset was requested for your Trip Dialed account. Open this link to choose a new password (valid for 1 hour): ' + resetUrl
+      });
+    }
+
+    return { success: true, message: 'If an account with that email exists, a password reset link has been sent.' };
+  }
+
+  /** Reset a password using a token. Returns { success } or throws. */
+  async function resetPassword(req) {
+    const { token, password } = req.body;
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() }
+    }).select('+password');
+
+    if (!user) {
+      throw Object.assign(new Error('Password reset token is invalid or has expired.'), { status: 400 });
+    }
+
+    user.password = await bcrypt.hash(password, 10);
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+    return { success: true, message: 'Password has been reset successfully.' };
+  }
+
+  /** Change an authenticated user's password. Returns { success } or throws. */
+  async function changePassword(req) {
+    const { oldPassword, newPassword } = req.body;
+    if (!oldPassword || !newPassword) {
+      throw Object.assign(new Error('Old password and new password are required.'), { status: 400 });
+    }
+    if (newPassword.length < 6) {
+      throw Object.assign(new Error('New password must be at least 6 characters long.'), { status: 400 });
+    }
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) throw Object.assign(new Error('User not found.'), { status: 404 });
+
+    if (user.password) {
+      const isMatch = await bcrypt.compare(oldPassword, user.password);
+      if (!isMatch) throw Object.assign(new Error('Incorrect current password.'), { status: 400 });
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return { success: true, message: 'Password changed successfully.' };
+  }
+
+  /** Delete a user's account. Returns deletion summary or throws. */
+  async function deleteAccount(req) {
+    const { password } = req.body;
+    if (!password) {
+      throw Object.assign(new Error('Password is required to delete your account.'), { status: 400 });
+    }
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) throw Object.assign(new Error('User not found.'), { status: 404 });
+
+    if (user.password) {
+      const isMatch = await bcrypt.compare(password, user.password);
+      if (!isMatch) throw Object.assign(new Error('Incorrect password.'), { status: 400 });
+    }
+
+    const userId = req.user._id.toString();
+    const deletion = await deleteUserData(db, userId, { deleteUserDoc: true });
+    const remaining = await verifyUserDataDeleted(db, userId);
+
+    if (typeof deletion.users !== 'number' || deletion.users < 1) {
+      const err = Object.assign(
+        new Error('Account deletion is incomplete. Please contact support or retry.'),
+        { status: 500, deletionInfo: deletion }
+      );
+      throw err;
+    }
+
+    const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
+    const pending = Object.keys(remaining);
+
+    return { deletion, hadErrors, pending };
+  }
+
+  /** Resend a verification email. Always responds success to prevent enumeration. */
+  async function resendVerification(req) {
+    let user;
+
+    if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+      user = await User.findById(req.user.id);
+    } else if (req.body && req.body.email) {
+      user = await User.findOne({ email: req.body.email, authType: 'local' });
+    }
+
+    if (!user || user.isEmailVerified) {
+      return { success: true, message: 'If your email exists and is unverified, a new link has been sent.' };
+    }
+
+    const verifyToken = crypto.randomBytes(32).toString('hex');
+    user.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
+    user.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
+
+    const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
+    await emailService.send({
+      to: user.email,
+      subject: 'Trip Dialed - Verify Your Email',
+      html: `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
+      text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
+    });
+
+    await user.save();
+    return { success: true, message: 'A new verification email has been sent.' };
+  }
+
+  return {
+    verifyTurnstileToken,
+    register,
+    verifyEmail,
+    forgotPassword,
+    resetPassword,
+    changePassword,
+    deleteAccount,
+    resendVerification,
+  };
+}

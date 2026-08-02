@@ -1,20 +1,14 @@
-require('dotenv').config();
-const { getRuntimeConfig } = require('./env-contract');
+const { runtimeConfig, productionEnvironment } = require('./bootstrap/config.mjs');
+const { connectDatabase } = require('./bootstrap/database.mjs');
+const { setupMiddleware, setupRateLimits } = require('./bootstrap/middleware.mjs');
+const { setupViteDevMiddleware } = require('./bootstrap/vite.mjs');
+
 const {
   applyPrivateCacheHeaders,
-  applySecurityHeaders,
   getSessionClearCookieOptions,
-  getSessionCookieOptions,
-  isProduction: isProductionEnvironment,
 } = require('./security-baseline');
-const {
-  createPublicFixtureHandler,
-} = require('./public-fixtures');
-// PR-R0.3 — request IDs, rate limiting, and abuse controls.
-const { createRequestIdMiddleware } = require('./request-context');
-const { createRateLimiter, defaultKeyFn: keyByIp, keyByUserFn: keyByUser } = require('./rate-limit');
-// PR-R0.4 — CSRF and origin protection for cookie-authenticated mutations.
-const { createCsrfProtection, createCsrfTokenHandler } = require('./csrf');
+// PR-R0.4 — CSRF token issuance is mounted by the extracted auth router.
+const { createCsrfTokenHandler } = require('./csrf');
 // PR-R1.5 — single email service (escaping, plain-text alternatives,
 // explicit recipient routing, and a fail-closed dev simulator).
 const { createEmailService, getEmailBaseUrl } = require('./email-service');
@@ -32,36 +26,30 @@ const { externalFetch } = require('./external-http');
 // user. Browser-safe ESM readers use Utils/UserContext.mjs against the
 // bridge installed by this module.
 const { runWithUser, getCurrentUser } = require('./user-context');
-// PR-R1.8 — database boundary: startup index management + idempotent
-// account-deletion manifest (see server/mongo-indexes.js and
-// server/account-deletion.js).
-const { ensureIndexes } = require('./mongo-indexes');
-const { deleteUserData, verifyUserDataDeleted, USER_OWNED_COLLECTIONS } = require('./account-deletion');
-
-let runtimeConfig;
-try {
-  runtimeConfig = getRuntimeConfig(process.env);
-  for (const warning of runtimeConfig.warnings) {
-    console.warn('[CONFIG] ' + warning);
-  }
-} catch (error) {
-  console.error('[CONFIG] Invalid environment configuration: ' + error.message);
-  process.exit(1);
-}
+// PR-R1.8 — database boundary: idempotent account-deletion manifest.
+const { deleteUserData, verifyUserDataDeleted } = require('./account-deletion');
+// PR-R1.9 — readiness computation and graceful shutdown sequencing.
+const { computeReadiness, createShutdownManager } = require('./db-lifecycle');
 
 const express = require('express');
 const mongoose = require('mongoose');
-const session = require('express-session');
 const passport = require('passport');
-const GoogleStrategy = require('passport-google-oauth20').Strategy;
-const LocalStrategy = require('passport-local').Strategy;
-const bcrypt = require('bcrypt');
-const { MongoClient, ServerApiVersion } = require('mongodb');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { Resend } = require('resend');
 const { rpcSchemas } = require('./rpc-schemas');
+const { createLogicRulesHandler } = require('./rpc/logic-rules');
+const { createGearItemsHandler } = require('./rpc/gear-items');
+const { createCrewHandler } = require('./rpc/crew');
+const { createFavouritesHandler } = require('./rpc/favourites');
+const { createTripStateHandler } = require('./rpc/trip-state');
+const { createGearLogicHandler } = require('./rpc/gear-logic');
+// PR-R2.4 — legacy RPC domain handler: the remaining allowlisted methods
+// still bridge through the VM-context mirror. Every method is enumerated
+// in server/rpc/legacy.js (LEGACY_RPC_INVENTORY) so the transport never
+// reaches into `context[method]` implicitly; anything not inventoried
+// fails closed with METHOD_NOT_REGISTERED.
+const { createLegacyHandler, LEGACY_RPC_METHODS } = require('./rpc/legacy');
 // Phase 24 / PR 5 of the renderTemplate migration (see
 // server/migration-plans/renderTemplate-scriptlet-VM.md). The scriptlet
 // evaluator that lived inline as `vm.runInContext` for ~5 years has been
@@ -86,7 +74,6 @@ const { renderTemplate: renderTemplateImpl } = require('./legacy/render-template
 // src/views/index-shell.html <head>. See src/utils/BootLog.mjs JSDoc
 // for the full icon legend + the design rationale.
 const { bootLog } = require('../src/utils/BootLog.mjs');
-bootLog('BOOT', 'Trip Dialed server starting (node ' + process.version + ', NODE_ENV=' + (process.env.NODE_ENV || 'unset') + ')');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -94,153 +81,73 @@ bootLog('BOOT', 'Trip Dialed server starting (node ' + process.version + ', NODE
 // server/utils/api-keys.js so the merge can be unit-tested without
 // Express + Mongo — see api-keys.tests.js.
 const { getDevEnvKeys, buildEffectiveApiKeys } = require('./utils/api-keys');
+// PR-R2.2 — Auth modules: Passport setup, service, and routes.
+const { getGoogleCallbackUrl, setupPassport } = require('./auth/passport.mjs');
+const { createAuthService } = require('./auth/auth.service.mjs');
+const { createAuthRouter } = require('./auth/auth.routes.mjs');
+const { createFeedbackService } = require('./api/feedback.service.mjs');
+const { createFeedbackRouter } = require('./api/feedback.routes.mjs');
+const { createHealthRouter } = require('./api/health.routes.mjs');
+const { createTripsRouter } = require('./api/trips.routes.mjs');
+const { createTripsService } = require('./api/trips.service.mjs');
+
 
 // PR-R1.1 — user API keys are encrypted at rest with an application key
 // managed outside MongoDB (required in production by env-contract). The
 // key never leaves the server; development without it stores plaintext.
 const apiKeyEncryptionKey = runtimeConfig.apiKeyEncryptionKey;
+const port = runtimeConfig.port;
+const uri = runtimeConfig.mongoUri;
 
 const app = express();
-const productionEnvironment = isProductionEnvironment(process.env);
 
-// Trust exactly one reverse-proxy hop in production so secure cookies and
-// req.protocol reflect the TLS-terminating proxy without trusting arbitrary
-// client-supplied X-Forwarded-* headers in local development.
-app.set('trust proxy', productionEnvironment ? 1 : false);
-
-// PR-R0.3 — per-request correlation ID (X-Request-Id). Logged with every
-// security event (rate-limit rejections, CSRF failures) so a user report
-// or log line can be traced across the request lifecycle.
-app.use(createRequestIdMiddleware());
-
-// Apply a conservative baseline to every response. API responses receive a
-// stricter private-cache policy below; static assets retain their normal
-// cache behavior unless their route explicitly overrides it.
-app.use((req, res, next) => {
-  applySecurityHeaders(res, process.env);
-  next();
+const logicRulesHandler = createLogicRulesHandler({
+  getDb: () => db,
+  buildRuleKey: (activity, temp, loadout) => {
+    if (typeof globalThis.globalBuildRuleKey === 'function') {
+      return globalThis.globalBuildRuleKey(activity, temp, loadout);
+    }
+    return `${activity || 'All'}_${temp || 'any'}_${loadout || 'comfort'}`
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_');
+  },
 });
 
-// Session/authenticated API responses must never be stored by a browser,
-// intermediary, or service worker. This is intentionally mounted before the
-// route declarations and does not affect the public static asset mounts.
-app.use('/api', (req, res, next) => {
-  applyPrivateCacheHeaders(res);
-  next();
+const gearItemsHandler = createGearItemsHandler({
+  getDb: () => db,
+  logger: console,
 });
 
-const { MongoStore } = require('connect-mongo');
-
-const uri = runtimeConfig.mongoUri;
-bootLog('CONFIG', 'Loaded MongoDB configuration (db: ' + runtimeConfig.mongoDb + ')');
-
-// Initialize MongoClient
-const client = new MongoClient(uri, {
-  serverApi: {
-    version: ServerApiVersion.v1,
-    strict: true,
-    deprecationErrors: true,
-  }
+const crewHandler = createCrewHandler({ getDb: () => db });
+const favouritesHandler = createFavouritesHandler({ getDb: () => db });
+const tripStateHandler = createTripStateHandler({ getDb: () => db });
+const gearLogicHandler = createGearLogicHandler({
+  getDb: () => db,
+  getGearLogicService: () => context.GearLogicService || globalThis.GearLogicService,
 });
+// PR-R2.4 — the legacy handler is the LAST dispatch boundary: it owns the
+// documented VM-context bridge inventory and nothing else may reach
+// `context[method]`. `context` is defined below but the getter is only
+// invoked at request time, after boot completes.
+const legacyHandler = createLegacyHandler({ getContext: () => context });
+// PR-R2.4 — surface the documented legacy bridge size at boot so a new
+// allowlisted method that is not claimed by a domain handler fails the
+// completeness gate visibly instead of silently.
+bootLog('RPC', `Legacy VM-context bridge inventory: ${LEGACY_RPC_METHODS.size} documented methods (server/rpc/legacy.js)`);
 
-app.use(session({
-  name: 'tripdialed.sid',
-  secret: runtimeConfig.sessionSecret,
-  resave: false,
-  saveUninitialized: false,
-  store: MongoStore.create({
-    clientPromise: client.connect(),
-    dbName: runtimeConfig.mongoDb,
-    ttl: 14 * 24 * 60 * 60 // 14 days
-  }),
-  cookie: getSessionCookieOptions(process.env)
-}));
-// Phase 129 PR-N — the session store IS a Mongo-backed cache
-// (lazy-connect on first session write). Logged at boot to confirm
-// the cache layer is configured.
-bootLog('CACHE', 'MongoStore session cache configured (14-day TTL, lazy connect on first session write, db: ' + runtimeConfig.mongoDb + ')');
+// PR-R2.3 — health probes must not depend on sessions, CSRF, Passport, or
+// Mongo initialization. This is mounted first so liveness remains reachable
+// while the application is still booting or when Mongo is unavailable.
+app.use('/api/health', createHealthRouter({ getReadinessState: currentReadinessState }));
 
-// PR-R0.4 — CSRF/origin protection for every state-changing /api request.
-// Mounted after the session middleware (it reads the session token) and
-// before the body parsers (it does not need the body). Browsers pass via
-// same-origin Origin/Referer validation; non-browser/API clients must
-// obtain a session token from GET /api/auth/csrf and echo it as the
-// X-CSRF-Token header. GET/HEAD/OPTIONS are read-only and pass through.
-app.use('/api', createCsrfProtection({ env: process.env }));
+let sessionStoreInitialized = false;
+let resolveMongoClient;
+const mongoClientPromise = new Promise((resolve) => { resolveMongoClient = resolve; });
 
-// ── PR-R0.3 — rate limiting ────────────────────────────────────────────
-// In-memory fixed-window limiters. Pre-auth endpoints (login, register,
-// forgot/reset password, resend verification) are keyed by IP; endpoints
-// behind ensureAuthenticated are keyed by user ID so a legitimate user is
-// not throttled by shared-NAT neighbors. Documented limitation: buckets
-// are per-process — a multi-instance deployment must move to a shared
-// store (roadmap PR-R0.3 follow-up).
-const rateLimits = {
-  register: createRateLimiter({ name: 'auth:register', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
-  login: createRateLimiter({ name: 'auth:login', windowMs: 15 * 60 * 1000, max: 10, keyFn: keyByIp }),
-  forgotPassword: createRateLimiter({ name: 'auth:forgot-password', windowMs: 60 * 60 * 1000, max: 5, keyFn: keyByIp }),
-  resetPassword: createRateLimiter({ name: 'auth:reset-password', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
-  resendVerification: createRateLimiter({ name: 'auth:resend-verification', windowMs: 60 * 60 * 1000, max: 5, keyFn: keyByIp }),
-  apiKeys: createRateLimiter({ name: 'auth:api-keys', windowMs: 60 * 60 * 1000, max: 60, keyFn: keyByUser }),
-  feedback: createRateLimiter({ name: 'feedback', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
-  rpc: createRateLimiter({ name: 'rpc', windowMs: 60 * 1000, max: 300, keyFn: keyByUser }),
-  networkTotals: createRateLimiter({ name: 'network-totals', windowMs: 60 * 1000, max: 120, keyFn: keyByUser }),
-  trips: createRateLimiter({ name: 'trips', windowMs: 60 * 60 * 1000, max: 120, keyFn: keyByUser }),
-};
+// Setup middleware stack
+setupMiddleware(app, runtimeConfig, mongoClientPromise, passport);
 
-const port = runtimeConfig.port;
-
-// Middleware
-// PR-R0.3 — the global JSON body limit drops from 15mb to a conservative
-// 1mb. The RPC transport carries bulk CSV-import payloads (gear rows,
-// logic rules), so it gets a dedicated larger limit; because express.json
-// skips already-parsed bodies, registering the RPC parser first lets the
-// route-specific limit win for /api/rpc while every other endpoint stays
-// on the global limit. Oversized bodies are rejected (413) before any
-// business logic runs.
-app.post('/api/rpc', express.json({ limit: '5mb' }), (req, res, next) => { next(); });
-app.use(express.json({ limit: '1mb' }));
-app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
-app.use('/js', express.static(path.join(__dirname, '..', 'public/js')));
-// Only the three CSV files used by the browser import flow are public. Do
-// not mount the whole fixtures directory: it also contains server/build
-// configuration and schema sources that are not browser assets.
-app.get('/fixtures/:filename', createPublicFixtureHandler({
-  fixturesRoot: path.join(__dirname, '..', 'fixtures'),
-  sendFile: res.sendFile,
-}));
-// Fragments (3 lazy-loaded components: logic-tuner, all-gear-manager,
-// map-view) are emitted to public/fragments/ by vite.config.mjs's
-// fragmentsEmitPlugin and fetched by src/controllers/ModalsController.html's FragmentLoader
-// as `/fragments/<id>.html`. Vite's dev middleware doesn't serve them
-// (publicDir: false), so we mount them here for both dev (Vite 404s
-// → falls through to express) and production. The 1-year immutable
-// cache is safe because the build rewrites the file on every deploy —
-// fragments are static build artifacts, not source.
-app.use('/fragments', express.static(
-  path.join(__dirname, '..', 'public', 'fragments'),
-  { maxAge: '1y', immutable: true }
-));
-
-// Phase 168 PR-N P1.2 closeout — serve /styles. The Phase 0.
-// 1 emit (proposal/styles/theme.css → public/styles/theme.css via
-// vite.config.mjs#htmlEmitPlugin) put the file on disk, but
-// Express had no `app.use('/styles', ...)` mount, so the dev
-// server returned the SPA-fallback index.html (text/html) for
-// /styles/theme.css. The X-Content-Type-Options: nosniff header
-// then blocked the link tag, painting the shell unstyled.
-// 1-day max-age is conservative (theme tokens change rarely)
-// and matches the dev iteration loop (full restart picks up
-// edit). The /styles route is mounted BEFORE passport.session
-// below so the static middleware short-circuits without
-// touching the auth stack.
-app.use('/styles', express.static(
-  path.join(__dirname, '..', 'public', 'styles')
-));
-
-// Passport (Auth) Middleware
-app.use(passport.initialize());
-app.use(passport.session());
+const rateLimits = setupRateLimits();
 
 // Any authenticated response outside `/api` (for example the authenticated
 // app shell, CSV exports, or protected compatibility modules) is private too.
@@ -254,6 +161,31 @@ app.use((req, res, next) => {
 });
 
 let db;
+
+// Health routes are mounted before database/auth initialization so liveness
+// remains available while MongoDB is unavailable. The getter evaluates the
+// current lifecycle state on every request instead of capturing boot-time
+// booleans.
+function currentReadinessState() {
+  const mongooseReady = mongoose.connection.readyState === 1;
+  let mongoClientReady = false;
+  try {
+    const nativeClient = (typeof mongoose.connection.getClient === 'function')
+      ? mongoose.connection.getClient()
+      : null;
+    mongoClientReady = !!(nativeClient && nativeClient.topology
+      && typeof nativeClient.topology.isConnected === 'function'
+      && nativeClient.topology.isConnected());
+  } catch (_) {
+    mongoClientReady = false;
+  }
+  const sessionStoreReady = sessionStoreInitialized && mongooseReady;
+  return computeReadiness({
+    mongoose: mongooseReady,
+    mongoClient: mongoClientReady,
+    sessionStore: sessionStoreReady,
+  });
+}
 
 // 1. Phase 24 / PR 5 — the GAS emulation layer is gone. We keep the
 // `context` identifier as a Proxy that mirrors globalThis so the ~58
@@ -421,897 +353,90 @@ async function verifyTurnstileToken(req) {
 // ============================================
 
 function setupAuthentication() {
-  const callbackURL = `http://127.0.0.1:${port}/api/auth/google/callback`;
-
-  // Local authentication strategy
-  passport.use(new LocalStrategy(
-    { usernameField: 'email' },
-    async (email, password, done) => {
-      try {
-        const user = await User.findOne({ email, authType: 'local' }).select('+password');
-        if (!user) {
-          return done(null, false, { message: 'Invalid email or password' });
-        }
-
-        if (!user.password) {
-          console.error('User found but password is missing:', user._id);
-          return done(null, false, { message: 'Invalid email or password' });
-        }
-
-        const isPasswordValid = await bcrypt.compare(password, user.password);
-        if (!isPasswordValid) {
-          return done(null, false, { message: 'Invalid email or password' });
-        }
-
-        // Allow developers to sign in without a confirmed email
-        /* if (!user.isEmailVerified && !user.isDeveloper) {
-          return done(null, false, { message: 'Please verify your email to log in.' });
-        } */
-        return done(null, user);
-      } catch (err) {
-        console.error('Login error:', err);
-        return done(err);
-      }
-    }
-  ));
-
-  if (process.env.GOOGLE_AUTH_CLIENT_ID && process.env.GOOGLE_AUTH_CLIENT_SECRET) {
-    passport.use(new GoogleStrategy({
-      clientID: process.env.GOOGLE_AUTH_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET,
-      callbackURL: callbackURL
-    },
-      async (accessToken, refreshToken, profile, done) => {
-        try {
-          const existingUser = await User.findOne({ googleId: profile.id });
-          if (existingUser) {
-            return done(null, existingUser);
-          }
-          const newUser = await new User({
-            googleId: profile.id,
-            displayName: profile.displayName,
-            email: profile.emails[0].value,
-            photo: profile.photos[0].value,
-            isEmailVerified: true, // Google-authenticated emails are already verified
-          }).save();
-          done(null, newUser);
-        } catch (err) {
-          done(err);
-        }
-      }
-    ));
-  } else {
-    console.warn('[AUTH] Google OAuth is not configured; Google sign-in is disabled.');
-  }
-
-  passport.serializeUser((user, done) => {
-    done(null, user.id);
+  // PR-R2.2 — Passport strategies are now configured in server/auth/passport.mjs.
+  setupPassport(passport, {
+    port,
+    appBaseUrl: runtimeConfig.appBaseUrl,
   });
 
-  passport.deserializeUser((id, done) => {
-    User.findById(id).then(user => {
-      done(null, user);
-    }).catch(err => done(err));
+  // PR-R2.2 — Auth service and routes extracted to server/auth/.
+  const authService = createAuthService({
+    emailService,
+    getBaseUrl,
+    deleteUserData,
+    verifyUserDataDeleted,
+    externalFetch,
+    toPublicUser,
+    db,
   });
 
-  // Local auth routes
-  app.post('/api/auth/register', rateLimits.register, async (req, res) => {
-    try {
-      const { username, email, password } = req.body;
-
-      const captchaCheck = await verifyTurnstileToken(req);
-      if (!captchaCheck.ok) {
-        return res.status(400).json({ error: captchaCheck.error });
-      }
-
-      if (!username || !email || !password) {
-        return res.status(400).json({ error: 'Username, email, and password are required' });
-      }
-
-      if (password.length < 6) {
-        return res.status(400).json({ error: 'Password must be at least 6 characters' });
-      }
-
-      const existingUser = await User.findOne({
-        $or: [{ email }, { username }]
-      });
-
-      // PR-R0.3 — normalize registration failures so the response does not
-      // reveal whether an email/username is already registered (account
-      // enumeration). Same 400 status, generic message.
-      if (existingUser) {
-        return res.status(400).json({ error: 'Unable to create an account with those details. Please try again.' });
-      }
-
-      const hashedPassword = await bcrypt.hash(password, 10);
-
-      const newUser = new User({
-        username,
-        email,
-        password: hashedPassword,
-        authType: 'local',
-        displayName: username
-      });
-
-      // Generate and send verification email
-      const verifyToken = crypto.randomBytes(32).toString('hex');
-      newUser.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
-      newUser.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
-
-      const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
-      const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
-
-      await emailService.send({
-        to: newUser.email,
-        subject: 'Trip Dialed - Verify Your Email',
-        html: emailHtml,
-        text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
-      });
-
-      await newUser.save();
-
-      // Auto-login the user after registration
-      req.logIn(newUser, (err) => {
-        if (err) {
-          console.error('Auto-login after registration failed:', err);
-          return res.status(201).json({
-            success: true,
-            message: 'Account created! You can now log in.'
-          });
-        }
-        return res.status(201).json({
-          success: true,
-          // PR-R1.2: canonical public-user DTO (allowlist — secrets can
-          // never leak even if the schema gains fields).
-          user: toPublicUser(newUser)
-        });
-      });
-    } catch (err) {
-      console.error('Registration error:', err);
-      res.status(500).json({ error: 'Registration failed' });
-    }
+  const authRouter = createAuthRouter({
+    authService,
+    rateLimits,
+    getSessionClearCookieOptions,
+    createCsrfTokenHandler,
+    toPublicUser,
+    apiKeyCrypto,
+    apiKeyEncryptionKey,
+    buildApiKeyStatusDto,
+    getDevEnvKeys,
+    buildEffectiveApiKeys,
+    deleteUserData,
+    verifyUserDataDeleted,
+    db,
   });
 
-  app.post('/api/auth/login', rateLimits.login, async (req, res, next) => {
-    // Run the captcha check before delegating to Passport so a missing or
-    // invalid token short-circuits the auth flow with a clear 400 error
-    // rather than a generic 401 from the LocalStrategy.
-    const captchaCheck = await verifyTurnstileToken(req);
-    if (!captchaCheck.ok) {
-      return res.status(400).json({ error: captchaCheck.error });
-    }
-    passport.authenticate('local', (err, user, info) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      if (!user) {
-        return res.status(401).json({ error: info ? info.message : 'Login failed' });
-      }
+  app.use('/api/auth', authRouter);
 
-      req.logIn(user, (err) => {
-        if (err) {
-          return res.status(500).json({ error: 'Login failed' });
-        }
-        return res.json({
-          success: true,
-          // PR-R1.2: canonical public-user DTO.
-          user: toPublicUser(user)
-        });
-      });
-    })(req, res, next);
+  const feedbackService = createFeedbackService({
+    getDb: () => db,
+    emailService,
+    adminEmail: ADMIN_EMAIL,
+    getDevAdminEmail: () => context.CONFIG?.EMAIL?.DEV_to_email || '',
   });
+  app.use('/api/feedback', createFeedbackRouter({
+    feedbackService,
+    ensureAuthenticated,
+    rateLimit: rateLimits.feedback,
+  }));
 
-  app.post('/api/auth/logout', (req, res) => {
-    req.logout((logoutError) => {
-      if (logoutError) {
-        return res.status(500).json({ error: 'Logout failed' });
-      }
-      req.session.destroy((sessionError) => {
-        if (sessionError) {
-          return res.status(500).json({ error: 'Logout failed' });
-        }
-        res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env));
-        return res.json({ success: true });
-      });
-    });
-  });
-
-  // PR-R0.4 — CSRF token issuance. Returns the session-bound synchronizer
-  // token and mirrors it into the non-HttpOnly td_csrf_token cookie so
-  // fetch() callers can echo it as X-CSRF-Token and sendBeacon telemetry
-  // presents it automatically. Browser requests are additionally protected
-  // by same-origin Origin/Referer validation, so this endpoint is the
-  // documented contract for non-browser/API clients: call it once with the
-  // session cookie, then send the token header on every mutation.
-  app.get('/api/auth/csrf', createCsrfTokenHandler(process.env));
-
-  app.get('/api/auth/check', (req, res) => {
-    if (req.isAuthenticated()) {
-      return res.json({
-        authenticated: true,
-        // PR-R1.2: canonical public-user DTO.
-        user: toPublicUser(req.user)
-      });
-    }
-    res.json({ authenticated: false });
-  });
-
-  app.get('/api/auth/preferences', ensureAuthenticated, async (req, res) => {
-    try {
-      const user = await User.findById(req.user.id);
-      res.json({ preferences: user?.preferences || {} });
-    } catch (err) {
-      console.error('Fetch preferences error:', err);
-      res.status(500).json({ error: 'Failed to retrieve preferences.' });
-    }
-  });
-
-  app.post('/api/auth/preferences', ensureAuthenticated, async (req, res) => {
-    try {
-      const { preferences } = req.body;
-      const user = await User.findById(req.user.id);
-      if (!user) return res.status(404).json({ error: 'User not found.' });
-
-      user.preferences = { ...(user.preferences || {}), ...preferences };
-      user.markModified('preferences');
-      await user.save();
-
-      res.json({ success: true, preferences: user.preferences });
-    } catch (err) {
-      console.error('Save preferences error:', err);
-      res.status(500).json({ error: 'Failed to save preferences.' });
-    }
-  });
-
-  // ── Phase 65: Network bandwidth tracking endpoints ──
-  // GET returns the user's cumulative networkTotals (downBytes, upBytes,
-  // requestCount) stored at `users.networkTotals`. POST atomically
-  // increments via $inc (concurrent tabs converge correctly — single-
-  // document $inc is atomic at the Mongo level, with no race condition
-  // when 2+ tabs of the same user flush simultaneously). Delta body
-  // shape: { deltaDown, deltaUp, deltaCount } — all non-negative
-  // numbers. sendBeacon sends with Content-Type: application/json (when
-  // the client passes a Blob), so the existing express.json middleware
-  // handles body parsing uniformly across the regular-fetch +
-  // sendBeacon paths. No text/plain fallback needed.
-  app.get('/api/user/network-totals', ensureAuthenticated, async (req, res) => {
-    try {
-      const user = await User.findById(req.user.id, 'networkTotals');
-      const nt = (user && user.networkTotals) || {};
-      res.json({
-        downBytes: Number(nt.downBytes) || 0,
-        upBytes: Number(nt.upBytes) || 0,
-        requestCount: Number(nt.requestCount) || 0,
-        lastUpdatedAt: nt.lastUpdatedAt || null,
-      });
-    } catch (err) {
-      console.error('Fetch network totals error:', err);
-      res.status(500).json({ error: 'Failed to retrieve network totals.' });
-    }
-  });
-
-  app.post('/api/user/network-totals', ensureAuthenticated, rateLimits.networkTotals, async (req, res) => {
-    try {
-      const deltaDown = Number(req.body && req.body.deltaDown) || 0;
-      const deltaUp = Number(req.body && req.body.deltaUp) || 0;
-      const deltaCount = Number(req.body && req.body.deltaCount) || 0;
-      if (deltaDown < 0 || deltaUp < 0 || deltaCount < 0) {
-        return res.status(400).json({ error: 'Delta values must be non-negative numbers.' });
-      }
-      if (deltaDown === 0 && deltaUp === 0 && deltaCount === 0) {
-        return res.json({ ok: true, skipped: 'zero-delta' });
-      }
-      const updated = await User.findOneAndUpdate(
-        { _id: req.user.id },
-        {
-          $inc: {
-            'networkTotals.downBytes': deltaDown,
-            'networkTotals.upBytes': deltaUp,
-            'networkTotals.requestCount': deltaCount,
-          },
-          $set: { 'networkTotals.lastUpdatedAt': new Date() },
-        },
-        { new: true, projection: 'networkTotals' }
-      );
-      if (!updated) return res.status(404).json({ error: 'User not found.' });
-      const nt = (updated && updated.networkTotals) || {};
-      res.json({
-        ok: true,
-        downBytes: Number(nt.downBytes) || 0,
-        upBytes: Number(nt.upBytes) || 0,
-        requestCount: Number(nt.requestCount) || 0,
-        lastUpdatedAt: nt.lastUpdatedAt || null,
-      });
-    } catch (err) {
-      console.error('Save network totals error:', err);
-      res.status(500).json({ error: 'Failed to save network totals.' });
-    }
-  });
-
-  app.get('/api/auth/api-keys', ensureAuthenticated, async (req, res) => {
-    try {
-      const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-      // Phase 36 PR-N — server-side merge. effectiveApiKeys is the new
-      // canonical surface: devEnvKeys priority, user.apiKeys as floor,
-      // security gate via `devEnvKeys = {}` for non-developers so .env
-      // values never leak through to non-dev callers. Consumers should
-      // read effectiveApiKeys and ignore the legacy apiKeys / isDeveloper
-      // / devEnvKeys trio (kept on the response for backward compat until
-      // a follow-up PR drops them).
-      //
-      // The env-var pull mirrors the `getProperty` normalization that has
-      // lived in this file for years (trim → strip trailing `;` →
-      // unquote matched-wrapped `"` or `'`). Failing to normalize would
-      // mean the client sees a key like `"abc123"` with literal quote
-      // characters while GAS-side readers of the same env var would see
-      // `abc123`. Both consumers should agree on the unquoted value.
-      // PR-R1.1: stored values are encrypted envelopes; decrypt here so the
-      // browser gets plaintext (the §3.4 migration exception for client-side
-      // providers). `status` is an additive masked DTO — it never carries
-      // usable key material and is safe for any consumer that only needs
-      // configured/masked status.
-      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
-      const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
-      const effectiveApiKeys = buildEffectiveApiKeys(plainUserKeys, devEnvKeys);
-      res.json({
-        apiKeys: plainUserKeys,
-        isDeveloper: user.isDeveloper,
-        devEnvKeys,
-        effectiveApiKeys,
-        status: buildApiKeyStatusDto(effectiveApiKeys)
-      });
-    } catch (err) {
-      console.error('Get API keys error:', err);
-      res.status(500).json({ error: 'Failed to retrieve API keys.' });
-    }
-  });
-
-  app.post('/api/auth/api-keys', ensureAuthenticated, rateLimits.apiKeys, async (req, res) => {
-    try {
-      const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
-      const user = await User.findById(req.user.id);
-      if (!user) {
-        return res.status(404).json({ error: 'User not found' });
-      }
-
-      // PR-R1.1: encrypt at rest. Empty values stay '' (nothing to protect).
-      user.apiKeys = apiKeyCrypto.encryptApiKeys({
-        openweather: openweather || '',
-        nasa: nasa || '',
-        ipgeolocation: ipgeolocation || '',
-        unsplash: unsplash || '',
-        openrouteservice: openrouteservice || ''
-      }, apiKeyEncryptionKey);
-      user.markModified('apiKeys');
-      await user.save();
-      // Phase 36 PR-N — return the freshly merged effectiveApiKeys so
-      // client callers (Component_Preferences.persistApiKey + its
-      // mirror in public/index.html) can update window.currentPluginsApiKeys
-      // without a follow-up GET round-trip. Devs get .env keys back as
-      // the effective runtime key; non-devs get just their saved keys.
-      // `status` is the additive masked DTO (PR-R1.1).
-      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys, apiKeyEncryptionKey);
-      const effectiveApiKeys = buildEffectiveApiKeys(
-        plainUserKeys,
-        user.isDeveloper ? getDevEnvKeys() : {}
-      );
-      res.json({
-        success: true,
-        message: 'API keys saved successfully.',
-        effectiveApiKeys,
-        status: buildApiKeyStatusDto(effectiveApiKeys)
-      });
-    } catch (err) {
-      console.error('Save API keys error:', err);
-      res.status(500).json({ error: 'Failed to save API keys.' });
-    }
-  });
-
-  app.get('/api/auth/google', (req, res, next) => {
-    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
-      return res.status(503).json({ error: 'Google sign-in is not configured.' });
-    }
-    return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
-  });
-
-  // Enhanced callback with detailed error logging
-  app.get('/api/auth/google/callback', (req, res, next) => {
-    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
-      return res.status(503).json({ error: 'Google sign-in is not configured.' });
-    }
-    passport.authenticate('google', (err, user, info) => {
-      if (err) {
-        console.error("DETAILED OAUTH ERROR:", err);
-        console.error("Error message:", err.message);
-        if (err.raw) {
-          console.error("Raw Google response:", err.raw);
-        }
-        return res.status(500).send(`Authentication failed: ${err.message}`);
-      }
-      if (!user) {
-        console.error("No user returned from Google");
-        return res.redirect('/login.html');
-      }
-      req.logIn(user, (err) => {
-        if (err) {
-          console.error("Login error:", err);
-          return res.status(500).send("Login failed");
-        }
-        return res.redirect('/');
-      });
-    })(req, res, next);
-  });
-
-  app.get('/api/auth/logout', (req, res) => {
-    req.logout((logoutError) => {
-      if (logoutError) {
-        return res.status(500).send('Logout failed');
-      }
-      req.session.destroy((sessionError) => {
-        if (sessionError) {
-          return res.status(500).send('Logout failed');
-        }
-        res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env));
-        return res.redirect('/login.html');
-      });
-    });
-  });
-
-  // Email Verification Route
-  app.get('/api/auth/verify-email/:token', async (req, res) => {
-    try {
-      const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
-      const user = await User.findOne({
-        emailVerifyToken: hashedToken,
-        emailVerifyExpires: { $gt: Date.now() }
-      });
-
-      if (!user) {
-        return res.status(400).send('<h1>Email Verification Failed</h1><p>Token is invalid or has expired.</p><a href="/login.html">Go to Login</a>');
-      }
-
-      user.isEmailVerified = true;
-      user.emailVerifyToken = undefined;
-      user.emailVerifyExpires = undefined;
-      await user.save();
-
-      res.send('<h1>Email Verified!</h1><p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>');
-    } catch (err) {
-      console.error('Email verification error:', err);
-      res.status(500).send('<h1>Error</h1><p>An internal error occurred.</p>');
-    }
-  });
-
-  // Forgot Password Route
-  app.post('/api/auth/forgot-password', rateLimits.forgotPassword, async (req, res) => {
-    try {
-      const { email } = req.body;
-      const user = await User.findOne({ email, authType: 'local' });
-
-      if (user) {
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
-        user.passwordResetExpires = Date.now() + 3600000; // 1 hour
-        await user.save();
-
-        const resetUrl = `${getBaseUrl(req)}/reset-password.html?token=${resetToken}`;
-        const emailHtml = `<h2>Password Reset Request</h2><p>Click the link to reset your password: <a href="${resetUrl}">Reset Password</a></p><p>This link expires in 1 hour.</p>`;
-        await emailService.send({
-          to: user.email,
-          subject: 'Trip Dialed - Password Reset',
-          html: emailHtml,
-          text: 'A password reset was requested for your Trip Dialed account. Open this link to choose a new password (valid for 1 hour): ' + resetUrl
-        });
-      }
-
-      res.json({ success: true, message: 'If an account with that email exists, a password reset link has been sent.' });
-    } catch (err) {
-      console.error('Forgot password error:', err);
-      res.status(500).json({ error: 'An internal error occurred.' });
-    }
-  });
-
-  // Reset Password Route
-  app.post('/api/auth/reset-password', rateLimits.resetPassword, async (req, res) => {
-    try {
-      const { token, password } = req.body;
-      const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-      const user = await User.findOne({ passwordResetToken: hashedToken, passwordResetExpires: { $gt: Date.now() } }).select('+password');
-
-      if (!user) {
-        return res.status(400).json({ error: 'Password reset token is invalid or has expired.' });
-      }
-
-      user.password = await bcrypt.hash(password, 10);
-      user.passwordResetToken = undefined;
-      user.passwordResetExpires = undefined;
-      await user.save();
-
-      res.json({ success: true, message: 'Password has been reset successfully.' });
-    } catch (err) {
-      res.status(500).json({ error: 'An internal error occurred.' });
-    }
-  });
-
-  // Change Password Route
-  app.post('/api/auth/change-password', ensureAuthenticated, async (req, res) => {
-    try {
-      const { oldPassword, newPassword } = req.body;
-      if (!oldPassword || !newPassword) {
-        return res.status(400).json({ error: 'Old password and new password are required.' });
-      }
-      if (newPassword.length < 6) {
-        return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
-      }
-      const user = await User.findById(req.user.id).select('+password');
-      if (!user) {
-        return res.status(404).json({ error: 'User not found.' });
-      }
-      if (user.password) {
-        const isMatch = await bcrypt.compare(oldPassword, user.password);
-        if (!isMatch) {
-          return res.status(400).json({ error: 'Incorrect current password.' });
-        }
-      }
-      user.password = await bcrypt.hash(newPassword, 10);
-      await user.save();
-      res.json({ success: true, message: 'Password changed successfully.' });
-    } catch (err) {
-      console.error('Change password error:', err);
-      res.status(500).json({ error: 'An internal error occurred.' });
-    }
-  });
-
-  // Delete Account Route
-  app.post('/api/auth/delete-account', ensureAuthenticated, async (req, res) => {
-    try {
-      const { password } = req.body;
-      if (!password) {
-        return res.status(400).json({ error: 'Password is required to delete your account.' });
-      }
-      const user = await User.findById(req.user.id).select('+password');
-      if (!user) {
-        return res.status(404).json({ error: 'User not found.' });
-      }
-      if (user.password) {
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) {
-          return res.status(400).json({ error: 'Incorrect password.' });
-        }
-      }
-
-      // PR-R1.8: delete every user-owned collection (trips, logs,
-      // favourites, gear, rules, drafts, crew, feedback, sheets), sweep
-      // leftover sessions, then delete the user document. Idempotent.
-      const userId = req.user._id.toString();
-      const deletion = await deleteUserData(db, userId, { deleteUserDoc: true });
-      const remaining = await verifyUserDataDeleted(db, userId);
-
-      // If any owned records remain (collection-level errors), surface an
-      // auditable pending state instead of claiming success.
-      const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
-      const pending = Object.keys(remaining);
-
-      req.logout((err) => {
-        if (err) {
-          return res.status(500).json({ error: 'Failed to clear session.' });
-        }
-        if (hadErrors || pending.length > 0) {
-          return res.status(500).json({
-            success: false,
-            message: 'Account deletion is incomplete. Please contact support or retry.',
-            pending,
-            deletion: {
-              collections: deletion.collections,
-              sessions: deletion.sessions,
-              users: deletion.users,
-            },
-          });
-        }
-        res.json({
-          success: true,
-          message: 'Account deleted.',
-          deletion: {
-            collections: deletion.collections,
-            sessions: deletion.sessions,
-          },
-        });
-      });
-    } catch (err) {
-      console.error('Delete account error:', err);
-      res.status(500).json({ error: 'An internal error occurred.' });
-    }
-  });
-
-  // POST endpoint to receive user feedback
-  app.post('/api/feedback', ensureAuthenticated, rateLimits.feedback, async (req, res) => {
-    try {
-      const { text, type = 'feedback' } = req.body;
-      if (!text || !text.trim()) {
-        return res.status(400).json({ error: 'Feedback text is required.' });
-      }
-
-      const userEmail = req.user.email;
-      const userName = req.user.username || req.user.displayName || 'User';
-
-      const db = mongoose.connection.db;
-      if (db) {
-        await db.collection('feedbacks').insertOne({
-          userId: req.user._id,
-          userEmail,
-          userName,
-          type,
-          text,
-          createdAt: new Date()
-        });
-      } else {
-        console.warn('DB connection not fully established, logging feedback:', text);
-      }
-
-      // Send confirmation email to the user. User-controlled values are
-      // HTML-escaped before interpolation (PR-R1.5); plain-text is derived
-      // from the HTML body by the service.
-      try {
-        const escapedName = emailService.escapeHtml(userName);
-        const escapedFeedback = emailService.escapeHtml(text);
-        await emailService.send({
-          to: userEmail,
-          subject: 'Trip Dialed — Thanks for your feedback! 🙌',
-          html: `
-            <div style="font-family:sans-serif;max-width:540px;margin:0 auto;color:#1a1a2e;">
-              <h2 style="color:#3498db;">Thanks for reaching out, ${escapedName}!</h2>
-              <p>We've received your message and will review it shortly.</p>
-              <blockquote style="border-left:3px solid #3498db;margin:16px 0;padding:8px 16px;background:#f0f7ff;border-radius:4px;color:#333;">
-                ${escapedFeedback.replace(/\r\n|\r|\n/g, '<br>')}
-              </blockquote>
-              <p style="color:#666;font-size:13px;">— Trip Dialed Team</p>
-            </div>
-          `
-        });
-      } catch (emailErr) {
-        console.warn('Could not send feedback confirmation email:', emailErr.message);
-      }
-
-      // Notify admin. In dev-simulation mode the configured dev inbox is
-      // used (nothing is actually sent); in real-send mode the admin
-      // address is honored. User-controlled values are escaped.
-      try {
-        const adminRecipient = !emailService.canSendReal() && context.CONFIG?.EMAIL?.DEV_to_email
-          ? context.CONFIG.EMAIL.DEV_to_email
-          : ADMIN_EMAIL;
-        const escapedType = emailService.escapeHtml(type);
-        const escapedName = emailService.escapeHtml(userName);
-        const escapedEmail = emailService.escapeHtml(userEmail);
-        const escapedText = emailService.escapeHtml(text);
-        await emailService.send({
-          to: adminRecipient,
-          subject: `📬 New ${type} from ${userName} <${userEmail}>`,
-          html: `
-            <div style="font-family:sans-serif;max-width:540px;color:#1a1a2e;">
-              <h3>New ${escapedType} received</h3>
-              <p><strong>From:</strong> ${escapedName} (${escapedEmail})</p>
-              <blockquote style="border-left:3px solid #e67e22;margin:16px 0;padding:8px 16px;background:#fff8f0;border-radius:4px;">
-                ${escapedText.replace(/\r\n|\r|\n/g, '<br>')}
-              </blockquote>
-            </div>
-          `
-        });
-      } catch (adminErr) {
-        console.warn('Could not send admin feedback notification:', adminErr.message);
-      }
-
-      res.json({ message: 'Feedback submitted successfully. Thank you!' });
-    } catch (err) {
-      console.error('Feedback error:', err);
-      res.status(500).json({ error: 'Failed to submit feedback.' });
-    }
-  });
-
-  // Resend Verification Email Route (no auth required — unverified users can't log in)
-  app.post('/api/auth/resend-verification', rateLimits.resendVerification, async (req, res) => {
-    try {
-      let user;
-
-      if (req.isAuthenticated() && req.user) {
-        // Logged-in user resending from profile modal
-        user = await User.findById(req.user.id);
-      } else if (req.body && req.body.email) {
-        // Unauthenticated user on login page resending by email
-        user = await User.findOne({ email: req.body.email, authType: 'local' });
-      }
-
-      // Always return 200 to avoid email enumeration
-      if (!user || user.isEmailVerified) {
-        return res.json({ success: true, message: 'If your email exists and is unverified, a new link has been sent.' });
-      }
-
-      // Re-generate token and send email
-      const verifyToken = crypto.randomBytes(32).toString('hex');
-      user.emailVerifyToken = crypto.createHash('sha256').update(verifyToken).digest('hex');
-      user.emailVerifyExpires = Date.now() + 3600000 * 24; // 24 hours
-
-      const verifyUrl = `${getBaseUrl(req)}/api/auth/verify-email/${verifyToken}`;
-      const emailHtml = `<h2>Welcome!</h2><p>Please click the link to verify your email: <a href="${verifyUrl}">Verify Email</a></p>`;
-
-      await emailService.send({
-        to: user.email,
-        subject: 'Trip Dialed - Verify Your Email',
-        html: emailHtml,
-        text: 'Welcome to Trip Dialed! Verify your email by opening this link (valid for 24 hours): ' + verifyUrl
-      });
-
-      await user.save();
-      res.json({ success: true, message: 'A new verification email has been sent.' });
-
-    } catch (err) {
-      console.error('Resend verification error:', err);
-      res.status(500).json({ error: 'An internal error occurred.' });
-    }
-  });
-
-  // Health check endpoint — used by the dashboard status badges to
-  // verify server + MongoDB connectivity. Returns { ok, db } where
-  // db is true only when mongoose is fully connected.
-  app.get('/api/health', async (req, res) => {
-    const dbConnected = mongoose.connection.readyState === 1;
-    res.json({ ok: true, db: dbConnected });
-  });
-
+  const tripsService = createTripsService({ getDb: () => db });
+  app.use('/api/trips', createTripsRouter({
+    tripsService,
+    ensureAuthenticated,
+    rateLimit: rateLimits.trips,
+  }));
 
   console.log('Authentication routes configured');
-  console.log('Callback URL:', callbackURL);
+  console.log('Callback URL:', getGoogleCallbackUrl({
+    port,
+    appBaseUrl: runtimeConfig.appBaseUrl,
+  }));
 }
 
 
 // Start database client and listen
 async function startServer() {
   try {
-    // Vite dev server (Phase 2). In dev mode, Vite is mounted as Express
-    // middleware (same port → same origin → session cookies work natively,
-    // no `SameSite=None; Secure` workaround required). In prod, this
-    // block is skipped and the existing public/ static-asset flow takes
-    // over. `vite.transformIndexHtml` is the single chokepoint where
-    // `<?!= include() ?>` directives and JSON5 SOTs are resolved for
-    // every HTML response, replacing the build-time `inlineJSON5Config`
-    // + `resolveIncludes` chain with on-the-fly resolution.
-    let vite = null;
-    // Gate on EXACTLY 'development' (not just '!== production') so that
-    // `npm test` (which npm auto-sets to NODE_ENV=test) and any future
-    // test that imports server.js never tries to `import('vite')` and
-    // blow up. The dev scripts in package.json set NODE_ENV=development
-    // explicitly via the `dev:node` script. In production, NODE_ENV is
-    // 'production' (no Vite), and tests get 'test' (no Vite).
-    if (process.env.NODE_ENV === 'development') {
-      const { createServer: createViteServer } = await import('vite');
-      vite = await createViteServer({
-        configFile: path.join(__dirname, '..', 'vite.config.mjs'),
-        server: { middlewareMode: true },
-        appType: 'custom'
-      });
-      bootLog('CORE', 'Vite dev middleware mounted (same-port, session cookies work natively)');
-      // Phase 25 PR-N (refined): explicit per-file sendFile fallbacks
-      // for the three project-root ES modules. Vite's transform pipeline
-      // misfires on these:
-      //   • src/utils/Config.mjs — top-level `await` + Node-only dynamic
-      //     `await import('./server/config-loader.mjs')` confuses Vite's
-      //     resolver (the Node branch is dead in the browser, but the
-      //     static analyzer can't tell). Vite served returned 500 or a
-      //     broken transform that Chrome reports as "Loading failed".
-      //   • src/utils/Theme.mjs — no top-level issue, but racing Vite's transform
-      //     alongside express.static was racy and intermittently 500d.
-      //   • src/presenters/PluginsPresenter.js — classic-script form, but Vite did not
-      //     always serve it with the right MIME and the inline html
-      //     `<script>` tag couldn't tell that.
-      // Sendfile-handlers mounted BEFORE vite.middlewares give the browser
-      // a clean, unmodified native ES module response. sendFile uses the
-      // `send` library under the hood; `send` consults mime-types 2.x for
-      // .mjs → application/javascript, so Content-Type is correct. The
-      // browser's native ESM resolver handles the relative
-      // `import './src/utils/Theme.mjs'` from /src/utils/Config.mjs by re-hitting the
-      // fallback mount for /src/utils/Theme.mjs, no Vite rewriting required.
-      // Fallback order (file → mime → vite) preserved: vite never sees
-      // these three URLs.
-      const sendRootFile = (urlPath, absPath) => app.get(urlPath, (req, res) => {
-        // No-store: each reload should re-hit disk during dev iteration;
-        // matches the legacy staticFilesPlugin build output's behaviour
-        // where every server restart rewrites src/utils/Config.mjs in public/.
-        res.setHeader('Cache-Control', 'no-store');
-        // dotfiles: 'deny' is irrelevant here (no .dotfile names) but
-        // keeps the option set explicit for future contributors; the
-        // `headers` option is omitted so sendFile's default Content-Type
-        // lookup (via mime-types 2.x) wins.
-        res.sendFile(absPath, { dotfiles: 'deny' }, (err) => {
-          if (err && !res.headersSent) {
-            // Defensive path: signature was resolved but disk read failed
-            // mid-stream. Avoid the default Express 500 HTML — Chrome
-            // would otherwise treat the 500 response as "Loading failed"
-            // and surface the same error the user just reported.
-            res.status(err.status || 500).end();
-          }
-        });
-      });
-      sendRootFile('/src/utils/Config.mjs',         path.join(__dirname, '..', 'src/utils/Config.mjs'));
-      sendRootFile('/src/utils/Theme.mjs',          path.join(__dirname, '..', 'src/utils/Theme.mjs'));
-      sendRootFile('/src/presenters/PluginsPresenter.js', path.join(__dirname, '..', 'src/presenters/PluginsPresenter.js'));
+    const vite = await setupViteDevMiddleware(app);
 
-      // Phase 25 PR-N: catch-all guard for any other .mjs/.js URL Vite
-      // does see (e.g. /@fs/<abs>/src/utils/Theme.mjs?import rewrites, future
-      // static assets). Sets Content-Type only — no writeHead wrapper
-      // because mutating the caller's explicitHeaders object is a hazard
-      // if Vite caches a headers instance across requests. setHeader
-      // alone is sufficient: if Vite downstream also calls setHeader (it
-      // does, via mime-types 2.x application/javascript), Vite's value
-      // wins; otherwise ours wins. The three sendRootFile mounts above
-      // handle the high-risk files fully outside Vite's pipeline.
-      app.use((req, res, next) => {
-        const url = (req.url || '').split('?')[0].split('#')[0];
-        if (url.endsWith('.mjs') || url.endsWith('.js')) {
-          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-        }
-        next();
-      });
-      app.use(vite.middlewares);
-    }
-    global.__viteDevServer = vite; // exposed for routes that need to call vite.transformIndexHtml
+    // Bind before Mongo initialization so platform probes can reach the
+    // liveness endpoint while readiness is still false. Feature routes are
+    // mounted later, after their database-backed dependencies are ready.
+    const httpServer = app.listen(port, () => {
+      bootLog('BOOT', 'Server listening on port ' + port + ' — health probes available');
+      console.log(`Server is running at http://localhost:${port}`);
+    });
 
-    // Parse database name dynamically from MONGO_URI, default to trip-planner (matching Config.js)
-    let dbName = "trip-planner";
-    try {
-      const raw = uri.replace(/^mongodb(?:\+srv)?:\/\//, '');
-      const slashIdx = raw.indexOf('/');
-      if (slashIdx !== -1) {
-        const pathPart = raw.substring(slashIdx + 1);
-        const qIdx = pathPart.indexOf('?');
-        const parsed = qIdx !== -1 ? pathPart.substring(0, qIdx) : pathPart;
-        if (parsed.trim()) {
-          dbName = decodeURIComponent(parsed.trim());
-        }
-      }
-    } catch (e) {
-      // Ignore
-    }
+    const { db: connectedDb, dbName: connectedDbName } = await connectDatabase(
+      runtimeConfig.mongoUri,
+      runtimeConfig.mongoDb,
+      process.env,
+      resolveMongoClient
+    );
 
-    // Wait for Mongoose connection to be fully ready
-    bootLog('DB', 'Connecting to MongoDB (mongoose)...');
-    await mongoose.connect(uri, { dbName: dbName });
-
-    // Wait for connection state to be connected
-    let attempts = 0;
-    while (mongoose.connection.readyState !== 1 && attempts < 50) {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      attempts++;
-    }
-
-    if (mongoose.connection.readyState !== 1) {
-      throw new Error('Mongoose connection failed to reach ready state');
-    }
-
-    bootLog('DB', 'Mongoose connected to MongoDB');
-
-    bootLog('DB', 'Pinging MongoDB deployment (admin.command ping)...');
-    await client.connect();
-    await client.db("admin").command({ ping: 1 });
-    bootLog('DB', 'MongoDB ping successful — deployment is reachable');
-
-    console.log(`Using database: "${dbName}"`);
-    db = client.db(dbName);
-
-    // PR-R1.8: create all declared compound indexes at startup. Failures
-    // are logged loudly (never silently deferred to first use like the old
-    // lazy `try { createIndex } catch (_) {}` handler sites).
-    const indexResult = await ensureIndexes(db);
-    for (const failure of indexResult.failed) {
-      console.error(`[INDEX] Failed to create index on ${failure.collection}: ${failure.error}`);
-    }
-    if (indexResult.failed.length > 0) {
-      console.error(`[INDEX] ${indexResult.failed.length} index creation(s) failed — see lines above. Resolve before relying on uniqueness constraints.`);
-    } else {
-      console.log(`[INDEX] ${indexResult.created.length} indexes ensured at startup.`);
-    }
-
+    db = connectedDb;
+    sessionStoreInitialized = true;
     context.db = db; // Pass the db object to the VM context
 
     // Setup authentication after DB is connected
@@ -3551,11 +2676,26 @@ try {
     }
 
 
-    // Phase 129 PR-N — the 'server is up' signal (fires AFTER bind succeeds).
-    app.listen(port, () => {
-      bootLog('BOOT', 'Server listening on port ' + port + ' — ready for requests');
-      console.log(`Server is running at http://localhost:${port}`);
+    // Phase 129 PR-N — feature boot completed after the early health bind.
+    bootLog('BOOT', 'Server boot completed — authenticated feature routes ready');
+
+    // PR-R1.9 — graceful SIGINT/SIGTERM shutdown. Drains in-flight HTTP
+    // requests (server.close), closes the Vite dev middleware in development,
+    // then disconnects the single Mongoose pool (which also closes the
+    // MongoStore sessions that ride on it). A force-exit timer backs every
+    // step so a stuck drain cannot hang the process.
+    const shutdownManager = createShutdownManager({
+      server: httpServer,
+      vite,
+      mongoose,
+      logger: {
+        log: (msg) => bootLog('SHUTDOWN', msg),
+        error: (msg) => bootLog('SHUTDOWN', msg, 'error'),
+      },
+      forceTimeoutMs: 15000,
     });
+    shutdownManager.installSignalHandlers();
+    bootLog('CORE', 'Graceful shutdown handlers installed (SIGINT/SIGTERM)');
   } catch (error) {
     // Attempt to discover local IP for the Atlas whitelist hint.
     var _localIp = '';
@@ -3751,913 +2891,438 @@ app.get('/src/presenters/PluginsPresenter.js', ensureAuthenticated, (req, res) =
 app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
   const { method, args } = req.body || {};
   const userId = req.user._id.toString();
-
-  // 1. Allowlist lookup ──────────────────────────────────────────────
-  const schema = rpcSchemas[method];
-  if (!schema) {
-    return res.status(404).json({
-      error: `RPC Method '${method}' not found or not allowed.`,
-      code: 'METHOD_NOT_ALLOWED'
-    });
+  // PR-R1.8: build the per-request user context ONCE and bind it with
+  // AsyncLocalStorage for the ENTIRE handler — inline branches AND the
+  // generic dispatch — so every migrated reader (repositories,
+  // Utils/EnvKey.mjs, Component_Inspiration, GearRepository) resolves this
+  // request's user across awaits with no cross-request race (the old
+  // globalThis.currentUser mirror could interleave between two concurrent
+  // requests). The ALS store is authoritative; context.currentUser and the
+  // globalThis mirror below remain as the legacy classic-script bridge.
+  const currentUser = {
+    id: userId,
+    email: req.user.email,
+    isDeveloper: req.user.isDeveloper || false,
+    // PR-R1.1: decrypt the stored envelopes for this server-side boundary
+    // (PropertiesService.getProperty reads these server-side).
+    apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
+  };
+  context.currentUser = currentUser;
+  globalThis.currentUser = currentUser;
+  if (context.GearRepositoryInstance) {
+    context.GearRepositoryInstance.userId = userId;
   }
 
-  // 2. Argument validation ───────────────────────────────────────────
-  // `args` is the on-the-wire array. Some backed-in callers historically
-  // sent a single object; we coerce that into a one-element array so
-  // such shapes can be parsed against the (mostly positional) schemas
-  // without breaking the client contract.
-  const argsArray = Array.isArray(args) ? args : (args === undefined ? [] : [args]);
-  const parse = schema.safeParse(argsArray);
-  if (!parse.success) {
-    const firstIssue = parse.error.issues[0];
-    return res.status(400).json({
-      error: `Validation failed for '${method}': ${firstIssue ? firstIssue.message : 'invalid input'}`,
-      code: 'VALIDATION_ERROR',
-      issues: parse.error.issues
-    });
-  }
-  const validArgs = parse.data;
+  try {
+    return await runWithUser(currentUser, async () => {
 
-  // 3. Hardcoded inline handler for `duplicateLogicRule` ─────────────
-  // The original handler lived in plaintext here because the migration
-  // stub from GAS did the Mongo work directly. We keep it inline but
-  // benefit from the schema validation in step 2.
-  if (method === 'duplicateLogicRule') {
-    const [section, key] = validArgs;
-    // Mirror the dispatcher's `context.currentUser` setup so the two
-    // branches behave identically if a future refactor adds a call into
-    // a GAS helper that reads per-user state (e.g.
-    // `PropertiesService.getProperty` for openweather/nasa keys).
-    context.currentUser = {
-      id: userId,
-      email: req.user.email,
-      isDeveloper: req.user.isDeveloper || false,
-      // PR-R1.1: stored envelopes are decrypted for the server-side provider
-      // boundary (PropertiesService.getProperty reads these server-side).
-      apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
-    };
-    try {
-      const col = db.collection('gear_logic_rules');
-      const original = await col.findOne({ userId, section, key });
-      if (original) {
-        const newKey = `${key}_${Date.now()}`;
-        const { _id, ...rest } = original;
-        await col.insertOne({ ...rest, key: newKey, createdAt: new Date() });
-      }
-      // Phase 137: overrides layer retired — copyLogicRule no longer copies override docs.
-      return res.json({ result: true });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── MongoDB-backed logic rule handlers ────────────────────────────
-  // Phase: replaces the Phase 31 no-op stubs. All 6 handlers use the
-  // `gear_logic_rules` collection scoped to `userId`.
-
-  // addLogicRule(section, payload) — insert a new rule
-  if (method === 'addLogicRule') {
-    const [section, payload] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      const key = typeof window === 'undefined' && typeof globalThis.globalBuildRuleKey === 'function'
-        ? globalThis.globalBuildRuleKey(payload.activity || 'All', payload.temp || 'any', payload.loadout || 'comfort')
-        : `${(payload.activity || 'All').toLowerCase()}_${(payload.temp || 'any').toLowerCase()}_${(payload.loadout || 'comfort').toLowerCase()}`.replace(/[^a-z0-9_]/g, '_');
-      await col.insertOne({ userId, section, key, ...payload, createdAt: new Date(), updatedAt: new Date() });
-      return res.json({ result: { success: true, persisted: true, key } });
-    } catch (e) {
-      // Duplicate key is non-fatal — the rule already exists.
-      if (e.code === 11000) return res.json({ result: { success: true, persisted: true, note: 'already exists' } });
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // deleteLogicRule(section, key) — remove a rule
-  if (method === 'deleteLogicRule') {
-    const [section, key] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      await col.deleteOne({ userId, section, key });
-      return res.json({ result: { success: true, persisted: true } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // copyLogicRule(section, key) — duplicate a rule
-  if (method === 'copyLogicRule') {
-    const [section, key] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      const original = await col.findOne({ userId, section, key });
-      if (!original) {
-        return res.json({ result: { success: true, persisted: false, note: 'original rule not found — nothing to copy' } });
-      }
-      const newKey = `${key}_${Date.now()}`;
-      const { _id, ...rest } = original;
-      await col.insertOne({ ...rest, key: newKey, createdAt: new Date() });
-      return res.json({ result: { success: true, persisted: true, newKey } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── MongoDB-backed gear item handlers ─────────────────────────────
-  // Phase 135: replaces the Phase 133/134 no-op stubs with real MongoDB
-  // persistence using the `gear_items` collection scoped to `userId`.
-  // Each item is keyed by (userId, name) — the canonical item name.
-  // A unique compound index on (userId, name) is created at first use.
-
-  // addGearItemServer(item) — insert a new gear item (or upsert by name)
-  if (method === 'addGearItemServer') {
-    const [item] = validArgs;
-    if (!item || typeof item !== 'object') return res.json({ error: 'Item object is required', code: 'VALIDATION_ERROR' });
-    var itemName = (item.name || item.item || '').toString().trim();
-    if (!itemName) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
-    try {
-      const col = db.collection('gear_items');
-      // Ensure the unique index exists (idempotent — no-op if already created).
-      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (e) { if (!String(e.message || '').includes('already exists')) console.error('[gear_items] index creation failed:', e.message); }
-      var doc = {
-        name: itemName,
-        item: itemName,
-        brand: item.brand || '',
-        category: item.category || '',
-        description: item.description || item.desc || '',
-        imageUrl: item.imageUrl || item.imgUrl || '',
-        listSubtitle: item.listSubtitle || item.displayName || '',
-        listTitle: item.listTitle || '',
-        markedAsWeightType: item.markedAsWeightType != null ? item.markedAsWeightType : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0)),
-        price: item.price || '',
-        quantity: item.quantity != null ? item.quantity : 1,
-        unit: item.unit || 'g',
-        url: item.url || '',
-        bestForTemp: item.bestForTemp || 'any',
-        bestForActivity: item.bestForActivity || 'any',
-        weight: item.weight != null ? item.weight : 0,
-        tags: Array.isArray(item.tags) ? item.tags : (item.tags ? String(item.tags).split(/\s*,\s*/) : []),
-        updatedAt: new Date()
-      };
-      await col.updateOne(
-        { userId, name: itemName },
-        { $set: doc, $setOnInsert: { createdAt: new Date() } },
-        { upsert: true }
-      );
-      return res.json({ result: { success: true, persisted: true, name: itemName } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // editGearItemServer(originalName, updatedItem) — update an existing gear item
-  if (method === 'editGearItemServer') {
-    const [originalName, updatedItem] = validArgs;
-    var origName = String(originalName || '').trim();
-    if (!origName) return res.json({ error: 'Original item name is required', code: 'VALIDATION_ERROR' });
-    if (!updatedItem || typeof updatedItem !== 'object') return res.json({ error: 'Updated item object is required', code: 'VALIDATION_ERROR' });
-    var newName = (updatedItem.name || updatedItem.item || '').toString().trim();
-    if (!newName) newName = origName;
-    try {
-      const col = db.collection('gear_items');
-      // Ensure the unique index exists (idempotent).
-      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
-
-      var existing = await col.findOne({ userId, name: origName });
-
-      var setFields = {
-        name: newName,
-        item: newName,
-        brand: updatedItem.brand || '',
-        category: updatedItem.category || '',
-        description: updatedItem.description || updatedItem.desc || '',
-        imageUrl: updatedItem.imageUrl || updatedItem.imgUrl || '',
-        listSubtitle: updatedItem.listSubtitle || updatedItem.displayName || '',
-        listTitle: updatedItem.listTitle || '',
-        markedAsWeightType: updatedItem.markedAsWeightType != null ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0)),
-        price: updatedItem.price || '',
-        quantity: updatedItem.quantity != null ? updatedItem.quantity : 1,
-        unit: updatedItem.unit || 'g',
-        url: updatedItem.url || '',
-        bestForTemp: updatedItem.bestForTemp || 'any',
-        bestForActivity: updatedItem.bestForActivity || 'any',
-        weight: updatedItem.weight != null ? updatedItem.weight : 0,
-        tags: Array.isArray(updatedItem.tags) ? updatedItem.tags : (updatedItem.tags ? String(updatedItem.tags).split(/\s*,\s*/) : []),
-        updatedAt: new Date()
-      };
-
-      if (!existing) {
-        // Original not found — insert as new.
-        setFields.createdAt = new Date();
-        try {
-          await col.insertOne(Object.assign({ userId }, setFields));
-        } catch (insertErr) {
-          if (insertErr.code === 11000) {
-            // Name already exists under another userId or leftover — update it.
-            await col.updateOne({ userId, name: newName }, { $set: setFields });
-            return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found, name already exists — updated existing' } });
-          }
-          throw insertErr;
-        }
-        return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found — inserted as new' } });
-      }
-
-      if (newName.toLowerCase() !== origName.toLowerCase()) {
-        // Name changed: insert under new name FIRST, then delete old.
-        // This ensures no data loss if the new name collides (11000).
-        setFields.createdAt = existing.createdAt || new Date();
-        try {
-          await col.insertOne(Object.assign({ userId }, setFields));
-        } catch (insertErr) {
-          if (insertErr.code === 11000) {
-            // New name already exists — update that doc instead of inserting.
-            await col.updateOne({ userId, name: newName }, { $set: setFields });
-            // Still delete the old name (which is now a duplicate).
-            await col.deleteOne({ userId, name: origName });
-            return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName, note: 'name already exists — merged into existing' } });
-          }
-          throw insertErr;
-        }
-        // Insert succeeded — safe to delete the old doc.
-        await col.deleteOne({ userId, name: origName });
-      } else {
-        // Same name — simple update.
-        await col.updateOne({ userId, name: origName }, { $set: setFields });
-      }
-      return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName } });
-    } catch (e) {
-      if (e.code === 11000) return res.json({ result: { success: true, persisted: true, name: newName, note: 'name already exists — merged' } });
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // deleteGearItemServer(itemName) — remove a gear item by name
-  if (method === 'deleteGearItemServer') {
-    const [itemName] = validArgs;
-    var name = String(itemName || '').trim();
-    if (!name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
-    try {
-      const col = db.collection('gear_items');
-      var result = await col.deleteOne({ userId, name: name });
-      return res.json({ result: { success: true, persisted: true, name: name, deletedCount: result.deletedCount || 0 } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── seedCategoryServer(categoryName, rows2D) — persist CSV 2D-array imports ──
-  // Phase 137 PR-N: replaces the Phase 40 no-op stub with real MongoDB persistence.
-  // rows2D is a 2D array where row 0 = header row (column names), rows 1+ = data.
-  // Each data row is mapped to an object using headers as keys, then upserted
-  // into the gear_items collection (same as importGearItemsBulk).
-  if (method === 'seedCategoryServer') {
-    const [categoryName, rows2D] = validArgs;
-    var rows = Array.isArray(rows2D) ? rows2D : [];
-    if (rows.length < 2) {
-      return res.json({ result: { success: true, persisted: true, count: 0, category: categoryName || 'unknown', note: 'no data rows (header-only)' } });
-    }
-    try {
-      var scCol = db.collection('gear_items');
-      try { await scCol.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
-      var headers = rows[0].map(function (h) { return String(h || '').trim(); });
-      var ops = [];
-      var itemIdx = -1;
-      for (var hi = 0; hi < headers.length; hi++) {
-        if (headers[hi].toLowerCase() === 'item') { itemIdx = hi; break; }
-      }
-      if (itemIdx < 0) itemIdx = 0;  // fallback: first column is item name
-      for (var ri = 1; ri < rows.length; ri++) {
-        var dataRow = rows[ri];
-        if (!dataRow || !dataRow.length) continue;
-        var obj = {};
-        for (var ci = 0; ci < headers.length && ci < dataRow.length; ci++) {
-          var val = dataRow[ci];
-          if (val === null || val === undefined || val === '') continue;
-          obj[headers[ci]] = val;
-        }
-        var itemName = String(dataRow[itemIdx] || '').trim();
-        if (!itemName) continue;
-        obj.name = itemName;
-        obj.item = itemName;
-        ops.push({
-          updateOne: {
-            filter: { userId, name: itemName },
-            update: { $set: Object.assign({ updatedAt: new Date() }, obj), $setOnInsert: { userId: userId, createdAt: new Date() } },
-            upsert: true
-          }
-        });
-      }
-      if (ops.length > 0) await scCol.bulkWrite(ops, { ordered: false });
-      return res.json({ result: { success: true, persisted: true, category: categoryName, count: ops.length } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── bulkModifyGearLibraryCsvServer(itemNames, action) — bulk delete/update ──
-  // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
-  // Supported actions: 'delete' → bulk-delete by name; 'setWeightType:X' → bulk-update weightType.
-  if (method === 'bulkModifyGearLibraryCsvServer') {
-    const [itemNames, action] = validArgs;
-    var names = Array.isArray(itemNames) ? itemNames.map(function (n) { return String(n || '').trim(); }).filter(Boolean) : [];
-    var act = String(action || '').trim();
-    if (names.length === 0) {
-      return res.json({ result: { success: true, persisted: true, count: 0, action: act, note: 'empty name list' } });
-    }
-    try {
-      var bmCol = db.collection('gear_items');
-      if (act === 'delete') {
-        var delResult = await bmCol.deleteMany({ userId, name: { $in: names } });
-        return res.json({ result: { success: true, persisted: true, count: names.length, action: act, deletedCount: delResult.deletedCount || 0 } });
-      }
-      if (act.indexOf('setWeightType:') === 0) {
-        var weightType = act.split(':')[1] || 'g';
-        var upResult = await bmCol.updateMany({ userId, name: { $in: names } }, { $set: { weightType: weightType, updatedAt: new Date() } });
-        return res.json({ result: { success: true, persisted: true, count: names.length, action: act, modifiedCount: upResult.modifiedCount || 0 } });
-      }
-      return res.json({ result: { success: true, persisted: false, count: names.length, action: act, note: 'unknown action — no-op' } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── setGearWeightTypeServer(itemName, weightType) — single-item weight-type update ──
-  // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
-  if (method === 'setGearWeightTypeServer') {
-    const [itemName, weightType] = validArgs;
-    var _name = String(itemName || '').trim();
-    var _wt = String(weightType || 'g').trim();
-    if (!_name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
-    try {
-      var swCol = db.collection('gear_items');
-      var swResult = await swCol.updateOne({ userId, name: _name }, { $set: { weightType: _wt, updatedAt: new Date() } });
-      return res.json({ result: { success: true, persisted: true, item: _name, weightType: _wt, modifiedCount: swResult.modifiedCount || 0 } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── Crew members — MongoDB persistence ────────────────────────────
-
-  // getCrewMembers() — fetch all crew members for the current user
-  if (method === 'getCrewMembers') {
-    try {
-      var crewCol = db.collection('crew_members');
-      // PR-R1.8: bounded read — stable sort + default limit.
-      var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
-      return res.json({ result: members });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // saveCrewMember(member) — upsert a single crew member
-  if (method === 'saveCrewMember') {
-    const [member] = validArgs;
-    if (!member || !member.memberId || !member.name) {
-      return res.json({ error: 'memberId and name are required', code: 'VALIDATION_ERROR' });
-    }
-    try {
-      var svCol = db.collection('crew_members');
-      await svCol.updateOne(
-        { userId, memberId: member.memberId },
-        { $set: Object.assign({ updatedAt: new Date() }, member), $setOnInsert: { userId: userId, createdAt: new Date() } },
-        { upsert: true }
-      );
-      return res.json({ result: { success: true, persisted: true, memberId: member.memberId } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // deleteCrewMember(memberId) — remove a crew member
-  if (method === 'deleteCrewMember') {
-    const [memberId] = validArgs;
-    if (!memberId) return res.json({ error: 'memberId is required', code: 'VALIDATION_ERROR' });
-    try {
-      var delCol = db.collection('crew_members');
-      await delCol.deleteOne({ userId, memberId: memberId });
-      return res.json({ result: { success: true, persisted: true, memberId: memberId } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // reorderCrewMembers(orderedIds) — bulk-update sortOrder for all members
-  if (method === 'reorderCrewMembers') {
-    const [orderedIds] = validArgs;
-    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
-      return res.json({ result: { success: true, persisted: true, count: 0 } });
-    }
-    try {
-      var roCol = db.collection('crew_members');
-      var bulkOps = [];
-      for (var ri = 0; ri < orderedIds.length; ri++) {
-        bulkOps.push({
-          updateOne: {
-            filter: { userId, memberId: orderedIds[ri] },
-            update: { $set: { sortOrder: ri, updatedAt: new Date() } }
-          }
-        });
-      }
-      if (bulkOps.length > 0) await roCol.bulkWrite(bulkOps);
-      return res.json({ result: { success: true, persisted: true, count: bulkOps.length } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── Favourite places — MongoDB persistence ────────────────────────
-
-  // getFavouritePlaces() — fetch all favourite places for the current user
-  if (method === 'getFavouritePlaces') {
-    try {
-      var favCol = db.collection('favourite_places');
-      // PR-R1.8: bounded read — stable sort + default limit.
-      var favs = await favCol.find({ userId }).sort({ createdAt: -1 }).limit(1000).toArray();
-      return res.json({ result: favs });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // saveFavouritePlace(place) — upsert a single favourite place
-  if (method === 'saveFavouritePlace') {
-    const [place] = validArgs;
-    if (!place || !place.id || !place.name) {
-      return res.json({ error: 'id and name are required', code: 'VALIDATION_ERROR' });
-    }
-    try {
-      var sfCol = db.collection('favourite_places');
-      await sfCol.updateOne(
-        { userId, id: place.id },
-        { $set: Object.assign({ updatedAt: new Date() }, place), $setOnInsert: { userId: userId, createdAt: new Date() } },
-        { upsert: true }
-      );
-      return res.json({ result: { success: true, persisted: true, id: place.id } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // deleteFavouritePlace(id) — remove a favourite place
-  if (method === 'deleteFavouritePlace') {
-    const [id] = validArgs;
-    if (!id) return res.json({ error: 'id is required', code: 'VALIDATION_ERROR' });
-    try {
-      var dfCol = db.collection('favourite_places');
-      await dfCol.deleteOne({ userId, id: id });
-      return res.json({ result: { success: true, persisted: true, id: id } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // ── MongoDB-backed gear items + trip state persistence ────────────
-  // Phase 136 PR-N — unifies 3 localStorage-only domains (gear import,
-  // trip drafts, mission state) into MongoDB collections scoped to userId.
-
-  // getGearItems() — read all gear items for the current user
-  if (method === 'getGearItems') {
-    try {
-      var col = db.collection('gear_items');
-      // PR-R1.8: bounded read — gear items are per-user but unbounded by
-      // default; a generous default limit keeps memory bounded.
-      var items = await col.find({ userId }).limit(5000).toArray();
-      return res.json({ result: items });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // importGearItemsBulk(items) — bulk upsert gear items into MongoDB
-  if (method === 'importGearItemsBulk') {
-    var [items] = validArgs;
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.json({ result: { success: true, persisted: true, count: 0, note: 'empty batch' } });
-    }
-    try {
-      var col = db.collection('gear_items');
-      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
-      var ops = [];
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        if (!it || !(it.name || it.item)) continue;
-        var itemName = String(it.name || it.item || '').trim();
-        if (!itemName) continue;
-        ops.push({
-          updateOne: {
-            filter: { userId, name: itemName },
-            update: { $set: Object.assign({ name: itemName, item: itemName, updatedAt: new Date() }, it), $setOnInsert: { userId: userId, createdAt: new Date() } },
-            upsert: true
-          }
-        });
-      }
-      var result = ops.length > 0 ? await col.bulkWrite(ops) : { upsertedCount: 0, modifiedCount: 0 };
-      return res.json({ result: { success: true, persisted: true, count: ops.length, upserted: result.upsertedCount || 0, modified: result.modifiedCount || 0 } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // saveTripDraft(draftKey, data) — upsert a trip draft document
-  if (method === 'saveTripDraft') {
-    var [draftKey, data] = validArgs;
-    var key = String(draftKey || 'active').trim();
-    if (!data || typeof data !== 'object') return res.json({ error: 'Draft data is required', code: 'VALIDATION_ERROR' });
-    try {
-      var col = db.collection('trip_drafts');
-      try { await col.createIndex({ userId: 1, draftKey: 1 }, { unique: true }); } catch (_) {}
-      await col.updateOne(
-        { userId, draftKey: key },
-        { $set: { data: data, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
-        { upsert: true }
-      );
-      return res.json({ result: { success: true, persisted: true, draftKey: key } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // getTripDraft(draftKey) — read a trip draft document
-  if (method === 'getTripDraft') {
-    var [draftKey] = validArgs;
-    var key = String(draftKey || 'active').trim();
-    try {
-      var col = db.collection('trip_drafts');
-      var doc = await col.findOne({ userId, draftKey: key });
-      return res.json({ result: doc ? doc.data : null });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // saveMissionState(state) — upsert mission state document
-  if (method === 'saveMissionState') {
-    var [state] = validArgs;
-    if (!state || typeof state !== 'object') return res.json({ error: 'Mission state is required', code: 'VALIDATION_ERROR' });
-    try {
-      var col = db.collection('mission_states');
-      try { await col.createIndex({ userId: 1 }, { unique: true }); } catch (_) {}
-      await col.updateOne(
-        { userId },
-        { $set: { state: state, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
-        { upsert: true }
-      );
-      return res.json({ result: { success: true, persisted: true } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // getMissionState() — read mission state document
-  if (method === 'getMissionState') {
-    try {
-      var col = db.collection('mission_states');
-      var doc = await col.findOne({ userId });
-      return res.json({ result: doc ? doc.state : null });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // updateGearOverride(section, key, gearObject) — directly update a rule's gear fields.
-  // Phase 137 PR-N: simplified — edits apply to the rule row itself, not a separate
-  // _overrides document. The old override-indirection layer is retired.
-  if (method === 'updateGearOverride') {
-    const [section, key, updatedGear] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      const setFields = { updatedAt: new Date() };
-      for (var gk in updatedGear) { if (updatedGear.hasOwnProperty(gk)) setFields[gk] = updatedGear[gk]; }
-      await col.updateOne(
-        { userId, section, key },
-        { $set: setFields }
-      );
-      return res.json({ result: { success: true, persisted: true } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // getClothingLogicData(overrides) — return clothing rules from Google Sheets
-  // (the GearLogicService source-of-truth sheet, NOT MongoDB user rules).
-  if (method === 'getClothingLogicData') {
-    const [overridesArg] = validArgs;
-    const overrides = (overridesArg && typeof overridesArg === 'object' && !Array.isArray(overridesArg)) ? overridesArg : {};
-    try {
-      const svc = context.GearLogicService || globalThis.GearLogicService;
-      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
-      const rules = await svc.getClothingLogicData(overrides);
-      return res.json({ result: rules });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // getSleepLogicData(overrides, activity) — return sleep rules from Google Sheets
-  if (method === 'getSleepLogicData') {
-    const [overridesArg, activity] = validArgs;
-    const overrides = (overridesArg && typeof overridesArg === 'object' && !Array.isArray(overridesArg)) ? overridesArg : {};
-    const cleanActivity = (activity || 'hiking').toString().toLowerCase().trim();
-    try {
-      const svc = context.GearLogicService || globalThis.GearLogicService;
-      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
-      const rules = await svc.getSleepLogicData(overrides, cleanActivity);
-      return res.json({ result: rules });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
-
-  // importDefaultRules(section) — import default rules from Google Sheets into user's collection
-  if (method === 'importDefaultRules') {
-    const [section] = validArgs;
-    try {
-      context.currentUser = { id: userId, email: req.user.email, isDeveloper: req.user.isDeveloper || false, apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey) };
-      globalThis.currentUser = context.currentUser;
-      if (context.GearRepositoryInstance) context.GearRepositoryInstance.userId = userId;
-
-      const svc = context.GearLogicService || globalThis.GearLogicService;
-      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
-
-      const rules = section === 'sleep'
-        ? await svc.getSleepLogicData({}, 'hiking')
-        : await svc.getClothingLogicData({});
-
-      if (!Array.isArray(rules) || rules.length === 0) {
-        return res.json({ result: { success: true, persisted: true, count: 0, note: 'no default rules found in sheet' } });
-      }
-
-      const col = db.collection('gear_logic_rules');
-      const docs = rules.map(function (r) {
-        return { userId, section, key: r.key, activity: r.activity, temp: r.temp, loadout: r.loadout,
-          active: r.active, static: r.static, shell: r.shell, bottom: r.bottom,
-          socks: r.socks, shoes: r.shoes, gloves: r.gloves, accessories: r.accessories, dog: r.dog,
-          pad: r.pad, tent: r.tent, bag: r.bag, base: r.base,
-          createdAt: new Date(), updatedAt: new Date() };
+    // 1. Allowlist lookup ──────────────────────────────────────────────
+    const schema = rpcSchemas[method];
+    if (!schema) {
+      return res.status(404).json({
+        error: `RPC Method '${method}' not found or not allowed.`,
+        code: 'METHOD_NOT_ALLOWED'
       });
+    }
 
-      // Use insertMany with ordered:false so duplicates don't block the rest
-      try { await col.insertMany(docs, { ordered: false }); } catch (bulkErr) {
-        // Only suppress when ALL failures are duplicate-key (11000).
-        // Any non-dupe write error means a real problem — re-throw.
-        if (bulkErr.writeErrors && bulkErr.writeErrors.length > 0) {
-          var nonDupes = bulkErr.writeErrors.filter(function (we) { return we.code !== 11000; });
-          if (nonDupes.length > 0) throw bulkErr;
-        } else if (bulkErr.code !== 11000) {
-          throw bulkErr;
-        }
+    // 2. Argument validation ───────────────────────────────────────────
+    // `args` is the on-the-wire array. Some backed-in callers historically
+    // sent a single object; we coerce that into a one-element array so
+    // such shapes can be parsed against the (mostly positional) schemas
+    // without breaking the client contract.
+    const argsArray = Array.isArray(args) ? args : (args === undefined ? [] : [args]);
+    const parse = schema.safeParse(argsArray);
+    if (!parse.success) {
+      const firstIssue = parse.error.issues[0];
+      return res.status(400).json({
+        error: `Validation failed for '${method}': ${firstIssue ? firstIssue.message : 'invalid input'}`,
+        code: 'VALIDATION_ERROR',
+        issues: parse.error.issues
+      });
+    }
+    const validArgs = parse.data;
+
+    // PR-R2.4 — logic-rule domain handlers own their Mongo boundary and
+    // return domain results; the transport owns only HTTP response mapping.
+    if (logicRulesHandler.canHandle(method)) {
+      try {
+        const result = await logicRulesHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
       }
-      return res.json({ result: { success: true, persisted: true, count: docs.length } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
     }
-  }
 
-  // getUserLogicRules() — return all user's logic rules from MongoDB,
-  // merged with any per-key overrides stored in the _overrides sections.
-  if (method === 'getUserLogicRules') {
-    try {
-      var col = db.collection('gear_logic_rules');
-      // PR-R1.8: bounded reads — per-user logic rules are capped by default.
-      var clothingRules = await col.find({ userId, section: 'clothing' }).limit(2000).toArray();
-      var sleepRules = await col.find({ userId, section: 'sleep' }).limit(2000).toArray();
-      // Phase 137: overrides layer retired — rules are returned as-is with no merge.
-      return res.json({ result: { clothing: clothingRules, sleep: sleepRules } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    // PR-R2.4 — gear-library domain handlers own their Mongo boundary.
+    if (gearItemsHandler.canHandle(method)) {
+      try {
+        const result = await gearItemsHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
     }
-  }
 
-  // resetGearOverride(section, key) — reset a rule's gear fields to defaults ("-").
-  // Phase 137 PR-N: simplified — resets the rule row itself, not a separate
-  // _overrides document.
-  if (method === 'resetGearOverride') {
-    const [section, key] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      // Reset all gear fields to "-" for this rule.
-      await col.updateOne(
-        { userId, section, key },
-        { $set: { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', pad: '-', tent: '-', bag: '-', base: '-', updatedAt: new Date() } }
-      );
-      return res.json({ result: { success: true, persisted: true } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
+    /* PR-R2.4 retired gear branches retained in source history for one migration cycle.
+       gearItemsHandler above is the sole live implementation.
 
-  // importCSVRules(section, rows) — bulk-insert CSV-imported rules.
-  // The real client contract is 2 positional args: the section string and
-  // the parsed rules array (src/components/logicTuner/logicTuner.html:
-  // `API.rpc('importCSVRules', section, parsedRules)`). The previous
-  // schema/handler pair expected a single `rows` array, which rejected
-  // every real call with VALIDATION_ERROR (and would have misread the
-  // section string as `rows` had validation passed). Rows may still carry
-  // their own `section` field; the explicit arg wins as the default.
-  if (method === 'importCSVRules') {
-    const [section, rows] = validArgs;
-    if (!Array.isArray(rows) || rows.length === 0) {
-      return res.json({ result: { success: true, count: 0, note: 'no rows to import' } });
-    }
-    try {
-      const col = db.collection('gear_logic_rules');
-      const docs = rows.map(function (r) {
-        // Strip MongoDB-internal fields to prevent duplicate _id errors on
-        // round-trip export→reimport flows.
-        var clean = {};
-        for (var k in r) {
-          if (k !== '_id' && k !== '__v' && k !== 'userId' && k !== 'createdAt' && k !== 'updatedAt') {
-            if (r.hasOwnProperty(k)) clean[k] = r[k];
-          }
-        }
-        return {
-          userId,
-          section: clean.section || section || 'clothing',
-          key: clean.key || '',
-          activity: clean.activity,
-          temp: clean.temp,
-          loadout: clean.loadout,
-          active: clean.active, static: clean.static, shell: clean.shell, bottom: clean.bottom,
-          socks: clean.socks, shoes: clean.shoes, gloves: clean.gloves, accessories: clean.accessories,
-          pad: clean.pad, tent: clean.tent, bag: clean.bag, base: clean.base,
-          createdAt: new Date(), updatedAt: new Date()
+    // editGearItemServer(originalName, updatedItem) — update an existing gear item
+    if (false) { // PR-R2.4 retired branch; gearItemsHandler above is canonical.
+      const [originalName, updatedItem] = validArgs;
+      var origName = String(originalName || '').trim();
+      if (!origName) return res.json({ error: 'Original item name is required', code: 'VALIDATION_ERROR' });
+      if (!updatedItem || typeof updatedItem !== 'object') return res.json({ error: 'Updated item object is required', code: 'VALIDATION_ERROR' });
+      var newName = (updatedItem.name || updatedItem.item || '').toString().trim();
+      if (!newName) newName = origName;
+      try {
+        const col = db.collection('gear_items');
+        // Ensure the unique index exists (idempotent).
+        try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
+
+        var existing = await col.findOne({ userId, name: origName });
+
+        var setFields = {
+          name: newName,
+          item: newName,
+          brand: updatedItem.brand || '',
+          category: updatedItem.category || '',
+          description: updatedItem.description || updatedItem.desc || '',
+          imageUrl: updatedItem.imageUrl || updatedItem.imgUrl || '',
+          listSubtitle: updatedItem.listSubtitle || updatedItem.displayName || '',
+          listTitle: updatedItem.listTitle || '',
+          markedAsWeightType: updatedItem.markedAsWeightType != null ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0)),
+          price: updatedItem.price || '',
+          quantity: updatedItem.quantity != null ? updatedItem.quantity : 1,
+          unit: updatedItem.unit || 'g',
+          url: updatedItem.url || '',
+          bestForTemp: updatedItem.bestForTemp || 'any',
+          bestForActivity: updatedItem.bestForActivity || 'any',
+          weight: updatedItem.weight != null ? updatedItem.weight : 0,
+          tags: Array.isArray(updatedItem.tags) ? updatedItem.tags : (updatedItem.tags ? String(updatedItem.tags).split(',') : []),
+          updatedAt: new Date()
         };
-      });
-      // ordered: false so duplicates don't block the rest.
-      try { await col.insertMany(docs, { ordered: false }); } catch (bulkErr) {
-        if (bulkErr.writeErrors && bulkErr.writeErrors.length > 0) {
-          var nonDupes = bulkErr.writeErrors.filter(function (we) { return we.code !== 11000; });
-          if (nonDupes.length > 0) throw bulkErr;
-        } else if (bulkErr.code !== 11000) {
-          throw bulkErr;
+
+        if (!existing) {
+          // Original not found — insert as new.
+          setFields.createdAt = new Date();
+          try {
+            await col.insertOne(Object.assign({ userId }, setFields));
+          } catch (insertErr) {
+            if (insertErr.code === 11000) {
+              // Name already exists under another userId or leftover — update it.
+              await col.updateOne({ userId, name: newName }, { $set: setFields });
+              return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found, name already exists — updated existing' } });
+            }
+            throw insertErr;
+          }
+          return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found — inserted as new' } });
         }
-      }
-      return res.json({ result: { success: true, persisted: true, count: docs.length } });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
-    }
-  }
 
-  // exportLogicRules(section?) — return rules as a 2-D array for CSV export.
-  if (method === 'exportLogicRules') {
-    const [section] = validArgs;
-    try {
-      const col = db.collection('gear_logic_rules');
-      const query = { userId };
-      if (section) query.section = section;
-      // PR-R1.8: bounded read — export caps the rule set by default.
-      const rules = await col.find(query).limit(2000).toArray();
-      const cols = ['section', 'key', 'activity', 'temp', 'loadout',
-        'active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories',
-        'pad', 'tent', 'bag', 'base'];
-      const csvRows = [cols]; // header row
-      for (var ri = 0; ri < rules.length; ri++) {
-        var r = rules[ri];
-        csvRows.push(cols.map(function (c) { return r[c] != null ? String(r[c]) : ''; }));
+        if (newName.toLowerCase() !== origName.toLowerCase()) {
+          // Name changed: insert under new name FIRST, then delete old.
+          // This ensures no data loss if the new name collides (11000).
+          setFields.createdAt = existing.createdAt || new Date();
+          try {
+            await col.insertOne(Object.assign({ userId }, setFields));
+          } catch (insertErr) {
+            if (insertErr.code === 11000) {
+              // New name already exists — update that doc instead of inserting.
+              await col.updateOne({ userId, name: newName }, { $set: setFields });
+              // Still delete the old name (which is now a duplicate).
+              await col.deleteOne({ userId, name: origName });
+              return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName, note: 'name already exists — merged into existing' } });
+            }
+            throw insertErr;
+          }
+          // Insert succeeded — safe to delete the old doc.
+          await col.deleteOne({ userId, name: origName });
+        } else {
+          // Same name — simple update.
+          await col.updateOne({ userId, name: origName }, { $set: setFields });
+        }
+        return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName } });
+      } catch (e) {
+        if (e.code === 11000) return res.json({ result: { success: true, persisted: true, name: newName, note: 'name already exists — merged' } });
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
       }
-      return res.json({ result: csvRows });
-    } catch (e) {
-      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
     }
-  }
 
-  // 4. Function registration ─────────────────────────────────────────
-  // The schema registered the method but the VM context may still be
-  // missing it (e.g. a source `.js` file failed to evaluate at boot).
-  // That's a server bug, not a client error → 500.
-  if (typeof context[method] !== 'function') {
-    console.error(`[RPC] Method '${method}' is allowlisted but missing from VM context`);
+    // deleteGearItemServer(itemName) — remove a gear item by name
+    if (false) { // PR-R2.4 retired branch; gearItemsHandler above is canonical.
+      const [itemName] = validArgs;
+      var name = String(itemName || '').trim();
+      if (!name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
+      try {
+        const col = db.collection('gear_items');
+        var result = await col.deleteOne({ userId, name: name });
+        return res.json({ result: { success: true, persisted: true, name: name, deletedCount: result.deletedCount || 0 } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // ── seedCategoryServer(categoryName, rows2D) — persist CSV 2D-array imports ──
+    // Phase 137 PR-N: replaces the Phase 40 no-op stub with real MongoDB persistence.
+    // rows2D is a 2D array where row 0 = header row (column names), rows 1+ = data.
+    // Each data row is mapped to an object using headers as keys, then upserted
+    // into the gear_items collection (same as importGearItemsBulk).
+    if (false) { // PR-R2.4 retired branch; gearItemsHandler above is canonical.
+      const [categoryName, rows2D] = validArgs;
+      var rows = Array.isArray(rows2D) ? rows2D : [];
+      if (rows.length < 2) {
+        return res.json({ result: { success: true, persisted: true, count: 0, category: categoryName || 'unknown', note: 'no data rows (header-only)' } });
+      }
+      try {
+        var scCol = db.collection('gear_items');
+        try { await scCol.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
+        var headers = rows[0].map(function (h) { return String(h || '').trim(); });
+        var ops = [];
+        var itemIdx = -1;
+        for (var hi = 0; hi < headers.length; hi++) {
+          if (headers[hi].toLowerCase() === 'item') { itemIdx = hi; break; }
+        }
+        if (itemIdx < 0) itemIdx = 0;  // fallback: first column is item name
+        for (var ri = 1; ri < rows.length; ri++) {
+          var dataRow = rows[ri];
+          if (!dataRow || !dataRow.length) continue;
+          var obj = {};
+          for (var ci = 0; ci < headers.length && ci < dataRow.length; ci++) {
+            var val = dataRow[ci];
+            if (val === null || val === undefined || val === '') continue;
+            obj[headers[ci]] = val;
+          }
+          var itemName = String(dataRow[itemIdx] || '').trim();
+          if (!itemName) continue;
+          obj.name = itemName;
+          obj.item = itemName;
+          ops.push({
+            updateOne: {
+              filter: { userId, name: itemName },
+              update: { $set: Object.assign({ updatedAt: new Date() }, obj), $setOnInsert: { userId: userId, createdAt: new Date() } },
+              upsert: true
+            }
+          });
+        }
+        if (ops.length > 0) await scCol.bulkWrite(ops, { ordered: false });
+        return res.json({ result: { success: true, persisted: true, category: categoryName, count: ops.length } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // ── bulkModifyGearLibraryCsvServer(itemNames, action) — bulk delete/update ──
+    // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
+    // Supported actions: 'delete' → bulk-delete by name; 'setWeightType:X' → bulk-update weightType.
+    if (false) { // PR-R2.4 retired branch; gearItemsHandler above is canonical.
+      const [itemNames, action] = validArgs;
+      var names = Array.isArray(itemNames) ? itemNames.map(function (n) { return String(n || '').trim(); }).filter(Boolean) : [];
+      var act = String(action || '').trim();
+      if (names.length === 0) {
+        return res.json({ result: { success: true, persisted: true, count: 0, action: act, note: 'empty name list' } });
+      }
+      try {
+        var bmCol = db.collection('gear_items');
+        if (act === 'delete') {
+          var delResult = await bmCol.deleteMany({ userId, name: { $in: names } });
+          return res.json({ result: { success: true, persisted: true, count: names.length, action: act, deletedCount: delResult.deletedCount || 0 } });
+        }
+        if (act.indexOf('setWeightType:') === 0) {
+          var weightType = act.split(':')[1] || 'g';
+          var upResult = await bmCol.updateMany({ userId, name: { $in: names } }, { $set: { weightType: weightType, updatedAt: new Date() } });
+          return res.json({ result: { success: true, persisted: true, count: names.length, action: act, modifiedCount: upResult.modifiedCount || 0 } });
+        }
+        return res.json({ result: { success: true, persisted: false, count: names.length, action: act, note: 'unknown action — no-op' } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // ── setGearWeightTypeServer(itemName, weightType) — single-item weight-type update ──
+    // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
+    if (false) { // PR-R2.4 retired branch; gearItemsHandler above is canonical.
+      const [itemName, weightType] = validArgs;
+      var _name = String(itemName || '').trim();
+      var _wt = String(weightType || 'g').trim();
+      if (!_name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
+      try {
+        var swCol = db.collection('gear_items');
+        var swResult = await swCol.updateOne({ userId, name: _name }, { $set: { weightType: _wt, updatedAt: new Date() } });
+        return res.json({ result: { success: true, persisted: true, item: _name, weightType: _wt, modifiedCount: swResult.modifiedCount || 0 } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    */
+
+    // PR-R2.4 — crew domain handlers own their Mongo boundary.
+    if (crewHandler.canHandle(method)) {
+      try {
+        const result = await crewHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    /* PR-R2.4 retired crew branches retained in source history for one migration cycle.
+
+    // ── Crew members — MongoDB persistence ────────────────────────────
+
+    // getCrewMembers() — fetch all crew members for the current user
+    if (method === 'getCrewMembers') {
+      try {
+        var crewCol = db.collection('crew_members');
+        // PR-R1.8: bounded read — stable sort + default limit.
+        var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
+        return res.json({ result: members });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // saveCrewMember(member) — upsert a single crew member
+    if (method === 'saveCrewMember') {
+      const [member] = validArgs;
+      if (!member || !member.memberId || !member.name) {
+        return res.json({ error: 'memberId and name are required', code: 'VALIDATION_ERROR' });
+      }
+      try {
+        var svCol = db.collection('crew_members');
+        await svCol.updateOne(
+          { userId, memberId: member.memberId },
+          { $set: Object.assign({ updatedAt: new Date() }, member), $setOnInsert: { userId: userId, createdAt: new Date() } },
+          { upsert: true }
+        );
+        return res.json({ result: { success: true, persisted: true, memberId: member.memberId } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // deleteCrewMember(memberId) — remove a crew member
+    if (method === 'deleteCrewMember') {
+      const [memberId] = validArgs;
+      if (!memberId) return res.json({ error: 'memberId is required', code: 'VALIDATION_ERROR' });
+      try {
+        var delCol = db.collection('crew_members');
+        await delCol.deleteOne({ userId, memberId: memberId });
+        return res.json({ result: { success: true, persisted: true, memberId: memberId } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // reorderCrewMembers(orderedIds) — bulk-update sortOrder for all members
+    if (method === 'reorderCrewMembers') {
+      const [orderedIds] = validArgs;
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return res.json({ result: { success: true, persisted: true, count: 0 } });
+      }
+      try {
+        var roCol = db.collection('crew_members');
+        var bulkOps = [];
+        for (var ri = 0; ri < orderedIds.length; ri++) {
+          bulkOps.push({
+            updateOne: {
+              filter: { userId, memberId: orderedIds[ri] },
+              update: { $set: { sortOrder: ri, updatedAt: new Date() } }
+            }
+          });
+        }
+        if (bulkOps.length > 0) await roCol.bulkWrite(bulkOps);
+        return res.json({ result: { success: true, persisted: true, count: bulkOps.length } });
+      } catch (e) {
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    */
+
+    // PR-R2.4 — favourite-place domain handlers own their Mongo boundary.
+    if (favouritesHandler.canHandle(method)) {
+      try {
+        const result = await favouritesHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    // PR-R2.4 — trip-state domain handlers own their Mongo boundary.
+    if (tripStateHandler.canHandle(method)) {
+      try {
+        const result = await tripStateHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+    // PR-R2.4 — Mongo-backed gear-logic persistence handlers own their domain boundary.
+    if (gearLogicHandler.canHandle(method)) {
+      try {
+        const result = await gearLogicHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
+        return res.json({ error: e.message, code });
+      }
+    }
+
+
+    // 4. Legacy dispatch ──────────────────────────────────────────────
+    // PR-R2.4 — every remaining allowlisted method dispatches through the
+    // documented legacy inventory (server/rpc/legacy.js). The transport
+    // never calls `context[method]` directly; only the legacy handler may,
+    // and only for inventoried methods. The getGearData comment-guard for
+    // unverified users was a no-op block and is intentionally not
+    // carried over.
+    if (legacyHandler.canHandle(method)) {
+      try {
+        const result = await legacyHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        if (e.code === 'METHOD_NOT_REGISTERED') {
+          console.error(`[RPC] Method '${method}' is allowlisted but missing from VM context`);
+          return res.status(500).json({
+            error: e.message,
+            code: 'METHOD_NOT_REGISTERED'
+          });
+        }
+        console.error(`[RPC Error] in method '${method}':`, e);
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+      }
+    }
+
+    // Fail-closed: an allowlisted method claimed by no domain handler and
+    // not in the documented legacy inventory is a server bug, not a client
+    // error → 500.
+    console.error(`[RPC] Method '${method}' is allowlisted but has no registered handler`);
     return res.status(500).json({
       error: `RPC Method '${method}' not available on the server runtime`,
       code: 'METHOD_NOT_REGISTERED'
     });
-  }
-
-  // 5. Dispatch ──────────────────────────────────────────────────────
-  // For `getGearData`, allow access but the presenter will handle UI
-  // for unverified users (the original commented guard is preserved).
-  if (method === 'getGearData' && !(req.user.isEmailVerified || req.user.isDeveloper)) {
-    // The SituationReportPresenter now correctly shows a limited
-    // dashboard for unverified users, including the profile button.
-  }
-
-  try {
-    const currentUser = {
-      id: userId,
-      email: req.user.email,
-      isDeveloper: req.user.isDeveloper || false,
-      // Pass API keys into the context for PropertiesService to use.
-      // PR-R1.1: decrypt the stored envelopes for this server-side boundary.
-      apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
-    };
-    context.currentUser = currentUser;
-    // Phase 7: mirror onto globalThis so .mjs files (which evaluate
-    // OUTSIDE the VM and can't see `context`) can read per-user state
-    // (api keys, user id, etc.) without falling back to undefined. The
-    // mirror is a one-line sync per request — cheap. The classic
-    // gas-shim's `__currentUser` proxy is independent; this is a
-    // deliberate parallel mirror for the .mjs surface.
-    globalThis.currentUser = currentUser;
-    // Phase 4: re-bind the GearRepository instance to the request's user
-    // so storage I/O scopes per-user. This replaces the implicit
-    // `currentUserRef.value` lookup the legacy interceptor did inside
-    // `localMongoInterceptor`. The instance is the SAME object reference
-    // we already exposed to AppGlobals.js's ServiceRegistry, so any
-    // cached `Map` entries from prior requests on the SAME Node
-    // process survive across users (correct, since the cache key now
-    // includes the userId and won't collide).
-    if (context.GearRepositoryInstance) {
-      context.GearRepositoryInstance.userId = userId;
-    }
-    // PR-R1.8: bind the AsyncLocalStorage user context for the full async
-    // chain of the handler so every awaited repository/service read sees
-    // this request's user. Concurrent requests can never observe another
-    // request's user (the old globalThis.currentUser mirror race is gone).
-    const result = await runWithUser(currentUser, () => context[method](...validArgs));
-    res.json({ result });
+    });
   } catch (err) {
-    console.error(`[RPC Error] in method '${method}':`, err);
-    res.json({ error: err.message, code: 'RPC_EXECUTION_ERROR' });
-  } finally {
-    // Legacy mirror cleanup retained for classic-script compatibility only.
-    // PR-R1.8 replaced the mirror as the authoritative per-request user
-    // with AsyncLocalStorage (server/user-context.js): the handler above
-    // runs inside runWithUser(currentUser, ...), so every migrated reader
-    // (repositories, Utils/EnvKey.mjs, Component_Inspiration, stats) reads
-    // the ALS store — which is cleaned up automatically when the async
-    // context completes. `delete` (not `= undefined`) so legacy `typeof
-    // currentUser !== 'undefined'` checks in unmigrated classic readers
-    // keep behaving correctly.
-    delete globalThis.currentUser;
-  }
-});
-
-// POST endpoint to save trips
-app.post('/api/trips', ensureAuthenticated, rateLimits.trips, async (req, res) => {
-  try {
-    const payload = req.body;
-    if (!payload || Object.keys(payload).length === 0) {
-      return res.status(400).json({ error: "Payload cannot be empty" });
+    // Defense-in-depth: any inline branch or pre-dispatch step that lacks
+    // its own try/catch must still produce a stable RPC error instead of
+    // an unhandled rejection (Express 4 does not catch async throws).
+    console.error(`[RPC] unhandled error in method '${method}':`, err);
+    if (!res.headersSent) {
+      res.json({ error: err && err.message ? err.message : String(err), code: 'RPC_EXECUTION_ERROR' });
     }
-
-    const collection = db.collection("trips");
-    const result = await collection.insertOne({
-      ...payload,
-      userId: req.user._id.toString()
-    });
-
-    res.status(201).json({
-      success: true,
-      insertedId: result.insertedId
-    });
-  } catch (error) {
-    console.error("Error inserting trip:", error);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
-
-// POST endpoint to factory reset user data
-app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
-  try {
-    const userIdStr = req.user._id.toString();
-    console.log(`> [SYSTEM] Initiating factory reset for user: ${req.user.email} (${userIdStr})`);
-
-    // PR-R1.8: delete every user-owned collection via the canonical
-    // manifest (trips, logs, favourite_places + favorite_places, gear,
-    // rules, drafts, crew, feedback, sheets) and sweep leftover sessions.
-    // The account document is kept (this is a data reset, not deletion).
-    const deletion = await deleteUserData(db, userIdStr, { deleteUserDoc: false });
-    const remaining = await verifyUserDataDeleted(db, userIdStr);
-    const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
-    const pending = Object.keys(remaining);
-
-    // Logout session
-    req.logout((err) => {
-      if (err) {
-        console.error('Logout error during reset:', err);
-        return res.status(500).json({ error: 'Failed to logout after reset' });
-      }
-      req.session.destroy(() => {
-        if (hadErrors || pending.length > 0) {
-          return res.status(500).json({
-            success: false,
-            message: 'Factory reset is incomplete. Some user data could not be removed.',
-            pending,
-            deletion: deletion.collections,
-          });
-        }
-        res.json({
-          success: true,
-          message: 'All user data has been reset.',
-          deletion: deletion.collections,
-        });
-      });
-    });
-
-  } catch (error) {
-    console.error("Error during factory reset:", error);
-    res.status(500).json({ error: "Internal server error during factory reset" });
+  } finally {
+    // Legacy mirror cleanup: the ALS store is torn down automatically when
+    // the async context completes; the globalThis bridge is deleted after
+    // the ENTIRE handler (inline branches included) finishes. `delete`
+    // (not `= undefined`) so legacy `typeof currentUser !== 'undefined'`
+    // checks in unmigrated classic readers keep behaving correctly.
+    delete globalThis.currentUser;
   }
 });
 
