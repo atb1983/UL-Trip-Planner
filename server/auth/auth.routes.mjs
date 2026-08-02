@@ -1,0 +1,405 @@
+/**
+ * server/auth/auth.routes.mjs
+ * Express router for all /api/auth/* endpoints.
+ * All heavyweight business logic lives in auth.service.mjs.
+ */
+import express from 'express';
+import passport from 'passport';
+import mongoose from 'mongoose';
+import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
+import {
+  apiKeysSchema,
+  changePasswordSchema,
+  deleteAccountSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  preferencesSchema,
+  registerSchema,
+  resendVerificationSchema,
+  resetPasswordSchema,
+} from './auth.schemas.mjs';
+
+export function createAuthRouter({
+  authService,
+  rateLimits,
+  getSessionClearCookieOptions,
+  createCsrfTokenHandler,
+  toPublicUser,
+  apiKeyCrypto,
+  apiKeyEncryptionKey,
+  buildApiKeyStatusDto,
+  getDevEnvKeys,
+  buildEffectiveApiKeys,
+  deleteUserData,
+  verifyUserDataDeleted,
+  db,
+}) {
+  const router = express.Router();
+
+  const User = mongoose.model('User');
+
+  function validateBody(schema) {
+    return (req, res, next) => {
+      const parsed = schema.safeParse(req.body || {});
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        return res.status(400).json({
+          error: issue ? issue.message : 'Invalid request body.',
+          code: 'AUTH_VALIDATION_ERROR',
+        });
+      }
+      req.body = parsed.data;
+      return next();
+    };
+  }
+
+  // ── Inline ensureAuthenticated for API routes (JSON, no redirect) ────────────
+  function requireAuth(req, res, next) {
+    if (req.isAuthenticated()) return next();
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+
+  // ── Registration ─────────────────────────────────────────────────────────────
+  router.post('/register', rateLimits.register, validateBody(registerSchema), async (req, res) => {
+    try {
+      const { user } = await authService.register(req);
+      req.logIn(user, (err) => {
+        if (err) {
+          console.error('Auto-login after registration failed:', err);
+          return res.status(201).json({ success: true, message: 'Account created! You can now log in.' });
+        }
+        return res.status(201).json({ success: true, user: toPublicUser(user) });
+      });
+    } catch (err) {
+      if (err.status && err.status < 500) {
+        return res.status(err.status).json({ error: err.message });
+      }
+      console.error('Registration error:', err);
+      res.status(500).json({ error: 'Registration failed' });
+    }
+  });
+
+  // ── Login ─────────────────────────────────────────────────────────────────────
+  router.post('/login', rateLimits.login, validateBody(loginSchema), async (req, res, next) => {
+    try {
+      const captchaCheck = await authService.verifyTurnstileToken(req);
+      if (!captchaCheck.ok) {
+        return res.status(400).json({ error: captchaCheck.error });
+      }
+    } catch (error) {
+      console.error('[AUTH] Login verification failed:', error.message);
+      return res.status(503).json({ error: 'Authentication is temporarily unavailable.' });
+    }
+    passport.authenticate('local', (err, user, info) => {
+      if (err) {
+        console.error('[AUTH] Local login failed:', {
+          requestId: req.requestId || null,
+          code: err.code || 'LOCAL_AUTH_ERROR',
+          message: err.message || 'provider error',
+        });
+        return res.status(503).json({ error: 'Authentication is temporarily unavailable.' });
+      }
+      if (!user) return res.status(401).json({ error: 'Invalid email or password' });
+      req.logIn(user, (err) => {
+        if (err) return res.status(500).json({ error: 'Login failed' });
+        return res.json({ success: true, user: toPublicUser(user) });
+      });
+    })(req, res, next);
+  });
+
+  // ── Logout ────────────────────────────────────────────────────────────────────
+  router.post('/logout', rateLimits.logout, (req, res) => {
+    req.logout((logoutError) => {
+      if (logoutError) return res.status(500).json({ error: 'Logout failed' });
+      req.session.destroy((sessionError) => {
+        if (sessionError) return res.status(500).json({ error: 'Logout failed' });
+        res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env));
+        return res.json({ success: true });
+      });
+    });
+  });
+
+  // GET logout is intentionally non-mutating. State-changing logout is
+  // POST-only so the global CSRF/origin middleware and rate limit apply.
+  router.get('/logout', (_req, res) => res.redirect('/login.html'));
+
+  // ── CSRF token issuance ───────────────────────────────────────────────────────
+  router.get('/csrf', createCsrfTokenHandler(process.env));
+
+  // ── Session check ─────────────────────────────────────────────────────────────
+  router.get('/check', (req, res) => {
+    if (req.isAuthenticated()) {
+      return res.json({ authenticated: true, user: toPublicUser(req.user) });
+    }
+    res.json({ authenticated: false });
+  });
+
+  // ── Preferences ───────────────────────────────────────────────────────────────
+  router.get('/preferences', requireAuth, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id);
+      res.json({ preferences: user?.preferences || {} });
+    } catch (err) {
+      console.error('Fetch preferences error:', err);
+      res.status(500).json({ error: 'Failed to retrieve preferences.' });
+    }
+  });
+
+  router.post('/preferences', requireAuth, rateLimits.preferences, validateBody(preferencesSchema), async (req, res) => {
+    try {
+      const { preferences } = req.body;
+      const user = await User.findById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'User not found.' });
+      user.preferences = { ...(user.preferences || {}), ...preferences };
+      user.markModified('preferences');
+      await user.save();
+      res.json({ success: true, preferences: user.preferences });
+    } catch (err) {
+      console.error('Save preferences error:', err);
+      res.status(500).json({ error: 'Failed to save preferences.' });
+    }
+  });
+
+  // ── API Keys ──────────────────────────────────────────────────────────────────
+  router.get('/api-keys', requireAuth, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
+      const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
+      const effectiveApiKeys = buildEffectiveApiKeys(plainUserKeys, devEnvKeys);
+      res.json({
+        apiKeys: plainUserKeys,
+        isDeveloper: user.isDeveloper,
+        devEnvKeys,
+        effectiveApiKeys,
+        status: buildApiKeyStatusDto(effectiveApiKeys)
+      });
+    } catch (err) {
+      console.error('Get API keys error:', err);
+      res.status(500).json({ error: 'Failed to retrieve API keys.' });
+    }
+  });
+
+  router.post('/api-keys', requireAuth, rateLimits.apiKeys, validateBody(apiKeysSchema), async (req, res) => {
+    try {
+      const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
+      const user = await User.findById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      user.apiKeys = apiKeyCrypto.encryptApiKeys({
+        openweather: openweather || '',
+        nasa: nasa || '',
+        ipgeolocation: ipgeolocation || '',
+        unsplash: unsplash || '',
+        openrouteservice: openrouteservice || ''
+      }, apiKeyEncryptionKey);
+      user.markModified('apiKeys');
+      await user.save();
+      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys, apiKeyEncryptionKey);
+      const effectiveApiKeys = buildEffectiveApiKeys(
+        plainUserKeys,
+        user.isDeveloper ? getDevEnvKeys() : {}
+      );
+      res.json({
+        success: true,
+        message: 'API keys saved successfully.',
+        effectiveApiKeys,
+        status: buildApiKeyStatusDto(effectiveApiKeys)
+      });
+    } catch (err) {
+      console.error('Save API keys error:', err);
+      res.status(500).json({ error: 'Failed to save API keys.' });
+    }
+  });
+
+  // ── Google OAuth ──────────────────────────────────────────────────────────────
+  router.get('/google', rateLimits.oauth, (req, res, next) => {
+    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
+      return res.status(503).json({ error: 'Google sign-in is not configured.' });
+    }
+    return passport.authenticate('google', {
+      scope: ['profile', 'email'],
+      state: createOAuthState(req),
+    })(req, res, next);
+  });
+
+  router.get('/google/callback', rateLimits.oauth, (req, res, next) => {
+    if (!consumeOAuthState(req, req.query && req.query.state)) {
+      return res.status(400).send('Authentication could not be verified. Please try again.');
+    }
+    if (!process.env.GOOGLE_AUTH_CLIENT_ID || !process.env.GOOGLE_AUTH_CLIENT_SECRET) {
+      return res.status(503).json({ error: 'Google sign-in is not configured.' });
+    }
+    passport.authenticate('google', (err, user, info) => {
+      if (err) {
+        console.error('[AUTH] Google callback failed:', {
+          requestId: req.requestId || null,
+          code: err.code || 'OAUTH_ERROR',
+          message: err.message || 'provider error',
+        });
+        return res.status(502).send('Authentication failed. Please try again.');
+      }
+      if (!user) {
+        console.error('No user returned from Google');
+        return res.redirect('/login.html');
+      }
+      req.logIn(user, (err) => {
+        if (err) {
+          console.error('Login error:', err);
+          return res.status(500).send('Login failed');
+        }
+        return res.redirect('/');
+      });
+    })(req, res, next);
+  });
+
+  // ── Email Verification ────────────────────────────────────────────────────────
+  // Email links are GET by design; they are token-authenticated and
+  // deliberately exempt from CSRF, but remain IP-rate-limited and consume
+  // the token exactly once in authService.verifyEmail().
+  router.get('/verify-email/:token', rateLimits.verifyEmail, async (req, res) => {
+    try {
+      await authService.verifyEmail(req.params.token);
+      res.send('<h1>Email Verified!</h1><p>Your email has been successfully verified. You can now close this tab or <a href="/">return to the app</a>.</p>');
+    } catch (err) {
+      if (err.status === 400) {
+        return res.status(400).send('<h1>Email Verification Failed</h1><p>Token is invalid or has expired.</p><a href="/login.html">Go to Login</a>');
+      }
+      console.error('Email verification error:', err);
+      res.status(500).send('<h1>Error</h1><p>An internal error occurred.</p>');
+    }
+  });
+
+  // ── Forgot Password ───────────────────────────────────────────────────────────
+  router.post('/forgot-password', rateLimits.forgotPassword, validateBody(forgotPasswordSchema), async (req, res) => {
+    try {
+      const result = await authService.forgotPassword(req);
+      res.json(result);
+    } catch (err) {
+      console.error('Forgot password error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Reset Password ────────────────────────────────────────────────────────────
+  router.post('/reset-password', rateLimits.resetPassword, validateBody(resetPasswordSchema), async (req, res) => {
+    try {
+      const result = await authService.resetPassword(req);
+      res.json(result);
+    } catch (err) {
+      if (err.status === 400) return res.status(400).json({ error: err.message });
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Change Password ───────────────────────────────────────────────────────────
+  router.post('/change-password', requireAuth, rateLimits.changePassword, validateBody(changePasswordSchema), async (req, res) => {
+    try {
+      const result = await authService.changePassword(req);
+      res.json(result);
+    } catch (err) {
+      if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });
+      console.error('Change password error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Delete Account ────────────────────────────────────────────────────────────
+  router.post('/delete-account', requireAuth, rateLimits.deleteAccount, validateBody(deleteAccountSchema), async (req, res) => {
+    try {
+      const { deletion, hadErrors, pending } = await authService.deleteAccount(req);
+
+      req.logout((err) => {
+        if (err) return res.status(500).json({ error: 'Failed to clear session.' });
+        if (hadErrors || pending.length > 0) {
+          return res.status(500).json({
+            success: false,
+            message: 'Account deletion is incomplete. Please contact support or retry.',
+            pending,
+            deletion: {
+              collections: deletion.collections,
+              sessions: deletion.sessions,
+              users: deletion.users,
+            },
+          });
+        }
+        res.json({
+          success: true,
+          message: 'Account deleted.',
+          deletion: {
+            collections: deletion.collections,
+            sessions: deletion.sessions,
+          },
+        });
+      });
+    } catch (err) {
+      if (err.status === 500 && err.deletionInfo) {
+        console.error(`[DELETE-ACCOUNT] user document not removed:`, err.deletionInfo);
+        return res.status(500).json({
+          success: false,
+          message: err.message,
+          deletion: {
+            collections: err.deletionInfo.collections,
+            sessions: err.deletionInfo.sessions,
+            users: err.deletionInfo.users,
+          },
+        });
+      }
+      if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message });
+      console.error('Delete account error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Resend Verification ───────────────────────────────────────────────────────
+  router.post('/resend-verification', rateLimits.resendVerification, validateBody(resendVerificationSchema), async (req, res) => {
+    try {
+      const result = await authService.resendVerification(req);
+      res.json(result);
+    } catch (err) {
+      console.error('Resend verification error:', err);
+      res.status(500).json({ error: 'An internal error occurred.' });
+    }
+  });
+
+  // ── Factory Reset ─────────────────────────────────────────────────────────────
+  router.post('/reset', requireAuth, rateLimits.factoryReset, async (req, res) => {
+    try {
+      const userIdStr = req.user._id.toString();
+      console.log(`> [SYSTEM] Initiating factory reset for user: ${req.user.email} (${userIdStr})`);
+
+      const deletion = await deleteUserData(db, userIdStr, { deleteUserDoc: false });
+      const remaining = await verifyUserDataDeleted(db, userIdStr);
+      const hadErrors = Object.values(deletion.collections).some((v) => v && typeof v === 'object' && v.error);
+      const pending = Object.keys(remaining);
+
+      req.logout((err) => {
+        if (err) {
+          console.error('Logout error during reset:', err);
+          return res.status(500).json({ error: 'Failed to logout after reset' });
+        }
+        req.session.destroy(() => {
+          if (hadErrors || pending.length > 0) {
+            return res.status(500).json({
+              success: false,
+              message: 'Factory reset is incomplete. Some user data could not be removed.',
+              pending,
+              deletion: deletion.collections,
+            });
+          }
+          res.json({
+            success: true,
+            message: 'All user data has been reset.',
+            deletion: deletion.collections,
+          });
+        });
+      });
+    } catch (error) {
+      console.error('Error during factory reset:', error);
+      res.status(500).json({ error: 'Internal server error during factory reset' });
+    }
+  });
+
+  return router;
+}
+

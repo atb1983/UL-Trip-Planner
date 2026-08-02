@@ -51,6 +51,19 @@ const importCSVRules = z.tuple([
 const exportLogicRules = z.tuple([z.string().max(200).optional()]);
 const importDefaultRules = z.tuple([z.string().min(1).max(200)]);
 const getUserLogicRules = z.tuple([]);
+
+// Crew roster — all persistence is user-scoped by the RPC domain handler.
+const crewMemberId = z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9_.:-]+$/);
+const crewMemberName = z.string().trim().min(1).max(160);
+const crewMemberProfile = z.object({
+  memberId: crewMemberId,
+  name: crewMemberName,
+}).passthrough();
+const getCrewMembers = z.tuple([]);
+const saveCrewMember = z.tuple([crewMemberProfile]);
+const deleteCrewMember = z.tuple([crewMemberId]);
+const reorderCrewMembers = z.tuple([z.array(crewMemberId).max(500)]);
+
 const getSleepLogicData = z.tuple([looseObj.optional(), z.string().optional()]);
 const getClothingLogicData = z.tuple([looseObj.optional()]);
 const updateGearOverride = z.tuple([z.string(), z.string(), looseObj]);
@@ -364,6 +377,12 @@ const rpcSchemas = {
   updateGearOverride,
   resetGearOverride,
   getUserLogicRules,
+
+  // ── crew roster ─────────────────────────────────────────────────────
+  getCrewMembers,
+  saveCrewMember,
+  deleteCrewMember,
+  reorderCrewMembers,
 
   // ── mission state ───────────────────────────────────────────────────
   setMissionLockState,

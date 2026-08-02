@@ -49,13 +49,15 @@ function readText(relativeFile) {
 function audit() {
   const violations = [];
   const server = readText('server/server.js') || '';
+  const middleware = readText('server/bootstrap/middleware.mjs') || '';
   const fixtureRoute = readText('server/public-fixtures.js') || '';
+  const compositionSource = server + '\n' + middleware;
 
-  if (/app\.use\(['"]\/fixtures['"],\s*express\.static\(/.test(server)) {
-    violations.push('server.js exposes the entire fixtures directory through express.static');
+  if (/app\.use\(['"]\/fixtures['"],\s*express\.static\(/.test(compositionSource)) {
+    violations.push('server composition exposes the entire fixtures directory through express.static');
   }
-  if (!server.includes("app.get('/fixtures/:filename'")) {
-    violations.push('server.js is missing the explicit /fixtures/:filename route');
+  if (!compositionSource.includes("app.get('/fixtures/:filename'")) {
+    violations.push('server composition is missing the explicit /fixtures/:filename route');
   }
   for (const filename of PUBLIC_FIXTURE_FILES) {
     if (!fixtureRoute.includes(filename)) {

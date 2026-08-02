@@ -369,12 +369,13 @@ Panels own domain content and interaction, not duplicated shell chrome. Do not i
 
 ### 4.5 Legacy migration boundary
 
-The GAS-style include pipeline and global bridges are compatibility infrastructure. They are not a reason to add more monolithic code.
+**Policy: the GAS-style architecture is sunset-bound and no new GAS-style code may be added.** The Google Apps Script-style template/include pipeline (`<?!= include ?>` scriptlets), the VM-context global dispatch (`context[method]`), and ad hoc `window.*` bridges are temporary compatibility infrastructure, not a target architecture. They are not a reason to add more monolithic code.
 
 For new work:
 
 - use ESM where the current build path supports it;
-- if the include pipeline prevents imports, use the smallest documented bridge;
+- do not add new scriptlet-include dependencies, new VM-context RPC dispatch, new undocumented globals, or new classic-script `<script src>` bridges in feature code;
+- if the include pipeline prevents imports, use the smallest documented bridge and record it in the legacy inventories (e.g. `server/rpc/legacy.js`) rather than extending the pattern;
 - do not broaden `fs` allowlists or static serving to make a module “just work”;
 - do not expose the project root, `.git`, `.env`, scripts, or arbitrary fixtures through development serving;
 - record migration work in the remediation roadmap rather than adding another historical phase comment.

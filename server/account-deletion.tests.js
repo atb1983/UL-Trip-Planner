@@ -125,7 +125,33 @@ function makeDb() {
   const cleanRemaining = await verifyUserDataDeleted(cleanDb, userId);
   assert.deepEqual(cleanRemaining, {}, 'fully clean user reports an empty remaining map');
 
-  // 4. Session sweep targets serialized passport.user payloads.
+  // 4. deleteUserData with deleteUserDoc: true reports the users count so
+  // callers can fail closed when the authoritative user doc survives.
+  const userDeleteDb = {
+    ...makeDb(),
+    collection(name) {
+      if (name === 'users') {
+        return { async deleteOne() { return { deletedCount: 1 }; } };
+      }
+      return makeDb().collection(name);
+    },
+  };
+  const withUserDoc = await deleteUserData(userDeleteDb, userId, { deleteUserDoc: true });
+  assert.equal(withUserDoc.users, 1, 'deleteUserDoc: true reports users removed');
+
+  const userSurvivesDb = {
+    ...makeDb(),
+    collection(name) {
+      if (name === 'users') {
+        return { async deleteOne() { return { deletedCount: 0 }; } };
+      }
+      return makeDb().collection(name);
+    },
+  };
+  const userSurvives = await deleteUserData(userSurvivesDb, userId, { deleteUserDoc: true });
+  assert.equal(userSurvives.users, 0, 'surviving user doc reports users 0 (caller must fail closed)');
+
+  // 5. Session sweep targets serialized passport.user payloads.
   let sessionFilter = null;
   const sessionDb = {
     collection(name) {

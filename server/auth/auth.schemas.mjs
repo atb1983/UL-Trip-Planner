@@ -1,0 +1,63 @@
+import { z } from 'zod';
+
+const boundedPassword = z.string().min(6, 'Password must be at least 6 characters').max(128, 'Password is too long');
+const boundedEmail = z.string().trim().email('Invalid email address').max(254, 'Email is too long');
+
+export const registerSchema = z.object({
+  username: z.string().trim().min(1, 'Username is required').max(80, 'Username is too long'),
+  email: boundedEmail,
+  password: boundedPassword,
+  captchaToken: z.string().max(4096, 'Captcha token is too long').optional(),
+});
+
+export const loginSchema = z.object({
+  email: boundedEmail,
+  password: z.string().min(1, 'Password is required').max(128, 'Password is too long'),
+  captchaToken: z.string().max(4096, 'Captcha token is too long').optional(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: boundedEmail,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'Token is required').max(256, 'Token is too long'),
+  password: boundedPassword,
+});
+
+export const changePasswordSchema = z.object({
+  oldPassword: z.string().min(1, 'Current password is required').max(128, 'Password is too long'),
+  newPassword: boundedPassword,
+});
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Password is required').max(128, 'Password is too long'),
+});
+
+export const resendVerificationSchema = z.object({
+  email: boundedEmail.optional(),
+});
+
+export const preferencesSchema = z.object({
+  preferences: z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
+    if (Object.keys(value).length > 100) {
+      ctx.addIssue({ code: 'custom', message: 'Too many preference entries' });
+      return;
+    }
+    try {
+      if (Buffer.byteLength(JSON.stringify(value), 'utf8') > 100 * 1024) {
+        ctx.addIssue({ code: 'custom', message: 'Preferences payload is too large' });
+      }
+    } catch (_) {
+      ctx.addIssue({ code: 'custom', message: 'Preferences payload is invalid' });
+    }
+  }),
+});
+
+export const apiKeysSchema = z.object({
+  openweather: z.string().max(500).optional(),
+  nasa: z.string().max(500).optional(),
+  ipgeolocation: z.string().max(500).optional(),
+  unsplash: z.string().max(500).optional(),
+  openrouteservice: z.string().max(500).optional(),
+});
