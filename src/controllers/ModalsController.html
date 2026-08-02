@@ -3025,8 +3025,21 @@
     // The actual sign-out work — invoked from the branded confirmation modal
     // (or the native fallback if the modal helper isn't loaded yet).
     const runLogout = () => {
-      // Clear all local storage and IndexedDB
-      localStorage.clear();
+      // PR-R1.7: app-owned reset instead of localStorage.clear() — wipes
+      // user-owned data (gear, favourites, trips, mission, journal,
+      // location, caches) but keeps application preferences (locale,
+      // theme, units, widget layout). Fall back to the old wipe-all if
+      // the adapter hasn't loaded.
+      if (typeof window.TripDialedStorage === 'object' && typeof window.TripDialedStorage.resetOwned === 'function') {
+        try { window.TripDialedStorage.resetOwned(); } catch (_) {}
+      } else {
+        localStorage.clear();
+      }
+      // Logout cache clearing (PR-R1.7): never serve user A's cached API
+      // responses to a later user on this browser.
+      if (typeof window.AppCache === 'object' && typeof window.AppCache.clear === 'function') {
+        try { window.AppCache.clear(); } catch (_) {}
+      }
       try {
         indexedDB.deleteDatabase('GearDataDB');
       } catch (e) {

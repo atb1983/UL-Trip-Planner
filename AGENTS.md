@@ -91,7 +91,7 @@ When editing included HTML or script blocks:
 Canonical related tools:
 
 - `server/build-legacy-pipeline.js`
-- `server/template-strip-helpers.mjs`
+- `server/legacy/template-strip-helpers.mjs` (legacy include/comment pre-processor; moved under `server/legacy/` in PR-R1.4)
 - `scripts/audit-script-html-comments.mjs`
 - `scripts/check-parse5-fragile.mjs`
 - `scripts/audit-html-orphans.mjs`

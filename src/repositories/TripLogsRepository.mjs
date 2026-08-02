@@ -5,7 +5,7 @@
  *
  * MongoDB Atlas provider for the user's trip logs (the "history" of past
  * trips + the live draft). One document per saved trip log, scoped per
- * user via globalThis.currentUser.id.
+ * user via the request user context (PR-R1.8).
  *
  * Pattern mirrors FavoritePlacesRepository so the two stay in sync:
  *   - single code path (direct MongoDB driver, no UrlFetchApp fallback)
@@ -16,6 +16,7 @@
  * `globalThis.X` so the un-migrated JournalService.js (still classic-
  * script) can keep doing `new TripLogsRepository(globalThis.db)`.
  */
+import { getCurrentUser } from '../../Utils/UserContext.mjs';
 export class TripLogsRepository {
   constructor(dbClient) {
     // Fall back to globalThis.db so the lazy-init path in
@@ -37,7 +38,8 @@ export class TripLogsRepository {
    * that aren't tied to any user.
    */
   _scopeFilter(extra = {}) {
-    const userId = globalThis.currentUser && globalThis.currentUser.id;
+    const user = getCurrentUser();
+    const userId = user && (user.id || user._id);
     if (!userId) {
       throw new Error(
         'TripLogsRepository: requires an authenticated user ' +
@@ -70,9 +72,17 @@ export class TripLogsRepository {
       }
 
       const now = new Date().toISOString();
+      const user = getCurrentUser();
+      const userId = user && (user.id || user._id);
+      if (!userId) {
+        throw new Error(
+          'TripLogsRepository: requires an authenticated user ' +
+          '(trip logs are user-scoped personal data; no unscoped access)'
+        );
+      }
       const doc = {
         ...logEntry,
-        userId: globalThis.currentUser ? globalThis.currentUser.id : null,
+        userId,
         createdAt: logEntry.createdAt || now,
         updatedAt: now,
       };
@@ -90,6 +100,10 @@ export class TripLogsRepository {
   /**
    * Fetch all trip logs for the current user, newest first. Used by the
    * Past Trip Logs panel to render the list.
+   *
+   * PR-R1.8: bounded by default — a stable sort plus a generous limit so a
+   * power user's log history can never produce an unbounded result set.
+   * Callers that need more should use find() with an explicit limit.
    */
   async getAll() {
     try {
@@ -98,6 +112,7 @@ export class TripLogsRepository {
         .collection('trip_logs')
         .find(this._scopeFilter())
         .sort({ timestamp: -1 })
+        .limit(500)
         .toArray();
       return documents;
     } catch (e) {
@@ -124,7 +139,10 @@ export class TripLogsRepository {
         .find(this._scopeFilter(filter));
 
       if (options.sort) cursor = cursor.sort(options.sort);
-      if (typeof options.limit === 'number') cursor = cursor.limit(options.limit);
+      // PR-R1.8: default bound — a caller that passes no limit gets a sane
+      // cap rather than an unbounded read. Explicit limits are honored.
+      const limit = typeof options.limit === 'number' ? options.limit : 500;
+      cursor = cursor.limit(limit);
 
       return await cursor.toArray();
     } catch (e) {

@@ -27,14 +27,19 @@ This server replaces Google Apps Script with a standalone Node.js + Express + Mo
    npm install
    ```
 
-3. Configure environment variables:
+3. Configure environment variables from the project root:
    ```bash
+   cd ..
    cp .env.example .env
+   cd server
    ```
 
-   Edit `.env` with your configuration:
-   - Set `MONGODB_URI` to your MongoDB connection string
-   - Add API keys for external services (OpenWeather, etc.)
+   Edit `../.env` with your configuration:
+   - Set `MONGO_URI` to your MongoDB connection string.
+   - Set a strong `SESSION_SECRET` in staging/production; local development may omit it and receive an ephemeral session secret.
+   - Set a strong `API_KEY_ENCRYPTION_KEY` (>= 32 characters) in production; it encrypts user-supplied provider keys at rest in MongoDB. Development may omit it (plaintext local storage).
+   - Configure optional provider keys only on the server. Never put them in browser code or commit `.env`.
+   - Configure both Google OAuth variables or neither.
 
 4. Start the server:
    ```bash
@@ -136,11 +141,11 @@ If you're migrating from the GAS version:
 
 ### Project Structure
 ```
-server/
-├── index.js          # Main server file
-├── package.json      # Dependencies
-├── .env.example      # Environment template
-└── README.md         # This file
+Trip Dialed/
+├── server/server.js      # Main server entrypoint
+├── server/env-contract.js # Startup environment validation
+├── .env.example          # Safe environment template
+└── server/README.md      # This file
 ```
 
 ### Adding New Endpoints
@@ -167,15 +172,19 @@ server/
 
 ## Production Deployment
 
-1. Set `NODE_ENV=production` in `.env`
-2. Use a process manager like PM2:
+1. Set `NODE_ENV=production` in the deployment environment (not in a committed file).
+2. Provide `MONGO_URI`, a strong, unique `SESSION_SECRET`, and `API_KEY_ENCRYPTION_KEY` (>= 32 characters, encrypts user API keys at rest); the server refuses to boot without them.
+3. Provide `APP_BASE_URL` when transactional email is enabled. Configure optional OAuth/provider integrations only when they are deployed.
+4. Run `npm run audit:secrets`, `npm run audit:static-surface`, and the route audits in CI; verify that no `.env` file or credential is tracked.
+5. Place exactly one trusted TLS-terminating reverse proxy in front of Node, or adjust the production `trust proxy` setting to match the actual topology before launch. The server emits `Secure`, `HttpOnly`, `SameSite=Lax` cookies and HSTS only for production.
+6. Use a process manager like PM2:
    ```bash
    npm install -g pm2
    pm2 start index.js --name "ul-trip-planner"
    ```
-3. Set up Nginx as reverse proxy (optional)
-4. Use MongoDB Atlas for cloud database
-5. Enable HTTPS with Let's Encrypt
+7. Set up Nginx as reverse proxy (if it is the single trusted proxy)
+8. Use MongoDB Atlas for cloud database
+9. Enable HTTPS with Let's Encrypt
 
 ## License
 

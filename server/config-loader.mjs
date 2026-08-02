@@ -59,6 +59,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseJson5Subset } from './json5-subset.mjs';
+
 // In ESM (.mjs) files `__dirname` is NOT defined implicitly like in CJS.
 // `import.meta.dirname` (Node 20.11+, stable in 22.12+ — project runs
 // 25.9) gives the directory of the current module directly so the
@@ -79,7 +81,10 @@ function loadJson5Config(filePath) {
 
   let raw = fs.readFileSync(filePath, 'utf8');
 
-  // Strip JSON5-only syntax that JSON.parse would reject:
+  // Strip JSON5-only syntax that would confuse the top-level-object slice
+  // below (e.g. a `}` inside a header comment after the real closing brace
+  // would extend the slice past the object). The parser itself also
+  // tolerates comments/trailing commas, so this pass only affects slicing.
   raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');              // /* block comments */
   raw = raw.replace(/^\s*\/\/.*$/gm, '');                 // // line comments */
   raw = raw.replace(/,(\s*[}\]])/g, '$1');                // trailing commas */
@@ -91,9 +96,14 @@ function loadJson5Config(filePath) {
   }
   const objectLiteral = raw.slice(braceStart, braceEnd + 1);
 
+  // PR-R1.4 (safe template/config parsing): the previous
+  // `new Function('return (' + objectLiteral + ');')()` executed the file
+  // text as JavaScript. `parseJson5Subset` is a non-executing recursive-
+  // descent parser, so config content can only ever become data — never
+  // code (see server/json5-subset.mjs for the security contract).
   let parsed;
   try {
-    parsed = new Function('return (' + objectLiteral + ');')();
+    parsed = parseJson5Subset(objectLiteral, filePath);
   } catch (e) {
     throw new Error(`config-loader: parse failed in ${filePath}: ${e.message}`);
   }

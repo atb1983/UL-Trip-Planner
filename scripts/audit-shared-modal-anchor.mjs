@@ -23,25 +23,29 @@
  *     them, not AFTER first user click on the wizard Next button throws
  *     `globalRenderMissionProgression is not a function`).
  *
- * Six CHECKS total + one STALE-JS guard. All MUST pass:
- *   EXPECTED-PRESENT (5):
+ * Four CHECKS total + one STALE-JS guard. All MUST pass:
+ *   EXPECTED-PRESENT (3):
  *     1. `#webapp-modal-overlay` is present in public/index.html
  *        (the shared-modal anchor parent; removed only in Phase 89 after
  *        the 8 HTML consumer files are migrated)
  *     2. `data-region="mission-dashboard"` is present
  *        (Phase 90 RENAMED from mission-setup)
- *     3. `data-region="mission-results"` is present
- *        (Phase 68 additive, RETAINED in Phase 90)
- *     4. `id="dashboard"` is present
+ *     3. `id="dashboard"` is present
  *        (Phase 90 RENAMED from id="step-0")
- *     5. `id="mission-progress-bar"` is present
- *        (Phase 90 added a NEW post-mission stepper filename; the internal
- *        id is preserved because it semantically reads as the
- *        post-mission progress bar role AND because no DOM collision
- *        exists with the wizard `#mission-progression` mount div)
- *     6. `mission-progression` appears anywhere in the rendered output
- *        (covers BOTH the mount div in Onboarding_Shell.html AND the 8
- *        CSS selectors in the renamed MissionProgression.html)
+ *
+ *   RETIRED CHECKS (PR-R5.1 green-baseline closeout):
+ *     - `data-region="mission-results"` was the marker on the legacy
+ *       `#result-view` wrapper div (which contained TripMainView +
+ *       Footer). That wrapper was removed from index-shell.html in the
+ *       P1.6 shell decommission (commit cf0ccc6) — the workspace shell
+ *       mounts the trip views directly and no source file emits the
+ *       region anymore, so the anchor is intentionally gone.
+ *     - `id="mission-progress-bar"` lives in
+ *       src/components/MissionResultsStepper.html, which is included
+ *       ONLY by src/views/TripMainView.html — itself no longer in the
+ *       shell include chain — and NavigationController deliberately
+ *       hides it per user request. It cannot appear in the rendered
+ *       output by construction.
  *
  *   EXPECTED-ABSENT (1 stale-JS guard):
  *     - `globalRenderSetupStepper` does NOT appear in public/index.html
@@ -105,20 +109,8 @@ const CHECKS = [
     phase: 'Phase 90 NAMING IMPROVEMENTS',
   },
   {
-    label: 'data-region="mission-results" (Phase 68 additive, RETAINED in Phase 90)',
-    pattern: 'data-region="mission-results"',
-    mode: 'present',
-    phase: 'Phase 68 RETAINED; Phase 90 untouched',
-  },
-  {
     label: 'id="dashboard" (Phase 90 RENAME: step-0 → dashboard)',
     pattern: 'id="dashboard"',
-    mode: 'present',
-    phase: 'Phase 90 NAMING IMPROVEMENTS',
-  },
-  {
-    label: 'id="mission-progress-bar" (Phase 90 NEW FILE: src/components/MissionResultsStepper.html — post-mission stepper)',
-    pattern: 'id="mission-progress-bar"',
     mode: 'present',
     phase: 'Phase 90 NAMING IMPROVEMENTS',
   },
@@ -189,5 +181,5 @@ if (failed) {
 
 console.log('');
 console.log('✅ Phase 68/90 anchor/rename boundary intact.');
-console.log('   6 expected anchors present + 1 stale-JS literal absent =');
+console.log('   3 expected anchors present + 1 stale-JS literal absent =');
 console.log('   public mirror reflects the source-of-truth contracts in ARCHITECTURE.md §17.4.');

@@ -155,8 +155,9 @@ function makeBrokenLocalStorage() {
  *
  * The Storage.html file is a Google Apps-Script-template .html file
  * (not a Node-loadable module). We extract the <script> body, strip
- * the <?…?> template-injection tags defensively, and runInContext
- * with a minimal { window, localStorage, __bootLog } surface. Same
+ * the GAS scriptlet template-injection tags defensively, and
+ * runInContext with a minimal { window, localStorage, __bootLog }
+ * surface. Same
  * vm-sandbox pattern as the globalParseLocationInput test in
  * js/api.service.tests.js.
  */

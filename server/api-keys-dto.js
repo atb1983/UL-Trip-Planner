@@ -1,0 +1,57 @@
+'use strict';
+
+/**
+ * server/api-keys-dto.js — PR-R1.1 masked API-key status DTO.
+ * ==========================================================
+ *
+ * The only documented place raw provider keys leave the server is the
+ * /api/auth/api-keys pair (the §3.4 migration exception that powers
+ * client-side provider calls). Every OTHER response that needs to say
+ * "is this provider configured?" uses this DTO instead of the raw values:
+ *
+ *   {
+ *     openweather:      { configured: true,  masked: '••••9f3a' },
+ *     nasa:             { configured: false, masked: '' },
+ *     ipgeolocation:    { configured: true,  masked: '••••4dd2' },
+ *     unsplash:         { configured: false, masked: '' },
+ *     openrouteservice: { configured: true,  masked: '••••01bc' }
+ *   }
+ *
+ * `masked` never contains more than the last four characters of a key, so
+ * a response leak cannot expose a usable credential. Pure function — no
+ * I/O, no globals.
+ */
+
+const API_KEY_NAMES = ['openweather', 'nasa', 'ipgeolocation', 'unsplash', 'openrouteservice'];
+
+/** Mask a key to '••••' + last 4 characters. Empty input → ''. */
+function maskKey(value) {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v) return '';
+  if (v.length <= 4) return '••••';
+  return '••••' + v.slice(-4);
+}
+
+/**
+ * Build the status DTO for an apiKeys object (plaintext or the merged
+ * effective shape). Guarantees the canonical 5 provider keys are present.
+ */
+function buildApiKeyStatusDto(apiKeys) {
+  const src = apiKeys || {};
+  const out = {};
+  for (const name of API_KEY_NAMES) {
+    const value = typeof src[name] === 'string' ? src[name] : '';
+    const trimmed = value.trim();
+    out[name] = {
+      configured: Boolean(trimmed),
+      masked: trimmed ? maskKey(value) : '',
+    };
+  }
+  return out;
+}
+
+module.exports = {
+  API_KEY_NAMES,
+  buildApiKeyStatusDto,
+  maskKey,
+};

@@ -285,6 +285,21 @@
     try { window.localStorage.setItem('td_favourite_places', JSON.stringify(places)); } catch (_) {}
   }
 
+  // PR-R1.7 deterministic mutation invalidation: after a favourites
+  // mutation, cached getFavoritePlaces entries and the inspiration
+  // widget's raw favourites cache are stale and must not be served.
+  function _invalidateFavouriteCaches() {
+    try {
+      if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+        window.AppCache.invalidateMethod('getFavoritePlaces');
+      }
+      if (window.localStorage) {
+        window.localStorage.removeItem('insp_cache_favorites');
+        window.localStorage.removeItem('insp_cache_favorites_timestamp');
+      }
+    } catch (_) {}
+  }
+
   function _loadPlaces(callback) {
     if (_allPlaces !== null) {
       if (callback) callback(_allPlaces);
@@ -328,6 +343,7 @@
     }
     _allPlaces = places;
     _saveLocal(places);
+    _invalidateFavouriteCaches();
     // Remove any previous pending save for this same id (re-save replaces it)
     _removePendingChange('save', placeObj.id);
     if (window.API && typeof window.API.rpc === 'function') {
@@ -350,6 +366,7 @@
     var places = _allPlaces || _loadFromLocal();
     _allPlaces = places.filter(function (p) { return p.id !== placeId; });
     _saveLocal(_allPlaces);
+    _invalidateFavouriteCaches();
     // Remove any pending save for this id (delete supersedes save)
     _removePendingChange('save', placeId);
     if (window.API && typeof window.API.rpc === 'function') {
@@ -375,6 +392,7 @@
     for (var di = 0; di < ids.length; di++) { idMap[ids[di]] = true; }
     _allPlaces = places.filter(function (p) { return !idMap[p.id]; });
     _saveLocal(_allPlaces);
+    _invalidateFavouriteCaches();
     _selectedIds = {};
     // Remove any pending saves for these ids (delete supersedes save)
     for (var ri = 0; ri < ids.length; ri++) { _removePendingChange('save', ids[ri]); }
@@ -2717,7 +2735,14 @@
     mount: mount,
     unmount: unmount,
     refresh: refresh,
-    getContent: function (places) { return _buildHtml(places || []); }
+    getContent: function (places) {
+      // InspectorSlot's globalShowPanel fallback calls getContent(props) with
+      // an options object (or undefined). Normalize non-array input to [] so
+      // the modal fallback renders the empty-favourites state instead of
+      // throwing (the caller swallows the throw and shows a placeholder).
+      if (!Array.isArray(places)) places = [];
+      return _buildHtml(places);
+    }
   };
 
   if (typeof window !== 'undefined') {

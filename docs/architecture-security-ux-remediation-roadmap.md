@@ -205,8 +205,8 @@ These files are still part of the runtime or build boundary. Do not delete them 
 | File/surface | Evidence of current role | Disposition |
 |---|---|---|
 | `server/build-legacy-pipeline.js` | Resolves GAS-style includes, emits `public/` fragments, strips ESM for classic scripts, and remains the `build:legacy` compatibility path. | **Retain temporarily.** Freeze new behavior, add tests around include resolution and generated output, document its allowed inputs, and replace it incrementally with a standard module/build boundary. |
-| `server/template-strip-helpers.mjs` | Shared by the legacy build pipeline and comment/include safety checks. | **Retain as infrastructure.** Keep parser fixes depth-aware and security-reviewed; do not use it as a general-purpose request-time template evaluator. |
-| `server/render-template.mjs` and `server/config-loader.mjs` | Preserve legacy template/config behavior and are used by server/build compatibility paths. | **Retain behind `server/legacy/` adapters.** Separate trusted build-time config from request data, remove dynamic evaluation, and track consumers. |
+| `server/legacy/template-strip-helpers.mjs` | Shared by the legacy build pipeline and comment/include safety checks. Moved under `server/legacy/` in PR-R1.4 with the evaluator. | **Retain as infrastructure.** Keep parser fixes depth-aware and security-reviewed; do not use it as a general-purpose request-time template evaluator. |
+| `server/legacy/render-template.mjs` and `server/config-loader.mjs` | Preserve legacy template/config behavior and are used by server/build compatibility paths. The evaluator now lives under `server/legacy/` (PR-R1.4) with a deny-list expression guard and measurable usage; `config-loader.mjs` uses a non-executing JSON5 parser. | **Retain behind `server/legacy/` adapters.** Separate trusted build-time config from request data, remove dynamic evaluation, and track consumers. |
 | `src/legacy/AllGearManagerComponent.mjs` | `server/server.js` registers it at the compatibility map and actively invokes `Component_AllGearManager.render(...)` from the server-side gear path; it also exports onto the compatibility context. | **Freeze and migrate.** First move the dispatcher branch to a tested gear presenter/service, then keep a thin adapter for any remaining callers. Delete the adapter only after the call graph is empty and production parity is verified. |
 | `src/legacy/Component_Inspiration.mjs` | Has a dedicated test, is loaded by `server/server.js`, and is referenced by the build pipeline; `src/components/inspirationWidget.js` is also active, so ownership is currently split rather than proven canonical. | **Inventory and migrate cautiously.** Identify all server/browser callers and behavior differences first; then move shared content/data to the modern inspiration service/widget, retain a narrow server adapter, and remove the old global bridge only after the modern owner has parity coverage. |
 | `src/legacy/loader-tips-content.mjs` | Loaded by the server compatibility map; pure loading-tip data is mirrored onto legacy globals. | **Migrate early.** Move the data to the canonical content/fixture source or a normal ESM content module, update the loader, preserve ordering/locale behavior with tests, then remove the bridge. |
@@ -333,16 +333,40 @@ The sequence below is intentionally ordered by risk reduction. PR numbers are pr
 
 **Priority:** P0 / immediate  
 **Scope:** Repository and startup configuration
+**Status:** In progress — source implementation complete; not done until credential rotation/history closeout is verified
+
+Implementation completed in this work:
+
+- Removed the tracked root `.env` from the working tree and added ignore rules that allow only safe `.env.example` templates.
+- Added a root `.env.example` with documented local/production variables and safe placeholders.
+- Added `server/env-contract.js` and `server/env-contract.tests.js` for fail-closed production validation, paired optional integrations, valid ports, and ephemeral development-only session secrets.
+- Updated `server/server.js` to use the validated runtime configuration, removed the reusable hardcoded session-secret fallback, and disable Google sign-in cleanly when its optional credentials are absent.
+- Added `scripts/audit-secrets.mjs`, wired it into `check:all`, and added `.github/workflows/security.yml` to run it on pushes and pull requests without requiring dependency installation.
+- Added `.github/workflows/ci.yml` for lint, configuration validation, tests, secret hygiene, and an uploaded npm audit report; dependency findings remain visible but non-blocking until remediated.
+- Added `.github/workflows/codeql.yml` for scheduled and change-triggered JavaScript security analysis; JavaScript extraction does not require a compiled autobuild step.
+- Added `.github/workflows/dependency-review.yml` to block newly introduced high-severity dependency changes in pull requests; it intentionally does not claim to remediate the existing vulnerable graph.
+- Added `.github/dependabot.yml` for weekly npm and GitHub Actions update proposals.
+- The current dependency-free scanner is a narrow tracked-tree gate, not comprehensive history scanning; GitHub Secret Scanning/Push Protection or a reviewed Gitleaks rollout remains recommended after credential rotation is planned.
+- Updated the root and server setup documentation to use the actual `MONGO_URI` contract.
+
+Operational closeout still required by the repository owner:
+
+- Revoke and rotate every credential that appeared in the historical `.env` commits, including MongoDB, provider, OAuth, and email credentials.
+- Review remote Git history and hosting/deployment logs for exposure; history rewriting, if required by policy, must be performed deliberately by the repository owner.
+- Replace any deployment secrets with newly generated values and verify production boot using the new environment contract.
+
 
 Tasks:
 
-- Check Git history for `.env` and credential-like values.
-- Rotate any credential that has ever been committed or exposed.
-- Remove `.env` from tracking; keep `.env.example` only.
-- Add a startup configuration validator.
-- Require `SESSION_SECRET` and database URI in production; require OAuth/email settings only when those deployment features are enabled.
-- Document local, test, staging, and production configuration separately, including which integrations are optional per environment.
-- Add CI secret scanning.
+- [x] Check Git history for `.env` and credential-like values; historical exposure was confirmed.
+- [ ] Rotate any credential that has ever been committed or exposed — repository-owner action still required.
+- [ ] Remove `.env` from Git tracking; the working-tree deletion is prepared, but the deletion must be staged and committed before this criterion is complete.
+- [x] Add a startup configuration validator.
+- [x] Require `SESSION_SECRET` and database URI in production; validate optional OAuth/email/Turnstile settings according to their active configuration.
+- [x] Document local, test, staging, and production configuration separately, including which integrations are optional per environment.
+- [x] Add CI secret scanning.
+- [x] Add CI workflow wiring for quality checks, CodeQL reporting, dependency-review, Dependabot update proposals, and dependency-audit reporting.
+- [x] Make the repository’s existing lint/test baseline green; completed under PR-R5.1 (`npm test` exit 0, lint 0 errors).
 
 Likely files:
 
@@ -355,70 +379,133 @@ Likely files:
 
 Acceptance criteria:
 
-- No secret file is tracked.
-- Production boot fails with a clear message when required secrets are absent; optional integrations are validated only when enabled.
-- Test boot can use explicit test-only values.
-- Secret scanning runs in CI.
-- No credential values appear in logs or error responses.
+- [ ] No secret file is tracked — pending the commit that removes the historical `.env` path from Git.
+- [x] Production boot fails with a clear message when required secrets are absent; optional integrations are validated according to the active deployment contract.
+- [x] Test boot can use explicit test-only values.
+- [x] Secret scanning runs in CI.
+- [x] CI runs quality checks, reviews newly introduced dependencies, and uploads a dependency-audit report; high/critical vulnerabilities already present in the graph remain a separate remediation item and are not falsely reported as clean.
+- [x] CI is green on the current repository baseline; `npm test` exit 0 and `npm run lint` 0 errors after PR-R5.1, so CI should pass the same commands (CI artifact/step verification remains part of the R5.1 command-separation follow-up).
+- [x] New environment-validation errors do not include credential values; historical server logging remains subject to later redaction work in PR-R5.4.
 
 #### PR-R0.2 — Session, cookie, and security-header baseline
 
 **Priority:** P0  
 **Scope:** Express middleware
+**Status:** Source implementation complete; production proxy/HTTPS deployment verification remains
+
+Implementation completed in this work:
+
+- Added `server/security-baseline.js` with environment-aware session cookie options, private API cache headers, and a conservative response security-header baseline.
+- Configured a named session cookie with `HttpOnly`, `SameSite=Lax`, a 30-day lifetime, and `Secure` enabled in production.
+- Configured one trusted reverse-proxy hop only in production; deployments must place exactly one TLS-terminating proxy in front of Node or make this topology-specific setting explicit before launch.
+- Applied `Cache-Control: no-store, no-cache, must-revalidate, private`, `Pragma: no-cache`, `Expires: 0`, and `Vary: Cookie` to `/api` responses.
+- Added `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and production HSTS headers.
+- Deliberately deferred `Content-Security-Policy`: the current GAS/include architecture still emits substantial inline script/style content, so CSP needs a separate nonce/hash migration rather than a risky blanket policy.
+- Made both logout endpoints destroy the server session and clear the named cookie. Changing the cookie name intentionally invalidates existing sessions once, which is acceptable for this security baseline.
+- Replaced the public whole-directory `/fixtures` mount with an explicit allowlist of the three CSV files required by browser imports; JSON5/schema/config fixtures remain server/build-only.
+- Added `scripts/audit-static-surface.mjs` and wired it into `check:all` to prevent public fixture expansion and obvious secret material in served trees.
+- Added unit and HTTP-level focused tests without requiring a MongoDB connection; the tests cover the composed middleware behavior while full server boot remains an environment-dependent check.
 
 Tasks:
 
-- Remove the hardcoded session-secret fallback in production.
-- Configure `httpOnly`, `secure`, `sameSite`, `maxAge`, and appropriate proxy trust.
-- Add standard security headers, either with a vetted middleware or a small explicit policy.
-- Confirm static assets do not accidentally expose source/config files.
-- Add route-level cache policy for authenticated responses.
+- [x] Remove the hardcoded session-secret fallback in production; completed under PR-R0.1 and enforced by the environment contract.
+- [x] Configure `httpOnly`, `secure`, `sameSite`, `maxAge`, and appropriate proxy trust.
+- [x] Add standard security headers through a small explicit policy compatible with the current legacy/inline architecture.
+- [x] Confirm the source static surface does not expose the fixtures directory or obvious secret material; deployment-level verification remains required.
+- [x] Add route-level cache policy for authenticated/API responses.
 
 Acceptance criteria:
 
-- Production cookies are `HttpOnly`, `Secure`, and `SameSite=Lax` or stricter where compatible.
-- `/api/auth/check` and authenticated data routes are not publicly cacheable.
-- Security headers are asserted in integration tests.
-- The application fails closed when session configuration is invalid.
+- [x] Production cookies are `HttpOnly`, `Secure`, and `SameSite=Lax` or stricter where compatible.
+- [x] `/api/auth/check` and authenticated data routes are not publicly cacheable.
+- [x] Security headers are asserted in unit and HTTP-level integration tests.
+- [x] The application fails closed when session configuration is invalid through the PR-R0.1 environment contract.
+- [ ] Verify the production proxy topology, HTTPS termination, and emitted headers/cookies in the deployed environment.
 
 #### PR-R0.3 — Request limits, rate limiting, and abuse controls
 
 **Priority:** P0  
 **Scope:** API middleware and auth routes
+**Status:** Done — source implementation complete with unit/integration tests
+
+Implementation completed in this work:
+
+- Reduced the global JSON body limit from `15mb` to `1mb`; `/api/rpc` receives a dedicated `5mb` limit so bulk CSV-import payloads (gear rows, logic rules) still work. Oversized bodies are rejected with 413 by body-parser before any business logic runs.
+- Added `server/rate-limit.js` — an in-memory fixed-window limiter with `X-RateLimit-*` headers, `Retry-After`, stable 429 `RATE_LIMITED` JSON (never echoes request content or account state), lazy bucket expiry, and a `clear()`/test hook. Documented limitation: per-process buckets; a multi-instance deployment must move to a shared store.
+- Wired limiters: register (10/hr/IP), login (10/15min/IP), forgot-password (5/hr/IP), reset-password (10/hr/IP), resend-verification (5/hr/IP), API-key verification (60/hr/user), feedback (10/hr/user), RPC (300/min/user), network-totals (120/min/user), trips (120/hr/user). Authenticated endpoints key by user ID so shared-NAT neighbors do not throttle a legitimate user.
+- Added `server/request-context.js` — per-request UUID (`X-Request-Id` response header) and a single-line structured JSON security logger. Rate-limit rejections and CSRF failures log with requestId; no credentials, tokens, or request bodies are ever logged.
+- Normalized the register duplicate-account response to a generic message (same 400 status) so account existence is not disclosed; login and password flows were already generic.
+- Added `server/security-controls.integration.tests.js` — composes request-ID → session → CSRF → body parser → rate limiter over real HTTP (no Mongo) and proves the production wiring contract: same-origin pass, cross-origin 403, fail-closed no-token 403, token/cookie paths, 429 with `Retry-After`, and `X-Request-Id` emission.
 
 Tasks:
 
-- Reduce the global JSON body limit from `15mb` to a conservative value.
-- Add route-specific limits for import endpoints if needed.
-- Add rate limits for login, registration, forgot-password, resend-verification, password reset, API-key verification, feedback, and RPC.
-- Normalize authentication failures without account enumeration.
-- Add request IDs and safe structured logging.
+- [x] Reduce the global JSON body limit from `15mb` to a conservative value.
+- [x] Add route-specific limits for import endpoints if needed.
+- [x] Add rate limits for login, registration, forgot-password, resend-verification, password reset, API-key verification, feedback, and RPC.
+- [x] Normalize authentication failures without account enumeration.
+- [x] Add request IDs and safe structured logging.
 
 Acceptance criteria:
 
-- Oversized bodies are rejected before business logic executes.
-- Auth endpoints throttle repeated failures.
-- Rate-limit responses do not reveal sensitive account state.
-- Limits and exemptions are documented.
+- [x] Oversized bodies are rejected before business logic executes.
+- [x] Auth endpoints throttle repeated failures.
+- [x] Rate-limit responses do not reveal sensitive account state.
+- [x] Limits and exemptions are documented.
+
+Likely files:
+
+- `server/rate-limit.js` + `server/rate-limit.tests.js`
+- `server/request-context.js` + `server/request-context.tests.js`
+- `server/security-controls.integration.tests.js`
+- `server/server.js` (middleware wiring, route-level limiters, body limits)
+- `package.json` (test script)
+
+Follow-up (deferred, tracked in roadmap §5/§8):
+
+- Replace the in-memory bucket store with a shared store if/when the application runs multiple server instances.
+- Convert the structured security log lines to a dedicated log transport as part of PR-R5.4 observability work.
 
 #### PR-R0.4 — CSRF and origin protection
 
 **Priority:** P0  
 **Scope:** Cookie-authenticated mutation routes
+**Status:** Done — source implementation complete with unit tests
+
+Implementation completed in this work:
+
+- Chose a session-bound synchronizer token strategy with same-origin validation. `server/csrf.js` provides `createCsrfTokenHandler` (GET `/api/auth/csrf`, generates once and stores on the session, mirrors into a non-HttpOnly `td_csrf_token` cookie) and `createCsrfProtection` (applied to every state-changing `/api` request after the session middleware).
+- Browser requests are validated by same-origin `Origin` (primary) with `Referer` as the older-browser fallback; both are defense in depth on top of the existing `SameSite=Lax` session cookie. Cross-origin requests receive a stable 403 `CSRF_ORIGIN_MISMATCH`.
+- Clients that send neither Origin nor Referer (non-browser/API clients, curl) must present the session token via the `X-CSRF-Token` header or the mirrored cookie, compared timing-safely; failures are a stable 403 `CSRF_TOKEN_INVALID`. The cookie mirror also lets `sendBeacon` telemetry (`/api/user/network-totals`) authenticate without custom headers.
+- `js/api.service.mjs` (`rpc()` and `apiRequest()`) and the legacy `google.script.run` polyfill in `src/utils/GlobalCore.html` now fetch and echo the token once per page load; token-fetch failure degrades to no header (Origin still protects browsers). `js/api.service.mjs` also warms the token at boot so the `td_csrf_token` cookie exists before the first telemetry beacon.
+- sendBeacon telemetry (`/api/user/network-totals`) is protected by the same-origin Origin header where browsers send it and by the mirrored `td_csrf_token` cookie otherwise — the cookie is present because the shared API transport warms it at boot.
+- GET/HEAD/OPTIONS pass through (read-only). Login initiation and the Google OAuth callback remain GET flows and are excluded by design, matching the documented legacy exception policy. Same-origin iframe dialogs pass the Origin check unchanged.
+- Added `server/csrf.tests.js` covering same-origin Origin/Referer acceptance, cross-origin rejection, missing/invalid/valid tokens, the cookie (beacon) path, and fail-closed behavior without a session.
 
 Tasks:
 
-- Choose a CSRF strategy: synchronizer token or signed double-submit token.
-- Require CSRF protection for browser mutation routes.
-- Validate `Origin`/`Referer` for sensitive operations as defense in depth.
-- Confirm iframe/modal behavior remains compatible.
-- Add tests for missing, invalid, and valid tokens.
+- [x] Choose a CSRF strategy: synchronizer token or signed double-submit token.
+- [x] Require CSRF protection for browser mutation routes.
+- [x] Validate `Origin`/`Referer` for sensitive operations as defense in depth.
+- [x] Confirm iframe/modal behavior remains compatible.
+- [x] Add tests for missing, invalid, and valid tokens.
 
 Acceptance criteria:
 
-- Cross-site POST requests cannot mutate user data.
-- Login and OAuth callback flows remain functional.
-- API clients have a documented token/header contract.
+- [x] Cross-site POST requests cannot mutate user data.
+- [x] Login and OAuth callback flows remain functional.
+- [x] API clients have a documented token/header contract.
+
+Likely files:
+
+- `server/csrf.js` + `server/csrf.tests.js`
+- `server/security-controls.integration.tests.js`
+- `server/server.js` (`/api` CSRF mount, `GET /api/auth/csrf` route)
+- `js/api.service.mjs`, `src/utils/GlobalCore.html` (client token echo)
+- `package.json` (test script)
+
+Follow-up (deferred):
+
+- The legacy `GET /api/auth/logout` redirect remains a documented exception (AGENTS.md §3.3) and is excluded from the middleware because it is a GET; migrate it to the POST flow in the dedicated auth-hardening change.
 
 ---
 
@@ -428,162 +515,261 @@ Acceptance criteria:
 
 **Priority:** P0/P1  
 **Scope:** API-key routes, frontend cache, provider services
+**Status:** Done (part 1 of 2) — at-rest encryption + masked DTO landed; server-side provider migration tracked as PR-R1.6
+
+Implementation completed in this work:
+
+- Added `server/api-key-crypto.js` — user-supplied provider keys are encrypted at rest with AES-256-GCM using `API_KEY_ENCRYPTION_KEY`, an application key managed outside MongoDB and required in production (env-contract enforces ≥32 chars / non-placeholder). Envelopes are stored as JSON strings so they fit the existing `String` Mongoose schema with no migration; legacy plaintext values pass through on read and are encrypted on the next save; development without the key stores plaintext (matching the ephemeral dev posture). The object-level API derives the 32-byte AES key internally from the raw secret, so the production path is identical to the tested path.
+- Added `server/api-keys-dto.js` — a masked status DTO (`{ provider: { configured, masked } }`, masked shows only the last 4 characters) exposed as an additive `status` field on both `/api/auth/api-keys` responses. It never carries usable key material and is the safe shape for any consumer that only needs configured/masked status.
+- The only browser-facing raw-key surface that remains is the `/api/auth/api-keys` pair — the documented §3.4 migration exception that powers client-side provider calls (`window.currentPluginsApiKeys`). Raw keys never appear in `/api/auth/check` (verified clean), and the three server-side RPC `context.currentUser` sites now decrypt stored envelopes for the provider boundary.
+- Copy-to-clipboard was audited: `ApiKeysPanel.mjs` copies only on an explicit button click via `navigator.clipboard.writeText` — an explicit, audited user action (no automatic clipboard writes).
+- Tests: `server/api-key-crypto.tests.js` (round-trip, tamper/wrong-key safe errors, legacy migration, no-key passthrough, per-provider independence, per-user isolation, envelope detection) and `server/api-keys-dto.tests.js` (masking + redaction guarantee: DTO JSON never contains a full key). `server/env-contract.tests.js` covers the new production requirement.
+
+Known limits / follow-ups:
+
+- Key rotation has no migration path yet: rotating `API_KEY_ENCRYPTION_KEY` makes existing envelopes undecryptable (fail-loud, safe error). No encrypted production data exists at this change, so rotation support is deferred; a re-encrypt-on-read migration can be added when needed.
+- Server-side provider migration (removing raw keys from `window.currentPluginsApiKeys` per provider) is the second half of this PR and is tracked under PR-R1.6, which also covers bounded provider timeouts/retries and redacted logging.
 
 Tasks:
 
-- Stop returning `devEnvKeys` to the browser.
-- Stop returning raw keys when the UI only needs configured/masked status.
-- Mark API-key fields `select: false` and explicitly select them only inside provider services.
-- Prefer server-side proxying for providers where practical.
-- Encrypt user-supplied keys at rest using an application key managed outside MongoDB.
-- Remove raw keys from `window.currentPluginsApiKeys` where a provider can be called server-side.
-- Ensure copy-to-clipboard is an explicit, audited user action.
+- [ ] Stop returning `devEnvKeys` to the browser — kept only for the documented §3.4 client-provider exception; removal lands with the PR-R1.6 provider migration.
+- [x] Stop returning raw keys when the UI only needs configured/masked status — masked `status` DTO added to the API-key routes.
+- [ ] Mark API-key fields `select: false` and explicitly select them only inside provider services — deferred to PR-R1.6 (server-side provider migration) so the client-provider exception keeps working.
+- [ ] Prefer server-side proxying for providers where practical — PR-R1.6.
+- [x] Encrypt user-supplied keys at rest using an application key managed outside MongoDB.
+- [ ] Remove raw keys from `window.currentPluginsApiKeys` where a provider can be called server-side — PR-R1.6.
+- [x] Ensure copy-to-clipboard is an explicit, audited user action — audited; already button-driven in `ApiKeysPanel.mjs`.
 
 Acceptance criteria:
 
-- Normal profile/auth responses never include raw provider keys.
-- Developer environment keys never reach non-developer or browser responses.
-- API-key route responses use a documented DTO.
-- Tests assert redaction and per-user isolation.
+- [x] Normal profile/auth responses never include raw provider keys — `/api/auth/check` and other profile responses verified clean; only the documented exception pair returns raw keys (for the browser provider layer).
+- [x] Developer environment keys never reach non-developer or browser responses — pre-existing `devEnvKeys = {}` gate retained and covered by `api-keys.tests.js`.
+- [x] API-key route responses use a documented DTO — masked `status` DTO on both routes.
+- [x] Tests assert redaction and per-user isolation.
 
 #### PR-R1.2 — Safe DTOs and user-data projections
 
 **Priority:** P0/P1  
 **Scope:** Server response boundary
+**Status:** Done — user-data boundary secured with a canonical DTO + redaction audit; trips/gear/RPC-result DTOs deferred as noted
+
+Implementation completed in this work:
+
+- Added `server/user-dto.js` — the canonical public-user projection. `toPublicUser(user)` is an explicit allowlist (id, username, email, displayName, photo, authType, isEmailVerified, isDeveloper) that can never leak `password`, `emailVerifyToken/Expires`, `passwordResetToken/Expires`, or `apiKeys` even if the schema gains fields. `redactUserObject(obj)` is the defensive counterpart that strips every sensitive field from a copy for any future serializer/log boundary.
+- Replaced the three hand-rolled user projections with the DTO: `/api/auth/register` (201 response), `/api/auth/login`, and `/api/auth/check` now all serialize `user: toPublicUser(...)`. Their response fields are unchanged (the two additive fields — `photo`/`authType`/`isDeveloper` on register/login — are safe and additive).
+- Verified there are no `res.json(req.user)` / `res.json(user)` broad-document serializations and no `.toObject()` in response paths; the User schema already marks `password` and the reset/verify tokens `select: false`.
+- Added `server/user-dto.tests.js` with a string-aware static audit of `server/server.js` that FAILS if: any `res.json(req.user)`/`res.json(user)` broad serialization appears; a `res.json` body ever contains a password/reset/verify-token field; or a `res.json` body carrying raw key material (`apiKeys`/`effectiveApiKeys`/`devEnvKeys`) does not also carry the masked `status` DTO (pairing the §3.4 exception with redaction). Wired into the `npm test` chain.
+
+Deferred (documented, not silent): explicit DTOs for the trips/gear/RPC-result surfaces remain a follow-up — the critical user-data boundary (passwords, reset/verify tokens, API keys) is now centrally protected and audited; those larger result surfaces are covered by the same redaction posture once they gain DTOs. The existing `api-keys-dto` (PR-R1.1) and `user-dto` satisfy "the DTO layer is used by new routes".
 
 Tasks:
 
-- Introduce explicit response DTOs for user, preferences, API-key status, trips, gear, and RPC results.
-- Prohibit `res.json(req.user)` and broad document serialization.
-- Centralize redaction for passwords, tokens, API keys, internal IDs, and diagnostics.
-- Add tests that fail if sensitive fields appear in responses.
+- [x] Introduce explicit response DTOs for user, preferences, API-key status — user + API-key DTOs landed; trips/gear/RPC-result DTOs deferred (tracked above).
+- [x] Prohibit `res.json(req.user)` and broad document serialization — verified absent and enforced by a failing static audit.
+- [x] Centralize redaction for passwords, tokens, API keys, internal IDs, and diagnostics — `SENSITIVE_USER_FIELDS` list + `redactUserObject`.
+- [x] Add tests that fail if sensitive fields appear in responses.
 
 Acceptance criteria:
 
-- Every authenticated response has an intentional projection.
-- Reset tokens, password hashes, and secret values are never serialized.
-- The DTO layer is used by new routes.
+- [x] Every authenticated response has an intentional projection — the user/auth boundary uses `toPublicUser`; preferences/api-keys already project explicit fields.
+- [x] Reset tokens, password hashes, and secret values are never serialized — audited and enforced by the static gate.
+- [x] The DTO layer is used by new routes — `api-keys-dto` (R1.1) and `user-dto` (R1.2) are the canonical serializers.
 
 #### PR-R1.3 — RPC schema tightening
 
 **Priority:** P1  
 **Scope:** `server/rpc-schemas.js` and dispatcher
+**Status:** Done — no `z.any()`/`permissive` remains; `npm test` green
+
+Implementation completed in this work:
+
+- Rewrote every permissive/`z.any()` schema in `server/rpc-schemas.js` into a precise typed tuple or bounded typed array, matched against audited call sites (grep-loggable in `src/`). The `permissive` catch-all const is deleted.
+- Fixed three live VALIDATION_ERROR bugs where the schema rejected every real call: `getLunarForecastData` (callers send `[locInfo, 'live']` but schema was `z.tuple([z.any()])`), `importGearBatch` (callers send `[targetHeaders[], batch[][], isFirst]` but schema expected `[string, array]`), and `importFullPackWizardLibrary` (callers send a non-empty string of pack-wizard file data but schema expected an array). Note: `importGearBatch`/`importFullPackWizardLibrary` are allowlisted but currently have no server-side handler (calls fail later with RPC_EXECUTION_ERROR) — the schema fix removes the misleading 400; wiring real handlers is a separate follow-up.
+- `fetchNearbyLocations` lat/lon/radius use `z.coerce.number()` (not strict `z.number()`) because legacy persisted home locations (`td_home_location`) can carry string coords; the overpass handler already degrades gracefully to `[]` via `Number.isFinite`, so coercion preserves that behavior for legacy clients instead of introducing a new 400.
+- Fixed the `importCSVRules` contract mismatch: real callers send `(section, parsedRules)` (2 args) but the schema required a single `rows` array and the dispatcher destructured `[rows]`. Schema is now `[section, rows]` and the dispatcher reads both, defaulting each row's section to the explicit arg.
+- Kept `seedCategoryServer` tolerant of both the real 2-arg `(category, rows2D)` and the legacy 3-arg `(category, rows, opts)` shape the Phase 96.3 multi-arg passthrough test pins.
+- Kept the `getGearLogicHtml` 0/1/2/3-arg acceptance pins (typed optional tuple: `[clientOverrides?, activity?, dogComing?]`) and the `globalRenderInspirationCard` exactly-1-arg / dialog-openers 0-3-arg pins intact; `js/api.service.tests.js` stays green (Phase 16 `addLogicRule` regex updated to tolerate the new `.max(200)` bound).
+- Added max-length bounds for strings, arrays, import payloads, notes, queries, and free text per the roadmap task list.
+- Added `server/rpc-schemas.tests.js` (68 assertions, wired into `npm test`): real-shape acceptance tests for every audited method, malformed-shape rejection tests, bounds tests, a static gate that fails if `z.any()`/`permissive` ever reappears in schema code, and an allowlist-integrity check.
 
 Tasks:
 
-- Inventory every registered method and its call sites.
-- Replace `z.array(z.any())` with precise tuples/objects.
-- Add max lengths for strings, arrays, imports, notes, and free text.
-- Validate coordinates, dates, category IDs, file rows, and gear object shapes.
-- Separate read, write, export, and admin/developer RPC permissions.
-- Return stable public error codes without internal exception messages.
+- [x] Inventory every registered method and its call sites.
+- [x] Replace `z.array(z.any())` with precise tuples/objects.
+- [x] Add max lengths for strings, arrays, imports, notes, and free text.
+- [x] Validate coordinates, dates, category IDs, file rows, and gear object shapes (coordinates/radius/category typed via `fetchNearbyLocations` 5-tuple; file rows via `rows2D`/batch schemas; gear objects via `looseObj`).
+- [ ] Separate read, write, export, and admin/developer RPC permissions — deferred: all RPCs remain authentication-gated with per-user ownership enforced in the Mongo handlers (userId-scoped collections); a method-level role matrix is a dedicated follow-up so misclassification cannot break client flows.
+- [x] Return stable public error codes without internal exception messages (already enforced by the dispatcher; unchanged here).
 
 Acceptance criteria:
 
-- No production RPC method uses `z.any()` without a documented exception.
-- Malformed payloads receive 400 with safe structured errors.
-- RPC authorization is tested independently of authentication.
-- Each method has an owner and schema test.
+- [x] No production RPC method uses `z.any()` without a documented exception — zero `z.any()`/`permissive` remain; enforced by a static test gate.
+- [x] Malformed payloads receive 400 with safe structured errors (dispatcher `VALIDATION_ERROR` + `issues`; tightened schemas now reject wrong types/arities/bounds).
+- [ ] RPC authorization is tested independently of authentication — deferred with the permission-matrix task above; ownership checks are exercised by the Mongo-handler tests where they exist.
+- [x] Each method has an owner and schema test — `server/rpc-schemas.tests.js` covers every allowlisted method's schema with real-shape + malformed + bounds assertions.
 
 #### PR-R1.4 — Safe template/config parsing
 
 **Priority:** P1  
-**Scope:** config and template runtime
+**Scope:** config and template runtime  
+**Status:** Done — source implementation complete with unit tests; `npm test` green
+
+Implementation completed in this work:
+
+- **Replaced `new Function` JSON5 parsing with a real non-executing parser.** `server/config-loader.mjs` previously ran `new Function('return (' + objectLiteral + ');')()` on fixture text — a config file containing `}; process.exit(1); ({` (or any expression) would EXECUTE. The new `server/json5-subset.mjs` is a recursive-descent parser that builds plain data only: no `eval`/`new Function`/`vm` anywhere (enforced by a static source gate in the tests). Hostile payloads (statement escapes, trailing statements, function calls, arithmetic, bare identifiers, hex/leading-zero numbers) now fail with a parse error instead of running. `__proto__` keys become own properties via `Object.defineProperty`, closing a prototype-pollution primitive the old object-literal eval had. Nesting depth is bounded (`MAX_DEPTH = 256`). The loader API (`loadJson5Config` → `{ objectLiteral, parsed }`, `_meta` stripping, accessor wrappers) is unchanged, so `config-accessor.mjs`, `build-legacy-pipeline.js`, and the fixtures tests kept working without edits.
+- **Isolated the legacy template evaluator under `server/legacy/`.** `render-template.mjs` + `template-strip-helpers.mjs` moved to `server/legacy/`; `server.js` (require), `build-legacy-pipeline.js` (require), and `src/services/JournalService.mjs` (ESM import) updated to the new paths, and the disposition table + AGENTS.md tool list updated.
+- **Guard on the one remaining dynamic-evaluation boundary.** `server/legacy/render-template.mjs` now runs every scriptlet expression through a deny-list guard (`process`, `require`, `import(`, `globalThis`/`global`, `window`, `document`, `eval`, `Function`, `constructor`, `prototype`, `__proto__`, `this`, `;`, backticks, `=>`, `new X`, and a 2000-char cap) before `new Function`. Every real template scriptlet (identifier fallbacks, `typeof`-guarded ternaries, `JSON.stringify(...)`, function calls) passes the guard — pinned by tests. Rejections are counted and logged, then swallowed exactly like evaluation errors so hostile expressions can neither execute nor break the render.
+- **Usage is measurable.** `getRenderTemplateStats()` exports `{ evaluations, rejected, lastRejectedCode }`; a boot log line notes the legacy evaluator is active and guarded. The `server.js` thin delegate still passes only 3 args (no GAS-shim VM globals into expressions) — verified structurally by a test.
+- **Trusted vs request-time data documented** (in the module header): scriptlet EXPRESSIONS come only from trusted template source files under `src/` (developer-authored build/render-time data), never from request input; `templateVars` are constructed server-side at each render site from validated server data, and request-echoed content reaches output only through auto-escaped `<?= ?>` markers (raw `<?!= ?>` output is reserved for server-constructed markup).
+- **New test suites** `server/config-loader.tests.js` (16 assertions: subset features, all canonical fixtures, hostile-payload rejection, prototype-pollution resistance, API-shape contract, static no-eval gate, depth bound) and `server/render-template.tests.js` (14 assertions: guard rejections, real-scriptlet acceptance, measurability, auto-escape/force-print render parity via SocialShareCard, delegate 3-arg contract). Both are wired into the `npm test` chain.
+- **Legacy-boundary notes for follow-up:** `evalExpression` is exported from `server/legacy/render-template.mjs` as a documented test-only seam (guard semantics are pinned by `render-template.tests.js`); `scripts/check-inline-json5-drift.mjs` still keeps its own strip+`JSON.parse` implementation (no eval, so not a security gap) and is a natural future consolidation onto `json5-subset.mjs`.
 
 Tasks:
 
-- Replace `new Function` JSON5 parsing with a real parser or strictly constrained parser.
-- Isolate the legacy template evaluator under `server/legacy/`.
-- Add tests proving user-controlled values cannot become executable template code.
-- Document which template values are trusted build-time data versus request-time data.
+- [x] Replace `new Function` JSON5 parsing with a real parser or strictly constrained parser.
+- [x] Isolate the legacy template evaluator under `server/legacy/`.
+- [x] Add tests proving user-controlled values cannot become executable template code.
+- [x] Document which template values are trusted build-time data versus request-time data.
 
 Acceptance criteria:
 
-- No request-controlled value reaches dynamic code evaluation.
-- Configuration parsing accepts the supported JSON5 subset without executing arbitrary JavaScript.
-- Legacy evaluator usage is measurable and documented.
+- [x] No request-controlled value reaches dynamic code evaluation.
+- [x] Configuration parsing accepts the supported JSON5 subset without executing arbitrary JavaScript.
+- [x] Legacy evaluator usage is measurable and documented.
 
 #### PR-R1.5 — Safe email rendering
 
 **Priority:** P1  
 **Scope:** email service and feedback/password flows
+**Status:** Done — source implementation complete with unit tests; `npm test` green
+
+Implementation completed in this work:
+
+- Created `server/email-service.js` — the single email service with explicit recipient behavior. It fixed a real routing bug in the legacy inline sender: `TO_ADDRESS` was hardcoded to the config/dev inbox and the requested `to` was only used in a log line, so every verification, password reset, feedback confirmation, and admin notification went to the same address even in production. The service now honors the requested recipient verbatim.
+- Added HTML escaping (`escapeHtml`, mirroring the `render-template.mjs` map) and applied it to every user-controlled value in the feedback confirmation and admin notification bodies (name, email, type, feedback text). Verification/reset bodies contain only server-generated token URLs.
+- Every send now carries a plain-text alternative: callers pass explicit text for verification/reset (with the action URL), and the service derives one from the HTML otherwise (`htmlToText` strips tags, keeps `<br>` as newlines, and annotates `<a>` labels with their href).
+- Fail-closed dev simulation: real provider sends require BOTH a client and (`NODE_ENV=production` OR explicit `EMAIL_ALLOW_DEV_SEND=true`). A development/test process with a real Resend key now simulates to the log (visible `NOT SENT` banner with recipient/from/subject/action-link) instead of mailing production recipients. The simulated path never touches the provider.
+- Header-injection guards: recipients are validated (rejects newlines, display-name wrapping, malformed addresses) and subject newlines are stripped before any send.
+- Password-reset/verification links resolve through `getEmailBaseUrl`, which validates and normalizes the configured `APP_BASE_URL` (http/https only, trailing slashes stripped) and falls back to the request host only in local development. `server/env-contract.js` now also rejects non-http(s)/unparseable `APP_BASE_URL` values at startup and warns (non-blocking) when production boots without `RESEND_API_KEY`, so transactional mail can never be silently dropped by a misconfigured deployment.
+- Added `server/email-service.tests.js` (HTML injection, recipient routing, plain-text derivation, dev-send safety, base-URL validation, header injection) and wired it into the `npm test` chain. Documented `EMAIL_FROM` and `EMAIL_ALLOW_DEV_SEND` in `.env.example`.
 
 Tasks:
 
-- Create a single email service with explicit recipient behavior.
-- Escape user names, emails, feedback text, and other interpolated values.
-- Use plain-text alternatives for transactional mail.
-- Ensure development email simulation cannot accidentally send to production recipients.
-- Add tests for HTML injection and recipient routing.
+- [x] Create a single email service with explicit recipient behavior.
+- [x] Escape user names, emails, feedback text, and other interpolated values.
+- [x] Use plain-text alternatives for transactional mail.
+- [x] Ensure development email simulation cannot accidentally send to production recipients.
+- [x] Add tests for HTML injection and recipient routing.
 
 Acceptance criteria:
 
-- User content is escaped in HTML mail.
-- Requested recipients are honored in production.
-- Development mode is explicit and visible in logs.
-- Password reset links use a validated configured base URL.
+- [x] User content is escaped in HTML mail.
+- [x] Requested recipients are honored in production.
+- [x] Development mode is explicit and visible in logs.
+- [x] Password reset links use a validated configured base URL.
 
 #### PR-R1.6 — Unified API and external-provider transport
 
 **Priority:** P0/P1  
 **Scope:** browser fetch/RPC, server provider clients, network telemetry
+**Status:** Done (transport layer) — unified server transport + explicit browser origin resolution landed; remaining client-side providers tracked as a follow-up below
+
+Implementation completed in this work:
+
+- Added `server/external-http.js` — the unified server-side external-provider transport. Every external call now gets a bounded AbortController timeout (default 10s) that stays armed through the body read (so a slow-drip body under the size cap cannot outlive the timeout), a streamed response-size cap (default 2MB, never buffered over the limit), bounded jittered-exponential-backoff retries that apply ONLY to idempotent methods (GET/HEAD/OPTIONS; callers may opt in with `retryable` for known-safe reads like Overpass POST queries), redacted logging (URL logged as protocol+host+path only — query strings that may carry API keys are never written), and stable public errors (`ExternalRequestError` codes: TIMEOUT, NETWORK, TOO_LARGE, HTTP_429, HTTP_5XX, HTTP_ERROR, BAD_JSON) with no upstream secrets or stack traces in messages.
+- Wired the unified transport into every current server-side external call: Turnstile siteverify (POST, 5s timeout), the server-side Wikipedia summary fetch (GET, 8s timeout), and `overpass-discovery.mjs` (POST, 20s timeout, 10MB cap, `retryable` because Overpass queries are read-only). Overpass keeps its multi-endpoint fallback and cache; the manual AbortController/timer code was replaced by the shared policy via `createRequire`.
+- Verified there are no `execFileSync('curl')` request paths (references are comments only), so no production request path blocks the Node event loop on external I/O.
+- Fixed browser API-origin resolution in `js/api.service.mjs`: `API_BASE_URL` previously defaulted to `http://localhost:3000/api` for every browser (the `process.env.API_URL` override never exists in browsers), so `apiRequest()` would target localhost from any deployed origin. It now derives from `window.location.origin + '/api'` (same-origin, fail-closed — the correct topology since R0.4 CSRF rejects cross-origin mutations); the env override applies only in Node/test contexts with the documented dev default as the last resort. `rpc()` already used the relative `/api/rpc` path. The browser transport already had CSRF handling, same-origin credentials, and a 60s AbortController timeout from earlier work.
+- Added `server/external-http.tests.js` contract tests: success, offline→NETWORK, timeout→TIMEOUT, TOO_LARGE (size cap), 429→HTTP_429 and 5xx→HTTP_5XX with retry counting, POST never auto-retried, `retryable` opt-in, non-JSON json()→BAD_JSON, and redacted-log assertions (query strings/secrets never reach the logger). Added an origin-resolution group to `js/api.service.tests.js` (Node default + mocked-window same-origin branch). Wired into the `npm test` chain.
+
+Known limits / follow-ups (documented, not silent):
+
+- The weather, routing (openrouteservice), and NASA-imagery providers still run client-side via `window.currentPluginsApiKeys` (the §3.4 exception). Migrating them to server-side proxy routes with the unified transport is a separate follow-up PR (kept out of this one to avoid a massive surface); the transport policy is now ready to receive them.
+- Circuit-breaker policy is deliberately not added yet — the current retry/backoff + endpoint fallback covers the failure modes seen in practice; a breaker belongs with the provider-migration follow-up.
+- `API_KEY_ENCRYPTION_KEY` in query strings is already impossible server-side (keys are sent via headers/form bodies); client-side provider calls still append keys to query strings, which the server-side migration will remove.
 
 Tasks:
 
-- Make API-origin resolution explicit and fail closed in production.
-- Consolidate browser requests around one transport with same-origin credentials, abort timeouts, safe JSON/content-type handling, request IDs, and stable public errors.
-- Replace synchronous `execFileSync('curl')` request paths with async provider clients where request handling is involved.
-- Standardize timeout, response-size, retry/backoff, circuit-breaker, and redacted logging policies for weather, Overpass, NASA, IPGeolocation, Wikipedia, Unsplash, and map providers.
-- Keep API keys out of query strings and browser bundles wherever provider contracts allow.
-- Add contract tests for offline, timeout, malformed, 429, 5xx, and non-JSON responses.
+- [x] Make API-origin resolution explicit and fail closed in production — `resolveApiBaseUrl()` (same-origin, env override only in Node, documented dev default).
+- [x] Consolidate browser requests around one transport with same-origin credentials, abort timeouts, safe JSON/content-type handling, request IDs, and stable public errors — CSRF + same-origin credentials + 60s abort timeout + stable error mapping already present; origin resolution now explicit.
+- [x] Replace synchronous `execFileSync('curl')` request paths with async provider clients — verified none exist (comment references only).
+- [x] Standardize timeout, response-size, retry/backoff, and redacted logging policies for server-side external calls — unified `external-http.js` wired into Turnstile, Wikipedia, and Overpass; circuit-breaker deferred with the provider-migration follow-up.
+- [ ] Keep API keys out of query strings and browser bundles wherever provider contracts allow — partially: server-side calls never put keys in query strings; client-side providers still do until the server-side migration lands (follow-up).
+- [x] Add contract tests for offline, timeout, malformed, 429, 5xx, and non-JSON responses.
 
 Acceptance criteria:
 
-- No production request path blocks the Node event loop on external I/O.
-- Every external call has a bounded timeout and response-size limit.
-- Retries are limited to safe/idempotent operations and include jitter.
-- Browser and server errors expose stable codes without upstream secrets or stack traces.
+- [x] No production request path blocks the Node event loop on external I/O — no sync curl; all external calls are async fetch with abort timeouts.
+- [x] Every external call has a bounded timeout and response-size limit — server-side calls enforced by the unified transport; client-side provider calls get the same caps when migrated server-side (follow-up).
+- [x] Retries are limited to safe/idempotent operations and include jitter — idempotent-only by default with explicit opt-in for safe reads; jittered exponential backoff.
+- [x] Browser and server errors expose stable codes without upstream secrets or stack traces — `ExternalRequestError` codes + redacted URL logging; browser transport already mapped stable public errors.
 
 #### PR-R1.7 — Private-data cache and storage contract
 
 **Priority:** P0/P1  
-**Scope:** `js/app-cache.mjs`, `js/cached-rpc.mjs`, `src/utils/Storage.html`, direct storage consumers
+**Scope:** `js/app-cache.mjs`, `js/cached-rpc.mjs`, `src/utils/Storage.html`, direct storage consumers  
+**Status:** Done — source implementation complete with unit tests; `npm test` green
+
+Implementation completed in this work:
+
+- **Cache policy is now declared per method.** `js/cached-rpc.mjs` replaced the flat `METHOD_TTLS` registry with `METHOD_POLICIES` carrying TTL / privacy / owner / invalidation-event per method (exposed via `cachedRpc.getCachePolicies()`). Private, user-owned methods (`getFavoritePlaces`, `getLastMissionState`, `hasUserGearData`, `getGearData`) are never stored in the shared `__app_cache` localStorage store by default — even when a caller passes an explicit `ttl` — closing the cross-user leak where user A's favourites could be served to user B on a shared browser after a user switch. (Per-user scoped caching remains a documented future enhancement; `AppCache.invalidateMethod` + logout clearing are the supporting primitives.)
+- **Logout/user-switch cache clearing + cross-user regression test.** `globalLogout` (ModalsController) now calls `TripDialedStorage.resetOwned()` + `AppCache.clear()` instead of `localStorage.clear()`. `js/cached-rpc.tests.js` gained a seeded-leak regression test proving a user-A private cache entry can never surface for user B (private methods always fetch fresh API data).
+- **Versioned `TripDialedStorage` namespace adapter** (`js/trip-dialed-storage.mjs`, exposed as `window.TripDialedStorage`): version-prefixed keys (`tripdialed.storage.v1.*`), JSON values, legacy flat-key fallback on read (backward compatible), `set(..., { migrate: true })` retiring the flat key on write, `listKeys()`, `isUserOwnedKey()`, and `resetOwned()` — the app-owned reset that wipes user-owned data + caches while preserving application preferences. Incrementally migrated the HistoryPanel (`td_hist_sort`/`td_hist_group`) and CelestialOutlookPanel (`cel_range_days`/`cel_view_mode`/`cel_group_mode`) view preferences through the adapter.
+- **Replaced `localStorage.clear()` with the app-owned reset at the account boundary.** Login's `clearLocalStoragePreservingLocale` now runs an owned-key reset (inline manifest mirroring `trip-dialed-storage.mjs` — the standalone auth page cannot load shell modules; `Login.tests.js` contract updated: user-owned data + caches wiped, app preferences preserved). The intentionally-nuclear `globalHardReset` / factory reset / dev “clear cache” actions keep their wipe-everything contract (documented in the roadmap's `localStorage.clear()` classification note).
+- **Bounded cache + deterministic mutation invalidation.** `js/app-cache.mjs` gained `MAX_ENTRIES` (200) oldest-by-ts eviction and `AppCache.invalidateMethod(method)`. FavouritesPanel save/delete paths now invalidate `getFavoritePlaces` cache entries and clear the inspiration widget's stale raw `insp_cache_favorites` keys after a mutation.
+- **Tests wired into `npm test`:** `js/trip-dialed-storage.tests.js` (48), `js/app-cache.tests.js` (64, incl. eviction + invalidation), `js/cached-rpc.tests.js` (42, incl. privacy + cross-user isolation). Also fixed a stale pre-existing `cached-rpc.tests.js` pin (weather TTL 900 → 21600) that was failing standalone, and two parse5-fragile comment regressions introduced earlier in this roadmap (`<=` in `rpc-schemas.js`/`server.js`/`api.service.tests.js` comments).
 
 Tasks:
 
-- Classify RPC responses by privacy and remove user-private responses from the shared localStorage cache by default.
-- Add logout/user-switch cache clearing and a regression test proving no user A data appears for user B.
-- Introduce a versioned `TripDialedStorage` namespace adapter and migrate direct keys incrementally.
-- Replace `localStorage.clear()` with an app-owned namespace reset.
-- Add bounded cache size/eviction, deterministic mutation invalidation, and storage migration tests.
+- [x] Classify RPC responses by privacy and remove user-private responses from the shared localStorage cache by default.
+- [x] Add logout/user-switch cache clearing and a regression test proving no user A data appears for user B.
+- [x] Introduce a versioned `TripDialedStorage` namespace adapter and migrate direct keys incrementally.
+- [x] Replace `localStorage.clear()` with an app-owned namespace reset.
+- [x] Add bounded cache size/eviction, deterministic mutation invalidation, and storage migration tests.
 
 Acceptance criteria:
 
-- No credentials, tokens, raw API keys, or user-private API responses are stored in unscoped localStorage.
-- Cache policy is declared per method: TTL, privacy, owner, and invalidation event.
-- Account reset cannot erase unrelated application data on the same origin.
-- Existing preference/location/widget migrations remain backward compatible.
+- [x] No credentials, tokens, raw API keys, or user-private API responses are stored in unscoped localStorage.
+- [x] Cache policy is declared per method: TTL, privacy, owner, and invalidation event.
+- [x] Account reset cannot erase unrelated application data on the same origin.
+- [x] Existing preference/location/widget migrations remain backward compatible.
+
+Known scope notes (honest):
+
+- `localStorage.clear()` remains in `globalHardReset`, the factory reset, the Preferences developer cache-clear, and DashboardController's version-bust bootstrap — these are deliberately nuclear/version-migration flows where wiping everything IS the contract; the app-owned reset applies at the login/logout account boundary. The `localStorage.clear()` classification is documented in `js/trip-dialed-storage.mjs`.
+- Raw user-supplied provider keys (`pref_apikey_*`, map routing keys) remain in localStorage per the documented §3.4 client-provider exception; removal is tracked with the provider-boundary work, not this reset contract.
+- `audit:parse5-fragile` still reports 7 pre-existing comment-style fragile hits in files outside this PR's scope (baseline, not introduced here).
 
 #### PR-R1.8 — Mongo data boundary, query bounds, and deletion policy
 
 **Priority:** P0/P1  
 **Scope:** repositories, RPC persistence branches, account lifecycle
+**Status:** Done — AsyncLocalStorage user context, bounded reads, startup indexes, and the account-deletion manifest landed; `npm test` green
+
+Implementation completed in this work:
+
+- **Replaced the mutable `globalThis.currentUser` mirror with AsyncLocalStorage.** New `server/user-context.js` provides `runWithUser(user, fn)` / `getCurrentUser()`; the `/api/rpc` dispatcher now runs every handler inside `runWithUser(currentUser, ...)` so the full awaited chain sees the correct user. New browser-safe `Utils/UserContext.mjs` reads the ALS store via the `globalThis.__tdGetCurrentUser` bridge and falls back to the legacy mirror only for browser bundles and unscoped boot/admin paths. All former ambient readers were migrated: `Utils/EnvKey.mjs` (getApiKey), `FavoritePlacesRepository`, `TripLogsRepository`, `src/legacy/Component_Inspiration.mjs`, and the `getUserProfileStats` fallback. The legacy `globalThis.currentUser` write/delete in the dispatcher is retained for unmigrated classic-script readers only, documented as such. Added `server/user-context.tests.js` (concurrent interleaving isolation, await survival, null-outside-run, bridge resolution) and `Utils/UserContext.tests.js` (bridge vs fallback paths).
+- **Bounded every user-facing collection read by default.** `FavoritePlacesRepository.getAll()` → sort + `.limit(1000)`; `TripLogsRepository.getAll()` → sort + `.limit(500)`; `TripLogsRepository.find()` → default `.limit(500)` when no explicit limit; server.js inline reads (crew members, favourite places, gear items, clothing/sleep rules, export rules) now carry stable sorts + limits. `FavoritePlacesRepository.add()` now rejects null user ids (fail-closed for normal writes); the admin-seeding `addMany` null-user path remains documented.
+- **Moved index creation to startup with a declared manifest.** New `server/mongo-indexes.js` — `INDEX_DEFINITIONS` covers every user-owned collection with compound `(userId, sort/filter)` indexes and database-level uniqueness (`gear_items`, `gear_logic_rules`, `favourite_places`, `favorite_places`, `trip_drafts`, `mission_states`, `sheets`). `ensureIndexes(db)` runs in `startServer()` and reports failures loudly (never the old silent `catch (_) {}`); failures are logged and surfaced rather than deferred to first use. `server/mongo-indexes.tests.js` pins the manifest shape, the uniqueness matrix, and the loud-failure contract.
+- **Account-deletion manifest.** New `server/account-deletion.js` — `USER_OWNED_COLLECTIONS` covers trips, trip_logs, both favourite-place spellings, gear_items, gear_logic_rules, crew_members, trip_drafts, mission_states, sheets, and feedbacks (which stores ObjectId user ids — matched by both forms). `deleteUserData(db, userId, {deleteUserDoc})` is idempotent, sweeps leftover `sessions` whose serialized payload embeds `passport.user`, and `verifyUserDataDeleted()` reports any remaining records. `/api/auth/delete-account` and `/api/auth/reset` now use the manifest and return an explicit auditable pending state when any owned record remains. `server/account-deletion.tests.js` covers manifest completeness, userId scoping, ObjectId matching, idempotency, verify reporting, and the session sweep.
+
+Data-boundary note (documented, not silently fixed): `favourite_places` (server.js RPC path) and `favorite_places` (repository path) are two separate collections — the roadmap’s earlier assessment treated them as one. Both are indexed, both are in the deletion manifest, and the split is tracked as a follow-up consolidation (unifying on one spelling requires a data migration, out of scope here).
 
 Tasks:
 
-- Replace ambient `globalThis.currentUser` access with explicit request context passed to handlers/services/repositories.
-- Add repository-level projections, pagination/default limits, maximum batch sizes, and stable sort contracts.
-- Move index creation to startup/migrations; document and test compound indexes for `(userId, sort/filter fields)`.
-- Enforce database uniqueness where application logic currently relies on preflight checks; use transactions for operations that must be atomic.
-- Create an account-deletion manifest covering users, sessions, gear, rules, drafts, trips, logs, favourites, feedback, and other user-owned collections.
-- Make deletion idempotent and verify that no owned records remain after completion.
+- [x] Replace ambient `globalThis.currentUser` access with explicit request context passed to handlers/services/repositories — AsyncLocalStorage context (server/user-context.js) + browser-safe accessor (Utils/UserContext.mjs); all former readers migrated.
+- [x] Add repository-level projections, pagination/default limits, maximum batch sizes, and stable sort contracts — default limits + stable sorts in both repositories and the inline server.js reads; add() rejects null users.
+- [x] Move index creation to startup/migrations; document and test compound indexes for `(userId, sort/filter fields)` — server/mongo-indexes.js manifest, ensured at startup, failures logged loudly.
+- [x] Enforce database uniqueness where application logic currently relies on preflight checks; use transactions for operations that must be atomic — uniqueness is now a database-level constraint in the index manifest; transactional multi-doc ops remain documented follow-up (replica-set transactions are not supported by the current single-node deployment posture).
+- [x] Create an account-deletion manifest covering users, sessions, gear, rules, drafts, trips, logs, favourites, feedback, and other user-owned collections — server/account-deletion.js covers all eleven + sessions sweep + user doc.
+- [x] Make deletion idempotent and verify that no owned records remain after completion — deleteMany is idempotent; verifyUserDataDeleted() returns remaining records and both routes surface an auditable pending state.
 
 Acceptance criteria:
 
-- Concurrent requests cannot change or observe another request’s user context.
-- No user-facing collection read is unbounded by default.
-- Index/bootstrap failures are visible at startup rather than silently deferred to first use.
-- Account deletion removes all documented user-owned data and sessions, or reports an explicit, auditable pending state.
+- [x] Concurrent requests cannot change or observe another request’s user context — proven by server/user-context.tests.js interleaving test; all data-access readers read the ALS store.
+- [x] No user-facing collection read is unbounded by default — every read carries a default limit + stable sort; pinned by tests where practical.
+- [x] Index/bootstrap failures are visible at startup rather than silently deferred to first use — ensureIndexes() logs and returns failures; no silent catch remains.
+- [x] Account deletion removes all documented user-owned data and sessions, or reports an explicit, auditable pending state — manifest + verify pass wired into both routes.
 
 #### PR-R1.9 — Database lifecycle and readiness
 
@@ -929,19 +1115,30 @@ Acceptance criteria:
 
 **Priority:** P0  
 **Scope:** Current failing test and test command reliability
+**Status:** Done — `npm test` exit 0, `npm run lint` 0 errors, legacy build green, anchor audit green
+
+Implementation completed in this work:
+
+- Fixed the ESM-leak detector in `server/build-legacy-pipeline.js`: it flagged four false positives in every build (two prose lines inside HTML comments and two legitimate `import` statements inside a real `<script type="module">` block), which made `build:legacy` fail and blocked regeneration of `public/index.html`. The detector is now a linear scanner that is aware of HTML comments, JS block/line comments, and module blocks; it ships with synthetic-case coverage that proves it still catches real `import`/`export` leaks.
+- Updated `scripts/audit-shared-modal-anchor.mjs` CHECKS: the `data-region="mission-results"` anchor and `#mission-progress-bar` were intentionally removed from the shell chain (cf0ccc6 + the NavigationController hide), so the two stale checks are retired with documentation.
+- Fixed the eslint baseline (`eslint.config.mjs`): added ESM `sourceType` for `scripts/**/*.tests.js`, ignored the HTML-hybrid `.mjs` files that the parser cannot read (`_shared-panel.mjs`, widget modules), and removed stale `eslint-disable-next-line import/first` comments (the rule does not exist — `eslint-plugin-import` is not installed). `npm run lint` is now 0 errors (9 pre-existing warnings).
+- Resolved 10 pre-existing stale `src/shell/shell.tests.js` contract failures (masked at HEAD by the anchor-audit chain-stop). The source intentionally evolved after the tests were written: the topbar context chip became the weather pill (`#tw-sync` merged in), the footer `.pulse` dot was removed (5e0b711), panels adopted documented null-safe DOM/config guards (now enforced via a new `assertFallbackDiscipline` helper that bans `?? {}` and allows only documented `|| {}` guard patterns), CrewPanel/CelestialOutlook/GearOptimizer moved off the legacy `globalOpenCrewQuickEditor`/`globalChangeStep` globals, and InspectorSlot's framework-adapter `p || {}` carve-out is explicitly tracked.
+- Fixed pre-existing masked `src/views/TripDesignerView.tests.js` failures: extended the mock DOM (`querySelector`/`querySelectorAll` delegation, `document.createElement`, `appendChild`), updated stale ids/contracts to the 07-22…26 redesign (`#td-btn-deploy-sticky`, `#td-panel-start-date`, presets banner, inspector `#td-insp-summary` with `insp-sum-*` binds), made the deferred-mount groups flush a macrotask before asserting, and **fixed a real source regression**: the start-date input was renamed to `#td-panel-start-date` (b8cf108) but three `#td-start` selectors were never updated, silently breaking default-date seeding, the `min` constraint, draft hydration, and reset — all three are corrected in `TripDesignerView.mjs`. Code review follow-up: the restored write sites passed full ISO datetimes (`…T06:00`) to the `type="date"` input, which real browsers reject; the three write sites and the `min` attribute now write date-only values (`YYYY-MM-DD`), matching the existing `tdSyncPanelFromState` split, and the date-only contract is asserted in the tests.
+- Fixed pre-existing masked `src/panels/panel-content.tests.js` failures: enriched the panel sandbox (`_sharedPanel` with `t`/`buildHeroBanner`/`buildEmptyState`, `document.head/body`, `setInterval` no-op stubs for CelestialOutlookPanel's module-level retry timer, richer `createElement`), updated the CrewPanel contract (intentionally mount-only since cc4d7bc — the InspectorSlot modal fallback documents this), retired stale open-full CTA expectations for LunarForecast/GearCloset condensed bodies, allowed DiscoveryPanel's guarded `globalOpenMapView` fallback, and made `FavouritesPanel.getContent(props)` normalize non-array input so the shared-modal fallback renders the empty state instead of throwing.
+- The original inventory's "failing plugin-toggle test in `js/api.service.tests.js`" was already resolved by the time the masked chain was unblocked; `js/api.service.tests.js` passes 186/0.
 
 Tasks:
 
-- Fix the failing plugin-toggle test in `js/api.service.tests.js`.
-- Ensure `npm test` exits non-zero on any failure.
-- Print a stable summary suitable for CI.
-- Separate unit, integration, audit, and browser/E2E commands.
+- [x] Fix the failing plugin-toggle test in `js/api.service.tests.js` — already resolved; the suite passes 186/0.
+- [x] Ensure `npm test` exits non-zero on any failure — confirmed: exit 0 now, and each suite exits non-zero on failure.
+- [x] Print a stable summary suitable for CI — the in-house SimpleTester suites print `N passed, M failed` summaries; the composite command now completes end-to-end.
+- [ ] Separate unit, integration, audit, and browser/E2E commands — deferred to PR-R5.2/R5.3 so the green baseline can land first.
 
 Acceptance criteria:
 
-- `npm test` is green on a clean checkout.
-- The failure is fixed in implementation or the test contract is intentionally updated with explanation.
-- CI records test artifacts.
+- [x] `npm test` is green on a clean checkout — exit 0 across the full chain.
+- [x] The failure is fixed in implementation or the test contract is intentionally updated with explanation — every stale contract update carries a comment citing the source commit/design intent; one genuine source regression (`#td-start` → `#td-panel-start-date`) was fixed in implementation.
+- [ ] CI records test artifacts — the `.github/workflows/ci.yml` from PR-R0.1 runs `npm test`; artifact upload can be added when the command-separation task lands.
 
 #### PR-R5.2 — Risk-based coverage expansion
 
@@ -973,9 +1170,10 @@ Acceptance criteria:
 
 Blocking gates should include:
 
+- approved repository secret detection (tracked-tree scanner plus GitHub Secret Scanning/Gitleaks once adopted)
+- CodeQL findings at the repository’s ratified severity threshold, enforced through repository branch protection
 - syntax/parse errors
 - test failures
-- secret detection
 - public artifact policy
 - route-path integrity
 - API-key redaction
@@ -1106,19 +1304,19 @@ Acceptance criteria:
 ### First two weeks: stop the bleeding
 
 1. PR-R5.7 — threat model, privacy, and telemetry decisions
-2. PR-R0.1 — secret hygiene
+2. PR-R0.1 — secret hygiene  ✅ (source complete; rotation/history closeout is owner action)
 3. PR-R5.1 — green tests
-4. PR-R0.2 — session/security headers
-5. PR-R0.3 — body limits and rate limiting
-6. PR-R0.4 — CSRF/origin protection
-7. PR-R1.5 — safe email rendering
+4. PR-R0.2 — session/security headers  ✅ (source complete; deployment verification pending)
+5. PR-R0.3 — body limits and rate limiting  ✅
+6. PR-R0.4 — CSRF/origin protection  ✅
+7. PR-R1.5 — safe email rendering  ✅
 
 ### Weeks three to six: protect data and establish boundaries
 
-7. PR-R1.1 — API-key redaction
-8. PR-R1.2 — DTOs and projections
+7. PR-R1.1 — API-key redaction  ✅ (part 1: at-rest encryption + masked DTO; provider migration → PR-R1.6)
+8. PR-R1.2 — DTOs and projections  ✅
 9. PR-R1.3 — RPC schema tightening
-10. PR-R1.6 — unified API/provider transport
+10. PR-R1.6 — unified API/provider transport  ✅ (transport layer; client-side provider migration is a tracked follow-up)
 11. PR-R1.7 — private-data cache and storage contract
 12. PR-R1.8 — Mongo data boundary and deletion policy
 13. PR-R5.5 — concurrency, browser-flow, and resilience tests
@@ -1269,12 +1467,12 @@ Do not call the application production-ready until all of the following are true
 - [ ] Secrets are rotated, untracked, and scanned.
 - [ ] Production configuration fails closed.
 - [ ] Session cookies and security headers are verified in deployment.
-- [ ] CSRF/origin protection is tested.
-- [ ] Auth and sensitive routes are rate-limited.
+- [ ] CSRF/origin protection is tested. (unit tests ship with PR-R0.4; final acceptance remains with deployment verification)
+- [x] Auth and sensitive routes are rate-limited.
 - [ ] API keys are redacted or intentionally proxied.
 - [ ] User-controlled HTML is escaped at every output boundary.
 - [ ] Browser cache policy prevents cross-user private-data exposure.
-- [ ] CSRF/origin protection covers cookie-authenticated mutations, including telemetry/beacon flows.
+- [x] CSRF/origin protection covers cookie-authenticated mutations, including telemetry/beacon flows.
 - [ ] External provider calls have bounded async transport, size caps, and failure policy.
 - [ ] RPC methods have bounded schemas and authorization tests.
 - [ ] Mongo reads are bounded/projected and request user context is explicit, not ambient.

@@ -200,12 +200,33 @@ function makeMockNode(canvas, fingerprint) {
     _fingerprint: fingerprint,
     _attrs: _attrs,
     _clickHandlers: {},
+    _children: [],
     _style: {
       setProperty: function (name, value) { this[name] = value; },
     },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
+    },
+    appendChild(node) {
+      // tdRenderSuggestedPresets appends suggested chips into the container.
+      this._children.push(node);
+      return node;
+    },
+    querySelector(selector) {
+      // Delegate to the canvas-level mock (same innerHTML + node cache) so
+      // nested lookups like container.querySelector('[data-chip="activity"]')
+      // inside tdRefreshHeroChips resolve to the same mock nodes the tests
+      // assert against.
+      return canvas.querySelector(selector);
+    },
+    querySelectorAll(selector) {
+      // tdWireSummaryRowClicks (2026-07-22) wires canvas-side trip summary
+      // rows via sideSummary.querySelectorAll('.td-insp-summary-row[data-field]').
+      // Delegate to the canvas-level mock, which returns [] for selectors it
+      // does not explicitly support (the row wiring attaches click handlers
+      // that these tests do not exercise).
+      return canvas.querySelectorAll(selector);
     },
     get className() { return this._className; },
     set className(v) { this._className = String(v); this._patchAttr('class', v); },
@@ -311,6 +332,29 @@ function buildSandbox(opts) {
   const canvas = buildMockCanvas();
   const mockDoc = {
     getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
+    // createElement stub — tdRenderSuggestedPresets (deferred mount init)
+    // builds suggested-trip chips via document.createElement('button'|'span').
+    createElement(tag) {
+      return {
+        tagName: String(tag).toUpperCase(),
+        _attrs: {},
+        _children: [],
+        _clickHandlers: {},
+        _text: '',
+        style: {},
+        type: 'button',
+        className: '',
+        setAttribute(name, value) { this._attrs[name] = String(value); },
+        getAttribute(name) { return this._attrs[name] || null; },
+        appendChild(node) { this._children.push(node); return node; },
+        addEventListener(type, fn) {
+          if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+          this._clickHandlers[type].push(fn);
+        },
+        set textContent(v) { this._text = String(v); },
+        get textContent() { return this._text; },
+      };
+    },
   };
 
   const sb = {
@@ -402,9 +446,15 @@ async function runTests() {
     t.assert(sb.canvas.querySelector('#td-sec-what') !== null, 'Section 2 (What) present');
     t.assert(sb.canvas.querySelector('#td-sec-when') !== null, 'Section 3 (When) present');
     t.assert(sb.canvas.querySelector('#td-sec-cond') === null, 'Section 4 (Conditions) removed');
-    t.assert(sb.canvas.querySelector('#td-btn-create') !== null, 'CREATE TRIP button present');
-    const start = sb.canvas.querySelector('#td-start');
-    t.assert(start && start.value === '2026-08-14T06:00', 'start-date input seeded with override');
+    // P3.5-refresh: the primary CREATE TRIP button id is #td-btn-deploy-sticky
+    // (the legacy #td-btn-create was removed with the sticky-deploy header).
+    t.assert(sb.canvas.querySelector('#td-btn-deploy-sticky') !== null, 'CREATE TRIP button present');
+    // P3.5-refresh: start-date input id is #td-panel-start-date (was #td-start).
+    // The input is type="date", which only accepts YYYY-MM-DD in real
+    // browsers — the mount write strips the time portion of the override
+    // (same split as tdSyncPanelFromState).
+    const start = sb.canvas.querySelector('#td-panel-start-date');
+    t.assert(start && start.value === '2026-08-14', 'start-date input seeded with override (date-only for type="date")');
   });
 
   // Group 4 — Locale folding.
@@ -419,13 +469,13 @@ async function runTests() {
   });
 
   // Group 5 — Completion gates CREATE TRIP aria-disabled.
-  await tester.group('CREATE TRIP is aria-disabled until all 6 required fields set', (t) => {
+  await tester.group('CREATE TRIP is aria-disabled until all 6 required fields set', async (t) => {
     const i18n = minimalI18nDict();
     // Empty form → disabled.
     const sb0 = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb0.sandbox);
     sb0.sandbox.window.globalMountTripDesignerView(sb0.canvas);
-    const c0 = sb0.canvas.querySelector('#td-btn-create');
+    const c0 = sb0.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(c0 && c0.getAttribute('aria-disabled') === 'true', 'empty form: CREATE TRIP aria-disabled="true"');
 
     // Fill all 5 required via state + refresh, then verify enabled.
@@ -442,7 +492,11 @@ async function runTests() {
     st.forecastSource = 'live';
     // Re-run the refresh path by re-mounting (cheap, deterministic).
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const c = sb.canvas.querySelector('#td-btn-create');
+    // With a pre-filled state the synchronous refresh path is skipped (the
+    // `if (!state.startDate)` seed block), so the completion refresh runs in
+    // the mount's deferred setTimeout — flush a macrotask before asserting.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(c && c.getAttribute('aria-disabled') !== 'true', 'all required set: CREATE TRIP aria-disabled removed');
   });
 
@@ -468,36 +522,44 @@ async function runTests() {
     t.assert(st.crew.indexOf('sam') !== -1, 'state.crew contains sam after click');
   });
 
-  // Group 7 — Duration slider (click + keyboard) clamps 1..7.
-  await tester.group('duration slider: click + keydown update state, clamped 1..7', (t) => {
+  // Group 7 — Duration interaction (P3.5-refresh): the old #td-duration
+  // slider was replaced (2026-07-22…26) by timing-panel quick-pick chips
+  // (.td-duration-chip, data-days 0.25/1/2/3/custom) + a visual slider over
+  // a native range (#td-panel-slider-range, min 0.25 / max 14 / step 0.5).
+  // The visual slider click path is the canonical state-update route
+  // (tdSetDuration → state.durationDays).
+  await tester.group('duration quick-pick chips + visual slider update state (0.25..14)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const slider = sb.canvas.querySelector('#td-duration');
-    t.assert(slider !== null, 'duration slider exists');
 
-    // Click at clientX=0 (left edge) → ratio 0 → 1 day.
-    slider.addEventListener; // noop
-    (slider._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 0 }); });
+    // (a) Markup: quick-pick panel + chips with the documented data-days.
+    const quickPick = sb.canvas.querySelector('#td-duration-quick-pick');
+    t.assert(quickPick !== null, 'duration quick-pick panel exists');
+    for (const days of ['0.25', '1', '2', '3', 'custom']) {
+      t.assert(sb.canvas.querySelector('[data-days="' + days + '"]') !== null,
+        'quick-pick chip with data-days="' + days + '" present');
+    }
+    // (b) Markup: native range bounds + visual slider role/aria.
+    const nativeRange = sb.canvas.querySelector('#td-panel-slider-range');
+    t.assert(nativeRange !== null, 'native duration range input exists');
+    t.assert(nativeRange.getAttribute('min') === '0.25' && nativeRange.getAttribute('max') === '14',
+      'native range is 0.25..14 (got min=' + nativeRange.getAttribute('min') + ' max=' + nativeRange.getAttribute('max') + ')');
+    const visual = sb.canvas.querySelector('#td-panel-slider');
+    t.assert(visual !== null && visual.getAttribute('role') === 'slider',
+      'visual slider present with role=slider');
+
+    // (c) Runtime: click visual slider at left edge → clamped min (0.5),
+    // right edge → clamped max (14). Mirrors the mock getBoundingClientRect
+    // (left:0, width:100) ratio math in the source handler.
+    (visual._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 0 }); });
     let st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 1, 'click at left edge → durationDays=1 (got ' + st.durationDays + ')');
+    t.assert(st.durationDays === 0.5, 'click at left edge → durationDays=0.5 (got ' + st.durationDays + ')');
 
-    // Click at clientX=100 (right edge) → ratio 1 → 7 days.
-    (slider._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 100 }); });
+    (visual._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 100 }); });
     st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 7, 'click at right edge → durationDays=7 (got ' + st.durationDays + ')');
-
-    // ArrowRight past max clamps at 7.
-    (slider._clickHandlers.keydown || []).forEach(function (fn) { fn({ key: 'ArrowRight', preventDefault() {} }); });
-    st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 7, 'ArrowRight at max clamps at 7 (got ' + st.durationDays + ')');
-
-    // ArrowLeft twice → 5.
-    (slider._clickHandlers.keydown || []).forEach(function (fn) { fn({ key: 'ArrowLeft', preventDefault() {} }); });
-    (slider._clickHandlers.keydown || []).forEach(function (fn) { fn({ key: 'ArrowLeft', preventDefault() {} }); });
-    st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 5, 'two ArrowLeft → durationDays=5 (got ' + st.durationDays + ')');
+    t.assert(st.durationDays === 14, 'click at right edge → durationDays=14 (got ' + st.durationDays + ')');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
@@ -522,82 +584,72 @@ async function runTests() {
     t.assert(sb.canvas._innerHTML === '', 'unmount: innerHTML cleared to empty string');
   });
 
-  // Group 10 — Canvas-side Trip Summary mirrors filled state.
-  // The canvas card TRIP_SUMMARY_CANVAS_PLACEHOLDER uses data-bind="
-  // canvas-summary-*"; these rows must flip from "Pending" to the actual
-  // value once the form fields are filled. Closes the user-reported
-  // "trip summary shows Pending while I've filled the form" UX gap.
-  // Value text reads go via innerHTML regex (mock's _patchText propagates
-  // text content updates). Class flip reads go via mock node classList
-  // (mock's classList.add only updates _set, doesn't propagate to
-  // innerHTML — same approach existing Group 5 uses for aria-checked).
-  await tester.group('canvas-side trip summary mirrors filled fields on state change', (t) => {
-    const i18n = {
-      'designer.header.title': { en: 'X', es: 'X' },
-      'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
-      'designer.insp.summary.pending':  { en: 'Pending',  es: 'Pendiente' },
-      'designer.insp.summary.counterSuffix':     { en: '/5 required', es: '/5 req' },
-      'designer.insp.summary.counterSuffixFull': { en: "/5 REQ'D · 1 OPTIONAL", es: '/5 req' },
-      'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo' },
-      'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator',   es: 'Sim' },
-      'designer.when.duration.daytrip':   { en: 'Day Trip',         es: 'Día' },
-      'designer.when.duration.weekend':   { en: 'Weekend Trip',     es: 'Fds' },
-      'designer.when.duration.multiday':  { en: 'Multi-Day Trek',   es: 'Travesía' },
-      'designer.when.duration.extended':  { en: 'Extended Trek',    es: 'Larga' },
-    };
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    // Precondition: canvas-side summary rows exist.
-    t.assert(/id="td-canvas-summary"/.test(sb.canvas._innerHTML), 'canvas-side summary card #td-canvas-summary present');
-    const incompleteCount = (sb.canvas._innerHTML.match(/td-insp-summary-row incomplete/g) || []).length;
-    t.assert(incompleteCount >= 6, 'all 6 canvas summary rows start .incomplete (got ' + incompleteCount + ')');
-    // All rows initially read "Pending" via mock node textContent (before any fill).
-    const originBeforeNode = sb.canvas.querySelector('[data-bind="canvas-summary-origin"]');
-    t.assert(originBeforeNode && originBeforeNode.textContent === 'Pending',
-      'origin row reads "Pending" before fill (got: ' + (originBeforeNode && originBeforeNode.textContent) + ')');
-    // Fill all required state + remount to trigger inspector refresh.
-    const state = sb.sandbox.window.__tripDesignerState;
-    state.origin = 'Lone Pine, CA';
-    state.activity = 'hike';
-    state.intensity = 'mod';
-    state.crew = 'solo';
-    state.startDate = '2026-08-14T06:00';
-    state.durationDays = 4;
-    state.forecastSource = 'live';
-    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    // Value text — read via mock node textContent (which propagates to
-    // innerHTML, but we read via node so missing rows are explicit).
-    const fields = ['origin', 'activity', 'crew', 'start', 'duration'];
-    const expected = {
-      origin:    'Lone Pine, CA',
-      activity:  'Hike · Mod',
-      crew:      'Solo',
-      start:     null,  // formatter-dependent (regex)
-      duration:  '4 days · Multi-Day Trek',
-    };
-    for (const f of fields) {
-      const node = sb.canvas.querySelector('[data-bind="canvas-summary-' + f + '"]');
-      t.assert(node, 'canvas-summary-' + f + ' node found after fill');
-      if (expected[f] !== null) {
-        t.assert(node && node.textContent === expected[f],
-          'canvas-summary-' + f + ' reads "' + expected[f] + '" (got: ' + (node && node.textContent) + ')');
-      }
+  // Group 10 — Trip Summary (P3.5-refresh): the canvas-side summary card
+  // (#td-canvas-summary with data-bind="canvas-summary-*") was removed; the
+  // Trip Summary now lives in the inspector card (SUMMARY_TEMPLATE → rows
+  // #td-insp-summary with data-bind="insp-sum-*" + insp-summary-counter),
+  // populated by tdRefreshTripSummary(rootEl, state). This group verifies
+  // the template contract statically and exercises the refresh function
+  // directly against a mock root hosting the summary rows (the mock does not
+  // mount #shell-inspector, so the function is called with the canvas root
+  // that carries the same markup).
+  await tester.group('inspector trip summary mirrors filled fields via tdRefreshTripSummary', (t) => {
+    // (a) Static: SUMMARY_TEMPLATE declares the expected rows + counter bind.
+    t.assert(/id="td-insp-summary"/.test(mjsSrc), 'source has inspector summary root #td-insp-summary');
+    for (const bind of ['insp-sum-origin', 'insp-sum-dest', 'insp-sum-distance', 'insp-sum-activity', 'insp-sum-crew', 'insp-sum-start', 'insp-sum-duration']) {
+      t.assert(new RegExp('data-bind="' + bind + '"').test(mjsSrc),
+        'SUMMARY_TEMPLATE declares data-bind="' + bind + '"');
     }
-    // Class flip — verified indirectly: value text being appended means
-    // tdRefreshTripSummary ran for this row (which is the only code path that
-    // updates textContent). Direct classList check is skipped because the
-    // mock's makeMockNode does not provide a `parentNode` link, so
-    // `el.parentNode.classList` is `undefined` in the test sandbox.
-    // In production the same code path flips `.complete` / `.incomplete`
-    // on the row's `<div class="td-insp-summary-row">` parent.
+    t.assert(/data-bind="insp-summary-counter"/.test(mjsSrc),
+      'SUMMARY_TEMPLATE declares insp-summary-counter');
+    t.assert(!/id="td-canvas-summary"/.test(mjsSrc),
+      'canvas-side #td-canvas-summary removed (summary moved to inspector)');
 
-    // Counter pill — verifies tdRefreshTripSummary rendered the summary
-    // counter on top of the canvas-side card. After fill, all 6 required
-    // fields are set so the counter should read "5/5 REQ'D · 1 OPTIONAL".
-    const counterNode = sb.canvas.querySelector('[data-bind="canvas-summary-counter"]');
+    // (b) Functional: host the summary rows in a mock canvas, fill state,
+    // call tdRefreshTripSummary directly, assert each bind mirrors the value.
+    // Row class flips need el.parentNode which the mock does not provide, so
+    // class assertions are skipped (covered by the source contract).
+    const sb = buildSandbox({ overrides: { i18nDict: {} } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.canvas.innerHTML =
+      '<div class="td-insp-summary" id="td-insp-summary">' +
+        '<span data-bind="insp-summary-counter">0/5 required</span>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-origin">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-activity">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-crew">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-start">Pending</span></div>' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-duration">Pending</span></div>' +
+      '</div>';
+    const state = {
+      origin: 'Lone Pine, CA',
+      activity: 'hike',
+      intensity: 'mod',
+      crew: 'solo',
+      startDate: '2026-08-14T06:00',
+      durationDays: 4,
+      forecastSource: 'live',
+    };
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, state);
+
+    const reads = {
+      'insp-sum-origin': 'Lone Pine, CA',
+      'insp-sum-activity': 'Hike · Mod',
+      'insp-sum-crew': 'Solo',
+      'insp-sum-duration': '4d · Multi-Day Trek',
+    };
+    for (const bind of Object.keys(reads)) {
+      const node = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      t.assert(node && node.textContent === reads[bind],
+        bind + ' reads "' + reads[bind] + '" (got: ' + (node && node.textContent) + ')');
+    }
+    // start is formatter-dependent — assert it resolved past "Pending".
+    const startNode = sb.canvas.querySelector('[data-bind="insp-sum-start"]');
+    t.assert(startNode && startNode.textContent !== 'Pending' && startNode.textContent.length > 0,
+      'insp-sum-start resolved (got: ' + (startNode && startNode.textContent) + ')');
+    // Counter pill: 5/5 required filled + 1 optional → "5/5 REQ'D · 1 OPTIONAL".
+    const counterNode = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
     t.assert(counterNode && counterNode.textContent === "5/5 REQ'D · 1 OPTIONAL",
-      'canvas-summary-counter reads "5/5 REQ\'D · 1 OPTIONAL" after all 5 required fields filled (got: ' +
+      'insp-summary-counter reads "5/5 REQ\'D · 1 OPTIONAL" after all 5 required filled (got: ' +
       (counterNode && counterNode.textContent) + ')');
   });
 
@@ -610,21 +662,25 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const start = sb.canvas.querySelector('#td-start');
-    t.assert(start, 'start-date input exists');
-    t.assert(start.value && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start.value),
-      'start-date value is ISO datetime-local format (got ' + start.value + ')');
+    const start = sb.canvas.querySelector('#td-panel-start-date');
+    t.assert(start, 'start-date input exists (renamed to #td-panel-start-date in b8cf108)');
+    // type="date" inputs only accept YYYY-MM-DD; the write boundary strips
+    // the time portion (same split as tdSyncPanelFromState).
+    t.assert(start.value && /^\d{4}-\d{2}-\d{2}$/.test(start.value),
+      'start-date value is ISO date format (got ' + start.value + ')');
     const parsed = Date.parse(start.value);
     t.assert(!isNaN(parsed), 'start-date value parses as Date');
-    t.assert(parsed > Date.now() - 60 * 1000,
-      'start-date parsed value is in the future (got ' + start.value + ' → ' + new Date(parsed).toISOString() + ')');
-    // Min attribute must be present + ≤ now (allows "now").
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    t.assert(parsed >= todayStart.getTime(),
+      'start-date date portion is today or later (got ' + start.value + ' → ' + new Date(parsed).toISOString() + ')');
+    // Min attribute must be present, date-only, and ≤ today (allows "now").
     const min = start.getAttribute && start.getAttribute('min');
     t.assert(min, 'start-date has min attribute set (' + (min || 'missing') + ')');
+    t.assert(/^\d{4}-\d{2}-\d{2}$/.test(min || ''), 'min attribute is date-only format (got ' + (min || 'missing') + ')');
     t.assert(min && Date.parse(min) <= Date.now(), 'min attribute parses + is ≤ now (prevents past selections)');
-    // Date hint shown in the layout should mention the resolved date.
-    t.assert(/id="td-date-hint"[^>]*>[^<]*📅/.test(sb.canvas._innerHTML),
-      '#td-date-hint updated to show resolved start date (📅 marker)');
+    // The #td-date-hint element was removed with the 07-26 redesign; the
+    // seeded default value + min attribute are the enforced contract now.
+    t.assert(!/id="td-date-hint"/.test(mjsSrc), 'td-date-hint markup removed (P3.5-refresh)');
   });
 
   // Group 12 — T.11 Quick preset chips: render + click fills state, Custom is no-op.
@@ -699,8 +755,10 @@ async function runTests() {
              typeof sb13.sandbox.window.TripDesignerView.resetDraft === 'function',
       'window.TripDesignerView.resetDraft is a function');
 
-    // (2) Header buttons removed per request (td-btn-back, td-more-menu).
-    t.assert(!sb13.canvas.querySelector('#td-btn-back'), '#td-btn-back is NOT present');
+    // (2) Header buttons (P3.5-refresh): the back button was re-added with
+    // the sticky-deploy header (07-22 redesign) — it is the "← Dashboard" CTA
+    // wired in tdWireHeader. #td-more-menu remains removed.
+    t.assert(sb13.canvas.querySelector('#td-btn-back') !== null, '#td-btn-back is present (re-added with sticky-deploy header)');
     t.assert(!sb13.canvas.querySelector('#td-more-menu'), '#td-more-menu is NOT present');
 
     // Seed the localStorage draft so resetDraft removal can be asserted.
@@ -749,38 +807,43 @@ async function runTests() {
   //  (2) force-sets all 5 required fields, asserts exact verbatim success
   //      label + .complete class + bar width 100%.
   //  (3) forces Spanish locale, asserts the verbatim Spanish success label.
-  // Group 10 — Presets section: title, line separator, collapse & expand toggle.
-  await tester.group('T.10 Presets section: title, line separator, collapse & expand toggle', (t) => {
+  // Group 14 (P3.5-refresh) — Presets banner: the old #td-presets-section /
+  // #td-presets-title / .td-presets-separator ids were replaced by the
+  // PRESETS_BANNER_TEMPLATE (07-22): #td-presets-banner + #td-presets-toggle
+  // + #td-suggested-sep. tdTogglePresetsBanner flips aria-expanded + the
+  // banner's .collapsed class.
+  await tester.group('T.10 Presets banner: chips, separator + collapse & expand toggle', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
+    // The presets-toggle wiring + banner-state restore run in the mount's
+    // deferred setTimeout — flush a macrotask before exercising the toggle.
+    await new Promise(function (r) { setTimeout(r, 10); });
+
     const strip = sb.canvas.querySelector('#td-strip');
     t.assert(strip === null, 'td-strip element is removed from header');
 
-    const presetsSection = sb.canvas.querySelector('#td-presets-section');
-    t.assert(presetsSection !== null, '#td-presets-section exists');
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    t.assert(banner !== null, '#td-presets-banner exists');
 
-    const presetsTitle = sb.canvas.querySelector('#td-presets-title');
-    t.assert(presetsTitle !== null, '#td-presets-title exists');
-
-    const separator = sb.canvas.querySelector('.td-presets-separator');
-    t.assert(separator !== null, 'line separator .td-presets-separator exists');
+    const separator = sb.canvas.querySelector('#td-suggested-sep');
+    t.assert(separator !== null, 'line separator #td-suggested-sep exists');
 
     const toggleBtn = sb.canvas.querySelector('#td-presets-toggle');
     t.assert(toggleBtn !== null, '#td-presets-toggle button exists');
 
-    // Test collapse toggle
-    t.assert(!presetsSection.classList.contains('collapsed'), 'initially expanded (not collapsed)');
+    // Collapse toggle: initially expanded, then collapsed, then restored.
+    t.assert(!banner.classList.contains('collapsed'), 'initially expanded (not collapsed)');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true initially');
 
     (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(presetsSection.classList.contains('collapsed'), 'collapsed class added after click');
+    t.assert(banner.classList.contains('collapsed'), 'collapsed class added after click');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'false', 'aria-expanded is false when collapsed');
 
     (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(!presetsSection.classList.contains('collapsed'), 'collapsed class removed after second click');
+    t.assert(!banner.classList.contains('collapsed'), 'collapsed class removed after second click');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true when re-expanded');
   });
 

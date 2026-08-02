@@ -180,6 +180,10 @@ const mockLocalStorage = (() => {
     setItem(k, v) { store[k] = String(v); },
     removeItem(k) { delete store[k]; },
     clear() { Object.keys(store).forEach((k) => delete store[k]); },
+    // PR-R1.7: the app-owned reset enumerates keys via the Web Storage
+    // API (length + key(i)), so the mock must provide them.
+    get length() { return Object.keys(store).length; },
+    key(i) { return Object.keys(store)[i] || null; },
     _all() { return { ...store }; },
   };
 })();
@@ -323,17 +327,35 @@ async function runTests() {
       'setLocale("en") flips td_locale back');
   });
 
-  // ── 5. clearLocalStoragePreservingLocale — locale survives wipe ─
-  await tester.group('clearLocalStoragePreservingLocale — keeps td_locale alive (Phase 24 PR-N14f)', (t) => {
+  // ── 5. clearLocalStoragePreservingLocale — PR-R1.7 app-owned reset ─
+  // Replaces localStorage.clear() with an app-owned reset: user-owned data
+  // + caches are wiped, but APPLICATION preferences survive (the old
+  // wipe-all erased theme/units/widget-layout prefs on every login).
+  await tester.group('clearLocalStoragePreservingLocale — app-owned reset (PR-R1.7)', (t) => {
     mockLocalStorage.clear();
     mockLocalStorage.setItem('td_locale', 'es');
+    mockLocalStorage.setItem('pref_unit', 'oz');
+    mockLocalStorage.setItem('td_widget_visibility', JSON.stringify({ weather: true }));
     mockLocalStorage.setItem('some_user_pref', 'value-A');
+    mockLocalStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'pack' }]));
+    mockLocalStorage.setItem('td_favourite_places', JSON.stringify([{ id: 1 }]));
+    mockLocalStorage.setItem('__app_cache', JSON.stringify({ x: 1 }));
     mockLocalStorage.setItem('show_dashboard_on_load', 'true');
     clearLocalStoragePreservingLocale();
     t.assert(mockLocalStorage.getItem('td_locale') === 'es',
-      'td_locale is preserved across clear (the entire point of the helper)');
-    t.assert(mockLocalStorage.getItem('some_user_pref') === null,
-      'unrelated prefs are removed (full localStorage.hygiene otherwise)');
+      'td_locale is preserved across the reset (the entire point of the helper)');
+    t.assert(mockLocalStorage.getItem('pref_unit') === 'oz',
+      'application preference (pref_unit) survives the reset');
+    t.assert(mockLocalStorage.getItem('td_widget_visibility') !== null,
+      'widget layout preference survives the reset');
+    t.assert(mockLocalStorage.getItem('some_user_pref') === 'value-A',
+      'unknown non-owned keys are preserved (no wipe-all)');
+    t.assert(mockLocalStorage.getItem('td_gear_closet') === null,
+      'user-owned gear data is wiped');
+    t.assert(mockLocalStorage.getItem('td_favourite_places') === null,
+      'user-owned favourites are wiped');
+    t.assert(mockLocalStorage.getItem('__app_cache') === null,
+      'shared API cache is wiped');
     t.assert(mockLocalStorage.getItem('show_dashboard_on_load') === null,
       'transient login flags (show_dashboard_on_load) are removed');
   });

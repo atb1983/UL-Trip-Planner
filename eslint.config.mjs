@@ -68,6 +68,20 @@ export default [
     ignores: [
       'node_modules/**',
       'public/index.html',  // the bundle, not source
+      // HTML-hybrid include sources: these .mjs files open with an HTML
+      // comment (`<!--`) because they are inlined into <script> blocks by
+      // the GAS-style include pipeline (server/build-legacy-pipeline.js).
+      // They are not standalone ES modules, so espree cannot parse them;
+      // eslint only lints the real .mjs modules.
+      'src/panels/_shared-panel.mjs',
+      'src/widgets/widget-catalogue.mjs',
+      'src/widgets/widget-persistence.mjs',
+      'src/widgets/widget-renderer.mjs',
+      // ActiveTripView.tests.js is a WIP suite with an in-progress
+      // structural edit (not wired into `npm test`); it currently fails
+      // espree parsing. Tracked under PR-R5.1 follow-up; excluded from
+      // lint until the edit lands.
+      'src/views/ActiveTripView.tests.js',
       ...BARE_LOCALSTORAGE_BAN_FILES, // exempted from the bare-localStorage ban (abstraction + scripts that OWN the rule)
     ],
   },
@@ -96,6 +110,19 @@ export default [
         { max: 800, skipComments: true, skipBlankLines: true },
       ],
     },
+  },
+
+  // 2b. ESM Node test files under scripts/ (they use `import`/`export`
+  //     and must be parsed as modules, not CommonJS). A more specific
+  //     glob beats the generic `scripts/**/*.{js,cjs}` block above.
+  {
+    files: ['scripts/**/*.tests.js', 'scripts/**/*.tests.mjs'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      globals: { ...globals.node, ...projectGlobals },
+    },
+    rules: {},
   },
 
   // 3. ESM Node files

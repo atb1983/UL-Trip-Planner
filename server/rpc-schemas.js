@@ -15,10 +15,11 @@
  * one-element array (`api.rpc('reverseGeocode', { lat, lon })` →
  * `args = [{ lat, lon }]`). See `server.js` `/api/rpc` handler.
  *
- * Permissive default: use `z.array(z.any())` for methods whose exact
- * signature isn't yet pinned down. Tighten as you audit each call site.
- * Phase 6+ of the migration plan should turn the permissive ones into
- * precise `z.tuple([...])` schemas once per-method typed wrappers exist.
+ * PR-R1.3: every schema below is a precise typed tuple or a bounded array
+ * of typed values. There are NO `z.any()` or `permissive` shapes left.
+ * Each schema was tightened against its audited call sites (grep-loggable
+ * in `src/`); if you change a caller's argument shape, update the schema
+ * AND its tests in lockstep.
  */
 'use strict';
 
@@ -29,7 +30,7 @@ const { z } = require('zod');
 // ─────────────────────────────────────────────────────────────────────────
 
 // Logic rules (server/section/keys are short non-empty strings)
-const stringKey = z.string().min(1);
+const stringKey = z.string().min(1).max(200);
 const looseObj = z.object({}).passthrough();
 
 const duplicateLogicRule = z.tuple([stringKey, stringKey]);
@@ -38,14 +39,17 @@ const deleteLogicRule = z.tuple([stringKey, stringKey]);
 // Phase 16 — addLogicRule takes TWO positional args (section string +
 // looseObj rule), matching AppGlobals.js addLogicRule(section, newRule).
 // Earlier this was z.tuple([looseObj]) which made Zod fail with
-// "Too big: expected array to have <=1 items" whenever the client
+// "Too big: expected array to have at most 1 item" whenever the client
 // sent API.rpc('addLogicRule', ruleSection, rpcPayload). Pin the shape
 // here so a future regression that drops the string position would
 // re-introduce the failure on every add.
-const addLogicRule = z.tuple([z.string().min(1), looseObj]);
-const importCSVRules = z.tuple([z.array(looseObj)]);
-const exportLogicRules = z.tuple([z.string().optional()]);
-const importDefaultRules = z.tuple([z.string().min(1)]);
+const addLogicRule = z.tuple([z.string().min(1).max(200), looseObj]);
+const importCSVRules = z.tuple([
+  z.string().max(200),
+  z.array(looseObj).max(100000)
+]);
+const exportLogicRules = z.tuple([z.string().max(200).optional()]);
+const importDefaultRules = z.tuple([z.string().min(1).max(200)]);
 const getUserLogicRules = z.tuple([]);
 const getSleepLogicData = z.tuple([looseObj.optional(), z.string().optional()]);
 const getClothingLogicData = z.tuple([looseObj.optional()]);
@@ -60,7 +64,7 @@ const reverseGeocode = z.tuple([
     name: z.string().optional()
   }).passthrough()
 ]);
-const validateLocation = z.tuple([z.string().min(1, 'location value required')]);
+const validateLocation = z.tuple([z.string().min(1, 'location value required').max(500)]);
 const getIpLocation = z.tuple([]);
 const getFavoritePlaces = z.tuple([
   z.number().nullable().optional(),
@@ -69,10 +73,10 @@ const getFavoritePlaces = z.tuple([
 ]);
 const deleteFavoritePlace = z.tuple([stringKey]);
 const deleteRecentLocation = z.tuple([stringKey]);
-const updateFavoriteNote = z.tuple([stringKey, z.string()]);
+const updateFavoriteNote = z.tuple([stringKey, z.string().max(10000)]);
 const updateFavoritePlace = z.tuple([stringKey, looseObj]);
 const addFavoritePlaceEnriched = z.tuple([looseObj]);
-const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj)]);
+const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj).max(500)]);
 const getEnrichedRecentLocations = z.tuple([]);
 
 // British-spelling aliases — FavouritesPanel.mjs and server.js handlers use
@@ -86,19 +90,48 @@ const deleteFavouritePlace = deleteFavoritePlace;
 const getFavouritePlaces = getFavoritePlaces;
 
 // Gear library
-const invalidateGearCache = z.tuple([z.string().optional()]);
+const invalidateGearCache = z.tuple([z.string().max(200).optional()]);
 const getAllGearHtml = z.tuple([z.string(), z.string()]);
 const getGearLibraryFull = z.tuple([]);
-const seedCategoryServer = z.tuple([stringKey, z.array(z.any())]);
-const importGearBatch = z.tuple([z.string(), z.array(z.any())]);
-const importFullPackWizardLibrary = z.tuple([z.array(z.any())]);
+// PR-R1.3: 2D CSV rows (categoryName, rows2D). Cells are strings (CSV) or
+// numbers (the Phase 96.3 multi-arg passthrough test uses numeric cells).
+// An optional 3rd loose object is tolerated for legacy callers that
+// forwarded an options object; real call sites (Onboarding_Welcome,
+// ImportDialog, gearImporter, gearClosetData) send exactly 2 args.
+const rows2D = z.array(
+  z.array(z.union([z.string().max(5000), z.number()])).max(500)
+).max(100000);
+const seedCategoryServer = z.union([
+  z.tuple([stringKey, rows2D]),
+  z.tuple([stringKey, rows2D, looseObj])
+]);
+// PR-R1.3: real caller (gearClosetDialogs.mjs uploadNextBatch) sends
+// [targetHeaders, batch, isFirst] = (array of header names, array of rows
+// where each row is an array of trimmed strings, boolean). The previous
+// z.tuple([z.string(), z.array(z.any())]) rejected every real call with
+// VALIDATION_ERROR — a live bug. Server-side handler (when one lands) must
+// read (targetHeaders, batch, isFirst) positionally.
+const importGearBatch = z.tuple([
+  z.array(z.string().max(200)),
+  z.array(z.array(z.string().max(5000))).max(100000),
+  z.boolean()
+]);
+// PR-R1.3: real caller (gearClosetDialogs.mjs) sends [inputData] where
+// inputData is a non-empty STRING (trimmed pack-wizard file data). The
+// previous z.tuple([z.array(z.any())]) rejected every real call — a live
+// bug. Bound is generous: /api/rpc body limit is 5mb, so a string this
+// large is already impossible to transport.
+const importFullPackWizardLibrary = z.tuple([z.string().min(1).max(4000000)]);
 const setGearWeightTypeServer = z.tuple([z.string(), z.string().optional()]);
-const bulkModifyGearLibraryCsvServer = z.tuple([z.array(z.any()), z.any().optional()]);
+const bulkModifyGearLibraryCsvServer = z.tuple([
+  z.array(z.string().max(500)).max(5000),
+  z.string().optional()
+]);
 const deleteGearItemServer = z.tuple([stringKey]);
 const editGearItemServer = z.tuple([stringKey, looseObj]);
 const addGearItemServer = z.tuple([looseObj]);
 const getGearItems = z.tuple([]);
-const importGearItemsBulk = z.tuple([z.array(looseObj)]);
+const importGearItemsBulk = z.tuple([z.array(looseObj).max(100000)]);
 const saveTripDraft = z.tuple([z.string().optional(), looseObj]);
 const getTripDraft = z.tuple([z.string().optional()]);
 const saveMissionState = z.tuple([looseObj]);
@@ -113,67 +146,163 @@ const getMissionState = z.tuple([]);
 // boolean" on every Pack-All / Unpack-All click. Server-side handler
 // (when one eventually lands) must read the boolean position 2 and either
 // `args[1]` is the broadcast value or use it as length-N expansion source.
-// Permissive alternate (allowlist fallback) accepts both shapes.
-// Todo Phase 7 audit: tighten schema once every call site confirms which
-// shape it sends; until then the union preserves the legacy behaviour.
 const toggleMultipleItemsPacked = z.union([
-  z.tuple([z.array(z.string()), z.array(z.boolean())]),
-  z.tuple([z.array(z.string()), z.boolean()])
+  z.tuple([z.array(z.string().max(500)), z.array(z.boolean()).max(100000)]),
+  z.tuple([z.array(z.string().max(500)), z.boolean()])
 ]);
 
 // Mission state + user
 const getUserProfileStats = z.tuple([]);
-const setMissionLockState = z.tuple([z.any()]);
+const setMissionLockState = z.tuple([z.boolean()]);
 const getLastMissionState = z.tuple([]);
 
 // Astro / calendar / weather / enrichments
-// Astro / calendar / weather / enrichments
-const getAstroEventsData = z.tuple([z.any(), z.any()]).rest(z.any());
-// Phase 141 PR-N — floating weather widget RPC. Same permissive
-// tuple shape as getAstroEventsData (positional: locationInfo, mode, forceRefresh).
-const getCurrentWeather = z.tuple([z.any(), z.any()]).rest(z.any());
+// PR-R1.3: all four are called as (locationInfo, mode, forceRefresh) with
+// locationInfo an object (or null per the server defaults) and mode a
+// string like 'live'/'detail'. Real call sites (NearEventsFullWidget,
+// AstroEventsDialog, CelestialOutlookPanel, LunarPhaseDialog,
+// LunarForecastPanel, ForecastWidget, ForecastFullWidget,
+// TodayWeatherFullWidget) send 1-3 positional args; cachedRpc strips the
+// trailing opts object so it never reaches the wire. Tuple elements are
+// optional so 1/2/3-arg calls all validate and 4+ args are rejected.
+const locationModeArgs = z.tuple([
+  looseObj.nullable().optional(),
+  z.string().optional(),
+  z.boolean().optional()
+]);
+const getAstroEventsData = locationModeArgs;
+// Phase 141 PR-N — floating weather widget RPC. Same positional shape as
+// getAstroEventsData (locationInfo, mode, forceRefresh).
+const getCurrentWeather = locationModeArgs;
 // ForecastWidget RPC — returns full normalized weather data including days array.
-const getWeatherForecast = z.tuple([z.any(), z.any()]).rest(z.any());
+const getWeatherForecast = locationModeArgs;
 const addAstroEventToCalendar = z.tuple([looseObj]);
-const getLunarForecastData = z.tuple([z.any()]);
+// PR-R1.3: real callers (LunarPhaseDialog, LunarForecastPanel ×2) send
+// (locationInfo, mode) — the previous z.tuple([z.any()]) rejected the
+// 2-arg wire shape with VALIDATION_ERROR, a live bug.
+const getLunarForecastData = z.tuple([
+  looseObj.nullable().optional(),
+  z.string().optional()
+]);
 
 
 // ──────────────────────────────────────────────────────────────────────
+// Phase 8 legacy card/dialog openers + permissive leftovers — PR-R1.3
+// tightened every one of these to typed, bounded shapes. The old
+// `permissive = z.array(z.any())` catch-all is gone.
+// ──────────────────────────────────────────────────────────────────────
+// Card renderer: exactly 1 arg (the chosen card). Server handler ignores
+// args and returns a static stub; we accept string/number/object so the
+// legacy `rpc('globalRenderInspirationCard', choice)` contract works
+// without accepting arbitrary payloads.
+const globalRenderInspirationCard = z.tuple([
+  z.union([z.string(), z.number(), looseObj])
+]);
+// Dialog openers: 0-3 args. Real call sites (ModalsController) send 0;
+// the Phase 8 comment documents 0/1/2-arg legacy callers with server-side
+// defaults (location=null, mode=null, isSelectionDisabled=false) covering
+// missing values. Bounded to 3 typed args — 4+ is rejected.
+const dialogOpenerArgs = z.array(
+  z.union([z.string(), z.number(), z.boolean(), looseObj])
+).max(3);
+const showAstroEventsDialog = dialogOpenerArgs;
+const showLunarPhaseDialog = dialogOpenerArgs;
+const globalOpenBucketListModal = dialogOpenerArgs;
 
-// ─────────────────────────────────────────────────────────────────────────
-// Permissive catch-all — used for methods whose exact signature isn't
-// pinned yet. Optionally accept a single object OR an array for callers
-// that wrote either shape at the time of migration.
-// ─────────────────────────────────────────────────────────────────────────
-const permissive = z.array(z.any());
+// Phase 11 (Logic Tuner regression) — now a precise typed tuple. The old
+// permissive shape accepted anything; the real contract is
+// `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`
+// with server signature `getGearLogicHtml(clientOverrides = null,
+// currentActivity = 'hiking', dogComing = false)`. All elements are
+// optional so 0/1/2/3-arg calls validate (matching the defaults) and
+// anything longer is rejected with a clean 400.
+const getGearLogicHtml = z.tuple([
+  looseObj.nullable().optional(),
+  z.string().optional(),
+  z.boolean().optional()
+]);
 
-// Phase 8 (post-Phase 6 hot-fix): server functions missed when the
-// allowlist was first built. Card renderer uses a precise tuple (every
-// observed call passes exactly 1 arg); the dialog openers + bucket-list
-// modal stay permissive because their call sites pass 0/1/2 args
-// inconsistently and the server-side defaults
-// (location=null, mode=null, isSelectionDisabled=false) cover the gaps.
-// Tighten per call site in a followup.
-const globalRenderInspirationCard = z.tuple([z.any()]);
-const showAstroEventsDialog = permissive;
-const showLunarPhaseDialog = permissive;
-const globalOpenBucketListModal = permissive;
+// searchUnsplash(query) — all call sites (JournalView, EventImageHelper,
+// MapWidget) pass exactly 1 string.
+const searchUnsplash = z.tuple([z.string().max(500)]);
+// getInspirationData(name, lat?, lon?, mode, force, fetchAstro,
+// fetchNearby) — inspirationWidget.js sends all 7 positions; lat/lon are
+// numbers or null when the user has no saved coords.
+const getInspirationData = z.tuple([
+  z.string().max(500),
+  z.number().nullable().optional(),
+  z.number().nullable().optional(),
+  z.string().optional(),
+  z.boolean().optional(),
+  z.boolean().optional(),
+  z.boolean().optional()
+]);
+// Narrative + social-share renderers: (draft, lastApiResult) — draft is an
+// object, lastApiResult starts as null then becomes an object.
+const narrativeArgs = z.tuple([
+  looseObj.nullable().optional(),
+  looseObj.nullable().optional()
+]);
+const getAdventureNarrative = narrativeArgs;
+const getShortAdventureNarrative = narrativeArgs;
 
-// Phase 11 (Logic Tuner regression) — relocated here AFTER `const permissive`
-// so JS doesn't hit a TDZ ReferenceError on module load. Widened from
-// `z.tuple([])` after the runtime error
-// `Validation failed for 'getGearLogicHtml': Too big: expected array to have
-// <=0 items` showed up in the Logic Tuner when the client called
-// `API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)`.
-// Server-side signature is `function getGearLogicHtml(clientOverrides,
-// currentActivity = 'hiking')` (2 args with default on 2nd); the client
-// passes 3 (third — `dogComing` — is currently unused by the server but
-// lands in the args array). The previous strict schema produced a 400
-// VALIDATION_ERROR the user couldn't recover from. Permissive accepts any
-// shape; tighten to a precise tuple like
-// `z.tuple([looseObj, z.string().optional(), z.boolean().optional()])`
-// once the call sites are audited.
-const getGearLogicHtml = permissive;
+// ── pdf / exports / sharing ─────────────────────────────────────────
+const exportJournalOnlyPdf = z.tuple([looseObj]);
+const exportMissionPdf = z.tuple([looseObj]);
+const generateSocialShareHtml = narrativeArgs;
+
+// ── imports sidecar (verified loose-shape methods) ───────────────────
+// Phase 12: removed `getExcelSyncStatus`. The legacy read-only
+// status display in the System Options menu (the
+// "excel-status-display" span in src/components/SystemOptions.html)
+// was removed alongside its RPC method. The import flow itself
+// (importFromExcelFallback + getImportProgress) is RETAINED — the
+// user-facing "Sync from Excel" flow is unrelated to the read-only
+// status display.
+const importFromExcelFallback = z.tuple([]);
+const getImportProgress = z.tuple([]);
+const getSheetUrl = z.tuple([]);
+const hasUserGearData = z.tuple([]);
+const getCategoryValuesServer = z.tuple([z.string().max(200)]);
+
+// ── plugins ────────────────────────────────────────────────────────
+const getPluginTiers = z.tuple([]);
+
+// ── widely-used legacy endpoints — now audited and precise ─────────
+// getGearData(params) — both call sites (index-shell.html,
+// DashboardController.html) pass exactly 1 object. The dispatcher's
+// `argsArray` coercion turns a missing body into [] so a 0-arg call still
+// validates against the server default `params = {}`.
+const getGearData = z.tuple([looseObj.optional()]);
+
+// Phase 25 PR-N — fetchNearbyLocations (OSM Overpass backend). Called by
+// src/views/DialogSavedLocation.html:1658 → `srv.rpc('fetchNearbyLocations', lat,
+// lon, false, radius, categoryFilter)` (the Discovery scan, a.k.a.
+// "Explore Nearby") and src/panels/DiscoveryPanel.mjs (same 5-arg shape).
+// Signature: (lat:number, lon:number, forceRefresh:boolean, radius:number,
+// categoryFilter?: string). Server-side impl lives at
+// server/overpass-discovery.mjs and is bound to context + globalThis in
+// server.js's Phase 12 safety-net block.
+//
+// PR-R1.3: tightened from permissive to a precise 5-tuple. All three
+// known call sites are grep-loggable and send (number, number, boolean,
+// number, string). The 5th element is optional so a legacy 4-arg caller
+// (radius without categoryFilter) still validates. lat/lon/radius use
+// `z.coerce.number()` (not `z.number()`) deliberately: legacy persisted
+// home locations (`td_home_location`) can carry string coords, and the
+// overpass handler already degrades gracefully to [] via
+// Number.isFinite checks. Coercion preserves that graceful behavior for
+// legacy clients while still rejecting non-coercible garbage (objects,
+// arrays) and enforcing arity/type discipline for forceRefresh and
+// categoryFilter. Numeric ranges are intentionally NOT duplicated here
+// (the helper module validates them).
+const fetchNearbyLocations = z.tuple([
+  z.coerce.number(),
+  z.coerce.number(),
+  z.boolean(),
+  z.coerce.number(),
+  z.string().max(100).optional()
+]);
 
 // ─────────────────────────────────────────────────────────────────────────
 // Master registry. The keys of this object ARE the allowlist — the
@@ -253,15 +382,15 @@ const rpcSchemas = {
   showLunarPhaseDialog,
   globalOpenBucketListModal,
 
-  searchUnsplash: permissive,
-  getInspirationData: permissive,
-  getAdventureNarrative: permissive,
-  getShortAdventureNarrative: permissive,
+  searchUnsplash,
+  getInspirationData,
+  getAdventureNarrative,
+  getShortAdventureNarrative,
 
   // ── pdf / exports / sharing ─────────────────────────────────────────
-  exportJournalOnlyPdf: permissive,
-  exportMissionPdf: permissive,
-  generateSocialShareHtml: permissive,
+  exportJournalOnlyPdf,
+  exportMissionPdf,
+  generateSocialShareHtml,
 
   // ── imports sidecar (verified loose-shape methods + permissive) ─────
   // Phase 12: removed `getExcelSyncStatus`. The legacy read-only
@@ -271,47 +400,21 @@ const rpcSchemas = {
   // (importFromExcelFallback + getImportProgress) is RETAINED — the
   // user-facing "Sync from Excel" flow is unrelated to the read-only
   // status display.
-  importFromExcelFallback: permissive,
-  getImportProgress: permissive,
-  getSheetUrl: permissive,
-  hasUserGearData: permissive,
-  getCategoryValuesServer: permissive,
+  importFromExcelFallback,
+  getImportProgress,
+  getSheetUrl,
+  hasUserGearData,
+  getCategoryValuesServer,
 
   // ── plugins ────────────────────────────────────────────────────────
-  getPluginTiers: permissive,
+  getPluginTiers,
 
-  // ── widely-used legacy endpoints — keep permissive until audited ────
-  // TODO(phase-7): getGearData is the single most-called legacy endpoint.
-  // Tighten to a precise tuple once call sites are catalogued —
-  // until then we rely on the dispatcher's contents-of-context guard.
-  getGearData: permissive,
+  // ── widely-used legacy endpoints — audited in PR-R1.3 ───────────────
+  getGearData,
 
-  // Phase 25 PR-N — fetchNearbyLocations (OSM Overpass backend). Called by
-  // src/views/DialogSavedLocation.html:1658 → `srv.rpc('fetchNearbyLocations', lat,
-  // lon, false, radius, categoryFilter)` (the Discovery scan, a.k.a.
-  // "Explore Nearby"). Signature: (lat:number, lon:number,
-  // forceRefresh:boolean, radius:number, categoryFilter?: 'all'|'nature'|
-  // 'tourist'|'historic'). Server-side impl lives at
-  // server/overpass-discovery.mjs and is bound to context + globalThis in
-  // server.js's Phase 12 safety-net block (the slot the Phase 6 stub #12
-  // used to occupy).
-  //
-  // Schema decision (Phase 7 audit pre-emptive): keep `permissive` rather
-  // than `z.tuple([num, num, bool, num, enum.optional()])` for the
-  // immediate ship. Rationale:
-  //   - The helper module does its own defensive validation (lat in
-  //     [-90,90]; lon in [-180,180]; radius in (0,200_000]; category in
-  //     the allowlist). Bad inputs return [] cleanly.
-  //   - `permissive` survives a future caller tweak (e.g. adding a 6th
-  //     opts arg) without a Zod 400 on the dev path.
-  //   - Tightening to a 5-tuple when the dialog's `categoryFilter`
-  //     threading is the ONLY 5-arg caller is forward-only: once a second
-  //     5-arg caller appears (or a legacy 4-arg caller is deprecated),
-  //     the schema either splits into a union or the legacy path gets
-  //     Zod-rejected. Both are bigger PRs than this one.
-  // Audit-sweep target for Phase 7: tighten when N callers reaches 2+
-  // and every call site is grep-loggable.
-  fetchNearbyLocations: permissive
+  // Phase 25 PR-N — fetchNearbyLocations (OSM Overpass backend). Tightened
+  // to a precise 5-tuple in PR-R1.3 (see schema above).
+  fetchNearbyLocations
 };
 
 const ALLOWLIST = Object.keys(rpcSchemas);

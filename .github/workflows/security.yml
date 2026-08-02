@@ -1,0 +1,25 @@
+name: Security checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-hygiene:
+    name: Secret hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # This repository-level scanner intentionally runs without installing
+      # dependencies, so the secret gate remains available even when the
+      # dependency graph needs remediation.
+      - name: Scan tracked source for secrets
+        run: node scripts/audit-secrets.mjs
+
+      - name: Audit public static surface
+        run: node scripts/audit-static-surface.mjs

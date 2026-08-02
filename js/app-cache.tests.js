@@ -431,7 +431,49 @@ async function runTests() {
       'stale entry is purged from raw localStorage after a put() (write-back triggers _purgeExpired + _writeStore)');
   });
 
-  // 16. window.AppCache is exposed.
+  // 16. invalidateMethod() — deterministic mutation invalidation.
+  await tester.group('AppCache — invalidateMethod removes every entry for a method', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getCurrentWeather', { lat: 1 }, 'w1');
+    Cache.put('getCurrentWeather', { lat: 2 }, 'w2');
+    Cache.put('reverseGeocode', { lat: 1 }, 'r1');
+
+    const removed = Cache.invalidateMethod('getCurrentWeather');
+    t.assert(removed === 2, 'invalidateMethod returns the number of removed entries (2)');
+    t.assert(Cache.has('getCurrentWeather', { lat: 1 }) === false, 'weather entry 1 gone');
+    t.assert(Cache.has('getCurrentWeather', { lat: 2 }) === false, 'weather entry 2 gone');
+    t.assert(Cache.has('reverseGeocode', { lat: 1 }) === true, 'other method unaffected by invalidation');
+    t.assert(Cache.invalidateMethod('neverCachedMethod') === 0,
+      'invalidateMethod returns 0 when no entries match');
+  });
+
+  // 17. Bounded size — MAX_ENTRIES LRU-ish eviction (oldest ts first).
+  await tester.group('AppCache — bounded size eviction (oldest by ts)', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    for (let i = 0; i < 201; i++) {
+      Cache.put('bulk', { i: i }, 'v' + i);
+    }
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(Object.keys(raw).length <= 200, 'cache stays bounded (<= 200 entries) after 201 puts');
+
+    // Backdate the first surviving entry so eviction deterministically targets it.
+    const keys = Object.keys(raw);
+    const oldestKey = keys[0];
+    raw[oldestKey].ts = 1;
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    Cache.put('bulk', { i: 999 }, 'fresh');
+    const raw2 = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(raw2[oldestKey] === undefined, 'oldest (backdated) entry evicted on the next put');
+    t.assert(Object.keys(raw2).length <= 200, 'store still bounded after eviction');
+    t.assert(raw2['bulk::' + JSON.stringify({ i: 999 })] !== undefined, 'newest entry survives');
+  });
+
+  // 18. window.AppCache is exposed.
   await tester.group('AppCache — window.AppCache is exposed', (t) => {
     const ls = makeMockLocalStorage();
     const ctx = require('vm').createContext({
@@ -449,6 +491,7 @@ async function runTests() {
     t.assert(typeof ctx.window.AppCache.delete === 'function', 'window.AppCache.delete is a function');
     t.assert(typeof ctx.window.AppCache.clear === 'function', 'window.AppCache.clear is a function');
     t.assert(typeof ctx.window.AppCache.getTimestamp === 'function', 'window.AppCache.getTimestamp is a function');
+    t.assert(typeof ctx.window.AppCache.invalidateMethod === 'function', 'window.AppCache.invalidateMethod is a function');
   });
 
   // 17. File-level parse guard — catches orphan-`}` / invalid syntax

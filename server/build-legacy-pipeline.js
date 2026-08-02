@@ -12,7 +12,7 @@ const configLoader = require('./config-loader.mjs');
 // of `<?!= include('X'); ?>`. Replaces the older strip-first strategy
 // which deleted the doc comments outright — see the function's JSDoc for
 // the full rationale + the cycle-bug regression it closed.
-const { escapeIncludeDirectivesInComments } = require('./template-strip-helpers.mjs');
+const { escapeIncludeDirectivesInComments } = require('./legacy/template-strip-helpers.mjs');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
@@ -696,6 +696,113 @@ function buildFragment(sourceRel, outputRel) {
 }
 
 /**
+ * Scan built HTML for ESM keywords that would break a non-module
+ * `<script>` block, WITHOUT false-positives on legitimate module
+ * scripts, <style> blocks, or comment prose.
+ *
+ * PR-R5.1: the previous whole-file regex (`/^\s*(import|export)\s+/gm`)
+ * flagged three legitimate cases:
+ *   1. Real `<script type="module">` blocks — the shell ships an ESM
+ *      bridge whose literal `import` statements load /js/i18n-bridge.mjs
+ *      + /js/i18n-dict.mjs at runtime. Module scripts MAY contain
+ *      import/export; this is intended output, not a leak.
+ *   2. CSS prose inside `<style>` blocks (e.g. a comment line starting
+ *      "import dialog, and all gear-related subviews/dialogs.").
+ *   3. JS comment prose (e.g. "import is never evaluated at runtime").
+ *
+ * Strategy: single linear pass over the built HTML tracking five
+ * states — inside an HTML comment, inside a <style> block, inside a
+ * `<script type="module">` block (legitimate ESM — skipped), inside a
+ * plain `<script>` block (the only surface where a leak matters), and
+ * inside a JS block comment within a script. Only lines in a plain
+ * script block, outside comments, that START with `import`/`export`
+ * are reported. Linear, no string concatenation in loops, so it stays
+ * fast on the ~6.5MB index.html bundle.
+ *
+ * @param {string} builtHtml — a single built HTML bundle/fragment
+ * @returns {{ importMatches: string[], exportMatches: string[] }}
+ */
+function findEsmLeakLines(builtHtml) {
+  const lines = builtHtml.split('\n');
+  const importMatches = [];
+  const exportMatches = [];
+  let inHtmlComment = false;
+  let inStyleBlock = false;
+  let inScriptBlock = false;
+  let scriptIsModule = false;
+  let inJsBlockComment = false;
+
+  /** Add a leak match if the line's first code token is import/export. */
+  function checkCodeLine(line) {
+    const trimmed = line.replace(/^\s*/, '');
+    if (trimmed.startsWith('//')) return; // JS line comment
+    if (/^import\s+/.test(trimmed)) importMatches.push(line);
+    else if (/^export\s+/.test(trimmed)) exportMatches.push(line);
+  }
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+
+    // ── HTML comment state (<!-- ... -->, possibly multiline) ──────
+    if (inHtmlComment) {
+      if (line.indexOf('-->') !== -1) inHtmlComment = false;
+      continue;
+    }
+    const htmlOpen = line.indexOf('<!--');
+    if (htmlOpen !== -1) {
+      inHtmlComment = line.indexOf('-->', htmlOpen + 4) === -1;
+      // The remainder of this line after --> is real content; do not
+      // scan it here — script/style tags spanning a comment boundary
+      // are not a pattern in this codebase's built output.
+      continue;
+    }
+
+    // ── <style> block (CSS cannot contain ESM) ─────────────────────
+    if (inStyleBlock) {
+      if (/<\/style\b/i.test(line)) inStyleBlock = false;
+      continue;
+    }
+    if (/<style\b/i.test(line)) {
+      inStyleBlock = !/<\/style\b/i.test(line);
+      continue;
+    }
+
+    // ── <script> blocks ────────────────────────────────────────────
+    if (inScriptBlock) {
+      if (/<\/script\b/i.test(line)) {
+        inScriptBlock = false;
+        scriptIsModule = false;
+        continue;
+      }
+      if (scriptIsModule) continue; // legitimate ESM — never a leak
+      // Track JS block comments (/* ... */) across lines so prose
+      // lines like "import is never evaluated..." are skipped.
+      if (inJsBlockComment) {
+        if (line.indexOf('*/') !== -1) inJsBlockComment = false;
+        continue;
+      }
+      const blockOpen = line.indexOf('/*');
+      if (blockOpen !== -1) {
+        inJsBlockComment = line.indexOf('*/', blockOpen + 2) === -1;
+        continue;
+      }
+      checkCodeLine(line);
+      continue;
+    }
+
+    const scriptOpen = line.match(/<script\b([^>]*)>/i);
+    if (scriptOpen) {
+      const attrs = scriptOpen[1] || '';
+      scriptIsModule = /\btype\s*=\s*["']module["']/i.test(attrs);
+      inScriptBlock = !/<\/script\b/i.test(line);
+      continue;
+    }
+  }
+
+  return { importMatches, exportMatches };
+}
+
+/**
  * Main build function
  */
 function build() {
@@ -786,10 +893,20 @@ function build() {
   }
 
   // ── Post-build validation: ESM leak check ──────────────────────
-  // If any `export` or `import` keywords survive in ANY built HTML
-  // file, the browser will throw runtime errors (non-module <script>
-  // context). This guard catches a broken `stripEsmKeywords` before
-  // the page loads. Covers all 5 bundles + 3 fragments.
+  // If any `export` or `import` keywords survive in a NON-MODULE
+  // `<script>` block, the browser will throw runtime errors (non-module
+  // <script> context). This guard catches a broken `stripEsmKeywords`
+  // before the page loads. Covers all 5 bundles + 3 fragments.
+  //
+  // PR-R5.1: the scan is now aware of legitimate ESM. The shell ships a
+  // real `<script type="module">` bridge whose literal `import`
+  // statements load /js/i18n-bridge.mjs + /js/i18n-dict.mjs at runtime
+  // (module scripts MAY contain import/export — that is intended
+  // output, not a leak). CSS prose inside <style> blocks and JS
+  // comment prose (e.g. "import dialog, ..." / "import is never
+  // evaluated...") also false-positived the old whole-file regex. The
+  // scan now inspects ONLY non-module <script> bodies, with HTML
+  // comments, <style> blocks, and JS comments masked out.
   console.log('\n🔍 Post-build validation: checking for ESM leaks...');
   const allBuiltHtml = [
     'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
@@ -801,8 +918,7 @@ function build() {
     const filePath = path.join(PUBLIC_DIR, rel);
     if (!fs.existsSync(filePath)) continue;
     const built = fs.readFileSync(filePath, 'utf8');
-    const exportMatches = built.match(/^\s*export\s+/gm);
-    const importMatches = built.match(/^\s*import\s+/gm);
+    const { importMatches, exportMatches } = findEsmLeakLines(built);
     const leakCount = (exportMatches ? exportMatches.length : 0) + (importMatches ? importMatches.length : 0);
     if (leakCount > 0) {
       totalLeaks += leakCount;
@@ -853,6 +969,7 @@ module.exports = {
   buildHtmlBundle,
   buildFragment,
   build,
+  findEsmLeakLines,
   FRAGMENTS,
   FRAGMENT_REPLACEMENTS,
   COMPONENTS_DIR,

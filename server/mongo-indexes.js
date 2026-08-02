@@ -1,0 +1,119 @@
+'use strict';
+
+/**
+ * server/mongo-indexes.js — PR-R1.8 index/bootstrap management.
+ *
+ * Moves index creation out of lazy, error-swallowed RPC handlers into a
+ * single startup step. Indexes are declared centrally so a failure is
+ * visible at boot instead of silently deferred to first use. Compound
+ * (userId, filter/sort) indexes are declared for every user-owned
+ * collection's actual query path.
+ *
+ * The driver's createIndex() is idempotent: re-running at boot against an
+ * existing index is a cheap no-op, so calling ensureIndexes() on every
+ * startup is the established migration-lite pattern for this codebase.
+ */
+
+/**
+ * Central index manifest. Each entry:
+ *   { collection, spec, options?, purpose }
+ * `unique: true` is deliberately enforced at the database level so
+ * application preflight checks (which are racy by nature) are backed by a
+ * real constraint.
+ */
+const INDEX_DEFINITIONS = [
+  {
+    collection: 'gear_items',
+    spec: { userId: 1, name: 1 },
+    options: { unique: true },
+    purpose: 'gear item name uniqueness per user',
+  },
+  {
+    collection: 'gear_logic_rules',
+    spec: { userId: 1, section: 1, key: 1 },
+    options: { unique: true },
+    purpose: 'logic-rule key uniqueness per user+section (addLogicRule already relies on 11000)',
+  },
+  {
+    collection: 'favourite_places',
+    spec: { userId: 1, name: 1 },
+    options: { unique: true },
+    purpose: 'favourite place name uniqueness per user (RPC save path)',
+  },
+  {
+    collection: 'favorite_places',
+    spec: { userId: 1, name: 1 },
+    options: { unique: true },
+    purpose: 'favourite place name uniqueness per user (repository path)',
+  },
+  {
+    collection: 'trip_drafts',
+    spec: { userId: 1, draftKey: 1 },
+    options: { unique: true },
+    purpose: 'one draft per (user, draftKey)',
+  },
+  {
+    collection: 'mission_states',
+    spec: { userId: 1 },
+    options: { unique: true },
+    purpose: 'one mission state per user',
+  },
+  {
+    collection: 'crew_members',
+    spec: { userId: 1, sortOrder: 1 },
+    options: {},
+    purpose: 'crew listing sort path',
+  },
+  {
+    collection: 'trip_logs',
+    spec: { userId: 1, timestamp: -1 },
+    options: {},
+    purpose: 'past-trip-log listing sort path',
+  },
+  {
+    collection: 'trips',
+    spec: { userId: 1, createdAt: -1 },
+    options: {},
+    purpose: 'trip listing + account-deletion filter',
+  },
+  {
+    collection: 'sheets',
+    spec: { userId: 1, category: 1 },
+    options: { unique: true },
+    purpose: 'GearRepository upsert key (userId, category)',
+  },
+  {
+    collection: 'feedbacks',
+    spec: { userId: 1 },
+    options: {},
+    purpose: 'account-deletion filter + admin lookups',
+  },
+];
+
+/**
+ * Create every declared index. Failures are collected and reported (never
+ * silently swallowed like the old lazy empty-catch handler sites); each
+ * failure is logged and the full result is returned so callers/tests can
+ * assert index health.
+ *
+ * @param {import('mongodb').Db} db
+ * @returns {Promise<{created: string[], failed: Array<{collection: string, error: string}>}>}
+ */
+async function ensureIndexes(db) {
+  const created = [];
+  const failed = [];
+  for (const def of INDEX_DEFINITIONS) {
+    try {
+      await db.collection(def.collection).createIndex(def.spec, def.options || {});
+      created.push(`${def.collection}:${JSON.stringify(def.spec)}`);
+    } catch (err) {
+      failed.push({ collection: def.collection, error: err && err.message ? err.message : String(err) });
+    }
+  }
+  return { created, failed };
+}
+
+module.exports = {
+  INDEX_DEFINITIONS,
+  ensureIndexes,
+};

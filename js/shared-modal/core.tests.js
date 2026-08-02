@@ -48,7 +48,6 @@ globalThis.window = globalThis.window || {};
 // globalThis lookup differs from browser-global-lookup semantics
 // (in a browser, `window` IS the global so free-variable references
 // resolve; in Node, we have to explicitly bridge).
-// eslint-disable-next-line import/first
 const utils = await import('./utils.mjs');
 
 // Bridge the 4 helpers core.mjs depends on to globalThis (Node-only
@@ -63,7 +62,6 @@ Object.assign(globalThis, {
   _smcLivePruneStack: utils._smcLivePruneStack,
 });
 
-// eslint-disable-next-line import/first
 const core = await import('./core.mjs');
 
 // ─── Module import smoke ────────────────────────────────────────────────
