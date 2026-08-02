@@ -37,5 +37,19 @@
       --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
       --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
       --surface: rgba(255,255,255,0.05);
+
+      /* ═══ Widget typography scale — single source of truth for all
+         widget chrome text. Sized up 1-2px vs the legacy literal
+         px values scattered across widget CSS + .mjs templates so the
+         widget content reads with the same chunky weight as the 20px
+         body baseline. Used in _dashboard-widgets.css / _widgets.css /
+         _skytimeline-card.css / _mission-card.css /
+         common widget BaseWidget-mjs-generated classes.
+         Add new tiers here, never inline (AGENTS.md §Tokens). */
+      --widget-font-xs: 11px;  /* legacy 9-10px chrome (stat labels, meta, time badges) */
+      --widget-font-sm: 13px;  /* legacy 11-12px chrome (list items, dropdowns, button text) */
+      --widget-font-md: 15px;  /* legacy 13-14px chrome (titles, hero stat bodies) */
+      --widget-font-lg: 18px;  /* legacy 16-17px chrome (hero numbers, summary values) */
+      --widget-font-xl: 22px;  /* legacy 18-20px chrome (large numbers, primary metrics) */
     }
     :root {

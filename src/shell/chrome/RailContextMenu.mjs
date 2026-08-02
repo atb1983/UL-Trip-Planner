@@ -52,7 +52,7 @@ function openRailContextMenu(e) {
 }
 
 /**
- * Open the same popover anchored to an element (the ⋯ footer button),
+ * Open the same popover anchored to an element (the ⋯ top-of-rail button),
  * so touch users without a right-click can reach the visibility menu.
  */
 function globalOpenRailContextMenu(anchorEl) {

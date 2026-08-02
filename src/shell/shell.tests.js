@@ -471,6 +471,32 @@ async function runTests() {
     t.assert(i.isOpen === false, 'toggle() closes when open');
   });
 
+  // ─── 5b. InspectorSlot: onClose subscription (subscribe / fire / unsubscribe) ──
+  await tester.group('InspectorSlot: onClose subscription (subscribe / fire / unsubscribe)', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+
+    const i = new InspectorSlot('shell-inspector');
+    let calls = 0;
+    const off = i.onClose(() => { calls++; });
+    t.assert(typeof off === 'function', 'onClose returns an unsubscribe function');
+
+    i.close();
+    t.assert(calls === 1, 'close() fires the onClose listener once');
+    i.close();
+    t.assert(calls === 2, 'close() fires the listener on every close');
+
+    off();
+    i.close();
+    t.assert(calls === 2, 'unsubscribed listener no longer fires');
+
+    let threw = false;
+    try { i.onClose('nope'); } catch (_) { threw = true; }
+    t.assert(threw, 'onClose throws for a non-function callback');
+  });
+
   // ─── 6. InspectorSlot: setContent lifecycle ─────────────────────────────
   await tester.group('InspectorSlot: setContent (string + node + invalid)', (t) => {
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
@@ -1198,6 +1224,48 @@ async function runTests() {
       'globalRightInspector.mountPanel is callable after rail mount (click handler target)');
   });
 
+  // ─── 24b2. globalMountRail: inspector close → Dashboard (overview) selected ──
+  // When the right inspector closes (no panel shown) in dashboard mode,
+  // the rail should highlight the Dashboard (overview) tab. RailMounts
+  // subscribes via globalRightInspector.onClose and calls
+  // setActiveTab(container, 'overview') — verified at runtime below.
+  await tester.group('globalMountRail: inspector close → Dashboard (overview) selected (dashboard mode)', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+
+    // (a) Static source checks — the wiring contract.
+    t.assert(/globalRightInspector\.onClose/.test(railMountsSrc),
+      'RailMounts subscribes to globalRightInspector.onClose (inspector close → rail state)');
+    t.assert(/setActiveTab\(container, 'overview'\)/.test(railMountsSrc),
+      'RailMounts sets active tab to overview when inspector closes');
+    t.assert(/railMode\(\) === 'dashboard'/.test(railMountsSrc),
+      'inspector-close handler is gated to dashboard mode (no deployed/designing interference)');
+
+    // (b) Runtime: mounting the rail registers a close listener, and
+    // closing the inspector fires it without throwing.
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('dashboard');
+    }
+    const container = buildMockContainer('shell-rail');
+    sb.globalMountRail(container);
+    const insp = sb.window.globalRightInspector;
+    t.assert(insp && typeof insp.onClose === 'function',
+      'globalRightInspector.onClose available after combined load');
+    t.assert(Array.isArray(insp._closeListeners) && insp._closeListeners.length >= 1,
+      'rail registered at least one inspector close listener (' + (insp._closeListeners && insp._closeListeners.length) + ' registered)');
+    let fired = 0;
+    const probe = insp.onClose(() => { fired++; });
+    insp.close();
+    t.assert(fired === 1, 'close() fires subscribed listeners (' + fired + ' fired)');
+    probe();
+  });
+
   // ─── 24c. RailContextMenu: right-click visibility manager ──────────
   await tester.group('RailContextMenu: right-click sidebar visibility manager — buildDashboardTabs(includeHidden) + sidebar_hide_ persistence', (t) => {
     const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
@@ -1224,7 +1292,7 @@ async function runTests() {
     t.assert(/buildDashboardTabs\(true\)/.test(ctxMenuSrc),
       'RailContextMenu lists ALL tabs (includeHidden=true) so hidden ones can be re-shown');
     t.assert(/rail-ctx-trigger/.test(railMountsSrc),
-      'RailMounts.mjs renders the inline ⋯ footer trigger for touch users');
+      'RailMounts.mjs renders the inline ⋯ top-of-rail trigger for touch users');
     t.assert(/globalOpenRailContextMenu/.test(ctxMenuSrc),
       'RailContextMenu exposes globalOpenRailContextMenu for the ⋯ trigger');
     t.assert(/globalOpenRailContextMenu/.test(railMountsSrc),

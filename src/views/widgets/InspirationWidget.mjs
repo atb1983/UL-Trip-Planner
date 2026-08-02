@@ -36,20 +36,28 @@
     + '.insp-mini-emoji{font-size:16px;line-height:1}'
     + '.insp-mini-title{flex:1;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}'
     + '.insp-mini-cta{color:var(--accent,#06b6d4);font-weight:800;margin-left:auto}'
+    + '.insp-highlight-val{color:var(--accent,#06b6d4);font-weight:800}'
+    + '.insp-highlight-loc{color:var(--palette-purple,#a78bfa);font-weight:800}'
+    + '.inspiration-travel-pill{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600}'
+    + '.insp-cta-arrow{font-size:10px}'
+    + '.insp-retry-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 14px;font-size:9px;font-weight:800;border-radius:99px;border:1px solid rgba(255,255,255,0.12);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.15s ease}'
+    + '.insp-retry-btn:hover{background:rgba(6,182,212,0.20);border-color:rgba(255,255,255,0.20);transform:translateY(-1px)}'
     + '.insp-loading{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(6,182,212,0.06)),#0f172a;min-height:124px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#94a3b8);position:relative;overflow:hidden}'
     + '.insp-loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.08) 45%,transparent 70%);transform:translateX(-100%);animation:inspLoadingSweep 1.8s ease-in-out infinite}'
     + '.insp-loading-label{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;position:relative;z-index:1}'
     + '.insp-loading-ring{width:24px;height:24px;border:2px solid rgba(167,139,250,0.25);border-top-color:var(--palette-purple,#a78bfa);border-radius:50%;animation:inspLoadingSpin 0.8s linear infinite;position:relative;z-index:1}'
-    + '.insp-error{flex:1;min-height:124px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5}'
+     + '.insp-error-msg{margin:0 0 4px 0;font-size:11px;line-height:1.5}'
+     + '.insp-error{flex:1;min-height:124px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5}'
     + '@keyframes inspHeroEntrance{from{opacity:0;transform:translateY(8px) scale(1.02)}to{opacity:1;transform:translateY(0) scale(1)}}'
     + '@keyframes inspLoadingSweep{to{transform:translateX(100%)}}'
     + '@keyframes inspLoadingSpin{to{transform:rotate(360deg)}}'
     + '@media (prefers-reduced-motion:reduce){.insp-hero{animation:none !important;transition:none !important}.insp-loading::before,.insp-loading-ring{animation:none}}';
 
   // ── Unsplash fallback pool — used when inspiration data has no photo ──
-  // Sourced from fixtures/unsplash-assets.json5 adventures + inspiration pools.
+  // Prefers the centralized window.UNSPLASH_ASSETS (build-time inlined from
+  // fixtures/unsplash-assets.json5). Falls back to a hardcoded adventure pool
+  // for SSR/test environments where the asset pool is unavailable.
   var UNSPLASH_FALLBACK = [
-    // Adventure (8)
     'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
@@ -58,21 +66,30 @@
     'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=800&q=80',
-    // Celestial — moon / star gazing / night sky (5)
-    'https://images.unsplash.com/photo-1536240478700-b869070f9279?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1532767153582-b1a0e6145009?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=800&q=80',
-    // Seasons — spring / summer / autumn / winter (4)
-    'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1507371341162-763b5e819408?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=800&q=80',
   ];
 
+  function _getUnsplashPool() {
+    var pool = [];
+    try {
+      if (typeof window !== 'undefined' && window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.inspiration) {
+        var insp = window.UNSPLASH_ASSETS.inspiration;
+        if (Array.isArray(insp.fallbacks)) pool = pool.concat(insp.fallbacks);
+        if (Array.isArray(insp.newMoon)) pool = pool.concat(insp.newMoon);
+        if (Array.isArray(insp.fullMoon)) pool = pool.concat(insp.fullMoon);
+        if (Array.isArray(insp.quarterMoon)) pool = pool.concat(insp.quarterMoon);
+        if (Array.isArray(insp.magicHour)) pool = pool.concat(insp.magicHour);
+        if (insp.seasons) {
+          Object.keys(insp.seasons).forEach(function (k) { pool.push(insp.seasons[k]); });
+        }
+      }
+      if (Array.isArray(window.ADVENTURE_IMAGES)) pool = pool.concat(window.ADVENTURE_IMAGES);
+    } catch (_) {}
+    return pool.length > 0 ? pool : UNSPLASH_FALLBACK;
+  }
+
   function _pickUnsplash() {
-    return UNSPLASH_FALLBACK[Math.floor(Math.random() * UNSPLASH_FALLBACK.length)];
+    var pool = _getUnsplashPool();
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function _isRenderableImage(value) {
@@ -377,10 +394,23 @@
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
-        '<div class="insp-error" role="status" aria-live="polite">Could not load inspiration right now.<br>Please try refreshing.</div>',
+        '<div class="insp-error" role="status" aria-live="polite">' +
+          '<p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p>' +
+          '<button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry">Try again</button>' +
+        '</div>',
         'empty insp-widget',
         { labelledBy: 'insp-widget-title' }
       );
+  }
+
+  function _bindRetry(slotEl, props) {
+    var btn = slotEl.querySelector('#insp-retry-btn');
+    if (btn && !btn.dataset.inspRetryWired) {
+      btn.dataset.inspRetryWired = 'true';
+      btn.addEventListener('click', function () {
+        mountInspirationWidget(slotEl, props);
+      });
+    }
   }
 
   function _renderChoice(slotEl, choice) {
@@ -390,16 +420,13 @@
 
     var tag = choice.badge || '✨ Inspiration';
     var rawText = choice.text || '';
-    // Inject inline styles for highlights so they render visually parsed
-    rawText = rawText.replace(/class="insp-highlight-val"/g, 'class="insp-highlight-val" style="color:var(--accent,#06b6d4);font-weight:800;"');
-    rawText = rawText.replace(/class="insp-highlight-loc"/g, 'class="insp-highlight-loc" style="color:var(--palette-purple,#a78bfa);font-weight:800;"');
 
     // Hide redundant "FROM X TO X" lines for local trips
     var fromToHtml = '';
     if (choice.fromTo) {
       var match = choice.fromTo.match(/^FROM\s+(.+)\s+TO\s+(.+)$/i);
       if (!(match && match[1].trim().toLowerCase() === match[2].trim().toLowerCase())) {
-        fromToHtml = '<div class="inspiration-travel-pill" style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600;">' + choice.fromTo + '</div>';
+        fromToHtml = '<div class="inspiration-travel-pill">' + choice.fromTo + '</div>';
       }
     }
 
@@ -460,7 +487,7 @@
         fromToHtml +
         chipsHtml +
         '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-          (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Explore Nearby' : 'Plan This Trip') + ' <span style="font-size:10px;">→</span>' +
+          (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Explore Nearby' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
         '</button>' +
       '</div>';
 
@@ -502,6 +529,7 @@
         slotEl.__inspRequestId += 1;
         slotEl.__inspLoadTimeout = null;
         slotEl.innerHTML = _buildErrorMarkup();
+        _bindRetry(slotEl, props);
       }, 15000);
 
       window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice) {
@@ -521,15 +549,13 @@
     var data = props.data;
     if (!data) {
       slotEl.innerHTML = _buildErrorMarkup();
+      _bindRetry(slotEl, props);
       return;
     }
 
     // Explicit fallback data may render without a photo, but it must not
     // introduce a new random image while the canonical source is unavailable.
     var bgUrl = _isRenderableImage(data.image) ? data.image : '';
-    var heroInlineStyle = _isRenderableImage(bgUrl)
-      ? ' style="background-image:url(\'' + _safeBgUrl(bgUrl) + '\');"'
-      : '';
 
     var html =
       '<style>' + INSP_CSS + '</style>' +
@@ -540,13 +566,13 @@
           '<span class="insp-mini-title" data-bind="insp-mini-title">' + data.title + '</span>' +
           '<span class="insp-mini-cta" aria-hidden="true">→</span>' +
         '</div>' +
-        '<div class="insp-hero" id="insp-hero-root"' + heroInlineStyle + '>' +
+        '<div class="insp-hero" id="insp-hero-root">' +
           '<div class="insp-content">' +
             '<span class="insp-tag" data-bind="insp-tag">' + data.tag + '</span>' +
             '<h2 class="insp-title" data-bind="insp-title">' + data.title + '</h2>' +
             '<p class="insp-sub" data-bind="insp-sub">' + data.sub + '</p>' +
             '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-              'Plan This Trip <span>→</span>' +
+              'Plan This Trip <span class="insp-cta-arrow">→</span>' +
             '</button>' +
           '</div>' +
         '</div>',
@@ -555,6 +581,11 @@
       );
 
     slotEl.innerHTML = html;
+
+    if (_isRenderableImage(bgUrl)) {
+      var hero = slotEl.querySelector('#insp-hero-root');
+      if (hero) hero.style.backgroundImage = "url('" + _safeBgUrl(bgUrl) + "')";
+    }
 
     // Keep the collapsed mini-preview in sync with the featured data
     var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');

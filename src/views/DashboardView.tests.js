@@ -920,22 +920,25 @@ async function runTests() {
   // ============================================================
   // Group 11 — P2.5 polish: canvas head + 4-card inspector pane
   // ============================================================
-  await tester.group('canvas head renders title + 5 pills (4 filters + customize)', async (t) => {
+  await tester.group('canvas head renders title + filter pills + standard customize button', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
-      const html = sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
       const head = sb.canvas.querySelector('.canvas-head');
       t.assert(head !== null, 'canvas-head element exists');
       const title = sb.canvas.querySelector('.canvas-title');
       t.assert(title !== null, 'canvas-title element exists');
-      const pills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill');
-      t.assert(pills.length >= 2, 'at least 2 pills rendered (all + customize, found ' + pills.length + ')');
-      const onPills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill.on');
-      t.assert(onPills.length === 1, 'exactly 1 pill has .on class (' + onPills.length + ' found)');
+      // P5.10 — filter pills live in .canvas-filters (All pill + #dw-cat-pills);
+      // they moved OUT of #dashboard-canvas-tools. The customize action is the
+      // only child of canvas-tools now, and it uses the standard .ul-cta button
+      // (UI-kit _buttons.css spec) instead of a bespoke .pill-customize.
+      t.assert(/data-filter="all"/.test(sb.canvas._innerHTML || ''), 'All filter pill rendered');
+      const ctButtons = sb.canvas.querySelectorAll('#dashboard-canvas-tools .ul-cta');
+      t.assert(ctButtons.length === 1, 'customize renders as standard ul-cta button (' + ctButtons.length + ' found)');
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
-      t.assert(customize !== null || /pill-customize/.test(sb.canvas._innerHTML || ''), 'customize button exists');
-      t.assert(/pill-customize/.test(sb.canvas._innerHTML || ''), 'customize button has pill-customize modifier');
+      t.assert(customize !== null, 'customize button exists');
+      t.assert(/ul-cta/.test(sb.canvas._innerHTML || ''), 'customize button uses standard ul-cta modifier');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 

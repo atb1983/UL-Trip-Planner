@@ -1,701 +1,645 @@
-# Modern Web Architecture & Production Page Standards
+# AGENTS.md — Trip Dialed Engineering Rules
 
-*A comprehensive guide on file structure, performance optimization, SEO, accessibility, and AI coding agent alignment.*
+**Purpose:** This file is the operating manual for AI coding agents and human contributors working in this repository.
 
-> **Note:** This section is generic boilerplate from the original AGENTS.md template (reformatted to clean markdown after a copy-paste artefact). The project-specific rules live in the `## CRITICAL — Never edit files under public/` section below.
+**Read this before editing code.** The rules below are designed for the actual Trip Dialed architecture: an Express/MongoDB backend, a Vite-assisted legacy HTML pipeline, browser modules, GAS-style include directives, a workspace shell, panels, widgets, and generated `public/` output.
 
-## 1. Introduction & The Monolithic Single-File Misconption
-
-In modern web development, putting all technical layers — HTML markup, CSS styling, Internationalization (i18n) data, Theme configuration, Area layouts, and JavaScript logic — into a single file is strongly discouraged for production systems. While some generation environments claim this maximizes speed by reducing network request overhead, it introduces severe bottlenecks in caching efficiency, scale, maintenance, and crawl budgeting.
-
-### The Caching Trap
-
-When a browser loads a website with isolated files, it handles them independently. If you update a single typo in the HTML, the visitor only downloads the modified lightweight HTML layout on their next visit. The heavy structural CSS sheets and dynamic JavaScript frameworks remain cached in the visitor's device. Conversely, wrapping everything inside a single monolithic document forces the user's browser to discard its entire cache and re-download every structural asset and translation block for a trivial single-character patch.
-
-### Modern Component-Driven Development
-
-Modern frontend engineering addresses human readability and machine efficiency via modular isolation during the development phase, followed by automated compilation for deployment. Using build tools (e.g., Vite, Webpack, Esbuild), modular components are optimized through minification, code-splitting, and tree-shaking (removing dead code paths). Writing everything in a single file breaks these toolchains, preventing automated page chunking and targeted layout delivery.
-
-## 2. AI Generation Prompting Standards & Constraints
-
-To avoid context loss and anti-patterns during automated generations, AI coding models must adhere to the following strict boundaries:
-
-### Accessibility (a11y)
-
-- [ ] **Color Contrast Compliance:** Text-to-background contrast ratios strictly meet WCAG AA standards (minimum 4.5:1 for normal text, 3:1 for large text).
-- [ ] **No Visual-Only Theme Hooks:** Theme changes toggled via a high-level data attribute (e.g., `data-theme="dark"` on the `<html>` or `<body>` element), never by writing inline styles via JavaScript.
-- [ ] **Focus Indicator Visibility:** Native or custom outline focus rings (`:focus-visible`) styled cleanly and never globally hidden or stripped away using `outline: none`.
-- [ ] **Target Sizing:** All interactive touch elements (buttons, links, menu items) measure a minimum physical footprint of 44×44 pixels to prevent accidental clicks on mobile layouts.
-- [ ] **Screen Reader State Updates:** Visually hidden container elements using `aria-live="polite"` or `aria-live="assertive"` implemented to announce asynchronous UI changes (such as form submission errors or dynamic search results).
-- [ ] **Text Scale Resiliency:** Layout structures tested and fully readable when page text zoom is scaled up to 200% within browser settings.
-- [ ] **Reduced Motion Respect:** Autoplay animations, video clips, and complex parallax transitions automatically disabled using the `@media (prefers-reduced-motion: reduce)` media query.
-
-### Typography & Fonts
-
-- [ ] **Self-Hosting Fonts:** Custom web fonts hosted locally on the project server rather than linking to third-party CDNs to optimize DNS lookup times.
-- [ ] **Modern File Formats:** Font assets supplied exclusively in highly compressed WOFF2 formats.
-- [ ] **Preloading Critical Variants:** The primary regular and bold weights explicitly preloaded using `<link rel="preload" as="font" type="font/woff2" crossorigin>` in the HTML head.
-- [ ] **Layout Shift Prevention:** System fallback fonts explicitly specified with `font-display: swap` applied in the `@font-face` declaration to avoid invisible text blocks during asset download.
-
-### Code Architecture
-
-- [ ] **Enforce Separation of Concerns:** Output isolated file modules for markup, presentation, and behavior. Reject single-file packing requests unless working on bounded single-file components targeting an intermediate pipeline bundler.
-- [ ] **Minification & Tree-Shaking Readiness:** Avoid formatting workarounds or side-effect-heavy global modifications. Keep utility architectures pure so optimization tools can safely strip dead branches and compress variable signatures.
-- [ ] **Dynamic i18n Isolation:** Prohibit baking locale text objects into core templates. Force dynamic initialization via asynchronous network fetches matching localization keys.
+> **Authority order when documents disagree:**
+> 1. Explicit user request
+> 2. This file
+> 3. The relevant source code and tests
+> 4. The applicable roadmap or proposal
+> 5. Historical comments and old audit notes
+>
+> Historical phase notes are context, not permission to preserve obsolete behavior.
 
 ---
 
-4. Appended System Specification: AGENTS.md
-Below is the configuration manifest incorporating the established modern development checks into the active
-context instructions read by coding environments.
+## 0. Non-negotiable operating rules
 
-# AGENTS.md — Rules for AI Coding Agents
-> **Read this before touching anything in `public/`.** This file is the
-> single source of truth for agent-facing rules. It is read by Freebuff,
-> Claude Code, Cursor, Codex, and similar tools at session start.
-> **Per-page compliance:** See ARCHITECTURE.md §17 for the detailed
-> per-page audit (sections 17.1–17.6 cover a11y, i18n, GDPR, performance).
----
-
-## Implementation roadmap — mockup conversion (Q3 2026)
-
-There is an active implementation roadmap that converts 4 visual mockups into real code. **AGENTS.md + ARCHITECTURE.md govern the rules; the roadmap governs the schedule.** Where they conflict, AGENTS.md wins.
-
-- **Roadmap:** `proposal/implementation_roadmap.md` — 9 phases (`P0`–`P8`) covering the Shell, 3 views (Dashboard · Trip Designer · Active Trip), 12 inner panels, DI refactor, and god-file decomposition.
-- **Mockups (visual source of truth):** `proposal/dashboard_mockup.html` · `proposal/trip_designer_mockup.html` · `proposal/active_trip_workspace_mockup.html` · `proposal/panels_overview_mockup.html` (v3, 10 panels + 2 in v4).
-- **Phase numbering convention:** the roadmap's `P0`–`P8` is independent of `ARCHITECTURE.md`'s `Phase 41–47` / `Phase 6a–6h` / `Phase 95+` / `Phase 130` / `Phase 151` taxonomy. Where a roadmap phase continues an existing one (e.g., P0 continues Phase 6b–6c; P7 accelerates Phase 47), the cross-reference is explicit in that phase's scope.
-- **Acceptance gates:** AGENTS.md §Self-check is the universal checklist. The roadmap's §8 lists only roadmap-specific additions (tests, mode-aware tests, SOLID-aligned PR shape, panel interface conformance).
-- **PR numbering:** roadmap PRs (`P0.1`–`P8.6`) cross-reference existing `PR-N` series — or live as a new `PR-W` (workspace) series (decision in roadmap §10 open question #11).
+1. **Do not edit generated output.** Never manually edit files under `public/`.
+2. **Do not expose secrets.** Never print, commit, copy into client code, or include in a response any secret, token, API key, password, session secret, or private environment value. The only temporary exception is the existing, tightly scoped API-key migration surface described in §3.4; do not add consumers or broaden it.
+3. **Do not weaken security to make tests pass.** Fix the contract, test fixture, or implementation deliberately and document the reason.
+4. **Do not make broad destructive changes.** Never reset, stash, overwrite, stage, commit, rename, or delete changes you did not create.
+5. **Inspect Git state before consequential work.** The checkout is shared with users and other agents.
+6. **Do not commit or push unless explicitly requested.** A user asking for implementation does not automatically ask for a commit.
+7. **Keep changes scoped.** Do not mix unrelated cleanup with a feature or security fix.
+8. **Run relevant validation before declaring success.** Report any failing check honestly.
+9. **Preserve the legacy boundary during migration.** New code must not increase dependence on undocumented globals or legacy template behavior.
+10. **Prefer a small tested vertical slice over a large speculative refactor.**
 
 ---
 
-## Implementation blockers (must answer before P1 starts)
+## 1. Repository reality and source-of-truth rules
 
-These engineering questions block the start of `P1 — The Shell` (roadmap). They are moved out of the roadmap so the rules stay here.
+### 1.1 Main areas
 
-1. **Feature flag infrastructure exists?** The codebase needs a minimal `?shell=new` / `?designer=new` / `?tripview=new` feature-flag system. **Decision:** ship the minimum flag infra in P1.1 (`?shell=new` query-param reader in `globalMountShell`). Confirm before P1.1 starts.
-2. **Auth → Landing → App boot path.** Where does the new shell mount? Today the boot is `Landing.html` (marketing) → `Dialog.html` (app). **Decision:** app-only for v1; the shell mounts inside `Dialog.html` only. `Landing.html` stays as-is.
-3. **Test runner for new `.mjs` modules.** Confirm `npm test` covers `.mjs` modules in `src/views/`, `src/shell/`, `src/panels/`, `src/services/`. If not, the first P7 extraction ships test-runner wiring alongside. Current state per `ARCHITECTURE.md §10.2`: 6% coverage across 50 source files — expect to ship test scaffolding per roadmap §8.
-4. **i18n migration plan.** New strings get inline `i18nDict` entries (en + es). Existing strings stay inline. **Decision:** "new strings only" — do not sweep existing strings during the rewrite. Phase 6e remains deferred per `ARCHITECTURE.md §4`.
-5. **Floating widgets sunset path.** When do the `Floating*.html` widgets get retired vs ported to the inspector slot? **Decision:** port the highest-value 3 first (`FloatingGearChecklist`, `FloatingMissionTips`, `FloatingStatusChecklist`), retire the rest with their float-positioning. P1 keeps them conditional (feature-flagged off by default) until P7's `FloatingWidget.html` split lands.
+| Area | Responsibility |
+|---|---|
+| `server/` | Express server, authentication, RPC transport, persistence integration, legacy runtime/build helpers |
+| `src/` | Canonical application source: shell, views, panels, widgets, services, repositories, stores, styles |
+| `js/` | Shared browser modules and compatibility-facing client services |
+| `fixtures/` | Configuration/data source files and schemas; review as potentially public before adding data |
+| `scripts/` | Build, migration, audit, validation, and maintenance tooling |
+| `docs/` | Engineering documentation, remediation plans, runbooks, and decomposition plans |
+| `proposal/` | UX mockups, audits, design proposals, and implementation checklists |
+| `public/` | Generated build output; never edit manually |
+| `.freebuff/` | Local Freebuff/Desktop state; never include in product changes |
 
-When picking up any roadmap PR, re-read this section first. If a blocker is still unanswered, raise it in the PR description rather than guessing.
+### 1.2 Generated output policy
 
----
-## CRITICAL — Never edit files under `public/`
-`public/` is a **build output directory**. Every file in it is
-regenerated by the build pipeline on every `npm run dev` or
-`npm run build` invocation. **Any manual edit you make there will be
-silently overwritten on the next build.**
-### Source of truth = project-root files
-The source HTML files use Google's Apps-Script-style include directives:
+`public/` is generated by the build pipeline. Edit the source instead:
+
+| Generated output | Edit the source of truth |
+|---|---|
+| `public/index.html` | `src/views/index-shell.html` and its included source files |
+| `public/landing.html` | `src/views/Landing.html` |
+| `public/modals.html` | `src/controllers/ModalsController.html` |
+| `public/environment.html` | `src/views/EnvironmentView.html` |
+| `public/import-dialog.html` | `src/components/ImportDialog.html` |
+| `public/fragments/*` | The corresponding source under `src/` and the fragment map in `vite.config.mjs` |
+| `public/js/*` | The canonical source under `js/` or the explicitly mirrored `src/` module; verify each pair in `vite.config.mjs` and `scripts/check-mirror-pairs.mjs` |
+| `public/Config.mjs` | `src/utils/Config.mjs` |
+| `public/Theme.mjs` | `src/utils/Theme.mjs` |
+| `public/PluginsPresenter.js` | `src/presenters/PluginsPresenter.js` |
+| `public/styles/theme.css` | `src/utils/Theme.mjs` and `scripts/build-theme-css.mjs` |
+| generated plugin catalogue | `fixtures/plugin-surfaces.json5` and `scripts/build-plugin-catalog.mjs` |
+
+After editing a source HTML/style/config file, run the relevant build/sync command and verify the generated result. Never use a generated file as the place to “quickly patch” behavior.
+
+### 1.3 Include-pipeline rules
+
+Source HTML uses Google Apps Script-style directives such as:
+
 ```html
-<?!= include('Component_Foo'); ?>
+<?!= include('src/components/Example'); ?>
 ```
-`vite.config.mjs` → `server/build-legacy-pipeline.js` resolves every
-nested include (`Dialog.html` → `Onboarding/Onboarding_Shell` →
-`Onboarding/Onboarding_Home` etc.), strips the 3 heavy fragments, and
-inlines the 5 JSON5 SOTs into one flat HTML file in `public/`.
-**When the user asks for a UI / markup / style change, edit the source
-file, never `public/index.html`.**
-### Build artifacts vs source — the don't-edit list
-| NEVER edit (build artifact) | Edit this source instead |
-| --- | --- |
-| `public/index.html` | `Dialog.html` |
-| `public/landing.html` | `Landing.html` |
-| `public/modals.html` | `Client_Modals.html` |
-| `public/environment.html` | `Client_Environment_UI.html` |
-| `public/import-dialog.html` | `Component_ImportDialog.html` |
-| `public/fragments/logic-tuner.html` | `Component_LogicTuner/Component_LogicTuner.html` |
-| `public/fragments/all-gear-manager.html` | `Component_AllGearManager.html` |
-| `public/fragments/map-view.html` | `Component_MapView.html` |
 
-5
+This is a build-time include mechanism, not a browser import.
 
-| `public/js/*` (recursive mirror) | `js/*` (canonical source) |
-| `public/Config.mjs` | `Config.mjs` (project root) |
-| `public/Theme.mjs` | `Theme.mjs` (project root) |
-| `public/PluginsPresenter.js` | `PluginsPresenter.js` (project root) |
-| `public/Styles.html`, `public/StylesBriefing.html`, `public/StylesEnvTactics.html` |
-matching source `.html` at project root |
-| `public/_redirects` | `_redirects` (project root) |
-### How to verify after a source edit
+When editing included HTML or script blocks:
+
+- Check the include order in `src/views/index-shell.html`.
+- Do not add nested `<script>` tags inside an already inlined script block.
+- Do not place a `https://` URL on the same line as an HTML `<` element when that line is processed by the legacy comment walker; split the line.
+- Do not put HTML comments inside JavaScript blocks. Use `/* ... */` comments.
+- Treat `innerHTML` as an output boundary: escape every user-controlled value before interpolation.
+- Prefer `textContent`, DOM construction, or an existing escaping helper when markup is not required.
+- If changing scanners, use depth-aware script parsing; never use a non-greedy regex that stops at the first nested `</script>`.
+- Inline `<style>` and `<script>` blocks are an established legacy HtmlService exception. Do not expand them in new code; when editing an existing block, keep the change scoped and extract to a source `.css`/`.mjs` module when the current include/build path supports it.
+
+Canonical related tools:
+
+- `server/build-legacy-pipeline.js`
+- `server/template-strip-helpers.mjs`
+- `scripts/audit-script-html-comments.mjs`
+- `scripts/check-parse5-fragile.mjs`
+- `scripts/audit-html-orphans.mjs`
+
+---
+
+## 2. Change-safety workflow
+
+### 2.1 Before editing
+
+1. Read this file and the closest source/test files.
+2. Check `git status --short --branch`.
+3. Identify pre-existing modifications and do not overwrite them.
+4. Find all references before changing an exported symbol, route, storage key, RPC method, panel contract, or global.
+5. Check the relevant proposal/audit document for known contracts.
+6. Decide the smallest safe change and the validation command before writing code.
+
+### 2.2 While editing
+
+- Use existing helpers, components, stores, repositories, presenters, and design tokens.
+- Keep route handlers thin and UI modules bounded.
+- Preserve public behavior unless the request explicitly changes it.
+- Add or update tests with behavior changes.
+- Add migration logic for persisted-state/key changes; never silently rename a user data key.
+- Keep comments focused on current contracts and constraints. Do not append another historical phase diary to a source file.
+- If a rule needs an exception, document the exception at the call site and in the relevant audit/roadmap.
+
+### 2.3 After editing
+
+Run, as applicable:
+
 ```bash
-npm run build # regenerate public/ from sources
-grep -c '<your-edit-marker>' public/index.html # confirm the change landed
+npm test
+npm run lint
+npm run check:html-orphans
+npm run check:html-scripts
+npm run audit:parse5-fragile
+npm run check:mirror-pairs
+npm run audit:server-routes
+npm run audit:uikit
+npm run audit:dashboard-ux
+npm run audit:localstorage-namespace
+npm run audit:window-namespace
+npm run audit:test-coverage
+npm run build
 ```
 
-### Known Gotcha — Build Pipeline `//` Trap
-`server/template-strip-helpers.mjs#escapeIncludeDirectivesInComments` is a linear
-state-machine walker that is **blind to string contexts**. When a `https://` URL is
-on the same line as a `<` element (e.g., the footer bmc.badge on Landing.html line 2216),
-the pre-processor treats the `//` as a JS line comment, enters `jsLine` mode, and
-escapes all subsequent `<` to `<` until the next newline. The browser then renders
-the literal escaped text instead of the element.**Workaround:** Break the line so the `https://` URL and the `<` element are on separate
-lines. The systemic fix (making the walker track string contexts via a proper parser)
-is deferred — see ARCHITECTURE.md §17.6 for the bug context.
+Do not claim that a command exists unless it appears in `package.json`. The repository currently has `check:all`, but it is a composite command; there is no `audit:all` script unless one is added explicitly.
 
-### Known Gotcha — HTML Comments Inside `<script>` Blocks Leak Into JS
-HTML comments inside `<script>` blocks are single-line JS comments per ES spec;
-multi-line `<!-- ... -->` inside a script block leaks post-newline text as code.
-Convert to `/* ... */` JS block comments instead.
+For a source HTML/style/config edit:
 
-**Scanners MUST use depth tracking, not non-greedy regex.** A non-greedy `/<script[^>]*>([\s\S]*?)<\/script>/gi` terminates at the FIRST `</script>` even when nested (via GAS `<?!= include('foo.html') ?>` directives that pull in files with their own script blocks), causing HTML comments in the rest of the actual script block to be missed. See `scripts/audit-script-html-comments.mjs#splitByScriptBlocks` for the canonical depth-tracked implementation (`<\/?script\b([^>]*)>` + depth counter).
+1. Run the narrowest relevant sync/build command first (`npm run sync:styles`, `npm run build:plugins`, or `npm run build:theme` where applicable).
+2. Run `npm run build` when the final generated artifact or full include pipeline must be verified. `build` runs pre/post asset and generated-file steps; inspect `git status` and `git diff` afterward, keep only generated changes caused by your source edit, and do not automatically clean, revert, or overwrite unrelated work from other contributors.
+3. Confirm the source change appears in the generated output.
+4. Do not keep manual edits made to `public/`.
 
-Same class as the build pipeline `//` trap above: script-block content is JS, not HTML,
-so any HTML-isms inside a script block are unsafe. **See also:** the P1.3
-nested-`<script>` gotcha (DashboardView.html had to be moved out of the chrome-mount
-script block because its inner `<script>` tag closed the parent script prematurely).
+For a security change:
 
----
+1. Add a regression test.
+2. Test unauthenticated, unauthorized, malformed, and cross-user cases.
+3. Confirm secrets are absent from response bodies and logs.
+4. State any deployment/configuration requirement.
 
-## Unified Production Page Standard Checklist
-All generated pages or component layouts must satisfy the following criteria:
-### 1. File Architecture & Performance Standards
-* [ ] Separation of Concerns: Zero inline styles (style="...") and zero inline scripts
-(<script>...</script>).
-  - **EXCEPTION (this codebase):** The Dialog.html, Landing.html, and 80+ other source
+For a UI change:
 
-**Phase 102 PR-N (2026-07-12) — onboarding-style extraction:** the `.setup-step` rule (2 properties: `animation: tabFadeIn 0.5s ease-out; position: relative;`) was moved from the global `Styles.html` to `Onboarding/Onboarding_Shell.html`'s existing inline `<style>` block. Shell is the canonical wrapper for all 4 wizard step files + the dashboard + the post-mission stepper, so the rule is in scope before any `.setup-step` markup renders. The `tabFadeIn` keyframe stays in `Styles.html` (shared with other tab-transitions). This closes the last onboarding-specific gap in the §Unified Production Page Standard Checklist §1 (Se Separation of Concerns) by keeping onboarding-specific CSS rules WITH the onboarding markup that uses them, instead of in the global stylesheet. Cross-reference: ARCHITECTURE.md §11.1 Phase 102 PR-N row.
-**Phase 103 PR-N (2026-07-12) — dashboard UX polish batch:** 5 user-requested fixes landed together. (1) Status badges doubled from 24×24px to 48×48px (icon font 13→26px, border-radius 6→10px, box-shadow 0 2px 6px→0 4px 12px, hover scale 1.1→1.05); hit-area expander inset -10px→-2px (the 48px visible chrome is now well above the §17.1 Row 7 / WCAG 2.5.5 44×44px minimum, so the 2px expander is a safety margin for future size regressions; `scripts/audit-dashboard-ux.mjs::SMALL_INTERACTIVE_SELECTORS` whitelist updated to require -2px). (2) Tooltip bg covers whole tooltip — the existing `.custom-tooltip` rule in `Styles.html` line 190 already had all visual properties (bg, border, padding, backdrop-filter, box-shadow); the only missing piece was the structural fix (`display: block; box-sizing: border-box;`) so the inline `width: 180px` on each tooltip is actually respected. The minimal structural rule was added in a Phase 103 PR-N comment block; the visual styling stays in the existing line 190 rule (no blast-radius to the 30+ other tooltips across the codebase). (3) NEW WiFi/data status badge — added a 3rd `<div id="status-badge-data">📡...</div>` to the `dashboard-status-badges` toolbar. Updated `globalUpdateStatusBadges()` in `src/controllers/DashboardController.html` to use the Network Information API (`navigator.connection.effectiveType`) when available (Chrome/Edge/Opera) to show 4g/3g/2g quality, falling back to `navigator.onLine` (true/false) for Firefox/Safari. Colors: green (4g/online), yellow (3g), orange (2g/slow-2g), gray (offline). 2 new i18n keys: `dashboard.tooltip.dataStatus` + `dashboard.statusBadge.data` (en + es). Dynamic tooltip text is English-only (matches the existing location + connection badges' English-only contract). (4) Recommended widget outside dashboard — moved `<?!= include('Component_RecommendedGearAside'); ?>` from inside `<div id="dashboard">` to outside the dashboard panel (after its closing `</div>`, before `Component_ApiKeyWarning`). The widget is self-contained; the only dashboard-internal hook is the window-scoped `globalRenderRecommendedGearAside()` call from `globalRefreshDashboardExtras` (still works because the function is on `window`). The widget now sits at the page level, below the dashboard panel, so it can span the full viewport width without competing with the dashboard chrome. (5) BMC in 1 row — added `flex-wrap: nowrap` to the `#bmc-corner-btn` inline style. **Re-audit gate**: any future status-badge size change MUST update both the `.status-badge` width/height AND the `SMALL_INTERACTIVE_SELECTORS` whitelist `requiredInset` in `scripts/audit-dashboard-ux.mjs`; any new `.custom-tooltip` MUST inherit the structural fix from `Styles.html` (or define its own `display: block; box-sizing: border-box`); any new dashboard badge MUST follow the `id="status-badge-*"` + i18n key + JS update pattern. Cross-reference: ARCHITECTURE.md §11.1 Phase 102 PR-N row (predecessor), §11.1 Phase 99 PR-N row (origin of the existing 2 status badges), §11.1 Phase 100 PR-N row, `scripts/audit-dashboard-ux.mjs` (CI guard).
+1. Run the relevant UI-kit/dashboard audits.
+2. Verify keyboard focus, touch target size, responsive behavior, loading/empty/error states, and reduced motion.
+3. Confirm new text has English and Spanish translation entries according to the project’s current i18n pattern.
 
-**Phase 104 PR-N (2026-07-12) — geolocation prompt for home location:** user-requested feature closing the "home location not established" friction point. When the dashboard status badge shows "Home location not set", clicking the badge now triggers the browser's Geolocation API to capture the user's current GPS coords and establish them as the home location. Implemented as 2 new functions in `src/controllers/DashboardController.html` (`globalHandleLocationBadgeClick` + `globalRequestHomeLocation`) that wrap `navigator.geolocation.getCurrentPosition()` with feature detection, 10s timeout + 60s cache + `enableHighAccuracy: true`, 4 distinct error messages keyed to `GeolocationPositionError.code`, and reverse geocoding via the existing `window.API.rpc('reverseGeocode')` contract (graceful fallback to a formatted "lat, lon" string if the RPC fails). 13 new i18n keys added to `js/i18n-dict.mjs` + `public/js/i18n-dict.mjs` (1 updated tooltip + 4 confirmation dialog strings + 5 toast variants, all en + es). **Re-audit gate**: any PR that adds a new geolocation-trigger UI MUST reuse `globalRequestHomeLocation()`
+### 2.4 Review and reporting
 
-**Phase 105 PR-N (2026-07-16) — shell decommission:** user-requested feature closing the "I still see the old dashboard" friction point. The shell feature flag system (`?shell=new`, `?shell=old`, `localStorage.td_shell_v2`) introduced in P1.1 + flipped to default-on in P1.4 is now DECOMMISSIONED entirely. The new workspace shell is the SINGLE canonical shell for all users — no opt-out, no kill-switch, no flag check. `src/shell/globalMountShell.mjs` no longer exports `checkShellFeatureFlag`; the function always mounts when `#shell` is in the DOM. Legacy `<div id="setup-view">` is permanently hidden via `#setup-view { display: none !important; }` in `src/shell/chrome/Shell.html` (no more conditional `.shell-active-suppressed` class). The `show_dashboard_on_load` localStorage key + `DASHBOARD_LOAD` constant + 4 writes (Login.html ×2, NavigationController.html, JournalView.html) + 4 reads/removes (DashboardController.html, Onboarding_Handler.html) are all removed. Migration is zero-touch: users with `td_shell_v2 = 'false'` stored have their flag silently ignored (no longer read); they get the new shell on next page load. **Re-audit gate**: any future PR that adds a new shell variant MUST add it as a child of `#shell` in `src/shell/chrome/Shell.html` + register its mount via `globalShellRegistry.register(<slot>, <mountFn>)` — NOT via a separate `setup-view`-style region (legacy path is permanently unreachable). Cross-reference: ARCHITECTURE.md §11.1 Phase 105 PR-N row (this entry), §11.1 Phase 103 PR-N row (predecessor UX polish), §11.1 Phase 102 PR-N row (onboarding-style extraction), §11.1 Phase 99 PR-N row (origin of the status badge system). (don't duplicate the navigator.geolocation wrapper — the map view's `globalLocateMeOnMap()` at `Component_MapView.html:1039` is the only other legitimate caller); any new home-location-trigger MUST add a `data-i18n` hook so the i18n walker resolves the text; the `enableHighAccuracy: true` option is mandatory (don't drop to network triangulation — the daylight/sun calculations need precise GPS). Cross-reference: ARCHITECTURE.md §11.1 Phase 103 PR-N row (predecessor), §11.1 Phase 99 PR-N row (origin of the status badge system), `Component_MapView.html:1039` (existing geolocation pattern).    files use Google's Apps-Script HtmlService format — monolithic single-file by
-    design. The build pipeline (vite.config.mjs + server/build-legacy-pipeline.js)
-    handles bundling. See ARCHITECTURE.md §16.
-* [ ] Optimized Script Loading: All non-critical JavaScript files loaded using the defer or
-async attribute in the <head>. **[DEFERRED — no externals in the HtmlService sources]**
-* [ ] **Inline i18n dict (this codebase's pattern):** Each page's i18n lives as a flat-key
-  `i18nDict` literal inside its own <script> block (en + es), walked at runtime by
-  `i18n.apply()`. Externalized i18n is a deferred Phase 6e plan — see
-  ARCHITECTURE.md §4 + §17.5.
-* [ ] Asset Optimization: All images compressed, using modern formats (WebP/AVIF), and
-utilizing loading="lazy" for below-the-fold content. **[DEFERRED — all images are
-above-the-fold hero/marketing assets; lazy-loading would defer critical LCP]**
-### 2. Technical SEO Standards
-* [ ] Language Declaration: Core <html lang="..."> attribute properly declared with the
-primary locale.
-* [ ] Viewport Meta: <meta name="viewport" content="width=device-width, initial-scale=1.0">
-included for mobile responsiveness.
-* [ ] Title Tag: Unique <title> tag included, containing primary keywords, strictly under
-60 characters.
-* [ ] Meta Description: Unique <meta name="description"> providing a clear summary,
-strictly under 160 characters.
-* [ ] Canonical URL: Explicit <link rel="canonical" href="..."> pointing to the definitive
-version of the page.
-* [ ] International Targeting: All relevant <link rel="alternate" hreflang="..."
-href="..."> tags implemented for multi-language deployments.
-  **[DEFERRED — no URL-level locale differentiation; see ARCHITECTURE.md §7.11]**
-### 3. Core Accessibility (a11y) & Semantic Standards
-* [ ] Semantic Landmarks: Layout structured using explicit <header>, <nav>, <main>,
-<section>, <article>, and <footer> tags.
-* [ ] Heading Hierarchy: Exactly one <h1> per page, followed by a strict, non-skipping
-order down to <h6>.
-* [ ] Image Text Alternatives: All descriptive images have accurate alt="..." attributes;
+Before finalizing a meaningful change, review the diff and answer:
 
-6
-
-decorative images use an empty alt="".
-* [ ] Keyboard Navigation: A functional .skip-link present as the very first focusable
-element inside the <body>.
-* [ ] Interactive Context: All textless, icon-only, or custom interactive components carry
-descriptive aria-label or aria-labelledby attributes.
-* [ ] Active States: Active layout elements (like current navigation links) labeled with
-aria-current="page".
-### 4. Theming & Design Token Standards
-* [ ] CSS Variables (Custom Properties): All colors, spacing values, and transitions
-declared globally via a centralized theme stylesheet (e.g., inside :root).
-
-* [ ] System Light/Dark Adaptation: Auto-detection implemented using the @media (prefers-
-color-scheme: dark) media query.
-
-* [ ] State Persistence: User-selected theme overrides saved to localStorage or a
-lightweight cookie to prevent visual flashing on subsequent page loads.
-  **[DEFERRED — single dark theme; no user-toggleable theme exists]**
-* [ ] Color Contrast Compliance: Text-to-background contrast ratios strictly meet WCAG AA
-standards (minimum 4.5:1 for normal text, 3:1 for large text).
-* [ ] No Visual-Only Theme Hooks: Theme changes toggled via a high-level data attribute
-(e.g., data-theme="dark" on the <html> or <body> element), never by writing inline styles
-via JavaScript.
+- What files did I change?
+- Did I touch any pre-existing user work?
+- What behavior changed?
+- Which tests/audits ran, and what failed?
+- Did I edit a source file rather than generated output?
+- Are there security, migration, rollback, or deployment notes?
 
 ---
 
-## PROJECT UI STYLE — use the design tokens + UI kit (read before styling any view/component)
+## 3. Security rules — fail closed
 
-> **Why this exists:** older views/components (e.g. the pre-reskin
-> `src/components/Preferences.html`) shipped an ad-hoc flat-UI palette
-> (`#3498db` blue, `#2ecc71` green, `#f1c40f` yellow), hardcoded `Inter`,
-> and one-off button/toggle styles. That drifts from the app's look. **Any
-> new or edited view/component MUST use the shared tokens + fonts + control
-> patterns below so it is visually uniform with the rest of the app.** When
-> you touch a legacy screen for styling, migrate it toward these tokens
-> rather than extending the old palette.
+This application handles accounts, sessions, locations, trip history, gear data, user feedback, and third-party API credentials. Treat all of these as sensitive.
 
-### Canonical design tokens (single source of truth)
-Tokens live in **`src/styles/styles/_tokens.css`** (edit there, then run
-`npm run sync:styles` to regenerate `src/styles/Styles.html`; the build then
-inlines them). They are exposed as CSS custom properties on `:root` and are
-available to every rendered surface. **Reference them with `var(--token,
-fallback)` — never hardcode the raw hex.**
+### 3.1 Secrets and configuration
 
-| Purpose | Token | Value |
-| --- | --- | --- |
-| Primary accent (active states, links, focus, selected) | `--accent` | `#06b6d4` (cyan) |
-| Secondary accents | `--accent-blue` / `--accent-purple` / `--accent-green` | `#3b82f6` / `#a78bfa` / `#10b981` |
-| Success / enabled | `--success` | `#10b981` |
-| Warning / Pro / caution | `--warning` | `#f59e0b` |
-| Danger / destructive | `--critical` | `#ef4444` |
-| Text primary / secondary / tertiary | `--text-primary` / `--text-secondary` / `--text-tertiary` | `#f8fafc` / `#94a3b8` / `#64748b` |
-| Borders | `--border-mockup` / `--border-strong` | `rgba(255,255,255,0.08)` / `rgba(255,255,255,0.12)` |
-| Surfaces | `--card` / `--glass` / `--glass-strong` | `#111a2e` / `rgba(15,23,42,0.55)` / `rgba(7,10,19,0.75)` |
-| Radius scale | `--radius-sm` / `--radius` / `--radius-lg` / `--radius-xl` | `8px` / `12px` / `16px` / `20px` |
-| Elevation | `--shadow-card` / `--shadow-hover` | (see `_tokens.css`) |
+- Never commit `.env`, credentials, private keys, tokens, or real API keys.
+- If a secret file is tracked or may have entered Git history, stop and flag it. Rotate the affected credentials before assuming the repository is safe.
+- Keep `.env.example` limited to variable names and safe placeholders.
+- Validate required production configuration at startup.
+- Do not use a hardcoded production fallback for `SESSION_SECRET`, database credentials, OAuth secrets, mail credentials, or encryption keys.
+- Optional integrations may be absent only when the feature is explicitly disabled or the environment documents the fallback.
+- Do not log full environment values, connection strings, cookies, authorization headers, reset tokens, API keys, or password-reset URLs.
+- Use redacted previews only when diagnostics genuinely require them.
 
-**Do NOT introduce these legacy literals** (they are the "old look" and are
-now fully removed from Preferences): `#3498db`, `#2ecc71`, `#f1c40f`,
-`#e74c3c`, `#5dade2`, `#00f2fe`, `#9b59b6`/`155,89,182` (use
-`--accent-purple`), `#f39c12` (use `--warning`). For tinted backgrounds use
-the matching rgb triple of the token (cyan `6,182,212`, success
-`16,185,129`, warning `245,158,11`, critical `239,68,68`), e.g.
-`background: rgba(6,182,212,0.16)`.
+### 3.2 Sessions, authentication, and authorization
 
-### Fonts
-- **Body / UI text:** `'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` (add `-webkit-font-smoothing: antialiased`).
-- **Headings, section titles, tile/card names, numeric emphasis:** `'Outfit', sans-serif` at weight `800–850`.
-- Both are self-hosted WOFF2 (declared in `src/styles/Styles.html`). Do not link web-font CDNs and do not hardcode `'Segoe UI'`.
+For production cookie sessions, explicitly configure and test:
 
-### Control patterns (match these, don't reinvent)
-- **Toggle switch:** a `<button role="switch" aria-checked>` styled like `.pref-switch` — pill track, OFF dot `--text-secondary`, ON = `--success` tint + `#10b981` dot with a `✓` glyph (so state is not color-only). Always `aria-checked` + `:focus-visible` cyan ring.
-- **Segmented control:** container with `--radius-sm` + `--border-mockup`; the active segment is an **accent tint** (`rgba(6,182,212,0.16)` + inset `rgba(6,182,212,0.45)` ring + `#67e8f9` text), NOT a solid flat fill.
-- **Buttons / pills (toolbar, bulk, restore, chips):** `--radius-sm`, `--border-mockup`/`--border-strong`, `--text-secondary` idle → `--text-primary` on hover, subtle `translateY(-1px)` + shadow lift. Primary/gradient CTAs use the accent gradient (`linear-gradient(135deg,#06b6d4,#0891b2)` or the cyan→gold Pro-upsell gradient).
-- **Active nav item:** left `--accent` accent bar + `rgba(6,182,212,0.12)` background + `aria-current`.
-- **Focus:** never `outline: none`; use `outline: 2px solid var(--accent); outline-offset: 2px` on `:focus-visible`.
-- **Status indicators:** any color-only signal (dots, chips) needs a `title`/`aria-label` for a11y.
+- `httpOnly: true`
+- `secure: true` in HTTPS production
+- appropriate `sameSite` behavior
+- bounded expiration
+- correct proxy trust when deployed behind a proxy
+- a persistent, protected session store
 
-### Where to put the CSS
-- Reusable primitives → the shared stylesheet (`src/styles/styles/_shared-ui.css` or `_tokens.css`) so multiple surfaces get them; run `npm run sync:styles`.
-- Component-scoped rules → that component's own inline `<style>` block (Separation-of-Concerns exception for these GAS-include sources), still consuming `var(--token)`.
-- Do not duplicate a canonical shared class (e.g. `.at-badge`, `.ul-ico`) inside a component — `npm run audit:uikit` fails on that.
+Every protected route must verify both:
 
-### Verify styling work
-```bash
-npm run build          # regenerate public/ from sources
-npm run audit:uikit    # UI-kit contract (no inlined icon glyphs / duplicated badge CSS)
-# sanity-check no legacy palette crept in (should print 0 for each):
-grep -oc '3498db\|2ecc71\|f1c40f\|00f2fe' public/index.html
+1. the user is authenticated; and
+2. the user is authorized to access the requested resource.
+
+Do not rely on client-side visibility, `isDeveloper`, plugin flags, or hidden UI controls as authorization.
+
+Authentication rules:
+
+- Use generic login/reset responses where account enumeration matters.
+- Rate-limit login, registration, verification, password reset, feedback, API-key verification, and expensive RPC operations.
+- Hash passwords with the established password-hashing library and safe cost settings.
+- Hash reset/verification tokens before storage.
+- Invalidate sessions or sensitive tokens after password/account security changes as appropriate.
+- Keep OAuth callback URLs configured per environment; do not hardcode local URLs for production.
+
+### 3.3 CSRF, origins, and request limits
+
+Because the application uses cookie-authenticated browser requests:
+
+- Protect authenticated state-changing browser routes with CSRF tokens or a documented equivalent. Login initiation, OAuth callbacks, and explicitly token-authenticated non-browser clients need a separate documented flow rather than blindly sharing the browser mutation check.
+- `GET` and `HEAD` requests must be read-only. Logout and every other state-changing action must use `POST`/`DELETE` (or another non-safe method) and receive the appropriate CSRF/origin protection. The existing `GET /api/auth/logout` redirect in `server/server.js` is a documented legacy exception: do not add new callers; migrate it to the existing `POST /api/auth/logout` flow in a dedicated auth-hardening change.
+- Use `Origin`/`Referer` validation as defense in depth for sensitive mutation routes.
+- Do not disable CSRF checks just because a request comes from an iframe or modal; design the token acquisition/forwarding flow explicitly.
+- Keep the global JSON body limit small. Add larger limits only to specific import routes that require them.
+- Bound arrays, strings, file rows, notes, and nested objects with schemas.
+- Add timeouts and cancellation to external requests and expensive RPC work.
+
+### 3.4 API keys and sensitive data
+
+- Do not return raw API keys when the UI only needs configured/masked status.
+- Do not return developer environment keys to the browser.
+- Prefer server-side provider calls when feasible.
+- Mark secret fields excluded by default from database queries and explicitly select them only inside the owning service.
+- **Target state:** do not store raw API keys in a broad global such as `window.currentPluginsApiKeys`; prefer server-side provider calls.
+- **Current migration exception:** existing providers still consume `window.currentPluginsApiKeys`. This is the narrowly scoped exception to the secret-exposure rule above. Do not broaden that surface, add new consumers, or assume it is secure; remove it as part of the API-key/provider-boundary work in the remediation roadmap.
+- Encrypt user-supplied credentials at rest when the deployment threat model requires it.
+- Use explicit DTOs/projections; never serialize a whole user document by accident.
+- Tests must assert that passwords, reset tokens, API keys, internal diagnostics, and other secrets do not appear in responses.
+
+### 3.5 RPC and template execution
+
+The RPC registry is an allowlist, not a substitute for authorization or input validation.
+
+- Every RPC method must be explicitly registered.
+- Prefer precise Zod schemas over `z.any()` or `z.array(z.any())`.
+- Every write RPC must enforce ownership/authorization in its handler or service.
+- RPC errors returned to clients must use stable safe codes, not raw internal exception messages.
+- Do not add new dynamic code execution (`eval`, `new Function`, VM evaluation) to application paths.
+- Existing legacy template/config evaluators are temporary compatibility boundaries. Do not pass request-controlled values into them.
+- If replacing a parser, use a real parser or a strictly constrained non-executing parser.
+
+### 3.6 Output escaping and browser safety
+
+At every output boundary:
+
+- Escape user input before HTML, email HTML, attributes, URLs, logs, or generated scripts.
+- Validate URL protocols and reject unsafe schemes.
+- Use `rel="noopener noreferrer"` with user-controlled/new-tab links.
+- Do not interpolate user data into inline event handlers.
+- Prefer `textContent` and DOM APIs over `innerHTML`.
+- If `innerHTML` is required, use a reviewed escaping/sanitization helper and add an XSS regression test.
+- Do not add third-party scripts or CDN assets without reviewing supply-chain, privacy, CSP, and integrity implications.
+
+---
+
+## 4. Architecture and file-structure rules
+
+### 4.1 Layer ownership
+
+Target direction:
+
+```text
+server/
+  bootstrap/       configuration, database, middleware, development server
+  auth/            Passport, auth routes, auth service, auth schemas
+  api/             thin REST route modules
+  rpc/             transport, registry, schemas, domain handlers
+  services/        use cases and external providers
+  repositories/    database access and projections
+  security/        CSRF, redaction, validation, headers
+  legacy/          explicit temporary compatibility layer
+
+src/
+  shell/           application chrome, navigation, inspector lifecycle
+  views/           page/view orchestration
+  panels/          inspector panels and panel-specific CSS
+  widgets/         registry, persistence, widget implementations
+  services/        client-side domain services
+  repositories/    client-side data access
+  stores/          state containers
+  presenters/      view-model and formatting boundaries
+  legacy/          adapters only; no new feature logic
+  styles/          canonical CSS sources
 ```
 
----
+This is a direction, not a mandate to move every file in one PR.
 
-## Panel Development Best Practices
+Rules:
 
-Patterns learned from the FavouritesPanel migration (2026-07). Apply these to all
-new and existing panels (CrewPanel, DiscoveryPanel, GearOptimizerPanel, etc.).
+- Route modules authenticate, validate, call a service, and serialize a DTO. They do not contain business logic or large database workflows.
+- Services own use cases, authorization decisions, external calls, and business rules.
+- Repositories own database queries, projections, indexes, and persistence details.
+- Presenters/DTOs define what leaves the server.
+- Views orchestrate screen state; panels and widgets own their local presentation/interaction.
+- New code must not add ad hoc `window.*` globals.
+- Legacy globals must be documented in an allowlist with an owner and removal target.
+- No new feature should depend on accidental include order; if include order is required, add a test or an explicit boot contract.
 
-### 1. CSS Extraction — keep CSS in `.css` files, not JS strings
+### 4.2 God files and decomposition
 
-**DON'T:** Inject CSS at runtime from a JS string inside `.mjs`:
+Do not expand files already identified as god files. Use the existing extraction sequence:
+
+1. state/data access
+2. pure renderers
+3. event wiring/UI behavior
+4. thin index/mount module
+
+Relevant plan: `docs/god-file-decomposition-plan.md`.
+
+For a decomposition PR:
+
+- preserve behavior first;
+- extract one responsibility at a time;
+- keep the public contract stable;
+- add seam tests before moving complex logic;
+- avoid renaming exported symbols without finding all references;
+- remove obsolete backup copies from source directories only when explicitly in scope.
+
+A file-size warning is not a reason to split blindly. A module with a clear temporary legacy boundary may receive a documented exception; a growing feature god file should not.
+
+### 4.3 State and persistence
+
+- Use one canonical store/repository/adapter per domain.
+- Do not read and write the same localStorage key through multiple incompatible ID systems.
+- Until the widget-persistence consolidation lands, the existing widget visibility key is `td_widget_visibility`; do not introduce another widget visibility/placement key or ID scheme. After consolidation, use only the canonical adapter and migration contract.
+- All persisted keys need a documented namespace, owner, value shape, migration strategy, and removal plan.
+- Never silently change the meaning of an existing key.
+- Add migration tests for old values, malformed values, missing values, and version upgrades.
+- Keep sensitive data out of localStorage unless the threat model explicitly accepts it.
+- Prefer centralized storage helpers over direct `localStorage` calls in feature modules.
+
+### 4.4 Panel contract
+
+New or migrated inspector panels should follow a consistent contract:
 
 ```js
-// Bad — no syntax highlighting, no linting, escaped quotes
-var css =
-  '.fav-v2-hero{font-family:\'Inter\',...}' +
-  '@media(max-width:560px){...}';
-s.textContent = css;
-document.head.appendChild(s);
-```
-
-**DO:** Extract to a separate `.css` file and include via `<style>` tag:
-
-```html
-<!-- index-shell.html -->
-<style id="panel-css"><?!= include('src/panels/YourPanel.css'); ?></style>
-<script type="module">
-  <?!= include('src/panels/YourPanel.mjs'); ?>
-</script>
-```
-
-Benefits: syntax highlighting, CSS linting, clean diffs, no escape-character bugs.
-The CSS loads before JS, eliminating FOUC. The `_injectCss()` function in `.mjs`
-can be simplified to just call `injectSharedCss()` (if needed) or removed entirely.
-
-### 2. CSS `@scope` — avoid it; use namespaced class names instead
-
-**DON'T:** Use `@scope (.panel-root) { ... }` — it introduces a cascade layer
-that makes debugging harder and has imperfect browser support:
-
-```css
-/* Avoid — scope proximity prevents unscoped fallbacks from taking effect */
-@scope (.fav-v2-root) {
-  .fav-v2-toolbar{display:flex;align-items:center;height:36px}
+{
+  id,
+  mount(slot, props),
+  refresh(slot, props),
+  unmount(slot),
+  onModeChange?(mode)
 }
-/* These unscoped fallbacks may NOT override the scoped rules above */
-.fav-v2-toolbar{display:flex;align-items:center;height:36px !important}
 ```
 
-**Why `@scope` is problematic:**
-- **Scope proximity:** In browsers supporting `@scope`, rules inside the scope
-  take priority over unscoped rules of equal specificity, even if the unscoped
-  rules come later in the source order. This makes `!important` fallbacks the
-  only way to override scoped rules — which is a maintenance trap.
-- **Cascade opacity:** When misalignment occurs, it's not obvious whether the
-  scoped rules, the unscoped rules, or some global rule is winning. Developers
-  reach for `!important` instead of understanding the cascade.
-- **Browser coverage:** Requires Chrome 118+, Safari 17.4+, Firefox 128+
-  (93% coverage by mid-2026 — still some gap).
+The shell owns:
 
-**DO:** Prefix all panel CSS classes with the panel's namespace. This keeps
-CSS in the normal cascade where specificity rules are predictable:
+- panel header and title chrome
+- close/fullscreen controls
+- sheet positioning and responsive behavior
+- outer padding and scroll container
+- focus trap and focus restoration
+- shared loading/error/empty wrappers
 
-```css
-/* All selectors naturally scoped via the prefix — no @scope needed */
-.fav-v2-root{font-family:'Inter',...}
-.fav-v2-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-.fav-v2-cat-chips{display:flex;flex-direction:row}
-.fav-v2-cat-chip{display:inline-flex;width:fit-content}
-.fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}
-```
+Panels own domain content and interaction, not duplicated shell chrome. Do not introduce a second fullscreen implementation for a panel without a documented reason.
 
-This is the approach used by FavouritesPanel (`fav-v2-*`), CrewPanel (`crew-v2-*`),
-DiscoveryPanel (`disc-v2-*`), and GearOptimizerPanel (`go-v2-*`). All panel
-CSS files use naturally namespaced class names without `@scope`.
+### 4.5 Legacy migration boundary
 
-> **Legacy note:** FavouritesPanel originally used `@scope` (July 2026) but
-> was migrated away after encountering cascade debugging issues where scope
-> proximity prevented unscoped fallbacks from taking effect. The migration
-> was clean: simply unwrapped the `@scope (.fav-v2-root) { }` braces since
-> all selectors were already `fav-v2-*` namespaced.
+The GAS-style include pipeline and global bridges are compatibility infrastructure. They are not a reason to add more monolithic code.
 
-### 3. Form-element margin reset — diagnostic flow for flex alignment bugs
+For new work:
 
-When flex children seem misaligned despite `display:flex; align-items:center`
-and matching `height`, the cause is almost always **browser user-agent margins**
-on form elements (`<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`).
-
-#### Diagnostic flow (in order):
-
-**Step 1 — `!important` test (does the CSS even take effect?)**
-
-Add `!important` to the suspected property and rebuild. If the issue persists,
-the problem is NOT a cascade/specificity issue — move to Step 2.
-
-```css
-/* Diagnostic: if this doesn't fix it, CSS cascade is NOT the root cause */
-.toolbar .search-input{height:36px !important;padding-top:8px !important}
-```
-
-**Step 2 — Remove `@scope` (is scope proximity interfering?)**
-
-If the panel uses `@scope`, unwrap it. All panel classes should already be
-namespace-prefixed (e.g. `fav-v2-*`), so `@scope` is redundant. If removing
-`@scope` doesn't fix the issue, move to Step 3.
-
-**Step 3 — Check computed styles in DevTools**
-
-Run this in the browser console to see the actual rendered values:
-
-```js
-document.querySelectorAll('.toolbar > *').forEach(function(el) {
-  var cs = getComputedStyle(el);
-  console.log(el.className.substring(0,40),
-    'height:', cs.height,
-    'margin:', cs.marginTop, cs.marginBottom,
-    'boxSizing:', cs.boxSizing);
-});
-```
-
-This surfaces browser-default margins, wrong `box-sizing`, or conflict with
-shared component styles (e.g. `.search-input-canonical` setting `padding: 14px`
-that overrides the panel's `padding-top: 8px`).
-
-#### The fix that works:
-
-Add targeted per-panel form-element margin resets for the specific flex row:
-
-```css
-.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
-/* Reset margins on ALL direct children — catches unknown margin sources */
-.toolbar > *{margin-top:0;margin-bottom:0}
-/* Reset margins on form elements specifically — user-agent defaults */
-.toolbar button,.toolbar input,.toolbar label{margin:0}
-```
-
-**Why per-panel beats global:** A global `button,input,label{margin:0}` reset
-was added to `_preamble.css`, but it only partially fixed the issue. The
-definitive fix was the per-panel toolbar-specific rules (`.fav-v2-toolbar > *`
-and `.fav-v2-toolbar button,input,label`). Per-panel rules are:
-- **More reliable** — they apply specifically where needed, regardless of
-  loading order or CSS insertion timing
-- **More maintainable** — the fix lives next to the toolbar CSS that needs it
-- **Less risky** — no global side effects on other controls
-
-> **Lesson from FavouritesPanel:** The toolbar alignment bug resisted multiple
-> global fixes. The per-panel targeted margin reset was what actually resolved
-> it. When debugging flex alignment issues, start with the per-panel fix before
-> attempting global resets.
-
-### 4. Specificity — compound selectors beat shorthand collisions
-
-When a shared class like `.panel-btn` uses a shorthand (`border: 1px solid transparent`),
-it resets ALL four border sides. A panel-specific `border-left` on its own won't win.
-
-**DON'T:**
-```css
-.panel-add-btn{border-left:1px solid ...} /* Loses to .panel-btn's border shorthand */
-```
-
-**DO:** Use a compound selector with higher specificity:
-```css
-.panel-btn.panel-add-btn{border:1px solid transparent;border-left:1px solid ...}
-```
-
-### 5. Diagnostic — check computed styles in DevTools
-
-When CSS looks correct on paper but wrong in the browser, compute the actual values:
-
-```js
-// Check computed heights of flex children
-document.querySelectorAll('.toolbar > *').forEach(function(el) {
-  var cs = getComputedStyle(el);
-  console.log(el.className.substring(0,40),
-    'height:', cs.height,
-    'margin:', cs.marginTop, cs.marginBottom,
-    'display:', cs.display,
-    'alignItems:', cs.alignItems,
-    'boxSizing:', cs.boxSizing);
-});
-```
-
-This surfaces browser-default margins, wrong `box-sizing`, and specificity overlaps
-that aren't visible from the source code alone.
+- use ESM where the current build path supports it;
+- if the include pipeline prevents imports, use the smallest documented bridge;
+- do not broaden `fs` allowlists or static serving to make a module “just work”;
+- do not expose the project root, `.git`, `.env`, scripts, or arbitrary fixtures through development serving;
+- record migration work in the remediation roadmap rather than adding another historical phase comment.
 
 ---
 
-### 5. Typography & Font Performance Standards
-* [ ] Self-Hosting Fonts: Custom web fonts hosted locally on the project server rather than
-linking to third-party CDNs to optimize DNS lookup times.
-* [ ] Modern File Formats: Font assets supplied exclusively in highly compressed WOFF2
-formats.
-* [ ] Preloading Critical Variants: The primary regular and bold weights explicitly
-preloaded using <link rel="preload" as="font" type="font/woff2" crossorigin> in the HTML
-head.
+## 5. UI, UX, and accessibility rules
 
-* [ ] Layout Shift Prevention: System fallback fonts explicitly specified with font-
-display: swap applied in the @font-face declaration to avoid invisible text blocks during
+### 5.1 Design system
 
-asset download.
-### 6. Interactive UX & Assistive Tech Standards
-* [ ] Focus Indicator Visibility: Native or custom outline focus rings (:focus-visible)
-styled cleanly and never globally hidden or stripped away using outline: none.
-* [ ] Target Sizing: All interactive touch elements (buttons, links, menu items) measure a
-minimum physical footprint of 44x44 pixels to prevent accidental clicks on mobile layouts.
+Canonical design tokens live in `src/styles/styles/_tokens.css`. Reusable styles belong in the appropriate source partial under `src/styles/styles/`; run `npm run sync:styles` when changing the generated `src/styles/Styles.html` composition.
 
-* [ ] Screen Reader State Updates: Visually hidden container elements using aria-
-live="polite" or aria-live="assertive" implemented to announce asynchronous UI changes
+Use:
 
-(such as form submission errors or dynamic search results).
-* [ ] Text Scale Resiliency: Layout structures tested and fully readable when page text
-zoom is scaled up to 200% within browser settings.
-* [ ] Reduced Motion Respect: Autoplay animations, video clips, and complex parallax
-transitions automatically disabled using the @media (prefers-reduced-motion: reduce) media
-query.
+- `var(--accent)`, `var(--success)`, `var(--warning)`, `var(--critical)`;
+- `var(--text-primary)`, `var(--text-secondary)`, `var(--text-tertiary)`;
+- shared radius, border, surface, and shadow tokens;
+- Inter/system fallbacks for body text;
+- Outfit for headings and numeric emphasis;
+- existing `.ul-*`, panel, widget, and shell primitives where available.
+
+Do not introduce the retired flat palette or a new one-off button/card/toggle system. When touching legacy UI, migrate the edited area toward the current tokens instead of extending legacy styling.
+
+### 5.2 Accessibility baseline
+
+Every interactive UI change must consider:
+
+- keyboard operation, including Enter/Space for custom controls;
+- visible `:focus-visible` state;
+- accessible name for icon-only controls;
+- `aria-expanded`, `aria-pressed`, `aria-selected`, `aria-current`, or `role="switch"` where applicable;
+- at least 44×44px touch target unless a documented exception is unavoidable;
+- native semantic controls first: native `<button>`, `<a>`, and form controls already provide keyboard behavior; add `tabindex`/keydown handling only for custom interactive elements;
+- loading, empty, error, disabled, and permission-denied states;
+- `aria-live` for asynchronous status/errors where appropriate;
+- no color-only state communication;
+- logical heading hierarchy and landmarks;
+- alt text for informative images and empty alt for decorative images;
+- focus trap and restoration for dialogs/sheets;
+- reduced motion via `prefers-reduced-motion`;
+- readability at 200% text zoom and narrow mobile widths.
+
+### 5.3 Forms and dialogs
+
+- Use the project’s existing form and modal helpers when available; verify the helper exists before referencing it. If a desired helper or primitive does not exist, use the nearest established implementation and document a follow-up rather than inventing a conflicting global pattern.
+- Do not add new `alert()`, `confirm()`, or `prompt()` calls.
+- Use the shared confirmation dialog, toast, inline validation, or a modal form.
+- Validate on the client for feedback and on the server for security.
+- Show submission, success, error, and retry states.
+- Do not put user-controlled values inside inline `onclick` strings.
+
+Existing legacy violations should be migrated incrementally; they are not a license for new violations.
+
+### 5.4 Responsive behavior
+
+The current shell is desktop-oriented. New work must not make mobile behavior worse.
+
+At minimum, check:
+
+- 320px/375px phone layouts;
+- tablet widths;
+- standard laptop and wide desktop;
+- rail and inspector collision;
+- horizontal overflow;
+- long translated strings;
+- touch targets and keyboard focus;
+- full-screen mobile sheet behavior.
+
+The target direction is desktop rail/canvas/inspector, tablet slide-over inspector, and mobile full-screen panel/navigation behavior.
+
+### 5.5 i18n
+
+The current source-of-truth pattern is inline flat-key `i18nDict` entries with English and Spanish values. Follow the current repository pattern for new strings; do not invent an external locale loader during an unrelated feature.
+
+Every new user-facing string should:
+
+- have a stable flat key;
+- be added to both supported locales;
+- avoid concatenation that breaks word order;
+- support variable interpolation through the established helper;
+- include translated accessible labels, placeholders, titles, and empty/error messages.
+
+Do not edit generated i18n mirrors manually.
 
 ---
 
-### 7. UI/UX Code Quality Standards (Mandatory for AI Agents)
+## 6. Testing and validation policy
 
-**Enforcement Strategy:** This project uses AI agents for code generation. Traditional
-linting tools (ESLint auto-fix, IDE extensions) are NOT useful because AI agents generate
-code in bulk without human save/commit hooks. **The enforcement mechanism is:**
-post-generation audit scripts + self-correction loops.
+### 6.1 Test behavior at the right layer
 
-#### ABSOLUTE PROHIBITIONS
+- Pure utility/business logic → unit tests.
+- Repository/service behavior → focused integration-style tests with controlled dependencies.
+- Route/auth/security behavior → request/contract tests, including unauthorized and cross-user cases.
+- Panel/widget behavior → mount/unmount, state, accessibility, and persistence tests.
+- Build/include behavior → structural/build audits.
+- Critical user journeys → browser/E2E coverage when a real DOM/browser is required.
 
-* [ ] **NO inline styles** — Ever. Use CSS classes from `_primitives.css` or component
-scoped styles. Exception: `data-bind` attributes allowed.
-* [ ] **NO prompt/confirm/alert** — These are banned. Use `ulForm()`, custom modals, or
-toast notifications.
-* [ ] **NO files over 1000 lines** — Split into modules: `state/`, `components/`,
-`services/`, `utils/`. God files are unmaintainable.
-* [ ] **NO hardcoded colors** — Use design tokens: `var(--accent)`, `var(--success)`,
-`var(--critical)`. Never `#3498db`, `#2ecc71`, `#f1c40f`.
-* [ ] **NO global window pollution** — Use module exports. Exceptions: `window.API`,
-`window.i18nDict`, `window.global*` (documented globals only).
+Do not replace a missing integration test with a string assertion if the behavior depends on a browser, database, cookie, or network boundary.
 
-#### MANDATORY PATTERNS
+### 6.2 Required regression coverage
 
-* [ ] **Forms must use `ulForm()`** — All forms use the UL Form Pattern helper with
-built-in validation, loading states, and feedback. See `form_patterns_and_standards.md`.
-* [ ] **Async data uses `ulAsyncState()`** — All data-fetching UI shows loading, empty,
-and error states. No blank screens during fetches.
-* [ ] **Buttons use `.ul-btn` classes** — From `_primitives.css`. Don't reinvent buttons.
-* [ ] **Cards use `.ul-card` class** — From `_primitives.css`. Don't invent card styles.
-* [ ] **Accessibility required** — All clickable elements need `tabindex` + `keydown`
-handlers. Icon-only buttons need `aria-label`. Focus rings use `:focus-visible`.
+Add tests for:
 
-#### AI AGENT WORKFLOW (MANDATORY)
+- authentication and authorization failures;
+- CSRF/origin behavior;
+- rate-limit behavior;
+- DTO redaction and API-key secrecy;
+- RPC allowlist, schema, and ownership checks;
+- XSS escaping at HTML/email output boundaries;
+- storage migrations and malformed persisted state;
+- panel cleanup of timers/listeners;
+- focus restoration and responsive mode where practical;
+- loading/empty/error/offline states for data-fetching UI.
 
-Before outputting ANY UI code, AI agents MUST:
+Prioritize currently identified high-risk uncovered utilities and the failing test baseline before broadening feature scope.
 
-1. **READ** `proposal/form_patterns_and_standards.md` (this is required reading)
-2. **GENERATE** code using `.ul-*` classes, `ulForm()`, `ulAsyncState()`
-3. **VALIDATE** by running: `node scripts/ai-validate.mjs [file-you-wrote]`
-4. **CHECK** exit code:
-   - Exit 0 → Code is clean, proceed
-   - Exit 1 → Read violations, fix them, retry validation
-5. **REPEAT** until validation passes
+### 6.3 Validation levels
 
-**Golden Rule:** If you're about to write `style=""` or `prompt()`, STOP.
-There's always a better pattern. Use it.
-
-#### VALIDATION SCRIPT
+**Fast changed-file validation:**
 
 ```bash
-# Run after generating ANY UI code
-node scripts/ai-validate.mjs src/panels/YourNewPanel.mjs
-
-# Run full audit suite
-npm run audit:all
+node scripts/ai-validate.mjs path/to/changed/file
+node scripts/audit-html-orphans.mjs
+node scripts/check-inline-scripts.mjs
 ```
 
-If validation fails, the output tells you:
-- Which rule was violated
-- File and line count
-- How to fix it
+Use `ai-validate.mjs` only with a real file or directory path. Do not invoke it without a target.
 
-**Fix the violations and re-run. No exceptions.**
-
-#### REFERENCE FILES (AI must read these)
-
-* `proposal/form_patterns_and_standards.md` — Complete pattern library (PRIMARY)
-* `src/styles/styles/_primitives.css` — Available CSS classes
-* `proposal/ai_agent_enforcement_strategy.md` — Enforcement details
-
----
-## AI Generation Prompting Standards & Constraints
-
-8
-
-### 1. Source Code Architecture (Dev Environment)
-* [ ] Enforce Separation of Concerns: Output separate, isolated code blocks for HTML, CSS,
-and JS. Ban inline styling declarations and inline scripts.
-* [ ] Strict Modular Components: Build independent, reusable sub-components rather than
-hardcoding features globally.
-* [ ] Explicit Module Imports: Require the use of modern ES modules (import/export) for
-script files.
-### 2. Optimization Hook Compliance (For Build Tools)
-* [ ] Minification Readiness: Use standard syntax without formatting hacks so that
-minifiers can safely strip comments and whitespace.
-* [ ] Tree-Shaking Support: Ban side-effect-heavy global mutations. All utilities must be
-pure, isolated functions.
-* [ ] Asset Referencing: Require all static images, fonts, and local variables to use
-explicit relative paths.
-### 3. Critical Performance Infrastructure
-* [ ] Asynchronous Loading: Mandate that all external script declarations in the HTML
-<head> strictly use the defer or async attributes.
-* [ ] Dynamic i18n Boundaries: Prohibit hardcoded multilingual strings. Require the code to
-fetch locale data via isolated asynchronously loaded JSON structures.
-* [ ] Layout Shift Prevention: Enforce explicit width/height dimensions for media and the
-use of font-display: swap in style declarations.
-
----
-## Self-check before commit
-Before declaring work done, run through this checklist. It covers what tooling
-CAN'T enforce (the pre-commit hook + the build pipeline handle the rest — see
-the note below).
-
-> **Layer 3 enforcement (already wired):** `scripts/hooks/pre-commit`
-> automatically rejects `public/*` edits and runs the inline-script structural
-> lint on staged `.html` files. This checklist is the behavioral anchor for
-> what falls outside the hook's reach.
-
-- [ ] **No `public/*` edits.** If you staged any `public/` file, revert it and
-  edit the source instead. (The pre-commit hook is the safety net that catches
-  what self-check misses — see the Layer 3 note above.)
-- [ ] **Source regenerated `public/`.** If you edited a source `.html` file,
-  ran `npm run build`, and confirmed the corresponding `public/` file changed
-  (grep for your edit marker in `public/index.html`).
-- [ ] **Tests added for behavior changes.** If you changed behavior, added a
-  test in the matching `*.tests.js` file (e.g., `js/foo.mjs` → `js/foo.tests.js`),
-  and ran `npm test` to confirm nothing else broke. For a fast pre-commit pass,
-  run the relevant audit script directly (e.g., `node scripts/audit-html-orphans.mjs`).
-
-- [ ] **ARCHITECTURE.md §17 updated.** If you added a new architectural pattern,
-  added a row to the per-page compliance table (or opened a follow-up if §17
-  is full).
-- [ ] **i18n pattern matched.** New translation keys go in the inline
-  `i18nDict` literal (flat keys like `'auth.signin.cta'`), NOT in externalized
-  JSON. Externalized i18n is a deferred Phase 6e plan — see ARCHITECTURE.md §4.
-- [ ] **No Known Gotcha triggered.** Didn't put any `https://` URL on the same
-  line as a `<` element (the build-pipeline `//` trap escapes the `<` to `<`
-  and the browser renders literal text instead of the element). When in doubt,
-  break the line so the URL and the element are on separate lines.
-
-#### **UI/UX Standards Checklist** (for AI-generated code)
-
-* [ ] **Zero inline styles** — Ran `grep 'style="' src/your-file.mjs` → 0 matches.
-* [ ] **Zero prompt/confirm/alert** — Ran `grep -E 'prompt\(|confirm\(|alert\(' src/your-file.mjs` → 0 matches.
-* [ ] **File length < 1000 lines** — Checked with `wc -l src/your-file.mjs`.
-* [ ] **Forms use `ulForm()`** — If file has forms, confirmed `ulForm(` is present.
-* [ ] **Validation passed** — Ran `node scripts/ai-validate.mjs src/your-file.mjs` → exit 0.
-* [ ] **Uses design tokens** — Colors are `var(--token)`, not hex values.
-* [ ] **Accessible** — Clickable elements have keyboard handlers + ARIA labels.
-
----
-
-## Bias to action
-When you ask a question or request a small change, the default behaviour is: Do the work,
-write the code, ship. Match the user's prose density and stick to structural updates
-without re-auditing.
-
----
-
-## Quick Reference: UI/UX Standards at a Glance
-
-### The 7 Rules
-
-1. **No inline styles** → Use CSS classes
-2. **No prompt/confirm/alert** → Use `ulForm()`/modals
-3. **Files < 1000 lines** → Split into modules
-4. **Forms use `ulForm()`** → With validation + feedback
-5. **All states present** → Loading + empty + error
-6. **Accessible** → Keyboard + ARIA
-7. **Design tokens** → No hardcoded colors
-
-### The 3-Tool AI Toolkit
+**Feature validation:**
 
 ```bash
-# 1. Validate after generating
-node scripts/ai-validate.mjs [file]
-
-# 2. Full audit suite
-npm run audit:all
-
-# 3. Read the rules
-proposal/form_patterns_and_standards.md
+npm test
+npm run lint
+npm run audit:uikit
+npm run audit:dashboard-ux
+npm run audit:server-routes
 ```
 
-### Common Violations (from 8-panel audit)
+**Source/build validation:**
 
-| Issue | Frequency | Fix |
-|-------|-----------|-----|
-| Inline styles | 100% (8/8 files) | Extract to CSS classes |
-| prompt()/confirm() | 75% (6/8 files) | Use `ulForm()` |
-| No loading state | 87% (7/8 files) | Use `ulAsyncState()` |
-| God files (>1000 lines) | 37% (3/8 files) | Split into modules |
-| No accessibility | 100% (8/8 files) | Add keyboard + ARIA |
+```bash
+npm run validate-config -- --validate-only
+npm run check:mirror-pairs
+npm run audit:parse5-fragile
+npm run build
+```
 
-### Enforcement for AI Agents
+**Broad validation:**
 
-**Traditional tools (ESLint auto-fix, pre-commit hooks) are NOT useful for AI agents.**
-AI agents write code in bulk without IDE save events or human commits.
+```bash
+npm run check:all
+```
 
-**Instead:**
-1. AI reads `form_patterns_and_standards.md` BEFORE generating
-2. AI generates code using patterns (`.ul-*`, `ulForm()`, etc.)
-3. AI runs `node scripts/ai-validate.mjs` on output
-4. If fails → AI reads violations → fixes → retries
-5. If passes → commit
+A reporter that exits zero by design is not a blocking gate. Record warnings separately from failures.
 
-See `proposal/ai_agent_enforcement_strategy.md` for complete strategy.
+### 6.4 Test baseline rule
+
+Do not declare work complete with a newly introduced failing test. If the branch begins with a pre-existing failure:
+
+- identify it explicitly;
+- avoid attributing it to your change without evidence;
+- run the focused relevant test before and after;
+- report the baseline failure in the final summary;
+- create or reference a follow-up when it blocks confidence.
+
+---
+
+## 7. Documentation, ADRs, and PR discipline
+
+### 7.1 When to update documentation
+
+Update documentation when a change introduces or changes:
+
+- a security boundary;
+- a persistence key or migration;
+- a public route/RPC method;
+- a panel/widget contract;
+- a build/source-of-truth rule;
+- a new global bridge;
+- a production operational requirement;
+- a user-facing architectural pattern.
+
+Use:
+
+- `docs/architecture-security-ux-remediation-roadmap.md` for remediation sequencing;
+- `docs/god-file-decomposition-plan.md` for extraction work;
+- `proposal/` for UX/mockup/audit proposals;
+- a new `docs/runbooks/*.md` file for operational procedures;
+- a short ADR when a decision has meaningful future cost.
+
+Do not add speculative historical notes to `AGENTS.md`. Keep this file normative and current.
+
+### 7.2 PR shape
+
+Every implementation PR should state:
+
+- problem and user/operational impact;
+- scope and non-goals;
+- files/modules changed;
+- data/security implications;
+- migration/backward-compatibility behavior;
+- tests and audits run;
+- known failures or warnings;
+- rollback plan;
+- follow-up work intentionally deferred.
+
+Security PRs must include threat impact and regression tests. Persistence migrations must include old/new examples and rollback or recovery behavior.
+
+---
+
+## 8. Historical decisions that remain active
+
+These are concise current contracts. If source code disagrees, verify the source and update this section rather than guessing.
+
+- The workspace shell is the canonical shell. Do not reintroduce a separate `setup-view`-style application shell or old-shell feature flag.
+- New shell surfaces must be children of `#shell` and mounted through the shell registry/slot architecture.
+- New strings follow the current inline English/Spanish i18n pattern until a dedicated i18n migration is approved.
+- New geolocation-trigger UI must reuse the existing high-accuracy home-location flow rather than duplicating a GPS/reverse-geocode wrapper.
+- Design-token source files, not generated style output, are canonical.
+- **Current widget persistence contract:** visibility is stored under `td_widget_visibility` as a JSON object shaped like `{ [slotId]: boolean }`, keyed by the existing slot/widget IDs. `td_widget_placement` is legacy/backup-only and is not a supported current contract. Do not introduce another visibility or placement key, ID scheme, or direct consumer. The consolidated `src/widgets/persistence.mjs` adapter is a planned target, not an available contract; implement it only in the dedicated consolidation change and migrate existing consumers with tests.
+- The legacy template/include runtime is temporary compatibility infrastructure; do not expand its security or global-state surface.
+
+---
+
+## 9. Final agent checklist
+
+Before saying “done”:
+
+### Safety
+
+- [ ] `git status` checked before editing.
+- [ ] Pre-existing changes were not overwritten.
+- [ ] No secret, token, credential, or private environment value was exposed.
+- [ ] No generated `public/` file was manually edited.
+- [ ] No unrelated file cleanup was mixed into the change.
+
+### Architecture
+
+- [ ] Correct layer owns the behavior.
+- [ ] Existing helper/contract/store/repository was reused where possible.
+- [ ] No undocumented global, duplicate persistence key, or accidental include-order dependency was added.
+- [ ] File size and responsibility remain reasonable.
+
+### Security
+
+- [ ] Inputs are bounded and validated server-side.
+- [ ] Authentication and authorization are both enforced.
+- [ ] CSRF/origin and rate-limit implications were considered.
+- [ ] Output is escaped at HTML/email/URL boundaries.
+- [ ] Sensitive values are projected/redacted.
+
+### UI/UX
+
+- [ ] Tokens and existing primitives are used.
+- [ ] Keyboard, focus, ARIA, target size, reduced motion, and responsive behavior were checked.
+- [ ] Loading, empty, error, and offline/permission states exist where relevant.
+- [ ] New strings have English/Spanish coverage.
+- [ ] No new native dialog, inline event handler, or inline style was added; any edited legacy exception is scoped and documented.
+
+### Validation
+
+- [ ] Focused tests pass.
+- [ ] Relevant audits pass.
+- [ ] `npm test`/`npm run lint` status is known and reported.
+- [ ] Build/sync was run for source HTML/style/config changes.
+- [ ] Documentation/ADR/roadmap was updated when the contract changed.
+
+If a checklist item cannot be satisfied, explain why, identify the risk, and record the follow-up instead of silently ignoring it.

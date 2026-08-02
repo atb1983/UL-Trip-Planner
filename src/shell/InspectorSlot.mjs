@@ -39,6 +39,12 @@ export class InspectorSlot {
     // panel so goBack() can restore it (e.g. SavedRoutes → Map → back).
     this._navStack = [];
     this._activeProps = null;
+    // Close-listener registry (mirrors ShellMode.onChange). Chrome like
+    // the rail subscribes so it can restore its selection state when the
+    // right panel closes (e.g. highlight the Dashboard tab when no panel
+    // is shown). Kept on the instance so multiple callers can subscribe
+    // independently without a global event hub.
+    this._closeListeners = [];
   }
 
   /** @returns {HTMLElement | null} */
@@ -153,6 +159,33 @@ export class InspectorSlot {
         this._onKeyRef = null;
       }
     }
+
+    // Notify close listeners (e.g. the rail) AFTER state cleanup so they
+    // read a consistent post-close state. Best-effort — a throwing
+    // listener must never break the close path.
+    for (let i = 0; i < this._closeListeners.length; i++) {
+      try { this._closeListeners[i](); } catch (_) { /* best-effort */ }
+    }
+  }
+
+  /**
+   * Subscribe to inspector close events. Mirrors ShellMode.onChange —
+   * returns an unsubscribe function. Called (with no args) every time
+   * close() runs, so chrome can react to "no right panel shown"
+   * (e.g. the rail highlighting the Dashboard tab).
+   * @param {Function} cb — invoked when the inspector closes
+   * @returns {Function} unsubscribe — removes this callback
+   */
+  onClose(cb) {
+    if (typeof cb !== 'function') {
+      throw new Error('[InspectorSlot] onClose callback must be a function');
+    }
+    this._closeListeners.push(cb);
+    return () => {
+      const i = this._closeListeners.indexOf(cb);
+      if (i !== -1) this._closeListeners.splice(i, 1);
+      return true;
+    };
   }
 
   /** Toggle open/close based on current isOpen state. */
