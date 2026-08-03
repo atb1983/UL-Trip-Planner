@@ -265,7 +265,7 @@ function _cacheGet(key) {
     _discoveryCache.delete(key);
     return null;
   }
-  // LRU touch — re-insert to bump to tail. Cheap on a Map of <=256 entries.
+  // LRU touch — re-insert to bump to tail. Cheap on a Map of at most 256 entries.
   _discoveryCache.delete(key);
   _discoveryCache.set(key, entry);
   return entry.results;

@@ -307,7 +307,7 @@ for (const file of allFiles) {
   // 'Auth', 'Login.html' (no slash, just a comma between them). That gap
   // caused the login-screens regression: server.js had
   //   fs.readFileSync(path.join(__dirname, '..', 'Auth', 'Login.html'), 'utf8')
-  // and pass B's regex (?<!<prefix>)Auth\\/(with trailing-slash required)
+  // and pass B's regex (negative lookbehind: no `<prefix>` before Auth\\/, trailing-slash required)
   // did not match 'Auth' as a standalone quoted segment, so the rename
   // to 'src/auth' never propagated to server.js. /login.html returned 500.
   //

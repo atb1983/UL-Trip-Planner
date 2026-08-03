@@ -2840,7 +2840,7 @@
      * Returns: { close, confirm } (programmatic control, same as DeleteConfirmModal).
      */
     function globalShowConfirmDialogV2(titleOrOpts, body, confirmText, cancelText, onConfirmCallbackName, iconHtml, confirmBtnBg, type) {
-      // Normalize signature (A) <-> (B)
+      // Normalize signature (A) ↔ (B)
       let opts;
       if (typeof titleOrOpts === 'object' && titleOrOpts !== null) {
         opts = Object.assign({

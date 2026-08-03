@@ -36,7 +36,7 @@
 
 | Area | Responsibility |
 |---|---|
-| `server/` | Express server, authentication, RPC transport, persistence integration, legacy runtime/build helpers |
+| `server/` | Express server, bootstrap (`server/bootstrap/`), authentication (`server/auth/`), RPC transport + domain handlers (`server/rpc/`), security middleware (`server/csrf.js`, `server/rate-limit.js`, `server/request-context.js`, `server/security-baseline.js`), persistence helpers (`server/account-deletion.js`, `server/mongo-indexes.js`, `server/db-lifecycle.js`), and legacy runtime/build helpers (`server/legacy/`, `server/rpc/legacy.js`) |
 | `src/` | Canonical application source: shell, views, panels, widgets, services, repositories, stores, styles |
 | `js/` | Shared browser modules and compatibility-facing client services |
 | `fixtures/` | Configuration/data source files and schemas; review as potentially public before adding data |
@@ -234,8 +234,9 @@ Because the application uses cookie-authenticated browser requests:
 - Do not return developer environment keys to the browser.
 - Prefer server-side provider calls when feasible.
 - Mark secret fields excluded by default from database queries and explicitly select them only inside the owning service.
+- User-supplied provider keys are encrypted at rest with `server/api-key-crypto.js` (AES-256-GCM, `API_KEY_ENCRYPTION_KEY`) and exposed to the browser only as a masked status DTO (`server/api-keys-dto.js`). The `apiKeys` schema field is `select: false`; server-side consumers explicitly `.select('+apiKeys')` at the owning seam.
 - **Target state:** do not store raw API keys in a broad global such as `window.currentPluginsApiKeys`; prefer server-side provider calls.
-- **Current migration exception:** existing providers still consume `window.currentPluginsApiKeys`. This is the narrowly scoped exception to the secret-exposure rule above. Do not broaden that surface, add new consumers, or assume it is secure; remove it as part of the API-key/provider-boundary work in the remediation roadmap.
+- **Current migration exception:** existing providers still consume `window.currentPluginsApiKeys`. This is the narrowly scoped exception to the secret-exposure rule above. Do not broaden that surface, add new consumers, or assume it is secure; remove it as part of the API-key/provider-boundary work tracked in the remediation roadmap (PR-R1.1 part 2 / R1.6 follow-up).
 - Encrypt user-supplied credentials at rest when the deployment threat model requires it.
 - Use explicit DTOs/projections; never serialize a whole user document by accident.
 - Tests must assert that passwords, reset tokens, API keys, internal diagnostics, and other secrets do not appear in responses.
@@ -251,6 +252,13 @@ The RPC registry is an allowlist, not a substitute for authorization or input va
 - Do not add new dynamic code execution (`eval`, `new Function`, VM evaluation) to application paths.
 - Existing legacy template/config evaluators are temporary compatibility boundaries. Do not pass request-controlled values into them.
 - If replacing a parser, use a real parser or a strictly constrained non-executing parser.
+
+Current RPC structure (landed):
+
+- Domain handlers live in `server/rpc/` (`logic-rules.js`, `gear-items.js`, `crew.js`, `favourites.js`, `trip-state.js`, `gear-logic.js`) and receive an explicit authenticated `userId` plus a database/service boundary — they never depend on Express `req`/`res`.
+- `server/rpc/legacy.js` is the **only** key to the legacy VM-context dispatch (`context[method]`): it holds a documented inventory (`LEGACY_RPC_INVENTORY`) of every still-bridged method with owner/removal status. Do not add new methods to it; migrate to a domain handler instead.
+- The transport (`/api/rpc`) owns allowlist, schema validation, authentication, handler invocation, and error mapping; methods neither claimed by a domain handler nor inventoried fail closed.
+- Per-request user identity is resolved via AsyncLocalStorage (`server/user-context.js`: `runWithUser`/`getCurrentUser`; browser-safe `Utils/UserContext.mjs`). Do not read or write a mutable global user mirror on migrated paths.
 
 ### 3.6 Output escaping and browser safety
 
@@ -270,33 +278,45 @@ At every output boundary:
 
 ### 4.1 Layer ownership
 
-Target direction:
+Current state (landed in the remediation roadmap, §1.1):
 
 ```text
 server/
-  bootstrap/       configuration, database, middleware, development server
-  auth/            Passport, auth routes, auth service, auth schemas
-  api/             thin REST route modules
-  rpc/             transport, registry, schemas, domain handlers
-  services/        use cases and external providers
-  repositories/    database access and projections
-  security/        CSRF, redaction, validation, headers
-  legacy/          explicit temporary compatibility layer
+  bootstrap/       config, database, middleware, development server (all landed)
+  auth/            auth.routes, auth.service, passport, auth.schemas (landed)
+  rpc/             transport + domain handlers: logic-rules, gear-items, crew,
+                   favourites, trip-state, gear-logic; legacy.js = documented VM-context
+                   bridge inventory (landed)
+  security/        csrf.js, rate-limit.js, request-context.js, security-baseline.js (landed)
+  services/        email-service.js, api-key-crypto.js, external-http.js (landed)
+  repositories/    account-deletion.js, mongo-indexes.js, db-lifecycle.js (landed)
+  legacy/          render-template.mjs, template-strip-helpers.mjs (guarded, landed)
 
 src/
-  shell/           application chrome, navigation, inspector lifecycle
-  views/           page/view orchestration
-  panels/          inspector panels and panel-specific CSS
-  widgets/         registry, persistence, widget implementations
-  services/        client-side domain services
-  repositories/    client-side data access
-  stores/          state containers
-  presenters/      view-model and formatting boundaries
-  legacy/          adapters only; no new feature logic
-  styles/          canonical CSS sources
+  shell/           application chrome, TripDialedBridge.mjs (global containment)
+  widgets/         ids.mjs = canonical widget ID + WidgetPersistence boundary
+  views/  panels/  services/  repositories/  stores/  presenters/  legacy/  styles/
+
+js/
+  api.service.mjs (CSRF token echo + same-origin transport)
+  app-cache.mjs / cached-rpc.mjs (per-method cache privacy policy)
+  trip-dialed-storage.mjs (versioned storage namespace adapter)
 ```
 
-This is a direction, not a mandate to move every file in one PR.
+Target direction (remaining migration):
+
+```text
+server/
+  api/             thin REST route modules (feedback/health/trips landed; gear deferred)
+  services/        use cases and external providers
+  repositories/    database access and projections
+  security/        redaction, validation, headers
+
+src/
+  app/             app-shell, app-state, app-events (not yet extracted)
+  panels/          inspector panels and panel-specific CSS
+  widgets/         registry, persistence, widget implementations
+```
 
 Rules:
 
@@ -335,7 +355,8 @@ A file-size warning is not a reason to split blindly. A module with a clear temp
 
 - Use one canonical store/repository/adapter per domain.
 - Do not read and write the same localStorage key through multiple incompatible ID systems.
-- Until the widget-persistence consolidation lands, the existing widget visibility key is `td_widget_visibility`; do not introduce another widget visibility/placement key or ID scheme. After consolidation, use only the canonical adapter and migration contract.
+- The canonical widget visibility contract is `td_widget_visibility` (JSON `{ [slotId]: boolean }`). The sanctioned persistence boundary is `WidgetPersistence` from `src/widgets/ids.mjs`; migrate direct consumers onto it rather than reading the raw key. `td_widget_placement` is legacy/backup-only and is not a supported current contract.
+- Versioned browser storage goes through `js/trip-dialed-storage.mjs` (`TripDialedStorage`, `tripdialed.storage.v1.*` keys) with legacy flat-key fallback; the app-owned reset is `resetOwned()` — do not add new `localStorage.clear()` call sites except deliberately nuclear reset flows.
 - All persisted keys need a documented namespace, owner, value shape, migration strategy, and removal plan.
 - Never silently change the meaning of an existing key.
 - Add migration tests for old values, malformed values, missing values, and version upgrades.
@@ -367,7 +388,17 @@ The shell owns:
 
 Panels own domain content and interaction, not duplicated shell chrome. Do not introduce a second fullscreen implementation for a panel without a documented reason.
 
-### 4.5 Legacy migration boundary
+### 4.5 Logging and observability contract
+
+Logging is standardized into explicit seams with redaction. Bare `console.*` calls in production source are migration debt tracked by `npm run audit:console` (currently non-blocking, 210 findings at the 2026-08-03 snapshot).
+
+- Server security events (rate-limit rejections, CSRF failures) → `logSecurityEvent` in `server/request-context.js`; each request carries a UUID exposed as `X-Request-Id`.
+- Server operational errors → `logOperationalEvent` in `server/operational-log.js` (structured `[OPERATIONAL]` JSON, injectable sinks, redaction).
+- Browser logging → `src/utils/Logger.mjs` (module prefix, environment-aware levels, redaction helpers). Boot milestones stay in `src/utils/BootLog.mjs`.
+- No log line may contain passwords, tokens, API keys, raw coordinates, user IDs, query strings, or full request/response bodies. Test redaction explicitly.
+- External provider calls use the unified transport `server/external-http.js` (bounded timeout, response-size cap, idempotent-only retries with jitter, redacted URL logging — protocol+host+path only). Do not introduce ad hoc fetch/curl request paths.
+
+### 4.6 Legacy migration boundary
 
 **Policy: the GAS-style architecture is sunset-bound and no new GAS-style code may be added.** The Google Apps Script-style template/include pipeline (`<?!= include ?>` scriptlets), the VM-context global dispatch (`context[method]`), and ad hoc `window.*` bridges are temporary compatibility infrastructure, not a target architecture. They are not a reason to add more monolithic code.
 
@@ -595,7 +626,10 @@ These are concise current contracts. If source code disagrees, verify the source
 - New strings follow the current inline English/Spanish i18n pattern until a dedicated i18n migration is approved.
 - New geolocation-trigger UI must reuse the existing high-accuracy home-location flow rather than duplicating a GPS/reverse-geocode wrapper.
 - Design-token source files, not generated style output, are canonical.
-- **Current widget persistence contract:** visibility is stored under `td_widget_visibility` as a JSON object shaped like `{ [slotId]: boolean }`, keyed by the existing slot/widget IDs. `td_widget_placement` is legacy/backup-only and is not a supported current contract. Do not introduce another visibility or placement key, ID scheme, or direct consumer. The consolidated `src/widgets/persistence.mjs` adapter is a planned target, not an available contract; implement it only in the dedicated consolidation change and migrate existing consumers with tests.
+- **Current widget persistence contract:** visibility is stored under `td_widget_visibility` as a JSON object shaped like `{ [slotId]: boolean }`, keyed by the existing slot/widget IDs. `td_widget_placement` is legacy/backup-only and is not a supported current contract. The sanctioned boundary is `WidgetPersistence` from `src/widgets/ids.mjs` (write/read/toggle through it; do not add new direct `td_widget_visibility` consumers). Do not introduce another visibility or placement key, ID scheme, or a second adapter.
+- **Per-request user identity uses AsyncLocalStorage.** `server/user-context.js` (`runWithUser`/`getCurrentUser`) is authoritative for server request paths; `Utils/UserContext.mjs` is the browser-safe accessor. The legacy `globalThis.currentUser` mirror is compatibility-only for unmigrated classic-script readers and must not gain new readers.
+- **RPC domain handlers are the migration target.** New or migrated RPC methods belong in a `server/rpc/*.js` domain handler with an explicit `userId`/database boundary, not in the legacy VM-context bridge (`server/rpc/legacy.js` inventory).
+- **Logging goes through the approved seams** (`logSecurityEvent`, `logOperationalEvent`, `Logger.mjs`, `BootLog.mjs`) with redaction; `npm run audit:console` tracks the remaining bare-console migration debt.
 - The legacy template/include runtime is temporary compatibility infrastructure; do not expand its security or global-state surface.
 
 ---
