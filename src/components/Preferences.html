@@ -2076,24 +2076,35 @@
     root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
       btn.addEventListener('click', () => {
         var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-        if (!window.confirm(t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.'))) return;
-        const userPro = isUserPro();
-        const activities = window.UNIFIED_ACTIVITIES || [];
-        activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
-        Storage?.agm?.setWeightUnit?.('g');
-        localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true');
-        if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
-        window.globalApplyPlugins && window.globalApplyPlugins();
-        const content = document.querySelector('[data-pref-content]');
-        if (content) {
-          Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
-            content.innerHTML = renderSectionPanels(tiers, userApiKeys);
-            const newRoot = document.querySelector('[data-pref-root]');
-            if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
-            flashSaved(newRoot, null, '#sec-preferences');
+        function _doRestore() {
+          const userPro = isUserPro();
+          const activities = window.UNIFIED_ACTIVITIES || [];
+          activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
+          Storage?.agm?.setWeightUnit?.('g');
+          localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true');
+          if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
+          window.globalApplyPlugins && window.globalApplyPlugins();
+          const content = document.querySelector('[data-pref-content]');
+          if (content) {
+            Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
+              content.innerHTML = renderSectionPanels(tiers, userApiKeys);
+              const newRoot = document.querySelector('[data-pref-root]');
+              if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
+              flashSaved(newRoot, null, '#sec-preferences');
+            });
+          } else {
+            flashSaved(root, null, '#sec-preferences');
+          }
+        }
+        if (typeof window.globalShowDeleteConfirmModal === 'function') {
+          window.globalShowDeleteConfirmModal({
+            title: 'Restore Defaults',
+            message: t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.'),
+            confirmLabel: 'Restore',
+            onConfirm: _doRestore
           });
         } else {
-          flashSaved(root, null, '#sec-preferences');
+          _doRestore();
         }
       });
     });
@@ -2118,8 +2129,13 @@
               type: 'danger',
               onConfirm: function () { applyBulk(action, catalog); }
             });
-          } else if (!window.confirm(t('preferences.plugins.disableAll.fallback', 'Disable every extension (Basic and Pro)? You can re-enable them individually later.'))) {
-            return;
+          } else if (typeof window.globalShowDeleteConfirmModal === 'function') {
+            window.globalShowDeleteConfirmModal({
+              title: t('preferences.plugins.disableAll', 'Disable all extensions?'),
+              message: t('preferences.plugins.disableAll.fallback', 'Disable every extension (Basic and Pro)? You can re-enable them individually later.'),
+              confirmLabel: 'Disable All',
+              onConfirm: function () { applyBulk(action, catalog); }
+            });
           } else {
             applyBulk(action, catalog);
           }
@@ -2412,11 +2428,16 @@
         const cachedValue = ((window.currentPluginsApiKeys || {})[keyName] || '').trim();
         const trimmed = (input.value || '').trim();
         if (cachedValue && !trimmed) {
-          if (!window.confirm('Clear this API key? Dependent plugins will stop working until you enter a new one.')) {
-            // User cancelled — restore the masked placeholder so the next
-            // paint doesn't look like a cleared field. Persist is skipped.
+          if (typeof window.globalShowDeleteConfirmModal === 'function') {
+            window.globalShowDeleteConfirmModal({
+              title: 'Clear API Key',
+              message: 'Clear this API key? Dependent plugins will stop working until you enter a new one.',
+              confirmLabel: 'Clear',
+              onConfirm: function () { persistApiKey(root, keyName, input.value); }
+            });
             return;
           }
+          // No modal — proceed directly (degraded path).
         }
         persistApiKey(root, keyName, input.value);
       });

@@ -107,7 +107,7 @@ export function globalMountShell() {
 // Mirror to window for legacy-script callers + inline-handler compatibility.
 // purpose — the flag system is decommissioned). If a downstream caller
 if (typeof window !== 'undefined') {
-  window.globalMountShell = globalMountShell;
+  TripDialed.register('globalMountShell', globalMountShell);
 }
 
 // NOTE: The auto-mount bootstrap (DOMContentLoaded + document.fonts.ready

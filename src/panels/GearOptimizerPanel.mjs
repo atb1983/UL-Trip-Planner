@@ -686,10 +686,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
           _doDeleteBulk(section, keys, container);
         }
       });
-    } else {
-      if (confirm('Delete ' + keys.length + ' rules?')) {
-        _doDeleteBulk(section, keys, container);
-      }
     }
   }
 

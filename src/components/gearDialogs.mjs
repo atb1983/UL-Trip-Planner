@@ -320,8 +320,6 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
       confirmLabel: 'Remove',
       onConfirm: _executeDelete
     });
-  } else if (confirm('Remove "' + itemName + '" from this rule?')) {
-    _executeDelete();
   }
 }
 

@@ -1591,7 +1591,7 @@
   window.globalDownloadTripReport = globalDownloadTripReport;
 
   function globalSaveCurrentTripLog(event) {
-    if (!lastApiResult) return alert("No trip data to save.");
+    if (!lastApiResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No trip data to save.', 'warning'); return; }
     console.log('> [TRIP] Saving completed trip to local storage...', { activity: lastApiResult.activity, location: lastApiResult.locationName });
 
     const btn = (event && event.target) || document.getElementById('btn-journal-next');
@@ -1605,7 +1605,7 @@
 
     const activityLink = document.getElementById('activity-link').value.trim();
     if (activityLink && !window.globalIsValidUrl(activityLink)) {
-      alert("Please enter a valid URL for the activity link (including http:// or https://).");
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please enter a valid URL for the activity link (including http:// or https://).', 'error');
       return;
     }
 

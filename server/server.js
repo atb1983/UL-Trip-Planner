@@ -708,7 +708,7 @@ async function startServer() {
     // Files still at project root keep bare names; files moved to src/ carry their full subpath.
     const MIGRATED_FILES_MAP = {
       // src/legacy/ — moved from project root (Phase 167 cleanup)
-      'loader-tips-content':       'src/legacy/loader-tips-content.mjs',
+      'loader-tips-content':       'fixtures/loader-tips-content.mjs',  // PR-R3.7: migrated from src/legacy/
       'Component_Inspiration':     'src/legacy/Component_Inspiration.mjs',
       'AllGearManagerComponent':   'src/legacy/AllGearManagerComponent.mjs',
       'ApiKeyManager':             'ApiKeyManager.mjs',

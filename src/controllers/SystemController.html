@@ -154,7 +154,7 @@
       // message instead of a silent crash. (Never expected in prod
       // because Phase 51 PR-N2's module load is unconditional.)
       console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-      alert('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''));
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('🚨 ' + errMsg + (isDev && stackTxt ? '\n\nStack:\n' + stackTxt : ''), 'error');
       return;
     }
 
@@ -204,7 +204,7 @@
   function globalShowReportBugDialog(errorContext) {
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[globalShowReportBugDialog] globalShowSharedModal missing');
-      alert('Report Bug dialog unavailable. Please reload and try again.');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Report Bug dialog unavailable. Please reload and try again.', 'error');
       return;
     }
     const bodyHtml = `    

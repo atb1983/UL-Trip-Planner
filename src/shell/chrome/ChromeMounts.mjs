@@ -248,7 +248,8 @@ function globalUpdateNotificationBadge(count, optPrevCount) {
  * Apply the tier CSS classes (mode-pro/mode-basic) to body and shell elements
  * based on mock scenario override or stored user tier settings.
  */
-window.globalApplyTierClasses = function () {
+if (typeof window !== 'undefined') {
+  TripDialed.register('globalApplyTierClasses', function () {
   if (typeof document === 'undefined') return;
   const currentTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
   const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
@@ -262,13 +263,15 @@ window.globalApplyTierClasses = function () {
     shellNode.classList.toggle('mode-pro', resolvedPro);
     shellNode.classList.toggle('mode-basic', !resolvedPro);
   }
-};
+});
+}
 
 /**
  * Dynamically render setup and warning banners based on active scenario/state.
  * Positioned inside the hero/header section of the current active canvas view.
  */
-window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType) {
+if (typeof window !== 'undefined') {
+  TripDialed.register('globalRenderScenarioBanners', function (canvasEl, heroSelector, viewType) {
   if (!canvasEl) return;
   const heroCard = canvasEl.querySelector(heroSelector);
   if (!heroCard || !heroCard.parentNode) return;
@@ -525,7 +528,8 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     }
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
-};
+});
+}
 
 /**
  * Persistent-dismissal helpers for setup banners (hoisted to module scope
@@ -1394,10 +1398,10 @@ if (typeof window !== 'undefined') {
     window.globalShellRegistry.register('topbar', globalMountTopbar);
     window.globalShellRegistry.register('footer', globalMountFooter);
   }
-  window.globalMountTopbar = globalMountTopbar;
-  window.globalMountFooter = globalMountFooter;
-  window.globalRefreshTopbarData = globalRefreshTopbarData;
-  window.globalUpdateNotificationBadge = globalUpdateNotificationBadge;
-  window._computeSunTimes = _computeSunTimes;
-  window._isWeatherPluginEnabled = _isWeatherPluginEnabled;  // NOAA solar calculator for runtime use
+  TripDialed.register('globalMountTopbar', globalMountTopbar);
+  TripDialed.register('globalMountFooter', globalMountFooter);
+  TripDialed.register('globalRefreshTopbarData', globalRefreshTopbarData);
+  TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
+  TripDialed.register('_computeSunTimes', _computeSunTimes);
+  TripDialed.register('_isWeatherPluginEnabled', _isWeatherPluginEnabled);  // NOAA solar calculator for runtime use
 }

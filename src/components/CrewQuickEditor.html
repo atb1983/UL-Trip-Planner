@@ -999,11 +999,21 @@ window._removeExplorerModal = function(idx) {
     if (window.globalShowToast) window.globalShowToast("Cannot remove the only active explorer.", "error");
     return;
   }
-  if (confirm(`Are you sure you want to remove ${name.toUpperCase()} from the roster?`)) {
+  var _removeExplorer = function() {
     window._crewExplorers.splice(idx, 1);
     window._activeEditIdx = -1;
     window._renderCrewModalContent();
     if (window.globalShowToast) window.globalShowToast("Explorer removed", "info");
+  };
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Remove Explorer',
+      message: 'Are you sure you want to remove ' + name.toUpperCase() + ' from the roster?',
+      confirmLabel: 'Remove',
+      onConfirm: _removeExplorer
+    });
+  } else {
+    _removeExplorer();
   }
 };
 
@@ -1023,11 +1033,21 @@ window._addPartnerModal = function() {
 
 window._removePartnerModal = function(idx) {
   const name = window._crewPartners[idx]?.name || "this partner";
-  if (confirm(`Are you sure you want to remove ${name.toUpperCase()} from the team?`)) {
+  var _removePartner = function() {
     window._crewPartners.splice(idx, 1);
     window._activeEditIdx = -1;
     window._renderCrewModalContent();
     if (window.globalShowToast) window.globalShowToast("Partner removed", "info");
+  };
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Remove Partner',
+      message: 'Are you sure you want to remove ' + name.toUpperCase() + ' from the team?',
+      confirmLabel: 'Remove',
+      onConfirm: _removePartner
+    });
+  } else {
+    _removePartner();
   }
 };
 

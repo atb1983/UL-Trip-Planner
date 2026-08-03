@@ -12,7 +12,17 @@
     "footwear_cold",
     "intensity_high",
     "nutrition_high_heat",
-    "nutrition_extreme_cold_long"
+    "nutrition_extreme_cold_long",
+    "rain_heavy",
+    "wind_high",
+    "cold_risk",
+    "heat_exhaustion",
+    "uv_extreme",
+    "tick_risk",
+    "camping_fire",
+    "navigation_low_vis",
+    "dehydration_risk",
+    "lightning_risk"
   ],
   "properties": {
     "ul_tips_meta": {
@@ -34,7 +44,17 @@
     "footwear_cold":              { "$ref": "#/$defs/dictionaryEntry" },
     "intensity_high":             { "$ref": "#/$defs/dictionaryEntry" },
     "nutrition_high_heat":        { "$ref": "#/$defs/dictionaryEntry" },
-    "nutrition_extreme_cold_long": { "$ref": "#/$defs/dictionaryEntry" }
+    "nutrition_extreme_cold_long": { "$ref": "#/$defs/dictionaryEntry" },
+    "rain_heavy":                 { "$ref": "#/$defs/dictionaryEntry" },
+    "wind_high":                  { "$ref": "#/$defs/dictionaryEntry" },
+    "cold_risk":                  { "$ref": "#/$defs/dictionaryEntry" },
+    "heat_exhaustion":            { "$ref": "#/$defs/dictionaryEntry" },
+    "uv_extreme":                 { "$ref": "#/$defs/dictionaryEntry" },
+    "tick_risk":                  { "$ref": "#/$defs/dictionaryEntry" },
+    "camping_fire":               { "$ref": "#/$defs/dictionaryEntry" },
+    "navigation_low_vis":         { "$ref": "#/$defs/dictionaryEntry" },
+    "dehydration_risk":           { "$ref": "#/$defs/dictionaryEntry" },
+    "lightning_risk":             { "$ref": "#/$defs/dictionaryEntry" }
   },
   "$defs": {
     "dictionaryEntry": {

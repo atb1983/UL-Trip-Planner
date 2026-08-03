@@ -98,11 +98,11 @@ async function runTests() {
       'parses to a plain object literal (not array, not null)');
   });
 
-  // ─── 2. Top-level shape: all 32 threshold keys present ─────────────────────
+  // ─── 2. Top-level shape: all 35 threshold keys present ─────────────────────
   // These keys map 1:1 onto getter reads from the accessor (`getThresholds().${k}`).
   // Any rename or omission would silently break consumer call sites; the test
   // pin makes the breakage loud.
-  await tester.group('schema: all 32 threshold keys present', (t) => {
+  await tester.group('schema: all 35 threshold keys present', (t) => {
     const cfg = parseStJson5(ST_JSON5_PATH);
     const expectedKeys = [
       // Intensity
@@ -125,6 +125,8 @@ async function runTests() {
       'UVI_HIGH', 'UVI_EXTREME', 'UVI_PENALTY_HIGH', 'UVI_PENALTY_EXTREME',
       // Radiant Heat
       'RADIANT_HEAT_TEMP', 'RADIANT_HEAT_PENALTY',
+      // Humidity-Augmented Heat
+      'HUMIDITY_HEAT_TEMP', 'HUMIDITY_HIGH_PCT', 'HUMIDITY_HEAT_PENALTY',
       // Darkness & Visibility
       'DARK_START_PENALTY', 'OVERNIGHT_DARK_PENALTY',
       'LOW_VISIBILITY_PENALTY', 'NO_HEADLAMP_PENALTY',

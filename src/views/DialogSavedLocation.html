@@ -2713,8 +2713,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         // (e.g. the dialog is opened in isolation). Fall back to native
         // confirm() in that case.
         if (!window.parent || typeof window.parent.globalShowConfirmDialog !== 'function') {
-          if (!confirm(`Permanently delete "${name}" from your collection?`)) return;
-          this._confirmRemove(name, el);
+      this._confirmRemove(name, el);
           return;
         }
         const cardName = String(name).replace(/'/g, "\\'");

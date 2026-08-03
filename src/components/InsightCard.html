@@ -26,12 +26,12 @@
           const destName = (r && r.weather && r.weather.location) || (r && r.cityInput) || 'Destination';
           if (!base || typeof base.lat !== 'number') {
             if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first (the search field at the top of the app).', 'error');
-            else alert('Set a base location first.');
+            else if (typeof window.globalShowToast === 'function') window.globalShowToast('Set a base location first.', 'warning');
             return;
           }
           if (!dest || typeof dest.lat !== 'number') {
             if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination to see a route.', 'error');
-            else alert('Validate a trip destination first.');
+            else if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination first.', 'warning');
             return;
           }
           if (typeof window.globalOpenMapView !== 'function') {

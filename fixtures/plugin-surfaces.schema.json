@@ -1,0 +1,313 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/plugin-surfaces.schema.json",
+  "title": "Plugin surfaces",
+  "description": "Single source of truth for plugin configuration, surface declarations, and notification types. Consumed by scripts/build-plugin-catalog.mjs and the runtime window.pluginList.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "tier",
+      "category",
+      "label",
+      "icon",
+      "desc",
+      "isCard",
+      "location",
+      "surfaces"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+        "description": "Stable plugin id. Matches localStorage plugin_<id> key prefix."
+      },
+      "tier": {
+        "type": "string",
+        "enum": ["system", "basic", "pro"],
+        "description": "System plugins are always active and hidden from Preferences. Basic/Pro are user-toggleable."
+      },
+      "category": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Group label used in Preferences hub grouping (e.g. Meteorology, Astronomy, Planning Utilities)."
+      },
+      "label": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "description": "Full display name for Preferences cards and inspector headers."
+      },
+      "shortLabel": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20,
+        "description": "Compact label for inline badges and narrow rails. Falls back to label when absent."
+      },
+      "icon": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4,
+        "description": "Single emoji icon used across Preferences, rails, and badges."
+      },
+      "desc": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Short description shown in Preferences hub cards."
+      },
+      "isCard": {
+        "type": "boolean",
+        "description": "When true, the plugin gets a full Preferences hub card tile."
+      },
+      "location": {
+        "type": "string",
+        "enum": ["plugin", "settings", "system"],
+        "description": "Where the plugin is categorized in Preferences and how its surfaces are rendered."
+      },
+      "surfaces": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sidebar", "widget", "active", "designer", "inspector", "badge"],
+        "properties": {
+          "sidebar": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode", "tab", "label"],
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": ["dashboard", "designing", "deployed"]
+                },
+                "tab": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Optional sort priority within the rail tab list (lower = earlier)."
+                }
+              }
+            }
+          },
+          "widget": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["slot", "label"],
+              "properties": {
+                "slot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "pattern": "^slot-[a-z0-9-]+$"
+                },
+                "span": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "Grid span for standard widgets."
+                },
+                "tint": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20,
+                  "description": "Color tint for standard widgets."
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Widget instance id for special widgets (e.g. NearEvents)."
+                },
+                "icon": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4,
+                  "description": "Emoji icon for special widgets."
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "Accent color hex for special widgets."
+                },
+                "category": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "Category tag for special widgets."
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20,
+                  "description": "Widget render type for special widgets (e.g. 'grid')."
+                },
+                "desc": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Description for special widgets."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "focus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["first-time", "returning", "active"]
+                  }
+                }
+              }
+            }
+          },
+          "active": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["panel", "atRef", "dataPanelName"],
+              "properties": {
+                "panel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "atRef": {
+                  "type": "string",
+                  "pattern": "^AT-[0-9]+$"
+                },
+                "dataPanelName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              }
+            }
+          },
+          "designer": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["slot"],
+              "properties": {
+                "slot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              }
+            }
+          },
+          "inspector": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["panelId", "file"],
+              "properties": {
+                "panelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^src/[A-Za-z0-9_/-]+\\.(mjs|html)$"
+                }
+              }
+            }
+          },
+          "badge": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "pattern": "^status-badge-[a-z0-9-]+$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              }
+            }
+          }
+        }
+      },
+      "notifications": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "label", "icon", "desc", "tier", "defaultOn", "dedupMs"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "icon": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4
+            },
+            "desc": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "tier": {
+              "type": "string",
+              "enum": ["basic", "pro"]
+            },
+            "defaultOn": {
+              "type": "boolean"
+            },
+            "dedupMs": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Minimum milliseconds before the same notification can re-fire. 0 means no dedup."
+            }
+          }
+        }
+      }
+    }
+  }
+}

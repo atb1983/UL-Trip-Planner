@@ -218,7 +218,7 @@
         if (typeof globalShowToast === 'function') globalShowToast('Copy failed — long-press the URL bar', 'error');
       });
     } else {
-      try { prompt('Copy this link (long-press to select):', url); } catch (e) {}
+      if (typeof globalShowToast === 'function') globalShowToast('🔗 Trip link ready — long-press the URL bar to copy', 'info');
     }
   }
   window.globalShareTrip = globalShareTrip;

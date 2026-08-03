@@ -74,5 +74,5 @@ function clear() {
 const globalAppEventBus = { on, off: on, emit, once, clear };
 
 if (typeof window !== 'undefined') {
-  window.globalAppEventBus = globalAppEventBus;
+  TripDialed.register('globalAppEventBus', globalAppEventBus);
 }

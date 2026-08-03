@@ -152,6 +152,17 @@
   RADIANT_HEAT_TEMP:    28,   // °C
   RADIANT_HEAT_PENALTY: 10,   // score points
 
+  // ─── Humidity-Augmented Heat ─────────────────────────────────────────
+  // Penalty fires when temperature is at or above HUMIDITY_HEAT_TEMP
+  // AND humidity is at or above HUMIDITY_HIGH_PCT. This captures the
+  // compounded heat stress of hot + humid conditions (e.g. coastal
+  // summer hikes, lowland tropical trails) where sweat evaporation
+  // is impaired and the effective perceived temperature is higher
+  // than the dry-bulb reading alone.
+  HUMIDITY_HEAT_TEMP:    28,   // °C — dry-bulb temperature gate
+  HUMIDITY_HIGH_PCT:     70,   // % relative humidity gate
+  HUMIDITY_HEAT_PENALTY: 10,   // score points
+
   // ─── Darkness & Visibility Penalties ─────────────────────────────────
   // `DARK_START` fires when the trip starts after sunset (verified
   // against local sunrise/sunset + start timestamp).

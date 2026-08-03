@@ -942,7 +942,7 @@
         globalCloseLogicTunerModal();
       })
       .catch(err => {
-        alert("Failed to update logic: " + (err && err.message || err));
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to update logic: ' + (err && err.message || err), 'error');
         console.error("Logic Tuner Save Error:", err);
         restoreBtn();
       });

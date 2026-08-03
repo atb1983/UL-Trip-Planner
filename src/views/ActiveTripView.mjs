@@ -1158,7 +1158,16 @@ function atWireDeployBtn(canvas) {
     var cs = tdTripConfirmState || atLoadConfirmState();
     if (state === 'active') {
       // Active → finish trip (require confirmation).
-      if (typeof window.confirm === 'function' && !window.confirm('Mark this trip as complete? You can review your trip log afterward.')) return;
+      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+        var _completeTrip = completeTrip;
+        window.globalShowDeleteConfirmModal({
+          title: 'Complete Trip',
+          message: 'Mark this trip as complete? You can review your trip log afterward.',
+          confirmLabel: 'Complete',
+          onConfirm: function () { _completeTrip(); }
+        });
+        return;
+      }
       if (typeof window.globalFinishMission === 'function') {
         try { window.globalFinishMission(); } catch (_) {}
       }

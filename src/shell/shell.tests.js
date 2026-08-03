@@ -74,24 +74,28 @@ function stripEsm(src) {
 }
 
 const SHELL_DIR = path.join(__dirname);
+const bridgeSrc      = fs.readFileSync(path.join(SHELL_DIR, 'TripDialedBridge.mjs'), 'utf8');
 const registrySrc    = fs.readFileSync(path.join(SHELL_DIR, 'registry.mjs'),        'utf8');
 const inspectorSrc   = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'),   'utf8');
 const shellModeSrc   = fs.readFileSync(path.join(SHELL_DIR, 'shellMode.mjs'),       'utf8');
 const chromeMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
 const mountShellSrc  = fs.readFileSync(path.join(SHELL_DIR, 'globalMountShell.mjs'), 'utf8');
 
-// P1.2 PR-N — include order matters: registry first (defines globalShellRegistry
-// singleton), shellMode second (defines globalShellMode singleton + exposes
-// set/init/onChange/label), then InspectorSlot (unchanged), then ChromeMounts
-// (registers 'topbar' + 'footer' mount functions which read from both singletons
-// at call-time, not init-time, so order is forgiving), then globalMountShell
-// (defines globalMountShell, called by bootstrap).
+// PR-R3.2 — include order matters: TripDialedBridge FIRST (defines TripDialed
+// bridge + manifest so subsequent modules can call TripDialed.register()),
+// registry second (defines globalShellRegistry singleton), shellMode third
+// (defines globalShellMode singleton + exposes set/init/onChange/label),
+// then InspectorSlot (unchanged), then ChromeMounts (registers 'topbar' +
+// 'footer' mount functions), then globalMountShell (defines globalMountShell,
+// called by bootstrap).
 const combined =
+  stripEsm(bridgeSrc) + '\n' +
   stripEsm(registrySrc) + '\n' +
   stripEsm(shellModeSrc) + '\n' +
   stripEsm(inspectorSrc) + '\n' +
   stripEsm(chromeMountsSrc) + '\n' +
   stripEsm(mountShellSrc) + '\n' +
+  ';globalThis.TripDialed = TripDialed;\n' +
   ';globalThis.ShellRegistry = ShellRegistry;\n' +
   ';globalThis.globalShellRegistry = globalShellRegistry;\n' +
   ';globalThis.ShellMode = ShellMode;\n' +

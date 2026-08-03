@@ -74,6 +74,7 @@ export default [
       // They are not standalone ES modules, so espree cannot parse them;
       // eslint only lints the real .mjs modules.
       'src/panels/_shared-panel.mjs',
+      'src/widgets/ids.mjs',
       'src/widgets/widget-catalogue.mjs',
       'src/widgets/widget-persistence.mjs',
       'src/widgets/widget-renderer.mjs',

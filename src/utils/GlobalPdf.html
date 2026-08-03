@@ -62,17 +62,17 @@ window._downloadPdfFromBase64 = _downloadPdfFromBase64;
 function __decodePdfResponse(response) {
   if (response && typeof response === 'object') {
     if (response.skipped === true) {
-      alert('PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF export is not yet implemented. Use the browser Print dialog (Ctrl/Cmd+P) for now.', 'info');
       return false;
     }
     if (response.error) {
       console.error('PDF Generation Error:', response);
-      alert('PDF Export failed: ' + response.error);
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF Export failed: ' + response.error, 'error');
       return false;
     }
   }
   if (typeof response !== 'string' || response.length === 0) {
-    alert('PDF Export failed: unexpected response shape from server.');
+    if (typeof window.globalShowToast === 'function') window.globalShowToast('PDF Export failed: unexpected response shape from server.', 'error');
     return false;
   }
   return response;
@@ -116,7 +116,7 @@ function globalDownloadJournalOnlyPdf(event, planData) {
     const logs = window.journalRepo.getAll();
     if (logs.length > 0) sourceResult = logs[0];
   }
-  if (!sourceResult) return alert("No journal data found. Please generate a plan or select one from your history.");
+  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No journal data found. Please generate a plan or select one from your history.', 'warning'); return; }
 
   const btn = event.target;
   if (btn.disabled || btn.innerText.includes("⏳")) return;
@@ -136,7 +136,7 @@ function globalDownloadJournalOnlyPdf(event, planData) {
       const title = cleanResult.journal.title || (sourceResult.weather?.location || "Adventure");
       _downloadPdfFromBase64(decoded, `Journal_Report_${title.replace(/\s+/g, '_')}_${dateStr}.pdf`);
     })
-    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
     .finally(() => { btn.innerText = originalText; btn.disabled = false; });
 }
 window.globalDownloadJournalOnlyPdf = globalDownloadJournalOnlyPdf;
@@ -183,7 +183,7 @@ function globalDownloadTripSummary(event, planData) {
     const logs = window.journalRepo.getAll();
     if (logs.length > 0) sourceResult = logs[0];
   }
-  if (!sourceResult) return alert("No trip plan found. Please generate a plan or select one from your history.");
+  if (!sourceResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No trip plan found. Please generate a plan or select one from your history.', 'warning'); return; }
 
   const btn = (event && event.target) || document.querySelector('button[onclick*="globalDownloadTripSummary"]');
   if (btn && (btn.disabled || btn.innerText.includes("⏳"))) return;
@@ -208,7 +208,7 @@ function globalDownloadTripSummary(event, planData) {
       const actName = (cleanResult.activity || "Trip").split(' ')[0].replace(/\s+/g, '_');
       _downloadPdfFromBase64(decoded, `Trip_Report_${actName}_${dateStr}.pdf`);
     })
-    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
     .finally(() => { if (btn) { btn.innerText = originalText; btn.disabled = false; } });
 }
 window.globalDownloadTripSummary = globalDownloadTripSummary;
@@ -245,7 +245,7 @@ function globalDownloadHistoryLogPdf(index, event) {
       const fileName = `Journal_Report_${(logEntry.title || logEntry.missionParams?.locationLabel || "Adventure").replace(/\s+/g, '_')}.pdf`;
       _downloadPdfFromBase64(decoded, fileName);
     })
-    .catch(err => { alert(__pdfRpcErrorMessage(err)); })
+    .catch(err => { if (typeof window.globalShowToast === 'function') window.globalShowToast(__pdfRpcErrorMessage(err), 'error'); })
     .finally(() => { if (btn) { btn.innerHTML = originalContent; btn.disabled = false; } });
 }
 window.globalDownloadHistoryLogPdf = globalDownloadHistoryLogPdf;

@@ -101,6 +101,7 @@ export class ShellRegistry {
 
 export const globalShellRegistry = new ShellRegistry();
 
+// PR-R3.2: expose through the TripDialed bridge (see TripDialedBridge.mjs).
 if (typeof window !== 'undefined') {
-  window.globalShellRegistry = globalShellRegistry;
+  TripDialed.register('globalShellRegistry', globalShellRegistry);
 }

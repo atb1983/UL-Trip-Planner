@@ -5,7 +5,7 @@
   "description": "Single source of truth for the hydration + nutrition rate engine (src/services/NutritionService.mjs). Schema validates the structural shape (per-key type + range). The engine's semantic ordering of environment.tiers (top-down scan) and exclusive-flag comparator logic is enforced at runtime — JSON Schema cannot express 'the first tier whose predicate wins'; the validation only guarantees each tier is a { tempC, envMult, exclusive: bool }.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["duration", "intensity", "environment", "stressCal", "electrolyte", "human", "dog", "consumables"],
+  "required": ["duration", "intensity", "environment", "altitude", "stressCal", "electrolyte", "human", "dog", "consumables"],
   "properties": {
     "duration": {
       "type": "object",
@@ -52,6 +52,27 @@
             "properties": {
               "tempC":    { "type": "number", "minimum": -50, "maximum": 60 },
               "envMult":  { "type": "number", "minimum": 0, "maximum": 5 },
+              "exclusive": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "altitude": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tiers"],
+      "properties": {
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["altitudeM", "altMult", "exclusive"],
+            "properties": {
+              "altitudeM": { "type": "number", "minimum": 0, "maximum": 9000 },
+              "altMult":   { "type": "number", "minimum": 0, "maximum": 5 },
               "exclusive": { "type": "boolean" }
             }
           }
