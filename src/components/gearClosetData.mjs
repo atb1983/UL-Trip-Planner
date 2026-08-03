@@ -138,7 +138,7 @@ export function globalHandlePackWizardFile(input) {
   const isCSV = file.name.endsWith('.csv');
 
   if (!isJSON && !isCSV) {
-    alert("Error: Only CSV and JSON files are supported.");
+    if (typeof window.globalShowToast === 'function') window.globalShowToast('Error: Only CSV and JSON files are supported.', 'error');
     input.value = '';
     if (status) status.innerText = "No file selected";
     if (syncBtn) syncBtn.disabled = true;
@@ -220,7 +220,7 @@ export function globalHandlePackWizardFile(input) {
         // Open the Import Dialog immediately with duplicate count information
         window.globalShowImportDialog(file.name, uniqueRows.length, true, dbDupCount, fileDupCount);
       } catch (err) {
-        alert("Verification failed: " + err.message);
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Verification failed: ' + err.message, 'error');
         input.value = '';
         if (status) status.innerText = "No file selected";
         if (syncBtn) syncBtn.disabled = true;
@@ -267,11 +267,11 @@ export function globalHandlePackWizardFile(input) {
 export function globalRunPackWizardSync() {
   if (window._isCSVMode) {
     const rows = window._parsedCSVRows;
-    if (!rows || rows.length === 0) return alert("Please select a valid CSV file first.");
+    if (!rows || rows.length === 0) { if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a valid CSV file first.', 'error'); return; }
     window.globalShowImportDialog(window._pwFileName, rows.length, true, window._dbDupCount || 0, window._fileDupCount || 0);
   } else {
     const inputData = (window._packWizardFileData || '').trim();
-    if (!inputData) return alert("Please select a file first.");
+    if (!inputData) { if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a file first.', 'error'); return; }
     let count = 0;
     try {
       const parsedJson = JSON.parse(inputData);
@@ -295,7 +295,7 @@ export function globalExportGearLibraryToCsv() {
     .then(items => {
       if (spinner) spinner.classList.add('hidden');
       if (!items || items.length === 0) {
-        alert('No gear items found to export.');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('No gear items found to export.', 'warning');
         return;
       }
 
@@ -343,7 +343,7 @@ export function globalExportGearLibraryToCsv() {
     })
     .catch(function (err) {
       if (spinner) spinner.classList.add('hidden');
-      alert('Failed to retrieve gear library: ' + ((err && err.message) || err));
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to retrieve gear library: ' + ((err && err.message) || err), 'error');
     });
 }
 
@@ -454,7 +454,7 @@ export function globalBulkWeightTypeAction(weightType) {
       if (typeof FloatingBulkActionsBar !== 'undefined') {
         FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
       }
-      alert('Bulk action failed: ' + ((err && err.message) || err));
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Bulk action failed: ' + ((err && err.message) || err), 'error');
     });
 }
 

@@ -95,6 +95,29 @@
     ],
   },
 
+  // ---- ALTITUDE → altMult (elevation adjustment) -------------------------
+  // Altitude tiers are scanned top-down against the mission's average
+  // elevation (metres). The first tier whose altitude predicate succeeds
+  // wins; fallback = 1.0 (no altitude adjustment at or below 1500m).
+  //   exclusive: true   ⇒ match if altitudeM  > tier.altitudeM     (strict >)
+  //   exclusive: false  ⇒ match if altitudeM ≥ tier.altitudeM     (≥)
+  //
+  // altMult is applied as an additional multiplier on top of envMult:
+  //   effectiveMult = envMult * altMult
+  //
+  // Calibration: above ~2500m the body's basal metabolic rate rises
+  // ~10–15% and insensible water loss increases; above ~4000m the
+  // effect is more pronounced. These tiers are conservative vs the
+  // published high-altitude medicine literature to avoid over-estimating
+  // on trips with only brief high-elevation crossings.
+  altitude: {
+    tiers: [
+      { altitudeM: 4000, altMult: 1.25, exclusive: false },  // 4000m and above
+      { altitudeM: 2500, altMult: 1.10, exclusive: false },  // 2500m … 3999m
+      //                                              // else: 1.0  (≤ 2500m)
+    ],
+  },
+
   // ---- HEAT STRESS → calorie bonus -------------------------------------
   // Set to 1.0: hikers naturally slow pace in heat, which offsets the
   // metabolic BMR bump of thermoregulation. A +15% bonus stacked on top of

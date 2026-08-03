@@ -200,7 +200,7 @@
 
   async function handleFileImport(file) {
     if (!file.name.endsWith('.csv')) {
-      alert("Error: Only CSV files are supported.");
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Error: Only CSV files are supported.', 'error');
       return;
     }
     currentFile = file;
@@ -259,7 +259,7 @@
           });
 
       } catch (err) {
-        alert("Failed to read file: " + err.message);
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to read file: ' + err.message, 'error');
       }
     };
     reader.readAsText(file);
@@ -486,7 +486,7 @@
     } catch (err) {
       console.error(err);
       updateProgress(0, "Import failed!");
-      alert("Failed to import file: " + err.message);
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to import file: ' + err.message, 'error');
       // Fallback show upload screen again
       document.getElementById('onboarding-import-initial-view').style.display = 'block';
       if (progressContainer) progressContainer.style.display = 'none';

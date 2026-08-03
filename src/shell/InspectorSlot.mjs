@@ -244,6 +244,43 @@ export class InspectorSlot {
   // ── P5.1 Panel registry ─────────────────────────────────────────────
 
   /**
+   * Refresh the currently active panel with new props.
+   * Calls the panel's refresh(slot, props) lifecycle hook if available.
+   * Falls back to unmount + re-mount when no refresh() is defined.
+   * @param {object} [props] — forwarded to refresh(slot, props)
+   * @returns {boolean}
+   */
+  refreshActive(props) {
+    if (!this._activePanelId) return false;
+    const panel = this._panels.get(this._activePanelId);
+    if (!panel) return false;
+    const c = this.container;
+    if (!c) return false;
+    const body = c.querySelector('.rail-sheet-body') || c;
+    if (typeof panel.refresh === 'function') {
+      this._activeProps = props || null;
+      try { panel.refresh(body, props); } catch (_) { /* best-effort */ }
+      return true;
+    }
+    // Fallback: unmount + re-mount
+    this.mountPanel(this._activePanelId, props);
+    return true;
+  }
+
+  /**
+   * Notify the active panel of a shell mode change.
+   * Called by ShellMode.onChange subscribers.
+   * @param {string} newMode — e.g. 'dashboard', 'designing'
+   */
+  _notifyModeChange(newMode) {
+    if (!this._activePanelId) return;
+    const panel = this._panels.get(this._activePanelId);
+    if (panel && typeof panel.onModeChange === 'function') {
+      try { panel.onModeChange(newMode); } catch (_) { /* best-effort */ }
+    }
+  }
+
+  /**
    * Register a panel definition.
    * @param {string} panelId — unique identifier (e.g. 'preferences')
    * @param {{ mount: Function, unmount?: Function, refresh?: Function }} panel
@@ -673,20 +710,20 @@ function _inspEscAttr(s) { return _inspEscHtml(s); }
 export const globalRightInspector = new InspectorSlot('shell-inspector');
 
 if (typeof window !== 'undefined') {
-  window.globalRightInspector = globalRightInspector;
-  window.InspectorSlot = InspectorSlot;
-  window.globalOpenGearClosetInline = function () {
+  TripDialed.register('globalRightInspector', globalRightInspector);
+  TripDialed.register('InspectorSlot', InspectorSlot);
+  TripDialed.register('globalOpenGearClosetInline', function () {
     if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
       window.globalRightInspector.mountPanel('gear');
     }
-  };
+  });
 
   // P5.6 — Panel-as-modal path. Opens any registered panel as a
   // full-screen shared-modal overlay via globalShowSharedModal.
   // Usage: globalShowPanel('preferences') / globalShowPanel('map', { lat, lon })
   // Also handles alias remapping (mirrors mountPanel) and deployed-mode
   // inline panels (at-insp-* elements in ActiveTripView).
-  window.globalShowPanel = function globalShowPanel(panelId, props) {
+  TripDialed.register('globalShowPanel', function globalShowPanel(panelId, props) {
     if (!panelId) return;
     // Alias support (mirrors mountPanel).
     if (panelId === 'history') panelId = 'trip-history';
@@ -792,7 +829,7 @@ if (typeof window !== 'undefined') {
         bodyHtml: bodyHtml,
       });
     } catch (_) { /* best-effort */ }
-  };
+  });
 
   // P5.12 — Drain the pending-registration queue. Sidecar panels
   // (src/panels/WidgetPanel.mjs, CelestialOutlookPanel.mjs, any future
@@ -877,5 +914,16 @@ if (typeof window !== 'undefined') {
     window.__tdDiagPanel = true;
     console.info('[TD-DIAG] Diagnostics ON. Click sidebar buttons + watch console. '
       + 'At any time call window.__tdDiagDumpPanel() for current state.');
+  }
+
+  // PR-R3.3 — Wire ShellMode → active panel onModeChange forwarding.
+  // When the shell mode changes (dashboard ↔ designing ↔ deployed),
+  // notify the active panel so it can adapt its UI (e.g. hide/show
+  // mode-specific controls). Panels opt in by implementing onModeChange().
+  if (typeof window !== 'undefined' && window.globalShellMode &&
+      typeof window.globalShellMode.onChange === 'function') {
+    window.globalShellMode.onChange(function (newMode) {
+      try { globalRightInspector._notifyModeChange(newMode); } catch (_) { /* best-effort */ }
+    });
   }
 }

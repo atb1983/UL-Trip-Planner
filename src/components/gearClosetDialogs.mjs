@@ -338,8 +338,6 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
       confirmLabel: 'Delete',
       onConfirm: runDelete
     });
-  } else if (confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) {
-    runDelete();
   }
 }
 
@@ -407,7 +405,17 @@ export function globalOpenGcDrawer(rowEl) {
   }
   if (deleteBtn) {
     deleteBtn.onclick = function() {
-      if (confirm('Delete this item?')) {
+      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+        window.globalShowDeleteConfirmModal({
+          title: 'Delete Item',
+          message: 'Delete this item?',
+          confirmLabel: 'Delete',
+          onConfirm: function () {
+            window.globalCloseGcDrawer();
+            window.globalDeleteGearItem(itemId);
+          }
+        });
+      } else {
         window.globalCloseGcDrawer();
         window.globalDeleteGearItem(itemId);
       }
@@ -533,7 +541,7 @@ export function globalBulkAction(action) {
         if (typeof FloatingBulkActionsBar !== 'undefined') {
           FloatingBulkActionsBar.setDisabled(false);
         }
-        alert('Bulk action failed: ' + ((err && err.message) || err));
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Bulk action failed: ' + ((err && err.message) || err), 'error');
       });
   };
 
@@ -557,10 +565,6 @@ export function globalBulkAction(action) {
           runBackendAction();
         }
       });
-    } else {
-      if (confirm('Are you sure you want to delete ' + itemNames.length + ' item(s) from the gear library?')) {
-        runBackendAction();
-      }
     }
   } else {
     runBackendAction();

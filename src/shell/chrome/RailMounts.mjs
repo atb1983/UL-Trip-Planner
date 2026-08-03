@@ -734,27 +734,27 @@ function globalMountRail(container) {
 
   // Expose a refresh hook so PluginsManager can re-render the rail when
   // plugin toggles change the enabled-set.
-  window.globalRefreshSidebar = function () {
+  TripDialed.register('globalRefreshSidebar', function () {
     const currentMode = railMode();
     renderRail(tabsForMode(currentMode), currentMode);
     setTimeout(refreshAllBadges, 0);
-  };
+  });
 
-  window.globalSetSidebarItemVisibility = function (tabId, visible) {
+  TripDialed.register('globalSetSidebarItemVisibility', function (tabId, visible) {
     if (!tabId || typeof window.localStorage === 'undefined') return;
     try {
       window.localStorage.setItem('sidebar_hide_' + tabId, visible ? 'false' : 'true');
     } catch (_) {}
     if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
-  };
+  });
 
-  window.globalSetSidebarItemPriority = function (tabId, priority) {
+  TripDialed.register('globalSetSidebarItemPriority', function (tabId, priority) {
     if (!tabId || typeof window.localStorage === 'undefined') return;
     try {
       window.localStorage.setItem('sidebar_priority_' + tabId, String(priority));
     } catch (_) {}
     if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
-  };
+  });
 
   // Right-click sidebar visibility manager — lives in RailContextMenu.mjs
   // (kept separate so this file stays under the AGENTS.md 1000-line cap).
@@ -1003,17 +1003,17 @@ if (typeof window !== 'undefined') {
   if (window.globalShellRegistry) {
     window.globalShellRegistry.register('rail', globalMountRail);
   }
-  window.globalMountRail = globalMountRail;
-  window.globalUpdateSidebarBadge = updateBadge;
-  window.globalRefreshSidebarBadges = refreshAllBadges;
+  TripDialed.register('globalMountRail', globalMountRail);
+  TripDialed.register('globalUpdateSidebarBadge', updateBadge);
+  TripDialed.register('globalRefreshSidebarBadges', refreshAllBadges);
   // Expose the tab catalogue so canvas-mount phases (P2.1 / P3.1 / P4.1)
   // can iterate the same source of truth without re-declaring it.
-  window.RAIL_TABS = RAIL_TABS;
+  TripDialed.register('RAIL_TABS', RAIL_TABS);
   // Expose the canonical tab→icon map so other surfaces (Preferences
   // plugin cards, Widgets panel) can use the same icons as the rail.
-  window._ICON_FOR_TAB = _ICON_FOR_TAB;
+  TripDialed.register('_ICON_FOR_TAB', _ICON_FOR_TAB);
   // Expose the dashboard-tab assembler so the right-click visibility
   // menu (RailContextMenu.mjs) can list ALL tabs (including hidden ones)
   // and re-show them from the same source of truth.
-  window.buildDashboardTabs = buildDashboardTabs;
+  TripDialed.register('buildDashboardTabs', buildDashboardTabs);
 }

@@ -175,6 +175,6 @@ export class ShellMode {
 export const globalShellMode = new ShellMode();
 
 if (typeof window !== 'undefined') {
-  window.ShellMode = ShellMode;
-  window.globalShellMode = globalShellMode;
+  TripDialed.register('ShellMode', ShellMode);
+  TripDialed.register('globalShellMode', globalShellMode);
 }

@@ -774,7 +774,7 @@
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
       showStep(1);
-      alert('Import failed. Please try again.');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Import failed. Please try again.', 'error');
     }
   }
 

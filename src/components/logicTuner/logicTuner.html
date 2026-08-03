@@ -660,7 +660,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
         }
       });
     } else {
-      alert("Import dialog is unavailable. Please try refreshing the app.");
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Import dialog is unavailable. Please try refreshing the app.', 'error');
     }
   };
 
@@ -674,7 +674,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
         const text = e.target.result;
         const parsedRules = parseCSVToRules(text, section);
         if (parsedRules.length === 0) {
-          alert("Could not parse any rules from the CSV file. Please make sure the format is correct.");
+          if (typeof window.globalShowToast === 'function') window.globalShowToast('Could not parse any rules from the CSV file. Please make sure the format is correct.', 'error');
           input.value = '';
           return;
         }
@@ -712,7 +712,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
           }
         );
       } catch (err) {
-        alert("Error reading CSV: " + err.message);
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Error reading CSV: ' + err.message, 'error');
         input.value = '';
       }
     };

@@ -1303,8 +1303,19 @@
             }
           });
         } else {
-          // Fallback: use browser confirm dialog
-          if (typeof confirm === 'function' && confirm('Clear all ' + count + ' discovered locations? This cannot be undone.')) {
+          if (typeof window.globalShowDeleteConfirmModal === 'function') {
+            var _slotEl = slotEl;
+            window.globalShowDeleteConfirmModal({
+              title: 'Clear Discoveries',
+              message: 'Clear all ' + count + ' discovered locations? This cannot be undone.',
+              confirmLabel: 'Clear All',
+              onConfirm: function () {
+                _savePlaces([]);
+                if (typeof globalShowToast === 'function') globalShowToast('🗑️ All discoveries cleared.', 'info');
+                if (_slotEl && _slotEl.isConnected) mount(_slotEl, {});
+              }
+            });
+          } else {
             _savePlaces([]);
             if (typeof globalShowToast === 'function') globalShowToast('🗑️ All discoveries cleared.', 'info');
             if (slotEl && slotEl.isConnected) mount(slotEl, {});

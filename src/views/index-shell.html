@@ -560,7 +560,7 @@
             if (typeof window.globalHandleGlobalError === 'function') {
               window.globalHandleGlobalError(res);
             } else {
-              alert("Refresh Error: " + res.error);
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('Refresh Error: ' + res.error, 'error');
             }
             return;
           }
@@ -595,7 +595,7 @@
         })
         .catch(err => {
           if (typeof window.globalHandleGlobalError === 'function') window.globalHandleGlobalError(err);
-          else alert("Trip Refresh Failed: " + (err && err.message ? err.message : err));
+          else if (typeof window.globalShowToast === 'function') window.globalShowToast('Trip Refresh Failed: ' + (err && err.message ? err.message : err), 'error');
         });
     }
 
@@ -1115,6 +1115,10 @@
         type=module <script> block below. Test surface:
         src/views/ActiveTripView.tests.js. -->
      <?!= include('src/views/ActiveTripView'); ?>
+    <!-- PR-R3.1: widget ids.mjs — canonical ID format + versioned migration.
+         MUST load before widget-catalogue.mjs and widget-persistence.mjs.
+         Exposes window.WidgetPersistence (canonical adapter) + window.WidgetIds. -->
+  <?!= include('src/widgets/ids.mjs'); ?>
     <!-- P165: widget-catalogue.mjs — MUST load before WidgetsPanel.html
        (the gallery references window.__WIDGETS_CATALOGUE etc. from this module).
        Included WITHOUT a wrapper <script> tag because the file has its own
@@ -1202,6 +1206,7 @@
   <style id="right-config-css"><?!= include('src/panels/RightConfigPanel.css'); ?></style>
 
   <script type="module">
+  <?!= include('src/shell/TripDialedBridge.mjs'); ?>
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/AppEventBus.mjs'); ?>
   <?!= include('src/utils/GlobalLocationStore.mjs'); ?>

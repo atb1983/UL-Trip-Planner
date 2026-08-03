@@ -17,6 +17,7 @@
     "THERMAL_ADVISORY_LOW", "THERMAL_ADVISORY_HIGH_NORMAL", "THERMAL_ADVISORY_HIGH_INTENSITY",
     "UVI_HIGH", "UVI_EXTREME", "UVI_PENALTY_HIGH", "UVI_PENALTY_EXTREME",
     "RADIANT_HEAT_TEMP", "RADIANT_HEAT_PENALTY",
+    "HUMIDITY_HEAT_TEMP", "HUMIDITY_HIGH_PCT", "HUMIDITY_HEAT_PENALTY",
     "DARK_START_PENALTY", "OVERNIGHT_DARK_PENALTY", "LOW_VISIBILITY_PENALTY", "NO_HEADLAMP_PENALTY",
     "PACK_WEIGHT_LIMIT", "UL_TARGET_WEIGHT"
   ],
@@ -82,6 +83,9 @@
 
     "RADIANT_HEAT_TEMP":              { "type": "number", "minimum": -50, "maximum": 60 },
     "RADIANT_HEAT_PENALTY":           { "type": "number", "minimum": 0, "maximum": 100 },
+    "HUMIDITY_HEAT_TEMP":             { "type": "number", "minimum": -50, "maximum": 60 },
+    "HUMIDITY_HIGH_PCT":              { "type": "number", "minimum": 0, "maximum": 100 },
+    "HUMIDITY_HEAT_PENALTY":          { "type": "number", "minimum": 0, "maximum": 100 },
 
     "DARK_START_PENALTY":             { "type": "number", "minimum": 0, "maximum": 100 },
     "OVERNIGHT_DARK_PENALTY":         { "type": "number", "minimum": 0, "maximum": 100 },

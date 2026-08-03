@@ -107,6 +107,9 @@ async function runTests() {
       'ul_tips_meta', 'ul_tips',
       'sleep_ultralight_long', 'footwear_cold', 'intensity_high',
       'nutrition_high_heat', 'nutrition_extreme_cold_long',
+      'rain_heavy', 'wind_high', 'cold_risk', 'heat_exhaustion',
+      'uv_extreme', 'tick_risk', 'camping_fire', 'navigation_low_vis',
+      'dehydration_risk', 'lightning_risk',
     ];
     expectedKeys.forEach(k => {
       t.assert(k in cfg, `top-level key "${k}" is present (audit-trail: was documented at the top of the source file)`);
@@ -141,7 +144,7 @@ async function runTests() {
   });
 
   // ─── 4. Dictionary entries: per-key field shape ─────────────────────────
-  // The 5 dictionary entries all share the same shape: title, type,
+  // The dictionary entries all share the same shape: title, type,
   // color_key, severity, isForecast, text. Pin them all so a future entry
   // that forgets a field is caught here, not at runtime when the UI blanks
   // a card.
@@ -150,6 +153,9 @@ async function runTests() {
     const dictionaryKeys = [
       'sleep_ultralight_long', 'footwear_cold', 'intensity_high',
       'nutrition_high_heat', 'nutrition_extreme_cold_long',
+      'rain_heavy', 'wind_high', 'cold_risk', 'heat_exhaustion',
+      'uv_extreme', 'tick_risk', 'camping_fire', 'navigation_low_vis',
+      'dehydration_risk', 'lightning_risk',
     ];
     const requiredFields = ['title', 'type', 'color_key', 'severity', 'isForecast', 'text'];
     dictionaryKeys.forEach(entryKey => {
@@ -184,6 +190,14 @@ async function runTests() {
     t.assert(/\{targetTemp\}/.test(cfg.nutrition_extreme_cold_long.text) &&
              /\{durationHours\}/.test(cfg.nutrition_extreme_cold_long.text),
       'nutrition_extreme_cold_long.text uses BOTH {targetTemp} AND {durationHours} placeholders');
+    t.assert(/\{windSpeed\}/.test(cfg.wind_high.text),
+      'wind_high.text uses the {windSpeed} placeholder');
+    t.assert(/\{lowTemp\}/.test(cfg.cold_risk.text),
+      'cold_risk.text uses the {lowTemp} placeholder');
+    t.assert(/\{highTemp\}/.test(cfg.heat_exhaustion.text),
+      'heat_exhaustion.text uses the {highTemp} placeholder');
+    t.assert(/\{uvi\}/.test(cfg.uv_extreme.text),
+      'uv_extreme.text uses the {uvi} placeholder');
   });
 
   // ─── 6. Legacy advice-content.js is gone ───────────────────────────────

@@ -270,6 +270,6 @@ function _openRailContextMenuAt(clientX, clientY) {
 
 // Auto-expose for globalMountRail (RailMounts.mjs) + the ⋯ footer trigger.
 if (typeof window !== 'undefined') {
-  window.globalWireRailContextMenu = globalWireRailContextMenu;
-  window.globalOpenRailContextMenu = globalOpenRailContextMenu;
+  TripDialed.register('globalWireRailContextMenu', globalWireRailContextMenu);
+  TripDialed.register('globalOpenRailContextMenu', globalOpenRailContextMenu);
 }

@@ -92,7 +92,7 @@ function globalInitLocationComponent(prefix, onResolve, onClear) {
       if (typeof globalShowToast === 'function') {
         globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
       } else {
-        alert('Validate the location first, then tap 🗺️ to open the map.');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
       }
       return;
     }

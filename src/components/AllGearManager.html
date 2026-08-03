@@ -1314,7 +1314,7 @@
     if (descInput) desc = descInput.value.trim();
 
     if (nameInput && !name) {
-      alert('Item Name is required.');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Item Name is required.', 'error');
       return;
     }
 

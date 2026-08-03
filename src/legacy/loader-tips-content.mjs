@@ -1,20 +1,13 @@
 /**
- * loader-tips-content.mjs
- * ─────────────────────────────────────────────────────────────────────────
- * Phase 5: GAS-to-Node migration — ESM conversion.
+ * loader-tips-content.mjs — DEPRECATED (PR-R3.7)
+ * ================================================================
+ * Canonical source moved to: fixtures/loader-tips-content.mjs
  *
- * LOADER_TIPS_CONTENT — Single source of truth for the loading-screen
- * tip rotation. Pure data, no code. Migration is just `export const`.
+ * This file is retained as a compatibility adapter only.
+ * server/server.js now imports from fixtures/loader-tips-content.mjs.
  *
- * Originally a top-level classic-script file. Per the discovery-phase
- * dep graph, this file is loaded by zero HTML files (HTMLs don't
- * `<script src>` it — the build script inlines its content), so
- * there's no browser copy to maintain.
- *
- * Backwards compat: server.js mirrors the export onto `context.X` and
- * `globalThis.X`. The export name is `LOADER_TIPS_CONTENT` (matches
- * the original const), so classic scripts reading
- * `LOADER_TIPS_CONTENT.ul_tips` keep working without any change.
+ * Removal condition: all callers use the fixtures/ path.
+ * Target removal: PR-R4 cleanup.
  */
 export const LOADER_TIPS_CONTENT = {
   // ─── Loading-Screen Tip Pool ────────────────────────────────────────────

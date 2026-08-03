@@ -241,10 +241,6 @@ export function globalDeleteLogicRuleRow(section, key, onComplete) {
         _executeDelete();
       }
     });
-  } else {
-    if (confirm('Are you sure you want to delete this rule?')) {
-      _executeDelete();
-    }
   }
 
   function _executeDelete() {
@@ -294,7 +290,7 @@ export function globalDeleteLogicRuleRow(section, key, onComplete) {
       })
       .catch(function (err) {
         if (spinner) spinner.classList.add('hidden');
-        alert('Failed to delete rule: ' + ((err && err.message) || err));
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to delete rule: ' + ((err && err.message) || err), 'error');
         if (typeof onComplete === 'function') {
           try { onComplete(); } catch (_) {}
         }
@@ -310,39 +306,49 @@ export function globalDeleteLogicRuleRow(section, key, onComplete) {
 export function globalCopyLogicRuleRow(section, key, onComplete) {
   if (typeof onComplete !== 'function') onComplete = null;
 
-  if (!confirm('Are you sure you want to duplicate this recommendation rule?')) {
+  function _executeCopy() {
+    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    window.API.rpc('copyLogicRule', section, key)
+      .then(function () {
+        if (spinner) spinner.classList.add('hidden');
+        cachedLogicHtml = null;
+        // Invalidate cached rules arrays so the consumer re-fetches fresh data.
+        window.cachedLogicRules = undefined;
+        window.cachedSleepRules = undefined;
+        if (typeof onComplete === 'function') {
+          try { onComplete(); } catch (_) {}
+        }
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
+        }
+        if (typeof globalShowToast === 'function') globalShowToast('Rule duplicated successfully.');
+        var softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdateFn) {
+          softUpdateFn();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          var activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+      })
+      .catch(function (err) {
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to duplicate rule: ' + ((err && err.message) || err), 'error');
+      });
+  }
+
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Duplicate Rule',
+      message: 'Are you sure you want to duplicate this recommendation rule?',
+      confirmLabel: 'Duplicate',
+      onConfirm: _executeCopy
+    });
     return;
   }
-  const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-  const spinner = doc.getElementById('glm-loading-spinner');
-  if (spinner) spinner.classList.remove('hidden');
-
-  window.API.rpc('copyLogicRule', section, key)
-    .then(function () {
-      if (spinner) spinner.classList.add('hidden');
-      cachedLogicHtml = null;
-      // Invalidate cached rules arrays so the consumer re-fetches fresh data.
-      window.cachedLogicRules = undefined;
-      window.cachedSleepRules = undefined;
-      if (typeof onComplete === 'function') {
-        try { onComplete(); } catch (_) {}
-      }
-      if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
-        window.globalUpdateGlmStatsAndFilters();
-      }
-      if (typeof globalShowToast === 'function') globalShowToast('Rule duplicated successfully.');
-      var softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
-      if (softUpdateFn) {
-        softUpdateFn();
-      } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-        var activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-        window.parent.globalProcessMission(activeTab, true);
-      }
-    })
-    .catch(function (err) {
-      if (spinner) spinner.classList.add('hidden');
-      alert('Failed to duplicate rule: ' + ((err && err.message) || err));
-    });
+  _executeCopy();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -378,7 +384,7 @@ export function globalImportDefaultRules(section, onComplete) {
     })
     .catch(function (err) {
       if (spinner) spinner.classList.add('hidden');
-      alert('Failed to import default rules: ' + ((err && err.message) || err));
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to import default rules: ' + ((err && err.message) || err), 'error');
     });
 }
 
