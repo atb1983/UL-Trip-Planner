@@ -12,7 +12,7 @@
  *      have EXECUTED — with a syntax error, never by running them.
  *   4. Cannot be coerced into prototype pollution via `__proto__` keys.
  *   5. Keep the loader API byte-identical for existing consumers
- *      (config-accessor.mjs, build-legacy-pipeline.js, fixtures tests).
+ *      (src/utils/config-accessor.mjs, build-legacy-pipeline.js, fixtures tests).
  *   6. Contain no dynamic-code-execution primitive anywhere in the
  *      parser or loader source (static gate).
  *

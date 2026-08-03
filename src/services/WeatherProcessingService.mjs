@@ -23,7 +23,7 @@
  * on both sides.
  */
 
-import { getThresholds, getWeatherGearConfig } from '../../config-accessor.mjs';
+import { getThresholds, getWeatherGearConfig } from '../utils/config-accessor.mjs';
 
 // =============================================================================
 //  CONFIG RESOLUTION

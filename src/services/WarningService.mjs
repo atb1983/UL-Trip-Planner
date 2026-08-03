@@ -25,7 +25,7 @@
  * WarningService: Centralized source of truth for all mission alerts,
  * severity levels, and safety score calculation.
  */
-import { getThresholds } from '../../config-accessor.mjs';
+import { getThresholds } from '../utils/config-accessor.mjs';
 
 export const WarningService = {
   SEVERITY: {
@@ -320,9 +320,13 @@ export const AdviceModules = {
       const slots = ctx.weatherObj?.missionSlots || [];
       // BUGFIX (falsy-0): the `parseInt(ctx.feel) || ctx.temp` fallback
       // treated a real 0°C RealFeel as "missing" and substituted the air
-      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware.
+      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware,
+      // and fall back to the ctx-level value only when NO slot has a finite
+      // feel (never report PERFECT on entirely missing data).
       const fallbackFeel = (() => { const n = parseInt(ctx.feel, 10); return Number.isFinite(n) ? n : (ctx.temp || 0); })();
-      const f = slots.length > 0 ? Math.max(...slots.map(s => { const n = parseInt(s.feel, 10); return Number.isFinite(n) ? n : -Infinity; })) : fallbackFeel;
+      const f = slots.length > 0
+        ? (() => { const vals = slots.map(s => parseInt(s.feel, 10)).filter(Number.isFinite); return vals.length > 0 ? Math.max(...vals) : fallbackFeel; })()
+        : fallbackFeel;
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
 
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
@@ -346,9 +350,13 @@ export const AdviceModules = {
       const slots = ctx.weatherObj?.missionSlots || [];
       // BUGFIX (falsy-0): the `parseInt(ctx.feel) || ctx.temp` fallback
       // treated a real 0°C RealFeel as "missing" and substituted the air
-      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware.
+      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware,
+      // and fall back to the ctx-level value only when NO slot has a finite
+      // feel (never report PERFECT on entirely missing data).
       const fallbackFeel = (() => { const n = parseInt(ctx.feel, 10); return Number.isFinite(n) ? n : (ctx.temp || 0); })();
-      const f = slots.length > 0 ? Math.max(...slots.map(s => { const n = parseInt(s.feel, 10); return Number.isFinite(n) ? n : -Infinity; })) : fallbackFeel;
+      const f = slots.length > 0
+        ? (() => { const vals = slots.map(s => parseInt(s.feel, 10)).filter(Number.isFinite); return vals.length > 0 ? Math.max(...vals) : fallbackFeel; })()
+        : fallbackFeel;
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
 
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";

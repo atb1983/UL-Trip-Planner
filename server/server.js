@@ -79,7 +79,7 @@ const { bootLog } = require('../src/utils/BootLog.mjs');
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
 // re-implement the merge for every new plugin or surface. Helpers live in
 // server/utils/api-keys.js so the merge can be unit-tested without
-// Express + Mongo — see api-keys.tests.js.
+// Express + Mongo — see server/utils/api-keys.tests.js.
 const { getDevEnvKeys, buildEffectiveApiKeys } = require('./utils/api-keys');
 // PR-R2.2 — Auth modules: Passport setup, service, and routes.
 const { getGoogleCallbackUrl, setupPassport } = require('./auth/passport.mjs');
@@ -732,7 +732,7 @@ async function startServer() {
       'loader-tips-content':       'fixtures/loader-tips-content.mjs',  // PR-R3.7: migrated from src/legacy/
       'Component_Inspiration':     'src/legacy/Component_Inspiration.mjs',
       'AllGearManagerComponent':   'src/legacy/AllGearManagerComponent.mjs',
-      'ApiKeyManager':             'ApiKeyManager.mjs',
+      'ApiKeyManager':             'src/legacy/ApiKeyManager.mjs',
       // src/presenters/
       'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
       'AstroEventsPresenter':      'src/presenters/AstroEventsPresenter.mjs',
@@ -2880,9 +2880,18 @@ app.get('/terms.html', async (req, res) => {
   }
 });
 
-// Serve ApiKeyManager client script
+// Serve the ApiKeyManager compatibility script from its canonical source.
+// The public build emits the same classic-script mirror, but this route must
+// also work when `npm start` is used before a build has produced public/.
 app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'ApiKeyManager.js'));
+  const sourcePath = path.join(__dirname, '..', 'src', 'legacy', 'ApiKeyManager.mjs');
+  try {
+    const source = fs.readFileSync(sourcePath, 'utf8');
+    const classicSource = source.replace(/^\s*export\s+/gm, '');
+    res.type('application/javascript').send(classicSource);
+  } catch (_) {
+    res.status(404).send('ApiKeyManager compatibility script is unavailable.');
+  }
 });
 
 // Serve PluginsPresenter client script

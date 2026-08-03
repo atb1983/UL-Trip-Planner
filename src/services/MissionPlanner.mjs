@@ -1,7 +1,7 @@
 /**
  * MissionPlanner: Core Domain Logic and Score Calculation
  */
-import { getThresholds, getGearEstimates } from '../../config-accessor.mjs';
+import { getThresholds, getGearEstimates } from '../utils/config-accessor.mjs';
 
 export var MissionPlanner = class MissionPlanner {
   constructor(repo, userSettings = {}, weatherService) {

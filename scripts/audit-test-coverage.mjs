@@ -39,7 +39,7 @@
  *   - Built bundles (`public/{index,landing,modals,environment,\n *     logic-tuner,import-dialog}.html`) ARE skipped because they're
  *     vite-emitted from the source HTML — the audit is about authored
  *     source files, and testing bundles is meaningless.
- *   - Build/tool configuration (`config-accessor.mjs`, `eslint.config.mjs`,
+ *   - Build/tool configuration (`src/utils/config-accessor.mjs`, `eslint.config.mjs`,
  *     `postcss.config.mjs`, `vite.config.mjs`) is excluded because those
  *     modules are covered by build/config validation suites rather than
  *     same-basename unit tests.
@@ -86,7 +86,7 @@ const SKIP_FILES = new Set([
   // Build/tool configuration is not application utility code. Its behavior
   // is exercised by the build/config validation suites rather than a
   // same-basename unit-test companion.
-  'config-accessor.mjs',
+  'src/utils/config-accessor.mjs',
   'eslint.config.mjs',
   'postcss.config.mjs',
   'vite.config.mjs',

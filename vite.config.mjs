@@ -56,7 +56,8 @@ const {
   resolveIncludes,
   FRAGMENTS,
   COMPONENTS_DIR,
-  PUBLIC_DIR
+  PUBLIC_DIR,
+  stripEsmKeywords
 } = require('./server/build-legacy-pipeline.js');
 
 // 5 entry HTMLs. Each is read at build start, run through
@@ -272,6 +273,17 @@ const staticFilesPlugin = {
         fs.copyFileSync(src, dest);
       }
     });
+    // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
+    // while generating its classic-script payload from the canonical ESM
+    // source. This mirrors the legacy pipeline's source-to-public transform.
+    const apiKeyManagerSource = path.join(projectRoot, 'src', 'legacy', 'ApiKeyManager.mjs');
+    if (fs.existsSync(apiKeyManagerSource)) {
+      fs.writeFileSync(
+        path.join(PUBLIC_DIR, 'ApiKeyManager.js'),
+        stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8')),
+        'utf8'
+      );
+    }
     // CSS files matching Styles*|Theme*|Typography* → public/
     const cssFiles = fs.readdirSync(projectRoot).filter(f => {
       const isCss = f.endsWith('.css');
@@ -438,7 +450,7 @@ export default defineConfig({
       output: {
         // Keep original filenames — no hashing in Phase 1A. The legacy
         // build emitted un-hashed files and the existing public/ URLs
-        // depend on that (e.g. <script src="/ApiKeyManager.js">).
+        // depend on that (for example the authenticated `/ApiKeyManager.js` compatibility route).
         //
         // `entryFileNames: '[name].js'` (not just `'[name]'`) is
         // deliberate: the only entry is the dummy `_noop` input

@@ -92,12 +92,6 @@ async function handleFirstRun() {
     signedInOnce = localStorage.getItem('td_signed_in_once') === 'true';
   } catch (e) { /* localStorage may be unavailable */ }
 
-  // Make the welcome-completion flag sticky across all boot paths
-  // (preserves the existing contract that any completed welcome sticks
-  // even if upstream code reintroduces removeItem later — a small
-  // belt-and-braces guard so future regressions are loud).
-  try { localStorage.setItem('has_seen_welcome_message', 'true'); } catch (e) {}
-
   // Reusable helper: hide the boot loader once a branch decides not to
   // show the welcome dialog. Centralised so the three skip branches
   // below share the same hide logic and don't drift.
@@ -133,8 +127,8 @@ async function handleFirstRun() {
       hideLoaderOnce();
     } else {
     // First sign-in (or refreshed mid-onboarding) → show the 4-step
-    // wizard. NOTE: do NOT removeItem('has_seen_welcome_message') here
-    // — that was the Phase 110 PR-N smoking-gun bug fix.
+    // wizard. Completion is recorded only by the wizard's final action,
+    // never before the user has seen or accepted it.
     console.log("> [FIRST_RUN] Showing welcome dialog (fresh sign-in).");
     localStorage.removeItem('sampleDataImported');
     try {

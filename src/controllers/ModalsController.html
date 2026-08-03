@@ -3311,6 +3311,7 @@
           // round-tripping /api/auth/check. Sync displays only, no auth here.
           window.__userIdentity = {
             displayName: user.displayName || user.username || 'User',
+            username: user.username || user.displayName || 'User',
             email: user.email || '',
             initial: initial,
             avatarUrl: (typeof window.globalRosterService !== 'undefined')

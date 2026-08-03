@@ -863,8 +863,10 @@ function build() {
     });
   }
 
-  // Copy ApiKeyManager.js and src/presenters/PluginsPresenter.js to public/
-  const clientScripts = ['ApiKeyManager.js', 'src/presenters/PluginsPresenter.js'];
+  // Copy the external client presenter mirror to public/. ApiKeyManager is
+  // authored as ESM under src/legacy/, but its compatibility URL remains a
+  // classic script, so strip the module keyword while generating the mirror.
+  const clientScripts = ['src/presenters/PluginsPresenter.js'];
   clientScripts.forEach(file => {
     const srcPath = path.join(COMPONENTS_DIR, file);
     if (fs.existsSync(srcPath)) {
@@ -872,6 +874,12 @@ function build() {
       console.log(`  ✓ Copied: ${file}`);
     }
   });
+  const apiKeyManagerSource = path.join(COMPONENTS_DIR, 'src', 'legacy', 'ApiKeyManager.mjs');
+  if (fs.existsSync(apiKeyManagerSource)) {
+    const classicApiKeyManager = stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8'));
+    fs.writeFileSync(path.join(PUBLIC_DIR, 'ApiKeyManager.js'), classicApiKeyManager, 'utf8');
+    console.log('  ✓ Generated: ApiKeyManager.js from src/legacy/ApiKeyManager.mjs');
+  }
 
   // Copy CSS files
   const cssFiles = fs.readdirSync(COMPONENTS_DIR).filter(f => f.endsWith('.css') || f.endsWith('.html') && f.includes('Styles'));
@@ -970,6 +978,7 @@ module.exports = {
   buildFragment,
   build,
   findEsmLeakLines,
+  stripEsmKeywords,
   FRAGMENTS,
   FRAGMENT_REPLACEMENTS,
   COMPONENTS_DIR,

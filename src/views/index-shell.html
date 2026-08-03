@@ -185,12 +185,12 @@
        resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
        The explicit `.js` extension here is REQUIRED: GAS's HtmlService
        include() helper falls back to `<name>.html` when no extension is
-       supplied, but only `ApiKeyManager.js` / `src/presenters/PluginsPresenter.js` exist
+       supplied, but only `src/legacy/ApiKeyManager.mjs` / `src/presenters/PluginsPresenter.js` exist
        in the project (no .html wrappers). Omitting the extension triggers
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script type="module">
   <?!= include('src/utils/Logger.mjs'); ?>
-  <?!= include('ApiKeyManager.mjs'); ?>
+  <?!= include('src/legacy/ApiKeyManager.mjs'); ?>
    <?!= include('js/app-cache.mjs'); ?>
    <?!= include('js/trip-dialed-storage.mjs'); ?>
    <?!= include('js/plugin-event-bus.mjs'); ?>

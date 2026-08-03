@@ -1,7 +1,7 @@
 /**
  * SituationReportView: Pure HTML generation logic.
  */
-import { getThresholds } from '../../config-accessor.mjs';
+import { getThresholds } from '../utils/config-accessor.mjs';
 
 export const SituationReportView = {
   renderCard(text, type = 'info', title = '', color = null, id = null) {
