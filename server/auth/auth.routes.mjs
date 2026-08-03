@@ -5,6 +5,7 @@
  */
 import express from 'express';
 import passport from 'passport';
+import { logOperationalEvent } from '../operational-log.js';
 import mongoose from 'mongoose';
 import { createOAuthState, consumeOAuthState } from './oauth-state.mjs';
 import {
@@ -163,7 +164,7 @@ export function createAuthRouter({
   // ── API Keys ──────────────────────────────────────────────────────────────────
   router.get('/api-keys', requireAuth, async (req, res) => {
     try {
-      const user = await User.findById(req.user.id);
+      const user = await User.findById(req.user.id).select('+apiKeys');
       if (!user) return res.status(404).json({ error: 'User not found' });
       const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
       const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
@@ -184,7 +185,7 @@ export function createAuthRouter({
   router.post('/api-keys', requireAuth, rateLimits.apiKeys, validateBody(apiKeysSchema), async (req, res) => {
     try {
       const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
-      const user = await User.findById(req.user.id);
+      const user = await User.findById(req.user.id).select('+apiKeys');
       if (!user) return res.status(404).json({ error: 'User not found' });
       user.apiKeys = apiKeyCrypto.encryptApiKeys({
         openweather: openweather || '',
@@ -366,7 +367,13 @@ export function createAuthRouter({
   router.post('/reset', requireAuth, rateLimits.factoryReset, async (req, res) => {
     try {
       const userIdStr = req.user._id.toString();
-      console.log(`> [SYSTEM] Initiating factory reset for user: ${req.user.email} (${userIdStr})`);
+      // Do not log email or user identifiers; the operational logger owns
+      // redaction and keeps reset events useful without exposing PII.
+      logOperationalEvent({
+        event: 'factory_reset_started',
+        requestId: req.requestId,
+        data: { operation: 'factory_reset' },
+      });
 
       const deletion = await deleteUserData(db, userIdStr, { deleteUserDoc: false });
       const remaining = await verifyUserDataDeleted(db, userIdStr);

@@ -565,8 +565,6 @@
     if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
       if (typeof globalShowToast === 'function') {
         globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
-      } else {
-        alert('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.');
       }
       return;
     }
@@ -1954,8 +1952,6 @@
     if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') {
       if (typeof globalShowToast === 'function') {
         globalShowToast('Set a location first, then open the map from here.', 'error');
-      } else {
-        alert('Set a location first, then open the map from here.');
       }
       return;
     }

@@ -8,6 +8,17 @@
    * auto-dismisses after 12s.
    */
   // ─────────────────────────────────────────────────────────────────────
+  (function () {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('spotlight-hover-styles')) return;
+    var style = document.createElement('style');
+    style.id = 'spotlight-hover-styles';
+    style.textContent = [
+      '#pref-tour-open-btn:hover, #agm-tour-got-it-btn:hover { filter: brightness(1.1); }',
+      '#pref-tour-got-it-btn:hover { background: rgba(255,255,255,0.12) !important; color: #fff !important; }',
+    ].join('\n');
+    (document.head || document.body).appendChild(style);
+  })();
   // Phase 59 (AGENTS.md re-audit) — accessibility hard guarantees for both
   // tour banners. Three concerns:
   //   1. prefers-reduced-motion: the banner's 350 ms opacity+transform
@@ -81,8 +92,8 @@
           <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.pref.desc">Activities, units, theme, and notifications now live in <b>⚙️ Preferences</b> from the hamburger menu — no more digging through plugins.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" aria-label="Open preferences"><span data-i18n="onboarding.spotlight.pref.open">OPEN</span></button>
-          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; min-height: 44px;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#ccc'" data-i18n="onboarding.spotlight.pref.gotIt">Got it</button>
+          <button id="pref-tour-open-btn" style="background: #3498db; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" aria-label="Open preferences"><span data-i18n="onboarding.spotlight.pref.open">OPEN</span></button>
+          <button id="pref-tour-got-it-btn" style="background: rgba(255,255,255,0.06); color: #ccc; border: 1px solid rgba(255,255,255,0.1); padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; min-height: 44px;" data-i18n="onboarding.spotlight.pref.gotIt">Got it</button>
         </div>
       `;
       document.body.appendChild(banner);
@@ -186,7 +197,7 @@
           <div style="font-size: 11px; color: #cdd6f4; margin-top: 3px; line-height: 1.4;" data-i18n="onboarding.spotlight.gear.desc">This library displays all gear items imported or added to your gear inventory. You can search items, edit them, toggle preferences, or apply bulk updates. Click on any thumbnail image to see a larger view.</div>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="onboarding.spotlight.gear.gotIt">GOT IT</button>
+          <button id="agm-tour-got-it-btn" style="background: #2ecc71; color: #fff; border: none; padding: 12px 16px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer; transition: filter 0.15s; min-height: 44px;" data-i18n="onboarding.spotlight.gear.gotIt">GOT IT</button>
         </div>
       `;
       document.body.appendChild(banner);

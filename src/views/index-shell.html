@@ -189,6 +189,7 @@
        in the project (no .html wrappers). Omitting the extension triggers
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script type="module">
+  <?!= include('src/utils/Logger.mjs'); ?>
   <?!= include('ApiKeyManager.mjs'); ?>
    <?!= include('js/app-cache.mjs'); ?>
    <?!= include('js/trip-dialed-storage.mjs'); ?>

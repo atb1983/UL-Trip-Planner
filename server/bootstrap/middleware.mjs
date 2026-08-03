@@ -82,8 +82,18 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     cookie: getSessionCookieOptions(env)
   }));
 
-  // CSRF protection
-  app.use('/api', createCsrfProtection({ env }));
+  // CSRF protection — excludes login + OAuth per AGENTS.md §3.3.
+  // Login initiation and OAuth callbacks are token-authenticated flows
+  // that need a separate CSRF strategy (state param for OAuth, already
+  // implemented in server/auth/).
+  app.use('/api', createCsrfProtection({
+    env,
+    skip: (req) => {
+      if (req.path === '/api/auth/login') return true;
+      if (req.path.startsWith('/api/auth/oauth/')) return true;
+      return false;
+    }
+  }));
 
   // Body parsers
   app.post('/api/rpc', express.json({ limit: '5mb' }), (req, res, next) => { next(); });

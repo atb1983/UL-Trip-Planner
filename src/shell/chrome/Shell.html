@@ -332,6 +332,29 @@
     }
   }
 
+  /* ── Mobile/tablet inspector — PR-R4.1 ───────────────────────────
+     On viewports ≤ 768px, the inspector fills the full width so it
+     works as a slide-over sheet rather than a side panel. Combined
+     with the existing min(480px, 92vw) clamp on desktop, this covers
+     tablet and phone widths. The backdrop provides the modal feel so
+     the user understands they're in a focused panel. */
+  @media (max-width: 768px) {
+    #shell-inspector.inspector-open {
+      width: 100vw;
+    }
+
+    .rail-sheet-panel {
+      width: 100vw;
+      max-width: 100vw;
+    }
+
+    /* Keep sub-panel overlays full-width too */
+    #shell-inspector .insp-subpanel-panel {
+      width: 100vw;
+      max-width: 100vw;
+    }
+  }
+
   /* ── Nested sub-panel overlay (globalRightInspector.openSubPanel) ─────
      The inspector slot holds ONE primary sheet at a time, but a full panel
      (e.g. Preferences) and a right config panel must coexist. openSubPanel()

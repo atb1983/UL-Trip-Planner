@@ -1,0 +1,54 @@
+# Local Development Runbook
+
+## Prerequisites
+- Node.js 18+
+- MongoDB 6+ (local or Atlas)
+- Git
+
+## Quick Start
+```bash
+git clone <repo-url> && cd UL-Trip-Planner
+cp .env.example .env
+# Edit .env: set MONGO_URI, generate SESSION_SECRET
+npm install
+npm start
+# → http://localhost:3000
+```
+
+## Environment Configuration
+Copy `.env.example` → `.env` and configure:
+- `NODE_ENV=development` (required for local boot)
+- `MONGO_URI` — local MongoDB connection string
+- `SESSION_SECRET` — generate with `openssl rand -hex 32`
+- `API_KEY_ENCRYPTION_KEY` — generate with `openssl rand -hex 32` (optional in dev)
+- `APP_BASE_URL=http://localhost:3000`
+
+Optional for full functionality:
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth
+- `RESEND_API_KEY` — transactional email (dev simulates without it)
+- `OPENWEATHER_KEY` — weather data
+- `NASA_API_KEY` — celestial events
+
+## Running Tests
+```bash
+npm test                    # Full test suite
+npm run lint                # ESLint
+npm run check:gates         # Fast blocking quality gates
+npm run check:all           # All checks (gates + warning reporters)
+```
+
+## Build Pipeline
+```bash
+npm run build               # Full build (legacy + Vite + theme + plugins)
+npm run sync:styles         # Rebuild Styles.html from partials
+npm run build:theme         # Rebuild theme.css from Theme.mjs
+npm run build:plugins       # Rebuild plugin catalogue from fixtures
+```
+
+## Development Server
+The dev server (`npm start`) uses Vite middleware for hot module replacement on ESM files. GAS-style include files (`<?!= include ?>`) are resolved by `server/build-legacy-pipeline.js` at build time.
+
+## Common Issues
+- **MongoDB connection refused:** Ensure MongoDB is running (`mongod` or Atlas connection)
+- **Session secret warning:** Set `SESSION_SECRET` in `.env`
+- **ESM/CJS confusion:** Files with `.mjs` extension are ES modules; `.js` files may be CommonJS

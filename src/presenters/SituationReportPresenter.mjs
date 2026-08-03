@@ -11,11 +11,6 @@ export const SituationReportPresenter = {
     const weather = this._prepareWeatherHelper(weatherObj, startIdx, activity, missionWindow);
     const ui = this._prepareUIHelper(weatherObj, missionWindow.rawStart, context);
 
-    if (context.missionWindow && (context.customStartTs || context.customDurationHours)) {
-      console.log(`> [PRESENTER] Preparing report for Custom Window: ${context.missionWindow.label} (${context.missionWindow.durationHours}h)`);
-      console.log(`> [PRESENTER] Custom Window Details: Label='${context.missionWindow.label}', DurationLabel='${context.missionWindow.durationLabel}', Start=${context.missionWindow.start}, End=${context.missionWindow.end}`);
-    }
-
     // 2. Night and Visibility Analysis
     const nightContext = this._getNightContext(weatherObj, weather.check, startIdx, durationHours, cityInput, context.missionWindow);
     const isLowVisibility = (weather.check.condition || "").toLowerCase().match(/fog|mist|haze/);
@@ -815,7 +810,6 @@ export const SituationReportPresenter = {
    * Dynamically constructs the horizontal weather briefing columns.
    */
   _prepareWeatherBriefingGrid(weatherObj, durationHours, check, isCurrentlyNight, dateLabels, isHighIntensity, startIdx, missionWindow, forecastAlerts, rec) {
-    console.log(`> [PRESENTER] _prepareWeatherBriefingGrid Start. Duration: ${durationHours}h, isNight: ${isCurrentlyNight}, startIdx: ${startIdx}`);
     const weatherCols = [];
     const alertsWithSlots = [...(forecastAlerts || [])];
     alertsWithSlots.slots = weatherObj.missionSlots || [];
@@ -828,8 +822,6 @@ export const SituationReportPresenter = {
 
     // 3. Add Recommended Tactical Slots (Only if not already handled by NOW/START or Context slots)
     this._addTacticalSlots(weatherCols, weatherObj, rec, check.dt, isHighIntensity, alertsWithSlots);
-
-    console.log(`> [PRESENTER] Weather Briefing Mapping complete. Total columns: ${weatherCols.length}`);
 
     const sortBase = weatherObj.dt || Math.floor(Date.now() / 1000);
     weatherCols.sort((a, b) => (a.dt || sortBase) - (b.dt || sortBase));
@@ -965,7 +957,6 @@ export const SituationReportPresenter = {
         peak: { ...day.peak }
       };
     });
-    console.log(`> [PRESENTER] Forecast Table: Rendering ${filteredDays.length} rows for dates: [${activeDates.join(', ')}]`);
     return SituationReportView.renderForecastContent(filteredDays, isCurrentlyNight);
   },
 

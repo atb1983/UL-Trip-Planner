@@ -211,6 +211,14 @@ window._renderCrewModalContent = function() {
                <div class="image-edit-overlay">📸</div>
                <div class="custom-tooltip">Edit Image URL</div>
             </div>
+            <!-- PR-R4.2: Inline URL input replacing native prompt() -->
+            <input type="text" id="crew-img-url-input" hidden
+                   placeholder="https://..."
+                   value="${activeMember.imgUrl || ''}"
+                   onkeydown="if(event.key==='Enter') window._promptForMemberImageUrl()"
+                   onblur="window._promptForMemberImageUrl()"
+                   style="flex:1; min-width:0; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:6px 8px; color:#fff; font-size:11px; outline:none;"
+                   aria-label="Image URL">
             <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="Unselect Member">×</div>
           </div>
         </div>
@@ -881,11 +889,25 @@ window._promptForMemberImageUrl = function() {
     member = window._crewExplorers[activeIdx];
   }
 
-  const newUrl = prompt("Enter Technical Image URL (HTTPS required):", member.imgUrl || "");
-  if (newUrl !== null) {
-    member.imgUrl = newUrl.trim();
-    window._renderCrewModalContent();
+  // PR-R4.2: Replace native prompt() with inline URL input.
+  // Toggle the hidden input field that was added to the panel template.
+  var inputEl = document.getElementById('crew-img-url-input');
+  if (!inputEl) return;
+  if (!inputEl.hidden) {
+    // Save and hide
+    var newUrl = inputEl.value.trim();
+    if (newUrl) {
+      member.imgUrl = newUrl;
+      window._renderCrewModalContent();
+    }
+    inputEl.hidden = true;
+    return;
   }
+  // Show and focus
+  inputEl.value = member.imgUrl || '';
+  inputEl.hidden = false;
+  inputEl.focus();
+  inputEl.select();
 };
 
 window._updateActiveMemberData = function(property, value) {

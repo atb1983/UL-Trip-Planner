@@ -39,6 +39,10 @@
  *   - Built bundles (`public/{index,landing,modals,environment,\n *     logic-tuner,import-dialog}.html`) ARE skipped because they're
  *     vite-emitted from the source HTML — the audit is about authored
  *     source files, and testing bundles is meaningless.
+ *   - Build/tool configuration (`config-accessor.mjs`, `eslint.config.mjs`,
+ *     `postcss.config.mjs`, `vite.config.mjs`) is excluded because those
+ *     modules are covered by build/config validation suites rather than
+ *     same-basename unit tests.
  *   - Vite-external mirrors (`src/utils/Config.mjs`, `src/utils/Theme.mjs`, `src/presenters/PluginsPresenter.js`
  *     at root) skipped — `public/<basename>` is the canonical at runtime
  *     per `vite.config.mjs external:` and the root copy is the build-time
@@ -79,6 +83,13 @@ const SKIP_DIRS = new Set([
 // Mirrors audit-god-files.mjs (Phase 8f) + audit-window-namespace.mjs
 // (Phase 8i) SKIP_FILES precedent.
 const SKIP_FILES = new Set([
+  // Build/tool configuration is not application utility code. Its behavior
+  // is exercised by the build/config validation suites rather than a
+  // same-basename unit-test companion.
+  'config-accessor.mjs',
+  'eslint.config.mjs',
+  'postcss.config.mjs',
+  'vite.config.mjs',
   'public/index.html',
   'public/landing.html',
   'public/modals.html',
@@ -141,6 +152,14 @@ function isLowRisk(rel) {
   return false;
 }
 
+function isTestFile(rel) {
+  const file = basename(rel);
+  return /(?:\.tests?|\.spec)\.(?:c|m)?js$/i.test(file)
+    || file.startsWith('test-')
+    || file.endsWith('.backup.js')
+    || file.includes('.backup');
+}
+
 function walk(dir, relPrefix = '') {
   const out = [];
   let entries;
@@ -155,12 +174,16 @@ function walk(dir, relPrefix = '') {
     const abs = join(dir, name);
     const rel = relPrefix ? `${relPrefix}/${name}` : name;
     if (SKIP_FILES.has(rel)) continue;
+    // Test files are evidence, not production source candidates. Without
+    // this guard, `Utils/Cache.tests.js` is treated as a source module and
+    // the report asks for the nonsensical `Cache.tests.tests.js` companion.
+    if (isTestFile(rel)) continue;
     if (isMirrorFile(rel)) continue;
     let s;
     try { s = statSync(abs); } catch (_) { continue; }
     if (s.isDirectory()) {
       out.push(...walk(abs, rel));
-    } else if (s.isFile() && ALLOW_EXTS.has(extname(name))) {
+    } else if (s.isFile() && ALLOW_EXTS.has(extname(name)) && !isTestFile(rel)) {
       out.push(rel);
     }
   }

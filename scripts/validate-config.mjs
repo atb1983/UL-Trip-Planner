@@ -95,13 +95,24 @@ function parseJson5(filePath) {
   // input JSON5 here — keep this restricted to canonical fixtures.
   const raw = fs.readFileSync(filePath, 'utf8');
   const stripped = canonToParsable(raw);
-  const braceStart = stripped.indexOf('{');
-  const braceEnd = stripped.lastIndexOf('}');
-  if (braceStart < 0 || braceEnd < 0 || braceEnd < braceStart) {
-    throw new Error(`parseJson5(${filePath}): no top-level { … } object found`);
+  const firstBracket = stripped.indexOf('[');
+  const firstBrace = stripped.indexOf('{');
+  let start = -1, end = -1, isArray = false;
+  if (firstBracket >= 0 && (firstBrace < 0 || firstBracket < firstBrace)) {
+    start = firstBracket;
+    end = stripped.lastIndexOf(']');
+    isArray = true;
+  } else if (firstBrace >= 0) {
+    start = firstBrace;
+    end = stripped.lastIndexOf('}');
+  } else {
+    throw new Error(`parseJson5(${filePath}): no top-level [ … ] or { … } found`);
   }
-  const objectLiteral = stripped.slice(braceStart, braceEnd + 1);
-  return new Function('return (' + objectLiteral + ');')();
+  if (start < 0 || end < 0 || end < start) {
+    throw new Error(`parseJson5(${filePath}): no top-level ${isArray ? '[ … ]' : '{ … }'} found`);
+  }
+  const literal = stripped.slice(start, end + 1);
+  return new Function('return (' + literal + ');')();
 }
 
 function loadSchema(ajv, schemaPath) {
