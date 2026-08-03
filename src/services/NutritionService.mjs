@@ -26,7 +26,7 @@
  * `NutritionService.calculate({...})` without any code change.
  */
 
-import { getNutritionConfig } from '../../config-accessor.mjs';
+import { getNutritionConfig } from '../utils/config-accessor.mjs';
 
 // =============================================================================
 //  CONFIG RESOLUTION

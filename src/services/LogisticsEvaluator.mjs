@@ -12,7 +12,7 @@
  * `globalThis.X` so unmigrated classic scripts (SituationReportPresenter,
  * etc.) keep finding `LogisticsEvaluator` as a bare identifier.
  */
-import { getThresholds } from '../../config-accessor.mjs';
+import { getThresholds } from '../utils/config-accessor.mjs';
 
 export const LogisticsEvaluator = {
   prepare(weather, context) {

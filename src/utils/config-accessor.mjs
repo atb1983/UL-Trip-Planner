@@ -14,7 +14,7 @@
  * Phase 46 9.3.B critical-CSS section ordering (the window.X script-tag
  * lands in `<head>` ahead of all included `<script type="module">` blocks).
  *
- * Node: dynamic-imports `./server/config-loader.mjs` (the canonical JSON5
+ * Node: dynamic-imports `../../server/config-loader.mjs` (the canonical JSON5
  * reader, stable since Phase 24 / PR 2) once at module-load time, caches
  * the result, and re-serves it synchronously via the getter functions.
  * Node ESM auto-loads this module via static `import` statements in the
@@ -52,7 +52,7 @@ async function _init() {
     // + relative path keeps this file ESM-parseable by both Node (where
     // require(esm) interop reads it) and the project-root .mjs consumers
     // (which use static ESM import).
-    const mod = await import('./server/config-loader.mjs');
+    const mod = await import('../../server/config-loader.mjs');
     _syncThresholds            = mod.getScoreThresholds();
     _syncGearEstimates         = mod.getGearWeightEstimates();
     _syncWeatherGearConfig     = mod.getWeatherGearConfig();
@@ -62,7 +62,7 @@ async function _init() {
 
 // Top-level await: the parser halts here until JSON5 is loaded OR the
 // build-pipeline inlined `window.X` is confirmed present. Any static
-// importer (`import { getThresholds } from './config-accessor.mjs'` in
+// importer (`import { getThresholds } from '../utils/config-accessor.mjs'` in
 // src/services/WeatherProcessingService.mjs et al) is evaluated AFTER `_init()`
 // resolves, so subsequent sync reads are guaranteed defined.
 await _init();

@@ -1833,19 +1833,37 @@
       return;
     }
     if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      // BUGFIX: a missing geolocation API almost never means the browser
+      // "doesn't support it" — modern browsers hide the API in non-secure
+      // contexts (plain HTTP, not localhost) and inside iframes without a
+      // geolocation permission policy. Diagnose the real cause first.
+      var toastFn = typeof globalShowToast === 'function' ? globalShowToast : null;
+      var toastUnsupported = function () { if (toastFn) toastFn('Geolocation is not supported in this browser.', 'error'); };
+      // 1. Non-secure context (HTTP) → actionable HTTPS guidance.
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        if (toastFn) toastFn('Location requires a secure connection (HTTPS). Open the app over https:// or localhost.', 'error');
+        return;
+      }
+      // 2. Embedded iframe without geolocation permission policy.
+      try {
+        if (typeof window !== 'undefined' && window.self !== window.top) {
+          if (toastFn) toastFn('Location is blocked inside this embedded view. Open the app in its own tab.', 'error');
+          return;
+        }
+      } catch (_) { /* cross-origin frame access throws — treat as blocked */ }
+      // 3. Check if permission was denied vs. truly unsupported.
       if (navigator.permissions && typeof navigator.permissions.query === 'function') {
         navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
-          var toast = typeof globalShowToast === 'function' ? globalShowToast : null;
           if (status.state === 'denied') {
-            if (toast) toast('Location access is blocked. Grant permission in your browser settings.', 'error');
+            if (toastFn) toastFn('Location access is blocked. Grant permission in your browser settings.', 'error');
           } else {
-            if (toast) toast('Geolocation is not supported in this browser.', 'error');
+            toastUnsupported();
           }
         }).catch(function () {
-          if (typeof globalShowToast === 'function') globalShowToast('Geolocation is not supported in this browser.', 'error');
+          toastUnsupported();
         });
-      } else if (typeof globalShowToast === 'function') {
-        globalShowToast('Geolocation is not supported in this browser.', 'error');
+      } else {
+        toastUnsupported();
       }
       return;
     }

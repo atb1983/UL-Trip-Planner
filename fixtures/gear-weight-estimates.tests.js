@@ -21,7 +21,7 @@
  *      (`server/config-loader.mjs → getGearWeightEstimates()`) returns the
  *      same data as the JSON5 file, with `_meta` stripped.
  *
- * Run with:    node gear-weight-estimates.tests.js
+ * Run with:    node fixtures/gear-weight-estimates.tests.js
  *              npm test  (parent package.json script runs this in
  *                         addition to the existing test suite)
  *
@@ -35,9 +35,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const PROJECT_ROOT = __dirname;
+const PROJECT_ROOT = path.join(__dirname, '..');
 const GWE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'gear-weight-estimates.json5');
-const ACCESSOR_PATH = path.join(PROJECT_ROOT, 'config-accessor.mjs');
+const ACCESSOR_PATH = path.join(PROJECT_ROOT, 'src', 'utils', 'config-accessor.mjs');
 const BUILD_LEGACY_PIPELINE_PATH = path.join(PROJECT_ROOT, 'server', 'build-legacy-pipeline.js');
 
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─
@@ -199,9 +199,9 @@ async function runTests() {
       'config-accessor.mjs exports a `getGearEstimates` named export (read by MissionPlanner._getEstimatedWeight)');
     t.assert(/APP_CONSTANTS\.(SCORE_THRESHOLDS|GEAR_WEIGHT_ESTIMATES)/.test(src) === false,
       'config-accessor.mjs does NOT re-introduce the prior APP_CONSTANTS mirror (P-data regression pin)');
-    t.assert(/['"]\.\/server\/config-loader\.mjs['"]/.test(src),
-      'config-accessor.mjs references `./server/config-loader.mjs` as the Node-side JSON5 reader');
-    t.assert(/['"]\.\/server\/config-loader\.mjs['"]/.test(src) &&
+    t.assert(/['"]\.\.\/\.\.\/server\/config-loader\.mjs['"]/.test(src),
+      'config-accessor.mjs references `../../server/config-loader.mjs` as the Node-side JSON5 reader');
+    t.assert(/['"]\.\.\/\.\.\/server\/config-loader\.mjs['"]/.test(src) &&
              src.indexOf('await') >= 0,
       'config-accessor.mjs uses top-level await for the dual-mode init (so consumers can read synchronously after accessor module-load)');
   });
@@ -215,9 +215,9 @@ async function runTests() {
   await tester.group('config-accessor.mjs: getGearEstimates() returns JSON5 data in Node', async (t) => {
     let accessor;
     try {
-      accessor = await import('./config-accessor.mjs');
+      accessor = await import('../src/utils/config-accessor.mjs');
     } catch (e) {
-      t.assert(false, `import('./config-accessor.mjs') failed: ${e.message}`);
+      t.assert(false, `import('../src/utils/config-accessor.mjs') failed: ${e.message}`);
       return;
     }
     let G;
@@ -249,7 +249,7 @@ async function runTests() {
   // This is the upstream of config-accessor.mjs's Node path; we pin both
   // surfaces independently so a regression in either layer is caught locally.
   await tester.group('server/config-loader.mjs: getGearWeightEstimates() returns clean data', (t) => {
-    const { getGearWeightEstimates } = require('./server/config-loader.mjs');
+    const { getGearWeightEstimates } = require('../server/config-loader.mjs');
     const loaded = getGearWeightEstimates();
     const raw = parseGweJson5(GWE_JSON5_PATH);
 

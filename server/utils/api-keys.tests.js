@@ -1,14 +1,14 @@
 /**
- * api-keys.tests.js
+ * server/utils/api-keys.tests.js
  * Unit tests for server/utils/api-keys.js — the helpers that power
  * /api/auth/api-keys' server-side merge. Pure functions only so we can
  * exercise edge cases (dev wins, whitespace-only fallback, all-empty
  * shape contract, non-dev security gate) without Express + Mongo.
  *
- * Run with: `node api-keys.tests.js`
+ * Run with: `node server/utils/api-keys.tests.js`
  * Exit code: 0 on success, 1 on any failed assertion.
  */
-const { normalizeEnv, buildEffectiveApiKeys } = require('./server/utils/api-keys');
+const { normalizeEnv, buildEffectiveApiKeys } = require('./api-keys');
 
 let passed = 0;
 let failed = 0;

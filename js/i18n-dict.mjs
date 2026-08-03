@@ -188,6 +188,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.confirm.allow': 'ALLOW',
     'dashboard.location.confirm.cancel': 'NOT NOW',
     'dashboard.location.toast.supported': 'Geolocation is not supported in this browser.',
+    // BUGFIX: `navigator.geolocation` being undefined usually means a
+    // non-secure context (plain HTTP) or a permission-policy-blocked
+    // iframe, NOT an unsupported browser. These two keys give the user
+    // the actual cause instead of the misleading "not supported" copy.
+    'dashboard.location.toast.insecure': 'Location requires a secure connection (HTTPS). Open the app over https:// or localhost.',
+    'dashboard.location.toast.iframe': 'Location is blocked inside this embedded view. Open the app in its own tab.',
     'dashboard.location.toast.requesting': 'Requesting GPS location…',
     'dashboard.location.toast.success': 'Home location saved successfully.',
     'dashboard.location.toast.errGeneral': "Couldn't get your location.",
@@ -1277,6 +1283,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.confirm.allow': 'PERMITIR',
     'dashboard.location.confirm.cancel': 'AHORA NO',
     'dashboard.location.toast.supported': 'La geolocalizaci\u00f3n no es compatible con este navegador.',
+    // BUGFIX mirror: non-secure context / blocked iframe causes.
+    'dashboard.location.toast.insecure': 'La ubicaci\u00f3n requiere una conexi\u00f3n segura (HTTPS). Abre la app mediante https:// o localhost.',
+    'dashboard.location.toast.iframe': 'La ubicaci\u00f3n est\u00e1 bloqueada en esta vista incrustada. Abre la app en su propia pesta\u00f1a.',
     'dashboard.location.toast.requesting': 'Solicitando ubicaci\u00f3n GPS\u2026',
     'dashboard.location.toast.success': 'Ubicaci\u00f3n de casa guardada correctamente.',
     'dashboard.location.toast.errGeneral': 'No se pudo obtener tu ubicaci\u00f3n.',

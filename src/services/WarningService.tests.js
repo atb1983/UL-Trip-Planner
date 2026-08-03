@@ -104,6 +104,7 @@ class SimpleTester {
   });
 
   await tester.group('dog run advice falsy-0 (0°C feel, no slots)', async (t) => {
+    const added = [];
     const ctx = {
       dogComing: true,
       activity: 'Trail Running 🏃',
@@ -111,13 +112,15 @@ class SimpleTester {
       feel: '0',   // genuine 0°C RealFeel — must NOT fall through to temp
       temp: 18,
       humidity: 50,
-      add: function () { this._added = (this._added || 0) + 1; },
+      add: function (text, type, title, color, severity = 0) { added.push({ text, type, title, color, severity }); },
     };
     const { AdviceModules } = await import(moduleUrl);
     AdviceModules.DogRunningAdvice.check(ctx);
     // f = 0 → `f < 16` → PERFECT branch (severity 0). The falsy-0 bug would
-    // have substituted temp=18 → MODERATE CAUTION instead.
-    t.assert(ctx._added === 1, '0°C feel fallback → exactly one dog alert added');
+    // have substituted temp=18 → f=18 → MODERATE CAUTION (severity 1).
+    t.assert(added.length === 1, '0°C feel fallback → exactly one dog alert added');
+    t.assert(added[0] && added[0].severity === 0,
+      `0°C feel → PERFECT branch (severity 0), got severity ${added[0] && added[0].severity}`);
   });
 
   const ok = tester.report();

@@ -35,9 +35,9 @@
  *
  *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.phase142Banner`     = 2   (per file; 1 in en + 1 in es)
- *   - `EXPECTED.charcountMin/Max`   = 20000 / 80000
- *   (current file ≈ 31,914 chars; range allows Phase X+1 to add ~50%
- *    more keys without re-tuning the audit)
+ *   - `EXPECTED.charcountMin/Max`   = 20000 / 160000
+ *   (current file ≈ 128,117 chars; the ceiling leaves measured headroom
+ *    for the next catalog expansion while still catching runaway insertion)
  *
  * Usage:
  *   node scripts/audit-i18n-dict-parse.mjs
@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   80_000,  // raised from 60K in Phase 167 PR-N (panel + widget-gallery i18n keys)
+  charcountMax:   160_000, // raised from 80K after the panel/widget catalog expansion; current baseline ≈128K
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence

@@ -12,7 +12,7 @@
  *   5. Condensed strip shows explorers first, then partners (up to
  *      maxShow=6).
  *
- * Run with:    node crew-panel.tests.js
+ * Run with:    node src/panels/CrewPanel.tests.js
  *              npm test  (will run this alongside the existing suite)
  *
  * Uses the in-house SimpleTester to match the project's minimal-deps

@@ -14,7 +14,7 @@
  *      short-circuit lands first, the bare-global fallback lands second, the
  *      hard-coded fallback lands last).
  *
- * Run with:    node advice-content.tests.js
+ * Run with:    node fixtures/advice-content.tests.js
  *              npm test  (parent package.json script runs this in addition to
  *                         the existing test suite)
  *
@@ -29,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const PROJECT_ROOT = __dirname;
+const PROJECT_ROOT = path.join(__dirname, '..');
 const ADVICE_JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'advice-content.json5');
 const ADVICE_JS_LEGACY_PATH = path.join(PROJECT_ROOT, 'advice-content.js');
 const WARNING_SERVICE_PATH = path.join(PROJECT_ROOT, 'src/services/WarningService.mjs');
