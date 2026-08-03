@@ -108,6 +108,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.recovery.toast': 'Recovered from a slow boot. If anything looks off, try reloading the page.',
     // Wizard step 1: preset picker.
     'onboarding.welcome.fresh.subtitle': 'To get you started, choose your workspace preset and initialize your libraries.',
+    'onboarding.welcome.fresh.greeting': 'Welcome, {username}! Let’s get you started with your workspace.',
     // Wizard step 2: import progress.
     'onboarding.welcome.importing.title': 'Importing Gear Systems',
     'onboarding.welcome.importing.initial': 'Initializing...',
@@ -1213,6 +1214,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Phase 60 PR-N: same recovery nudge translated for Spanish users.
     'onboarding.recovery.toast': 'Recuperado de un arranque lento. Si algo se ve mal, intenta recargar la página.',
     'onboarding.welcome.fresh.subtitle': 'Para empezar, elige tu espacio de trabajo e inicializa tus bibliotecas.',
+    'onboarding.welcome.fresh.greeting': '¡Bienvenido, {username}! Empecemos con tu espacio de trabajo.',
     'onboarding.welcome.importing.title': 'Importando Sistemas de Equipo',
     'onboarding.welcome.importing.initial': 'Inicializando...',
     'onboarding.welcome.gearCloset.title': 'Llena tu Armario de Equipo',

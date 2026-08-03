@@ -59,6 +59,19 @@ async function handleFirstRun() {
       subKey: 'onboarding.boot.checkingSub'
     });
   }
+
+  // Refresh the canonical auth DTO before mounting onboarding so the
+  // welcome surface can greet the signed-in user by username. The helper
+  // is defined by ModalsController earlier in the shell include order and
+  // already owns the /api/auth/check projection/cache.
+  if (typeof window.globalUpdateUserInfo === 'function') {
+    try {
+      await window.globalUpdateUserInfo();
+    } catch (e) {
+      console.warn("Unable to refresh user identity before onboarding:", e);
+    }
+  }
+
   let hasServerData = false;
   if (typeof window.API !== 'undefined' && window.API.rpc) {
     try {
