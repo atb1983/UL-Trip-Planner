@@ -82,15 +82,23 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
     cookie: getSessionCookieOptions(env)
   }));
 
-  // CSRF protection — excludes login + OAuth per AGENTS.md §3.3.
-  // Login initiation and OAuth callbacks are token-authenticated flows
-  // that need a separate CSRF strategy (state param for OAuth, already
-  // implemented in server/auth/).
+  // CSRF protection — excludes pre-authentication auth routes per
+  // AGENTS.md §3.3. Login, register, OAuth, password reset, and
+  // email verification are pre-auth flows. Authenticated routes
+  // (/api/auth/api-keys, /api/auth/delete-account) remain protected.
   app.use('/api', createCsrfProtection({
     env,
     skip: (req) => {
-      if (req.path === '/api/auth/login') return true;
-      if (req.path.startsWith('/api/auth/oauth/')) return true;
+      const p = req.path;
+      if (p === '/api/auth/login') return true;
+      if (p === '/api/auth/register') return true;
+      if (p === '/api/auth/forgot-password') return true;
+      if (p === '/api/auth/reset-password') return true;
+      if (p === '/api/auth/resend-verification') return true;
+      if (p.startsWith('/api/auth/oauth/')) return true;
+      if (p === '/api/auth/check') return true;
+      // CSRF token endpoint — browser fetches this before mutations
+      if (p === '/api/auth/csrf') return true;
       return false;
     }
   }));

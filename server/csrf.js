@@ -64,10 +64,20 @@ function sameOrigin(candidate, expected) {
   try {
     const a = new URL(candidate);
     const b = new URL(expected);
-    return a.protocol === b.protocol && a.host === b.host;
+    if (a.protocol !== b.protocol) return false;
+    // Normalize localhost/127.0.0.1 equivalence in development — both
+    // are commonly used to access the same local server.
+    if (_isLocalhost(a.hostname) && _isLocalhost(b.hostname)) {
+      return a.port === b.port;
+    }
+    return a.host === b.host;
   } catch (_) {
     return false;
   }
+}
+
+function _isLocalhost(hostname) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
 }
 
 /**

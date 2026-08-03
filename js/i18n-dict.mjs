@@ -503,6 +503,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearCategoryFull.typeCons': 'Cons',
     'widget.supportFull.badge': 'Free forever',
     'widget.supportFull.footer': 'Trip Dialed · free ultralight trip planner',
+    // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
+    'shell.footer.report': 'Report issue or feature',
     'widget.supportFull.rowFree': 'Free forever',
     'widget.supportFull.rowFreeSub': 'No ads, no paywall, no tracking.',
     'widget.supportFull.rowHikers': 'Built by hikers',
@@ -1580,6 +1582,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearCategoryFull.typeCons': 'Cons',
     'widget.supportFull.badge': 'Gratis para siempre',
     'widget.supportFull.footer': 'Trip Dialed · planificador de viajes ultraligero gratuito',
+    // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
+    'shell.footer.report': 'Reportar un problema o sugerir una función',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
     'widget.supportFull.rowHikers': 'Hecho por senderistas',
