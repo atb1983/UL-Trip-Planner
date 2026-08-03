@@ -30,6 +30,7 @@ var HISTORY_PANEL_ID = 'trip-history';
 // namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
 // keys while the adapter is unavailable so pre-namespace stored values
 // keep working, and retires the flat key on the next write via migrate.
+if (typeof _tdsGet === 'undefined') {
 function _tdsGet(key, fallback) {
   try {
     if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
@@ -48,6 +49,7 @@ function _tdsSet(key, value) {
     }
   } catch (_) {}
 }
+} // end if (typeof _tdsGet === 'undefined')
 var S = typeof window !== 'undefined' ? window._sharedPanel : null;
 
 function _escH(s) {

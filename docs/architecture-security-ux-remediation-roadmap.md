@@ -1,10 +1,11 @@
 # Trip Dialed — Architecture, Security & UX Remediation Roadmap
 
 **Date:** 2026-08-02  
-**Status:** Proposed execution plan  
+**Status:** Active remediation tracker — source work is partially complete; deployment, privacy decisions, browser validation, and legacy migration remain open
 **Scope:** Architecture, backend security, frontend structure, UI/UX, accessibility, testing, and production readiness  
 **Source:** Repository review of `src/`, `js/`, `server/`, `scripts/`, `docs/`, and `proposal/`  
-**Inventory snapshot:** 2026-08-02; file sizes, test totals, and legacy counts are triage baselines and must be re-measured before implementation PRs.
+**Last reviewed:** 2026-08-03
+**Inventory note:** Counts and line references are review snapshots, not release evidence. Re-run the named audit before using a metric as a gate.
 
 > This document converts the recent engineering review into an actionable sequence of small PRs. It is intentionally separate from the mockup-conversion roadmap: the mockup roadmap adds product surface area; this roadmap reduces risk and makes that surface maintainable.
 
@@ -29,20 +30,25 @@ The main problem is **coexistence without a hard boundary**. Legacy HTML include
 | Test quality | Many targeted tests and audits; current `npm test` run is green, while deployment/browser coverage remains incomplete | Green CI with risk-based coverage |
 | Production readiness | Not ready for broad public exposure without hardening | Deployable with documented controls |
 
-### Highest-priority risks
+### Current completion assessment
 
-1. `.env` was previously reported as tracked by Git. Verify current status and Git history; treat any credentials found there as potentially exposed until history is checked and keys are rotated.
-2. Session security has a hardcoded fallback secret and does not visibly declare production cookie flags.
-3. CSRF protection and rate limiting are not visibly configured for cookie-authenticated mutation routes.
-4. API keys, including developer-effective keys, are propagated into browser globals.
-5. The global JSON limit is `15mb`, larger than most endpoints need.
-6. User-controlled feedback is interpolated into HTML email without a dedicated HTML escaping step.
-7. `server/server.js` is approximately 4,400 lines and owns too many layers.
-8. The RPC allowlist is valuable, but many methods still accept `z.array(z.any())`.
-9. Widget visibility has a single storage key but multiple catalogues and ID conventions.
-10. The repository suite is green in the latest local run (`npm test` exit 0); browser-level, production-integration, and deployment verification remain separate gates.
-11. Source still contains native `alert`, `confirm`, and `prompt` calls despite the project standard banning them.
-12. The fixed desktop rail and approximately 420px inspector do not yet provide a robust mobile mode.
+The roadmap is not an all-green completion checklist. It is complete as a source-of-truth document when each item is explicit about what is implemented, what is only documented, and what requires a deployment owner or product decision.
+
+**Remaining release blockers and owner decisions:**
+
+1. Historical `.env` exposure still requires credential rotation, remote-history/hosting-log review, and a deliberate commit that removes any tracked secret path.
+2. Production proxy/HTTPS/cookie/header behavior still requires verification in the deployed topology.
+3. Raw provider credentials still have a documented browser migration exception; server-side provider adapters must remove that exception before the API-key item can be closed.
+4. Offline resilience, write queuing, service-worker caching, and cross-surface degraded-state behavior are not implemented.
+5. Browser/E2E coverage for logout isolation, concurrent users, offline startup/reconnect, mobile breakpoints, focus restoration, and performance budgets is not established.
+6. The telemetry/privacy policy and browser/performance release policy have not been ratified in an ADR with named owners and deadlines.
+7. Logging standardization is partial: the logger seams and targeted redaction work exist, but `npm run audit:console` still reports legacy violations and is intentionally non-blocking.
+8. The backend and frontend still contain large migration surfaces, ambient compatibility globals, direct widget storage consumers, and incomplete RPC permission classification.
+
+**Source foundations that are implemented and validated locally:**
+
+- Environment validation, session/security middleware, CSRF/origin protection, rate limits, bounded RPC schemas, DTO redaction, safe config/email handling, cache/storage protections, request context, database readiness/lifecycle, account-deletion manifest, extracted route/RPC slices, and focused tests.
+- The local test suite is green in the latest recorded validation; this does not substitute for production, browser, or third-party-provider verification.
 
 ---
 
@@ -293,7 +299,9 @@ This is a repository-level assessment, not a production penetration test or live
 - Most repository reads and writes use a `userId` filter. `TripLogsRepository` fails closed when no authenticated user is present, and the Mongo `$inc` network-total update is atomic for one user document.
 - Gear writes invalidate the server-side TTL cache, and the browser cache has explicit force-refresh/version mechanisms.
 
-#### Verified issues and risks
+#### Historical baseline and current disposition
+
+The table below preserves the original repository review for traceability. Its evidence and line references are historical snapshots, so it must not be read as a statement that every row is still unresolved. The current disposition is recorded in the PR sections and the completion assessment above; re-run the relevant audit before release decisions.
 
 | Area | Evidence | Risk | Recommendation |
 |---|---|---|---|
@@ -312,7 +320,7 @@ This is a repository-level assessment, not a production penetration test or live
 | Health/readiness | `/api/health` at `server/server.js:957-959` returns `{ ok: true, db: false }` when Mongo is unavailable. | Load balancers may treat an application that cannot serve authenticated data as healthy. | Split liveness from readiness; readiness must return a failing status when required database/session dependencies are unavailable. |
 | API-key boundary | `/api/auth/api-keys` returns `apiKeys`, `devEnvKeys`, and `effectiveApiKeys` at `server/server.js:607-638`; request context also carries API keys for provider access. | Raw user/developer keys can reach the browser and remain in mutable process-wide context. | Keep provider credentials server-side, return masked status DTOs, encrypt user keys at rest, and remove raw-key fields from browser responses. This overlaps PR-R1.1 and must be treated as a release blocker. |
 
-The important conclusion is **not “the data layer is all good.”** The project has several solid foundations and useful tests, but the shared global request context, browser caching of private responses, CSRF gap, account-deletion incompleteness, unbounded reads, and dual Mongo lifecycle are high-priority risks. They should be fixed before broad public exposure.
+The important conclusion is **not “the data layer is all good.”** The historical review identified the shared global request context, browser caching of private responses, CSRF gap, account-deletion incompleteness, unbounded reads, and dual Mongo lifecycle as high-priority risks. Source work has addressed several of these foundations; the remaining compatibility, deployment, browser, and migration gates are listed in the completion assessment and PR statuses above. The application should not be treated as ready for broad public exposure until those gates are verified.
 
 #### Data-boundary rules going forward
 
@@ -387,7 +395,7 @@ Acceptance criteria:
 - [x] Secret scanning runs in CI.
 - [x] CI runs quality checks, reviews newly introduced dependencies, and uploads a dependency-audit report; high/critical vulnerabilities already present in the graph remain a separate remediation item and are not falsely reported as clean.
 - [x] CI is green on the current repository baseline; `npm test` exit 0 and `npm run lint` 0 errors after PR-R5.1, so CI should pass the same commands (CI artifact/step verification remains part of the R5.1 command-separation follow-up).
-- [x] New environment-validation errors do not include credential values; historical server logging remains subject to later redaction work in PR-R5.4.
+- [x] New environment-validation errors do not include credential values; remaining historical logging migration is tracked in PR-R5.8.
 
 #### PR-R0.2 — Session, cookie, and security-header baseline
 
@@ -759,7 +767,7 @@ Data-boundary note (documented, not silently fixed): `favourite_places` (server.
 
 Tasks:
 
-- [x] Replace ambient `globalThis.currentUser` access with explicit request context passed to handlers/services/repositories — AsyncLocalStorage context (server/user-context.js) + browser-safe accessor (Utils/UserContext.mjs); all former readers migrated.
+- [x] Replace ambient `globalThis.currentUser` access on migrated request paths with explicit request context passed to handlers/services/repositories — AsyncLocalStorage context (`server/user-context.js`) + browser-safe accessor (`Utils/UserContext.mjs`); the documented legacy compatibility mirror remains tracked for removal.
 - [x] Add repository-level projections, pagination/default limits, maximum batch sizes, and stable sort contracts — default limits + stable sorts in both repositories and the inline server.js reads; add() rejects null users.
 - [x] Move index creation to startup/migrations; document and test compound indexes for `(userId, sort/filter fields)` — server/mongo-indexes.js manifest, ensured at startup, failures logged loudly.
 - [x] Enforce database uniqueness where application logic currently relies on preflight checks; use transactions for operations that must be atomic — uniqueness is now a database-level constraint in the index manifest; transactional multi-doc ops remain documented follow-up (replica-set transactions are not supported by the current single-node deployment posture).
@@ -768,7 +776,7 @@ Tasks:
 
 Acceptance criteria:
 
-- [x] Concurrent requests cannot change or observe another request’s user context — proven by server/user-context.tests.js interleaving test; the whole /api/rpc handler (inline branches included) runs under the ALS store; GearRepository prefers the ALS userId over the shared instance field.
+- [x] Migrated concurrent request paths cannot change or observe another request’s user context — proven by `server/user-context.tests.js` interleaving coverage; the `/api/rpc` handler runs under the ALS store, while the remaining legacy mirror is isolated to inventoried compatibility paths.
 - [x] No user-facing collection read is unbounded by default — every read carries a default limit + stable sort; pinned by tests where practical.
 - [x] Index/bootstrap failures are visible at startup rather than silently deferred to first use — ensureIndexes() logs and returns failures; no silent catch remains.
 - [x] Account deletion removes all documented user-owned data and sessions, or reports an explicit, auditable pending state — manifest + verify pass wired into both routes.
@@ -793,109 +801,113 @@ Tasks:
 - [x] Configure explicit server-selection, connect, socket, pool, and wait-queue timeouts — bounded defaults + env overrides in `server/db-lifecycle.js`, forwarded via `mongoose.connect`, documented per environment.
 - [x] Add graceful `SIGINT`/`SIGTERM` shutdown for HTTP, Vite, Mongoose, native Mongo, and session store resources — sequenced drain with force-exit backstop; session store closes via its shared pool.
 - [x] Split liveness from readiness and ensure readiness reflects Mongo/session dependency state — `/api/health/live` + `/api/health/ready` (503 while deps unavailable); `/api/health` keeps the dashboard contract.
-- [x] Add integration tests for startup failure, transient database loss, readiness transitions, and shutdown — `server/db-lifecycle.tests.js`; startup failure remains covered by `server/env-contract.tests.js` (fail-closed config) and the existing boot `process.exit(1)` path.
-
-Acceptance criteria:
+- [x] Add integration tests for startup failure, transient database loss, readiness transitions, and shutdown — `server/db-lifecycle.tests.js`; startup failure remains covered by `server/env-contract.tests.js` (fail-closed config) and the existing boot `process.exit(1)` path.Acceptance criteria:
 
 - [x] The process never reports ready while required data dependencies are unavailable — `/api/health/ready` returns 503 with the unreachable list; liveness stays 200 only for process-level checks.
+
 - [x] Shutdown closes database resources without dropping in-flight writes unexpectedly — HTTP drain (`server.close`) resolves before Vite/Mongo teardown; force-exit timer is the documented backstop.
- - [x] Connection pool and timeout settings are documented per environment — `.env.example` + `server/README.md` table with defaults and meanings.
- 
- #### PR-R1.10 — Offline resilience, mobile connectivity, and graceful degradation
- 
- **Priority:** P0/P1  
- **Scope:** Client-side connectivity handling, write queuing, retry policy, service-worker caching, and mobile UX for bad connections  
- **Status:** Not started — strategy and implementation pending
- 
- Rationale:
- The current application has scattered offline messaging (connection badges, error toasts, individual `.catch` handlers) but no unified connectivity contract. On mobile, transitions between WiFi/cellular/offline are frequent and the user-facing result is currently inconsistent: some surfaces show stale data, some show hard errors, and some silently drop writes. This PR defines and implements a single offline/resilience layer that every network-backed surface can opt into.
- 
- Implementation plan:
- 
- 1. **Unified connectivity observer** — a small `src/services/ConnectionMonitor.mjs` that:
+- [x] Connection pool and timeout settings are documented per environment — `.env.example` + `server/README.md` table with defaults and meanings.
+
+#### PR-R1.10 — Offline resilience, mobile connectivity, and graceful degradation
+
+**Priority:** P0/P1
+**Scope:** Client-side connectivity handling, write queuing, retry policy, service-worker caching, and mobile UX for bad connections
+**Status:** Not started — strategy and implementation pending
+
+Rationale:
+
+The current application has scattered offline messaging (connection badges, error toasts, individual `.catch` handlers) but no unified connectivity contract. On mobile, transitions between WiFi/cellular/offline are frequent and the user-facing result is currently inconsistent: some surfaces show stale data, some show hard errors, and some silently drop writes. This PR defines and implements a single offline/resilience layer that every network-backed surface can opt into.
+
+Implementation plan:
+
+1. **Unified connectivity observer** — a small `src/services/ConnectionMonitor.mjs` that:
     - listens to `navigator.onLine`, `online`/`offline` events, and `navigator.connection?.effectiveType` (when present);
     - exposes a single reactive state (`online`, `degraded`, `offline`) plus a `lastError` DTO;
     - emits a `connectionChange` event that any panel/widget can subscribe to without duplicating the event wiring;
     - updates the existing dashboard connection badge through a single `globalUpdateStatusBadges` call path (the existing badge wiring in `DashboardController.html` becomes a consumer of this monitor rather than maintaining its own `navigator.connection` parsing).
  
- 2. **Offline-aware fetch wrapper** — extend `js/api.service.mjs` (or add a thin `js/offline-aware-fetch.mjs` wrapper) so every RPC/REST call:
+2. **Offline-aware fetch wrapper** — extend `js/api.service.mjs` (or add a thin `js/offline-aware-fetch.mjs` wrapper) so every RPC/REST call:
     - short-circuits to a structured `OFFLINE` error when `ConnectionMonitor` reports offline;
     - retries idempotent reads (GET/HEAD) with bounded exponential backoff + jitter (max 3 attempts, base 1s, cap 8s) only when the monitor reports `degraded` (not full offline);
     - never retries POST/PUT/DELETE automatically;
     - surfaces a stable public error code (`OFFLINE`, `DEGRADED`, `TIMEOUT`, `NETWORK`) that UI surfaces can map to user-facing copy without re-parsing raw `TypeError` messages.
  
- 3. **Write queue with idempotency** — for authenticated writes that a mobile user might trigger while offline (gear save, trip draft update, preferences):
+3. **Write queue with idempotency** — for authenticated writes that a mobile user might trigger while offline (gear save, trip draft update, preferences):
     - queue the write in `localStorage` under a versioned `tripdialed.queue.v1` key with an idempotency key (`${Date.now()}-${Math.random()}`), payload, and timestamp;
     - on reconnection, drain the queue in order; discard entries older than 24h;
     - show a user-visible sync indicator (badge + toast) with queue depth and last-sync timestamp;
     - if a queued write fails server-side validation, surface the error inline next to the affected field rather than silently dropping it.
  
- 4. **Service-worker asset cache** — a minimal `sw.js` that precaches:
+4. **Service-worker asset cache** — a minimal `sw.js` that precaches:
     - the shell HTML, JS, CSS, and locale bundles on first successful load;
     - map tiles for the active trip bounding box when the user explicitly opts in (Pro-tier gate, matching the existing `offlineMapReady` notification in `plugin-surfaces.json5`);
     - stale-while-revalidate for static assets, network-first for API/RPC calls.
     Mobile Safari/iOS 15+ and Chrome/Edge 90+ are in the supported matrix; the service worker registration must be feature-detected and gracefully skipped on unsupported/private-mode browsers.
  
- 5. **Panel/widget offline contract** — update the existing frontend checklist so every network-backed panel/widget implements:
+5. **Panel/widget offline contract** — update the existing frontend checklist so every network-backed panel/widget implements:
     - `loading` — spinner/skeleton;
     - `offline` — clearly labeled stale data (when safe) or a friendly “no connection” empty state with a manual retry action;
     - `error` — actionable message (not raw fetch text) with retry;
     - `timeout` — same as error, but labeled as slow connection so the user can distinguish from auth/permission failures.
     Specific surfaces to update first: weather, maps, discovery, briefing, lunar forecast, celestial outlook. The `WindowNetworkMonitorService` connection info should feed into this contract rather than remain a standalone stats surface.
  
- 6. **Mobile-specific UX rules**:
+6. **Mobile-specific UX rules**:
     - never queue sensitive writes (API-key changes, password, account deletion) without explicit user confirmation;
     - on reconnect, surface one consolidated toast (“Syncing N changes…”) instead of N individual toasts;
     - when the user is offline and navigates to a network-only flow, show a full-screen interstitial with retry instead of a partial render;
     - respect `navigator.connection.saveData` (Data Saver) by reducing image/map-tile quality and skipping non-essential prefetch.
  
- 7. **Telemetry** — log connectivity transitions (online→offline, offline→online, effectiveType changes) as aggregate events with request IDs; never log the user’s location or query content alongside them. This feeds the existing `WindowNetworkMonitorService` and the `network-totals` RPC without adding new sensitive fields.
- 
- Tasks:
- 
- - [ ] Design and land `src/services/ConnectionMonitor.mjs` with reactive state and a single event interface.
- - [ ] Update `js/api.service.mjs` to consume `ConnectionMonitor` and surface `OFFLINE`/`DEGRADED`/`TIMEOUT`/`NETWORK` codes.
- - [ ] Implement the idempotent write queue with 24h TTL, explicit user-visible sync state, and retry on reconnection.
- - [ ] Add a minimal `sw.js` with shell-precache + network-first API + optional map-tile caching behind Pro gate.
- - [ ] Update the weather, map, discovery, briefing, lunar, and celestial surfaces to the loading/offline/error/timeout contract.
- - [ ] Add `navigator.connection.saveData` awareness and mobile-specific UX rules.
- - [ ] Add unit tests for `ConnectionMonitor`, the offline-aware fetch wrapper, the write queue (drain order, expiry, duplicate suppression), and the service worker registration flow.
- - [ ] Add browser-level integration tests for offline startup, reconnection, queue drain, and stale-cache expiry.
- 
- Acceptance criteria:
- 
- - [ ] Every network-backed panel shows loading, offline, error, timeout, and retry states (no raw `TypeError: NetworkError` text reaches the user).
- - [ ] Authenticated writes triggered while offline are queued and replayed on reconnection with idempotency keys; queue state is visible to the user.
- - [ ] The shell, JS, and CSS load from cache on offline reload; API/RPC calls degrade to the offline queue or a labeled empty state.
- - [ ] Sensitive writes (auth, account, API keys) never queue silently; they require explicit user confirmation or fail immediately with an actionable message.
- - [ ] Mobile Safari 15+, Chrome 90+, and Firefox 90+ all show a coherent degraded experience when connectivity drops.
- - [ ] No retry loop continues indefinitely or duplicates a non-idempotent write.
- - [ ] `navigator.connection.saveData` reduces non-essential network usage.
- 
- Likely files:
- 
- - `src/services/ConnectionMonitor.mjs`
- - `src/services/ConnectionMonitor.tests.js`
- - `js/api.service.mjs`
- - `js/offline-aware-fetch.mjs` (if extracted)
- - `js/write-queue.mjs` + `js/write-queue.tests.js`
- - `public/sw.js` (or `src/sw.js` + build inclusion)
- - `src/views/DashboardView.mjs` (badge consumer)
- - `src/panels/NetworkConfigPanel.mjs` (existing gate UI becomes a ConnectionMonitor consumer)
- - `src/views/widgets/MissionTipsFullWidget.mjs` (offline tip)
- - `src/components/NetworkStats.html` (consumes monitor state)
- - Weather, map, discovery, briefing, lunar, celestial panels/widgets
- 
- Follow-up (deferred):
- 
- - Circuit breaker for external providers (tracked in PR-R1.6 known limits).
- - Server-side provider migration for weather/routing/NASA imagery (tracked in PR-R1.6).
- - Per-user scoped caching beyond the current method-policy privacy layer (tracked in PR-R1.7 known scope notes).
- - Background sync (`BackgroundSyncManager`) for queue drain when the tab is closed — belongs with the service worker work but requires a separate progressive-enhancement pass because iOS Safari support is partial.
- 
- ---
- 
- ### Phase R2 — Backend architecture
+7. **Telemetry** — log connectivity transitions (online→offline, offline→online, effectiveType changes) as aggregate events with request IDs; never log the user’s location or query content alongside them. This feeds the existing `WindowNetworkMonitorService` and the `network-totals` RPC without adding new sensitive fields.
+
+Tasks:
+
+- [ ] Design and land `src/services/ConnectionMonitor.mjs` with reactive state and a single event interface.
+- [ ] Update `js/api.service.mjs` to consume `ConnectionMonitor` and surface `OFFLINE`/`DEGRADED`/`TIMEOUT`/`NETWORK` codes.
+- [ ] Implement the idempotent write queue with 24h TTL, explicit user-visible sync state, and retry on reconnection.
+- [ ] Add a minimal `sw.js` with shell-precache + network-first API + optional map-tile caching behind Pro gate.
+- [ ] Update the weather, map, discovery, briefing, lunar, and celestial surfaces to the loading/offline/error/timeout contract.
+- [ ] Add `navigator.connection.saveData` awareness and mobile-specific UX rules.
+- [ ] Add unit tests for `ConnectionMonitor`, the offline-aware fetch wrapper, the write queue (drain order, expiry, duplicate suppression), and the service worker registration flow.
+- [ ] Add browser-level integration tests for offline startup, reconnection, queue drain, and stale-cache expiry.
+
+
+Acceptance criteria:
+
+- [ ] Every network-backed panel shows loading, offline, error, timeout, and retry states (no raw `TypeError: NetworkError` text reaches the user).
+- [ ] Authenticated writes triggered while offline are queued and replayed on reconnection with idempotency keys; queue state is visible to the user.
+- [ ] The shell, JS, and CSS load from cache on offline reload; API/RPC calls degrade to the offline queue or a labeled empty state.
+- [ ] Sensitive writes (auth, account, API keys) never queue silently; they require explicit user confirmation or fail immediately with an actionable message.
+- [ ] Mobile Safari 15+, Chrome 90+, and Firefox 90+ all show a coherent degraded experience when connectivity drops.
+- [ ] No retry loop continues indefinitely or duplicates a non-idempotent write.- [ ] `navigator.connection.saveData` reduces non-essential network usage.
+
+Likely files:
+
+
+- `src/services/ConnectionMonitor.mjs`
+- `src/services/ConnectionMonitor.tests.js`
+- `js/api.service.mjs`
+- `js/offline-aware-fetch.mjs` (if extracted)
+- `js/write-queue.mjs` + `js/write-queue.tests.js`
+- `public/sw.js` (or `src/sw.js` + build inclusion)
+- `src/views/DashboardView.mjs` (badge consumer)
+- `src/panels/NetworkConfigPanel.mjs` (existing gate UI becomes a ConnectionMonitor consumer)
+- `src/views/widgets/MissionTipsFullWidget.mjs` (offline tip)
+- `src/components/NetworkStats.html` (consumes monitor state)
+- Weather, map, discovery, briefing, lunar, celestial panels/widgets
+
+
+Follow-up (deferred):
+
+- Circuit breaker for external providers (tracked in PR-R1.6 known limits).
+- Server-side provider migration for weather/routing/NASA imagery (tracked in PR-R1.6).
+- Per-user scoped caching beyond the current method-policy privacy layer (tracked in PR-R1.7 known scope notes).
+- Background sync (`BackgroundSyncManager`) for queue drain when the tab is closed — belongs with the service worker work but requires a separate progressive-enhancement pass because iOS Safari support is partial.
+
+
+---
+
+### Phase R2 — Backend architecture
+
 
 #### PR-R2.1 — Extract configuration, database, and middleware bootstrap
 
@@ -1014,7 +1026,7 @@ Slice acceptance criteria:
 - [x] Trip-draft and mission-state handlers have an explicit user/database boundary and focused user-isolation contracts.
 - [x] Mongo-backed gear-logic persistence handlers have an explicit user/database boundary and focused projection/isolation contracts.
 - [x] Google-Sheets-backed gear-logic reads/import-defaults use an injected service boundary and focused compatibility tests.
-- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are fully separated for every RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
+- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are separated for every extracted RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
 - [x] Legacy context bridging is limited to an explicitly documented handler inventory — `server/rpc/legacy.js` is the only key to `context[method]` and the completeness gate pins its exact contents.
 
 **Completed slice — logic rules:**
@@ -1074,7 +1086,7 @@ Slice acceptance criteria:
 - [x] Trip-draft and mission-state handlers have an explicit user/database boundary and focused user-isolation contracts.
 - [x] Mongo-backed gear-logic persistence handlers have an explicit user/database boundary and focused projection/isolation contracts.
 - [x] Google-Sheets-backed gear-logic reads/import-defaults use an injected service boundary and focused compatibility tests.
-- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are fully separated for every RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
+- [x] Transport, allowlist, validation, authorization, handler invocation, and error mapping are separated for every extracted RPC domain — domain handlers own their boundaries, the legacy handler owns the documented bridge, and the transport maps errors uniformly.
 - [x] Legacy context bridging is limited to an explicitly documented handler inventory — `server/rpc/legacy.js` is the only key to `context[method]` and the completeness gate pins its exact contents.
 
 ---
@@ -1323,15 +1335,14 @@ Acceptance criteria:
 
 **Priority:** P1/P2  
 **Scope:** Active user flows first, legacy files second  
-**Status:** Done — alert() (42/42, including 3 guarded fallbacks removed), confirm() (19/19), prompt() (2/2); zero native dialogs remain in production source
+**Status:** Done — alert() (42/42), confirm() (19/19), prompt() (2/2); zero native dialogs remain in production source
 
 Implementation completed in this work:
 
 **alert()→toast (42 calls, 15 files):**
-- Replaced all 42 unconditional `alert()` calls with `window.globalShowToast()` across 15 source files.
-- Three alert() calls intentionally retained as already-guarded fallbacks.
+- Replaced all 42 `alert()` calls with `window.globalShowToast()` across 15 source files, including the previously guarded fallback paths.
 
-**confirm()→shared-modal (17 calls, 10 files):**
+**confirm()→shared confirmation flow (19 paths, 10 files):**
 - Removed else-branch confirm() fallbacks: `gearDialogs.mjs`, `gearLogicActions.mjs`, `gearClosetDialogs.mjs` (2), `GearOptimizerPanel.mjs`.
 - Converted to `globalShowDeleteConfirmModal`: `gearClosetDialogs.mjs`, `ActiveTripView.mjs`, `CrewQuickEditor.html` (2), `DiscoveryPanel.mjs`.
 - Removed confirm() in already-guarded paths: `ModalsController.html`, `DialogSavedLocation.html` (2).
@@ -1347,17 +1358,17 @@ Implementation completed in this work:
 Migrate:
 
 - [x] `alert()` → toast or inline live-region error
-- [~] `confirm()` → shared confirmation dialog (18 of 19; 1 remains in legacy dialog)
+- [x] `confirm()` → shared confirmation flow (19 of 19 native confirmations removed)
 - [x] `prompt()` → validated modal form (2 of 2: TripMainView + CrewQuickEditor)
 - [ ] inline `onclick` → delegated or module event listeners
 
 Acceptance criteria:
 
-- [x] No unconditional native `alert()` calls in active production paths (42 replaced, 3 retained as guarded fallbacks).
+- [x] No native `alert()` calls remain in active production paths (42 replaced, including the previously guarded fallback paths).
 - [x] Native `confirm()` calls: 19 of 19 replaced; all native dialogs eliminated.
 - [x] Native `prompt()` calls: 2 of 2 replaced (TripMainView toast + CrewQuickEditor inline input).
 - [~] Inline `onclick`: 2 remain (AllGearManagerComponent.mjs template-generated onclick handlers + DialogSavedLocation.html).
-- [x] Destructive actions have accessible confirmation through shared-modal (17 confirmation paths converted).
+- [x] Destructive actions have accessible confirmation through shared-modal (19 native confirmation paths removed).
 - [ ] Dialog focus, escape, cancellation, and restore behavior are tested.
 
 #### PR-R4.3 — Legacy visual-system migration
@@ -1536,7 +1547,7 @@ Acceptance criteria:
 
 **Priority:** P1/P2  
 **Scope:** Documentation and operational behavior  
-**Status:** Done — 5 runbooks + threat model created; existing observability hooks documented
+**Status:** Documentation complete — runbooks and threat model published; deployment drills, dedicated metrics, and production log transport remain open
 
 Implementation completed in this work:
 
@@ -1573,21 +1584,22 @@ Acceptance criteria:
 - [x] Secret rotation and account-compromise response are documented (secret-rotation.md + incident-response.md).
 - [x] Health checks distinguish process health from database readiness (production-deploy.md documents liveness vs readiness).
 - [x] A failed deployment can be rolled back without guessing (production-deploy.md includes rollback procedure).
-- Every database migration is explicitly classified as reversible or forward-only; forward-only migrations require expand/contract compatibility, a tested compensating migration, and a rollback owner.
-- At least one staging rollback drill covers application rollback, migration compatibility, session continuity, and restore/verification steps.
+- [ ] Every database migration is explicitly classified as reversible or forward-only; forward-only migrations require expand/contract compatibility, a tested compensating migration, and a rollback owner.
+- [ ] At least one staging rollback drill covers application rollback, migration compatibility, session continuity, and restore/verification steps.
 
 #### PR-R5.5 — Concurrency, browser-flow, and resilience test matrix
 
 **Priority:** P0/P1  
 **Scope:** Cross-user isolation, browser persistence, and external-service failure behavior
+**Status:** Not started — source concurrency foundations exist; browser/E2E, cross-user, and resilience matrix remain open
 
 Tasks:
 
 - Add concurrent integration tests that run two authenticated users through overlapping RPC/repository operations and prove `globalThis.currentUser` cannot cross-read or cross-write data.
 - Add browser-level logout/login tests proving user A’s private cached response is unavailable to user B after logout, reload, and login.
- - Add deterministic offline, timeout, retry, and recovery tests for weather, maps, discovery, and RPC-backed widgets. (The offline contract itself is defined in PR-R1.10; this PR adds the cross-surface concurrency + stale-cache tests.)
- - Define retry rules: only safe/idempotent reads may retry; use bounded exponential backoff with jitter; writes must not be duplicated without an idempotency key. (Retry policy is implemented in PR-R1.10.)
- - Test degraded UI states: stale-but-labeled data, actionable offline state, retry action, and permission/authentication failure. (UI states are implemented in PR-R1.10; this PR adds the concurrency + browser-flow coverage.)
+- Add deterministic offline, timeout, retry, and recovery tests for weather, maps, discovery, and RPC-backed widgets. (The offline contract is specified in PR-R1.10; implementation and cross-surface tests remain open.)
+- Define retry rules: only safe/idempotent reads may retry; use bounded exponential backoff with jitter; writes must not be duplicated without an idempotency key. (The policy is specified, but implementation remains open in PR-R1.10.)
+- Test degraded UI states: stale-but-labeled data, actionable offline state, retry action, and permission/authentication failure. (The required states are specified in PR-R1.10; browser-flow coverage remains open here.)
 
 Acceptance criteria:
 
@@ -1600,7 +1612,7 @@ Acceptance criteria:
 
 **Priority:** P1/P2  
 **Scope:** Supported-platform contract and release quality gates  
-**Status:** Documentation complete — browser matrix, accessibility checklist, and performance budgets published; CI enforcement deferred
+**Status:** Partially complete — browser matrix, accessibility checklist, and budget proposals published; ratification, browser testing, and CI enforcement remain open
 
 Implementation completed in this work:
 
@@ -1610,13 +1622,13 @@ Implementation completed in this work:
 
 Tasks:
 
-- Publish the supported browser matrix. Proposed starting policy: latest two stable releases of Chrome/Edge/Firefox on desktop, latest two Safari/iOS releases, and latest two Android Chrome releases; unsupported embedded/webview browsers must show a documented fallback or support message.
-- Define tested viewport/breakpoint targets: 320px, 375px, 768px, 1024px, and 1440px, with an explicit policy for intermediate widths.
-- Add keyboard-only test flows for authentication, shell navigation, mobile inspector/sheets, panels, forms, destructive confirmations, and focus restoration.
-- Add screen-reader smoke tests for landmarks, headings, live regions, dialog labels, error announcements, and stateful controls.
-- Define proposed starting budgets, then ratify them against measured production baselines: initial HTML ≤250 KB compressed, first-party JavaScript ≤500 KB compressed, first-party CSS ≤200 KB compressed, dashboard LCP ≤2.5s on the supported mobile baseline, first usable dashboard render ≤3s, no boot-blocking long task over 200ms, and zero uncaught boot errors. Enforce them in CI or report an explicit warning during migration.
-- Add reduced-motion and 200% text-zoom checks to the accessibility matrix.
-- Record the browser/support and budget exceptions process: every exception needs an owner, reason, expiry/review date, and measured impact.
+- [x] Publish the supported browser matrix — `docs/browser-support-matrix.md` records the current support proposal and fallback policy; formal ratification remains open.
+- [x] Define tested viewport/breakpoint targets — 320px, 375px, 768px, 1024px, and 1440px are documented; visual execution remains open.
+- [ ] Add keyboard-only test flows for authentication, shell navigation, mobile inspector/sheets, panels, forms, destructive confirmations, and focus restoration.
+- [ ] Add screen-reader smoke tests for landmarks, headings, live regions, dialog labels, error announcements, and stateful controls.
+- [~] Define starting budgets — `docs/performance-budgets.md` proposes numeric budgets; production baselines and enforcement remain open.
+- [x] Document reduced-motion and 200% text-zoom requirements in the accessibility checklist; executable checks remain open.
+- [x] Record the browser/support and budget exceptions process; each exception requires an owner, reason, expiry/review date, and measured impact.
 
 Acceptance criteria:
 
@@ -1630,22 +1642,29 @@ Acceptance criteria:
 
 **Priority:** P1  
 **Scope:** Security architecture, data flows, privacy, and network statistics
+**Status:** Partially complete — threat model published; telemetry/privacy decision and ADR remain open
+
+Implementation completed in this work:
+
+- Published `docs/threat-model.md` with assets, actors, trust boundaries, threat mitigations, and residual risks.
+- Recorded that network totals are user-linked telemetry and must not be described as anonymous.
+- Documented the current logging, cache, request-context, API-key, and deletion risks without claiming deployment verification.
 
 Tasks:
 
- - Create an ADR before implementation that names an owner and decision deadline for the browser-support matrix, performance budgets, telemetry/privacy policy, and mobile offline UX; unresolved proposals must not silently become release requirements. (Offline/retry semantics are implemented in PR-R1.10; the ADR covers the remaining policy decisions.)
-- Create `docs/threat-model.md` with a lightweight data-flow diagram covering browser, session cookie, API/RPC, MongoDB, MongoStore, external providers, email, logs, and generated/public assets.
-- Record trust boundaries, assets, attackers, abuse cases, and mitigations for XSS, CSRF, SSRF, credential exposure, cache leakage, cross-user context leakage, provider abuse, and data deletion failure.
-- Treat the current network-total implementation as user-linked telemetry until proven otherwise: `/api/user/network-totals` stores cumulative per-user totals. Recommend an opt-in setting, collection limited to aggregate byte/request counts, a documented retention period, and deletion with the account; do not describe it as anonymous.
-- Decide whether network telemetry/statistics are opt-in or essential, what is collected, whether it is anonymous or user-linked, how long it is retained, and how users can disable/delete it.
-- Update the privacy notice and consent/settings UI to match the decision; do not describe telemetry as anonymous if it is linked to an account or session.
-- Redact secrets, tokens, cookies, API keys, full URLs with query credentials, email contents, and unnecessary personal data from structured logs and error tracking.
+- [ ] Create an ADR before release gating that names an owner and decision deadline for the browser-support matrix, performance budgets, telemetry/privacy policy, and mobile offline UX; unresolved proposals must not silently become release requirements. (Offline/retry semantics are specified in PR-R1.10; the ADR remains open.)
+- [x] Create `docs/threat-model.md` with a lightweight data-flow/trust-boundary model; deployment review remains open.
+- [x] Record trust boundaries, assets, attackers, abuse cases, and mitigations for XSS, CSRF, SSRF, credential exposure, cache leakage, cross-user context leakage, provider abuse, and data deletion failure.
+- [x] Treat the current network-total implementation as user-linked telemetry: `/api/user/network-totals` stores cumulative per-user totals and must not be described as anonymous.
+- [ ] Decide whether network telemetry/statistics are opt-in or essential, what is collected, whether it is anonymous or user-linked, how long it is retained, and how users can disable/delete it.
+- [ ] Update the privacy notice and consent/settings UI to match the decision.
+- [~] Redact secrets, tokens, cookies, API keys, full URLs with query credentials, email contents, and unnecessary personal data from structured logs and error tracking; targeted source work landed, but the full logging migration remains open.
 
 Acceptance criteria:
 
 - The data-flow diagram identifies every external data recipient and storage location.
 - Each high-risk threat has an owner, mitigation, test, or documented accepted risk.
- - The browser matrix, numeric budgets, offline UX contract (from PR-R1.10), telemetry policy, and mobile-connectivity behavior are ratified in an ADR with named owners and deadlines before release gating.
+- [ ] The browser matrix, numeric budgets, offline UX contract (from PR-R1.10), telemetry policy, and mobile-connectivity behavior are ratified in an ADR with named owners and deadlines before release gating.
 - Telemetry behavior is explicit, user-visible, and consistent with the privacy notice.
 - Error tracking receives stable event codes and request IDs but no secrets or raw personal payloads.
 - Privacy/deletion tests verify telemetry records follow the account-retention policy.
@@ -1659,25 +1678,29 @@ Acceptance criteria:
 Rationale:
 The application has two logging surfaces (`server/request-context.js` for structured security events, `src/utils/BootLog.mjs` for boot milestones) but the majority of `console.*` calls are scattered, unstructured, and in some cases log sensitive fields. On mobile, verbose debug logging also impacts performance and battery life. This PR standardizes the logging contract, redacts sensitive data, reduces noise, and adds an ESLint gate so new violations are caught in CI.
 
-Implementation plan:
+Remaining implementation plan:
 
 1. **Client-side logging helper** — add `src/utils/Logger.mjs` that wraps `console.error/warn/info/debug` with a stable `[MODULE]` prefix, environment-aware level filtering (debug logs stripped in production builds), and a redaction helper for Error messages that may contain user input.
+
 2. **Server-side operational logger** — add `server/operational-log.js` mirroring `server/request-context.js`'s `logSecurityEvent` shape for non-security operational errors (DB write failure, provider timeout, cache miss). All server operational logs emit as `[OPERATIONAL]` JSON lines.
+
 3. **Sensitive-data redaction** — audit and fix the known violations:
-   - `server/overpass-discovery.mjs`: log cache key hash instead of `lat`/`lon`/`radius`; log endpoint host only, not query strings
-   - `src/repositories/TripLogsRepository.mjs`: log `logEntry.activity` only, never `userId` or `isHistory`
-   - `server/server.js` reverse-geocode branch: log only the input type (name vs coords), never resolved coordinates or raw input keys
-   - `src/panels/FavouritesPanel.mjs` validate branch: log only outcome (dispatched / guard-bailed / error), never resolved names, coordinates, or RPC payloads
-   - `src/presenters/SituationReportPresenter.mjs`: log only duration and isNight, never full context labels or weather table data
+
+  - `server/overpass-discovery.mjs`: log cache key hash instead of `lat`/`lon`/`radius`; log endpoint host only, not query strings
+  - `src/repositories/TripLogsRepository.mjs`: log `logEntry.activity` only, never `userId` or `isHistory`
+  - `server/server.js` reverse-geocode branch: log only the input type (name vs coords), never resolved coordinates or raw input keys
+  - `src/panels/FavouritesPanel.mjs` validate branch: log only outcome (dispatched / guard-bailed / error), never resolved names, coordinates, or RPC payloads
+  - `src/presenters/SituationReportPresenter.mjs`: log only duration and isNight, never full context labels or weather table data
 4. **Reduce noise** — gate excessive debug logs behind `DEBUG` env flag or `BootLog` level:
-   - `server/overpass-discovery.mjs`: ~20 logs → cache hit/miss, endpoint failure, final result only
-   - `src/panels/FavouritesPanel.mjs` validate: ~15 logs → guard bail and final outcome only
-   - `src/presenters/SituationReportPresenter.mjs`: ~6 logs → start and completion only
-   - `src/components/logicTuner/logicTuner.html`: ~10 logs → cache hit and final state only
+  - `server/overpass-discovery.mjs`: ~20 logs → cache hit/miss, endpoint failure, final result only
+  - `src/panels/FavouritesPanel.mjs` validate: ~15 logs → guard bail and final outcome only
+  - `src/presenters/SituationReportPresenter.mjs`: ~6 logs → start and completion only
+  - `src/components/logicTuner/logicTuner.html`: ~10 logs → cache hit and final state only
+
 5. **ESLint enforcement** — add `no-restricted-syntax` rule in `eslint.config.mjs`:
-   - Allowlist: `server/request-context.js` (`logSecurityEvent`), `server/operational-log.js` (`logOperationalEvent`), `src/utils/BootLog.mjs` (`bootLog`), `src/utils/Logger.mjs` (all exports), test files (`*.tests.js`), `scripts/` utilities
-   - Forbidden: bare `console.log`, `console.warn`, `console.error`, `console.info`, `console.debug` in all other production source files
-   - Exception: `// eslint-disable-next-line no-restricted-syntax` with a one-line justification comment
+  - Allowlist: `server/request-context.js` (`logSecurityEvent`), `server/operational-log.js` (`logOperationalEvent`), `src/utils/BootLog.mjs` (`bootLog`), `src/utils/Logger.mjs` (all exports), test files (`*.tests.js`), `scripts/` utilities
+  - Forbidden: bare `console.log`, `console.warn`, `console.error`, `console.info`, `console.debug` in all other production source files
+  - Exception: `// eslint-disable-next-line no-restricted-syntax` with a one-line justification comment
 6. **CI audit** — add `npm run audit:console` script that greps for bare `console.*` calls outside the allowlist; wire it into `check:all`.
 
 Tasks:
@@ -1691,11 +1714,11 @@ Tasks:
 
 Acceptance criteria:
 
-- No log line (structured or unstructured) contains passwords, tokens, API keys, raw coordinates, user IDs, or full request/response bodies.
-- All server-side security events route through `logSecurityEvent`; all operational errors route through `logOperationalEvent` or `Logger.mjs`.
-- [ ] `npm run audit:console` passes on the current codebase after the redaction/noise-reduction pass — currently 210 legacy violations remain, so this criterion is still open.
-- ESLint fails the build if a new bare `console.*` call is added outside the allowlist without an explicit `eslint-disable-next-line` justification.
-- Client-side debug logs are absent in production builds; only `console.warn` and `console.error` remain for operational visibility.
+- [ ] No log line (structured or unstructured) contains passwords, tokens, API keys, raw coordinates, user IDs, or full request/response bodies — targeted callers are redacted; the full migration remains open.
+- [ ] All server-side security events route through `logSecurityEvent`; all operational errors route through `logOperationalEvent` or `Logger.mjs` — the logger seams exist, but legacy callers remain.
+- [ ] `npm run audit:console` passes on the current codebase — the current snapshot still reports 210 legacy violations, so this criterion is open.
+- [ ] ESLint fails the build if a new bare `console.*` call is added outside the allowlist without an explicit `eslint-disable-next-line` justification.
+- [ ] Client-side debug logs are absent in production builds; only approved warning/error operational output remains.
 
 Likely files:
 
@@ -1746,7 +1769,7 @@ Likely files:
 21. PR-R3.5 — legacy inventory and quarantine policy
 22. PR-R3.6 — remove unreferenced backup artifacts
 23. PR-R2.2 — auth extraction (source-complete; deployment verification pending)
-24. PR-R2.3 — API route extraction ✅ (source-complete for feedback, health, and trips; gear/RPC work deferred)
+24. PR-R2.3 — API route extraction (source-complete for feedback, health, and trips; gear/RPC work deferred)
 25. PR-R2.4 — RPC domain extraction (in progress; logic-rule slice complete)
 26. PR-R3.2 — global namespace containment
 27. PR-R3.3 — panel contract and shared chrome
@@ -1754,16 +1777,14 @@ Likely files:
 
 ### Following quarter: finish the migration
 
-26. PR-R3.4 — frontend god-file decomposition
-27. PR-R3.7 — first end-to-end legacy surface migration
-28. PR-R4.2 — native dialog removal
-29. PR-R4.3 — legacy visual-system migration
-30. PR-R4.4 — terminology and UX consistency
-31. PR-R5.6 — browser support, accessibility, and performance budgets
-32. PR-R5.3 — blocking quality gates
-33. PR-R5.4 — operational runbooks and observability
-34. PR-R5.8 — logging standardization and console hygiene
-
+29. PR-R3.4 — frontend god-file decomposition
+30. PR-R3.7 — first end-to-end legacy surface migration
+31. PR-R4.2 — native dialog removal
+32. PR-R4.3 — legacy visual-system migration
+33. PR-R4.4 — terminology and UX consistency
+34. PR-R5.6 — browser support, accessibility, and performance budgets
+35. PR-R5.3 — blocking quality gates
+36. PR-R5.4 — operational runbooks and observability
 ---
 
 ## 6. Best-practice checklists
@@ -1793,7 +1814,7 @@ Likely files:
 - [ ] Unmount removes listeners and timers.
 - [ ] Refresh does not unnecessarily destroy focus or scroll state.
 - [ ] Has a condensed/mobile/fullscreen strategy.
- - [ ] Has loading, offline, timeout, retry, and recovery states where network-backed. (Contract defined in PR-R1.10.)
+- [ ] Has loading, offline, timeout, retry, and recovery states where network-backed. (Contract defined in PR-R1.10.)
 - [ ] Is keyboard-completable with screen-reader labels and live-state announcements.
 - [ ] Respects reduced motion and 200% text zoom.
 
@@ -1804,7 +1825,7 @@ Likely files:
 - [ ] i18n keys added in both supported locales.
 - [ ] Analytics/telemetry impact considered without collecting unnecessary personal data.
 - [ ] Telemetry is explicitly classified as opt-in/essential, anonymous/user-linked, retained, and deletable; the privacy notice matches.
- - [ ] Offline/loading/error/retry/recovery behavior defined. (Standard contract in PR-R1.10.)
+- [ ] Offline/loading/error/retry/recovery behavior defined. (Standard contract in PR-R1.10.)
 - [ ] Browser support, accessibility, and performance-budget impact considered.
 - [ ] Threat-model and data-flow impact considered.
 - [ ] Tests added at the correct layer.
@@ -1820,7 +1841,7 @@ Likely files:
 
 | Metric | Baseline from review | Target |
 |---|---:|---:|
-| Main test suite | Green local run, 0 failing commands (2026-08-02 latest validation) | 100% green CI plus required browser/deployment gates |
+| Main test suite | Local `npm test` run is green in the current validation; CI/browser/deployment evidence is separate | 100% green CI plus required browser/deployment gates |
 | High-risk uncovered utility files | 4 identified | 0 without owner/waiver |
 | Raw API keys in browser responses | Present | 0 by default |
 | Permissive RPC methods | Many | 0 unapproved methods |
@@ -1834,22 +1855,22 @@ Likely files:
 | Explicit legacy inventory | 3 `src/legacy` files + multiple transitional surfaces (2026-08-02 snapshot) | Every exception owned and classified |
 | Cross-user concurrency coverage | Not established | Concurrent isolation tests pass |
 | Browser cache logout isolation | Not established | User-switch browser tests pass |
- | Offline/retry coverage | Mixed provider-specific behavior | Consistent bounded retry and actionable offline states per PR-R1.10 |
+| Offline/retry coverage | Mixed provider-specific behavior | Consistent bounded retry and actionable offline states per PR-R1.10 |
 | Supported browser contract | Proposed latest-two policy; not yet ratified (2026-08-02 snapshot) | Matrix, fallback policy, and breakpoint contract published |
 | Accessibility test coverage | Intent exists; systematic keyboard/screen-reader gate not established | Critical-flow a11y checks pass |
 | Performance budgets | Proposed starting budgets; not yet baselined (2026-08-02 snapshot) | Numeric budgets with CI visibility and waiver expiry |
 | Structured error redaction | Partial logging exists | Stable events with no secrets/PII leakage |
-| Threat model/data-flow documentation | Threat-model deliverable planned; diagram not yet specified | Reviewed threat model and data-flow diagram |
-| Deployment/database rollback procedure | Backup/restore planned; migration rollback not yet explicit | Tested rollback and migration runbooks |
+| Threat model/data-flow documentation | `docs/threat-model.md` published; deployment review and ADR ratification remain open | Reviewed threat model and data-flow diagram |
+| Deployment/database rollback procedure | Runbooks published; staging rollback/restore drill remains open | Tested rollback and migration runbooks |
 | Telemetry privacy decision | Current network totals are user-linked; product/privacy decision not finalized (2026-08-02 snapshot) | Opt-in/essential status, retention, deletion, and privacy notice aligned |
 | Backup artifacts in active tree | 4 identified (2026-08-02 snapshot) | 0 supported backup files |
 | New legacy growth control | Informal | CI warning/block for unallowlisted additions |
-| Browser cache privacy | User-private methods are present in shared `__app_cache` policy (2026-08-02 snapshot) | No unscoped private-response cache |
-| Mutable request user context | `globalThis.currentUser` is used by async RPC/repository paths (2026-08-02 snapshot) | Explicit immutable request context |
+| Browser cache privacy | User-private RPC methods are marked non-cacheable and logout/user-switch invalidation is covered; browser-level verification remains open | No unscoped private-response cache |
+| Mutable request user context | AsyncLocalStorage is authoritative for migrated request paths; a legacy `globalThis.currentUser` compatibility mirror remains | Remove the compatibility mirror after legacy RPC migration and concurrency tests |
 | Unbounded persistence reads | Multiple direct `.toArray()` paths without default limits (2026-08-02 snapshot) | Bounded, projected, paginated reads |
 | Account deletion coverage | User document deletion is separate from broader collection cleanup (2026-08-02 snapshot) | Verified deletion manifest and completion |
-| Readiness semantics | Health can return `ok: true` while `db: false` (2026-08-02 snapshot) | Liveness/readiness split with dependency-aware status ✅ (`/api/health/live` + `/api/health/ready`, 503 while deps unavailable) |
-| Logging hygiene | Scattered bare `console.*` calls; some sensitive fields logged; no ESLint gate | Structured log helpers approved by PR-R5.8; `audit:console` passes; no secrets/PII in logs |
+| Readiness semantics | `/api/health/live` and `/api/health/ready` now separate process liveness from dependency readiness; deployment probe verification remains open | Liveness/readiness split with dependency-aware status |
+| Logging hygiene | Logger seams, redaction tests, and targeted sensitive-log cleanup landed; 210 legacy audit findings remain in the current snapshot | Migrate remaining callers, add the ESLint gate, then make `audit:console` blocking |
 
 Metrics should be reported as trends, not used as vanity scores. A temporary increase in warnings can be acceptable during a deliberate migration; an increase in P0 security findings is not.
 
@@ -1888,20 +1909,20 @@ Do not call the application production-ready until all of the following are true
 - [ ] Session cookies and security headers are verified in deployment.
 - [ ] CSRF/origin protection is tested. (unit tests ship with PR-R0.4; final acceptance remains with deployment verification)
 - [x] Auth and sensitive routes are rate-limited.
-- [ ] API keys are redacted or intentionally proxied.
+- [~] API keys are encrypted/masked at the source boundary; remaining client-side provider proxying and raw-key removal are open.
 - [ ] User-controlled HTML is escaped at every output boundary.
-- [ ] Browser cache policy prevents cross-user private-data exposure.
+- [~] User-private RPC methods are excluded from shared cache storage and logout invalidation is covered; browser-level user-switch verification remains open.
 - [x] CSRF/origin protection covers cookie-authenticated mutations, including telemetry/beacon flows.
-- [ ] External provider calls have bounded async transport, size caps, and failure policy.
-- [ ] RPC methods have bounded schemas and authorization tests.
-- [ ] Mongo reads are bounded/projected and request user context is explicit, not ambient.
-- [ ] Account deletion removes all documented user-owned records and sessions.
-- [ ] Readiness fails when required database dependencies are unavailable.
-- [ ] `npm test` is green.
+- [~] Server-side external calls have bounded transport, size caps, and failure policy; client-side provider migration and circuit-breaking remain open.
+- [~] RPC schemas are bounded and tested; independent method-level authorization coverage remains open.
+- [~] Mongo reads are bounded/projected and migrated request user context is explicit; the legacy compatibility mirror and remaining migration verification are open.
+- [x] Account deletion removes all documented user-owned records and sessions, or returns an auditable pending state — source manifest/tests are complete; deployment verification remains open.
+- [x] Readiness fails when required database dependencies are unavailable — source route/tests are complete; deployed probe verification remains open.
+- [x] `npm test` is green in the latest local validation; CI and clean-checkout verification remain separate evidence.
 - [ ] P0 audit gates block deployment.
 - [ ] Mobile navigation and inspector behavior are usable.
 - [ ] Critical flows have loading, empty, error, and offline states.
-- [ ] Account deletion and secret rotation runbooks exist.
+- [x] Account deletion and secret rotation runbooks exist.
 - [ ] Backups and restore procedures have been tested.
 - [ ] Remaining legacy exceptions have owners and sunset plans.
 - [ ] Concurrent user-isolation tests pass.
