@@ -96,6 +96,23 @@ const { createTripsService } = require('./api/trips.service.mjs');
 // managed outside MongoDB (required in production by env-contract). The
 // key never leaves the server; development without it stores plaintext.
 const apiKeyEncryptionKey = runtimeConfig.apiKeyEncryptionKey;
+
+// Only RPC methods that can reach a provider-backed path need the decrypted
+// user credential projection. Keeping this allowlist at the transport seam
+// prevents ordinary reads/writes from selecting or placing API keys in the
+// legacy compatibility context. Provider migration can remove this seam
+// entirely once those calls become server-owned adapters.
+const RPC_METHODS_REQUIRING_PROVIDER_KEYS = new Set([
+  'getGearData',
+  'getCurrentWeather',
+  'getWeatherForecast',
+  'getAstroEventsData',
+  'getInspirationData',
+  'reverseGeocode',
+  'validateLocation',
+  'searchUnsplash',
+]);
+
 const port = runtimeConfig.port;
 const uri = runtimeConfig.mongoUri;
 
@@ -229,6 +246,14 @@ function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {  
 bootLog('LEGACY', 'render-template evaluator active (server/legacy/render-template.mjs — guarded + measured)');
 
 
+const apiKeysSchema = new mongoose.Schema({
+  openweather: String,
+  nasa: String,
+  ipgeolocation: String,
+  unsplash: String,
+  openrouteservice: String
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   googleId: String,
   displayName: String,
@@ -260,13 +285,9 @@ const userSchema = new mongoose.Schema({
     lastUpdatedAt: { type: Date, default: null },
   },
   isDeveloper: { type: Boolean, default: false },
-  apiKeys: {
-    openweather: String,
-    nasa: String,
-    ipgeolocation: String,
-    unsplash: String,
-    openrouteservice: String
-  }
+  // Secret provider credentials are excluded from normal User queries. Any
+  // server-side provider path must explicitly opt in with `.select('+apiKeys')`.
+  apiKeys: { type: apiKeysSchema, select: false }
 });
 const User = mongoose.model('User', userSchema);
 
@@ -1648,36 +1669,29 @@ try {
     // `persisted:false` Phase 133 PR-N precedent).
     if (typeof context.reverseGeocode !== 'function') {
       const reverseGeocode = async (input) => {
-        console.log('[REVGEO-SERVER] reverseGeocode RPC called, input keys:', input && typeof input === 'object' ? Object.keys(input).join(',') : typeof input);
         let label = 'Unknown location';
         try {
           if (input && typeof input === 'object') {
             if (typeof input.name === 'string' && input.name.trim().length > 0) {
               label = input.name.trim();
-              console.log('[REVGEO-SERVER] using name hint ->', label);
             } else if (typeof input.lat === 'number' && typeof input.lon === 'number') {
               const lat = input.lat, lon = input.lon;
-              console.log('[REVGEO-SERVER] attempting real geocode for lat=' + lat + ' lon=' + lon);
                try {
                  const weatherService = context.ServiceRegistry.getWeatherService();
                  const provider = weatherService.getProvider();
                  const geocoded = await provider.reverseGeocode(lat, lon);
-                 console.log('[REVGEO-SERVER] provider reverseGeocode result:', geocoded);
                 if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
                   label = geocoded;
-                  console.log('[REVGEO-SERVER] real geocode succeeded ->', label);
                 } else {
-                  console.log('[REVGEO-SERVER] geocode returned fallback/coord string, using synthetic label');
                   label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
                 }
               } catch (geoErr) {
-                console.error('[REVGEO-SERVER] real geocode threw:', geoErr.message || geoErr);
+                console.warn('[REVGEO-SERVER] provider reverse-geocode failed');
                 label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
               }
             }
           } else if (typeof input === 'string' && input.trim().length > 0) {
             label = input.trim();
-            console.log('[REVGEO-SERVER] using string input ->', label);
           }
         } catch (_) { /* defensive */ }
         const result = {
@@ -1686,7 +1700,6 @@ try {
           name: label,
           note: 'Phase 133 PR-N6 delegate (delegates to provider.reverseGeocode; falls back to synthetic label on error)'
         };
-        console.log('[REVGEO-SERVER] returning name:', result.name);
         return result;
       };
       context.reverseGeocode = reverseGeocode;
@@ -1756,7 +1769,6 @@ try {
       }
 
       const validateLocation = async (name) => {
-        console.log('[VALOC-SERVER] validateLocation RPC called, input:', name);
         if (!name || typeof name !== 'string' || name.trim().length < 1) {
           return { success: false, error: 'No location name provided' };
         }
@@ -1775,7 +1787,6 @@ try {
           // Island) \u2014 the && shortcut rejects 0 as falsy.
           if (geoResult && geoResult.name && geoResult.name !== 'Unknown location'
               && Number.isFinite(geoResult.lat) && Number.isFinite(geoResult.lon)) {
-            console.log('[VALOC-SERVER] resolved to (with coords):', geoResult.name, geoResult.lat, geoResult.lon);
             var wikiEnrich = await _enrichLocationWithWikipedia(geoResult.name);
             return {
               success: true,
@@ -1796,7 +1807,6 @@ try {
               if (provider && typeof provider.geocode === 'function') {
                 const coords = await provider.geocode(trimmed);
                 if (coords && coords.lat && coords.lon) {
-                  console.log('[VALOC-SERVER] weather provider geocode resolved:', coords);
                   // Keep the user's original name — the reverse geocode
                   // resolves coords → a nearby place (e.g. "Miguelturra"
                   // for "Ciudad Real"), which is a DIFFERENT location.
@@ -1818,7 +1828,7 @@ try {
               }
             }
           } catch (geoErr) {
-            console.warn('[VALOC-SERVER] weather provider geocode threw:', geoErr.message || geoErr);
+            console.warn('[VALOC-SERVER] weather provider geocode failed');
           }
           // Fallback: the name could not be resolved to coordinates.
           // Set valid: false so the client surfaces a warning toast and
@@ -1835,7 +1845,7 @@ try {
             note: 'Could not resolve coordinates for "' + trimmed + '". Try entering lat/lon manually.'
           };
         } catch (e) {
-          console.warn('[VALOC-SERVER] validateLocation failed:', e.message || e);
+          console.warn('[VALOC-SERVER] validateLocation failed');
           return { success: false, error: 'Location validation failed' };
         }
       };
@@ -2899,14 +2909,22 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
   // globalThis.currentUser mirror could interleave between two concurrent
   // requests). The ALS store is authoritative; context.currentUser and the
   // globalThis mirror below remain as the legacy classic-script bridge.
+  // Secret credentials are opt-in at the transport seam. Passport's normal
+  // user projection deliberately excludes `apiKeys`; only provider-backed
+  // RPC methods select and decrypt them for the compatibility adapter.
   const currentUser = {
     id: userId,
     email: req.user.email,
     isDeveloper: req.user.isDeveloper || false,
-    // PR-R1.1: decrypt the stored envelopes for this server-side boundary
-    // (PropertiesService.getProperty reads these server-side).
-    apiKeys: apiKeyCrypto.decryptApiKeys(req.user.apiKeys || {}, apiKeyEncryptionKey)
   };
+  if (RPC_METHODS_REQUIRING_PROVIDER_KEYS.has(method)) {
+    const rpcUser = await User.findById(userId).select('+apiKeys');
+    // PR-R1.1: decrypt the stored envelopes only for this provider path.
+    currentUser.apiKeys = apiKeyCrypto.decryptApiKeys(
+      (rpcUser && rpcUser.apiKeys) || {},
+      apiKeyEncryptionKey
+    );
+  }
   context.currentUser = currentUser;
   globalThis.currentUser = currentUser;
   if (context.GearRepositoryInstance) {

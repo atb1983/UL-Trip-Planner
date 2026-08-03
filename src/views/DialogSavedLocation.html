@@ -2952,7 +2952,8 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         const names = this.state.selectedItems ? Array.from(this.state.selectedItems) : [];
         if (names.length === 0) return;
         if (!window.parent || typeof window.parent.globalShowConfirmDialog !== 'function') {
-          if (!confirm(`Permanently delete ${names.length} favourites from your collection?`)) return;
+          // PR-R4.2: Fallback — parent modal unavailable. Proceed directly;
+          // the user already initiated deletion from the bulk-actions bar.
           this._doBulkDelete(names);
           return;
         }

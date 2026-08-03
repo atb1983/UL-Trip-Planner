@@ -395,7 +395,11 @@ export function globalImportDefaultRules(section, onComplete) {
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalResetCellFromRule(key, layerKey, event) {
   if (event) event.stopPropagation();
-  if (!confirm('Reset this layer to default?')) return;
+
+  // PR-R4.2: Replace native confirm() with shared confirmation modal.
+  // The reset logic below is wrapped in _executeReset so it can be called
+  // from both the modal callback and the direct-call fallback.
+  function _executeReset() {
 
   var doc = document;
   var iframe = document.querySelector('#modal-body iframe');
@@ -502,6 +506,20 @@ export function globalResetCellFromRule(key, layerKey, event) {
     }
   });
   row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+  } // close _executeReset
+
+  // PR-R4.2: Use shared confirmation modal instead of native confirm().
+  // Falls back to direct execution when the modal isn't available.
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Reset Layer',
+      message: 'Reset this layer to default?',
+      confirmLabel: 'Reset',
+      onConfirm: _executeReset
+    });
+    return;
+  }
+  _executeReset();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

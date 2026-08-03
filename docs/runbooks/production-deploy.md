@@ -1,0 +1,61 @@
+# Production Deployment Runbook
+
+## Architecture
+- **Runtime:** Node.js 18+ with Express
+- **Database:** MongoDB (Atlas recommended)
+- **Session store:** MongoDB (connect-mongo)
+- **Static assets:** Served by Express (behind CDN/proxy in production)
+- **Build:** Vite + legacy GAS include pipeline → `public/`
+
+## Prerequisites
+- Node.js 18+ runtime environment
+- MongoDB Atlas cluster (or self-hosted MongoDB 6+)
+- TLS-terminating reverse proxy (nginx, Caddy, Cloudflare, etc.)
+- Domain with HTTPS
+
+## Environment Variables (Required)
+```bash
+NODE_ENV=production
+PORT=3000
+MONGO_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/trip-planner
+MONGO_DB=trip-planner
+SESSION_SECRET=<openssl rand -hex 32>
+API_KEY_ENCRYPTION_KEY=<openssl rand -hex 32>
+APP_BASE_URL=https://your-domain.com
+```
+
+## Deployment Checklist
+1. [ ] All required env vars set (server fails closed on missing `SESSION_SECRET`, `MONGO_URI`, `API_KEY_ENCRYPTION_KEY`)
+2. [ ] `APP_BASE_URL` is correct (validates http/https only)
+3. [ ] TLS-terminating proxy configured (exactly 1 hop — `trust proxy` is set)
+4. [ ] `npm run build` completed
+5. [ ] `npm test` passes locally before deploy
+6. [ ] `npm run check:gates` passes
+7. [ ] Database indexes created via `server/db-lifecycle.js`
+
+## Health & Readiness
+- **Liveness:** `GET /api/health` — returns `{ ok: true }` when process is alive
+- **Readiness:** `GET /api/health` also checks MongoDB ping; load balancers should use this for health checks
+- **Request IDs:** All responses include `X-Request-Id` header for tracing
+
+## Security Headers (Production)
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`
+
+## Rollback Procedure
+1. Identify the last known-good deployment (commit hash or tag)
+2. Revert database migrations if they were forward-only:
+   - Check migration scripts in `server/db-lifecycle.js`
+   - Reverse any schema changes manually if needed
+3. Deploy the previous application version
+4. Verify `GET /api/health` returns `{ ok: true, db: true }`
+5. Monitor error rates for 5 minutes
+
+## Backup & Restore
+- **MongoDB:** Use Atlas automated backups (or `mongodump` for self-hosted)
+- **Recovery:** Restore from backup, verify indexes via `server/db-lifecycle.js`
+- **Sessions:** Session data is stored in MongoDB; restoring the database restores sessions
+- **No file-system state:** Application is stateless; no local file backups needed

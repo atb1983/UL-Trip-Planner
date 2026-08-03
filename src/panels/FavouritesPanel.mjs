@@ -1230,26 +1230,10 @@
         // null coords and the guard fired instead of the toast).
         var _validatedAtClick = _validated;
 
-        // ── DEBUG: log every click's raw inputs + dispatch state so a
-        // user-reported "validate doesn't work" can be diagnosed from
-        // DevTools alone (filter by "[FavouritesPanel][validate]").
-        console.log('[FavouritesPanel][validate] click fired', {
-          rawName: nameEl ? nameEl.value : '(no nameEl)',
-          trimmedName: name,
-          rawLat: latVal, rawLon: lonVal,
-          parsedLat: lat, parsedLon: lon,
-          latIsFinite: Number.isFinite(lat), lonIsFinite: Number.isFinite(lon),
-          _validatedAtClick: _validatedAtClick,
-          hasAPI: !!(window.API && typeof window.API.rpc === 'function'),
-          nameElExists: !!nameEl, latElExists: !!latEl, lonElExists: !!lonEl,
-          containerConnected: container.isConnected
-        });
-
         // Already validated (edit-form open with existing valid coords)
         // — skip the RPC round-trip + keep step 2 revealed. Mirrors the
         // pre-existing "already validated" UX in active_trip_workspace_mockup.html.
         if (_validated) {
-          console.log('[FavouritesPanel][validate] early-bail: _validated was already true');
           if (typeof globalShowToast === 'function') globalShowToast('\u2713 Already validated.', 'info');
           return;
         }
@@ -1258,10 +1242,6 @@
         // rejected so the RPC fallback never reads garbage.
         var coordsTyped = !isNaN(lat) && !isNaN(lon) &&
           lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
-        console.log('[FavouritesPanel][validate] dispatch decision', {
-          nameProvided: !!name, coordsTyped: coordsTyped,
-          willRouteTo: name ? 'Case 1 (forward-geocode)' : (coordsTyped ? 'Case 2 (reverse-geocode)' : 'Case 3 (toast warning)')
-        });
 
         // ── Commit helper: write resolved values back to the inputs,
         // flag the form validated, reveal step 2, toast. The save handler
@@ -1273,10 +1253,8 @@
           // but a future callsite that bypasses it shouldn't be able
           // to silently commit garbage into the form's lat/lon inputs.
           if (resolvedLat == null || resolvedLon == null || !Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLon)) {
-            console.warn('[FavouritesPanel][validate] _commitValidated refused non-finite coords', { resolvedName: resolvedName, resolvedLat: resolvedLat, resolvedLon: resolvedLon, latType: typeof resolvedLat, lonType: typeof resolvedLon });
             return false;
           }
-          console.log('[FavouritesPanel][validate] _commitValidated', { resolvedName: resolvedName, resolvedLat: resolvedLat, resolvedLon: resolvedLon });
           if (nameEl && resolvedName != null) nameEl.value = String(resolvedName);
           if (latEl && Number.isFinite(resolvedLat)) {
             var latN = typeof resolvedLat === 'number' ? resolvedLat : parseFloat(resolvedLat);
@@ -1340,12 +1318,10 @@
         // ~50–500ms RPC round-trip so a double-click can't fire a second
         // geocode mid-flight.
         function _loadingOn() {
-          console.log('[FavouritesPanel][validate] _loadingOn — disabling validate button');
           validateBtn.disabled = true;
           validateBtn.innerHTML = '\u23f3 Validating\u2026';
         }
         function _loadingOff() {
-          console.log('[FavouritesPanel][validate] _loadingOff — re-enabling validate button');
           validateBtn.disabled = false;
           validateBtn.innerHTML = initialValidateLabel;
         }
@@ -1359,26 +1335,22 @@
         // the user's typed-but-stale coordinates.
         // ─────────────────────────────────────────────────────────────
         if (name) {
-          console.log('[FavouritesPanel][validate] Case 1 dispatch — starting validateLocation RPC for name=' + JSON.stringify(name));
           // Guard against the synchronous-throw path: window.API.rpc may be
           // unavailable mid-boot or after a load script failure. Diagnostic
           // only \u2014 we abort BEFORE _loadingOn so the button doesn't get
           // stranded in "Validating\u2026" if the RPC never fires.
           if (!window.API || typeof window.API.rpc !== 'function') {
-            console.error('[FavouritesPanel][validate] Case 1: window.API.rpc missing/unavailable — RPC would throw synchronously. Aborting dispatch. ');
             return;
           }
           _loadingOn();
           window.API.rpc('validateLocation', name).then(function (res) {
             _loadingOff();
-            console.log('[FavouritesPanel][validate] Case 1 RPC resolved', { name: name, res: res, ok: !!(res && res.success && typeof res.lat === 'number' && typeof res.lon === 'number'), resType: typeof res, latType: typeof (res && res.lat), lonType: typeof (res && res.lon) });
-            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 1: guard bailed — container detached from DOM'); return; }
+            if (!container.isConnected) { return; }
             // Catch Clear-during-RPC: Clear sets _validated=false,
             // so the resolver bails instead of writing stale coords back
             // into the just-cleared form. Mirrors the slotEl.isConnected
             // defensive guard pattern from the panel-del-confirm fix.
-            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 1: guard bailed — _validated cleared (Clear-during-RPC)'); return; }
-            console.log('[FavouritesPanel][validate] Case 1: guards passed, branching on response shape');
+            if (_validatedAtClick && !_validated) { return; }
             if (res && res.success === true && res.valid === true && typeof res.lat === 'number' && typeof res.lon === 'number') {
               // Preserve the user's typed name when it's longer/more
               // specific than the geocoder's canonicalisation (e.g.
@@ -1411,9 +1383,8 @@
             }
           }).catch(function () {
             _loadingOff();
-            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 1 catch: guard bailed — container detached'); return; }
-            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 1 catch: guard bailed — _validated cleared'); return; }
-            console.log('[FavouritesPanel][validate] Case 1 catch: guards passed, branching on coordsTyped');
+            if (!container.isConnected) { return; }
+            if (_validatedAtClick && !_validated) { return; }
             if (coordsTyped) {
               if (typeof globalShowToast === 'function') {
                 globalShowToast('\u26a0\ufe0f Geocoding service unavailable — using typed coordinates.', 'warning');
@@ -1439,19 +1410,15 @@
         // step 2.
         // ─────────────────────────────────────────────────────────────
         if (coordsTyped) {
-          console.log('[FavouritesPanel][validate] Case 2 dispatch — starting reverseGeocode RPC for lat=' + lat + ', lon=' + lon);
           // Same hasAPI guard as Case 1 \u2014 see comment above for rationale.
           if (!window.API || typeof window.API.rpc !== 'function') {
-            console.error('[FavouritesPanel][validate] Case 2: window.API.rpc missing/unavailable — RPC would throw synchronously. Aborting dispatch. ');
             return;
           }
           _loadingOn();
           window.API.rpc('reverseGeocode', { lat: lat, lon: lon }).then(function (res) {
             _loadingOff();
-            console.log('[FavouritesPanel][validate] Case 2 RPC resolved', { lat: lat, lon: lon, res: res, hasFriendlyName: !!(res && typeof res === 'object' && typeof res.name === 'string'), resType: typeof res, nameType: typeof (res && res.name) });
-            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 2: guard bailed — container detached'); return; }
-            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 2: guard bailed — _validated cleared'); return; }
-            console.log('[FavouritesPanel][validate] Case 2: guards passed, branching on response shape');
+            if (!container.isConnected) { return; }
+            if (_validatedAtClick && !_validated) { return; }
             // Surface the server's error/note when reverseGeocode fails —
             // don't silently fall through to coordEcho placeholder commit
             // (mirrors the Case 1 .then _resMsg enrichment above).
@@ -1481,9 +1448,8 @@
             }
           }).catch(function () {
             _loadingOff();
-            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — container detached'); return; }
-            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — _validated cleared'); return; }
-            console.log('[FavouritesPanel][validate] Case 2 catch: guards passed, committing coord echo');
+            if (!container.isConnected) { return; }
+            if (_validatedAtClick && !_validated) { return; }
             _commitValidated(lat.toFixed(4) + ', ' + lon.toFixed(4), lat, lon, '', '', '');
           });
           return;
@@ -1493,7 +1459,6 @@
         // Case 3: nothing valid — single instructive toast.
         // ─────────────────────────────────────────────────────────────
         if (typeof globalShowToast === 'function') {
-          console.warn('[FavouritesPanel][validate] Case 3 — no name AND no valid coords. Showing instructive warning.');
           globalShowToast('Enter a location name or latitude/longitude to validate.', 'warning');
         }
       });

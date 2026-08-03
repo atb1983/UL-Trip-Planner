@@ -77,7 +77,7 @@ export var Component_AllGearManager = {
           </p>
 
           <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
-            <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <button onclick="window._confirmLoadSampleGear()" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📥 Load Recommended Gear
             </button>
             <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
@@ -708,7 +708,7 @@ export var Component_AllGearManager = {
               </div>
               <div style="display: flex; gap: 4px;">
                 <button type="button" class="btn-icon" onclick="window.globalShowEditGearModal('${item.id}')" title="Edit Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; color: #ccc;">✏️</button>
-                <button type="button" class="btn-icon danger" onclick="if(confirm('Delete this item?')) { window.globalDeleteGearItem('${item.id}'); }" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
+                <button type="button" class="btn-icon danger" onclick="window._confirmDeleteGearItem('${item.id}')" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
               </div>
             </div>
 
@@ -784,7 +784,7 @@ export var Component_AllGearManager = {
                   </p>
 
                   <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
-                    <button onclick="if(confirm('Load recommended sample gear? This will overwrite your current closet.')) { window.globalImportDefaultGear(); }" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                    <button onclick="window._confirmLoadSampleGear()" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                       📥 Load Recommended Gear
                     </button>
                     <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
@@ -969,4 +969,48 @@ export var Component_AllGearManager = {
 // Exporting clean component name
 if (typeof global !== 'undefined') {
   global.Component_AllGearManager = Component_AllGearManager;
+}
+
+// PR-R4.2: Wrapper functions replacing inline confirm() with shared confirmation modal.
+// Used by the sample-gear and delete-item buttons in the template-rendered HTML.
+if (typeof window !== 'undefined') {
+  window._confirmLoadSampleGear = function() {
+    if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      window.globalShowDeleteConfirmModal({
+        title: 'Load Sample Gear',
+        message: 'Load recommended sample gear? This will overwrite your current closet.',
+        confirmLabel: 'Load Samples',
+        onConfirm: function() {
+          if (typeof window.globalImportDefaultGear === 'function') {
+            window.globalImportDefaultGear();
+          }
+        }
+      });
+      return;
+    }
+    // Fallback: direct execution when modal isn't available
+    if (typeof window.globalImportDefaultGear === 'function') {
+      window.globalImportDefaultGear();
+    }
+  };
+
+  window._confirmDeleteGearItem = function(itemId) {
+    if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      window.globalShowDeleteConfirmModal({
+        title: 'Delete Gear Item',
+        message: 'Delete this item from your gear closet?',
+        confirmLabel: 'Delete',
+        onConfirm: function() {
+          if (typeof window.globalDeleteGearItem === 'function') {
+            window.globalDeleteGearItem(itemId);
+          }
+        }
+      });
+      return;
+    }
+    // Fallback: direct execution when modal isn't available
+    if (typeof window.globalDeleteGearItem === 'function') {
+      window.globalDeleteGearItem(itemId);
+    }
+  };
 }

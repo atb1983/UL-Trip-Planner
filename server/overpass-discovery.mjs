@@ -70,6 +70,7 @@ import { WikiService } from '../src/services/WikiService.mjs';
 // via createRequire so the whole server shares one transport policy.
 const require = createRequire(import.meta.url);
 const { externalFetch } = require('./external-http.js');
+const { logOperationalEvent } = require('./operational-log.js');
 const OVERPASS_MAX_BYTES = 10 * 1024 * 1024; // Overpass area scans can be large
 
 // ── Overpass endpoints ──────────────────────────────────────────────
@@ -90,14 +91,11 @@ export async function fetchNearbyLocations(
   radius = 10000,
   categoryFilter = 'all'
 ) {
-  console.log('[Discovery] ═══ fetchNearbyLocations called ═══');
-  console.log('[Discovery] 📥 params — lat:', lat, 'lon:', lon, 'forceRefresh:', forceRefresh, 'radius:', radius, 'category:', categoryFilter);
-
   // Argument validation (defensive — server/rpc-schemas.js currently
   // sets the entry to `permissive` so any caller shape lands here).
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90) { console.log('[Discovery] ❌ invalid lat, returning []'); return []; }
-  if (!Number.isFinite(lon) || lon < -180 || lon > 180) { console.log('[Discovery] ❌ invalid lon, returning []'); return []; }
-  if (!Number.isFinite(radius) || radius <= 0 || radius > 200000) { console.log('[Discovery] ❌ invalid radius, returning []'); return []; }
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return [];
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) return [];
+  if (!Number.isFinite(radius) || radius <= 0 || radius > 200000) return [];
   // Cap radius to avoid a 200km scan returning a continent's worth of
   // data (the dialog already lets the user pick 5/10/25/50/100/200 km —
   // 200km is the dialog-defined upper bound).
@@ -108,13 +106,9 @@ export async function fetchNearbyLocations(
 
   // Cache lookup. forceRefresh=true bypasses.
   const cacheKey = makeCacheKey(lat, lon, r, safeCategory);
-  console.log('[Discovery] 🔑 cacheKey:', cacheKey, '| forceRefresh:', forceRefresh);
   if (!forceRefresh) {
     const cached = _cacheGet(cacheKey);
-    if (cached) { console.log('[Discovery] 💾 Cache HIT —', cached.length, 'items'); return cached; }
-    console.log('[Discovery] ❌ Cache MISS');
-  } else {
-    console.log('[Discovery] 🔄 forceRefresh=true — skipping cache');
+    if (cached) return cached;
   }
 
   // Build OSM bbox from lat/lon + radius
@@ -140,19 +134,14 @@ export async function fetchNearbyLocations(
   // including the last one. Without it: "parse error: ';' expected - ')' found".
   const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
     const query = `[out:json][timeout:25];(${qBody});out center 100;`;
-    console.log('[Discovery] 🔨 Built query — selectors:', qSelectors.length, '| bbox:', bbox);
-    console.log('[Discovery] 📤 Query length:', query.length, 'chars');
 
   var lastError = null;
-    console.log('[Discovery] 🌐 Trying', OVERPASS_ENDPOINTS.length, 'endpoints…');
     for (var epIdx = 0; epIdx < OVERPASS_ENDPOINTS.length; epIdx++) {
       var endpoint = OVERPASS_ENDPOINTS[epIdx];
-      console.log('[Discovery] 🔗 Endpoint', (epIdx + 1) + '/' + OVERPASS_ENDPOINTS.length + ':', endpoint);
       try {
         // PR-R1.6: unified transport — bounded timeout, 10MB response cap,
         // redacted logging. Overpass queries are read-only, so the caller
         // opts into retries for the non-idempotent POST method.
-        console.log('[Discovery] 📡 Sending POST to', endpoint, '(timeout:', OVERPASS_TIMEOUT_MS + 'ms)…');
         var resp = await externalFetch(endpoint, {
           method: 'POST',
           retryable: true,
@@ -164,15 +153,11 @@ export async function fetchNearbyLocations(
           },
           body: 'data=' + encodeURIComponent(query)
         });
-        console.log('[Discovery] 📬 Response from', endpoint, '— status:', resp.status, 'ok:', resp.ok);
-
         // externalFetch only returns for 2xx — non-2xx throws HTTP_ERROR /
         // HTTP_429 / HTTP_5XX, which the catch below routes to the next
         // endpoint.
         var data = await resp.json();
-        console.log('[Discovery] ✅ HTTP 200 — elements:', data && data.elements ? data.elements.length : 0, '| data keys:', data ? Object.keys(data).join(',') : 'null');
         if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
-          console.log('[Discovery] ⚠️ Empty elements — caching [] and returning');
           _cachePut(cacheKey, []);
           return [];
         }
@@ -190,20 +175,21 @@ export async function fetchNearbyLocations(
         await _enrichWithWikipedia(items, 20);
 
         _cachePut(cacheKey, items);
-        console.log('[Discovery] 🎉 SUCCESS — mapped', items.length, 'items, cached and returning');
         return items;
       } catch (innerErr) {
-        lastError = innerErr && innerErr.name === 'AbortError' ? 'timeout' : (innerErr && innerErr.message);
-        console.log('[Discovery] ❌ Endpoint', endpoint, 'failed —', lastError, '| trying next…');
-        // continue to next endpoint
+        lastError = innerErr && innerErr.name === 'AbortError' ? 'timeout' : (innerErr && innerErr.code || innerErr && innerErr.name || 'provider_error');
+        // Continue to the next endpoint without logging the endpoint URL or query.
+
       }
     }
     // All endpoints failed
-    console.log('[Discovery] 💥 ALL', OVERPASS_ENDPOINTS.length, 'endpoints failed — last error:', lastError || 'unknown');
-    console.warn('[Phase 25] fetchNearbyLocations: all Overpass endpoints failed (' + OVERPASS_ENDPOINTS.length + ' tried, last error: ' + (lastError || 'unknown') + '); returning cached/empty');
+    logOperationalEvent({
+      event: 'discovery_provider_failed',
+      code: lastError || 'PROVIDER_ERROR',
+      data: { endpointCount: OVERPASS_ENDPOINTS.length, cacheFallback: _cacheGet(cacheKey) !== null },
+    });
     var cachedOnErr = _cacheGet(cacheKey);
-    if (cachedOnErr) { console.log('[Discovery] 💾 Fallback cache has', cachedOnErr.length, 'items'); return cachedOnErr; }
-    console.log('[Discovery] 🏳️ No cache fallback — returning []');
+    if (cachedOnErr) return cachedOnErr;
     return [];
   }
 

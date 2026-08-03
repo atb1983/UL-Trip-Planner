@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { redactValue, safeLogIdentifier } = require('./operational-log');
 
 /**
  * server/request-context.js — PR-R0.3 request IDs and safe logging.
@@ -27,11 +28,17 @@ function createRequestIdMiddleware() {
  * @param {Object} entry Event fields; `event` is required and `requestId`
  *   is included when provided.
  */
-function logSecurityEvent(entry) {
+function logSecurityEvent(entry = {}) {
+  const source = entry && typeof entry === 'object' ? entry : {};
   const line = {
     ts: new Date().toISOString(),
-    ...entry,
+    event: safeLogIdentifier(source.event, 'unknown'),
+    requestId: safeLogIdentifier(source.requestId),
   };
+  for (const [key, value] of Object.entries(source)) {
+    if (key === 'event' || key === 'requestId') continue;
+    line[key] = redactValue(value, 0, key);
+  }
   console.warn('[SECURITY] ' + JSON.stringify(line));
 }
 

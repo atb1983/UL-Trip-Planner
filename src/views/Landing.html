@@ -2051,9 +2051,9 @@
   </section>
 
 
-    /* Basic vs Pro — explain the FREE dual-mode toggle philosophy.
-       Phase 108 PR-N: id="tiers" added so the Phase 108 nav-links
-*/
+    <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy.
+         Phase 108 PR-N: id="tiers" added so the Phase 108 nav-links
+         anchor works. -->
   <section id="tiers" class="section-pad tiers" role="region" aria-labelledby="h-tiers">
     <div class="container">
       <div class="section-header">
@@ -2113,21 +2113,9 @@
         <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
         <p data-i18n="screenshots.subtitle">Screenshots and live captures coming soon — placeholders below show the layout of each surface.</p>
       </div>
-      /* Phase 108 PR-N: 6 new detailed SVG mockups (was 1.2 in ux_audit.md).
-           The old placeholders were basic rectangles with labels — they
-           actively erodes trust per the audit ("first-time visitors have
-           no idea what the app looks like inside"). The new SVGs use
-           the app's actual design tokens (--bg, --accent, --card-bg,
-           Outfit/Inter font stack) and show realistic UI elements:
-           status badges, action buttons, gear rows, weather cards,
-           moon/sun timelines, crew avatars, journal entries, etc.
-           Each SVG is a 320x200 self-contained illustration that
-           recognizably matches the actual product surface. The
-           "PLACEHOLDER" tag is removed because these are no longer
-           placeholders — they're detailed mockups (slightly
-           schematic, but realistic). When real product screenshots
-           land (a future asset PR), replace each <svg> with an
-*/
+      <!-- Phase 108 PR-N: 6 detailed SVG product mockups replacing old placeholder rectangles.
+           Uses actual design tokens; shows realistic UI (dashboard, gear, weather, crew, etc.).
+           Replace with real screenshots when available. -->
       <div class="screenshot-grid">
         <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard — dashboard with greeting, action buttons, and active mission card">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
@@ -2436,8 +2424,7 @@
       </div>
     </div>
   </section>
-  /* How It Works — Phase 108 PR-N: id="how-it-works" added so the
-*/
+  <!-- How It Works — Phase 108 PR-N: id="how-it-works" anchor for nav links -->
   <section id="how-it-works" class="how-it-works" role="region" aria-labelledby="h-how">
     <div class="container">
       <div class="section-header">

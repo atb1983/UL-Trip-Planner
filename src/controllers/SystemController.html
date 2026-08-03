@@ -478,8 +478,6 @@
     if (forecastMode === 'live' && !isVerified) {
       if (window.globalShowToast) {
         window.globalShowToast("📍 Please enter and verify a valid start location to proceed.", "error");
-      } else {
-        alert("📍 Please enter and verify a valid start location to proceed.");
       }
       return;
     }

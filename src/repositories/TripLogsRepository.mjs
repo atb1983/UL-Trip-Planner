@@ -87,12 +87,9 @@ export class TripLogsRepository {
         updatedAt: now,
       };
 
-      console.log('> [TRIP] Inserting trip log into MongoDB...', { userId: doc.userId, activity: logEntry.missionParams?.activity || logEntry.activity, isHistory: !!logEntry.isHistory });
       const result = await this.db.collection('trip_logs').insertOne(doc);
-      console.log(`> [TRIP] MongoDB insert successful. insertedId=${result.insertedId}`);
       return result.insertedId.toString();
     } catch (e) {
-      console.error(`> [TRIP_LOGS_REPO] Save to Atlas Failed: ${e.message}`);
       throw new Error(`Failed to save trip log to MongoDB Atlas. Details: ${e.message}`);
     }
   }
@@ -116,7 +113,6 @@ export class TripLogsRepository {
         .toArray();
       return documents;
     } catch (e) {
-      console.error(`> [TRIP_LOGS_REPO] Fetch from Atlas Failed: ${e.message}`);
       throw new Error(`Failed to query trip logs from MongoDB Atlas. Details: ${e.message}`);
     }
   }
@@ -146,7 +142,6 @@ export class TripLogsRepository {
 
       return await cursor.toArray();
     } catch (e) {
-      console.error(`> [TRIP_LOGS_REPO] Find in Atlas Failed: ${e.message}`);
       throw new Error(`Failed to find trip logs in MongoDB Atlas. Details: ${e.message}`);
     }
   }
@@ -167,7 +162,6 @@ export class TripLogsRepository {
         .deleteMany(this._scopeFilter(filter));
       return result.deletedCount || 0;
     } catch (e) {
-      console.error(`> [TRIP_LOGS_REPO] Delete many in Atlas Failed: ${e.message}`);
       throw new Error(`Failed to delete trip logs in MongoDB Atlas. Details: ${e.message}`);
     }
   }
@@ -205,7 +199,6 @@ export class TripLogsRepository {
       const result = await this.db.collection('trip_logs').deleteOne(filter);
       return result.deletedCount === 1;
     } catch (e) {
-      console.error(`> [TRIP_LOGS_REPO] Delete by id in Atlas Failed: ${e.message}`);
       throw new Error(`Failed to delete trip log in MongoDB Atlas. Details: ${e.message}`);
     }
   }
