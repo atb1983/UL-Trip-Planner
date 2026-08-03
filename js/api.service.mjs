@@ -32,6 +32,14 @@
  * will be a separate sweep.
  */
 
+// PR-R1.10 task 2: the offline-aware fetch wrapper supplies the unified
+// resilience policy (OFFLINE short-circuit, degraded-read retry, stable
+// OFFLINE/DEGRADED/TIMEOUT/NETWORK codes). apiRequest() and rpc() route
+// their fetch through it; when no ConnectionMonitor is present the wrapper
+// is an exact passthrough, so Node tests and non-shell consumers are
+// unaffected.
+import offlineAwareFetch, { getMonitorStatus, OFFLINE_CODES } from './offline-aware-fetch.mjs';
+
 // `process` is a Node global and is undefined in the browser. Guard the
 // lookup so this file can be loaded as a `<script type="module" src>` in
 // the bundled `public/index.html` (loaded from `src/utils/GlobalCore.html`).
@@ -116,7 +124,9 @@ export async function apiRequest(endpoint, method = 'GET', data = null) {
   }
 
   try {
-    const response = await fetch(url, options);
+    // PR-R1.10: route through the offline-aware wrapper — OFFLINE short-circuit,
+    // degraded GET/HEAD retry with bounded backoff, stable error codes.
+    const response = await offlineAwareFetch(url, options);
 
     if (!response.ok) {
       const error = await response.json();
@@ -161,6 +171,13 @@ export async function rpc(method, ...args) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
 
+  // PR-R1.10: OFFLINE short-circuit before any network attempt.
+  if (getMonitorStatus() === 'offline') {
+    const err = new Error('You are offline. Check your connection and try again.');
+    err.code = OFFLINE_CODES.OFFLINE;
+    throw err;
+  }
+
   const requestTimeout = 60000; // 60s timeout
   const controller = new AbortController();
   const timeoutId = setTimeout(function () {
@@ -172,7 +189,7 @@ export async function rpc(method, ...args) {
 
   let response;
   try {
-    response = await fetch('/api/rpc', {
+    response = await offlineAwareFetch('/api/rpc', {
       method: 'POST',
       headers,
       credentials: 'same-origin',
@@ -184,10 +201,13 @@ export async function rpc(method, ...args) {
     clearTimeout(timeoutId);
     // Network failure (offline, DNS, blocked by browser, etc).
     // The polyfill routes this through `.withFailureHandler(err)`.
-    if (err.name === 'AbortError') {
+    if (err.code === OFFLINE_CODES.TIMEOUT || err.name === 'AbortError') {
       console.warn(`[API.rpc] request timed out after ${requestTimeout}ms for ${method}`);
-      throw new Error(`API.rpc: ${method} timed out after ${requestTimeout}ms`);
+      const timeoutErr = new Error(`API.rpc: ${method} timed out after ${requestTimeout}ms`);
+      timeoutErr.code = OFFLINE_CODES.TIMEOUT;
+      throw timeoutErr;
     }
+    if (err.code === OFFLINE_CODES.OFFLINE) throw err;
     console.warn(`[API.rpc] network failure for ${method}:`, err);
     throw err;
   }

@@ -55,9 +55,9 @@
 | Surface | Tool/Mechanism | Current owner | Status |
 |---|---|---|---|
 | Server security events | `server/request-context.js` → `logSecurityEvent()` | PR-R0.3 | ✅ Structured JSON to `console.warn` |
-| Server boot/DB lifecycle | `src/utils/BootLog.mjs` (also mirrored in `src/views/index-shell.html`) | Phase 129 | ✅ Icon-prefixed `console.log/warn/error` |
-| Client runtime errors | Scattered `console.warn/error` in panels, repositories, presenters | — | ⚠️ Unstructured, no redaction standard |
-| Server operational logs | Scattered `console.log/warn/error` in `server.js`, repositories, presenters | — | ⚠️ Verbose, includes sensitive fields |
+| Server boot/DB lifecycle | `server/db-lifecycle.js`, `server/bootstrap/database.mjs`, and `src/utils/BootLog.mjs` | PR-R1.9 / PR-R2.1 | ✅ Lifecycle/readiness and boot milestones are documented; legacy console mirroring remains during migration |
+| Client runtime errors | Legacy `console.warn/error` calls in panels, repositories, and presenters | `src/utils/Logger.mjs` | ⚠️ Migration incomplete; use the logger for new callers |
+| Server operational logs | Legacy `console.log/warn/error` calls in `server.js`, repositories, and presenters | `server/operational-log.js` | ⚠️ Migration incomplete; targeted sensitive callers have been redacted |
 
 ### Console level policy
 
@@ -70,6 +70,8 @@
 | `console.log` | Boot milestones and explicit user-facing system messages (via `BootLog.mjs` or equivalent) | Server + client |
 
 **Rule:** never use `console.log` for error paths in production code; use `console.error` so DevTools filter rules and CI log scrapers can separate signal from noise.
+
+**CSRF exceptions:** ordinary cookie-authenticated state-changing `/api` routes require same-origin `Origin`/`Referer` validation and a session-bound CSRF token. Read-only GET/HEAD/OPTIONS requests are exempt; login initiation and the OAuth callback remain GET compatibility flows, and the legacy GET logout redirect is a documented exception that must not be used for new callers. The POST logout flow remains the canonical mutation path.
 
 ### Sensitive data redaction rules
 
@@ -90,7 +92,7 @@ The following must **never** appear in any log line, structured or unstructured:
 - `src/presenters/SituationReportPresenter.mjs` no longer logs mission labels, timestamps, or weather-table data.
 
 **Remaining migration work:**
-- Other legacy `console.*` calls remain and are tracked by `npm run audit:console` (currently 210 blocking findings after this slice).
+- Other legacy `console.*` calls remain and are tracked by `npm run audit:console` (currently 210 reported blocking-level findings after this slice; the command remains non-blocking during migration).
 
 ### Client-side logging helper
 
@@ -116,7 +118,7 @@ Excessive debug logging is a maintenance and performance burden. Targets for red
 - `src/presenters/SituationReportPresenter.mjs`: context and weather-table logging removed
 - `src/components/logicTuner/logicTuner.html`: ~10 `console.log` lines per load → reduce to cache hit and final state only
 
-All removed logs should be gated behind a `DEBUG` environment flag or a `BootLog` level check so they can be re-enabled during incident investigation without a code change.
+Retained diagnostic logs must be gated behind a `DEBUG` environment flag or a `BootLog` level check. Logs already removed for sensitive-data or noise reasons are not re-enabled casually; incident diagnostics should use a reviewed temporary deployment change or a new redacted logger event, followed by removal or rollback.
 
 ### ESLint enforcement
 
@@ -134,13 +136,13 @@ Exception mechanism: `// eslint-disable-next-line no-restricted-syntax` with a o
 3. Check `[SECURITY]` JSON lines for auth/CSRF/rate-limit events
 4. Check `[OPERATIONAL]` JSON lines for DB/provider failures
 5. On the client, filter DevTools by `[MODULE]` prefix to isolate the affected surface
-6. If logs are insufficient, re-run with `DEBUG=1` (or equivalent) to re-enable the reduced debug logs
+6. If retained diagnostics are insufficient, use the approved `DEBUG=1` (or equivalent) deployment setting; do not restore removed sensitive-data logs, and record any temporary diagnostic change for rollback
 
 ### Tools
 
-- **Server:** structured JSON lines to `stderr` (current `console.warn`/`console.error`); redirect `stderr` to your log transport (systemd, Docker, Papertrail, etc.)
+- **Server:** security and migrated operational events emit structured JSON lines to `stderr` (current `console.warn`/`console.error`); redirect `stderr` to your log transport (systemd, Docker, Papertrail, etc.). Legacy callers remain until PR-R5.8 is complete.
 - **Client:** DevTools filter by prefix (`[FavouritesPanel]`, `[API]`, `[SECURITY]`); no remote client logging in current codebase
-- **CI:** `npm test` runs the focused logger tests; `npm run audit:console` reports bare `console.` calls outside the allowlist and is wired into `check:all` as a non-blocking migration report until the remaining legacy calls are removed.
+- **CI:** `npm test` runs the focused logger tests; `npm run audit:console` reports bare `console.` calls outside the allowlist and is wired into `check:all` as a non-blocking migration report until the remaining legacy calls are removed. Do not treat its current output as a passing logging gate.
 
 ## Emergency Contacts
 Fill in with your team's actual contacts:

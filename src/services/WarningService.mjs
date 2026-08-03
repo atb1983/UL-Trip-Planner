@@ -143,8 +143,12 @@ export const WarningService = {
 
       const maxWind = Math.max(...daySlots.map(s => s.wind || 0));
       const maxRain = Math.max(...daySlots.map(s => s.rain || 0));
-      const minFeel = Math.min(...daySlots.map(s => parseInt(s.feel) || 99));
-      const maxTemp = Math.max(...daySlots.map(s => parseInt(s.temp) || -99));
+      // BUGFIX (falsy-0): `parseInt(s.feel) || 99` treated a genuine 0°C
+      // minimum as "missing" (0 is falsy) and substituted 99, which made
+      // `minFeel < THERMAL_ADVISORY_LOW` always false — exactly-freezing
+      // days silently lost their cold hazard. Same class for maxTemp.
+      const minFeel = Math.min(...daySlots.map(s => { const n = parseInt(s.feel, 10); return Number.isFinite(n) ? n : 99; }));
+      const maxTemp = Math.max(...daySlots.map(s => { const n = parseInt(s.temp, 10); return Number.isFinite(n) ? n : -99; }));
 
       if (title.includes('wind') && maxWind >= T.WIND_ADVISORY) return true;
       if (title.includes('rain') && maxRain >= T.RAIN_ADVISORY) return true;
@@ -314,7 +318,11 @@ export const AdviceModules = {
       if (!ctx.dogComing || !(ctx.activity || "").toLowerCase().includes("run")) return;
 
       const slots = ctx.weatherObj?.missionSlots || [];
-      const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
+      // BUGFIX (falsy-0): the `parseInt(ctx.feel) || ctx.temp` fallback
+      // treated a real 0°C RealFeel as "missing" and substituted the air
+      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware.
+      const fallbackFeel = (() => { const n = parseInt(ctx.feel, 10); return Number.isFinite(n) ? n : (ctx.temp || 0); })();
+      const f = slots.length > 0 ? Math.max(...slots.map(s => { const n = parseInt(s.feel, 10); return Number.isFinite(n) ? n : -Infinity; })) : fallbackFeel;
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
 
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";
@@ -336,7 +344,11 @@ export const AdviceModules = {
       if (!ctx.dogComing || !(ctx.activity || "").toLowerCase().includes("cycl")) return;
 
       const slots = ctx.weatherObj?.missionSlots || [];
-      const f = slots.length > 0 ? Math.max(...slots.map(s => parseInt(s.feel))) : (parseInt(ctx.feel) || ctx.temp || 0);
+      // BUGFIX (falsy-0): the `parseInt(ctx.feel) || ctx.temp` fallback
+      // treated a real 0°C RealFeel as "missing" and substituted the air
+      // temperature — a 0°C run day could be mis-graded. Parse NaN-aware.
+      const fallbackFeel = (() => { const n = parseInt(ctx.feel, 10); return Number.isFinite(n) ? n : (ctx.temp || 0); })();
+      const f = slots.length > 0 ? Math.max(...slots.map(s => { const n = parseInt(s.feel, 10); return Number.isFinite(n) ? n : -Infinity; })) : fallbackFeel;
       const h = slots.length > 0 ? Math.max(...slots.map(s => s.humidity || 0)) : (ctx.humidity || 0);
 
       const humAlert = (h >= 70 && f >= 18) ? " ⚠️ High humidity detected; panting is less effective, significantly increasing heatstroke risk." : "";

@@ -154,7 +154,7 @@ async function main() {
   // Also drops the previous `Ajv.default ? ... : ...` ternary — ajv v8 returns
   // the class directly from `import Ajv from 'ajv'` (ESM default export), so a
   // plain `new Ajv({...})` is sufficient and avoids the fragile interop fallback
-  // if a future ajv patch changes the CJS<->ESM wrapper shape.
+  // if a future ajv patch changes the CJS↔ESM wrapper shape.
   const ajv = new Ajv({ allErrors: false, strict: 'log' });
   const rows = [];
 

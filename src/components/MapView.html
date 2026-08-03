@@ -1833,7 +1833,18 @@
       return;
     }
     if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-      if (typeof globalShowToast === 'function') {
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
+          var toast = typeof globalShowToast === 'function' ? globalShowToast : null;
+          if (status.state === 'denied') {
+            if (toast) toast('Location access is blocked. Grant permission in your browser settings.', 'error');
+          } else {
+            if (toast) toast('Geolocation is not supported in this browser.', 'error');
+          }
+        }).catch(function () {
+          if (typeof globalShowToast === 'function') globalShowToast('Geolocation is not supported in this browser.', 'error');
+        });
+      } else if (typeof globalShowToast === 'function') {
         globalShowToast('Geolocation is not supported in this browser.', 'error');
       }
       return;

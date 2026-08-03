@@ -11,11 +11,11 @@
  *
  * Origin (Phase 51 PR-N4 cycle-fix prequel):
  *   src/controllers/ModalsController.html:952 had a JSDoc comment containing the ASCII arrow
- *   `BASIC <-> PRO`. A tooling-time parse5 threw
+ *   `BASIC ↔ PRO`. A tooling-time parse5 threw
  *     "invalid-first-character-of-tag-name at ...:28818:28"
  *   because the JSDoc was inside a `<script>` block and that toolchain
  *   didn't honor the HTML5 raw-text-tokenization rule for `<script>`
- *   contents for `<X` patterns. The fix shipped: swap every ` <-> ` for
+ *   contents for `<X` patterns. The fix shipped: swap every ` ↔ ` for
  *   Unicode `↔` (U+2194 LEFT-RIGHT ARROW). This lint prevents the next
  *   maintainer from reintroducing the same shape.
  *
@@ -27,7 +27,7 @@
  *
  * Scope:
  *   • Only COMMENT context is scanned. JS code outside of a `/* ... *\/`
- *     block or `// ...` line is NEVER matched, so `if (x <= 5)` in code is
+ *     block or `// ...` line is NEVER matched, so `if (x ≤ 5)` in code is
  *     safe.
  *
  * Comment kinds scanned:
@@ -67,7 +67,7 @@ const FRAGILE_RE = /<[-=!?]/g;
 // fragile 2-char match is the start of a KNOWN LEGITIMATE sequence.
 // ---------------------------------------------------------------------------
 const SAFE_OPENERS = [
-  // HTML comment opener + CDATA opener family (`<!-- ...-->`, `<![CDATA[ ... ]]>`).
+  // HTML comment opener + CDATA opener family (`<!-- ...-->`, `&lt;![CDATA[ ... ]]>`).
   { name: 'html-comment-or-cdata',  test: (t, i) => t[i] === '<' && t[i + 1] === '!' && t[i + 2] === '-' },
   // HTML DOCTYPE prologue (`<!DOCTYPE html>`). Phase 51 PR-N4 addition:
   // a JSDoc example literally documenting `<!DOCTYPE html>` should NOT be
@@ -85,9 +85,9 @@ const SAFE_OPENERS = [
   // excluded.
   { name: 'gas-template-escape',    test: (t, i) => t[i] === '<' && t[i + 1] === '?' && t[i + 2] === '=' },
   // Generic Apps Script expression opener (`<? expr ?>`). Matches when
-  // `<?` is followed by whitespace or identifier-start chars (a regulator
+  // `&lt;?` is followed by whitespace or identifier-start chars (a regulator
   // "trusted" positive description, not a "we don't know so we don't
-  // flag" exclusion list — the latter admits `<?>`, `<?&`, `<?#` etc.,
+  // flag" exclusion list — the latter admits `&lt;?>`, `&lt;&`, `&lt;#` etc.,
   // none of which are legit Apps Script eval-print). Phase 51 PR-N4
   // round-3 polish: positive description per code-review feedback;
   // coverage stopped here at 8 inventoried docstring occurrences.
@@ -95,10 +95,10 @@ const SAFE_OPENERS = [
       if (t[i] !== '<' || t[i + 1] !== '?') return false;
       const next = t[i + 2];
       if (next === undefined) return false;
-      // Apps Script eval-print: `<?` followed by whitespace, identifier-start
+      // Apps Script eval-print: `&lt;?` followed by whitespace, identifier-start
       // letter (a-z, A-Z), `_`, or `$`. This precisely captures the docstring
       // shapes `<? var x = ... ?>` / `<? const f() => ... ?>` / `<? let ... ?>`
-      // while rejecting `<?>`, `<?&`, `<?#`, and any other weird opener.
+      // while rejecting `&lt;?>`, `&lt;&`, `&lt;#`, and any other weird opener.
       return /^\s|[A-Za-z_$]$/.test(next);
     }
   },
@@ -167,7 +167,7 @@ if (targetFiles.length === 0) {
 // literals like `"https://x.tld/foo//bar"` where the bare `//` is just a
 // URL-path separator, NOT a comment marker. The trade-off: trailing
 // comments like `} // note` after a closing brace on the same line are
-// not captured; acceptable, since the truck-bug pattern (`<->` inside a
+// not captured; acceptable, since the truck-bug pattern (`↔` inside a
 // JSDoc block) is line-start-of-line in practice.
 //
 // `JS_BLOCK_COMMENT_RE` has no analogous start-anchored form because

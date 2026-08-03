@@ -1576,6 +1576,12 @@ function globalRefreshDashboardExtras() {
  *   Yellow     — server reachable but DB is not ready (api/health returns db:false)
  *   Gray       — offline or server unreachable (fetch failed)
  *
+ * PR-R1.10: the OFFLINE tier is read synchronously from ConnectionMonitor
+ * (which bridges back into this function on every state transition), so the
+ * badge turns gray instantly when connectivity drops instead of waiting for
+ * a doomed /api/health fetch to fail. Online/degraded still runs the async
+ * health check for the green/yellow server+DB tiers.
+ *
  * Called on boot and periodically (every 60s) to keep indicators fresh.
  */
 function globalUpdateStatusBadges() {
@@ -1637,27 +1643,53 @@ function globalUpdateStatusBadges() {
     locText.innerText = '';
   }
 
-  // ── Connection badge (async health check) ──
+  // ── Connection badge (monitor-aware offline tier + async health check) ──
   if (connBadge) {
     const connTooltip = connBadge.querySelector('.custom-tooltip');
-    fetch('/api/health')
-      .then(r => r.json())
-      .then(data => {
-        if (data.db === true) {
-          connBadge.style.background = '#2ecc71';
-          connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
-          if (connTooltip) connTooltip.innerText = 'Connected — live data from server.';
-        } else {
-          connBadge.style.background = '#f59e0b';
-          connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
-          if (connTooltip) connTooltip.innerText = 'Server reachable — database not ready.';
-        }
-      })
-      .catch(() => {
-        connBadge.style.background = '#4a5568';
-        connBadge.style.boxShadow = 'none';
-        if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
-      });
+    // PR-R1.10: the offline tier comes from ConnectionMonitor, not the health
+    // fetch. ConnectionMonitor bridges into this function on every state
+    // transition (see src/services/ConnectionMonitor.mjs _emit), so flipping
+    // offline paints gray synchronously — no wait for a fetch that is
+    // guaranteed to fail. Monitor absent (pre-boot / non-shell pages) falls
+    // through to the health check, preserving the old behavior.
+    const readMonitorStatus = () =>
+      (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.getStatus === 'function')
+        ? window.ConnectionMonitor.getStatus()
+        : null;
+    const monitorStatus = readMonitorStatus();
+    if (monitorStatus === 'offline') {
+      connBadge.style.background = '#4a5568';
+      connBadge.style.boxShadow = 'none';
+      if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
+    } else {
+      // Online / degraded / monitor absent → server reachability check.
+      fetch('/api/health')
+        .then(r => r.json())
+        .then(data => {
+          // Race guard: connectivity may have dropped while the health fetch
+          // was in flight (the monitor bridge already painted gray). Re-check
+          // before painting green/yellow so a stale success can't override the
+          // offline state.
+          if (readMonitorStatus() === 'offline') return;
+          if (data.db === true) {
+            connBadge.style.background = '#2ecc71';
+            connBadge.style.boxShadow = '0 0 8px rgba(46,204,113,0.6)';
+            if (connTooltip) connTooltip.innerText = 'Connected — live data from server.';
+          } else {
+            connBadge.style.background = '#f59e0b';
+            connBadge.style.boxShadow = '0 0 8px rgba(245,158,11,0.6)';
+            if (connTooltip) connTooltip.innerText = 'Server reachable — database not ready.';
+          }
+        })
+        .catch(() => {
+          // Server unreachable (network looks up, server down) — same gray
+          // as offline. A genuine connection drop is already caught by the
+          // monitor tier above and will repaint on the next transition.
+          connBadge.style.background = '#4a5568';
+          connBadge.style.boxShadow = 'none';
+          if (connTooltip) connTooltip.innerText = 'Offline — using cached data.';
+        });
+    }
   }
 
   // ── Network badge (Phase 103 PR-N): uses the Network Information API
@@ -1771,7 +1803,18 @@ window.globalHandleLocationBadgeClick = function(event, el) {
    const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
 
    if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-     if (typeof globalShowToast === 'function') {
+     // Check if permission was denied vs. truly unsupported.
+     if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+       navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
+         if (status.state === 'denied') {
+           globalShowToast('Location access is blocked. Grant permission in your browser settings.', 'error');
+         } else {
+           globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
+         }
+       }).catch(function () {
+         globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
+       });
+     } else if (typeof globalShowToast === 'function') {
        globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
      }
      return;

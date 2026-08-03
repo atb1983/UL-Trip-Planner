@@ -153,7 +153,7 @@ export const WeatherProcessingService = {
     }
 
     const T = getThresholds();
-    // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now <= 0ºC Feel.
+    // Aligning critical thermal thresholds with AdviceEngine: Critical Cold is now at or below 0ºC Feel.
     if (minFeel <= 0 || maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH) {
       const isHot = maxTemp >= T.THERMAL_CRITICAL_HIGH || maxFeel >= T.THERMAL_CRITICAL_HIGH;
       score -= 25; explanation += `• -25: Critical ${isHot ? 'Heat' : 'Cold'} Hazard\n`;

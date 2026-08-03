@@ -57,7 +57,10 @@ const path = require('node:path');
   assert.doesNotMatch(routeSource, /bcrypt\.|crypto\.randomBytes/);
 
   // The global middleware is the CSRF boundary for the extracted router.
-  assert.match(middlewareSource, /app\.use\('\/api', createCsrfProtection\(\{ env \}\)\)/);
+  // PR-R2.1 formats the mount multi-line (`app.use('/api', createCsrfProtection({\n  env, ...`)),
+  // so the assertion matches the object-literal start + first property rather than
+  // a single-line form that the extracted source never emits.
+  assert.match(middlewareSource, /app\.use\('\/api', createCsrfProtection\(\{\s*env\b/);
   assert.match(routeSource, /router\.get\('\/verify-email\/:token', rateLimits\.verifyEmail/);
   assert.match(routeSource, /router\.get\('\/google', rateLimits\.oauth/);
   assert.match(routeSource, /router\.get\('\/google\/callback', rateLimits\.oauth/);

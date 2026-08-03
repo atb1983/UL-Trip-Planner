@@ -411,7 +411,7 @@ function stripJsLineComments(content) {
  *
  * Scope caveat: the helper is filename-blind — a literal `<!--`
  * substring appearing inside a `<script>` block (e.g. as part of a
- * regex like `/<!--/` or a string literal `'<--' + '-->'`) WOULD be
+ * regex like `/<!--/` or a string literal `'&lt;--' + '&gt;--'`) WOULD be
  * matched and stripped through to the next `-->`. The codebase is
  * verified clean of such patterns, but a future regression could
  * silently corrupt JS. If that ever surfaces, harden the walk by
