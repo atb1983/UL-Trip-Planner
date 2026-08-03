@@ -297,6 +297,7 @@ const exportBridge =
   '\n;globalThis._renderPresetInfoItem = _renderPresetInfoItem;\n' +
   '\n;globalThis._renderPresetInfoGroup = _renderPresetInfoGroup;\n' +
   '\n;globalThis.buildFirstRunSuccessMessage = buildFirstRunSuccessMessage;\n' +
+  '\n;globalThis._buildWelcomeGreetingHTML = _buildWelcomeGreetingHTML;\n' +
   // Expose the two _ensure*Styles helpers so the idempotency tests
   // can fire them through sandbox._ensureX() directly (without going
   // through a separate script-body runInContext call that would
@@ -315,6 +316,7 @@ const {
   _presetInfoEscapeHtml, _t, _groupPluginsByCategory,
   _renderPresetInfoItem, _renderPresetInfoGroup,
   _buildPresetInfoPanelHTML, buildFirstRunSuccessMessage,
+  _buildWelcomeGreetingHTML,
 } = sandbox;
 
 if (typeof _presetInfoEscapeHtml !== 'function') {
@@ -497,6 +499,18 @@ async function runTests() {
   });
 
   // ── 6. buildFirstRunSuccessMessage — conditional + hint ───────
+  await tester.group('buildWelcomeGreetingHTML — escaped username + fallback', (t) => {
+    const html = _buildWelcomeGreetingHTML('<Scout>');
+    t.assert(html.includes('data-i18n="onboarding.welcome.fresh.greeting"'),
+      'greeting carries the canonical i18n key');
+    t.assert(html.includes('data-username="&lt;Scout&gt;"'),
+      'username is escaped in the interpolation data attribute');
+    t.assert(html.includes('Welcome, &lt;Scout&gt;!'),
+      'English fallback includes the escaped username');
+    t.assert(!_buildWelcomeGreetingHTML('   ').includes('Welcome, !'),
+      'blank usernames fall back to Explorer');
+  });
+
   await tester.group('buildFirstRunSuccessMessage — phase-51 builder', (t) => {
     let msg = buildFirstRunSuccessMessage(0, 0, 0, null);
     t.assert(msg.includes('Successfully configured workspace and imported:'),

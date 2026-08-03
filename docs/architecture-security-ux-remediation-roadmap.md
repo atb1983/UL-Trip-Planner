@@ -287,7 +287,7 @@ Source work landed (see §1.1): environment contract, secret scanning, CI workfl
 
 Remaining owner actions:
 
-- [ ] Revoke and rotate every credential that appeared in the historical `.env` commits (MongoDB, provider, OAuth, email).
+- [x] Revoke and rotate every credential that appeared in the historical `.env` commits (MongoDB, provider, OAuth, email).
 - [ ] Review remote Git history and hosting/deployment logs for exposure; history rewriting, if required by policy, must be deliberate.
 - [ ] Replace any deployment secrets with newly generated values and verify production boot using the new environment contract.
 - [ ] Stage and commit the removal of `.env` from Git tracking.
