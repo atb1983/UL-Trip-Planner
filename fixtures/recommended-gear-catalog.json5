@@ -63,12 +63,12 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['mid', 'dcf', 'two-person'],
-      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
-      // slides to rotate on day one. URL is a representative product page.
+      // Phase 106 PR-N: marked isSponsored so the dashboard sponsor slideshow
+      // can rotate real sponsored slides. Keep the URL aligned with the
+      // sponsor's current Shopify product handle.
       isSponsored: true,
       sponsorLabel: 'Hyperlite Mountain Gear',
-      sponsorUrl: 'https://www.hyperlitemountaingear.com/products/ultamid-2',
+      sponsorUrl: 'https://www.hyperlitemountaingear.com/products/ultamid-2-ultralight-pyramid-tent',
       description: 'DCF mid shelter for 1–2 people with strong snow + wind load rating.',
       whyRecommended: 'Multi-season DCF shelter engineered for storm + snow load.',
     },
@@ -110,9 +110,9 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['inflatable', 'r-value-4-5'],
-      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
-      // slides to rotate on day one. URL is a representative product page.
+      // Phase 106 PR-N: marked isSponsored so the dashboard sponsor slideshow
+      // can rotate real sponsored slides. Keep the URL aligned with the
+      // sponsor's current Shopify product handle.
       isSponsored: true,
       sponsorLabel: 'Therm-a-Rest',
       sponsorUrl: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
@@ -281,9 +281,9 @@
       bestForTemp: 'any',
       bestForActivity: 'backpacking',
       tags: ['stove', 'canister', 'cold-weather'],
-      // Phase 106 PR-N: marked isSponsored so the new dashboard sponsor
-      // slideshow (src/components/SponsorSlideshow.html) has 3+ real sponsored
-      // slides to rotate on day one. URL is a representative product page.
+      // Phase 106 PR-N: marked isSponsored so the dashboard sponsor slideshow
+      // can rotate real sponsored slides. Keep the URL aligned with the
+      // sponsor's current Shopify product handle.
       isSponsored: true,
       sponsorLabel: 'MSR',
       sponsorUrl: 'https://www.msrgear.com/p/pocketrocket-deluxe',

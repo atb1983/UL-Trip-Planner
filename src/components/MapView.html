@@ -257,30 +257,25 @@
     font-family: 'Outfit', monospace; letter-spacing: 0.3px;
   }
 
-  /* ── Read-only preview (MapPanel condensed + SavedRoutes preview) ──
-     When #map-view-modal is mounted into a read-only container
-     (.mp-cond-map = MapPanel condensed, .map-readonly = SavedRoutes
-     preview), hide ALL map chrome — header toolbar, elevation profile,
-     sidebar, footer buttons, zoom + action controls, compass rose,
-     context popover — so only the bare map renders. Pan/zoom gestures
-     still work (only *buttons* are hidden; the scale bar stays).
-     Full view (mp-map) and draw mode keep every control. */
-  #map-inline-container.mp-cond-map #map-view-modal .map-header,
-  #map-inline-container.mp-cond-map #map-view-modal .map-elevation-profile,
-  #map-inline-container.mp-cond-map #map-view-modal .map-sidebar,
-  #map-inline-container.mp-cond-map #map-view-modal .map-footer,
-  #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
-  #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
-  #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
-  #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-  #map-inline-container.map-readonly #map-view-modal .map-header,
-  #map-inline-container.map-readonly #map-view-modal .map-elevation-profile,
-  #map-inline-container.map-readonly #map-view-modal .map-sidebar,
-  #map-inline-container.map-readonly #map-view-modal .map-footer,
-  #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
-  #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
-  #map-inline-container.map-readonly #map-view-modal .map-compass-rose,
-  #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
+  /* ── Inline map: hide all old MapView modal chrome ──
+     When the singleton #map-view-modal is mounted into #map-inline-container
+     (panel inline mode), the modal's own header, sidebar, footer, elevation
+     profile, zoom controls, toolbar button, compass, and context popover
+     are hidden. Each panel (MapPanel, SavedRoutesPanel) provides its own
+     chrome via the inspector slot. The old modal chrome only shows when
+     globalOpenMapView is called in full-screen modal mode (not inline).
+
+     Applied to ANY #map-inline-container descendant, regardless of class.
+     Pan/zoom gestures still work via Leaflet's own controls. */
+  #map-inline-container #map-view-modal .map-header,
+  #map-inline-container #map-view-modal .map-elevation-profile,
+  #map-inline-container #map-view-modal .map-sidebar,
+  #map-inline-container #map-view-modal .map-footer,
+  #map-inline-container #map-view-modal .leaflet-control-zoom,
+  #map-inline-container #map-view-modal .map-actions-ctrl,
+  #map-inline-container #map-view-modal .map-compass-rose,
+  #map-inline-container #map-view-modal .map-ctx-popover,
+  #map-inline-container #map-view-modal .map-toolbar {
     display: none !important;
   }
 </style>
@@ -990,9 +985,10 @@
 
       // Read-only detection — view-only maps mark their #map-inline-container
       // with a read-only marker class: the condensed MapPanel preview uses
-      // mp-cond-map (full view uses mp-map); the SavedRoutesPanel preview uses
-      // map-readonly. Draw mode containers have neither class, so they stay
-      // fully interactive.
+      // mp-cond-map; the SavedRoutesPanel preview + draw mode and the MapPanel
+      // read-only viewer use map-readonly. Full interactive views (mp-map)
+      // do NOT carry either class so waypoint drafting, measurement, and
+      // context menus stay enabled.
       function _isReadOnlyMap() {
         var ic = document.getElementById('map-inline-container');
         return !!(ic && (ic.classList.contains('mp-cond-map') || ic.classList.contains('map-readonly')));

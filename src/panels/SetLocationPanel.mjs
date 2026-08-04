@@ -152,6 +152,24 @@
   var _unsub = function() {};
   var _mapOnClose = null;
 
+  // Keep the panel in sync with the canonical map-plugin gate used by the
+  // shared location input and MapView. The localStorage fallback keeps this
+  // panel safe in isolated/test contexts where MapView has not loaded yet.
+  function _isMapPluginEnabled() {
+    try {
+      var owner = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
+        ? window.parent
+        : (typeof window !== 'undefined' ? window : null);
+      if (owner && typeof owner.globalIsMapPluginEnabled === 'function') {
+        return owner.globalIsMapPluginEnabled();
+      }
+      return !(typeof window !== 'undefined' && window.localStorage
+        && window.localStorage.getItem('plugin_map') === 'false');
+    } catch (_) {
+      return true;
+    }
+  }
+
   function _getContentHtml(hasLocation, home) {
     var html = '<div class="sl-root">'
       + '<div class="sl-root-inner">'
@@ -191,7 +209,9 @@
       + '<button class="sl-clear-btn" id="setloc-clear" type="button" aria-label="Clear" hidden>✕</button>'
       + '</div>'
       + '<button class="sl-gps-btn" id="setloc-gps" type="button" aria-label="Use my current location">📍</button>'
-      + '<button class="sl-map-btn" id="setloc-map" type="button" aria-label="Pick on map">🗺️</button>'
+      + (_isMapPluginEnabled()
+        ? '<button class="sl-map-btn" id="setloc-map" type="button" aria-label="Pick on map">🗺️</button>'
+        : '')
       + '</div>'
       + '<div class="sl-validation-row" id="setloc-status" role="status" aria-live="polite">'
       + '<span class="sl-validation-icon" id="setloc-status-icon"></span>'
@@ -476,6 +496,12 @@
     }
 
     function doMap() {
+      if (!_isMapPluginEnabled()) {
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('In-app map is disabled in Preferences.', 'info');
+        }
+        return;
+      }
       _mapOnClose = function(center) {
         if (!center || typeof center.lat !== 'number' || typeof center.lon !== 'number') return;
         _reverseGeocode(center.lat, center.lon).then(function(name) {

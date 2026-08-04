@@ -580,29 +580,8 @@ var LOCATION_PICKER_TEMPLATE = `
   <div class="td-picker-body td-location-picker-body">
     <!-- Search Bar (Primary focus) -->
     <div class="td-location-search-card">
-      <div class="td-picker-search">
-        <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
-        <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search mountain, trail, city..." autocomplete="off" />
-        <button type="button" class="td-picker-search-validate" id="td-picker-search-validate-btn" aria-label="Validate location">✓ VALIDATE</button>
-      </div>
-    </div>
-
-    <!-- Primary Quick Actions Grid -->
-    <div class="td-location-primary-actions">
-      <button type="button" class="td-loc-act-card" id="td-picker-gps" aria-label="Use my current location">
-        <span class="ico">📍</span>
-        <div class="txt">
-          <span class="main">My Location</span>
-          <span class="sub">Use GPS sensor</span>
-        </div>
-      </button>
-      <button type="button" class="td-loc-act-card" id="td-picker-map" aria-label="Pick on map">
-        <span class="ico">🗺️</span>
-        <div class="txt">
-          <span class="main">Pick on Map</span>
-          <span class="sub">Interactive map</span>
-        </div>
-      </button>
+      ${tdGetTripDesignerLocationInputHtml()}
+      <div class="td-picker-results" id="td-picker-results" hidden aria-live="polite"></div>
     </div>
 
     <!-- Secondary Collapsible Sections: Favourites & Discover -->
@@ -1614,8 +1593,8 @@ function globalMountTripDesignerView(canvasEl, props) {
     var pill = ev.target.closest('#td-pill-origin, #td-pill-dest');
     if (pill) {
       window.__activePickerField = pill.id === 'td-pill-origin' ? 'origin' : 'destination';
-      // Wire search validation on next frame (picker opens async)
-      setTimeout(function () { tdWireLocationSearchValidation(); }, 100);
+      // The canonical LocationInput instance is initialized with the picker
+      // and owns validation/GPS/map behavior; no second validator is needed.
     }
   };
   canvasEl.addEventListener('click', _tdPillDelegation);
@@ -2255,7 +2234,7 @@ function tdWireHeader(canvasEl) {
 function tdOpenLocationPicker(canvasEl, field) {
   if (!canvasEl) return;
   _tdPickerField = field;
-  var _tdPendingLocation = null;
+  _tdPendingLocation = null;
   var panel = document.getElementById('td-picker-panel');
   if (!panel) return;
 
@@ -2272,16 +2251,12 @@ function tdOpenLocationPicker(canvasEl, field) {
     var cancelBtn = panel.querySelector('#td-picker-cancel');
     if (saveBtn) {
       saveBtn.addEventListener('click', function () {
-        if (_tdPendingLocation) {
-          tdSetField(canvasEl, _tdPickerField || 'origin', _tdPendingLocation);
-          var _tdPendingLocation = null;
-          tdCloseLocationPicker();
-        }
+        tdCommitPendingLocation(canvasEl);
       });
     }
     if (cancelBtn) {
       cancelBtn.addEventListener('click', function () {
-        var _tdPendingLocation = null;
+        _tdPendingLocation = null;
         tdCloseLocationPicker();
       });
     }
@@ -2295,9 +2270,19 @@ function tdOpenLocationPicker(canvasEl, field) {
   // Populate the discover section.
   tdPopulateDiscoverSection(canvasEl, field);
 
-  // Reset search.
-  var searchInput = document.getElementById('td-picker-search');
-  if (searchInput) { searchInput.value = ''; }
+  // Reset the shared location input for the active draft field.
+  var searchInput = document.getElementById('td-picker-in');
+  if (searchInput) {
+    searchInput.__tdMapField = field;
+    searchInput.value = (_tdPendingLocation && _tdPendingLocation.field === field)
+      ? _tdPendingLocation.name
+      : (tdGetState()[field] || '');
+    delete searchInput.dataset.validated;
+    delete searchInput.dataset.lat;
+    delete searchInput.dataset.lon;
+    delete searchInput.dataset.resolvedName;
+    if (typeof searchInput.syncComponentUI === 'function') searchInput.syncComponentUI();
+  }
   var results = document.getElementById('td-picker-results');
   if (results) { results.hidden = true; results.innerHTML = ''; }
 }
@@ -2310,7 +2295,11 @@ function tdCloseLocationPicker() {
   setTimeout(function () {
     if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
   }, 350);
+  if (typeof window !== 'undefined' && typeof window.globalClearLocationMapCallback === 'function') {
+    window.globalClearLocationMapCallback('td-picker');
+  }
   _tdPickerField = null;
+  _tdPendingLocation = null;
   if (_tdPickerSearchTimer) { clearTimeout(_tdPickerSearchTimer); _tdPickerSearchTimer = null; }
 }
 
@@ -2435,8 +2424,7 @@ function tdWirePickerItems(canvasEl, field) {
       item.onclick = function () {
         var place = item.getAttribute('data-place');
         if (place) {
-          tdSetField(canvasEl, field || _tdPickerField || 'origin', place);
-          tdCloseLocationPicker();
+          tdStageCanonicalLocation(canvasEl, field || _tdPickerField || 'origin', { name: place });
         }
       };
     })(items[i]);
@@ -2447,7 +2435,7 @@ function tdWirePickerItems(canvasEl, field) {
 function tdHandlePickerSearch(canvasEl) {
   if (_tdPickerSearchTimer) clearTimeout(_tdPickerSearchTimer);
   _tdPickerSearchTimer = setTimeout(function () {
-    var input = document.getElementById('td-picker-search');
+    var input = document.getElementById('td-picker-in');
     var results = document.getElementById('td-picker-results');
     if (!input || !results) return;
     var q = (input.value || '').trim();
@@ -2482,24 +2470,24 @@ function tdWirePickerClose() {
   var closeBtn = document.getElementById('td-picker-close');
   var backBtn = document.getElementById('td-picker-back');
   if (closeBtn) {
-    closeBtn.addEventListener('click', function () { var _tdPendingLocation = null; tdCloseLocationPicker(); });
+    closeBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
   }
   if (backBtn) {
-    backBtn.addEventListener('click', function () { var _tdPendingLocation = null; tdCloseLocationPicker(); });
+    backBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
   }
   // Escape key closes the panel.
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && _tdPickerField) { var _tdPendingLocation = null; tdCloseLocationPicker(); }
+      if (ev.key === 'Escape' && _tdPickerField) { _tdPendingLocation = null; tdCloseLocationPicker(); }
     });
   }
 }
 
 function tdWirePickerSearch(canvasEl) {
-  var searchInput = document.getElementById('td-picker-search');
-  if (searchInput) {
-    searchInput.addEventListener('input', function () { tdHandlePickerSearch(canvasEl); });
-  }
+  // The canonical LocationInput owns input/validation events. Its resolve
+  // callback stages the result for the Trip Designer Apply button, so do not
+  // attach the legacy debounced search listener here.
+  if (!canvasEl) return;
 }
 
 function tdWirePickerAccordions() {
@@ -2524,25 +2512,12 @@ function tdWirePickerAccordions() {
 }
 
 function tdWirePickerActions(canvasEl) {
-  var gpsBtn = document.getElementById('td-picker-gps');
-  if (gpsBtn) {
-    gpsBtn.addEventListener('click', function () {
-      tdRequestLocation(canvasEl, _tdPickerField || 'origin');
-      tdCloseLocationPicker();
-    });
-  }
-  var mapBtn = document.getElementById('td-picker-map');
-  if (mapBtn) {
-    mapBtn.addEventListener('click', function () {
-      tdCloseLocationPicker();
-      tdOpenMapLocationPicker(canvasEl, _tdPickerField || 'origin');
-    });
-  }
-  var validateBtn = document.getElementById('td-picker-search-validate');
-  if (validateBtn) {
-    validateBtn.addEventListener('click', function () {
-      tdValidateCurrentPill(canvasEl);
-    });
+  // Validation, GPS, and map controls are owned by the shared
+  // LocationInput initializer. The fallback input used in isolated tests
+  // keeps only the legacy validate hook below.
+  var validateBtn = document.getElementById('td-picker-validate-btn');
+  if (validateBtn && typeof window.globalInitLocationComponent !== 'function') {
+    validateBtn.addEventListener('click', function () { tdValidateCurrentPill(canvasEl); });
   }
 }
 
@@ -2552,6 +2527,7 @@ function tdWirePickerPanel(canvasEl) {
   tdWirePickerSearch(canvasEl);
   tdWirePickerAccordions();
   tdWirePickerActions(canvasEl);
+  tdInitTripDesignerLocationInput(canvasEl);
 }
 
 /** Validate the current pill value via reverse geocode, show toast. */
@@ -2723,6 +2699,102 @@ function tdWireWhere(canvasEl) {
 // ─── Location picker panel ──────────────────────────────────────────────
 var _tdPickerField = null;
 var _tdPickerSearchTimer = null;
+var _tdPendingLocation = null;
+
+/**
+ * Use the shared LocationInput renderer for Trip Designer's temporary picker.
+ * The fallback keeps the view mountable in isolated tests/early boot, while
+ * the production shell always has LocationInput.html included before this
+ * module.
+ */
+function tdGetTripDesignerLocationInputHtml() {
+  if (typeof window !== 'undefined' && typeof window.globalGetLocationInputHtml === 'function') {
+    return window.globalGetLocationInputHtml({
+      prefix: 'td-picker',
+      placeholder: 'Search mountain, trail, city…',
+      height: '50px',
+      btnLabel: 'VALIDATE'
+    });
+  }
+  return '<div class="td-picker-search"><span class="td-picker-search-ico" aria-hidden="true">🔍</span>' +
+    '<input type="search" class="td-picker-search-input" id="td-picker-in" placeholder="Search mountain, trail, city…" autocomplete="off">' +
+    '<button type="button" id="td-picker-validate-btn" aria-label="Validate location">✓ VALIDATE</button></div>';
+}
+
+function tdInitTripDesignerLocationInput(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' ||
+      typeof window.globalInitLocationComponent !== 'function') return;
+  window.globalInitLocationComponent('td-picker', function (res) {
+    if (!res || res.success === false) return;
+    tdStageCanonicalLocation(canvasEl, _tdPickerField || 'origin', res);
+  }, function () {
+    _tdPendingLocation = { field: _tdPickerField || 'origin', name: '', lat: null, lon: null };
+  }, {
+    persist: false,
+    onMap: function (selection) {
+      tdAcceptCanonicalMapLocation(canvasEl, _tdPickerField || 'origin', selection);
+    }
+  });
+}
+
+function tdStageCanonicalLocation(canvasEl, field, result) {
+  var name = result && (result.name || result.resolvedName);
+  if (!name) {
+    var input = document.getElementById('td-picker-in');
+    name = input && input.value;
+  }
+  if (!name) return;
+  _tdPendingLocation = {
+    field: field,
+    name: String(name),
+    lat: result && typeof result.lat === 'number' ? result.lat : null,
+    lon: result && typeof result.lon === 'number' ? result.lon : null
+  };
+  var pickerInput = document.getElementById('td-picker-in');
+  if (pickerInput) {
+    pickerInput.value = String(name);
+    delete pickerInput.dataset.validated;
+    delete pickerInput.dataset.lat;
+    delete pickerInput.dataset.lon;
+    pickerInput.dataset.resolvedName = String(name);
+    if (typeof pickerInput.syncComponentUI === 'function') pickerInput.syncComponentUI();
+  }
+}
+
+function tdCommitPendingLocation(canvasEl) {
+  if (!_tdPendingLocation) return;
+  var pending = _tdPendingLocation;
+  var field = pending.field || _tdPickerField || 'origin';
+  tdSetField(canvasEl, field, pending.name);
+  if (typeof pending.lat === 'number' && typeof pending.lon === 'number') {
+    var state = tdGetState();
+    state[field + 'Lat'] = pending.lat;
+    state[field + 'Lon'] = pending.lon;
+  }
+  _tdPendingLocation = null;
+  tdCloseLocationPicker();
+}
+
+function tdAcceptCanonicalMapLocation(canvasEl, field, selection) {
+  if (!selection || typeof selection.lat !== 'number' || typeof selection.lon !== 'number') return;
+  var pickerInput = document.getElementById('td-picker-in');
+  var targetField = (pickerInput && pickerInput.__tdMapField) || field || 'origin';
+  var apply = function (name) {
+    _tdPendingLocation = {
+      field: targetField,
+      name: name || (selection.lat.toFixed(4) + ', ' + selection.lon.toFixed(4)),
+      lat: selection.lat,
+      lon: selection.lon
+    };
+  };
+  if (window.API && typeof window.API.rpc === 'function') {
+    window.cachedRpc('reverseGeocode', { lat: selection.lat, lon: selection.lon }, { ttl: 21600 })
+      .then(function (name) { apply(typeof name === 'string' ? name : ''); })
+      .catch(function () { apply(''); });
+  } else {
+    apply('');
+  }
+}
 
 /** Open the location picker panel for the given field ('origin'|'destination'). */
 
@@ -5877,6 +5949,9 @@ function tdSaveAsPreset(canvasEl) {
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
+  if (typeof window !== 'undefined' && typeof window.globalClearLocationMapCallback === 'function') {
+    window.globalClearLocationMapCallback('td-picker');
+  }
   // Unsubscribe state change listener.
   if (canvasEl._tdStateUnsub) {
     try { canvasEl._tdStateUnsub(); } catch (_) {}

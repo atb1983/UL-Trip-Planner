@@ -3,7 +3,7 @@
  * Lifetime Stats widget (4 stat rows: distance, elevation, longest, weight).
  *
  * Coverage (5 groups):
- *   1. Source check — no ESM, window-attached.
+ *   1. Source check — ESM exports plus window compatibility bridge.
  *   2. Mount with stats data populates the 4 stat rows.
  *   3. Mount with no data (defensive fallback) shows zeros + default level.
  *   4. Locale folding — en vs es.
@@ -86,6 +86,9 @@ function buildMockSlot() {
         // the value between renderTrend's write and the test's read).
         set className(v) { self._classNameByFingerprint[fp] = String(v); },
         get className() { return self._classNameByFingerprint[fp] || ''; },
+        style: { setProperty() {} },
+        setAttribute() {},
+        getAttribute() { return null; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
@@ -105,6 +108,18 @@ function buildSandbox(opts) {
 
   const win = {
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    BaseWidget: {
+      header(emoji, title, meta, opts) {
+        const key = opts && opts.i18nKey;
+        const entry = key && i18n[key];
+        const displayTitle = entry ? (entry[locale] || entry.en || title) : title;
+        return '<div class="w-h" id="' + ((opts && opts.titleId) || '') + '"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + displayTitle + '</span>' + (meta || '') + '</div>';
+      },
+      container(body, extraClass, opts) {
+        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '"' +
+          (opts && opts.labelledBy ? ' aria-labelledby="' + opts.labelledBy + '"' : '') + '>' + body + '</div>';
+      },
+    },
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
     UserStatsRepository: userStatsRepo || null,
@@ -124,6 +139,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
+    'widget.title.lifetimeTelemetry':       { en: 'Lifetime Telemetry',             es: 'Telemetría de por vida' },
     'dashboard.widget.stats.title':          { en: 'Lifetime Stats',                 es: 'Estadísticas de por vida' },
     'dashboard.widget.stats.distance':       { en: 'Total distance',                  es: 'Distancia total' },
     'dashboard.widget.stats.elevation':      { en: 'Total elevation',                 es: 'Elevación total' },
@@ -131,6 +147,13 @@ function minimalI18nDict() {
     'dashboard.widget.stats.weight':         { en: 'Avg base weight',                 es: 'Peso base prom' },
     'dashboard.widget.stats.unit.km':        { en: 'km',                              es: 'km' },
     'dashboard.widget.stats.unit.m':         { en: 'm',                               es: 'm' },
+    'dashboard.widget.stats.level':           { en: 'level',                            es: 'nivel' },
+    'dashboard.widget.stats.pulseKicker':     { en: 'Lifetime expedition pulse',        es: 'Pulso de expediciones' },
+    'dashboard.widget.stats.pulseSub':       { en: 'Keep moving — every trip adds to your trail record.', es: 'Sigue avanzando: cada viaje se suma a tu historial.' },
+    'dashboard.widget.stats.unit.kmLogged':  { en: 'km logged',                         es: 'km registrados' },
+    'dashboard.widget.stats.trend.increase': { en: 'Increase {value}',                   es: 'Aumento {value}' },
+    'dashboard.widget.stats.trend.decrease': { en: 'Decrease {value}',                  es: 'Disminución {value}' },
+    'dashboard.widget.stats.trend.noChange': { en: 'No change',                         es: 'Sin cambios' },
     'dashboard.widget.stats.unit.kg':        { en: 'kg',                              es: 'kg' },
   };
 }
@@ -141,8 +164,8 @@ async function runTests() {
   await tester.group('LifetimeStatsWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc),
       'LifetimeStatsWidget.mjs has NO `import ...;` statements');
-    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'LifetimeStatsWidget.mjs has NO `export ...` statements');
+    t.assert(/^export\s+\{[^}]*mountLifetimeStatsWidget/.test(mjsSrc),
+      'LifetimeStatsWidget.mjs exposes named ESM widget exports');
     t.assert(/window\.mountLifetimeStatsWidget\s*=/.test(mjsSrc),
       'mount function attached to window.mountLifetimeStatsWidget');
     t.assert(/window\.unmountLifetimeStatsWidget\s*=/.test(mjsSrc),
@@ -171,8 +194,16 @@ async function runTests() {
     });
     t.assert(slot._innerHTML.includes('lifetime-stats-widget'),
       'populated template mounted');
-    t.assert(slot._innerHTML.includes('Lifetime Stats'),
+    t.assert(slot._innerHTML.includes('Lifetime Telemetry'),
       'widget title rendered');
+    t.assert(slot._innerHTML.includes('ls-ring'),
+      'visual level ring rendered');
+    t.assert(slot._innerHTML.includes('ls-pulse-bar'),
+      'animated telemetry pulse bars rendered');
+    t.assert(slot._innerHTML.includes('ls-metrics'),
+      'visual metric grid rendered');
+    t.assert(slot._innerHTML.includes('@keyframes lsRingDraw'),
+      'ring draw animation is defined');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-dist"]').textContent === '287',
       'totalDistance rendered as 287');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-elev"]').textContent === '18,420',
@@ -191,6 +222,8 @@ async function runTests() {
       'trendDistance text is +12%');
     t.assert(trendDistEl && trendDistEl.className.indexOf('up') !== -1,
       'trendDistance has .up class');
+    t.assert(trendDistEl && trendDistEl.getAttribute('aria-label') === 'Increase +12%',
+      'trendDistance has a localized accessible label');
     var trendElevEl = slot.querySelector('[data-bind="lifetime-stats-trend-elev"]');
     t.assert(trendElevEl, 'trendElevation pill exists in slot');
     t.assert(trendElevEl && trendElevEl.textContent === '+8%',
@@ -209,6 +242,8 @@ async function runTests() {
       'trendWeight rendered as typographic-minus 0.4kg');
     t.assert(trendBwEl && trendBwEl.className.indexOf('down') !== -1,
       'trendWeight has .down class');
+    t.assert(trendBwEl && trendBwEl.getAttribute('aria-label') === 'Decrease −0.4kg',
+      'trendWeight has a localized accessible decrease label');
   });
 
   await tester.group('mount with no data (defensive fallback) shows zeros + default level', (t) => {
@@ -235,8 +270,10 @@ async function runTests() {
       t.assert(el, 'no data: trend pill trend-' + k + ' exists in slot');
       t.assert(el && el.textContent === '',
         'no data: trend pill trend-' + k + ' text is empty');
-      t.assert(el && el.className === 'trend',
+        t.assert(el && el.className === 'trend',
         'no data: trend pill trend-' + k + ' has base .trend class (no .up / .down)');
+      t.assert(el && el.getAttribute('aria-label') === 'No change',
+        'no data: trend pill trend-' + k + ' has a no-change accessible label');
     });
   });
 
@@ -246,12 +283,21 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountLifetimeStatsWidget(slot, { locale: 'es', data: { totalDistance: 287, totalElevation: 18420, longestTrip: 85, avgBaseWeight: 5.8, level: 'Pathfinder' } });
-    t.assert(slot._innerHTML.includes('Estadísticas de por vida'),
+    t.assert(slot._innerHTML.includes('Telemetría de por vida'),
       'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.includes('Distancia total'),
       'locale=es: distance label renders Spanish');
-    t.assert(slot._innerHTML.indexOf('Lifetime Stats') === -1,
+    t.assert(slot._innerHTML.includes('Telemetría de por vida'),
+      'locale=es: telemetry title renders Spanish');
+    t.assert(slot._innerHTML.indexOf('Lifetime Telemetry') === -1,
       'locale=es does NOT leak English title');
+  });
+
+  await tester.group('compact visual motion has a reduced-motion escape hatch', (t) => {
+    t.assert(/@media \(prefers-reduced-motion:reduce\)/.test(mjsSrc),
+      'reduced-motion media query is present');
+    t.assert(/\.ls-pulse-bar,.ls-ring-fill,.ls-metric\{animation:none!important\}/.test(mjsSrc),
+      'reduced motion disables compact telemetry animations');
   });
 
   await tester.group('unmountLifetimeStatsWidget clears the slot', (t) => {

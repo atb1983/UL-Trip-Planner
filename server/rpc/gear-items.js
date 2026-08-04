@@ -208,6 +208,9 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
             const value = dataRow[columnIndex];
             const header = headers[columnIndex];
             if (value !== null && value !== undefined && value !== ''
+              && header
+              && !header.startsWith('$')
+              && !header.includes('.')
               && !reservedHeaders.has(header.toLowerCase())) {
               object[header] = value;
             }

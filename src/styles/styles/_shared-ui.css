@@ -419,11 +419,18 @@
 /* Progressive first-session setup card. It consolidates the location,
    weather, and Pro gear reminders into one calm, dismissible surface.
    Compact layout: task rows are horizontal strips (icon | copy | action)
-   with the time inline, and descriptions clamp at 2 lines so the card
-   stays short. The footer "Dismiss all" is the single dismiss affordance. */
+   with the time inline, and descriptions clamp so the card stays short.
+   The footer "Dismiss all" is the single dismiss affordance.
+
+   Geometry contract: keep the card's interactive controls aligned to one
+   shared touch height while compressing only passive spacing. This follows
+   docs/ui-control-alignment-strategy.md and prevents legacy button rules from
+   changing the row geometry. */
 .setup-card {
+  --setup-control-height: 44px;
   display: block;
-  padding: 16px 18px;
+  box-sizing: border-box;
+  padding: 12px 14px;
   background: linear-gradient(160deg, rgba(6, 182, 212, 0.10), rgba(16, 185, 129, 0.06));
   border: 1px solid rgba(6, 182, 212, 0.22);
   border-radius: var(--radius-lg, 16px);
@@ -446,14 +453,14 @@
 
 .setup-card-header {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
 }
 
 .setup-card-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
   background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(16,185,129,0.12));
   border: 1px solid rgba(6,182,212,0.28);
@@ -476,11 +483,15 @@
 }
 
 .setup-card-title {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
 }
 
 .setup-card-subtitle {
+  display: -webkit-box;
   margin: 0;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .setup-card-progress {
@@ -517,14 +528,14 @@
 .setup-card-tasks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .setup-card-task {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 9px;
+  padding: 7px 9px;
   border-radius: var(--radius, 12px);
   background: rgba(0,0,0,0.15);
   border: 1px solid rgba(255,255,255,0.06);
@@ -549,8 +560,7 @@
 }
 
 .setup-card-task.completed {
-  opacity: 0.5;
-  border-left-color: rgba(16,185,129,0.35) !important;
+  display: none;
 }
 
 .setup-card-task.completed .setup-card-task-icon {
@@ -558,8 +568,8 @@
 }
 
 .setup-card-task-icon {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   background: rgba(255,255,255,0.08);
   display: inline-flex;
@@ -600,12 +610,12 @@
 }
 
 .setup-card-task-desc {
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--text-secondary, #cbd5e1);
   font-size: 10.5px;
-  line-height: 1.4;
+  line-height: 1.3;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -621,8 +631,10 @@
      defers to `width`). */
   flex: 0 0 auto;
   width: auto;
+  height: var(--setup-control-height);
+  min-height: var(--setup-control-height);
   max-width: 100%;
-  min-height: 40px;
+  box-sizing: border-box;
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 9px;
   background: rgba(255,255,255,0.07);
@@ -693,35 +705,50 @@
 }
 
 .setup-card-footer {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 10px;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 2px;
   border-top: 1px solid rgba(255,255,255,0.06);
 }
 
 .setup-card-footer-hint {
-  font-size: 10.5px;
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-tertiary, #94a3b8);
+  font-size: 10.5px;
   font-style: italic;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .setup-card-footer-dismiss {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: auto;
+  height: var(--setup-control-height);
+  min-height: var(--setup-control-height);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
   font: inherit;
   font-size: 11px;
   font-weight: 700;
-  color: var(--text-secondary, #94a3b8);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  /* width: auto — override the legacy unscoped `button { width: 100% }`
-     rules (_forms.css + _buttons.css) so this text button hugs its
-     label instead of stretching across the card footer. */
-  width: auto;
+  line-height: 1;
+  transition: background 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+  /* width:auto above overrides the legacy unscoped `button { width: 100% }`
+     rules (_forms.css + _buttons.css) so this text button hugs its label. */
 }
 
 .setup-card-footer-dismiss:hover {
@@ -735,6 +762,10 @@
 }
 
 @media (max-width: 640px) {
+  .setup-card-footer {
+    gap: 6px;
+  }
+
   .setup-card-task {
     flex-wrap: wrap;
   }
@@ -745,11 +776,24 @@
     flex: 0 0 auto;
     width: auto;
     min-width: 120px;
+    height: var(--setup-control-height);
+    min-height: var(--setup-control-height);
     margin-left: auto;
-    margin-top: 8px;
+    margin-top: 6px;
   }
   .setup-card-task-body {
     min-width: calc(100% - 44px);
+  }
+}
+
+@media (max-width: 360px) {
+  .setup-card-footer {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .setup-card-footer-dismiss {
+    justify-self: end;
   }
 }
 
@@ -757,6 +801,8 @@
   .setup-card,
   .setup-card-icon,
   .setup-card-task,
+  .setup-card-task-action,
+  .setup-card-footer-dismiss,
   .setup-card-progress-fill {
     animation: none;
     transition: none;

@@ -576,31 +576,19 @@ if (typeof window !== 'undefined') {
       card.innerHTML = '<div class="setup-card-header"><div class="setup-card-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
         '<div class="setup-card-header-body"><h2 class="setup-card-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
         '<p class="setup-card-subtitle">' + escapeSetupText(subtitle) + '</p></div></div>' +
-        '<div class="setup-card-progress"><div class="setup-card-progress-track"><div class="setup-card-progress-fill" id="setup-progress-fill"></div></div>' +
-        '<span class="setup-card-progress-text" id="setup-progress-text">0 / ' + totalTasks + ' done</span></div>' +
         '<div class="setup-card-tasks">' + rows + '</div>' +
         '<div class="setup-card-footer"><span class="setup-card-footer-hint">You can always set these up later from Settings.</span>' +
         '<button type="button" class="setup-card-footer-dismiss" aria-label="' + escapeSetupText(footerDismissLabel) + '">' + escapeSetupText(footerDismissLabel) + '</button></div>';
 
-      const progressFill = card.querySelector('#setup-progress-fill');
-      const progressText = card.querySelector('#setup-progress-text');
       const taskRows = card.querySelectorAll('[data-setup-task]');
-      let completedCount = 0;
-
-      function updateProgress() {
-        const pct = totalTasks > 0 ? (completedCount / totalTasks) * 100 : 0;
-        if (progressFill) progressFill.style.width = pct + '%';
-        if (progressText) progressText.textContent = completedCount + ' / ' + totalTasks + ' done';
-      }
 
       taskRows.forEach(function (row) {
         const action = row.querySelector('.setup-card-task-action');
         if (!action) return;
         action.addEventListener('click', function () {
-          if (row.classList.contains('completed')) return;
-          row.classList.add('completed');
-          completedCount += 1;
-          updateProgress();
+          // Opening a setup flow is not completion. The row remains visible
+          // if the user cancels or validation fails; the next dashboard render
+          // omits it only after the underlying condition is actually resolved.
           const taskId = row.getAttribute('data-setup-task');
           try {
             if (taskId === 'location' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
@@ -665,7 +653,9 @@ if (typeof window !== 'undefined') {
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showApiKey && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
+  // The dashboard owns the weather/API-key reminder. Other views (including
+  // Trip Designer) must not repeat a banner already shown in the dashboard.
+  if (viewType === 'dashboard' && showApiKey && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';

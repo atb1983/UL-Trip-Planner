@@ -404,6 +404,34 @@ async function runTests() {
       'sets window.__tripDesignerReady = true (DashboardView PLAN-NEW gate)');
     t.assert(/onChange\(function\s*\(mode\)/.test(mjsSrc) && /mode\s*===\s*['"]designing['"]/.test(mjsSrc),
       'onChange listener handles designing mode (P2.10-fix v3: mode set by caller, not mount)');
+    t.assert(/globalGetLocationInputHtml\(\{[\s\S]*prefix:\s*'td-picker'/.test(mjsSrc),
+      'Trip Designer renders the canonical prefixed LocationInput');
+    t.assert(/globalInitLocationComponent\('td-picker'/.test(mjsSrc),
+      'Trip Designer initializes the canonical LocationInput');
+    t.assert(/persist:\s*false/.test(mjsSrc),
+      'Trip Designer LocationInput does not persist draft choices as home location');
+    t.assert(/td-picker-gps-btn|td-picker-map-btn/.test(mjsSrc) === false,
+      'Trip Designer does not duplicate canonical GPS/map control markup');
+    t.assert(/_tdPendingLocation\s*=\s*\{\s*field:\s*_tdPickerField.*name:\s*''/.test(mjsSrc),
+      'clearing the canonical input stages an explicit empty draft value');
+    t.assert(/delete input\.dataset\.validated/.test(fs.readFileSync(path.join(VIEW_DIR, '../components/LocationInput.html'), 'utf8')),
+      'canonical clear removes stale validation metadata');
+    const locationInputSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/LocationInput.html'), 'utf8');
+    const locationStylesSrc = fs.readFileSync(path.join(VIEW_DIR, '../styles/styles/_overrides.css'), 'utf8');
+    t.assert(/aria-label="Clear location"/.test(locationInputSrc),
+      'canonical clear control has an accessible name');
+    t.assert(/class="location-input-status"[^>]*data-status="search"[^>]*role="status"/.test(locationInputSrc),
+      'canonical location input exposes a labeled status badge with an initial search state');
+    t.assert(/location-input-status-label/.test(locationInputSrc),
+      'canonical status badge includes a visible text label, not only an ambiguous icon');
+    t.assert(/\.location-input-status\[data-status="coordinates"\]/.test(locationStylesSrc)
+      && /\.location-input-status\[data-status="place"\]/.test(locationStylesSrc)
+      && /\.location-input-status\[data-status="verified"\]/.test(locationStylesSrc),
+      'canonical status badge has distinct coordinate, place, and verified visual states');
+    t.assert(/\.location-input-status \.location-input-icon-style:hover\s*\{\s*transform:\s*none;/.test(locationStylesSrc),
+      'status icon is treated as informational rather than a misleading clickable circle');
+    t.assert(/@media\s*\(max-width:\s*480px\)[\s\S]*?\.location-input-status-label/.test(locationStylesSrc),
+      'status badge has a compact narrow-screen label rule');
   });
 
   // Group 2 — Static source check on .html's i18nDict.

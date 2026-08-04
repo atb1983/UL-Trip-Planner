@@ -226,6 +226,7 @@
       }
       const wrapper = inputEl.parentElement;
       if (wrapper) wrapper.classList.remove('has-tooltip', 'tooltip-open');
+      update();
       updateTooltip();
     };
 
@@ -252,17 +253,53 @@
     const update = () => {
       const val = inputEl.value;
       const parsed = window.globalParseLocationInput(val);
-      if (iconEl) {
-        if (inputEl.dataset.validated === 'true') {
-          iconEl.innerText = '✅'; iconEl.style.opacity = '1'; iconEl.style.color = '#2ecc71';
-        } else if (!val) {
-          iconEl.innerText = '🔍'; iconEl.style.opacity = '0.5'; iconEl.style.color = '';
-        } else if (parsed.type === 'coord') {
-          iconEl.innerText = '🧭'; iconEl.style.opacity = '1'; iconEl.style.color = '#f1c40f'; // Gold
-        } else {
-          iconEl.innerText = '🏙️'; iconEl.style.opacity = '1'; iconEl.style.color = '#3498db'; // Accent Blue
+      const statusEl = iconEl && iconEl.parentElement && iconEl.parentElement.classList
+        && iconEl.parentElement.classList.contains('location-input-status')
+        ? iconEl.parentElement
+        : null;
+      const labelEl = statusEl && statusEl.querySelector ? statusEl.querySelector('.location-input-status-label') : null;
+      const translate = (key, fallback) => {
+        if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+          return window.globalT(key) || fallback;
         }
+        return fallback;
+      };
+      let status = 'search';
+      let icon = '🔍';
+      let label = translate('locationInput.status.search', 'Search');
+      let color = '';
+      let ariaLabel = translate('locationInput.status.searchAria', 'Search for a location');
+
+      if (inputEl.dataset.validated === 'true') {
+        status = 'verified';
+        icon = '✅';
+        label = translate('locationInput.status.verified', 'Verified');
+        color = '#2ecc71';
+        ariaLabel = translate('locationInput.status.verifiedAria', 'Location verified');
+      } else if (val && parsed.type === 'coord') {
+        status = 'coordinates';
+        icon = '🧭';
+        label = translate('locationInput.status.coordinates', 'Coordinates');
+        color = '#f1c40f';
+        ariaLabel = translate('locationInput.status.coordinatesAria', 'Coordinates detected; validate to continue');
+      } else if (val) {
+        status = 'place';
+        icon = '🏙️';
+        label = translate('locationInput.status.place', 'Place');
+        color = '#3498db';
+        ariaLabel = translate('locationInput.status.placeAria', 'Place name entered; validate to continue');
       }
+
+      if (iconEl) {
+        iconEl.innerText = icon;
+        iconEl.style.opacity = status === 'search' ? '0.5' : '1';
+        iconEl.style.color = color;
+      }
+      if (statusEl) {
+        statusEl.dataset.status = status;
+        statusEl.setAttribute('aria-label', ariaLabel);
+      }
+      if (labelEl) labelEl.textContent = label;
     };
 
     // NEW: Expose logic so external selection (Inspiration/Saved) can trigger UI sync

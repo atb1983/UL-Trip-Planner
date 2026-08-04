@@ -1026,7 +1026,12 @@
 #map-inline-container #map-view-modal .map-header,
 #map-inline-container #map-view-modal .map-sidebar,
 #map-inline-container #map-view-modal .map-footer,
-#map-inline-container #map-view-modal .map-elevation-profile { display: none !important; }
+#map-inline-container #map-view-modal .map-elevation-profile,
+#map-inline-container #map-view-modal .map-toolbar,
+#map-inline-container #map-view-modal .leaflet-control-zoom,
+#map-inline-container #map-view-modal .map-actions-ctrl,
+#map-inline-container #map-view-modal .map-compass-rose,
+#map-inline-container #map-view-modal .map-ctx-popover { display: none !important; }
 /* Make MapView's body + container fill our map area */
 #map-inline-container #map-view-modal .map-body { flex: 1 !important; display: flex !important; }
 #map-inline-container #map-view-modal #map-view-container { flex: 1 !important; min-height: 0 !important; }

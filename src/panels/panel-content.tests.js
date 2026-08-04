@@ -32,6 +32,9 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const notificationsCss = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+const rightConfigCss = fs.readFileSync(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
+const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'Preferences.html'), 'utf8');
 
 // ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
 
@@ -330,6 +333,24 @@ async function runTests() {
     }
   });
 
+  // ─── Set Location map-plugin gate regression ────────────────────────
+  await tester.group('SetLocationPanel map control follows plugin enablement', (t) => {
+    const enabledWin = loadPanel('SetLocationPanel.mjs');
+    const enabledHtml = enabledWin.SetLocationPanel.getContent({});
+    t.assert(enabledHtml.indexOf('id="setloc-map"') !== -1,
+      'map control is rendered when the map plugin is enabled');
+
+    const disabledStorage = {
+      getItem: (key) => key === 'plugin_map' ? 'false' : null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const disabledWin = loadPanel('SetLocationPanel.mjs', { localStorage: disabledStorage });
+    const disabledHtml = disabledWin.SetLocationPanel.getContent({});
+    t.assert(disabledHtml.indexOf('id="setloc-map"') === -1,
+      'map control is omitted when the map plugin is disabled');
+  });
+
   // ─── NotificationsConfigPanel reskin regression (07-2026) ───────────
   //
   // The config panel was reskinned: header hero (icon + kicker + title),
@@ -401,6 +422,22 @@ async function runTests() {
     // Master row keeps its distinct surface.
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-master') !== -1,
       'reskin: master switch row keeps its distinct class');
+
+    // Alignment contract: all rows share a 44px icon/switch geometry, while
+    // the body remains the only flexible column. This prevents wrapped copy
+    // from pushing the switch off-center or compressing the touch target.
+    t.assert(notificationsCss.indexOf('--notif-control-size: 44px;') !== -1,
+      'alignment: Notifications panel defines a shared 44px control size');
+    t.assert(notificationsCss.indexOf('grid-template-columns: var(--notif-control-size) minmax(0, 1fr) var(--notif-control-size);') !== -1,
+      'alignment: toggle rows use icon / body / switch columns');
+    t.assert(notificationsCss.indexOf('height: var(--notif-control-size);') !== -1,
+      'alignment: feed action and switch use the shared control height');
+    t.assert(rightConfigCss.indexOf('.notif-cfg-feed-link:focus-visible') !== -1 && rightConfigCss.indexOf('outline: 2px solid var(--accent') !== -1,
+      'a11y: feed action uses the shared visible focus-ring contract');
+    t.assert(preferencesHtml.indexOf('.pref-switch {') !== -1 && preferencesHtml.indexOf('width: 44px; height: 44px;') !== -1,
+      'alignment: notification switches use the canonical 44px pref-switch target');
+    t.assert(notificationsCss.indexOf('@media (max-width: 520px)') !== -1,
+      'responsive: header feed action has a narrow-width fallback');
 
     // Locked empty state when the Notifications plugin is disabled.
     // The panel's mount reads localStorage 'plugin_notifications' and

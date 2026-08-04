@@ -19,17 +19,41 @@
   // ── Self-contained widget CSS ─────────────────────────────────────
   var LIFETIME_CSS = ''
     + '.widget.lifetime-stats-widget .w-h .w-title{color:var(--palette-cyan,#06b6d4)}'
-    + '.stat-row{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-bottom:1px dashed rgba(255,255,255,0.06);transition:background 0.15s ease,box-shadow 0.15s ease,border-radius 0.15s ease}'
-    + '.stat-row:last-child{border-bottom:none}'
-    + '.stat-row:hover{background:rgba(6,182,212,0.06);box-shadow:inset 3px 0 0 rgba(6,182,212,0.55);border-radius:6px}'
-    + '.stat-row .lbl{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;letter-spacing:0.2px}'
-    + '.stat-row .val{display:inline-flex;align-items:baseline;gap:4px}'
-    + '.stat-row .val strong{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.stat-row .val .u{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.5px}'
-    + '.ls-mini-cell{display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:4px 10px}'
-    + '.ls-mini-cell strong{font-family:Sora,sans-serif;font-weight:850;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
-    + '.ls-mini-cell small{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.4px}'
-    + '.ls-mini-level{flex-direction:row;gap:4px;margin-left:auto;color:var(--accent,#06b6d4);font-weight:800;font-size:10px;padding:6px 10px}';
+    + '.ls-pulse{display:flex;align-items:flex-end;gap:4px;height:34px;padding:0 2px;overflow:hidden}'
+    + '.ls-pulse-bar{flex:1;min-width:5px;border-radius:99px 99px 2px 2px;background:linear-gradient(180deg,#67e8f9,#0891b2);opacity:.72;transform-origin:bottom;animation:lsBarRise .8s cubic-bezier(.22,1,.36,1) both}'
+    + '.ls-pulse-bar:nth-child(2){animation-delay:.08s}.ls-pulse-bar:nth-child(3){animation-delay:.16s}.ls-pulse-bar:nth-child(4){animation-delay:.24s}.ls-pulse-bar:nth-child(5){animation-delay:.32s}.ls-pulse-bar:nth-child(6){animation-delay:.4s}.ls-pulse-bar:nth-child(7){animation-delay:.48s}.ls-pulse-bar:nth-child(8){animation-delay:.56s}'
+    + '.ls-hero{display:flex;align-items:center;gap:14px;padding:8px 4px 12px}'
+    + '.ls-ring{position:relative;width:92px;height:92px;flex:0 0 92px;filter:drop-shadow(0 0 12px rgba(6,182,212,.16))}'
+    + '.ls-ring svg{width:100%;height:100%;display:block;transform:rotate(-90deg)}'
+    + '.ls-ring-track,.ls-ring-fill{fill:none;stroke-width:8}'
+    + '.ls-ring-track{stroke:rgba(255,255,255,.08)}'
+    + '.ls-ring-fill{stroke:#06b6d4;stroke-linecap:round;stroke-dasharray:251.2;stroke-dashoffset:251.2;animation:lsRingDraw 1.1s cubic-bezier(.22,1,.36,1) .15s forwards}'
+    + '.ls-ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}'
+    + '.ls-ring-level{font-family:Outfit,sans-serif;font-size:11px;font-weight:850;color:var(--text-primary,#f8fafc);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.ls-ring-caption{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:4px}'
+    + '.ls-hero-copy{min-width:0;flex:1}'
+    + '.ls-hero-kicker{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:1.1px;text-transform:uppercase}'
+    + '.ls-hero-total{display:flex;align-items:baseline;gap:5px;margin-top:3px}'
+    + '.ls-hero-total strong{font-family:Sora,sans-serif;font-size:25px;line-height:1;font-weight:900;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.ls-hero-total span{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:800;text-transform:uppercase}'
+    + '.ls-hero-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.35;margin-top:5px}'
+    + '.ls-mini{display:none!important}'
+    + '.ls-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}'
+    + '.ls-metric{position:relative;min-width:0;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));overflow:hidden;animation:lsMetricIn .5s ease both}'
+    + '.ls-metric:nth-child(2){animation-delay:.08s}.ls-metric:nth-child(3){animation-delay:.16s}.ls-metric:nth-child(4){animation-delay:.24s}'
+    + '.ls-metric::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ls-metric-accent,#06b6d4);transform:scaleX(.28);transform-origin:left;transition:transform .35s ease}'
+    + '.ls-metric:hover{border-color:rgba(6,182,212,.28);background:rgba(6,182,212,.07)}.ls-metric:hover::after{transform:scaleX(1)}'
+    + '.ls-metric-label{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ls-metric-value{display:flex;align-items:baseline;gap:3px;margin-top:3px}'
+    + '.ls-metric-value strong{font-family:Sora,sans-serif;font-size:16px;line-height:1;font-weight:900;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.ls-metric-value .u{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:800;text-transform:uppercase}'
+    + '.ls-metric .trend{margin-left:auto;font-size:9px;font-weight:850;color:var(--success,#10b981);white-space:nowrap}'
+    + '.ls-metric .trend.down{color:var(--warning,#f59e0b)}'
+    + '@keyframes lsBarRise{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:.72}}'
+    + '@keyframes lsRingDraw{to{stroke-dashoffset:var(--ls-ring-offset,108)}}'
+    + '@keyframes lsMetricIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}'
+    + '@media (max-width:360px){.ls-hero{gap:9px}.ls-ring{width:78px;height:78px;flex-basis:78px}.ls-hero-total strong{font-size:22px}.ls-metric{padding:8px}}'
+    + '@media (prefers-reduced-motion:reduce){.ls-pulse-bar,.ls-ring-fill,.ls-metric{animation:none!important}.ls-ring-fill{stroke-dashoffset:var(--ls-ring-offset,108)}.ls-metric,.ls-metric::after{transition:none!important}}';
 
   var ZERO_STATS = {
     totalDistance: 0,
@@ -93,17 +117,36 @@
     return kg.toFixed(1);
   }
 
-  function renderTrend(sel, val, unit) {
-    var el = document.querySelector('[data-bind="' + sel + '"]');
+  function renderTrend(root, sel, val, unit, locale) {
+    var el = root && typeof root.querySelector === 'function'
+      ? root.querySelector('[data-bind="' + sel + '"]')
+      : null;
     if (!el) return;
-    if (typeof val !== 'number' || !isFinite(val) || val === 0) {
+
+    var trendKey = 'dashboard.widget.stats.trend.noChange';
+    var trendValue = '';
+    if (typeof val === 'number' && isFinite(val) && val !== 0) {
+      var sign = val > 0 ? '+' : '\u2212';
+      trendKey = val > 0
+        ? 'dashboard.widget.stats.trend.increase'
+        : 'dashboard.widget.stats.trend.decrease';
+      trendValue = sign + Math.abs(val) + unit;
+      el.className = val > 0 ? 'trend up' : 'trend down';
+      el.textContent = trendValue;
+    } else {
       el.className = 'trend';
       el.textContent = '';
-      return;
     }
-    var sign = val > 0 ? '+' : '\u2212';
-    el.className = val > 0 ? 'trend up' : 'trend down';
-    el.textContent = sign + Math.abs(val) + unit;
+
+    var dict = typeof window !== 'undefined' && window.i18nDict;
+    var entry = dict && dict[trendKey];
+    var label = entry && (entry[locale] || entry.en);
+    if (label) {
+      label = label.replace('{value}', trendValue).replace('{unit}', unit);
+    } else {
+      label = trendValue ? 'Trend ' + trendValue : 'No change';
+    }
+    if (typeof el.setAttribute === 'function') el.setAttribute('aria-label', label);
   }
 
   var TEMPLATE = (function () {
@@ -112,27 +155,19 @@
       { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
-      '<div class="widget-mini-preview ls-mini" style="gap:6px;">' +
-        '<span class="ls-mini-cell"><strong data-bind="lifetime-stats-mini-dist">0</strong><small>km</small></span>' +
-        '<span class="ls-mini-cell"><strong data-bind="lifetime-stats-mini-elev">0</strong><small>m</small></span>' +
-        '<span class="ls-mini-cell ls-mini-level" data-bind="lifetime-stats-mini-level">Scout</span>' +
+      '<div class="ls-hero">' +
+        '<div class="ls-ring" aria-hidden="true">' +
+          '<svg viewBox="0 0 100 100"><circle class="ls-ring-track" cx="50" cy="50" r="40"></circle><circle class="ls-ring-fill" data-bind="lifetime-stats-ring" cx="50" cy="50" r="40"></circle></svg>' +
+          '<div class="ls-ring-center"><span class="ls-ring-level" data-bind="lifetime-stats-mini-level">Scout</span><span class="ls-ring-caption" data-i18n="dashboard.widget.stats.level">level</span></div>' +
+        '</div>' +
+        '<div class="ls-hero-copy"><div class="ls-hero-kicker" data-i18n="dashboard.widget.stats.pulseKicker">Lifetime expedition pulse</div><div class="ls-hero-total"><strong data-bind="lifetime-stats-mini-dist">0</strong><span data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></div><div class="ls-hero-sub" data-i18n="dashboard.widget.stats.pulseSub">Keep moving — every trip adds to your trail record.</div></div>' +
       '</div>' +
-      '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +
-      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.distance" style="color:var(--text-secondary,#94a3b8);">Total Distance</span>' +
-        '<span class="val" style="font-weight:700;color:var(--text-primary,#f8fafc);"><strong data-bind="lifetime-stats-dist">1,240</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span> <span class="trend" data-bind="lifetime-stats-trend-dist" style="color:#10b981;">↑ +14%</span></span>' +
-      '</div>' +
-      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.elevation" style="color:var(--text-secondary,#94a3b8);">Elevation Gain</span>' +
-        '<span class="val" style="font-weight:700;color:var(--accent,#06b6d4);"><strong data-bind="lifetime-stats-elev">48,500</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m">m</span> <span class="trend" data-bind="lifetime-stats-trend-elev" style="color:#10b981;">↑ +22%</span></span>' +
-      '</div>' +
-      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.longest" style="color:var(--text-secondary,#94a3b8);">Longest Trek</span>' +
-        '<span class="val" style="font-weight:700;color:#f59e0b;"><strong data-bind="lifetime-stats-long">185</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span> <span class="trend" data-bind="lifetime-stats-trend-long"></span></span>' +
-      '</div>' +
-      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.weight" style="color:var(--text-secondary,#94a3b8);">Avg Base Weight</span>' +
-        '<span class="val" style="font-weight:700;color:#10b981;"><strong data-bind="lifetime-stats-bw">4.2</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span> <span class="trend" data-bind="lifetime-stats-trend-bw"></span></span>' +
+      '<div class="ls-pulse" aria-hidden="true"><span class="ls-pulse-bar" style="height:28%"></span><span class="ls-pulse-bar" style="height:44%"></span><span class="ls-pulse-bar" style="height:35%"></span><span class="ls-pulse-bar" style="height:68%"></span><span class="ls-pulse-bar" style="height:52%"></span><span class="ls-pulse-bar" style="height:82%"></span><span class="ls-pulse-bar" style="height:64%"></span><span class="ls-pulse-bar" style="height:94%"></span></div>' +
+      '<div class="ls-metrics">' +
+        '<div class="ls-metric" style="--ls-metric-accent:#06b6d4"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.elevation">Elevation Gain</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-elev">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.m">m</span><span class="trend" role="img" data-bind="lifetime-stats-trend-elev"></span></div></div>' +
+        '<div class="ls-metric" style="--ls-metric-accent:#f59e0b"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.longest">Longest Trek</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-long">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span><span class="trend" role="img" data-bind="lifetime-stats-trend-long"></span></div></div>' +
+        '<div class="ls-metric" style="--ls-metric-accent:#10b981"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.weight">Avg Base Weight</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-bw">0.0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span><span class="trend" role="img" data-bind="lifetime-stats-trend-bw"></span></div></div>' +
+        '<div class="ls-metric" style="--ls-metric-accent:#8b5cf6"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.distance">Total Distance</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-dist">0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span><span class="trend" role="img" data-bind="lifetime-stats-trend-dist"></span></div></div>' +
       '</div>',
       'lifetime-stats-widget',
       { labelledBy: 'lifetime-stats-widget-title', style: 'cursor:pointer;', onclick: "window.globalShowPanel && window.globalShowPanel('stats')" }
@@ -159,13 +194,19 @@
     setText('lifetime-stats-long', formatInt(data.longestTrip));
     setText('lifetime-stats-bw', formatKg(data.avgBaseWeight));
     setText('lifetime-stats-mini-dist', formatInt(data.totalDistance));
-    setText('lifetime-stats-mini-elev', formatInt(data.totalElevation));
     setText('lifetime-stats-mini-level', data.level || ZERO_STATS.level);
 
-    renderTrend('lifetime-stats-trend-dist', data.trendDistance, '%');
-    renderTrend('lifetime-stats-trend-elev', data.trendElevation, '%');
-    renderTrend('lifetime-stats-trend-long', data.trendLongest, '%');
-    renderTrend('lifetime-stats-trend-bw', data.trendWeight, 'kg');
+    renderTrend(slotEl, 'lifetime-stats-trend-dist', data.trendDistance, '%', locale);
+    renderTrend(slotEl, 'lifetime-stats-trend-elev', data.trendElevation, '%', locale);
+    renderTrend(slotEl, 'lifetime-stats-trend-long', data.trendLongest, '%', locale);
+    renderTrend(slotEl, 'lifetime-stats-trend-bw', data.trendWeight, 'kg', locale);
+
+    var ring = slotEl.querySelector('[data-bind="lifetime-stats-ring"]');
+    if (ring && ring.style && typeof ring.style.setProperty === 'function') {
+      var trips = Number(data.tripsCount || 0);
+      var progress = Math.min(1, Math.max(0.08, trips / 50));
+      ring.style.setProperty('--ls-ring-offset', String(251.2 * (1 - progress)));
+    }
   }
 
   function unmountLifetimeStatsWidget(slotEl) {

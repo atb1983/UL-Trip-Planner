@@ -145,6 +145,19 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('sponsor-widget'), 'renders widget card class');
     t.assert(slot._innerHTML.includes('sp-carousel'), 'renders carousel region');
     t.assert(slot._innerHTML.includes('sp-hero-card'), 'renders hero card');
+    t.assert(slot._innerHTML.includes('sp-hero-img-wrap'), 'renders a dedicated image stage');
+    t.assert(slot._innerHTML.includes('class="sp-hero-img"'), 'renders the sponsored image');
+    t.assert(slot._innerHTML.includes('cdn.shopify.com/s/files/1/3004/4846/products/hyperlite-mountain-gear-shelters-ultamid-2'), 'uses the current Shopify-hosted product image rather than a stale storefront asset');
+    t.assert(!slot._innerHTML.includes('MG-0919_1800x1800.jpg'), 'does not render the retired Hyperlite asset');
+    t.assert(/\.sp-hero-card\{[^}]*min-height:302px/.test(slot._innerHTML), 'image-first card has a generous visual stage');
+    t.assert(/\.sp-hero-info\{position:absolute;left:0;right:0;bottom:0/.test(slot._innerHTML), 'product details are layered as a bottom caption');
+    t.assert(slot._innerHTML.includes('.sp-hero-actions{display:flex;align-items:center;justify-content:flex-end'), 'CTA has a dedicated balanced action row');
+    t.assert(slot._innerHTML.includes('.sp-hero-brand{flex:1;min-width:0'), 'brand text can truncate without squeezing the sponsored pill');
+    t.assert(slot._innerHTML.includes('.sp-nav-arrow{top:50%;transform:translateY(-50%)'), 'navigation arrows are vertically centered');
+    t.assert(slot._innerHTML.includes('.sp-nav-arrow:hover{transform:translateY(-50%)'), 'arrow hover preserves vertical centering');
+    t.assert(slot._innerHTML.includes('padding:50px 58px 64px'), 'caption reserves side and bottom space around carousel controls');
+    t.assert(slot._innerHTML.includes('.sp-carousel-dots{left:50%;right:auto;bottom:10px;transform:translateX(-50%)'), 'slide indicators are centered below the caption');
+    t.assert(slot._innerHTML.includes('.sp-carousel-pause-hint{display:none}'), 'pause hint is hidden on narrow cards to avoid crowding indicators');
     t.assert(slot._innerHTML.includes('UltaMid 2'), 'renders first sponsor name');
     t.assert(slot._innerHTML.includes('Hyperlite Mountain Gear'), 'renders sponsor brand');
     t.assert(slot._innerHTML.includes('sp-sponsored-pill'), 'renders SPONSORED pill');
@@ -158,11 +171,30 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountSponsorWidget(slot);
-    t.assert(slot._innerHTML.includes('hyperlitemountaingear.com/products/ultamid-2'),
-      'CTA href references the first sponsor product');
+    t.assert(slot._innerHTML.includes('hyperlitemountaingear.com/products/ultamid-2-ultralight-pyramid-tent'),
+      'CTA href references the current first sponsor product handle');
+    t.assert(!slot._innerHTML.includes('hyperlitemountaingear.com/products/ultamid-2"'),
+      'CTA does not reference the retired product handle');
     t.assert(slot._innerHTML.includes('target="_blank"'), 'CTA opens in new tab');
-    t.assert(slot._innerHTML.includes('rel="noopener nofollow"'),
-      'CTA has noopener nofollow for security');
+    t.assert(slot._innerHTML.includes('rel="noopener noreferrer nofollow"'),
+      'CTA has noopener noreferrer nofollow for security');
+    t.assert(slot._innerHTML.includes('min-height:44px'),
+      'CTA meets the 44px touch-target baseline');
+    t.assert(slot._innerHTML.includes('width:44px;height:56px'),
+      'arrow controls retain a generous keyboard/touch hit area');
+    t.assert(slot._innerHTML.includes('aria-label="View UltaMid 2 at Hyperlite Mountain Gear"'),
+      'CTA has a product-specific accessible name');
+    t.assert(!slot._innerHTML.includes('javascript:'), 'rendered links contain no unsafe javascript protocol');
+  });
+
+  await tester.group('image failure has a product-icon fallback', (t) => {
+    t.assert(mjsSrc.includes('data-sp-img="missing"'), 'source includes a missing-image state');
+    t.assert(mjsSrc.includes('.sp-hero-card[data-sp-img="missing"] .sp-hero-visual'),
+      'missing-image state reveals the product icon fallback');
+    t.assert(mjsSrc.includes("img.addEventListener('error'"),
+      'image error is handled without leaving a broken image');
+    t.assert(/cdn\.shopify\.com\/s\/files\/1\/3004\/4846\/products\/hyperlite-mountain-gear-shelters-ultamid-2/.test(mjsSrc),
+      'Hyperlite image points to the verified public Shopify CDN path');
   });
 
   await tester.group('slide indicators render for every sponsor', (t) => {

@@ -501,10 +501,8 @@
             <button type="button" data-configure-key="${p.id}" class="pref-btn--warning" data-i18n="preferences.apiKey.configureKey" aria-label="preferences.apiKey.configureKey">
               ⚠️ Configure key
           </button>
-        </div>
-        </div>
-      </div>
-    `;
+          </div>
+        `;
       }
     }
 
@@ -671,7 +669,7 @@
               var statusCls = isChecked ? 'ok' : 'empty';
               var statusTitle = isChecked ? 'Enabled' : 'Disabled';
               var statusIcon = isChecked ? '✓' : '';
-              return '<div class="pref-plugin-table-row"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
+              return '<div class="pref-plugin-table-row pref-plugin-table-row--in"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
             }).join('')}
           </div>
           ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
@@ -4466,11 +4464,12 @@
           box-shadow: 0 0 0 3px rgba(6,182,212,0.15);
         }
         .pref-search-clear {
-          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+          position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
           background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
-          color: #cfc; width: 28px; height: 28px; display: none;
+          color: #cfc; width: 44px; height: 44px; display: none;
           align-items: center; justify-content: center; border-radius: 8px;
           cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin: 0;
+          box-sizing: border-box;
           transition: background 0.15s;
         }
         .pref-search-clear:hover { background: rgba(255,255,255,0.12); }
@@ -5155,40 +5154,55 @@
           gap: 6px;
           flex-shrink: 0;
         }
-        .pref-search-row { display: flex; align-items: stretch; gap: 10px; }
-        /* Explicit cross-axis stretch on BOTH children so the search input
-           and the Grid/Table switcher always share the row height — the
-           input sizes from line-height (~48px) while the switcher is a
-           deterministic ~50px (44px touch targets + padding + border).
-           Without the explicit self-stretch, an unrelated button reset can
-           leave the two controls vertically drifting. */
-        .pref-search-row > * { align-self: stretch; }
+        /* One explicit geometry contract for the search field and Grid/Table
+           rail. Do not let font line-height, inherited form padding, or the
+           segmented control's internal padding choose different outer heights. */
+        .pref-search-row {
+          --pref-search-control-height: 52px;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .pref-search-row > .pref-search-input-wrap,
+        .pref-search-row > .pref-view-switcher {
+          height: var(--pref-search-control-height);
+          min-height: 0;
+          align-self: center;
+          box-sizing: border-box;
+        }
         .pref-search-input-wrap {
           position: relative;
-          flex: 1;
+          flex: 1 1 auto;
           min-width: 0;
           display: flex;
           align-items: stretch;
         }
-        /* AGENTS.md flex-alignment contract: the shared .search-input-canonical
-           class sizes its height from text line-height (~48px) while the
-           Grid/Table switcher is a deterministic ~50px (3px rail padding +
-           44px touch-target options + borders). Stretching both children to
-           the row's cross-size makes them exactly equal height and centered
-           against each other, instead of drifting by the line-height delta. */
+        /* The input and switcher now share the exact same outer border-box.
+           Explicitly reset legacy form margins/padding that otherwise alter
+           the input's computed height or push it off the switcher's center. */
         .pref-search-row .search-input-canonical {
           flex: 1 1 auto;
           min-width: 0;
-          min-height: 48px; /* matches the switcher's 44px targets + padding */
-          align-self: stretch;
+          width: 100%;
+          height: 100%;
+          min-height: 0;
+          margin: 0;
+          box-sizing: border-box;
+        }
+        .pref-search-row .pref-search-icon {
+          line-height: 1;
         }
         .pref-search-icon {
           position: absolute;
-          top: 50%;
-          left: 10px;
-          transform: translateY(-50%);
+          top: 0;
+          left: 8px;
+          height: 100%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           color: var(--text-tertiary, #64748b);
           font-size: 12px;
+          line-height: 1;
           pointer-events: none;
         }
         .pref-search-count[hidden],
@@ -5326,6 +5340,8 @@
           justify-content: center;
           gap: 2px;
           flex: 0 0 auto;
+          height: var(--pref-search-control-height);
+          box-sizing: border-box;
           padding: 3px;
           border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
           border-radius: var(--radius-sm, 8px);
@@ -5343,6 +5359,8 @@
           align-items: center;
           justify-content: center;
           gap: 4px;
+          width: auto;
+          height: 100%;
           min-width: 44px;
           min-height: 44px;
           box-sizing: border-box;
