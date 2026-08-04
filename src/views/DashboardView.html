@@ -202,6 +202,23 @@
     transform: translateY(-1px);
   }
 
+  /* Plan New Trip (planning state) — solid green + white text so the
+     primary "start a trip" action stands out from the ghost-y hero CTAs.
+     color:#fff beats .ul-cta--primary's cyan (same specificity, later
+     source order). The .warn variant below overrides it when a trip is
+     active (destructive orange). */
+  .dashboard-plan-cta {
+    background: linear-gradient(135deg, var(--palette-success, #10b981) 0%, #059669 100%);
+    color: #fff;
+    border-color: rgba(16, 185, 129, 0.35);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+  }
+
+  .dashboard-plan-cta:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
   /* Plan New Trip in active-trip state — destructive/orange (almost red)
      warning, because starting a new trip discards the in-progress one.
      color:#fff beats .ul-cta--primary's cyan (same specificity, later

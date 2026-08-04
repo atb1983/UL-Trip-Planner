@@ -196,12 +196,14 @@
    <?!= include('js/plugin-event-bus.mjs'); ?>
    <?!= include('js/cached-rpc.mjs'); ?>
    <?!= include('Utils/Cache.mjs'); ?>
-   <?!= include('src/components/gearLogicActions.mjs'); ?>
    <?!= include('src/services/GearLogicCore.mjs'); ?>
    <?!= include('src/services/WikiService.mjs'); ?>
    <?!= include('src/services/AstroEventsService.mjs'); ?>
    <?!= include('src/services/MissionWindowService.mjs'); ?>
    <?!= include('src/services/ConnectionMonitor.mjs'); ?>
+  </script>
+  <script>
+  <?!= include('src/components/gearLogicActions.mjs'); ?>
   </script>
   <script>
   <?!= include('src/presenters/PluginsPresenter.js'); ?>
@@ -400,7 +402,6 @@
        _readPlaces() calls getFavourites(). Pattern mirrors userPreferencesStore above. -->
   <script><?!= include('src/stores/appDataStore.mjs'); ?></script>
   <?!= include('src/components/Preferences'); ?>
-  <?!= include('src/onboarding/Onboarding_Spotlight'); ?>
   <?!= include('src/components/FetchBadge'); ?>
   <?!= include('src/components/component_stats'); ?>
   <?!= include('src/controllers/ModalsController'); ?>

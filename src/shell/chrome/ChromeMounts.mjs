@@ -344,8 +344,36 @@ if (typeof window !== 'undefined') {
     } catch (_) {}
   }
 
+  const _hasWeatherKey = function () {
+    try {
+      if (window.currentPluginsApiKeys && typeof window.currentPluginsApiKeys.openweather === 'string' && window.currentPluginsApiKeys.openweather.trim()) return true;
+      if (window.__userApiKeys && typeof window.__userApiKeys.openweather === 'string' && window.__userApiKeys.openweather.trim()) return true;
+      return !!(window.localStorage && window.localStorage.getItem('pref_apikey_openweather'));
+    } catch (_) { return false; }
+  };
+  // Weather task CTA — lands the user on the Preferences full panel's
+  // API-keys section and then opens the API-key configuration sub-panel
+  // focused on the OpenWeather provider. This mirrors the overview
+  // "Configure" button flow in Preferences.html so the weather key input
+  // is the very next thing the user sees.
+  const _openWeatherApiKeyConfig = function () {
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) { /* best-effort */ }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        window.globalRightInspector.openSubPanel('api-keys', {
+          title: 'API Keys',
+          icon: window.UL_ICONS.key,
+          props: { focusKey: 'openweather' }
+        });
+      }
+    } catch (_) { /* best-effort */ }
+  };
   let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
-  let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && window.localStorage && !window.localStorage.getItem('pref_apikey_openweather'));
+  let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && !_hasWeatherKey());
   let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0 && !_getDesignerDraft());
 
   if (mockScenario !== 'none') {
@@ -374,7 +402,117 @@ if (typeof window !== 'undefined') {
   if (!showNoLocation) _clearSetupBannerDismissed('no-location');
   if (!showApiKey) _clearSetupBannerDismissed('no-api-key');
 
-  if (showNoLocation && !_isSetupBannerDismissed('no-location')) {
+  // Progressive first-session setup: keep the dashboard calm by showing one
+  // card with the unresolved tasks instead of stacking separate banners.
+  // Existing panel CTAs remain the source of truth for each task.
+  const setupCardDismissed = _isSetupBannerDismissed('setup-card');
+  const showSetupCard = viewType === 'dashboard'
+    && (showNewUser || showNoLocation || showApiKey)
+    && !setupCardDismissed;
+  if (showSetupCard) {
+    const escapeSetupText = function (value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    };
+    const setupT = function (key, enValue, esValue) {
+      try {
+        if (typeof window.globalT === 'function') {
+          const localized = window.globalT(key);
+          if (localized && localized !== key) return localized;
+        }
+      } catch (_) {}
+      const locale = window.__tripDesignerLocale
+        || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale && window.globalUserPreferencesStore.getLocale())
+        || 'en';
+      return locale === 'es' ? esValue : enValue;
+    };
+    const tasks = [];
+    if (showNoLocation) {
+      tasks.push({
+        id: 'location',
+        icon: window.UL_ICONS.pin,
+        title: setupT('setup.card.location.title', 'Set your home base', 'Define tu base de operaciones'),
+        desc: setupT('setup.card.location.desc', 'Get local forecasts, sunrise/sunset, and nearby discoveries.', 'Obtén pronósticos locales, amanecer/atardecer y descubrimientos cercanos.'),
+        time: setupT('setup.card.location.time', 'About 30 seconds', 'Unos 30 segundos'),
+        action: setupT('setup.card.location.action', 'Set location', 'Definir ubicación')
+      });
+    }
+    if (showApiKey) {
+      tasks.push({
+        id: 'weather',
+        icon: window.UL_ICONS.key,
+        title: setupT('setup.card.weather.title', 'Enable live weather', 'Activar el tiempo en directo'),
+        desc: setupT('setup.card.weather.desc', 'Add an OpenWeather key for live forecasts. Demo weather remains available.', 'Añade una clave de OpenWeather para pronósticos en directo. El tiempo de demo sigue disponible.'),
+        time: setupT('setup.card.weather.time', 'About 1 minute', 'Unos 2 minutos'),
+        action: setupT('setup.card.weather.action', 'Add weather key', 'Añadir clave del tiempo')
+      });
+    }
+    const tier = typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() : 'basic';
+    const gearPluginEnabled = !window.localStorage || window.localStorage.getItem('plugin_gearInventory') !== 'false';
+    if (showNewUser && tier === 'pro' && gearPluginEnabled) {
+      tasks.push({
+        id: 'gear',
+        icon: window.UL_ICONS.camp,
+        title: setupT('setup.card.gear.title', 'Set up your gear library', 'Configura tu biblioteca de equipo'),
+        desc: setupT('setup.card.gear.desc', 'Use defaults, import your own library, or start with an empty closet.', 'Usa valores predeterminados, importa tu biblioteca o empieza con el armario vacío.'),
+        time: setupT('setup.card.gear.time', 'About 2–5 minutes', 'Unos 2–5 minutos'),
+        action: setupT('setup.card.gear.action', 'Open gear library', 'Abrir biblioteca de equipo')
+      });
+    }
+    if (tasks.length > 0) {
+      const title = setupT('setup.card.title', 'Finish setting up your workspace', 'Termina de configurar tu espacio de trabajo');
+      const subtitle = setupT('setup.card.subtitle', 'You can do these whenever you’re ready. Your dashboard works without completing them.', 'Puedes hacerlo cuando quieras. Tu panel funciona aunque no completes estos pasos.');
+      const dismissLabel = setupT('setup.card.dismiss', 'Dismiss setup reminders', 'Descartar recordatorios de configuración');
+      const rows = tasks.map(function (task) {
+        return '<div class="setup-card-task" data-setup-task="' + task.id + '">' +
+          '<div class="setup-card-task-icon" aria-hidden="true">' + task.icon + '</div>' +
+          '<div class="setup-card-task-body"><div class="setup-card-task-title">' + escapeSetupText(task.title) +
+          '<span class="setup-card-task-time">' + escapeSetupText(task.time) + '</span></div>' +
+          '<div class="setup-card-task-desc">' + escapeSetupText(task.desc) + '</div></div>' +
+          '<button type="button" class="setup-card-task-action">' + escapeSetupText(task.action) + '</button>' +
+          '</div>';
+      }).join('');
+      const card = document.createElement('section');
+      card.className = 'setup-banner setup-card';
+      card.id = 'progressive-setup-card';
+      card.setAttribute('aria-labelledby', 'progressive-setup-title');
+      card.innerHTML = '<div class="setup-card-header"><div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
+        '<div class="setup-banner-body"><h2 class="setup-banner-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
+        '<p class="setup-banner-sub">' + escapeSetupText(subtitle) + '</p></div>' +
+        '<button type="button" class="setup-banner-dismiss setup-card-dismiss" aria-label="' + escapeSetupText(dismissLabel) + '">' + window.UL_ICONS.close + '</button></div>' +
+        '<div class="setup-card-tasks">' + rows + '</div>';
+
+      card.querySelectorAll('[data-setup-task]').forEach(function (row) {
+        const action = row.querySelector('.setup-card-task-action');
+        if (!action) return;
+        action.addEventListener('click', function () {
+          const taskId = row.getAttribute('data-setup-task');
+          try {
+            if (taskId === 'location' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('set-location');
+            } else if (taskId === 'weather') {
+              _openWeatherApiKeyConfig();
+            } else if (taskId === 'gear' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('gear-closet');
+            }
+          } catch (_) {}
+        });
+      });
+      // The header X is the card's single dismiss affordance (it persists
+      // the dismissal via _dismissSetupBanner so the card stays gone — the
+      // earlier footer "Do this later" button duplicated this and was removed).
+      const dismissButton = card.querySelector('.setup-card-dismiss');
+      if (dismissButton) dismissButton.addEventListener('click', function () {
+        _dismissSetupBanner(card, 'setup-card');
+      });
+      heroCard.parentNode.insertBefore(card, heroCard);
+      if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
+    }
+    return;
+  }
+
+  if (showNoLocation && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-location')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--loc';
     banner.id = 'no-location-banner';
@@ -413,7 +551,7 @@ if (typeof window !== 'undefined') {
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showApiKey && !_isSetupBannerDismissed('no-api-key')) {
+  if (showApiKey && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';
@@ -429,9 +567,7 @@ if (typeof window !== 'undefined') {
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
       ctaBtn.addEventListener('click', function () {
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('preferences', { section: 'sec-network' });
-        }
+        _openWeatherApiKeyConfig();
       });
     }
     const dismissBtn = banner.querySelector('.setup-banner-dismiss');
@@ -441,7 +577,7 @@ if (typeof window !== 'undefined') {
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showNewUser && viewType === 'dashboard' && !_isSetupBannerDismissed('new-user')) {
+  if (showNewUser && viewType === 'dashboard' && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('new-user')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--new';
     banner.id = 'new-user-banner';
@@ -545,10 +681,33 @@ if (typeof window !== 'undefined') {
  * permanent silence.
  */
 const SETUP_BANNER_DISMISS_KEY = 'td_setup_banner_dismissed';
+/**
+ * Resolve the authenticated user's stable identifier for setup persistence.
+ * There is deliberately no browser-global fallback: a pre-auth render must
+ * fail open rather than allowing one account's dismissal to affect another.
+ */
+function _resolveSetupBannerUserId() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var identitySources = [window.__userIdentity, window.currentUser];
+    for (var i = 0; i < identitySources.length; i++) {
+      var identity = identitySources[i];
+      var userId = identity && (identity.id || identity.userId || identity._id);
+      if (userId) return String(userId);
+    }
+    return null;
+  } catch (_) { return null; }
+}
+function _setupBannerDismissStorageKey() {
+  var userId = _resolveSetupBannerUserId();
+  return userId ? SETUP_BANNER_DISMISS_KEY + ':' + userId : null;
+}
 function _isSetupBannerDismissed(flag) {
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
-    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    var storageKey = _setupBannerDismissStorageKey();
+    if (!storageKey) return false;
+    var raw = window.localStorage.getItem(storageKey);
     if (!raw) return false;
     var map = JSON.parse(raw);
     return !!(map && map[flag]);
@@ -557,22 +716,26 @@ function _isSetupBannerDismissed(flag) {
 function _setSetupBannerDismissed(flag) {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    var storageKey = _setupBannerDismissStorageKey();
+    if (!storageKey) return;
+    var raw = window.localStorage.getItem(storageKey);
     var map = raw ? JSON.parse(raw) : {};
     if (!map || typeof map !== 'object') map = {};
     map[flag] = Date.now();
-    window.localStorage.setItem(SETUP_BANNER_DISMISS_KEY, JSON.stringify(map));
+    window.localStorage.setItem(storageKey, JSON.stringify(map));
   } catch (_) { /* best-effort */ }
 }
 function _clearSetupBannerDismissed(flag) {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    var storageKey = _setupBannerDismissStorageKey();
+    if (!storageKey) return;
+    var raw = window.localStorage.getItem(storageKey);
     if (!raw) return;
     var map = JSON.parse(raw);
     if (map && typeof map === 'object' && map[flag]) {
       delete map[flag];
-      window.localStorage.setItem(SETUP_BANNER_DISMISS_KEY, JSON.stringify(map));
+      window.localStorage.setItem(storageKey, JSON.stringify(map));
     }
   } catch (_) { /* best-effort */ }
 }

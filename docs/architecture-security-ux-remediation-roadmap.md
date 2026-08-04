@@ -582,6 +582,39 @@ Acceptance criteria:
 - [ ] No visible navigation item leads to an unexplained stub.
 - [x] Empty, loading, error, and permission-denied states are actionable (verified for primary panels).
 
+#### PR-R4.5 — Retire the GAS-style include pipeline (phased migration)
+
+**Priority:** P2  \
+**Status:** Plan approved — no code migration started yet; gate (`npm run audit:gas-style`) passes with the 2026-08-04 baseline
+
+**Problem.** The GAS-style architecture is sunset-bound (§2.3), but the actual removal has never been sequenced. `audit:gas-style` currently records **145 GAS-style `<?!= include(...)` scriptlet directives** in classic contexts and **86 classic `<script>` blocks** across **~70 files**, dominated by `src/views/index-shell.html` (111 GAS includes / 16 classic scripts) and `src/views/TripMainView.html` (14 GAS includes). These are not stray leftovers — they are the app's composition layer: every component, controller, and view is currently stitched together by the include pipeline (`server/build-legacy-pipeline.js`) and the request-time scriptlet evaluator (`server/legacy/render-template.mjs`).
+
+**Why not a single rewrite.** AGENTS.md §4.6 and §2.3 above are explicit: the pipeline must not be deleted in one risky rewrite. The migration target is the **ESM module include path** — `<?!= include('....mjs') ?>` inside `<script type="module">` blocks (already used by 127 includes, tracked but not gated) and standard imports handled by Vite. The gate stays live as a tripwire the whole way: it fails when GAS grows and passes when it shrinks, so every landed slice re-baselines to a strictly lower count.
+
+**Definition of done.** Zero GAS-style includes and zero classic executable `<script>` blocks remain in `src/`; `audit-gas-style` reports `GAS includes: 0 | classic <script> blocks: 0`; `build-legacy-pipeline.js` no longer resolves scriptlet includes; `render-template.mjs`'s scriptlet VM is retired or reduced to pure include resolution with no request-time evaluation; the gate and baseline are removed with AGENTS.md §4.6 updated to a plain "no legacy includes" rule.
+
+**Sequencing (each slice is one PR: build + tests + `--update` baseline, keep the gate green):**
+
+1. **Slice 0 — Freeze & inventory (current state, already landed).** Baseline at 145 GAS includes / 86 classic scripts; `audit:gas-style` wired into `check:gates` + `check:all`. No new GAS-style code may be added (enforced).
+
+2. **Slice 1 — Widget `.mjs` includes → module block.** ~50 `src/views/widgets/*.mjs` files (MapWidget, TodayWidget, TimerWidget, …) are currently included at HTML level with an explicit "NO `import` statements — GAS include-pipeline gotcha" header. Convert each to a proper ESM module (real `export`s, no self-contained `<script>` wrapper) and include them inside the existing `<script type="module">` block in `index-shell.html`, replacing the bare HTML-level include. This alone removes the largest single block of HTML-level includes from the gated count. Verification: widget suite tests pass; dashboard widgets mount; `audit:gas-style --update`.
+
+3. **Slice 2 — Classic `<script>` wrappers → module block.** The remaining classic executable `<script>` blocks (86 total, e.g. `filterEngine.js`, `savedLocationView.js`, `userPreferencesStore.js`, `mapLeaflet.js` wrappers in `index-shell.html`) get the same treatment: make the source an ESM module with explicit exports and include it in the module block. Each conversion needs its own behavior-preserving test or an existing suite to pin it.
+
+4. **Slice 3 — Component/controller family migration.** Migrate the ~40 remaining `.html` components and controllers that still use GAS includes (Topbar/Footer/Rail chrome, DashboardController, ModalsController, NavigationController, PluginsManager, AllGearManager, logicTuner, Onboarding_Shell/Welcome/Handler, DialogSavedLocation, TripMainView's 14 includes, …) one vertical slice at a time, following the state → render → UI wiring → thin index sequence in `docs/god-file-decomposition-plan.md`. Each component becomes an ESM module exposing its mount/refresh contract; the shell registers it through the existing slot registry instead of an include directive.
+
+5. **Slice 4 — Retire the pipeline.** When `src/` has zero GAS includes and zero classic script blocks: remove scriptlet resolution from `server/build-legacy-pipeline.js`, retire or reduce `server/legacy/render-template.mjs`'s scriptlet VM, delete `scripts/audit-gas-style.mjs` + `scripts/gas-style-baseline.json`, remove `audit:gas-style` from `package.json` (`check:gates`/`check:all`), and rewrite AGENTS.md §4.6 as a plain no-legacy-includes rule. Update `docs/legacy-manifest.json` removal conditions for `build-legacy-pipeline.js` and `template-strip-helpers.mjs`.
+
+**Gates per slice (all must pass before `--update`):** `npm run build:legacy`, `node scripts/check-inline-scripts.mjs src/views/index-shell.html`, `npm run check:html-orphans`, `npm run check:mirror-pairs`, `npm test` (focused suites at minimum), `npx eslint` on changed files, and `node scripts/audit-gas-style.mjs` (counts must shrink or hold; never grow).
+
+**Acceptance criteria:**
+
+- [ ] `audit:gas-style` reports 0 GAS includes / 0 classic script blocks in `src/`.
+- [ ] Every landed slice re-baselines with `--update` and never grows the gated counts.
+- [ ] `public/` output is identical in behavior (spot-check dashboard, trip designer, panels, modals after each slice).
+- [ ] The include pipeline and scriptlet VM are removed or reduced to non-executing include resolution.
+- [ ] `scripts/audit-gas-style.mjs` + `gas-style-baseline.json` deleted; `audit:gas-style` removed from `package.json`; AGENTS.md §4.6 updated.
+
 ### Phase R5 — Quality gates and operations
 
 #### PR-R5.2 — Risk-based coverage expansion (completion)
@@ -736,7 +769,8 @@ Acceptance criteria:
 13. PR-R4.2 — remaining inline `onclick` sites + dialog lifecycle tests.
 14. PR-R4.3 — legacy visual-system migration (inline styles, palette tokens, hover handlers).
 15. PR-R4.4 — Gear Closet/Library decision and GPX stub resolution.
-16. PR-R3.7 — remove the loader-tips adapter; PR-R5.4 — staging rollback drill.
+16. PR-R4.5 — retire the GAS-style include pipeline (slices 1→4, keeping `audit:gas-style` green).
+17. PR-R3.7 — remove the loader-tips adapter; PR-R5.4 — staging rollback drill.
 
 ---
 

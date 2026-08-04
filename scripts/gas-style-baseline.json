@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "updated": "2026-08-04T04:24:49.973Z",
+  "files": {
+    "src/auth/ForgotPassword.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/auth/Login.html": {
+      "gasIncludes": 0,
+      "classicScripts": 2,
+      "esmIncludes": 0
+    },
+    "src/auth/ResetPassword.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/AllGearManager.html": {
+      "gasIncludes": 3,
+      "classicScripts": 2,
+      "esmIncludes": 0
+    },
+    "src/components/ApiKeyWarning.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/BulkActionsBar.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/CelestialOutlookPanel.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/component_stats.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/CrewQuickEditor.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/CustomItem.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/DurationSelection.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/FavouritesPanel.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/FetchBadge.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/GearEditDialog.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/GearPreviewOverlay.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/ImportDialog.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/Journal.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/LastAdventure.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/LifetimeStats.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/LocationInput.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/logicTuner/logicTuner.html": {
+      "gasIncludes": 2,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/logicTuner/logicTunerModal.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/LunarForecastPanel.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/MainHeader.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/MapView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/NetworkStats.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/NotificationCenter.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/PastTripLogs.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/PluginCatalog.generated.html": {
+      "gasIncludes": 1,
+      "classicScripts": 0,
+      "esmIncludes": 0
+    },
+    "src/components/PluginsManager.html": {
+      "gasIncludes": 3,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/Preferences.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/RecentLocations.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/SkyTimelineCard.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/StartDateSelection.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/Tab_Gear.html": {
+      "gasIncludes": 1,
+      "classicScripts": 0,
+      "esmIncludes": 0
+    },
+    "src/components/TimeOfDayBackdrop.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/TripCommonCard.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/components/WidgetsPanel.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/controllers/DashboardController.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/controllers/ModalsController.html": {
+      "gasIncludes": 3,
+      "classicScripts": 2,
+      "esmIncludes": 0
+    },
+    "src/controllers/NavigationController.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/controllers/QuickEditorsController.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/controllers/SystemController.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/onboarding/Onboarding_Handler.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/onboarding/Onboarding_Shell.html": {
+      "gasIncludes": 1,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/onboarding/Onboarding_Welcome.html": {
+      "gasIncludes": 3,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/AnimationEffects.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GearDataImporter.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GlobalCore.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GlobalJournal.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GlobalPdf.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GlobalPreferences.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/GlobalRoster.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/Storage.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/Tooltips.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/UiKit.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/utils/UiRenderers.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/AstroEventsDialog.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/DashboardView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/DialogSavedLocation.html": {
+      "gasIncludes": 3,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/EnvironmentView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/index-shell.html": {
+      "gasIncludes": 111,
+      "classicScripts": 16,
+      "esmIncludes": 127
+    },
+    "src/views/JournalView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/Landing.html": {
+      "gasIncludes": 0,
+      "classicScripts": 2,
+      "esmIncludes": 0
+    },
+    "src/views/LunarPhaseDialog.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/PackingView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/ResultDisplayView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/TripDesignerView.html": {
+      "gasIncludes": 0,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    },
+    "src/views/TripMainView.html": {
+      "gasIncludes": 14,
+      "classicScripts": 1,
+      "esmIncludes": 0
+    }
+  }
+}

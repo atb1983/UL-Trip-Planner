@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-02T04:51:43.810Z
+  Generated: 2026-08-03T20:37:48.654Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -9241,6 +9241,141 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   }
   .setup-banner.dismissing {
     transform: none;
+  }
+}
+
+/* Progressive first-session setup card. It consolidates the location,
+   weather, and Pro gear reminders into one calm, dismissible surface.
+   Compact layout: task rows are horizontal strips (icon | copy | action)
+   with the time inline, and descriptions clamp at 2 lines so the card
+   stays short. The header X is the single dismiss affordance. */
+.setup-card {
+  display: block;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.08));
+  border-color: rgba(6, 182, 212, 0.28);
+}
+
+.setup-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.setup-card-header .setup-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-card-header .setup-banner-title {
+  margin: 0;
+}
+
+.setup-card-header .setup-banner-sub {
+  margin-top: 4px;
+}
+
+.setup-card-tasks {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.setup-card-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md, 12px);
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.setup-card-task-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 15px;
+}
+
+.setup-card-task-body {
+  min-width: 0;
+}
+
+.setup-card-task-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-primary, #f8fafc);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.setup-card-task-time {
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.setup-card-task-desc {
+  margin-top: 3px;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 10.5px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.setup-card-task-action {
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary, #f8fafc);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 12px;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.setup-card-task-action:hover {
+  border-color: rgba(6, 182, 212, 0.55);
+  background: rgba(6, 182, 212, 0.16);
+  transform: translateY(-1px);
+}
+
+.setup-card-task-action:focus-visible,
+.setup-card-dismiss:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .setup-card-task {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .setup-card-task-action {
+    grid-column: 2;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-card-task-action {
+    transition: none;
   }
 }
 

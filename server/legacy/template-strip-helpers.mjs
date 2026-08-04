@@ -279,3 +279,37 @@ export function stripJsLineComments(content) {
     return line;
   }).join('\n');
 }
+
+/**
+ * Strip ESM `import` / `export` keywords from a module so its body can be
+ * inlined into a NON-module `<script>` block (the GAS-style include
+ * pipeline). Canonical implementation — consumed by BOTH
+ * server/build-legacy-pipeline.js (build path) and
+ * server/legacy/render-template.mjs (dev/runtime render path) so the two
+ * never diverge on `.mjs` includes.
+ *
+ * Line-based (no nested-block tracking): the codebase's `.mjs` files never
+ * nest `export`/`import` inside blocks, strings, or comments at the
+ * line-start position, so a simple line-based regex is sufficient. (The
+ * previous depth-tracking guard was removed in Phase 137 cleanup — it
+ * relied on a naive brace counter that broke on unbalanced braces caused
+ * by bulk text removals.)
+ */
+export function stripEsmKeywords(content) {
+  const lines = content.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // Drop `import ...` lines entirely
+    if (/^\s*import\b/.test(line)) {
+      continue;
+    }
+    // Strip the `export ` prefix, keeping the declaration
+    if (/^\s*export\s+(default\s+|const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
+      out.push(line.replace(/^\s*export\s+/, ''));
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}

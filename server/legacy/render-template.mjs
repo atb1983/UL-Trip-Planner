@@ -68,7 +68,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { escapeIncludeDirectivesInComments } from './template-strip-helpers.mjs';
+import { escapeIncludeDirectivesInComments, stripEsmKeywords } from './template-strip-helpers.mjs';
 
 const PROJ_DIR = path.join(import.meta.dirname, '..', '..');
 
@@ -212,6 +212,50 @@ function evalExpression(code, ctx) {
 }
 
 /**
+ * Scan `content` for includes inside `<script type="module">` blocks.
+ * Returns a Set of include filenames (e.g. "src/services/ConnectionMonitor.mjs")
+ * that should have their ESM keywords PRESERVED rather than stripped.
+ *
+ * This is necessary because the GAS-style include pipeline historically
+ * assumed all `.mjs` includes land in classic (non-module) `<script>` blocks
+ * and stripped `export`/`import` keywords. But the shell has a
+ * `<script type="module">` block that includes several `.mjs` files where
+ * `export` is valid and required. Stripping them produces `default Foo;`
+ * which is a syntax error ("expected expression, got keyword 'default'").
+ */
+function findModuleContextIncludes(content) {
+  const moduleFiles = new Set();
+  // Match includes inside a <script type="module"> block
+  // Strategy: find script open/close tags and track whether type=module
+  const scriptOpenRe = /<script\b([^>]*)>/gi;
+  const includeRe = /<\?!=\s*include\(\s*['"]([^'"]+)['"]\s*\);?\s*\?>/g;
+  let inModuleBlock = false;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = scriptOpenRe.exec(content)) !== null) {
+    const attrs = match[1] || '';
+    const isModule = /\btype\s*=\s*["']module["']/i.test(attrs);
+    if (isModule) {
+      inModuleBlock = true;
+      // Collect all includes between this <script type="module"> and the next </script>
+      const closeTagIndex = content.indexOf('</script>', scriptOpenRe.lastIndex);
+      if (closeTagIndex !== -1) {
+        const blockContent = content.slice(scriptOpenRe.lastIndex, closeTagIndex);
+        let incMatch;
+        while ((incMatch = includeRe.exec(blockContent)) !== null) {
+          moduleFiles.add(incMatch[1]);
+        }
+        scriptOpenRe.lastIndex = closeTagIndex + 9; // skip past </script>
+        inModuleBlock = false;
+      }
+    }
+  }
+
+  return moduleFiles;
+}
+
+/**
  * Render an HTML template string with scriptlet markers resolved.
  *
  * @param {string} filename - Project-root-relative path (with optional
@@ -225,6 +269,10 @@ function evalExpression(code, ctx) {
  *   CONFIG, MIGRATED_FILES exports, safety-net stubs). When null, a
  *   bare object is created and only templateVars are visible — useful
  *   for rendering templates that shouldn't reach into shim state.
+ * @param {Set<string>} [moduleContextFiles] - Set of include filenames
+ *   that are inside a `<script type="module">` block and should NOT have
+ *   their ESM keywords stripped. Auto-detected for the top-level template;
+ *   pass through for recursive includes.
  * @returns {string} The fully-resolved HTML string with all markers
  *   substituted.
  *
@@ -247,7 +295,7 @@ function evalExpression(code, ctx) {
  *     plus runtime globals the engine resolves naturally (`JSON`, etc.)
  *     — no GAS-shim VM globals leak into expressions.
  */
-export function renderTemplate(filename, templateVars = {}, _callStack = new Set(), globals = null) {
+export function renderTemplate(filename, templateVars = {}, _callStack = new Set(), globals = null, moduleContextFiles = null) {
   // Cycle detection — same `_callStack` shape as server.js's old
   // renderTemplate. Throws hard so a malformed include tree surfaces
   // loudly rather than silently recursing until stack exhaustion.
@@ -267,6 +315,44 @@ export function renderTemplate(filename, templateVars = {}, _callStack = new Set
     }
 
     let content = fs.readFileSync(filePath, 'utf8');
+
+    // Detect which includes in this template are inside `<script type="module">`
+    // blocks. These files need their ESM keywords PRESERVED (not stripped).
+    // For the top-level entry point, detect from the content itself. For
+    // recursive includes, `moduleContextFiles` is passed down from the parent.
+    if (moduleContextFiles === null) {
+      moduleContextFiles = findModuleContextIncludes(content);
+    }
+
+    // `.mjs` includes land inside classic (non-module) `<script>` blocks in
+    // the GAS-style include pipeline, so ESM keywords must be stripped —
+    // exactly what server/build-legacy-pipeline.js does for `.mjs`
+    // includes (stripEsmKeywords). Without this, the dev/runtime render
+    // path served `export default …` verbatim and the browser threw
+    // "expected expression, got keyword 'default'" on every classic-script
+    // include (e.g. src/services/ConnectionMonitor.mjs). Idempotent for
+    // the build path: the build strips again and finds nothing left.
+    //
+    // EXCEPTION: `.mjs` files included inside `<script type="module">` blocks
+    // (e.g. src/services/ConnectionMonitor.mjs in the shell) must keep their
+    // `export` keywords — they are valid ESM. Stripping them produces invalid
+    // syntax (`default ConnectionMonitor;` instead of `export default ConnectionMonitor;`).
+    //
+    // HOWEVER: `import` lines are ALWAYS stripped, even for module-context
+    // files. Some files in the module block (e.g. AstroEventsService.mjs)
+    // have Node.js-specific imports (`import { execFileSync } from 'child_process'`)
+    // that would crash the browser if preserved. `import` lines from local
+    // modules are also stripped because the GAS include pipeline resolves
+    // dependencies at build time, not at runtime via ESM imports.
+    if (filename.toLowerCase().endsWith('.mjs')) {
+      if (moduleContextFiles.has(filename)) {
+        // Module-context: strip ONLY import lines, keep export keywords
+        content = content.split('\n').filter(line => !/^\s*import\b/.test(line)).join('\n');
+      } else {
+        // Classic-context: strip both import AND export
+        content = stripEsmKeywords(content);
+      }
+    }
 
     // Comment-aware pre-process pass. Doc comments frequently contain
     // literal examples of `<?!= include('X'); ?>` scriptlets (e.g. the
@@ -294,7 +380,10 @@ export function renderTemplate(filename, templateVars = {}, _callStack = new Set
     // Component_LocationInput when inlined into Dialog's slot).
     content = content.replace(/<\?!=\s*include\(\s*['"]([^'"]+)['"]\s*\);?\s*\?>/g, (match, includeFile) => {
       try {
-        return renderTemplate(includeFile, {}, _callStack, ctx);
+        // Pass moduleContextFiles down so recursive includes know which files
+        // are in a module context (the parent's scan covers all includes in
+        // its content, including nested ones referenced by child templates).
+        return renderTemplate(includeFile, {}, _callStack, ctx, moduleContextFiles);
       } catch (e) {
         console.warn(`Include failed for ${includeFile}:`, e.message);
         return `<!-- Error including ${includeFile}: ${e.message} -->`;

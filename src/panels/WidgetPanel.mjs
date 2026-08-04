@@ -40,7 +40,14 @@ var WIDGET_PANEL_ID = 'widgets';
         return window.__wg.loadVis();
       }
     } catch (_) {}
-    // Fallback — direct localStorage read (same key __wg uses)
+    // PR-R3.1: prefer the canonical WidgetPersistence adapter before the
+    // raw localStorage read (same key __wg uses).
+    try {
+      if (typeof window !== 'undefined' && window.WidgetPersistence &&
+          typeof window.WidgetPersistence.load === 'function') {
+        return window.WidgetPersistence.load();
+      }
+    } catch (_) {}
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem('td_widget_visibility');
@@ -99,13 +106,18 @@ var WIDGET_PANEL_ID = 'widgets';
         wObj.active = !wObj.active;
         return;
       }
-      // Fallback — direct localStorage write + dashboard sync
+      // Fallback — canonical adapter write (or raw localStorage) + dashboard sync
       wObj.active = !wObj.active;
       var vis = _getVis();
       vis[wObj.id] = wObj.active;
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
-      }
+      try {
+        if (typeof window !== 'undefined' && window.WidgetPersistence &&
+            typeof window.WidgetPersistence.save === 'function') {
+          window.WidgetPersistence.save(vis);
+        } else if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+        }
+      } catch (_) {}
       if (typeof window !== 'undefined' &&
           typeof window.globalArrangeDashboardWidgets === 'function') {
         window.globalArrangeDashboardWidgets();

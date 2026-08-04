@@ -187,7 +187,8 @@ async function runTests() {
   await tester.group('DashboardCustomizeMenu.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.globalOpenDashboardCustomize\s*=/.test(mjsSrc), 'window global attached');
-    t.assert(/'td_widget_visibility'/.test(mjsSrc), 'uses td_widget_visibility persistence key');
+    t.assert(/'td_widget_visibility'/.test(mjsSrc), 'uses td_widget_visibility persistence key (fallback)');
+    t.assert(/WidgetPersistence\.(load|save)/.test(mjsSrc), 'routes persistence through canonical WidgetPersistence adapter (PR-R3.1)');
     t.assert(/rail-ctx-item/.test(mjsSrc), 'reuses .rail-ctx-* popover chrome');
     t.assert(/dw-focus-grid/.test(mjsSrc) && /dw-secondary-grid/.test(mjsSrc), 'reads both dashboard grids');
     t.assert(/globalArrangeDashboardWidgets/.test(mjsSrc), 're-arranges dashboard after toggle');

@@ -3033,7 +3033,7 @@
       if (typeof window.TripDialedStorage === 'object' && typeof window.TripDialedStorage.resetOwned === 'function') {
         try { window.TripDialedStorage.resetOwned(); } catch (_) {}
       } else {
-        localStorage.clear();
+        try { localStorage.clear(); } catch (_) { /* sandboxed contexts can block localStorage */ }
       }
       // Logout cache clearing (PR-R1.7): never serve user A's cached API
       // responses to a later user on this browser.
@@ -3046,19 +3046,36 @@
         console.warn("Failed to delete IndexedDB:", e);
       }
 
-      // Call server logout endpoint
-      fetch('/api/auth/logout', { method: 'POST' })
-        .then(() => {
-          // Redirect to the login page (the established post-logout destination
-          // in this codebase). The marketing landing page (/landing.html) is
-          // not served on the GAS deployment and failed for signed-out users.
+      // Post-logout destination: the marketing landing page at '/'. When the
+      // app runs embedded (iframe/webview) the sign-out modal is appended to
+      // the top document, so navigate the TOP-MOST window — a frame-local
+      // navigation would leave the surrounding chrome on the old page and
+      // make sign-out look like it "did nothing".
+      const goLanding = () => {
+        try {
+          const topWin = (window.top && window.top !== window) ? window.top : window;
+          topWin.location.href = '/';
+        } catch (_) {
+          // Cross-origin top frame — fall back to navigating this frame.
           window.location.href = '/';
-        })
-        .catch(err => {
-          console.error('Logout error:', err);
-          // Still redirect even if server call fails
-          window.location.href = '/login.html';
-        });
+        }
+      };
+
+      // Call server logout endpoint. Local user state is already wiped, so
+      // land on the landing page even if the server call fails (the endpoint
+      // is idempotent). One retry covers transient network blips before we
+      // fall through to the landing page; a rate-limited response still
+      // resolves (non-2xx) and lands on the landing page.
+      const attemptLogout = (retriesLeft) => {
+        fetch('/api/auth/logout', { method: 'POST' })
+          .then(goLanding)
+          .catch(err => {
+            console.error('Logout error:', err);
+            if (retriesLeft > 0) attemptLogout(retriesLeft - 1);
+            else goLanding();
+          });
+      };
+      attemptLogout(1);
     };
 
     // Slim, neutral-styled sign-out confirmation modal. Separate from the
@@ -3995,7 +4012,13 @@ window.globalOpenAccountDialog = function(type) {
    * click, or Escape key.
    */
   function globalShowSignOutConfirmModal(onConfirm) {
-    const topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    let topDoc;
+    try {
+      topDoc = (window.parent && window.parent.document) ? window.parent.document : document;
+    } catch (_) {
+      // Cross-origin parent — the frame's own document is the only safe target.
+      topDoc = document;
+    }
     let overlay = topDoc.getElementById('signout-confirm-modal-overlay');
     if (overlay) overlay.remove();
 

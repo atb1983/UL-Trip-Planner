@@ -939,8 +939,15 @@ const BADGE_SOURCES = {
     try {
       if (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE && window.localStorage) {
         var catalogue = window.__WIDGETS_CATALOGUE;
-        var raw = window.localStorage.getItem('td_widget_visibility');
-        var vis = raw ? JSON.parse(raw) : {};
+        // PR-R3.1: prefer the canonical WidgetPersistence adapter.
+        var vis = {};
+        if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
+            typeof window.WidgetPersistence.load === 'function') {
+          vis = window.WidgetPersistence.load();
+        } else {
+          var raw = window.localStorage.getItem('td_widget_visibility');
+          vis = raw ? JSON.parse(raw) : {};
+        }
         var count = 0;
         for (var i = 0; i < catalogue.length; i++) {
           var w = catalogue[i];

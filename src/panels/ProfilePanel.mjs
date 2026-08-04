@@ -439,29 +439,19 @@
     var editBtn = slotEl.querySelector('#profile-edit-btn');
     if (editBtn) editBtn.addEventListener('click', _openEditPanel);
 
-    // Shared: sign out (with confirmation)
+    // Shared: sign out. globalLogout() owns the single branded confirmation
+    // modal — this panel previously stacked its own generic confirm on top,
+    // which made the user confirm twice before logout actually ran.
     function _signOut() {
-      if (typeof window.globalShowConfirmDialog === 'function') {
-        window.globalShowConfirmDialog(
-          _t('panel.profile.signOutConfirm', 'Sign out?'),
-          _t('panel.profile.signOutMsg', 'You will be returned to the login screen.'),
-          _t('panel.profile.signOut', 'Sign out'),
-          _t('panel.common.cancel', 'Cancel'),
-          function (confirmed) {
-            if (confirmed) {
-              _doSignOut();
-            }
-          }
-        );
-      } else {
-        _doSignOut();
-      }
+      _doSignOut();
     }
     function _doSignOut() {
       if (typeof window.globalLogout === 'function') {
         window.globalLogout();
       } else {
-        window.location.href = '/login.html';
+        // Defensive fallback: land on the marketing landing page (the
+        // server route '/' serves it for signed-out users).
+        window.location.href = '/';
       }
     }
 

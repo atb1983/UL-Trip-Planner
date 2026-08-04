@@ -25,17 +25,22 @@
     var VIS_VERSION_KEY = 'td_widget_visibility_version';
     var CURRENT_VERSION = 1;
 
-    // ── Canonical widget IDs (from widget-catalogue.mjs) ───────────
+    // ── Canonical widget IDs (from widget-catalogue.mjs + the live
+    //    dashboard slot list DW_ALL_SLOTS in DashboardView.mjs) ──────
     // These are the only valid keys for td_widget_visibility.
-    // New widgets must be added to the catalogue AND this list.
+    // Kept in sync with DW_ALL_SLOTS (display-priority order) so
+    // WidgetPersistence.save() never silently drops a real slot that
+    // the dashboard grid mounts. New widgets must be added to the
+    // catalogue AND this list AND DW_ALL_SLOTS.
     var CANONICAL_IDS = [
+      'slot-forecast', 'slot-saved-routes', 'slot-skyline',
       'slot-last-adventure', 'slot-stats', 'slot-inspiration',
-      'slot-tips', 'slot-trip-prep', 'slot-history',
-      'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',
-      'slot-mission-tips', 'slot-support', 'slot-sponsor',
-      'slot-near-events', 'slot-skyline', 'slot-insights',
-      'slot-score', 'slot-map', 'slot-achievements', 'slot-forecast',
-      'slot-pitch',
+      'slot-tips', 'slot-history', 'slot-lunar-phase',
+      'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight',
+      'slot-elevation', 'slot-hydration', 'slot-insights',
+      'slot-score', 'slot-mission-tips', 'slot-trip-prep',
+      'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
+      'slot-near-events', 'slot-pitch',
     ];
 
     /** Check if an ID is a known canonical widget slot. */

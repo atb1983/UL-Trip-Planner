@@ -356,10 +356,25 @@
             localStorage.setItem('sidebar_hide_' + key, next ? 'false' : 'true');
           }
         } else if (type === 'widget') {
-          var rawVis = localStorage.getItem('td_widget_visibility');
-          var vis = rawVis ? JSON.parse(rawVis) : {};
-          vis[key] = next;
-          localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+          // PR-R3.1: prefer the canonical WidgetPersistence adapter.
+          var vis = {};
+          var visViaAdapter = false;
+          try {
+            if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
+                typeof window.WidgetPersistence.load === 'function' &&
+                typeof window.WidgetPersistence.save === 'function') {
+              vis = window.WidgetPersistence.load();
+              vis[key] = next;
+              window.WidgetPersistence.save(vis);
+              visViaAdapter = true;
+            }
+          } catch (_) {}
+          if (!visViaAdapter) {
+            var rawVis = localStorage.getItem('td_widget_visibility');
+            vis = rawVis ? JSON.parse(rawVis) : {};
+            vis[key] = next;
+            localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+          }
           if (typeof window.globalArrangeDashboardWidgets === 'function') {
             try { window.globalArrangeDashboardWidgets(); } catch (_) {}
           }
@@ -1604,6 +1619,14 @@
           return localStorage.getItem('badge_hide_' + key) !== 'true';
         }
         if (type === 'widget') {
+          // PR-R3.1: prefer the canonical WidgetPersistence adapter.
+          try {
+            if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
+                typeof window.WidgetPersistence.load === 'function') {
+              var visFull = window.WidgetPersistence.load();
+              if (Object.prototype.hasOwnProperty.call(visFull, key)) return !!visFull[key];
+            }
+          } catch (_) {}
           var raw = localStorage.getItem('td_widget_visibility');
           var vis = raw ? JSON.parse(raw) : {};
           if (Object.prototype.hasOwnProperty.call(vis, key)) return !!vis[key];
