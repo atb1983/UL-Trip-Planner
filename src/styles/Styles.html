@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-03T20:37:48.654Z
+  Generated: 2026-08-04T07:50:31.809Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -9248,63 +9248,162 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    weather, and Pro gear reminders into one calm, dismissible surface.
    Compact layout: task rows are horizontal strips (icon | copy | action)
    with the time inline, and descriptions clamp at 2 lines so the card
-   stays short. The header X is the single dismiss affordance. */
+   stays short. The footer "Dismiss all" is the single dismiss affordance. */
 .setup-card {
   display: block;
-  padding: 12px 14px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.08));
-  border-color: rgba(6, 182, 212, 0.28);
+  padding: 16px 18px;
+  background: linear-gradient(160deg, rgba(6, 182, 212, 0.10), rgba(16, 185, 129, 0.06));
+  border: 1px solid rgba(6, 182, 212, 0.22);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.03);
+  animation: setupCardIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+.setup-card.dismissing {
+  animation: setupCardOut 0.3s ease forwards;
+}
+
+@keyframes setupCardIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes setupCardOut {
+  to { opacity: 0; transform: translateY(-8px) scale(0.97); }
 }
 
 .setup-card-header {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
-.setup-card-header .setup-banner-body {
+.setup-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(16,185,129,0.12));
+  border: 1px solid rgba(6,182,212,0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  animation: setupIconPop 0.45s cubic-bezier(0.34,1.56,0.64,1) 0.08s both;
+}
+
+@keyframes setupIconPop {
+  from { transform: scale(0.6); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.setup-card-header-body {
   flex: 1;
   min-width: 0;
 }
 
-.setup-card-header .setup-banner-title {
+.setup-card-title {
+  margin: 0 0 4px;
+}
+
+.setup-card-subtitle {
   margin: 0;
 }
 
-.setup-card-header .setup-banner-sub {
-  margin-top: 4px;
+.setup-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.setup-card-progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,0.08);
+  overflow: hidden;
+}
+
+.setup-card-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #06b6d4, #10b981);
+  border-radius: 2px;
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+  box-shadow: 0 0 8px rgba(6,182,212,0.35);
+}
+
+.setup-card-progress-text {
+  font-size: 10.5px;
+  color: var(--text-tertiary, #94a3b8);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .setup-card-tasks {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
 }
 
 .setup-card-task {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-md, 12px);
-  background: rgba(0, 0, 0, 0.1);
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius, 12px);
+  background: rgba(0,0,0,0.15);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-left: 3px solid transparent;
+  transition: all 0.2s ease;
+  animation: setupTaskIn 0.35s ease both;
+}
+
+.setup-card-task:nth-child(1) { animation-delay: 0.08s; border-left-color: rgba(245,158,11,0.5); }
+.setup-card-task:nth-child(2) { animation-delay: 0.16s; border-left-color: rgba(239,68,68,0.5); }
+.setup-card-task:nth-child(3) { animation-delay: 0.24s; border-left-color: rgba(6,182,212,0.5); }
+
+@keyframes setupTaskIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.setup-card-task:hover {
+  background: rgba(0,0,0,0.22);
+  border-color: rgba(255,255,255,0.1);
+  transform: translateX(2px);
+}
+
+.setup-card-task.completed {
+  opacity: 0.5;
+  border-left-color: rgba(16,185,129,0.35) !important;
+}
+
+.setup-card-task.completed .setup-card-task-icon {
+  background: rgba(16,185,129,0.15) !important;
 }
 
 .setup-card-task-icon {
-  display: grid;
-  place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.09);
-  font-size: 15px;
+  background: rgba(255,255,255,0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
 }
 
+.setup-card-task:nth-child(1) .setup-card-task-icon { background: rgba(245,158,11,0.12); }
+.setup-card-task:nth-child(2) .setup-card-task-icon { background: rgba(239,68,68,0.12); }
+.setup-card-task:nth-child(3) .setup-card-task-icon { background: rgba(6,182,212,0.12); }
+
 .setup-card-task-body {
+  flex: 1;
   min-width: 0;
 }
 
@@ -9312,14 +9411,18 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   display: flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--text-primary, #f8fafc);
+  flex-wrap: wrap;
+}
+
+.setup-card-task-title-text {
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
+  color: var(--text-primary, #f8fafc);
 }
 
 .setup-card-task-time {
-  color: var(--text-tertiary, #94a3b8);
   font-size: 10px;
+  color: var(--text-tertiary, #94a3b8);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -9337,44 +9440,131 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
 .setup-card-task-action {
   min-height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255,255,255,0.14);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255,255,255,0.07);
   color: var(--text-primary, #f8fafc);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
   font-weight: 800;
-  padding: 6px 12px;
+  padding: 6px 14px;
   white-space: nowrap;
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .setup-card-task-action:hover {
-  border-color: rgba(6, 182, 212, 0.55);
-  background: rgba(6, 182, 212, 0.16);
   transform: translateY(-1px);
 }
 
-.setup-card-task-action:focus-visible,
-.setup-card-dismiss:focus-visible {
+.setup-card-task:nth-child(1) .setup-card-task-action {
+  border-color: rgba(245,158,11,0.4);
+  color: #fbbf24;
+}
+.setup-card-task:nth-child(1) .setup-card-task-action:hover {
+  background: rgba(245,158,11,0.18);
+  border-color: rgba(245,158,11,0.65);
+  box-shadow: 0 4px 12px rgba(245,158,11,0.2);
+}
+
+.setup-card-task:nth-child(2) .setup-card-task-action {
+  border-color: rgba(239,68,68,0.4);
+  color: #fca5a5;
+}
+.setup-card-task:nth-child(2) .setup-card-task-action:hover {
+  background: rgba(239,68,68,0.18);
+  border-color: rgba(239,68,68,0.65);
+  box-shadow: 0 4px 12px rgba(239,68,68,0.2);
+}
+
+.setup-card-task:nth-child(3) .setup-card-task-action {
+  border-color: rgba(6,182,212,0.4);
+  color: #22d3ee;
+}
+.setup-card-task:nth-child(3) .setup-card-task-action:hover {
+  background: rgba(6,182,212,0.18);
+  border-color: rgba(6,182,212,0.65);
+  box-shadow: 0 4px 12px rgba(6,182,212,0.2);
+}
+
+.setup-card-task-action:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+.setup-card-task-action:active {
+  transform: translateY(0);
+}
+
+.setup-card-task.completed .setup-card-task-title-text {
+  text-decoration: line-through;
+  text-decoration-color: rgba(255,255,255,0.2);
+}
+
+.setup-card-task.completed .setup-card-task-action {
+  background: rgba(16,185,129,0.12);
+  border-color: rgba(16,185,129,0.3);
+  color: var(--success, #10b981);
+}
+
+.setup-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+.setup-card-footer-hint {
+  font-size: 10.5px;
+  color: var(--text-tertiary, #94a3b8);
+  font-style: italic;
+}
+
+.setup-card-footer-dismiss {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.setup-card-footer-dismiss:hover {
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255,255,255,0.06);
+}
+
+.setup-card-footer-dismiss:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
   outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
   .setup-card-task {
-    grid-template-columns: auto minmax(0, 1fr);
+    flex-wrap: wrap;
   }
-
   .setup-card-task-action {
-    grid-column: 2;
     width: 100%;
+    margin-top: 8px;
+  }
+  .setup-card-task-body {
+    min-width: calc(100% - 44px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .setup-card-task-action {
+  .setup-card,
+  .setup-card-icon,
+  .setup-card-task,
+  .setup-card-progress-fill {
+    animation: none;
     transition: none;
   }
 }

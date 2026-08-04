@@ -643,18 +643,35 @@ function resolveBundleFromString(content, opts) {
   const skipSOTs = !!(opts && opts.skipSOTs);
 
   // Replace each heavy-include directive BEFORE resolveIncludes runs so
-  // the include never gets inlined. Plain string substitution (not a
-  // RegExp) — the 3 stems are hardcoded identifiers with no regex
-  // special chars, so this is safe AND avoids the regex-escape foot-gun.
+  // the include never gets inlined. The bundle sources use FULL include
+  // paths (e.g. `include('src/components/logicTuner/logicTuner')`), so we
+  // match both the full source path (minus .html) and the bare stem form
+  // for backward compat. Plain string substitution (not a RegExp) — the
+  // fragment stems are hardcoded identifiers with no regex special chars,
+  // so this is safe AND avoids the regex-escape foot-gun.
   for (const frag of FRAGMENTS) {
     const stem = path.basename(frag.source, '.html');
-    const directive = "<?!= include('" + stem + "'); ?>";
-    if (content.indexOf(directive) !== -1) {
-      const replacement = Object.prototype.hasOwnProperty.call(FRAGMENT_REPLACEMENTS, stem)
-        ? FRAGMENT_REPLACEMENTS[stem]
-        : '';
-      content = content.split(directive).join(replacement);
-      console.log("  ↪ Stripped include('" + stem + "') → " + (replacement || '(empty)'));
+    const srcStem = frag.source.replace(/\.html$/, ''); // e.g. src/components/logicTuner/logicTuner
+    // Match every include-form the bundles have historically used:
+    //   full source path  -> include('src/components/logicTuner/logicTuner')
+    //   bare stem         -> include('logicTuner')
+    //   Component_ prefix -> include('Component_LogicTuner') (FRAGMENT_REPLACEMENTS key convention)
+    const directives = [
+      "<?!= include('" + srcStem + "'); ?>",
+      "<?!= include('" + stem + "'); ?>",
+      "<?!= include('Component_" + stem + "'); ?>"
+    ];
+    // Replacement keys are historically `Component_<stem>`; fall back to
+    // the bare stem for resilience.
+    const replacement = Object.prototype.hasOwnProperty.call(FRAGMENT_REPLACEMENTS, 'Component_' + stem)
+      ? FRAGMENT_REPLACEMENTS['Component_' + stem]
+      : (Object.prototype.hasOwnProperty.call(FRAGMENT_REPLACEMENTS, stem) ? FRAGMENT_REPLACEMENTS[stem] : '');
+    for (const directive of directives) {
+      if (content.indexOf(directive) !== -1) {
+        content = content.split(directive).join(replacement);
+        const shown = directive.replace(/^.*include\('/, '').replace(/'\); \?>$/, '');
+        console.log("  ↪ Stripped include('" + shown + "') → " + (replacement || '(empty)'));
+      }
     }
   }
 
