@@ -38,7 +38,16 @@
   }
 
   // ── Visibility persistence (same contract as WidgetActionMenu) ──
+  // PR-R3.1: route through the canonical WidgetPersistence adapter
+  // (src/widgets/ids.mjs) when available; fall back to the raw key so
+  // test sandboxes and legacy callers keep working.
   function _readVis() {
+    try {
+      if (typeof window !== 'undefined' && window.WidgetPersistence &&
+          typeof window.WidgetPersistence.load === 'function') {
+        return window.WidgetPersistence.load();
+      }
+    } catch (_) {}
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem(VIS_KEY);
@@ -49,6 +58,13 @@
   }
 
   function _writeVis(vis) {
+    try {
+      if (typeof window !== 'undefined' && window.WidgetPersistence &&
+          typeof window.WidgetPersistence.save === 'function') {
+        window.WidgetPersistence.save(vis);
+        return;
+      }
+    } catch (_) {}
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(VIS_KEY, JSON.stringify(vis));

@@ -303,54 +303,6 @@
       margin-bottom: 16px;
       animation: fadeInUp 1.2s ease-out;
     }
-    /* Phase 108 PR-N: "Try a sample trip" CTA — ghost dashed-border pill
-       that visually deprioritises relative to the 2 primary buttons
-       above. Green "no signup" tag differentiates from the main "Launch
-       Web App" CTA. Matches the dashboard's .db-card .ghost treatment
-       (deprioritised secondary affordance). The 44px+ tap target is
-       above the AGENTS.md §17.1 row 7 / WCAG 2.5.5 minimum. */
-    .hero-try-demo {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 14px;
-      background: transparent;
-      border: 1px dashed rgba(255, 255, 255, 0.25);
-      border-radius: 20px;
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      min-height: 36px;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .hero-try-demo:hover {
-      border-color: var(--accent);
-      border-style: solid;
-      color: var(--text);
-      background: rgba(59, 130, 246, 0.08);
-      transform: translateY(-1px);
-    }
-    .hero-try-demo:focus-visible {
-      outline: 2px solid rgba(52, 152, 219, 0.65);
-      outline-offset: 2px;
-    }
-    .hero-try-demo-tag {
-      font-size: 9px;
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      background: rgba(46, 204, 113, 0.15);
-      border: 1px solid rgba(46, 204, 113, 0.35);
-      color: #2ecc71;
-      padding: 2px 8px;
-      border-radius: 4px;
-      margin-left: 4px;
-      line-height: 1;
-    }
     /* Phase 108 PR-N: Removed the .app-stores / .store-badge CSS
        (was 1.1 in ux_audit.md). The App Store + Google Play badges
        linked to "#" with an alert("coming soon!") — actively eroding
@@ -1822,14 +1774,6 @@
        
         <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app — works on any device with a modern browser</div>
         
-        <a href="#" onclick="globalStartDemoTrip(event)" class="hero-try-demo" role="button" tabindex="0"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalStartDemoTrip(event);}"
-          title="Try a sample trip with no signup required" data-i18n-title="hero.tryDemo.ariaLabel"
-          aria-label="Try a sample trip with no signup required" data-i18n-aria-label="hero.tryDemo.ariaLabel">
-          <span aria-hidden="true">✨</span>
-          <span data-i18n="hero.tryDemo">Try a sample trip</span>
-          <span class="hero-try-demo-tag" data-i18n="hero.tryDemoNoSignup">no signup</span>
-        </a>
       </div>
       <div class="hero-graphic">
         <div class="mockup-card">
@@ -2620,52 +2564,6 @@
       spans[2].style.transform = navLinks.classList.contains('active') ? 'rotate(-45deg) translate(5px, -6px)' : 'none';
     });
 
-    // ── Phase 108 PR-N: "Try Demo" CTA handler (was 1.3 / feature
-    // suggestion in ux_audit.md). Seeds the standard localStorage
-    // keys that the main app's bootup flow in
-    // src/controllers/DashboardController.html::globalStartFreshTrip already
-    // reads, then redirects to /index.html. The user lands on a
-    // pre-filled Yosemite Valley hiking trip without signing in.
-    // The main app's existing cache+resume logic in
-    // `cachedResult`/`last_mission_params`/`user_location_*` picks
-    // up the seed and renders the dashboard with the location badge
-    // blue + the active-mission-summary-card populated. No server
-    // changes, no auth required, no risk to existing users (the
-    // seed only fires when the user explicitly clicks the button).
-    //
-    // Phase 108 PR-N cleanup: removed the `?demo=1` query string
-    // (decorative — the main app's bootup reads from localStorage
-    // only, never inspects the URL) and the `__td_demo_trip`
-    // localStorage marker (dead — never read by any consumer). The
-    // standard localStorage keys below are the single source of
-    // truth; the demo origin is implicit in the fact that the user
-    // just clicked the Try Demo button (no persistent flag needed).
-    function globalStartDemoTrip(event) {
-      if (event) event.preventDefault();
-      try {
-        if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
-          window.globalLocationStore.setHomeLocation({ lat: 37.7456, lon: -119.5936 }, 'Yosemite Valley');
-        } else {
-          localStorage.setItem('user_location_name', 'Yosemite Valley');
-          localStorage.setItem('user_location_coords', JSON.stringify({ lat: 37.7456, lon: -119.5936 }));
-        }
-        localStorage.setItem('last_mission_params', JSON.stringify({
-          activity: 'Hiking \ud83e\uddd4',
-          cityInput: 'Yosemite Valley',
-          duration: 'multi',
-          userCount: 2,
-          dogComing: false,
-          startDate: '0',
-          weatherMode: 'live',
-          sleepMode: 'comfort',
-          userWeight: 70,
-          dogWeight: 8.7
-        }));
-      } catch (e) { /* localStorage may be unavailable (private mode, quota) — degrade to direct nav */ }
-      window.location.href = '/index.html';
-    }
-    window.globalStartDemoTrip = globalStartDemoTrip;
-
     // ── i18n minimal helper ──
     // English + Spanish parallel keys for the 5 new sections (plugins,
     // tiers, bmc, screenshots, sponsors) — added to satisfy the
@@ -2762,24 +2660,8 @@
         'bridge.title': 'Welcome back',
         'bridge.sub': 'Taking you to your trip planner…',
         'bridge.skip': 'Stay on this page',
-        // Phase 108 PR-N: Spanish counterparts of the Try Demo CTA
-        // keys added in the en hero block above. 'Probar un viaje de
-        // muestra' + 'sin registro' preserve the marketing tone.
-        'hero.tryDemo': 'Probar un viaje de muestra',
-        'hero.tryDemoNoSignup': 'sin registro',
         'hero.webHint': '🌐 Aplicación web — funciona en cualquier dispositivo con un navegador moderno',
-        'hero.tryDemo.ariaLabel': 'Probar un viaje de muestra sin registro',
-        // Phase 108 PR-N: Try Demo CTA copy (see the .hero-try-demo
-        // markup in the hero + the globalStartDemoTrip function in
-        // the inline script). hero.tryDemoNoSignup is the small green
-        // 'no signup' pill that differentiates this CTA from the
-        // primary 'Launch Web App' button. hero.tryDemo.ariaLabel is
-        // the screen-reader announcement; matches the visible label
-        // so the affordance is consistent for keyboard + AT users.
-        'hero.tryDemo': 'Try a sample trip',
-        'hero.tryDemoNoSignup': 'no signup',
         'hero.webHint': '🌐 Web app — works on any device with a modern browser',
-        'hero.tryDemo.ariaLabel': 'Try a sample trip with no signup required',
         'mockup.title': 'Live Weight Stats',
         'mockup.weightLabel': 'Base Weight',
         'mockup.ultralight': 'Ultralight Class',

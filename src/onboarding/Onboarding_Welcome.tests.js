@@ -586,6 +586,25 @@ async function runTests() {
       'injected CSS body still contains the wizard button IDs (#begin-setup-btn :focus-visible contract for inline-styled buttons)');
   });
 
+  // ── 9. globalSetWelcomeActive guard contract ──────────────────────
+  // Regression pin for the runtime crash "window.globalSetWelcomeActive is
+  // not a function" (the wizard's 4 call sites landed without a definition
+  // in 9f03af6). The function is the single writer for window.isWelcomeActive,
+  // which Onboarding_Handler / DashboardView.mjs / NavigationController read
+  // to avoid double-showing the wizard and to stop step-resets mid-onboarding.
+  await tester.group('window.globalSetWelcomeActive — defined and maintains isWelcomeActive', (t) => {
+    t.assert(typeof mockWindow.globalSetWelcomeActive === 'function',
+      'window.globalSetWelcomeActive is defined by the script (no more "is not a function" crash)');
+
+    mockWindow.globalSetWelcomeActive(true);
+    t.assert(mockWindow.isWelcomeActive === true,
+      'globalSetWelcomeActive(true) sets window.isWelcomeActive = true (boot-hydration guard up)');
+
+    mockWindow.globalSetWelcomeActive(false);
+    t.assert(mockWindow.isWelcomeActive === false,
+      'globalSetWelcomeActive(false) clears window.isWelcomeActive (guard down after OK/close)');
+  });
+
   return tester.report();
 }
 

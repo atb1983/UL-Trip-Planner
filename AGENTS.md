@@ -130,6 +130,7 @@ npm run check:html-orphans
 npm run check:html-scripts
 npm run audit:parse5-fragile
 npm run check:mirror-pairs
+npm run audit:gas-style
 npm run audit:server-routes
 npm run audit:uikit
 npm run audit:dashboard-ux
@@ -401,6 +402,8 @@ Logging is standardized into explicit seams with redaction. Bare `console.*` cal
 ### 4.6 Legacy migration boundary
 
 **Policy: the GAS-style architecture is sunset-bound and no new GAS-style code may be added.** The Google Apps Script-style template/include pipeline (`<?!= include ?>` scriptlets), the VM-context global dispatch (`context[method]`), and ad hoc `window.*` bridges are temporary compatibility infrastructure, not a target architecture. They are not a reason to add more monolithic code.
+
+This policy is enforced mechanically by `npm run audit:gas-style` (wired into `check:all`/`check:gates`): scriptlet includes outside `<script type="module">` blocks and classic executable `<script>` blocks are counted per file against `scripts/gas-style-baseline.json`, and the gate fails when a count grows or a new file introduces them. Module-block `.mjs` includes (the sanctioned ESM include path) are tracked but not gated. After a deliberate migration lowers counts, regenerate the baseline with `node scripts/audit-gas-style.mjs --update`.
 
 For new work:
 

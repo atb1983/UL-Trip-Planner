@@ -184,6 +184,30 @@ test('server.js delegate never passes the globals parameter to renderTemplateImp
   );
 });
 
+// ── 5. .mjs include ESM-strip regression (dev/runtime render path) ──────
+// The GAS include pipeline inlines `.mjs` modules into classic (non-module)
+// `<script>` blocks. `renderTemplate` must strip ESM keywords exactly like
+// the build pipeline does; otherwise the browser throws
+// "expected expression, got keyword 'default'" (observed with
+// src/services/ConnectionMonitor.mjs on the authenticated dev root).
+test('.mjs includes are stripped of ESM keywords before inlining', () => {
+  const rendered = renderTemplate('src/services/ConnectionMonitor.mjs', {}, new Set());
+  assert.ok(rendered && rendered.length > 100, 'ConnectionMonitor body rendered');
+  assert.doesNotMatch(rendered, /export\s+default/, 'no export default leaks into classic script');
+  assert.doesNotMatch(rendered, /export\s*\{/, 'no named export leaks into classic script');
+  assert.doesNotMatch(rendered, /^\s*import\b/m, 'no import statement leaks into classic script');
+  assert.match(rendered, /window\.ConnectionMonitor\s*=/, 'window attachment preserved for classic consumers');
+});
+
+test('HTML includes are NOT ESM-stripped (unchanged behavior)', () => {
+  // .html templates may legitimately contain literal 'export' words in
+  // strings/comments; only .mjs includes get the strip. Assert real page
+  // content survives so an over-eager strip on .html would fail loudly.
+  const rendered = renderTemplate('src/views/Terms', {}, new Set());
+  assert.ok(typeof rendered === 'string' && rendered.length > 500, 'Terms rendered with body');
+  assert.match(rendered, /Trip Dialed|Terms|t[íi]tulo|t[eé]rminos/i, 'Terms body content preserved verbatim');
+});
+
 // ── Summary ──────────────────────────────────────────────────────────────
 console.log(`\nrender-template.tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

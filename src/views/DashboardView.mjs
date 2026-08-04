@@ -727,9 +727,13 @@ function globalArrangeDashboardWidgets() {
   var pluginMap = dyn.pluginMap;
 
   // Read user visibility overrides from WidgetPanel (td_widget_visibility).
+  // PR-R3.1: prefer the canonical WidgetPersistence adapter.
   var visOverride = {};
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.load === 'function') {
+      visOverride = window.WidgetPersistence.load();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
       var raw = window.localStorage.getItem('td_widget_visibility');
       if (raw) visOverride = JSON.parse(raw) || {};
     }
@@ -1304,11 +1308,14 @@ function globalUpdateCanvasTools() {
   var toolsBar = document.querySelector('.canvas-filters-bar');
   if (!tools) return;
 
-  // Read widget visibility state from localStorage (matches td_widget_visibility
-  // consumed by globalArrangeDashboardWidgets).
+  // Read widget visibility state (matches td_widget_visibility consumed by
+  // globalArrangeDashboardWidgets). PR-R3.1: prefer the canonical adapter.
   var visOverride = {};
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.load === 'function') {
+      visOverride = window.WidgetPersistence.load();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
       var raw = window.localStorage.getItem('td_widget_visibility');
       if (raw) visOverride = JSON.parse(raw) || {};
     }
@@ -1458,9 +1465,13 @@ function globalUpdateCanvasTools() {
 
       // Read visibility overrides (same contract as globalArrangeDashboardWidgets).
       // Hidden widgets must stay hidden even when their category is active.
+      // PR-R3.1: prefer the canonical WidgetPersistence adapter.
       var visOverride = {};
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
+        if (typeof window !== 'undefined' && window.WidgetPersistence &&
+            typeof window.WidgetPersistence.load === 'function') {
+          visOverride = window.WidgetPersistence.load();
+        } else if (typeof window !== 'undefined' && window.localStorage) {
           var rawVis = window.localStorage.getItem('td_widget_visibility');
           if (rawVis) visOverride = JSON.parse(rawVis) || {};
         }
@@ -1541,8 +1552,8 @@ if (typeof window !== 'undefined') {
 // DASHBOARD_CANVAS_TEMPLATE → CANVAS_HEAD + WIDGET_GRID (rendered into #shell-canvas).
 // DASHBOARD_TEMPLATE         → concatenation of both (kept for the no-shell fallback).
 var DASHBOARD_HEADER_TEMPLATE = HERO_TEMPLATE;
-var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '<div id="welcome-inline-container"></div>' + '</div>';
-var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + CANVAS_FILTERS_BAR_TEMPLATE + WIDGET_GRID_TEMPLATE + '<div id="welcome-inline-container"></div>' + '</div>';
+var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
+var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + CANVAS_FILTERS_BAR_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 
 // ─── Shell slot helpers ────────────────────────────────────────────────────
 // P2.12 cross-view helper: clear the shell's #shell-header slot so the
@@ -2255,24 +2266,10 @@ function globalMountDashboardView(canvasEl, props) {
     });
   } catch (_) { /* swallow */ }
 
-  // ── First-time welcome dialog (inline on dashboard) ───────────────────
-  // If this is the first time the user enters the dashboard and they have
-  // signed in once but never completed the welcome dialog, render the 4-step
-  // onboarding wizard inline inside #welcome-inline-container.
-  // Guarded by isWelcomeActive so we never double-show if handleFirstRun
-  // already raised the welcome modal during boot.
-  try {
-    if (!window.isWelcomeActive &&
-        typeof window.showImportSampleDataDialog === 'function') {
-      var welcomed = false;
-      try { welcomed = window.localStorage.getItem('has_seen_welcome_message') === 'true'; } catch (_) {}
-      var signedIn = false;
-      try { signedIn = window.localStorage.getItem('td_signed_in_once') === 'true'; } catch (_) {}
-      if (!welcomed && signedIn) {
-        window.showImportSampleDataDialog();
-      }
-    }
-  } catch (_) { /* non-blocking */ }
+  // ── First-time welcome dialog is handled by handleFirstRun in the boot
+  //    flow (Onboarding_Handler.html). It opens as a shared-modal overlay
+  //    via showImportSampleDataDialog(). The dashboard does NOT re-trigger
+  //    it here to avoid double-show. ──
 
 }
 

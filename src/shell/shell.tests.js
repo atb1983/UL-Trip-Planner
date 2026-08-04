@@ -896,6 +896,56 @@ async function runTests() {
   });
 
   // ─── 18. ChromeMounts: topbar + footer registers + renders on mount ──
+  await tester.group('progressive setup card consolidates first-session tasks', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/ChromeMounts.mjs'), 'utf8');
+    t.assert(chromeSrc.includes("id = 'progressive-setup-card'"),
+      'ChromeMounts renders one progressive setup card');
+    t.assert(chromeSrc.includes("data-setup-task=\"' + task.id + '\""),
+      'setup card renders task rows with stable task identifiers');
+    t.assert(chromeSrc.includes("mountPanel('set-location')"),
+      'location task reuses the existing set-location panel');
+    t.assert(chromeSrc.includes("mountPanel('preferences', { section: 'sec-apikeys' })"),
+      'weather task opens the Preferences panel on the API-keys section');
+    t.assert(chromeSrc.includes("openSubPanel('api-keys'") && chromeSrc.includes("props: { focusKey: 'openweather' }"),
+      'weather task opens the API-key sub-panel focused on the OpenWeather provider');
+    t.assert(chromeSrc.includes("mountPanel('gear-closet')"),
+      'Pro gear task reuses the existing gear closet panel');
+    t.assert(chromeSrc.includes("_dismissSetupBanner(card, 'setup-card')"),
+      'setup card has one persistent dismiss path');
+    t.assert(!chromeSrc.includes('setup-card-later'),
+      'redundant footer "Do this later" button removed — the header X is the single dismiss');
+    t.assert(chromeSrc.includes('There is deliberately no browser-global fallback'),
+      'setup dismissal documents the fail-open cross-account privacy boundary');
+    t.assert(chromeSrc.includes('if (!storageKey) return false;'),
+      'setup dismissal reads only a user-scoped storage key');
+    t.assert(chromeSrc.includes('if (!storageKey) return;'),
+      'setup dismissal writes only a user-scoped storage key');
+  });
+
+  // ─── 18b. Sign-out: single confirmation + landing-page destination ──
+  await tester.group('sign-out confirms once and lands on the landing page', (t) => {
+    const modalSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'ModalsController.html'), 'utf8');
+    const profileSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'ProfilePanel.mjs'), 'utf8');
+    // ProfilePanel must NOT stack its own confirm on top of globalLogout's
+    // branded sign-out modal (that double confirmation made sign-out appear
+    // to do nothing after the first confirm). The body-shape regex only
+    // matches the new `{ _doSignOut(); }` body — the old one opened with an
+    // `if (typeof window.globalShowConfirmDialog ...` so it cannot match.
+    t.assert(/function _signOut\(\) \{\s*_doSignOut\(\);\s*\}/.test(profileSrc),
+      'profile sign-out delegates straight to globalLogout (single confirmation)');
+    t.assert(/function _doSignOut\(\) \{[\s\S]*?window\.location\.href = '\/'/.test(profileSrc),
+      'profile sign-out fallback also targets the landing page');
+    // globalLogout lands on the landing page at '/', navigating the TOP-MOST
+    // window so embedded/iframe contexts leave the app too.
+    t.assert(modalSrc.includes("topWin.location.href = '/'"),
+      'globalLogout navigates the top-most window to the landing page');
+    t.assert(modalSrc.includes('.then(goLanding)') && modalSrc.includes('goLanding();'),
+      'globalLogout lands on the landing page on both success and failure');
+    // The branded sign-out modal must survive a cross-origin parent.
+    t.assert(modalSrc.includes('topDoc = document;'),
+      'sign-out modal falls back to the frame document when the parent is cross-origin');
+  });
+
   await tester.group('ChromeMounts: topbar + footer register + render via registry', (t) => {
     const containers = {
       'shell':           buildMockContainer('shell'),

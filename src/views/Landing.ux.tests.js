@@ -165,3 +165,19 @@ test('AGENTS.md §1: inline i18nDict literal present (en + es dict)', () => {
   assert.match(html, /['"]?en['"]?\s*:\s*\{/, 'i18nDict defines "en" locale');
   assert.match(html, /['"]?es['"]?\s*:\s*\{/, 'i18nDict defines "es" locale');
 });
+
+// ---------------------------------------------------------------------------
+// §7 "Try a sample trip" demo — removed (feature deleted)
+// ---------------------------------------------------------------------------
+// The demo-trip feature was deleted in full: the hero CTA, the ESM preview
+// module, and its i18n keys. These assertions pin the removal so the broken
+// authenticated-shell redirect (/index.html) can never silently return.
+
+test('AGENTS.md §6: demo trip feature fully removed from the landing page', () => {
+  assert.doesNotMatch(html, /globalStartDemoTrip/, 'demo CTA handler removed');
+  assert.doesNotMatch(html, /hero-try-demo/, 'demo CTA styles/markup removed');
+  assert.doesNotMatch(html, /DemoTripPreview/, 'demo module reference removed');
+  assert.doesNotMatch(html, /demo\.trip\./, 'demo overlay i18n keys removed');
+  assert.doesNotMatch(html, /hero\.tryDemo/, 'demo CTA i18n keys removed');
+  assert.doesNotMatch(html, /window\.location\.href\s*=\s*['"]\/index\.html['"]/, 'no redirect to the authenticated shell');
+});

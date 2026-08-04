@@ -1,41 +1,46 @@
 <style>
   /* ── Welcome preset cards (Basic / Pro) ───────────────────────────────
-     Used by both the inline dashboard welcome panel and the legacy modal.
      Color coding: Basic = green (#10b981), Pro = gold (#f59e0b).        */
   .preset-card {
     position: relative;
     flex: 1;
     border-radius: 16px;
-    padding: 24px;
+    padding: 20px;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: left;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    outline: none;
   }
 
-  .preset-card:hover:not(.preset-selected) {
-    border-color: rgba(255, 255, 255, 0.2);
-    transform: translateY(-4px);
+  .preset-card:hover:not(.preset-selected-basic):not(.preset-selected-pro) {
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-2px);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   }
 
-  .preset-card.preset-selected-basic {
-    border-color: #10b981;
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-    box-shadow: 0 0 25px rgba(16, 185, 129, 0.25);
+  .preset-card:focus-visible {
+    outline: 2px solid rgba(52,152,219,0.9);
+    outline-offset: 2px;
   }
 
-  .preset-card.preset-selected-pro {
+  .preset-selected-basic {
+    border-color: #10b981;
+    background: linear-gradient(160deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+  }
+
+  .preset-selected-pro {
     border-color: #f59e0b;
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-    box-shadow: 0 0 25px rgba(245, 158, 11, 0.25);
+    background: linear-gradient(160deg, rgba(245, 158, 11, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.22);
   }
 
   .preset-card-header {
@@ -45,26 +50,28 @@
   }
 
   .preset-card-icon {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
     flex-shrink: 0;
   }
 
   .preset-card-title {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
-    font-size: 18px;
+    font-size: 15px;
     color: #f8fafc;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.2px;
+    flex: 1;
+    min-width: 0;
   }
 
   .preset-card-badge {
     margin-left: auto;
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: 0.6px;
-    padding: 3px 7px;
-    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 6px;
     text-transform: uppercase;
   }
 
@@ -81,9 +88,9 @@
   }
 
   .preset-card-desc {
-    font-size: 13.5px;
+    font-size: 13px;
     color: #94a3b8;
-    line-height: 1.5;
+    line-height: 1.45;
     padding-right: 32px;
   }
 
@@ -102,7 +109,7 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   .preset-card-features li::before {
@@ -117,32 +124,38 @@
   }
 
   .preset-options-panel {
-    margin-top: 8px;
+    margin-top: 6px;
   }
 
   .preset-options-panel p {
     color: #94a3b8;
-    line-height: 1.5;
+    line-height: 1.55;
     font-size: 14px;
     text-align: left;
-    margin-bottom: 15px;
+    margin-bottom: 14px;
   }
 
   .preset-cta-primary {
     width: 100%;
-    padding: 14px;
+    padding: 13px;
     border: none;
     border-radius: 10px;
     cursor: pointer;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14.5px;
     transition: all 0.2s ease;
     color: #fff;
+    font-family: inherit;
+  }
+
+  .preset-cta-primary:focus-visible {
+    outline: 2px solid rgba(52,152,219,0.9);
+    outline-offset: 2px;
   }
 
   .preset-cta-primary-basic {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
   }
 
   .preset-cta-primary-basic:hover {
@@ -152,7 +165,7 @@
 
   .preset-cta-primary-pro {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
   }
 
   .preset-cta-primary-pro:hover {
@@ -171,6 +184,7 @@
     font-weight: 700;
     font-size: 14px;
     transition: all 0.2s ease;
+    font-family: inherit;
   }
 
   .preset-cta-secondary:hover {
@@ -178,28 +192,32 @@
     border-color: rgba(255, 255, 255, 0.15);
   }
 
-  /* Expandable tier details panel (replaces the old "?" popover) */
+  .preset-cta-secondary:focus-visible {
+    outline: 2px solid rgba(52,152,219,0.9);
+    outline-offset: 2px;
+  }
+
+  /* Expandable tier details panel */
   .preset-card-details {
     max-height: 0;
     overflow: hidden;
     opacity: 0;
     transition: max-height 0.35s ease, opacity 0.25s ease, margin-top 0.35s ease;
     margin-top: 0;
-    text-align: left;
   }
 
   .preset-card-details.expanded {
-    max-height: 70vh;
+    max-height: 55vh;
     opacity: 1;
-    margin-top: 14px;
+    margin-top: 12px;
     overflow-y: auto;
   }
 
   .preset-card-details-inner {
     padding: 12px;
     border-radius: 10px;
-    background: rgba(0, 0, 0, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.05);
   }
 
   .preset-card-details-toggle {
@@ -209,7 +227,7 @@
     margin-top: 10px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: #94a3b8;
     font-size: 12px;
@@ -217,12 +235,19 @@
     cursor: pointer;
     transition: all 0.2s ease;
     font-family: inherit;
+    width: 100%;
+    justify-content: center;
   }
 
   .preset-card-details-toggle:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
     color: #f8fafc;
+  }
+
+  .preset-card-details-toggle:focus-visible {
+    outline: 2px solid rgba(52,152,219,0.9);
+    outline-offset: 2px;
   }
 
   .preset-card-details-toggle .chevron {
@@ -232,6 +257,209 @@
 
   .preset-card-details-toggle.expanded .chevron {
     transform: rotate(180deg);
+  }
+
+  /* ── Step indicator (wizard only) ─────────────────────────────────── */
+  .ob-step-indicator {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .ob-step-dot {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.07);
+    transition: background 0.3s ease, transform 0.2s ease;
+  }
+
+  .ob-step-dot.active {
+    background: #06b6d4;
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.45);
+    transform: scaleY(1.4);
+  }
+
+  .ob-step-dot.done {
+    background: #10b981;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
+  }
+
+  /* ── Wizard step headings ─────────────────────────────────────────── */
+  .ob-step-heading {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    margin: 0 0 8px;
+    color: #06b6d4;
+  }
+
+  .ob-progress-text {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-bottom: 8px;
+    line-height: 1.45;
+  }
+
+  .ob-progress {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .ob-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #3498db, #2ecc71);
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ── Gear closet choices ──────────────────────────────────────────── */
+  .ob-gear-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+  }
+
+  .ob-gear-card {
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    border: 1.5px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.02);
+    transition: all 0.2s ease;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+    width: 100%;
+    display: block;
+  }
+
+  .ob-gear-card:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
+    transform: translateY(-1px);
+  }
+
+  .ob-gear-card:focus-visible {
+    outline: 2px solid rgba(52,152,219,0.9);
+    outline-offset: 2px;
+  }
+
+  .ob-gear-card.ob-gear-recommended {
+    border-color: rgba(52, 152, 219, 0.45);
+    background: rgba(52, 152, 219, 0.06);
+  }
+
+  .ob-gear-title {
+    font-weight: 800;
+    font-size: 14.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .ob-gear-desc {
+    font-size: 13px;
+    color: #94a3b8;
+    line-height: 1.45;
+  }
+
+  .ob-gear-badge {
+    margin-left: auto;
+    background: #10b981;
+    color: #fff;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Success state ────────────────────────────────────────────────── */
+  .ob-success-icon {
+    font-size: 44px;
+    margin-bottom: 14px;
+    animation: obPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes obPop {
+    0% { transform: scale(0.7); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .ob-success-title {
+    color: #10b981;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    margin: 0 0 10px;
+  }
+
+  .ob-success-body {
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+  }
+
+  .ob-success-body b {
+    color: #f8fafc;
+    font-weight: 800;
+  }
+
+  .ob-hint {
+    color: #5dade2;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 8px;
+    display: block;
+  }
+
+  .hidden { display: none !important; }
+
+  .ob-welcome-subtitle {
+    color: #94a3b8;
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+  }
+
+  .welcome-preset-cards-row {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 22px;
+    text-align: left;
+    align-items: stretch;
+  }
+
+  .ob-greeting {
+    font-size: 15px;
+    color: #94a3b8;
+    line-height: 1.6;
+    margin-bottom: 18px;
+  }
+
+  .ob-eyebrow {
+    display: block;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: #06b6d4;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .ob-step-subtitle {
+    color: #94a3b8;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 16px;
   }
 </style>
 
@@ -280,35 +508,51 @@
    * that container, so the options render silently no-ops there).
    */
 
-  // ─── Module-level state ────────────────────────────────────────────────
-  // Single selectedPreset — both dialogs read/write this through globalSetPresetMode.
-  let selectedPreset = 'basic';
+   // ─── Module-level state ────────────────────────────────────────────────
+   // Single selectedPreset — both dialogs read/write this through globalSetPresetMode.
+   let selectedPreset = 'basic';
+   let wizardMaxStep = 3; // Basic = 3 steps; Pro = 4 steps
 
-  // ─── Preset card highlight + (optional) options render ───────────────
-  // Unified window.globalSetPresetMode that powers BOTH the welcome-back
-  // dialog (only card highlight needed) AND the 4-step wizard (card +
-  // options container). optionsContainer is a #preset-options-container <div>
-  // that only exists in the wizard; the welcome-back dialog doesn't render
-  // it, so the options branch is a silent no-op there.
-  window.globalSetPresetMode = function (mode, isUserAction = false) {
-    selectedPreset = mode;
-    // Apply the chosen preset locally when the user clicks a card so the
-    // dashboard reflects the plugin/tier differences immediately. We skip
-    // this on initial render to avoid overwriting existing preferences
-    // before the user has made a choice.
-    if (isUserAction) {
-      applySelectedPreset(false);
-    }
+   // ─── Preset card highlight + (optional) options render ───────────────
+   // Unified window.globalSetPresetMode that powers BOTH the welcome-back
+   // dialog (only card highlight needed) AND the wizard (card +
+   // options container). optionsContainer is a #preset-options-container <div>
+   // that only exists in the wizard; the welcome-back dialog doesn't render
+   // it, so the options branch is a silent no-op there.
+   window.globalSetPresetMode = function (mode, isUserAction = false) {
+     selectedPreset = mode;
+     wizardMaxStep = mode === 'basic' ? 3 : 4;
+     // Apply the chosen preset locally when the user clicks a card so the
+     // dashboard reflects the plugin/tier differences immediately. We skip
+     // this on initial render to avoid overwriting existing preferences
+     // before the user has made a choice.
+     if (isUserAction) {
+       applySelectedPreset(false);
+     }
 
-    // Always: update Basic/Pro card highlight if both cards present.
-    const basicCard = document.getElementById('preset-basic-card');
-    const proCard = document.getElementById('preset-pro-card');
-    if (basicCard && proCard) {
-      basicCard.classList.toggle('preset-selected-basic', mode === 'basic');
-      basicCard.classList.toggle('preset-selected-pro', false);
-      proCard.classList.toggle('preset-selected-pro', mode === 'pro');
-      proCard.classList.toggle('preset-selected-basic', false);
-    }
+     // Always: update Basic/Pro card highlight if both cards present.
+     const basicCard = document.getElementById('preset-basic-card');
+     const proCard = document.getElementById('preset-pro-card');
+     if (basicCard && proCard) {
+       basicCard.classList.toggle('preset-selected-basic', mode === 'basic');
+       basicCard.classList.toggle('preset-selected-pro', false);
+       proCard.classList.toggle('preset-selected-pro', mode === 'pro');
+       proCard.classList.toggle('preset-selected-basic', false);
+     }
+
+     // Rebuild step indicator dots to match the current flow length.
+     const indicator = document.getElementById('ob-step-indicator');
+     if (indicator) {
+       const max = wizardMaxStep;
+       const currentStep = Array.from(indicator.children).findIndex(dot => dot.classList.contains('active')) + 1;
+       const clampedStep = Math.min(currentStep, max);
+       indicator.innerHTML = '';
+       for (let i = 1; i <= max; i++) {
+         const dot = document.createElement('div');
+         dot.className = 'ob-step-dot' + (i === clampedStep ? ' active' : '') + (i < clampedStep ? ' done' : '');
+         indicator.appendChild(dot);
+       }
+     }
 
     // Only the 4-step wizard renders the Continue / Import Recommended / Scratch
     // options under the cards. The welcome-back dialog skips this branch
@@ -333,21 +577,18 @@
           handleStartImport();
         });
       } else {
-        // Phase — Pro: skip the import flow entirely. Apply the preset
-        // (localStorage flags + tier + plugin toggles) and jump straight
-        // to the success step. The gear onboarding is deferred to the
-        // Suggestions floating widget on the dashboard post-setup, as
-        // explained in the Pro options description above.
+        // Phase — Pro: run the full import flow, including the Gear Closet
+        // step, so users can import the gear optimizer + master gear library.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.pro.options.desc">The Pro workspace will be configured and all advanced plugins enabled. Import gear data anytime from the Suggestions widget on your dashboard.</span></p>
+            <p><span data-i18n="onboarding.welcome.pro.options.desc">The Pro workspace will be configured with all advanced plugins enabled. Gear systems and your master library will be imported automatically.</span></p>
             <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-pro">
               <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
             </button>
           </div>
         `;
         document.getElementById('begin-setup-btn').addEventListener('click', () => {
-          handleProQuickSetup();
+          handleStartImport();
         });
       }
     }
@@ -457,12 +698,8 @@
   // every one of them to add `:focus-visible` would be invasive. Instead
   // inject one idempotent rule at script-load that names every known ID +
   // the `[role="button"].preset-card` selector. Mirrors the
-  // `spotlight-focus-ring-styles` pattern in Onboarding_Spotlight.html
-  // (same idempotency guard, same colour as the Ring visible elsewhere
-  // in the project). Colour kept as the literal `rgba(52,152,219,0.85)`
-  // — matches the same literal used by Spotlight's injection; switching
-  // to a token would require a #step-0 scope that this classic-script
-  // file doesn't reliably reach (it parses BEFORE Onboarding_Home.html).
+  // same idempotency guard, same colour as the Ring visible elsewhere
+  // in the project. Colour kept as the literal `rgba(52,152,219,0.85)`.
   const _ensureWizardFocusRingStyles = () => {
     if (document.getElementById('wizard-focus-ring-styles')) return;
     const style = document.createElement('style');
@@ -685,6 +922,18 @@
     document.getElementById('first-run-step-3').classList.add('hidden');
     document.getElementById('first-run-step-4').classList.add('hidden');
     document.getElementById(`first-run-step-${stepNumber}`).classList.remove('hidden');
+
+    const indicator = document.getElementById('ob-step-indicator');
+    if (indicator) {
+      const max = wizardMaxStep;
+      const displayStep = max === 3 && stepNumber === 4 ? 3 : Math.min(stepNumber, max);
+      const dots = indicator.querySelectorAll('.ob-step-dot');
+      dots.forEach((dot, i) => {
+        dot.classList.remove('active', 'done');
+        if (i + 1 === displayStep) dot.classList.add('active');
+        else if (i + 1 < displayStep) dot.classList.add('done');
+      });
+    }
   }
 
   // Builds the success step's body for the current state. Master gear is
@@ -768,19 +1017,29 @@
         progressMsg.innerText = msg;
       });
 
-      // Phase 108 PR-N: skip step 3 ("Fill Your Gear Closet") for Basic
-      // users as well. The gear population is deferred to the floating
-      // Gear Closet Prompt widget on the dashboard post-setup. The CSV
-      // import (Clothing & Activities + Sleep System) was just completed,
-      // so build the success message directly and jump to step 4.
-      let successMsg = document.getElementById('first-run-success-msg');
-      if (successMsg) {
-        successMsg.innerHTML = 'Successfully configured workspace and imported:' +
-          '<br>• <b>' + stats.clothingCount + '</b> Clothing & Activities rules' +
-          '<br>• <b>' + stats.sleepCount + '</b> Sleep System recommendations' +
-          '<br><br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">Add gear items from the <b>Fill Your Gear Closet</b> prompt on your dashboard.</span>';
+      const step4 = document.getElementById('first-run-step-4');
+      if (step4) {
+        step4.dataset.clothingCount = stats.clothingCount;
+        step4.dataset.sleepCount = stats.sleepCount;
       }
-      showStep(4);
+
+      if (selectedPreset === 'pro') {
+        // Pro continues through the Gear Closet step so the user can
+        // import the gear optimizer + master gear library.
+        showStep(3);
+      } else {
+        // Basic skips the Gear Closet step and lands on success directly.
+        // The gear population is deferred to the floating Gear Closet
+        // Prompt widget on the dashboard post-setup.
+        let successMsg = document.getElementById('first-run-success-msg');
+        if (successMsg) {
+          successMsg.innerHTML = 'Successfully configured workspace and imported:' +
+            '<br>• <b>' + stats.clothingCount + '</b> Clothing & Activities rules' +
+            '<br>• <b>' + stats.sleepCount + '</b> Sleep System recommendations' +
+            '<br><br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">Add gear items from the <b>Fill Your Gear Closet</b> prompt on your dashboard.</span>';
+        }
+        showStep(4);
+      }
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
       showStep(1);
@@ -814,66 +1073,20 @@
   function showWelcomeBackDialog() {
     console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
-    // ── Inline path: when the new dashboard (#welcome-inline-container) is
-    //    present, render the welcome-back dialog directly inside it instead of
-    //    opening a floating shared-modal. The inline path skips
-    //    globalShowSharedModal entirely so no modal-creation-then-interception
-    //    hack is needed. Close/OK transitions use globalChangeStep(0) to
-    //    return to the dashboard. ──
     const dialogInnerHTML = `
-    <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
+    <p class="ob-welcome-subtitle" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
 
-    <div class="welcome-preset-cards-row" style="display:flex; gap:14px; margin-bottom:25px; text-align:left; align-items: stretch;">
+    <div class="welcome-preset-cards-row">
       ${_renderPresetCard('basic', true)}
       ${_renderPresetCard('pro', false)}
     </div>
 
-    <button id="welcome-back-ok-btn" style="width: 100%; padding: 14px; background: var(--color-accent, #3498db); color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease; margin-top: 10px;" data-i18n="onboarding.welcomeBack.ok">
+    <button id="welcome-back-ok-btn" class="preset-cta-primary preset-cta-primary-basic" style="margin-top: 10px;" data-i18n="onboarding.welcomeBack.ok">
       OK, Let's Go!
     </button>
   `;
 
-    const inlineContainer = document.getElementById('welcome-inline-container');
-    if (inlineContainer) {
-      inlineContainer.innerHTML = dialogInnerHTML;
-
-      // ── Inline path continued: set welcome guard so NavigationController
-      //    doesn't reset the step during boot hydration. ──
-      window.globalSetWelcomeActive(true);
-
-      // Phase 53d: re-walk the inline body so the subtitle + Basic/Pro card
-      // titles + descriptions render in Spanish before the user perceives
-      // the mounted DOM (no English flash). globalSetPresetMode('basic')
-      // below also runs a re-walk, but doing it here first guarantees the
-      // visible body is translated before any focus event lands.
-      if (typeof window.globalReapplyI18n === 'function') {
-        window.globalReapplyI18n();
-      }
-
-      window.globalSetPresetMode('basic');
-
-      document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
-        applySelectedPreset();
-        window.globalSetWelcomeActive(false);
-        localStorage.setItem('has_seen_welcome_message', 'true');
-        // Return to the dashboard (step 0) instead of closing a modal.
-        if (typeof window.globalChangeStep === 'function') {
-          window.globalChangeStep(0);
-        }
-        // Re-fire in case the window.load RPC hasn't resolved yet.
-        if (typeof window.globalUpdateUserInfo === 'function') {
-          window.globalUpdateUserInfo();
-        }
-      });
-
-      // Show the welcome step in the dashboard sidebar layout.
-      if (typeof window.globalChangeStep === 'function') {
-        window.globalChangeStep('welcome');
-      }
-      return;
-    }
-
-    // ── Modal path (legacy / no dashboard): open as a shared-modal. ──
+    // ── Modal path: open the welcome-back dialog as a shared-modal overlay. ──
     globalShowSharedModal({
       id: 'smc-onboarding-welcome-back',
       icon: '👋',
@@ -930,11 +1143,18 @@
     // on each step div, no re-mount needed. The OK button on step 4 navigates
     // back to the dashboard (inline) or closes the modal (legacy).
     const dialogInnerHTML = `
-    <div id="first-run-step-1">
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;">${_buildWelcomeGreetingHTML(welcomeUsername)}</p>
+    <div id="ob-step-indicator" class="ob-step-indicator" aria-hidden="true">
+      <div class="ob-step-dot active"></div>
+      <div class="ob-step-dot"></div>
+      <div class="ob-step-dot"></div>
+      <div class="ob-step-dot"></div>
+    </div>
 
-      <label style="display:block; text-align:left; font-size:13px; font-weight:700; margin-bottom:10px; color:#06b6d4; text-transform:uppercase; letter-spacing:0.5px;">🛠️ Workspace Preset</label>
-      <div class="welcome-preset-cards-row" style="display:flex; gap:14px; margin-bottom:25px; text-align:left; align-items: stretch;">
+    <div id="first-run-step-1">
+      <p class="ob-greeting">${_buildWelcomeGreetingHTML(welcomeUsername)}</p>
+
+      <span class="ob-eyebrow">🛠️ Workspace Preset</span>
+      <div class="welcome-preset-cards-row">
         ${_renderPresetCard('basic', true)}
         ${_renderPresetCard('pro', false)}
       </div>
@@ -943,125 +1163,73 @@
     </div>
 
     <div id="first-run-step-2" class="hidden">
-      <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">📥</div>
-      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.importing.title">Importing Gear Systems</h2>
-      <p id="first-run-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 20px;" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
-      <div style="background: rgba(255, 255, 255, 0.08); border-radius: 10px; height: 10px; overflow: hidden; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.05);">
-        <div id="first-run-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
+      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">📥</div>
+      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.importing.title">Importing Gear Systems</h2>
+      <p id="first-run-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.importing.initial">Initializing...</p>
+      <div class="ob-progress">
+        <div id="first-run-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
       </div>
     </div>
 
     <div id="first-run-step-3" class="hidden">
-      <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">🎒</div>
-      <h2 style="margin-top: 0; color: var(--color-accent, #3498db); font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
-      <p style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 16px; margin-bottom: 18px;" data-i18n="onboarding.welcome.gearCloset.subtitle">
+      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒</div>
+      <h2 class="ob-step-heading" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
+      <p class="ob-step-subtitle" data-i18n="onboarding.welcome.gearCloset.subtitle">
         Your core rules are set! Now choose how to populate your gear repository.
       </p>
 
-      <div id="gear-options-container" style="display: flex; flex-direction: column; gap: 10px; text-align: left; margin-bottom: 8px;">
-        <div class="preset-card" role="button" tabindex="0"
+      <div id="gear-options-container" class="ob-gear-choices">
+        <button type="button" class="ob-gear-card ob-gear-recommended"
           onclick="window.globalHandleGearClosetChoice('sample')"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('sample');}"
-          aria-label="Use sample data"
-          style="background: rgba(52,152,219,0.05); border: 2px solid #3498db; border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;">
-            <span aria-hidden="true">📥</span> <span data-i18n="onboarding.welcome.gearCloset.sample.title">Use Sample Data</span>
-            <span style="background: #2ecc71; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: auto; font-weight: 700; letter-spacing: 0.5px;" data-i18n="onboarding.welcome.gearCloset.recommended">RECOMMENDED</span>
+          aria-label="Use sample data">
+          <div class="ob-gear-title">
+            <span aria-hidden="true">📥</span>
+            <span data-i18n="onboarding.welcome.gearCloset.sample.title">Use Sample Data</span>
+            <span class="ob-gear-badge" data-i18n="onboarding.welcome.gearCloset.recommended">RECOMMENDED</span>
           </div>
-          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.sample.desc">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
-        </div>
-        <div class="preset-card" role="button" tabindex="0"
+          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.sample.desc">Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.</div>
+        </button>
+
+        <button type="button" class="ob-gear-card"
           onclick="window.globalHandleGearClosetChoice('import')"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('import');}"
-          aria-label="Import from Pack Wizard or CSV"
-          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">📄</span> <span data-i18n="onboarding.welcome.gearCloset.import.title">Import from Pack Wizard / CSV</span></div>
-          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.import.desc">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
-        </div>
-        <div class="preset-card" role="button" tabindex="0"
+          aria-label="Import from Pack Wizard or CSV">
+          <div class="ob-gear-title">
+            <span aria-hidden="true">📄</span>
+            <span data-i18n="onboarding.welcome.gearCloset.import.title">Import from Pack Wizard / CSV</span>
+          </div>
+          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.import.desc">Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.</div>
+        </button>
+
+        <button type="button" class="ob-gear-card"
           onclick="window.globalHandleGearClosetChoice('empty')"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalHandleGearClosetChoice('empty');}"
-          aria-label="Start with empty closet"
-          style="background: rgba(255,255,255,0.02); border: 2px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 14px; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;">
-          <div style="font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px;"><span aria-hidden="true">✨</span> <span data-i18n="onboarding.welcome.gearCloset.empty.title">Start Empty</span></div>
-          <div style="font-size: 14px; color: #888; margin-top: 6px; line-height: 1.4;" data-i18n="onboarding.welcome.gearCloset.empty.desc">Begin with an empty closet. You can add items manually or import later.</div>
-        </div>
+          aria-label="Start with empty closet">
+          <div class="ob-gear-title">
+            <span aria-hidden="true">✨</span>
+            <span data-i18n="onboarding.welcome.gearCloset.empty.title">Start Empty</span>
+          </div>
+          <div class="ob-gear-desc" data-i18n="onboarding.welcome.gearCloset.empty.desc">Begin with an empty closet. You can add items manually or import later.</div>
+        </button>
       </div>
 
-      <div id="gear-progress-container" class="hidden" style="margin-top: 18px;">
-        <p id="gear-progress-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 13px; margin-bottom: 8px;" data-i18n="onboarding.welcome.gearLoading">Loading gear…</p>
-        <div style="background: rgba(255, 255, 255, 0.08); border-radius: 8px; height: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
-          <div id="gear-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.4s ease;"></div>
+      <div id="gear-progress-container" class="hidden" style="margin-top: 16px;">
+        <p id="gear-progress-msg" class="ob-progress-text" data-i18n="onboarding.welcome.gearLoading">Loading gear…</p>
+        <div class="ob-progress">
+          <div id="gear-progress-bar" class="ob-progress-bar" style="width: 0%;"></div>
         </div>
       </div>
     </div>
 
     <div id="first-run-step-4" class="hidden">
-      <div style="font-size: 48px; margin-bottom: 15px;" aria-hidden="true">🎉</div>
-      <h2 style="margin-top: 0; color: #2ecc71; font-weight: 900; font-size: 24px;" data-i18n="onboarding.welcome.success.title">Setup Complete!</h2>
-      <p id="first-run-success-msg" style="color: var(--color-text-secondary, #aaa); line-height: 1.6; font-size: 14px; margin-bottom: 25px;"></p>
-      <button id="first-run-ok-btn" style="width: 100%; padding: 14px; background: #2ecc71; color: white; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 16px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;" data-i18n="onboarding.welcome.success.ok">
+      <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
+      <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">Setup Complete!</h2>
+      <p id="first-run-success-msg" class="ob-success-body"></p>
+      <button id="first-run-ok-btn" class="preset-cta-primary preset-cta-primary-basic" data-i18n="onboarding.welcome.success.ok">
         OK, Let's Go!
       </button>
     </div>
   `;
 
-    // ── Inline path: when the new dashboard (#welcome-inline-container) is
-    //    present, render the 4-step wizard directly inside it instead of
-    //    opening a floating shared-modal. The inline path skips
-    //    globalShowSharedModal entirely. OK/close transitions use
-    //    globalChangeStep(0) to return to the dashboard. ──
-    const inlineContainer = document.getElementById('welcome-inline-container');
-    if (inlineContainer) {
-      inlineContainer.innerHTML = dialogInnerHTML;
-
-      // Set welcome guard so NavigationController doesn't reset the step
-      // during boot hydration (mirrors the interceptor's capture listener).
-      window.globalSetWelcomeActive(true);
-
-      // Phase 53d: re-walk the inline body so step-1 content (subtitle +
-      // Basic/Pro cards + the EMPTY options container) renders in Spanish
-      // before the user perceives the mounted DOM. globalSetPresetMode('basic')
-      // below also runs a re-walk, but doing it here first guarantees the
-      // visible body is translated before any focus event lands.
-      if (typeof window.globalReapplyI18n === 'function') {
-        window.globalReapplyI18n();
-      }
-
-      // Initial: highlight Basic card + render Basic options container.
-      window.globalSetPresetMode('basic');
-
-      document.getElementById('first-run-ok-btn').addEventListener('click', () => {
-        window.globalSetWelcomeActive(false);
-        localStorage.setItem('has_seen_welcome_message', 'true');
-        // Return to the dashboard (step 0) instead of closing a modal.
-        if (typeof window.globalChangeStep === 'function') {
-          window.globalChangeStep(0);
-        }
-        // Re-fire in case the window.load RPC hasn't resolved yet.
-        if (typeof window.globalUpdateUserInfo === 'function') {
-          window.globalUpdateUserInfo();
-        }
-        // If the user picked "Import from Pack Wizard / CSV" on the gear
-        // closet step, open the onboarding import dialog so they can
-        // immediately drop in their CSV. The dialog is best-effort — if the
-        // helper isn't loaded (older static copies) we silently skip.
-        if (window._firstRunOpenImportDialog) {
-          window._firstRunOpenImportDialog = false;
-          if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-            window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
-          }
-        }
-      });
-
-      // Show the welcome step in the dashboard sidebar layout.
-      if (typeof window.globalChangeStep === 'function') {
-        window.globalChangeStep('welcome');
-      }
-      return;
-    }
-
-    // ── Modal path (legacy / no dashboard): open as a shared-modal. ──
+    // ── Modal path: open the 4-step wizard as a shared-modal overlay. ──
     globalShowSharedModal({
       id: 'smc-onboarding-welcome',
       icon: '🚀',
@@ -1234,4 +1402,17 @@
   // src/onboarding/Onboarding_Handler.html, applied in the reverse direction.
   window.showImportSampleDataDialog = showImportSampleDataDialog;
   window.showWelcomeBackDialog = showWelcomeBackDialog;
+
+  // ─── Welcome-active guard ──────────────────────────────────────────
+  // The 4-step wizard sets this flag so (a) NavigationController doesn't
+  // reset the step during boot hydration, (b) DashboardView's inline mount
+  // doesn't double-show the wizard, and (c) handleFirstRun's modal fallback
+  // skips when the inline wizard is already up. The flag is READ as
+  // window.isWelcomeActive by Onboarding_Handler / DashboardView.mjs /
+  // NavigationController — this function is the single writer for it.
+  // (Fix for the runtime crash "window.globalSetWelcomeActive is not a
+  // function" — the call sites landed in 9f03af6 without the definition.)
+  window.globalSetWelcomeActive = function (active) {
+    window.isWelcomeActive = !!active;
+  };
 </script>

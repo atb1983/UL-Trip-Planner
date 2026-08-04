@@ -234,10 +234,25 @@
 
     // Persist to td_widget_visibility using the slotId key
     // (matches what globalArrangeDashboardWidgets checks).
+    // PR-R3.1: route through the canonical WidgetPersistence adapter
+    // (src/widgets/ids.mjs) when the hide key is a canonical slot ID;
+    // fall back to the raw key for legacy/non-canonical widget names so
+    // behavior is preserved in every environment.
     var hideKey = slotId || widgetName;
     var visOverride = {};
+    var canUseAdapter = false;
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
+      canUseAdapter = typeof window !== 'undefined' && !!window.WidgetPersistence &&
+        typeof window.WidgetPersistence.load === 'function' &&
+        typeof window.WidgetPersistence.save === 'function' &&
+        typeof window.WidgetIds === 'object' && window.WidgetIds &&
+        typeof window.WidgetIds.isCanonicalId === 'function' &&
+        window.WidgetIds.isCanonicalId(hideKey);
+    } catch (_) {}
+    try {
+      if (canUseAdapter) {
+        visOverride = window.WidgetPersistence.load();
+      } else if (typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem('td_widget_visibility');
         if (raw) visOverride = JSON.parse(raw) || {};
       }
@@ -245,7 +260,9 @@
 
     visOverride[hideKey] = false;
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
+      if (canUseAdapter) {
+        window.WidgetPersistence.save(visOverride);
+      } else if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem('td_widget_visibility', JSON.stringify(visOverride));
       }
     } catch (_) {}
