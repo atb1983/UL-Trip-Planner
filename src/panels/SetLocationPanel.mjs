@@ -3,10 +3,9 @@
  * ======================================================================
  *
  * Renders home base location configuration into the inspector slot.
- * Canonical V2 location input structure:
- *   setloc-input, setloc-type-icon, setloc-status, setloc-status-icon,
- *   setloc-status-text, setloc-status-coords, setloc-gps, setloc-map,
- *   setloc-clear, setloc-recent
+ * Mockup-aligned: gradient icon header, status card, empty state,
+ * labeled input card with focus/valid/invalid/coord-mode, chips,
+ * map preview, animated apply button.
  *
  * Resolution paths:
  *   • GPS button: browser geolocation → reverse geocode → canonical name
@@ -23,7 +22,7 @@
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
   function _readHome() {
@@ -39,7 +38,7 @@
       }
       var nameRaw = window.localStorage.getItem('user_location_name');
       if (nameRaw) out.name = String(nameRaw);
-      if (out.lat !== null && out.name) return out;
+      if (out.lat !== null && out.lon !== null && out.name) return out;
     } catch (_) { /* fall through */ }
     if (out.lat === null) {
       try {
@@ -154,81 +153,79 @@
   var _mapOnClose = null;
 
   function _getContentHtml(hasLocation, home) {
-    var prefix = 'setloc';
+    var html = '<div class="sl-root">'
+      + '<div class="sl-root-inner">'
 
-    return '<div style="font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-      + '<div style="padding:18px 20px 6px;display:flex;align-items:center;gap:10px;">'
-      + '<span style="width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;'
-      + 'background:rgba(6,182,212,0.14);border:1px solid rgba(6,182,212,0.25);font-size:16px;">📍</span>'
-      + '<div>'
-      + '<div style="font-size:14px;font-weight:700;color:var(--text-primary,#f8fafc);line-height:1.2;">Set Location</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:1px;">Home base configuration</div>'
-      + '</div></div>'
+      // Header
+      + '<div class="sl-header">'
+      + '<div class="sl-icon">📍</div>'
+      + '<div><div class="sl-title">Set Location</div><div class="sl-sub">Home base configuration</div></div>'
+      + '</div>';
 
-      + (hasLocation
-        ? '<div class="sl-status" id="status" style="padding:10px 20px;display:flex;align-items:center;gap:10px;">'
-          + '<div style="flex:1;min-width:0">'
-          + '<div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;'
-          + 'background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.28);color:var(--success,#10b981);font-size:11px;font-weight:700;">'
-          + '<span style="width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.6);display:inline-block;"></span>'
-          + 'Location active</div>'
-          + '<div style="margin-top:8px;font-size:12px;color:var(--text-secondary,#94a3b8);font-family:\'Outfit\',monospace;letter-spacing:0.02em;">'
-          + _esc(home.name || 'Home') + ' · ' + home.lat.toFixed(4) + ', ' + home.lon.toFixed(4) + '</div>'
-          + '</div>'
-          + '<button class="sl-status-edit" id="edit-location-btn" type="button" aria-label="Edit location" style="'
-          + 'padding:4px 8px;border-radius:6px;background:none;border:1px solid transparent;color:var(--text-tertiary,#64748b);cursor:pointer;'
-          + 'font-size:14px;transition:all .12s;flex-shrink:0;font-family:inherit;line-height:1;">✏️</button>'
-          + '</div>'
-        : '<div class="sl-empty" id="empty" style="padding:16px;text-align:center;border-radius:var(--r-md,12px);border:1px dashed rgba(255,255,255,0.12);background:rgba(255,255,255,0.01);">'
-          + '<div style="font-size:24px;margin-bottom:6px;opacity:0.6;">📍</div>'
-          + '<div style="font-size:13px;font-weight:700;margin-bottom:4px;">No home location set</div>'
-          + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.6;">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
-          + '</div>'
-      )
+    // Status card (location set) or empty state (none set)
+    if (hasLocation) {
+      html += '<div class="sl-status" id="status">'
+        + '<div class="sl-status-dot"></div>'
+        + '<div style="flex:1;min-width:0">'
+        + '<div class="sl-status-text">Location active</div>'
+        + '<div class="sl-status-coords">' + _esc(home.name || 'Home') + ' &middot; ' + (home.lat != null ? home.lat.toFixed(4) : '?') + ', ' + (home.lon != null ? home.lon.toFixed(4) : '?') + '</div>'
+        + '</div>'
+        + '<button class="sl-status-edit" id="edit-location-btn" type="button" aria-label="Edit location">✏️</button>'
+        + '</div>';
+    } else {
+      html += '<div class="sl-empty" id="empty">'
+        + '<div class="sl-empty-ico">📍</div>'
+        + '<div class="sl-empty-title">No home location set</div>'
+        + '<div class="sl-empty-desc">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
+        + '</div>';
+    }
 
-      + '<div class="sl-input-card" id="input-card" style="padding:12px;border-radius:var(--r-md,12px);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-top:12px;'
-      + (hasLocation ? 'display:none;' : '') + '">'
-      + '<div class="sl-input-row" style="display:flex;gap:8px;align-items:center;">'
-      + '<span class="sl-loc-icon" id="' + prefix + '-type-icon" aria-hidden="true" style="font-size:16px;color:var(--text-secondary,#94a3b8);flex-shrink:0;width:20px;text-align:center;">🔍</span>'
-      + '<input type="text" class="sl-loc-input" id="' + prefix + '-input" placeholder="City, trail, or lat, lon…" autocomplete="off" style="'
-      + 'flex:1;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;min-width:0;">'
-      + '<button class="sl-clear-btn" id="' + prefix + '-clear" type="button" aria-label="Clear" hidden style="'
-      + 'padding:4px 8px;border-radius:4px;background:none;border:none;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:14px;line-height:1;flex-shrink:0;font-family:inherit;">✕</button>'
-      + '<button class="sl-gps-btn" id="' + prefix + '-gps" type="button" aria-label="Use my current location" style="'
-      + 'padding:8px 12px;border-radius:8px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.25);color:var(--accent,#06b6d4);font-size:14px;cursor:pointer;flex-shrink:0;font-family:inherit;">📍</button>'
-      + '<button class="sl-map-btn" id="' + prefix + '-map" type="button" aria-label="Pick on map" style="'
-      + 'padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8);font-size:14px;cursor:pointer;flex-shrink:0;font-family:inherit;">🗺️</button>'
+    // Unified smart input
+    html += '<div class="sl-input-card" id="input-card"'
+      + (hasLocation ? ' style="display:none"' : '') + '>'
+      + '<div class="sl-input-label">Location</div>'
+      + '<div class="sl-input-row">'
+      + '<span class="sl-loc-icon" id="setloc-type-icon" aria-hidden="true">🔍</span>'
+      + '<div class="sl-input-wrap">'
+      + '<input type="text" class="sl-loc-input" id="setloc-input" placeholder="City, trail, or lat, lon&hellip;" autocomplete="off"/>'
+      + '<button class="sl-clear-btn" id="setloc-clear" type="button" aria-label="Clear" hidden>✕</button>'
       + '</div>'
-      + '<div id="' + prefix + '-status" role="status" aria-live="polite" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;min-height:16px;">'
-      + '<span id="' + prefix + '-status-icon" style="font-size:12px;"></span>'
-      + '<span id="' + prefix + '-status-text" style="font-weight:600;color:var(--text-secondary,#94a3b8);"></span>'
-      + '<span id="' + prefix + '-status-coords" style="font-size:9px;color:var(--text-tertiary,#64748b);font-family:\'Outfit\',monospace;margin-left:auto;"></span>'
+      + '<button class="sl-gps-btn" id="setloc-gps" type="button" aria-label="Use my current location">📍</button>'
+      + '<button class="sl-map-btn" id="setloc-map" type="button" aria-label="Pick on map">🗺️</button>'
       + '</div>'
-      + '<div class="sl-results" id="' + prefix + '-recent" style="display:none;margin-top:8px;border-radius:8px;background:rgba(7,10,19,0.95);border:1px solid rgba(255,255,255,0.12);overflow:hidden;max-height:200px;overflow-y:auto;"></div>'
+      + '<div class="sl-validation-row" id="setloc-status" role="status" aria-live="polite">'
+      + '<span class="sl-validation-icon" id="setloc-status-icon"></span>'
+      + '<span class="sl-validation-text" id="setloc-status-text"></span>'
+      + '<span class="sl-validation-coords" id="setloc-status-coords"></span>'
       + '</div>'
+      + '<div class="sl-results" id="setloc-recent" style="display:none"></div>'
+      + '</div>';
 
-      + '<div class="sl-chips-section" id="chips" style="display:none;margin-top:10px;">'
-      + '<span style="font-size:9px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">Recent & Suggested</span>'
-      + '<div class="sl-history" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;"></div>'
-      + '</div>'
+    // Chips: recent & suggested
+    html += '<div class="sl-chips-section" id="chips">'
+      + '<span class="sl-history-label">Recent &amp; Suggested</span>'
+      + '<div class="sl-history"></div>'
+      + '</div>';
 
-      + '<div class="sl-map-preview" id="map-preview" style="display:none;margin-top:8px;border-radius:var(--r-md,12px);overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.3);position:relative;height:100px;">'
-      + '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;background:linear-gradient(180deg,rgba(6,182,212,0.05),rgba(16,185,129,0.03));">'
-      + '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);font-size:28px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));">📍</div>'
-      + '<div id="map-label" style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);background:rgba(0,0,0,0.6);padding:3px 8px;border-radius:4px;">—</div>'
-      + '<div id="map-coords" style="position:absolute;top:6px;right:6px;font-size:9px;color:var(--text-tertiary,#64748b);font-family:\'Outfit\',monospace;background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:4px;">—</div>'
-      + '</div></div>'
-
-      + '<div class="sl-footer" style="padding-top:4px;display:flex;flex-direction:column;gap:8px;">'
-      + '<button type="button" id="apply-btn" disabled style="'
-      + 'width:100%;padding:11px;border-radius:10px;border:1px solid rgba(6,182,212,0.3);'
-      + 'background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));'
-      + 'color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;'
-      + 'transition:all .2s;">' + (hasLocation ? 'Update Location' : 'Save Location') + '</button>'
-      + '<div style="font-size:10px;color:var(--text-tertiary,#64748b);text-align:center;font-style:italic;">'
-      + 'Type a place name or coordinates. Tap 📍 to use your current location.</div>'
+    // Map preview
+    html += '<div class="sl-map-preview" id="map-preview">'
+      + '<div class="sl-map-preview-inner">'
+      + '<div class="sl-map-preview-pin">📍</div>'
+      + '<div class="sl-map-preview-label" id="map-label">&mdash;</div>'
+      + '<div class="sl-map-preview-coords" id="map-coords">&mdash;</div>'
       + '</div>'
       + '</div>';
+
+    // Footer
+    html += '<div class="sl-footer">'
+      + '<button class="sl-apply" id="apply-btn" type="button" disabled>'
+      + (hasLocation ? 'Update Location' : 'Save Location')
+      + '</button>'
+      + '<div class="sl-hint">Type a place name or coordinates. Tap 📍 to use your current location.</div>'
+      + '</div>';
+
+    html += '</div></div>';
+    return html;
   }
 
   function mount(slotEl, props) {
@@ -244,17 +241,16 @@
     slotEl.innerHTML = _getContentHtml(hasLocation, home);
 
     // DOM refs
-    var prefix = 'setloc';
-    var input = slotEl.querySelector('#' + prefix + '-input');
-    var icon = slotEl.querySelector('#' + prefix + '-type-icon');
-    var clearBtn = slotEl.querySelector('#' + prefix + '-clear');
-    var gpsBtn = slotEl.querySelector('#' + prefix + '-gps');
-    var mapBtn = slotEl.querySelector('#' + prefix + '-map');
+    var input = slotEl.querySelector('#setloc-input');
+    var icon = slotEl.querySelector('#setloc-type-icon');
+    var clearBtn = slotEl.querySelector('#setloc-clear');
+    var gpsBtn = slotEl.querySelector('#setloc-gps');
+    var mapBtn = slotEl.querySelector('#setloc-map');
     var applyBtn = slotEl.querySelector('#apply-btn');
     var statusEl = slotEl.querySelector('#status');
-    var statusIcon = slotEl.querySelector('#' + prefix + '-status-icon');
-    var statusText = slotEl.querySelector('#' + prefix + '-status-text');
-    var statusCoords = slotEl.querySelector('#' + prefix + '-status-coords');
+    var statusIcon = slotEl.querySelector('#setloc-status-icon');
+    var statusText = slotEl.querySelector('#setloc-status-text');
+    var statusCoords = slotEl.querySelector('#setloc-status-coords');
     var editBtn = slotEl.querySelector('#edit-location-btn');
     var inputCard = slotEl.querySelector('#input-card');
     var emptyEl = slotEl.querySelector('#empty');
@@ -263,7 +259,7 @@
     var mapCoordsEl = slotEl.querySelector('#map-coords');
     var chipsSection = slotEl.querySelector('#chips');
     var chipsContainer = chipsSection ? chipsSection.querySelector('.sl-history') : null;
-    var recentResults = slotEl.querySelector('#' + prefix + '-recent');
+    var recentResults = slotEl.querySelector('#setloc-recent');
 
     var state = {
       lat: home.lat,
@@ -301,11 +297,11 @@
       clearBtn.hidden = input.value.length === 0;
     }
 
-    function updateStatusRow(iconEmoji, text, textClass, coords) {
+    function updateValidationRow(iconEmoji, text, textClass, coords) {
       if (!statusIcon || !statusText) return;
       statusIcon.textContent = iconEmoji || '';
       statusText.textContent = text || '';
-      statusText.style.color = textClass === 'success' ? '#10b981' : (textClass === 'error' ? '#ef4444' : (textClass === 'warning' ? '#f59e0b' : 'var(--text-secondary,#94a3b8)'));
+      statusText.className = 'sl-validation-text ' + (textClass || '');
       if (statusCoords) {
         statusCoords.textContent = coords || '';
       }
@@ -314,7 +310,7 @@
     function setValidating() {
       if (!input) return;
       input.classList.remove('valid', 'invalid', 'coord-mode');
-      updateStatusRow('⏳', 'Validating…', 'info');
+      updateValidationRow('⏳', 'Validating&hellip;', 'info');
     }
 
     function setValid(name, lat, lon) {
@@ -329,7 +325,7 @@
       }
       updateIcon();
       updateClearBtn();
-      updateStatusRow('✅', 'Verified', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
+      updateValidationRow('✅', 'Verified', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(name, lat, lon);
@@ -345,7 +341,7 @@
         input.classList.add('invalid');
       }
       updateIcon();
-      updateStatusRow('⚠', msg || 'Could not resolve that place', 'error');
+      updateValidationRow('&#9888;', msg || 'Could not resolve that place', 'error');
       updateEmptyState(false);
       if (applyBtn) applyBtn.disabled = true;
     }
@@ -363,7 +359,7 @@
       }
       updateIcon();
       updateClearBtn();
-      updateStatusRow('🧭', 'Coordinates accepted', 'warning', label);
+      updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', label);
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(label, lat, lon);
@@ -383,7 +379,7 @@
       }
       updateIcon();
       updateClearBtn();
-      updateStatusRow('', '', '');
+      updateValidationRow('', '', '');
       if (applyBtn) applyBtn.disabled = true;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       updateMapPreview(null, null, null);
@@ -394,11 +390,11 @@
     function updateMapPreview(name, lat, lon) {
       if (!mapPreview) return;
       if (name && lat != null && lon != null) {
-        mapPreview.style.display = 'block';
+        mapPreview.classList.add('visible');
         if (mapLabel) mapLabel.textContent = name;
         if (mapCoordsEl) mapCoordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
       } else {
-        mapPreview.style.display = 'none';
+        mapPreview.classList.remove('visible');
       }
     }
 
@@ -439,22 +435,22 @@
 
     async function doGps() {
       if (!navigator || !navigator.geolocation) {
-        updateStatusRow('⚠', 'Geolocation not available', 'error');
+        updateValidationRow('&#9888;', 'Geolocation not available', 'error');
         return;
       }
-      if (gpsBtn) gpsBtn.style.opacity = '0.6';
+      if (gpsBtn) gpsBtn.classList.add('loading');
       if (input) {
-        input.value = 'RESOLVING…';
+        input.value = 'RESOLVING&hellip;';
         input.classList.remove('valid', 'invalid', 'coord-mode');
       }
       updateIcon();
       updateClearBtn();
-      updateStatusRow('⏳', 'Detecting your location…', 'info');
+      updateValidationRow('&#9203;', 'Detecting your location&hellip;', 'info');
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
 
       navigator.geolocation.getCurrentPosition(
         function(pos) {
-          if (gpsBtn) gpsBtn.style.opacity = '';
+          if (gpsBtn) gpsBtn.classList.remove('loading');
           var lat = pos.coords.latitude;
           var lon = pos.coords.longitude;
           _reverseGeocode(lat, lon).then(function(name) {
@@ -462,13 +458,13 @@
           });
         },
         function(err) {
-          if (gpsBtn) gpsBtn.style.opacity = '';
-          updateStatusRow('⏳', 'Detecting via IP…', 'info');
+          if (gpsBtn) gpsBtn.classList.remove('loading');
+          updateValidationRow('&#9203;', 'Detecting via IP&hellip;', 'info');
           setTimeout(function() {
             _reverseGeocode(40.7128, -74.0060).then(function(name) {
               setValid(name, 40.7128, -74.0060);
             }).catch(function() {
-              updateStatusRow('⚠', 'Location detection failed', 'error');
+              updateValidationRow('&#9888;', 'Location detection failed', 'error');
               if (input) input.value = '';
               updateIcon();
               updateClearBtn();
@@ -522,17 +518,11 @@
       var html = '';
 
       history.forEach(function(item) {
-        html += '<button class="sl-chip history" type="button" style="'
-          + 'padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.12);'
-          + 'color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:600;cursor:pointer;'
-          + 'transition:all .12s;white-space:nowrap;font-family:inherit;">' + _esc(item.name) + '</button>';
+        html += '<button class="sl-chip history" type="button">' + _esc(item.name) + '</button>';
       });
 
       SUGGESTIONS.forEach(function(name) {
-        html += '<button class="sl-chip" type="button" style="'
-          + 'padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);'
-          + 'color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:600;cursor:pointer;'
-          + 'transition:all .12s;white-space:nowrap;font-family:inherit;">' + _esc(name) + '</button>';
+        html += '<button class="sl-chip" type="button">' + _esc(name) + '</button>';
       });
 
       chipsContainer.innerHTML = html;
@@ -565,7 +555,7 @@
       input.addEventListener('input', function() {
         updateIcon();
         updateClearBtn();
-        updateStatusRow('', '', '');
+        updateValidationRow('', '', '');
         input.classList.remove('valid', 'invalid', 'coord-mode');
         state.validated = false;
         if (applyBtn) applyBtn.disabled = true;
@@ -656,7 +646,7 @@
     updateClearBtn();
     renderChips();
     if (hasLocation) {
-      updateStatusRow('✅', 'Verified', 'success', home.lat.toFixed(4) + ', ' + home.lon.toFixed(4));
+      updateValidationRow('✅', 'Verified', 'success', (home.lat != null ? home.lat.toFixed(4) : '?') + ', ' + (home.lon != null ? home.lon.toFixed(4) : '?'));
       if (applyBtn) applyBtn.disabled = false;
       updateMapPreview(home.name || 'Home', home.lat, home.lon);
     }
