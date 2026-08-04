@@ -356,6 +356,21 @@ export class InspectorSlot {
   mountPanel(panelId, props, opts) {
     if (panelId === 'history') panelId = 'trip-history';
     if (panelId === 'gear') panelId = 'gear-closet';
+    // Plugin-owned panels must respect the same effective dependency gate
+    // as the rail and widget gallery. Resolve ownership from the canonical
+    // catalog surface map; Saved Routes remains independently persisted,
+    // while Map is enforced through its declared dependency.
+    if (typeof window !== 'undefined' &&
+        typeof window.globalGetPluginForPanel === 'function' &&
+        typeof window.globalIsPluginEnabled === 'function') {
+      const owner = window.globalGetPluginForPanel(panelId);
+      if (owner && !window.globalIsPluginEnabled(owner.id)) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(owner.label + ' is currently unavailable because its extension is disabled.', 'warning');
+        }
+        return false;
+      }
+    }
     const panel = this._panels.get(panelId);
     if (!panel) {
       console.warn('[InspectorSlot] mountPanel("' + panelId + '") — panel not registered. Registered panels:', Array.from(this._panels.keys()).join(', '));

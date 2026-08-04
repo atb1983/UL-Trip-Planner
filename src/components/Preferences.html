@@ -41,6 +41,46 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
   }
+
+  .pref-plugin-category {
+    margin: 0 0 14px;
+  }
+
+  .pref-plugin-category-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 8px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .pref-plugin-category-title > span:first-child {
+    color: var(--text-tertiary, #64748b);
+    font-size: 12px;
+  }
+
+  .pref-plugin-category--map .pref-plugin-category-title {
+    color: var(--accent, #06b6d4);
+  }
+
+  .pref-plugin-category-count {
+    min-width: 18px;
+    margin-left: auto;
+    padding: 2px 6px;
+    border: 1px solid var(--border-mockup, rgba(148,163,184,.18));
+    border-radius: 999px;
+    color: var(--text-tertiary, #64748b);
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .pref-tile-footer--dependency {
+    color: var(--text-secondary, #94a3b8);
+  }
 </style>
 
 <script>
@@ -443,9 +483,22 @@
     return (p && p.icon) || '📌';
   }
 
+  function getPluginDependencyState(plugin) {
+    var required = (plugin && Array.isArray(plugin.requires)) ? plugin.requires : [];
+    if (!required.length) return { blocked: false, labels: [] };
+    var blocked = required.some(function (requiredId) {
+      if (typeof window.globalIsPluginEnabled === 'function') {
+        return !window.globalIsPluginEnabled(requiredId);
+      }
+      try { return localStorage.getItem('plugin_' + requiredId) === 'false'; } catch (_) { return false; }
+    });
+    return { blocked: blocked };
+  }
+
   function renderPluginCard(p, tier, userApiKeys) {
     const userPro = isUserPro();
     const stored = localStorage.getItem(`plugin_${p.id}`);
+    const dependencyState = getPluginDependencyState(p);
     // Default-rule parity with the legacy modal:
     //   - Pro user: respect localStorage (default-on via !== 'false').
     //   - Basic user: basic plugins default-on; pro plugins always OFF,
@@ -484,7 +537,10 @@
     //                     missing — falls back to Demo Mode").
     //   3. Default:       user can toggle freely.
     const isKeyMissing = !isProLocked && keyInfo && !hasKey;
-    const isChecked = isProLocked ? false : (stored !== 'false');
+    // A dependent plugin remains independently persisted, but cannot be
+    // effective or toggled while its required plugin is disabled.
+    const isDependencyBlocked = !isProLocked && dependencyState.blocked;
+    const isChecked = isProLocked || isDependencyBlocked ? false : (stored !== 'false');
 
     let keyBadgeHtml = '';
     // Key CTAs now show whenever the user can toggle the plugin (i.e.
@@ -509,7 +565,7 @@
     const badgeText = tier === 'pro' ? 'PRO' : 'BASIC';
     const badgeTone = tier === 'pro' ? 'pro' : 'basic';
     const badgeHtml = `<span class="pref-tile-badge pref-tile-badge--${badgeTone}">${badgeText}</span>`;
-    const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
+    const switchLocked = isProLocked || isDependencyBlocked; // key-missing remains demo-capable
     // --- Plugin dependency chips ---
     // Visual overview of what surfaces this plugin contributes to:
     // widgets, sidebar buttons, topbar badges, active-trip panels,
@@ -535,7 +591,10 @@
         + '</div>';
     }
 
-    // Pull keyBadgeHtml and depChipsHtml together into the extra slot
+    var dependencyHtml = isDependencyBlocked
+      ? '<div class="pref-tile-footer pref-tile-footer--dependency" data-plugin-dependency="' + p.id + '" data-i18n="preferences.plugins.dependencyBlocked">Requires Map — enable the Map extension first.</div>'
+      : '';
+    // Pull dependency, surface, and key status together into the extra slot.
     var combinedExtra = depChipsHtml + keyBadgeHtml;
 
     // --- Plugin detail: right inspector sub-panel on card click ---
@@ -557,6 +616,7 @@
     }
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
+    else if (isDependencyBlocked) footerHtml = dependencyHtml;
     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.running" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
     else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.keyMissing" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
     // Visual states (Phase 13.7):
@@ -564,7 +624,9 @@
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
     //                    identical look whether or not the plugin is
     //                    currently toggled on.
-    const wrapStateAttr = isProLocked ? ' data-pref-card-state="pro-locked"' : (isKeyMissing ? ' data-pref-card-state="key-missing"' : '');
+    const wrapStateAttr = isProLocked
+      ? ' data-pref-card-state="pro-locked"'
+      : (isDependencyBlocked ? ' data-pref-card-state="dependency-blocked"' : (isKeyMissing ? ' data-pref-card-state="key-missing"' : ''));
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       title: p.label,
@@ -593,10 +655,11 @@
           <div class="pref-plugins-empty-state" data-i18n="preferences.plugins.empty">Extension catalog not available. The Extensions module failed to load.</div>
         </div>
       `;
-    }
-    // Apply the server-provided tier overrides onto each catalog entry, then
-    // split into Basic / Pro buckets sorted alphabetically by label so both
-    // subsections read top-to-bottom in name order (per user spec).
+    }      // Apply the server-provided tier overrides onto each catalog entry, then
+      // split into Basic / Pro buckets sorted alphabetically by label so both
+      // subsections read top-to-bottom in name order (per user spec). Within
+      // each tier, entries are grouped by the canonical catalog category.
+
     const withTier = catalog.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
     const basicEntry = withTier.filter(e => e.tier !== 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
@@ -605,15 +668,32 @@
 
     const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId) => {
       if (!entries.length) return '';
+      var categoryGroups = [];
+      entries.forEach(function (entry) {
+        var category = entry.p.category || 'Other';
+        var group = categoryGroups.find(function (candidate) { return candidate.category === category; });
+        if (!group) {
+          group = { category: category, entries: [] };
+          categoryGroups.push(group);
+        }
+        group.entries.push(entry);
+      });
+      categoryGroups.sort(function (a, b) { return a.category.localeCompare(b.category); });
       return `
-        <div class="pref-plugin-subsection">
+        <div class="pref-plugin-subsection" ${gridId ? 'id="' + gridId + '"' : ''}>
           <h4 class="pref-plugin-subsection-title pref-plugin-subsection-title--${accentColor === '#f59e0b' ? 'pro' : 'basic'}">
             <span data-i18n="${headingKey}">${headingLabel}</span>
             <span class="pref-plugin-subsection-count">${entries.length}</span>
           </h4>
-          <div class="pref-card-grid" ${gridId ? 'id="' + gridId + '"' : ''}>
-            ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
-          </div>
+          ${categoryGroups.map(function (group) {
+            var categoryId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
+            return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
+              + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🗺️' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
+              + '<div class="pref-card-grid">'
+              + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
+              + '</div></section>';
+          }).join('')}
         </div>
       `;
     };
@@ -661,14 +741,16 @@
               <div class="pref-plugin-table-tier">Tier</div>
               <div class="pref-plugin-table-status-heading">Status</div>
             </div>
-            ${basicEntry.map(e => {
+            ${basicEntry.concat(proEntry).map(e => {
               var p = e.p;
               var tier = e.tier || 'basic';
               var stored = localStorage.getItem('plugin_' + p.id);
-              var isChecked = stored !== 'false';
+              var dependencyState = getPluginDependencyState(p);
+              var isProLocked = tier === 'pro' && !userPro;
+              var isChecked = !isProLocked && !dependencyState.blocked && stored !== 'false';
               var statusCls = isChecked ? 'ok' : 'empty';
-              var statusTitle = isChecked ? 'Enabled' : 'Disabled';
-              var statusIcon = isChecked ? '✓' : '';
+              var statusTitle = isProLocked ? 'Pro only' : (dependencyState.blocked ? 'Requires Map' : (isChecked ? 'Enabled' : 'Disabled'));
+              var statusIcon = isChecked ? '✓' : (dependencyState.blocked ? '🔒' : '');
               return '<div class="pref-plugin-table-row pref-plugin-table-row--in"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
             }).join('')}
           </div>
@@ -2376,6 +2458,15 @@
         } catch (e) { }
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
+        }
+        // Re-render the Extensions section so dependent cards immediately
+        // reflect the Map state without changing the separately persisted
+        // Saved Routes preference.
+        if (id === 'map' && typeof window.globalLoadPreferencesContent === 'function') {
+          var prefRoot = root.closest ? root.closest('[data-pref-root]') : null;
+          if (prefRoot) {
+            window.globalLoadPreferencesContent(prefRoot, 'sec-plugins');
+          }
         }
         if (id === 'activities') {
           const actGrid = root.querySelector('.pref-act-grid');
@@ -5386,7 +5477,8 @@
            rows on the exact same column template so labels never drift. */
         .pref-root[data-view-mode="grid"] #ext-table,
         .pref-root:not([data-view-mode="table"]) #ext-table { display: none !important; }
-        .pref-root[data-view-mode="table"] #ext-grid { display: none !important; }
+        .pref-root[data-view-mode="table"] #ext-grid,
+.pref-root[data-view-mode="table"] .pref-plugin-category > .pref-card-grid { display: none !important; }
         .pref-root[data-view-mode="table"] #ext-table { display: flex !important; }
         .pref-root[data-view-mode="table"] .pref-plugin-table-header,
         .pref-root[data-view-mode="table"] .pref-plugin-table-row {

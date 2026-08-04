@@ -102,7 +102,9 @@ const combined =
   ';globalThis.globalShellMode = globalShellMode;\n' +
   ';globalThis.InspectorSlot = InspectorSlot;\n' +
   ';globalThis.globalRightInspector = globalRightInspector;\n' +
-  ';globalThis.globalMountShell = globalMountShell;\n';
+  ';globalThis.globalMountShell = globalMountShell;\n' +
+  ';globalThis._renderTopbarWeatherState = _renderTopbarWeatherState;\n' +
+  ';globalThis._setTopbarLocationVisibility = _setTopbarLocationVisibility;\n';
 
 // ─── Mock DOM + Window for sandbox ──────────────────────────────────────────
 //
@@ -124,6 +126,7 @@ function buildMockContainer(id) {
     _classes: new Set(),
     _innerHTML: '',
     _children: [],
+    _nodeState: {},
     style: { display: '' },
     get classList() {
       const set = this._classes;
@@ -898,6 +901,7 @@ async function runTests() {
   // ─── 18. ChromeMounts: topbar + footer registers + renders on mount ──
   await tester.group('progressive setup card consolidates first-session tasks', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/ChromeMounts.mjs'), 'utf8');
+    const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome/Topbar.html'), 'utf8');
     t.assert(chromeSrc.includes("id = 'progressive-setup-card'"),
       'ChromeMounts renders one progressive setup card');
     t.assert(chromeSrc.includes("data-setup-task=\"' + task.id + '\""),
@@ -916,6 +920,66 @@ async function runTests() {
       'footer "Dismiss all" is the single dismiss affordance');
     t.assert(/if \(viewType === 'dashboard' && showApiKey && !showSetupCard/.test(chromeSrc),
       'API-key reminder banner is restricted to the dashboard view');
+
+    // Weather plugin disabled state must beat the pill's inline-flex !important
+    // geometry rule and must remove the control from the accessibility tree.
+    t.assert(chromeSrc.includes("weatherPill.classList.add('weather-plugin-disabled')")
+      && chromeSrc.includes('weatherPill.hidden = true')
+      && chromeSrc.includes("weatherPill.setAttribute('aria-hidden', 'true')"),
+      'disabled weather plugin hides the pill and removes it from accessibility');
+    t.assert(chromeSrc.includes("weatherPill.classList.remove('weather-plugin-disabled')")
+      && chromeSrc.includes('weatherPill.hidden = false')
+      && chromeSrc.includes("weatherPill.removeAttribute('aria-hidden')"),
+      're-enabling weather restores the pill and its accessibility state');
+    t.assert(/\.topbar-weather-pill\.weather-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(topbarCss),
+      'Topbar CSS has an authoritative hidden rule for the disabled weather state');
+
+    // Runtime regression: execute the real state renderer, not just source
+    // assertions. This catches selector, storage-scope, and attribute-update
+    // regressions that a static check cannot see.
+    {
+      const store = { plugin_weather: 'false' };
+      const runtimeSb = buildSandbox({
+        document: buildMockDocument(),
+        window: buildMockWindow({ search: '', localStorageState: store }),
+      });
+      // ChromeMounts reads localStorage as a browser-global in
+      // _isWeatherPluginEnabled(), while the mock stores it on window.
+      runtimeSb.localStorage = runtimeSb.window.localStorage;
+      vm.runInContext(combined, runtimeSb);
+      const attrs = {};
+      const classes = new Set(['w-live']);
+      const weatherPill = {
+        hidden: false,
+        style: { display: '' },
+        innerHTML: '<span id="tw-sunrise">--:--</span>',
+        classList: {
+          add: (...names) => names.forEach((name) => classes.add(name)),
+          remove: (...names) => names.forEach((name) => classes.delete(name)),
+          contains: (name) => classes.has(name),
+        },
+        getAttribute: (name) => (name in attrs ? attrs[name] : null),
+        setAttribute: (name, value) => { attrs[name] = String(value); },
+        removeAttribute: (name) => { delete attrs[name]; },
+        querySelector: () => null,
+      };
+      const weatherContainer = { querySelector: () => weatherPill };
+
+      runtimeSb._renderTopbarWeatherState(weatherContainer);
+      t.assert(weatherPill.hidden === true
+        && classes.has('weather-plugin-disabled')
+        && attrs['aria-hidden'] === 'true'
+        && attrs.tabindex === '-1',
+        'runtime renderer hides disabled weather pill and removes it from tab order');
+
+      store.plugin_weather = 'true';
+      runtimeSb._renderTopbarWeatherState(weatherContainer);
+      t.assert(weatherPill.hidden === false
+        && !classes.has('weather-plugin-disabled')
+        && !('aria-hidden' in attrs)
+        && !('tabindex' in attrs),
+        'runtime renderer restores weather pill when plugin is re-enabled');
+    }
 
     // Runtime guard: a missing-key scenario rendered for a non-dashboard
     // view (Trip Designer uses `designing`) must not create or insert the
@@ -1262,6 +1326,53 @@ async function runTests() {
     // set-location panel, not a read-only context chip.
     t.assert(topbarHtml.includes('topbar-loc-badge'), 'topbar has clickable location badge');
     t.assert(topbarHtml.includes('id="topbar-location"'), 'topbar location badge has topbar-location id');
+
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome/ChromeMounts.mjs'), 'utf8');
+    const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome/Topbar.html'), 'utf8');
+    t.assert(chromeSrc.includes("localStorage.getItem('plugin_geolocation') !== 'false'"),
+      'location badge visibility follows the geolocation plugin flag');
+    t.assert(chromeSrc.includes("locationBadge.hidden = true")
+      && chromeSrc.includes("locationBadge.setAttribute('aria-hidden', 'true')")
+      && chromeSrc.includes("locationBadge.setAttribute('tabindex', '-1')"),
+      'disabled geolocation plugin hides the location badge and removes it from accessibility');
+    t.assert(chromeSrc.includes("locationBadge.hidden = false")
+      && chromeSrc.includes("locationBadge.removeAttribute('aria-hidden')")
+      && chromeSrc.includes("locationBadge.removeAttribute('tabindex')"),
+      're-enabling geolocation restores the location badge accessibility state');
+    t.assert(/\.topbar-loc-badge\.geolocation-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(topbarCss),
+      'Topbar CSS has an authoritative hidden rule for the disabled geolocation state');
+
+    // Runtime regression: execute the actual visibility helper for both
+    // states so source assertions cannot mask a broken DOM transition.
+    {
+      const locationBadge = {
+        hidden: false,
+        _classes: new Set(),
+        _attrs: {},
+        classList: {
+          add: (...names) => names.forEach((name) => locationBadge._classes.add(name)),
+          remove: (...names) => names.forEach((name) => locationBadge._classes.delete(name)),
+          contains: (name) => locationBadge._classes.has(name),
+        },
+        setAttribute: (name, value) => { locationBadge._attrs[name] = String(value); },
+        removeAttribute: (name) => { delete locationBadge._attrs[name]; },
+      };
+      const runtimeSb = buildSandbox();
+      vm.runInContext(combined, runtimeSb);
+      runtimeSb._setTopbarLocationVisibility(locationBadge, false);
+      t.assert(locationBadge.hidden === true
+        && locationBadge._classes.has('geolocation-plugin-disabled')
+        && locationBadge._attrs['aria-hidden'] === 'true'
+        && locationBadge._attrs.tabindex === '-1',
+        'runtime helper hides disabled location badge and removes it from tab order');
+      runtimeSb._setTopbarLocationVisibility(locationBadge, true);
+      t.assert(locationBadge.hidden === false
+        && !locationBadge._classes.has('geolocation-plugin-disabled')
+        && !('aria-hidden' in locationBadge._attrs)
+        && !('tabindex' in locationBadge._attrs),
+        'runtime helper restores location badge when geolocation is re-enabled');
+    }
+
     // Sync status is rendered as #tw-sync inside the weather pill (no
     // standalone topbar-sync element; the ChromeMounts markup documents the
     // merge with a `<!-- Sync status merged into #topbar-weather pill -->`).

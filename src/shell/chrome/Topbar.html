@@ -140,6 +140,13 @@
     outline: none !important;
   }
 
+  /* The base pill uses !important for shell chrome geometry. Keep the
+     disabled-plugin state equally authoritative so runtime visibility is not
+     overridden by the display rule above. */
+  #shell-topbar .topbar-weather-pill.weather-plugin-disabled {
+    display: none !important;
+  }
+
   #shell-topbar .topbar-weather-pill:hover,
   #shell-topbar .topbar-weather-pill:focus-visible {
     color: #f8fafc !important;
@@ -238,6 +245,12 @@
     flex: 0 1 auto !important;
     cursor: pointer !important;
     transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+  }
+
+  /* A disabled geolocation plugin removes the location entry point even
+     though the base badge geometry uses !important display rules. */
+  #shell-topbar .topbar-loc-badge.geolocation-plugin-disabled {
+    display: none !important;
   }
 
   /* Truncate a long home-base name so the badge never blows out the

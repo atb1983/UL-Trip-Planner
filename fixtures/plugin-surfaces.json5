@@ -46,6 +46,8 @@
 //                  (Trip Designer Phase 119 PR-N). Falls back to `label`.
 //     location   — 'plugin' | 'settings' | 'system' — where to render
 //                  in Preferences + how to categorize
+//     requires   — array of plugin IDs that must be effectively enabled
+//                  for this plugin's surfaces to be available
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
@@ -351,7 +353,7 @@
   {
     id: 'map',
     tier: 'pro',
-    category: 'Location Services',
+    category: 'Map',
     label: 'In-App Map',
     shortLabel: 'Map',
     icon: '🗺️',
@@ -821,7 +823,8 @@
   {
     id: 'savedRoutes',
     tier: 'pro',
-    category: 'Planning Utilities',
+    category: 'Map',
+    requires: ['map'],
     label: 'Saved Routes',
     shortLabel: 'Routes',
     icon: '📂',

@@ -257,25 +257,32 @@
     font-family: 'Outfit', monospace; letter-spacing: 0.3px;
   }
 
-  /* ── Inline map: hide all old MapView modal chrome ──
-     When the singleton #map-view-modal is mounted into #map-inline-container
-     (panel inline mode), the modal's own header, sidebar, footer, elevation
-     profile, zoom controls, toolbar button, compass, and context popover
-     are hidden. Each panel (MapPanel, SavedRoutesPanel) provides its own
-     chrome via the inspector slot. The old modal chrome only shows when
-     globalOpenMapView is called in full-screen modal mode (not inline).
+  /* ── Inline map: hide old MapView chrome in previews only ──
+     The singleton #map-view-modal is also mounted inside MapPanel's full
+     editable map. Keep the panel's own header/sidebar hidden in every inline
+     mode, but preserve Leaflet zoom, locate/fit/measure/reset controls,
+     compass, and context actions for the editable .mp-map surface.
 
-     Applied to ANY #map-inline-container descendant, regardless of class.
-     Pan/zoom gestures still work via Leaflet's own controls. */
-  #map-inline-container #map-view-modal .map-header,
-  #map-inline-container #map-view-modal .map-elevation-profile,
-  #map-inline-container #map-view-modal .map-sidebar,
-  #map-inline-container #map-view-modal .map-footer,
-  #map-inline-container #map-view-modal .leaflet-control-zoom,
-  #map-inline-container #map-view-modal .map-actions-ctrl,
-  #map-inline-container #map-view-modal .map-compass-rose,
-  #map-inline-container #map-view-modal .map-ctx-popover,
-  #map-inline-container #map-view-modal .map-toolbar {
+     Compact previews are explicitly marked .mp-cond-map or .map-readonly;
+     those are the only surfaces that receive the chrome-hiding rules. */
+  #map-inline-container.mp-cond-map #map-view-modal .map-header,
+  #map-inline-container.mp-cond-map #map-view-modal .map-elevation-profile,
+  #map-inline-container.mp-cond-map #map-view-modal .map-sidebar,
+  #map-inline-container.mp-cond-map #map-view-modal .map-footer,
+  #map-inline-container.mp-cond-map #map-view-modal .map-toolbar,
+  #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
+  #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
+  #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
+  #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
+  #map-inline-container.map-readonly #map-view-modal .map-header,
+  #map-inline-container.map-readonly #map-view-modal .map-elevation-profile,
+  #map-inline-container.map-readonly #map-view-modal .map-sidebar,
+  #map-inline-container.map-readonly #map-view-modal .map-footer,
+  #map-inline-container.map-readonly #map-view-modal .map-toolbar,
+  #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
+  #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
+  #map-inline-container.map-readonly #map-view-modal .map-compass-rose,
+  #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
     display: none !important;
   }
 </style>

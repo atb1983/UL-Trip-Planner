@@ -40,6 +40,27 @@ const celestialPro = widgetCatalogue.match(/id: 'slot-(lunar-phase|near-events|s
 if (celestialPro.length < 3) {
   throw new Error('widget-catalogue.mjs: celestial widgets must be tier:\'pro\' (found ' + celestialPro.length + ' of 3)');
 }
+
+// Dashboard widgets must also be represented in the gallery catalogue;
+// otherwise they can render on the dashboard but cannot be configured.
+const requiredGalleryWidgets = [
+  { id: 'slot-hydration', pluginId: 'nutrition', label: 'Hydration & Nutrition' },
+  { id: 'slot-saved-routes', pluginId: 'savedRoutes', label: 'Saved Routes' },
+  { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
+];
+for (const widget of requiredGalleryWidgets) {
+  const entryLine = widgetCatalogue.split('\n').find((line) =>
+    line.includes("id: '" + widget.id + "'") &&
+    line.includes("pluginId: '" + widget.pluginId + "'") &&
+    line.includes("label: '" + widget.label + "'")
+  );
+  if (!entryLine) {
+    throw new Error('widget-catalogue.mjs: missing gallery entry for ' + widget.id + ' (' + widget.pluginId + ')');
+  }
+}
+present(widgetCatalogue, "'savedRoutes': 'Saved Routes'", 'Saved Routes plugin label');
+present(widgetCatalogue, "'nutrition': 'Nutrition & Hydration'", 'Nutrition plugin label');
+
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
 present(persistence, 'enabledWidgets: _enabledWidgets,', 'widget-persistence exposes enabledWidgets');
@@ -59,4 +80,4 @@ const locationsEntry = generatedCatalog.match(/\{ id: "locations"[\s\S]*?\n/);
 if (!locationsEntry || !/surfaces:\s*\{[\s\S]*?"widget":\[\]/.test(locationsEntry[0])) {
   throw new Error('generated locations plugin does not have an empty widget surface');
 }
-console.log('retired-dashboard-widgets.tests.js: 38 passed, 0 failed');
+console.log('retired-dashboard-widgets.tests.js: catalogue and retirement checks passed');
