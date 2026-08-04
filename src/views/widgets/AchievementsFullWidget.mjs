@@ -5,26 +5,8 @@
 
   'use strict';
 
-  var BADGE_META = {
-    'century_single':   { name: 'Century Single',     emoji: '🏔️', desc: 'Covered 100+ km in a single trip' },
-    'elevation_beast':  { name: 'Elevation Beast',    emoji: '⛰️', desc: 'Gained over 2,000m elevation on a single trip' },
-    'first_trip':       { name: 'First Steps',        emoji: '🥾', desc: 'Completed your first logged ultralight trip' },
-    'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑', desc: 'Covered 500+ km of total trail distance' },
-    'gear_minimalist':  { name: 'Gear Minimalist',    emoji: '🧘', desc: 'Achieved a base weight under 3.0 kg' },
-    'hundred_km':       { name: 'Century Club',        emoji: '💯', desc: 'Covered 100+ km of total trail distance' },
-    'multi_day':        { name: 'Multi-Day',           emoji: '🌙', desc: 'Completed an overnight or multi-day trip' },
-    'night_owl':        { name: 'Night Owl',           emoji: '🦉', desc: 'Completed an overnight trip under the stars' },
-    'pathfinder':       { name: 'Pathfinder',          emoji: '🧭', desc: 'Completed 5 or more backpacking trips' },
-    'pioneer':          { name: 'Pioneer',             emoji: '🏆', desc: 'Completed 25 or more backpacking trips' },
-    'social_butterfly': { name: 'Social Butterfly',    emoji: '👥', desc: 'Completed a trip with a crew of 4 or more' },
-    'storm_watcher':    { name: 'Storm Watcher',       emoji: '⛈️', desc: 'Hiked through adverse weather conditions' },
-    'summit_master':    { name: 'Summit Master',       emoji: '⛰️', desc: 'Gained over 1,000m elevation on a single trip' },
-    'ten_trips':        { name: 'Ten Trips',           emoji: '🔟', desc: 'Completed 10 or more backpacking trips' },
-    'ul_pioneer':       { name: 'UL Pioneer',          emoji: '⚡', desc: 'Achieved a base weight under 4.5 kg' },
-    'weather_warrior':  { name: 'Weather Warrior',     emoji: '🌪️', desc: 'Hiked through severe weather conditions' },
-    'year_round':       { name: 'Year-Round Hiker',    emoji: '📅', desc: 'Hiked in 4 or more distinct months of the year' },
-    'legend':           { name: 'Legend',              emoji: '👑', desc: 'Earned all other achievements' }
-  };
+  // AchievementRepository.getAll()/getDefinitions() returns the complete
+  // enriched badge row. Keep this view free of a second metadata catalogue.
 
   function _t(key) {
     var dict = (typeof window !== 'undefined' && window.i18nDict) || {};
@@ -48,23 +30,22 @@
 
     for (var i = 0; i < count; i++) {
       var b = badges[i];
-      if (!b.emoji || !b.name) {
-        var meta = BADGE_META[b.id] || {};
-        b.name = b.name || meta.name || b.id;
-        b.emoji = b.emoji || meta.emoji || '🔒';
-        b.desc = b.desc || meta.desc || '';
-      }
+      // Repository rows are canonical. Do not mutate them or fill fields from
+      // a view-local metadata map; only tolerate malformed legacy rows.
+      var badgeName = b.name || b.id;
+      var badgeEmoji = b.emoji || '🔒';
+      var badgeDesc = b.desc || '';
       if (b.earned) earned++;
 
-      var emoji = b.earned ? (b.emoji || '🏆') : '🔒';
+      var emoji = b.earned ? (badgeEmoji || '🏆') : '🔒';
       var bgColor = b.earned ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.02)';
       var borderColor = b.earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.05)';
       var labelColor = b.earned ? 'var(--text-primary,#f8fafc)' : 'var(--text-tertiary,#64748b)';
 
       badgeGridHtml +=
-        '<div class="af-badge-slot" role="button" tabindex="0" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.desc || b.name) + '">' +
+        '<div class="af-badge-slot" role="button" tabindex="0" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(badgeDesc || badgeName) + '">' +
           '<span style="font-size:20px;line-height:1;">' + emoji + '</span>' +
-          '<span style="font-size:7.5px;font-weight:700;color:' + labelColor + ';text-align:center;text-transform:uppercase;letter-spacing:0.3px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc((b.name || b.id).substring(0, 14)) + '</span>' +
+          '<span style="font-size:7.5px;font-weight:700;color:' + labelColor + ';text-align:center;text-transform:uppercase;letter-spacing:0.3px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(badgeName.substring(0, 14)) + '</span>' +
         '</div>';
     }
     badgeGridHtml += '</div>';
@@ -114,23 +95,17 @@
 
     var badges = null;
     try {
-      if (typeof window !== 'undefined' && window.AchievementsService && typeof window.AchievementsService.list === 'function') {
-        badges = window.AchievementsService.list();
-      } else if (typeof window !== 'undefined' && window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
+      // AchievementRepository is the sole read boundary for earned state and
+      // badge metadata. Do not prefer AchievementsService here: a second
+      // service can return a stale or differently shaped achievement list.
+      if (typeof window !== 'undefined' && window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
         badges = window.AchievementRepository.getAll();
       }
     } catch (_) {}
 
     if (!badges || !badges.length) {
-      badges = [];
-    }
-
-    for (var i = 0; i < badges.length; i++) {
-      var b = badges[i];
-      var meta = BADGE_META[b.id] || {};
-      b.name = b.name || meta.name || b.id;
-      b.emoji = b.emoji || meta.emoji || '🔒';
-      b.desc = b.desc || meta.desc || '';
+      badges = (window.AchievementRepository && typeof window.AchievementRepository.getDefinitions === 'function')
+        ? window.AchievementRepository.getDefinitions() : [];
     }
 
     slotEl.innerHTML = buildHtml(badges);

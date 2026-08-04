@@ -29,7 +29,12 @@
     /** True when a plugin is not explicitly disabled via plugin_<id>. */
     function _pluginEnabled(pluginId) {
       if (!pluginId) return true;
-      try { return localStorage.getItem('plugin_' + pluginId) !== 'false'; } catch (_) { return true; }
+      try {
+        if (typeof window.globalIsPluginEnabled === 'function') {
+          return window.globalIsPluginEnabled(pluginId);
+        }
+        return localStorage.getItem('plugin_' + pluginId) !== 'false';
+      } catch (_) { return true; }
     }
 
     /** True when the current user is on the Pro tier (default: basic). */

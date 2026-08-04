@@ -383,7 +383,28 @@ var t = (function () {
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Group 18 — freeze immutability
+// Group 18 — canonical presentation contract
+// ═══════════════════════════════════════════════════════════════════════════
+
+(function () {
+  t.assert(repo.BADGE_METADATA && typeof repo.BADGE_METADATA === 'object', 'exports canonical badge metadata');
+  t.assert(repo.BADGE_THRESHOLDS && typeof repo.BADGE_THRESHOLDS === 'object', 'exports derived badge thresholds');
+  t.assert(repo.BADGE_METADATA.first_trip.threshold.type === 'trips', 'metadata owns first-trip threshold');
+  t.assert(repo.BADGE_THRESHOLDS.five_hundred_km.target === 500, 'threshold projection matches metadata');
+
+  var definitions = repo.getDefinitions();
+  t.assert(definitions.length === 18, 'getDefinitions returns all canonical badges');
+  t.assert(definitions.every(function (b) {
+    return typeof b.id === 'string' && typeof b.name === 'string' &&
+      typeof b.desc === 'string' && typeof b.emoji === 'string' &&
+      typeof b.cat === 'string' && typeof b.earned === 'boolean' &&
+      Object.prototype.hasOwnProperty.call(b, 'threshold');
+  }), 'getDefinitions returns enriched presentation rows');
+  t.assert(definitions.every(function (b) { return !b.earned && b.earnedAt === null; }), 'definitions are locked state without earned timestamps');
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Group 19 — freeze immutability
 // ═══════════════════════════════════════════════════════════════════════════
 
 (function () {

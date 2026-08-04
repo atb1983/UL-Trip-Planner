@@ -77,7 +77,8 @@
    *   - isCard      bool    Whether this plugin needs a full pref-card tile
    *   - tier        string  'basic' | 'pro' | 'system' — gates visibility
    *   - location    string  'plugin' | 'settings' | 'system' — render target
-   *   - category    string  Group label (Astronomy / Meteorology / etc.)
+   *   - category    string  Group label (Astronomy / Meteorology / Map / etc.)
+   *   - requires    string[] Optional plugin IDs that gate this plugin's surfaces
    *   - shortLabel  string  (optional) Compact label for inline badges
    */
   <?!= include('src/components/PluginCatalog.generated'); ?>
@@ -137,6 +138,36 @@
       .catch(err => console.error("Failed to sync preferences:", err));
   }
   window.globalSyncUserPreferences = globalSyncUserPreferences;
+
+  // Resolve whether a plugin and all of its declared dependencies are
+  // effectively enabled. This is defined before globalApplyPlugins so early
+  // boot callers can safely use the same gate as the rail and widget gallery.
+  window.globalIsPluginEnabled = function (pluginId, seen) {
+    var plugin = pluginList.find(function (p) { return p.id === pluginId; });
+    if (!plugin) return false;
+    seen = seen || {};
+    if (seen[pluginId]) return false;
+    seen[pluginId] = true;
+    if (localStorage.getItem('plugin_' + plugin.id) === 'false') return false;
+    if (plugin.tier === 'pro' && typeof window.globalGetUserTier === 'function' && window.globalGetUserTier() !== 'pro') return false;
+    return (plugin.requires || []).every(function (requiredId) {
+      return window.globalIsPluginEnabled(requiredId, Object.assign({}, seen));
+    });
+  };
+
+  // Return the catalog entry that owns an inspector panel. Consumers use
+  // this surface map instead of maintaining a second panel→plugin table.
+  window.globalGetPluginForPanel = function (panelId) {
+    if (!panelId) return null;
+    for (var i = 0; i < pluginList.length; i++) {
+      var plugin = pluginList[i];
+      var inspector = plugin.surfaces && plugin.surfaces.inspector;
+      if (Array.isArray(inspector) && inspector.some(function (surface) {
+        return surface && surface.panelId === panelId;
+      })) return plugin;
+    }
+    return null;
+  };
 
   function globalApplyPlugins() {
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
@@ -217,7 +248,9 @@
       // inside globalOpenMapView() (per src/components/MapView.html); this
       // entry only handles the explicit user-opt-out case so the menu
       // reflects the same on/off state the prefs dialog shows.
-      const mapEnabled = localStorage.getItem('plugin_map') !== 'false';
+      const mapEnabled = typeof window.globalIsPluginEnabled === 'function'
+      ? window.globalIsPluginEnabled('map')
+      : localStorage.getItem('plugin_map') !== 'false';
       const mapBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('globalHandleMapMenuAction'));
       if (mapBtn) mapBtn.style.display = mapEnabled ? 'flex' : 'none';
 
@@ -433,6 +466,18 @@
       statusBadges.style.display = statusBar ? '' : 'none';
     }
 
+    // If a plugin is disabled while its inspector is open, close it now.
+    // Ownership comes from the canonical catalog inspector surface map, so
+    // dependency changes cannot leave a stale Saved Routes panel mounted.
+    if (window.globalRightInspector && typeof window.globalRightInspector.activePanelId === 'string' &&
+        typeof window.globalGetPluginForPanel === 'function' &&
+        typeof window.globalIsPluginEnabled === 'function') {
+      var activeOwner = window.globalGetPluginForPanel(window.globalRightInspector.activePanelId);
+      if (activeOwner && !window.globalIsPluginEnabled(activeOwner.id)) {
+        try { window.globalRightInspector.close(); } catch (_) { /* best-effort */ }
+      }
+    }
+
     // Refresh the shell rail so enabled/disabled plugins appear or disappear
     // from the dashboard sidebar immediately (content-driven sidebar).
     if (typeof window.globalRefreshSidebar === 'function') {
@@ -466,6 +511,11 @@
    * `location: 'settings'` entries (Ultralight / History) are filtered out
    * here because they already live in the Preferences section under a
    * different idiom and shouldn't be re-rendered as plugin toggles.
+   */
+  /**
+   * Return the user-facing plugin catalog. `requires` is metadata only; the
+   * effective runtime gate is resolved centrally here so every consumer
+   * (rail, widgets, and Preferences) agrees about dependency state.
    */
   window.globalGetPluginCatalog = function () {
     return pluginList.filter(p => p.location !== 'settings' && p.location !== 'system');

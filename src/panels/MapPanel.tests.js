@@ -124,6 +124,23 @@ async function runTests() {
   t.assert(typeof win1.MapPanel.refresh === 'function', 'MapPanel.refresh is a function');
   t.assert(typeof win1.MapPanel.getContent === 'function', 'MapPanel.getContent is a function');
 
+  // The full MapPanel reuses MapView's singleton inline container. Its
+  // controls must stay visible there; only explicitly marked compact/read-only
+  // containers may hide the legacy MapView chrome.
+  console.log('\n1b. Full-vs-preview control visibility contract');
+  var mapViewCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+  var mapPanelCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  t.assert(mapViewCss.indexOf('#map-inline-container #map-view-modal .leaflet-control-zoom') === -1,
+    'MapView does not hide zoom controls for every inline map');
+  t.assert(mapPanelCss.indexOf('#map-inline-container #map-view-modal .leaflet-control-zoom') === -1,
+    'MapPanel does not hide zoom controls for every inline map');
+  t.assert(mapViewCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom') !== -1,
+    'MapView hides zoom controls in condensed previews');
+  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') !== -1,
+    'MapView hides action controls in read-only previews');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
+    'MapPanel hides the compass only in condensed previews');
+
   // getContent() returns HTML with the backward-compat CTA id
   var html = win1.MapPanel.getContent({ lat: 40.0, lon: -3.0, name: 'Test' });
   t.assert(typeof html === 'string' && html.length > 0, 'getContent() returns non-empty HTML');

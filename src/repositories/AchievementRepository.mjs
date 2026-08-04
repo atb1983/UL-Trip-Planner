@@ -12,8 +12,8 @@
  *   AchievementRepository.computeFromLogs(logs) → pure fn for testing
  *
  * Return shape:
- *   [
- *     { id: 'first_trip', emoji: '🥾', titleKey: '...', earned: true, earnedAt: '2025-01-05T...' },
+ *   [   *     { id: 'first_trip', emoji: '🥾', titleKey: '...', name: 'First Steps', desc: '...', cat: 'milestone', threshold: { type: 'trips', target: 1 }, earned: true, earnedAt: '2025-01-05T...' },
+
  *     ...
  *   ]
  *
@@ -214,6 +214,55 @@
     },
   ];
 
+  // Canonical display and progress metadata. Consumers must read this
+  // enriched shape from getAll()/computeFromLogs(); they must not maintain
+  // their own badge maps or threshold tables.
+  var BADGE_METADATA = {
+    century_single:   { name: 'Century Single', desc: 'Covered 100+ km in a single trip', cat: 'distance' },
+    elevation_beast:  { name: 'Elevation Beast', desc: 'Gained over 2,000m elevation on a single trip', cat: 'elevation' },
+    first_trip:       { name: 'First Steps', desc: 'Completed your first logged ultralight trip', cat: 'milestone', threshold: { type: 'trips', target: 1 } },
+    five_hundred_km:  { name: '500km Thru-Hiker', desc: 'Covered 500+ km of total trail distance', cat: 'distance', threshold: { type: 'km', target: 500 } },
+    gear_minimalist:  { name: 'Gear Minimalist', desc: 'Achieved a base weight under 3.0 kg', cat: 'gear' },
+    hundred_km:       { name: 'Century Club', desc: 'Covered 100+ km of total trail distance', cat: 'distance', threshold: { type: 'km', target: 100 } },
+    multi_day:        { name: 'Multi-Day', desc: 'Completed an overnight or multi-day trip', cat: 'time' },
+    night_owl:        { name: 'Night Owl', desc: 'Completed an overnight trip under the stars', cat: 'time' },
+    pathfinder:       { name: 'Pathfinder', desc: 'Completed 5 or more backpacking trips', cat: 'milestone', threshold: { type: 'trips', target: 5 } },
+    pioneer:          { name: 'Pioneer', desc: 'Completed 25 or more backpacking trips', cat: 'milestone', threshold: { type: 'trips', target: 25 } },
+    social_butterfly: { name: 'Social Butterfly', desc: 'Completed a trip with a crew of 4 or more', cat: 'social' },
+    storm_watcher:    { name: 'Storm Watcher', desc: 'Hiked through adverse weather conditions', cat: 'weather' },
+    summit_master:    { name: 'Summit Master', desc: 'Gained over 1,000m elevation on a single trip', cat: 'elevation' },
+    ten_trips:        { name: 'Ten Trips', desc: 'Completed 10 or more backpacking trips', cat: 'milestone', threshold: { type: 'trips', target: 10 } },
+    ul_pioneer:       { name: 'UL Pioneer', desc: 'Achieved a base weight under 4.5 kg', cat: 'gear' },
+    weather_warrior:  { name: 'Weather Warrior', desc: 'Hiked through severe weather conditions', cat: 'weather' },
+    year_round:       { name: 'Year-Round Hiker', desc: 'Hiked in 4 or more distinct months of the year', cat: 'time' },
+    legend:           { name: 'Legend', desc: 'Earned all other achievements', cat: 'milestone' }
+  };
+
+  function _badgeFromRule(rule, state) {
+    var meta = BADGE_METADATA[rule.id] || {};
+    return {
+      id: rule.id,
+      emoji: rule.emoji,
+      titleKey: rule.titleKey,
+      name: meta.name || rule.id,
+      desc: meta.desc || '',
+      cat: meta.cat || 'milestone',
+      threshold: meta.threshold || null,
+      earned: !!(state && state.earned),
+      earnedAt: state && state.earnedAt ? state.earnedAt : null
+    };
+  }
+
+  function _enrichBadges(badges) {
+    if (!Array.isArray(badges)) return _zeroBadges();
+    var rulesById = {};
+    for (var ri = 0; ri < BADGE_RULES.length; ri++) rulesById[BADGE_RULES[ri].id] = BADGE_RULES[ri];
+    return badges.map(function (badge) {
+      var rule = rulesById[badge && badge.id];
+      return rule ? _badgeFromRule(rule, badge) : badge;
+    });
+  }
+
   // ─── Field extraction helpers (same pattern as UserStatsRepository) ──
 
   function _safeNum(val) {
@@ -367,7 +416,7 @@
   function computeFromLogs(logs) {
     if (!Array.isArray(logs) || logs.length === 0) {
       return BADGE_RULES.map(function (rule) {
-        return { id: rule.id, emoji: rule.emoji, titleKey: rule.titleKey, earned: false, earnedAt: null };
+        return _badgeFromRule(rule, { earned: false, earnedAt: null });
       });
     }
 
@@ -387,19 +436,16 @@
         // For most badges, earnedAt = the trip that crossed the threshold.
         earnedAt = _resolveEarnedAt(rule.id, logs, stats);
       }
-      results.push({ id: rule.id, emoji: rule.emoji, titleKey: rule.titleKey, earned: earned, earnedAt: earnedAt });
+      results.push(_badgeFromRule(rule, { earned: earned, earnedAt: earnedAt }));
     }
 
     // legend: earned when all other 17 badges are earned.
     var legendRule = BADGE_RULES[BADGE_RULES.length - 1]; // last rule
     var legendEarned = earnedCount >= 17;
-    results.push({
-      id: 'legend',
-      emoji: legendRule.emoji,
-      titleKey: legendRule.titleKey,
+    results.push(_badgeFromRule(legendRule, {
       earned: legendEarned,
-      earnedAt: legendEarned ? _resolveEarnedAt('legend', logs, stats) : null,
-    });
+      earnedAt: legendEarned ? _resolveEarnedAt('legend', logs, stats) : null
+    }));
 
     return Object.freeze(results);
   }
@@ -518,7 +564,7 @@
       var cached = window.localStorage && window.localStorage.getItem(CACHE_KEY);
       if (cached) {
         var parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length === BADGE_RULES.length) return parsed;
+        if (Array.isArray(parsed) && parsed.length === BADGE_RULES.length) return _enrichBadges(parsed);
       }
     } catch (_) { /* fall through */ }
 
@@ -532,8 +578,13 @@
 
   function _zeroBadges() {
     return BADGE_RULES.map(function (rule) {
-      return { id: rule.id, emoji: rule.emoji, titleKey: rule.titleKey, earned: false, earnedAt: null };
+      return _badgeFromRule(rule, { earned: false, earnedAt: null });
     });
+  }
+
+  /** Return the canonical badge catalogue with every badge locked. */
+  function getDefinitions() {
+    return _zeroBadges();
   }
 
   function _aggregateFromArrays() {
@@ -582,34 +633,17 @@
     } catch (_) {}
     if (!nc || typeof nc._send !== 'function') return;
 
-    // Badge name/emoji map for the notification payload
-    var badgeNames = {
-      'century_single':   { name: 'Century Single',     emoji: '🏔️' },
-      'elevation_beast':  { name: 'Elevation Beast',    emoji: '⛰️' },
-      'first_trip':       { name: 'First Steps',        emoji: '🥾' },
-      'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑' },
-      'gear_minimalist':  { name: 'Gear Minimalist',    emoji: '🧘' },
-      'hundred_km':       { name: 'Century Club',       emoji: '💯' },
-      'multi_day':        { name: 'Multi-Day',          emoji: '🌙' },
-      'night_owl':        { name: 'Night Owl',          emoji: '🦉' },
-      'pathfinder':       { name: 'Pathfinder',         emoji: '🧭' },
-      'pioneer':          { name: 'Pioneer',            emoji: '🏆' },
-      'social_butterfly': { name: 'Social Butterfly',   emoji: '👥' },
-      'storm_watcher':    { name: 'Storm Watcher',      emoji: '⛈️' },
-      'summit_master':    { name: 'Summit Master',      emoji: '⛰️' },
-      'ten_trips':        { name: 'Ten Trips',          emoji: '🔟' },
-      'ul_pioneer':       { name: 'UL Pioneer',         emoji: '⚡' },
-      'weather_warrior':  { name: 'Weather Warrior',    emoji: '🌪️' },
-      'year_round':       { name: 'Year-Round Hiker',   emoji: '📅' },
-      'legend':           { name: 'Legend',             emoji: '👑' }
-    };
-
+    // Notification copy is derived from the same enriched rows used by every
+    // presentation surface; do not maintain a second badge-name map here.
     for (var ni = 0; ni < badges.length; ni++) {
       var badge = badges[ni];
       var old = oldMap[badge.id];
       // Newly earned: was not earned before, is now earned
       if (badge.earned && (!old || !old.earned)) {
-        var meta = badgeNames[badge.id] || { name: badge.id, emoji: '🏅' };
+        var meta = {
+          name: badge.name || badge.id,
+          emoji: badge.emoji || '🏅'
+        };
         var unlockId = badge.id + '_' + (badge.earnedAt || Date.now());
         try {
           nc._send('achievementUnlock', unlockId, '🏅 ' + meta.name + ' Unlocked!', meta.emoji + ' ' + (badge.desc || 'Achievement earned through trip activity.'));
@@ -662,13 +696,24 @@
     } catch (_) { /* quota — swallow */ }
   }
 
+  // Derived threshold view for presentation consumers. The rules remain the
+  // authority for earned-state computation; this projection lets compact and
+  // full surfaces calculate progress without copying threshold constants.
+  var BADGE_THRESHOLDS = {};
+  Object.keys(BADGE_METADATA).forEach(function (id) {
+    if (BADGE_METADATA[id].threshold) BADGE_THRESHOLDS[id] = BADGE_METADATA[id].threshold;
+  });
+
   // ─── Window attachment ──────────────────────────────────────────────────
 
   var API = {
     getAll: getAll,
+    getDefinitions: getDefinitions,
     refresh: refresh,
     computeFromLogs: computeFromLogs,
     BADGE_RULES: BADGE_RULES,
+    BADGE_METADATA: BADGE_METADATA,
+    BADGE_THRESHOLDS: BADGE_THRESHOLDS,
   };
 
   if (typeof globalThis !== 'undefined') {

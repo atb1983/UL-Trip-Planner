@@ -92,6 +92,9 @@ function buildCatalogEntry(p) {
   if (p.shortLabel) {
     entry.shortLabel = p.shortLabel;
   }
+  if (Array.isArray(p.requires) && p.requires.length > 0) {
+    entry.requires = p.requires.slice();
+  }
   return entry;
 }
 
@@ -169,6 +172,9 @@ function generateCatalog() {
     if (e.shortLabel) {
       // Insert shortLabel after label.
       fields.splice(2, 0, `shortLabel: ${JSON.stringify(e.shortLabel)}`);
+    }
+    if (Array.isArray(e.requires) && e.requires.length > 0) {
+      fields.splice(fields.length - 1, 0, `requires: ${JSON.stringify(e.requires)}`);
     }
     return '    { ' + fields.join(', ') + ' }';
   }).join(',\n');

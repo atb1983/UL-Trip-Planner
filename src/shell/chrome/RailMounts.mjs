@@ -132,7 +132,9 @@ function buildDashboardTabs(includeHidden) {
   const dynamic = [];
   for (const plugin of allPlugins) {
     if (!plugin.surfaces || !plugin.surfaces.sidebar) continue;
-    const enabled = ls ? ls.getItem('plugin_' + plugin.id) !== 'false' : true;
+    const enabled = typeof window.globalIsPluginEnabled === 'function'
+      ? window.globalIsPluginEnabled(plugin.id)
+      : (ls ? ls.getItem('plugin_' + plugin.id) !== 'false' : true);
     if (!enabled) continue;
     if (plugin.tier === 'pro' && !userIsPro) continue;
     for (const entry of plugin.surfaces.sidebar) {
@@ -912,31 +914,23 @@ const BADGE_SOURCES = {
   },
   'stats': function () {
     try {
-      if (typeof window !== 'undefined') {
-        // Try AchievementsService first
-        if (window.AchievementsService && typeof window.AchievementsService.list === 'function') {
-          var badges = window.AchievementsService.list();
-          if (Array.isArray(badges)) {
-            var earned = 0;
-            for (var i = 0; i < badges.length; i++) {
-              if (badges[i] && badges[i].earned) earned++;
-            }
-            return earned;
+      if (typeof window !== 'undefined' && window.AchievementRepository &&
+          typeof window.AchievementRepository.getAll === 'function') {
+        var badges = window.AchievementRepository.getAll();
+        if (!Array.isArray(badges) || badges.length === 0) {
+          if (typeof window.AchievementRepository.getDefinitions === 'function') {
+            badges = window.AchievementRepository.getDefinitions();
           }
         }
-        // Fallback: AchievementRepository
-        if (window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
-          var all = window.AchievementRepository.getAll();
-          if (Array.isArray(all)) {
-            var e = 0;
-            for (var j = 0; j < all.length; j++) {
-              if (all[j] && all[j].earned) e++;
-            }
-            return e;
+        if (Array.isArray(badges)) {
+          var earned = 0;
+          for (var i = 0; i < badges.length; i++) {
+            if (badges[i] && badges[i].earned) earned++;
           }
+          return earned;
         }
       }
-    } catch (_) { /* AchievementsService may be unavailable */ }
+    } catch (_) { /* AchievementRepository may be unavailable */ }
     return 0;
   },
   'widgets': function () {
