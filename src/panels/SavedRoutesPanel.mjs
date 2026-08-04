@@ -425,7 +425,7 @@
   function _buildDrawMode() {
     var n = _drawWaypoints.length;
     return '<div class="sr-draw-map" id="sr-draw-map">' +
-      '<div id="map-inline-container" class="pp-fill"></div>' +
+      '<div id="map-inline-container" class="map-readonly pp-fill"></div>' +
       '<div class="sr-draw-toolbar">' +
       '<span class="sr-draw-hint">🗺️ ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +

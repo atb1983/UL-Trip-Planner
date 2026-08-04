@@ -942,6 +942,23 @@ async function runTests() {
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
+  await tester.group('canvas control alignment contract: shared height, focus, and responsive overflow stay canonical', (t) => {
+    t.assert(/\.canvas-filters-bar\s*\{[\s\S]*--canvas-control-height:\s*36px[\s\S]*align-items:\s*stretch/.test(htmlSrc),
+      'DashboardView.html owns the shared 36px canvas control height contract');
+    t.assert(/\.canvas-tools,\s*\.canvas-filters,\s*#dw-cat-pills\s*\{[\s\S]*height:\s*var\(--canvas-control-height\)/.test(htmlSrc),
+      'filter groups and Customize wrapper share the control height');
+    t.assert(/\.pill\s*\{[\s\S]*height:\s*var\(--canvas-control-height/.test(htmlSrc),
+      'filter pills use the shared control height');
+    t.assert(/\.canvas-tools \.ul-cta\s*\{[\s\S]*height:\s*var\(--canvas-control-height/.test(htmlSrc),
+      'Customize uses the shared control height');
+    t.assert(/\.pill:focus-visible\s*\{[\s\S]*outline:\s*2px/.test(htmlSrc),
+      'filter pills expose a visible keyboard focus ring');
+    t.assert(/@media\s*\(pointer:\s*coarse\)[\s\S]*--canvas-control-height:\s*44px/.test(htmlSrc),
+      'coarse-pointer controls expand to the 44px touch target');
+    t.assert(/@media\s*\(max-width:\s*767px\)[\s\S]*overflow-x:\s*auto/.test(htmlSrc),
+      'narrow layouts scroll the filter row instead of wrapping controls');
+  });
+
   await tester.group('inspector pane renders 4 cards (Lifetime, Achievements, Tips, Sponsor)', async (t) => {
     return; // inspector removed from dashboard
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });

@@ -1,0 +1,271 @@
+/**
+ * ForecastWidget.tests.js — compact Forecast demo-state regression tests.
+ *
+ * Run: node src/views/widgets/ForecastWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed;
+      this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(condition, message) {
+    if (condition) this.passed++;
+    else {
+      this.failed++;
+      this.failures.push(message);
+      console.log(`  ✗ ${message}`);
+    }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    this.failures.forEach((failure) => console.log(`  - ${failure}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(source) {
+  return source
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const source = fs.readFileSync(path.join(__dirname, 'ForecastWidget.mjs'), 'utf8');
+
+function makeNode(slot, selector) {
+  const node = {
+    _selector: selector,
+    _text: '',
+    _attributes: {},
+    hidden: true,
+    classList: {
+      _classes: new Set(),
+      add(...classes) { classes.forEach((value) => this._classes.add(value)); },
+      remove(...classes) { classes.forEach((value) => this._classes.delete(value)); },
+      contains(value) { return this._classes.has(value); },
+    },
+    style: {},
+    set textContent(value) { this._text = String(value); },
+    get textContent() { return this._text; },
+    set innerHTML(value) { this._innerHTML = String(value); },
+    get innerHTML() { return this._innerHTML || ''; },
+    setAttribute(name, value) { this._attributes[name] = String(value); },
+    getAttribute(name) { return this._attributes[name] || null; },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  return node;
+}
+
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _nodes: {},
+    _listeners: {},
+    _attributes: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(value) {
+      this._innerHTML = String(value);
+      this._nodes = {};
+    },
+    setAttribute(name, value) { this._attributes[name] = String(value); },
+    getAttribute(name) { return this._attributes[name] || null; },
+    removeAttribute(name) { delete this._attributes[name]; },
+    addEventListener(type, handler) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(handler);
+    },
+    removeEventListener(type, handler) {
+      this._listeners[type] = (this._listeners[type] || []).filter((item) => item !== handler);
+    },
+    dispatchClick(target) {
+      (this._listeners.click || []).slice().forEach((handler) => handler({
+        target,
+        stopPropagation() {},
+      }));
+    },
+    querySelector(selector) {
+      if (selector === '.widget' && this._innerHTML.includes('class="widget')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      if (selector === '#fc-trend-chart' && this._innerHTML.includes('id="fc-trend-chart"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      const bind = /^\[data-bind="([^"]+)"\]$/.exec(selector);
+      if (bind && this._innerHTML.includes('data-bind="' + bind[1] + '"')) {
+        return this._nodes[selector] || (this._nodes[selector] = makeNode(this, selector));
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      const bind = /^\[data-bind="([^"]+)"\]$/.exec(selector);
+      if (!bind || !this._innerHTML.includes('data-bind="' + bind[1] + '"')) return [];
+      return [this.querySelector(selector)];
+    },
+  };
+  return slot;
+}
+
+function minimalI18n() {
+  return {
+    'widget.title.forecast': { en: 'Forecast', es: 'Pronóstico' },
+    'widget.forecast.status.live': { en: 'Live data', es: 'Datos en directo' },
+    'widget.forecast.demo.badge': { en: 'Demo data', es: 'Datos de demo' },
+    'widget.forecast.demo.location': { en: 'Set a home location to unlock your local forecast.', es: 'Define una ubicación para desbloquear tu pronóstico local.' },
+    'widget.forecast.demo.apiKey': { en: 'Add an OpenWeather API key to unlock live forecasts.', es: 'Añade una clave de OpenWeather para desbloquear los pronósticos en directo.' },
+    'widget.forecast.demo.action.location': { en: 'Set location', es: 'Definir ubicación' },
+    'widget.forecast.demo.action.apiKey': { en: 'Add API key', es: 'Añadir clave API' },
+    'widget.forecast.demo.toast.location': { en: 'This is demo forecast data. Set a home location to see your local forecast.', es: 'Estos son datos de demo. Define una ubicación para ver tu pronóstico local.' },
+    'widget.forecast.demo.toast.apiKey': { en: 'This is demo forecast data. Add an OpenWeather API key to see live forecasts.', es: 'Estos son datos de demo. Añade una clave de OpenWeather para ver pronósticos en directo.' },
+  };
+}
+
+function buildSandbox(options) {
+  options = options || {};
+  const storage = options.storage || {};
+  const calls = options.calls || [];
+  const status = options.keyAvailable;
+  const locale = options.locale || 'en';
+  const win = {
+    BaseWidget: {
+      header(emoji, title, meta, opts) {
+        const translated = opts && opts.i18nKey && win.i18nDict[opts.i18nKey]
+          ? (win.i18nDict[opts.i18nKey][locale] || title) : title;
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + translated + '</span>' + ((opts && opts.metaHtml) || '') + '</div>';
+      },
+      container(body) { return '<div class="widget">' + body + '</div>'; },
+    },
+    i18nDict: minimalI18n(),
+    localStorage: {
+      getItem(key) { return storage[key] || null; },
+      setItem() {},
+    },
+    PluginKeyAvailability: status === undefined ? undefined : {
+      computeStatus() { return { available: status, demo: !status }; },
+    },
+    globalShowToast(message, level) { calls.push({ type: 'toast', message, level }); },
+    globalRightInspector: {
+      mountPanel(id, props) { calls.push({ type: 'panel', id, props }); },
+    },
+    globalOpenPreferencesModal(section) { calls.push({ type: 'preferences', section }); },
+    addEventListener() {},
+    console,
+  };
+  const sandbox = {
+    window: win,
+    document: { querySelectorAll() { return []; } },
+    navigator: { language: locale + '-XX' },
+    console,
+    Date,
+    Math,
+    isFinite,
+    setTimeout,
+    clearTimeout,
+  };
+  vm.createContext(sandbox);
+  return { sandbox, calls };
+}
+
+const LIVE_WEATHER = {
+  current: { temp: 17, condition: 'Clear' },
+  days: [{ actualHigh: 19, actualLow: 9, start: { condition: 'Clear' }, hourly: [] }],
+};
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('source contract and demo copy exist', (t) => {
+    t.assert(/window\.mountForecastWidget\s*=/.test(source), 'mount remains attached to window');
+    t.assert(/data-forecast-demo/.test(source), 'demo state is marked on the slot');
+    t.assert(/Demo data/.test(source), 'demo state has an explicit label');
+    t.assert(/computeStatus\('weather'\)/.test(source), 'key status uses the centralized availability seam');
+  });
+
+  await tester.group('missing location renders useful demo forecast and routes to location setup', (t) => {
+    const calls = [];
+    const context = buildSandbox({ calls });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot);
+    t.assert(slot.getAttribute('data-forecast-demo') === 'location', 'marks the missing-location demo state');
+    t.assert(slot._innerHTML.includes('fc-demo-notice'), 'renders demo explanation');
+    t.assert(slot._innerHTML.includes('Demo data'), 'shows demo badge');
+    t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '22°', 'renders deterministic demo values');
+    const target = { closest() { return null; } };
+    slot.dispatchClick(target);
+    t.assert(calls.some((call) => call.type === 'toast' && call.level === 'warning'), 'tap explains missing location with a warning toast');
+    t.assert(calls.some((call) => call.type === 'panel' && call.id === 'set-location'), 'tap opens Set Location');
+  });
+
+  await tester.group('missing API key renders demo forecast and routes to API-key setup', (t) => {
+    const calls = [];
+    const context = buildSandbox({
+      calls,
+      keyAvailable: false,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot);
+    t.assert(slot.getAttribute('data-forecast-demo') === 'api-key', 'marks the missing-key demo state');
+    t.assert(slot.querySelector('[data-bind="fc-demo-text"]').textContent === 'Add an OpenWeather API key to unlock live forecasts.', 'explains the missing key');
+    const action = slot.querySelector('[data-bind="fc-demo-action"]');
+    t.assert(action.textContent === 'Add API key', 'renders an API-key setup action');
+    slot.dispatchClick(action);
+    t.assert(calls.some((call) => call.type === 'toast' && call.message.includes('OpenWeather')), 'tap explains the API-key requirement');
+    t.assert(calls.some((call) => call.type === 'preferences' && call.section === 'apikeys'), 'tap opens Preferences API keys');
+  });
+
+  await tester.group('configured key keeps live rendering path', (t) => {
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot, { weather: LIVE_WEATHER });
+    t.assert(!slot._innerHTML.includes('data-forecast-demo'), 'live data does not carry demo state');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Live data', 'live badge is shown');
+    t.assert(slot.querySelector('[data-bind="fc-hero-temp"]').textContent === '17°', 'live temperature is rendered');
+  });
+
+  await tester.group('Spanish demo copy is localized', (t) => {
+    const context = buildSandbox({ locale: 'es' });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot);
+    t.assert(slot._innerHTML.includes('Datos de demo'), 'Spanish demo label is rendered');
+    t.assert(slot.querySelector('[data-bind="fc-demo-action"]').textContent === 'Definir ubicación', 'Spanish setup action is rendered');
+  });
+
+  await tester.group('unmount clears demo state and listeners', (t) => {
+    const context = buildSandbox({});
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastWidget(slot);
+    context.sandbox.window.unmountForecastWidget(slot);
+    t.assert(slot._innerHTML === '', 'unmount clears slot markup');
+    t.assert(!slot._listeners.click || slot._listeners.click.length === 0, 'unmount removes demo click listener');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then((ok) => process.exit(ok ? 0 : 1))
+  .catch((error) => {
+    console.error('Test runner crashed:', error);
+    process.exit(2);
+  });

@@ -553,11 +553,30 @@
     margin: 0;
   }
 
+  /* UI control alignment contract: keep the filter groups and Customize
+     action on one shared visual box. Direct children get the same geometry;
+     state styling must not change their height or margins. */
+  .canvas-filters-bar {
+    --canvas-control-height: 36px;
+    align-items: stretch;
+    box-sizing: border-box;
+    min-height: var(--canvas-control-height);
+  }
+
+  .canvas-tools,
+  .canvas-filters,
+  #dw-cat-pills {
+    height: var(--canvas-control-height);
+    min-height: var(--canvas-control-height);
+    box-sizing: border-box;
+  }
+
   .canvas-tools {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     /* D6: reduced from 6px → 4px */
     gap: 4px;
+    flex: 0 0 auto;
     flex-wrap: nowrap;
     white-space: nowrap;
   }
@@ -567,6 +586,7 @@
     align-items: center;
     /* D6: reduced from 6px → 4px */
     gap: 4px;
+    flex: 0 0 auto;
   }
 
   #dw-cat-pills {
@@ -574,14 +594,20 @@
     align-items: center;
     /* D6: reduced from 6px → 4px */
     gap: 4px;
+    flex: 0 0 auto;
     flex-wrap: nowrap;
   }
 
 .pill {
     background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
     border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.06));
-    /* D6: reduced from 4px 9px → 3px 7px */
-    padding: 3px 7px;
+    /* Shared 36px geometry keeps every filter control aligned with
+       Customize; horizontal padding remains content-driven. */
+    height: var(--canvas-control-height, 36px);
+    min-height: var(--canvas-control-height, 36px);
+    box-sizing: border-box;
+    padding: 0 9px;
+    margin: 0;
     border-radius: 99px;
     font-size: 9.5px;
     font-weight: 800;
@@ -609,11 +635,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     line-height: 1;
+    justify-content: center;
+    width: auto;
+    flex: 0 0 auto;
   }
 
   .pill:hover {
     color: var(--text-primary, #f8fafc);
     border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .pill:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .pill.on {
@@ -651,13 +685,33 @@
      reset so the button hugs its label instead of stretching across the
      canvas bar. */
   .canvas-tools .ul-cta {
-    margin-left: 4px;
-    margin-right: 6px;
+    height: var(--canvas-control-height, 36px);
+    min-height: var(--canvas-control-height, 36px);
+    box-sizing: border-box;
+    margin: 0 6px 0 4px;
+    padding: 0 12px;
     white-space: nowrap;
     width: auto;
     /* Bulletproof against the global button{width:100%} reset + flex
        shrink on tight bars (same defensive pattern as .pref-btn). */
     flex: 0 0 auto;
+  }
+
+  /* Dense desktop controls use the 36px visual contract. On coarse
+     pointers, expand the same shared geometry to the accessibility baseline
+     instead of making users hit a compact target. */
+  @media (pointer: coarse) {
+    .canvas-filters-bar {
+      --canvas-control-height: 44px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .canvas-filters-bar {
+      justify-content: flex-start;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
   }
 
   /* ── Dashboard customize popover (DashboardCustomizeMenu.mjs) ──
@@ -1296,9 +1350,16 @@
     'dashboard.widget.stats.elevation': { en: 'Total elevation', es: 'Elevación total' },
     'dashboard.widget.stats.longest': { en: 'Longest trip', es: 'Viaje más largo' },
     'dashboard.widget.stats.weight': { en: 'Avg base weight', es: 'Peso base prom.' },
+    'dashboard.widget.stats.level': { en: 'level', es: 'nivel' },
+    'dashboard.widget.stats.pulseKicker': { en: 'Lifetime expedition pulse', es: 'Pulso de expediciones' },
+    'dashboard.widget.stats.pulseSub': { en: 'Keep moving — every trip adds to your trail record.', es: 'Sigue avanzando: cada viaje se suma a tu historial.' },
     'dashboard.widget.stats.unit.km': { en: 'km', es: 'km' },
+    'dashboard.widget.stats.unit.kmLogged': { en: 'km logged', es: 'km registrados' },
     'dashboard.widget.stats.unit.m': { en: 'm', es: 'm' },
     'dashboard.widget.stats.unit.kg': { en: 'kg', es: 'kg' },
+    'dashboard.widget.stats.trend.increase': { en: 'Increase {value}', es: 'Aumento {value}' },
+    'dashboard.widget.stats.trend.decrease': { en: 'Decrease {value}', es: 'Disminución {value}' },
+    'dashboard.widget.stats.trend.noChange': { en: 'No change', es: 'Sin cambios' },
 
     // ── Stats / Achievements panel (inspector) ─────────────────────
     'stats.panel.title': { en: 'Lifetime Stats & Badges', es: 'Estadísticas de por vida e insignias' },
@@ -1354,14 +1415,14 @@
     'dashboard.widget.tripPrep.idleTitle': { en: 'Trip Preparation', es: 'Preparación delViaje' },
     'dashboard.widget.tripPrep.idleSubtitle': { en: 'No active trip — plan one to get started.', es: 'Sin viaje activo — planifica uno para empezar.' },
 
-    // ── Tips widget (the "Today's Tips" onboarding widget) ─────────
+    // ── Tips widget (actionable safety guidance, not setup reminders) ──
     'dashboard.widget.tips.title': { en: "Today's Tips", es: 'Consejos de Hoy' },
-    'dashboard.widget.tips.card1Title': { en: 'Start with a preset', es: 'Empieza con un plan' },
-    'dashboard.widget.tips.card1Sub': { en: 'Browse curated trip templates to get going fast.', es: 'Explora plantillas de viaje para empezar rápido.' },
-    'dashboard.widget.tips.card2Title': { en: 'Set your home base', es: 'Configura tu base' },
-    'dashboard.widget.tips.card2Sub': { en: 'Enable local weather, sunrise, and nearby trailheads.', es: 'Activa el clima local, amanecer y senderos cercanos.' },
-    'dashboard.widget.tips.card3Title': { en: 'Add an API key', es: 'Añade una clave API' },
-    'dashboard.widget.tips.card3Sub': { en: 'Unlock live forecasts and map tiles for your trips.', es: 'Desbloquea pronósticos en vivo y mapas para tus viajes.' },
+    'dashboard.widget.tips.card1Title': { en: 'Check Trail Conditions', es: 'Revisa las condiciones del sendero' },
+    'dashboard.widget.tips.card1Sub': { en: 'Verify trail status, snow levels, and recent reports before heading out.', es: 'Comprueba el estado del sendero, la nieve y los avisos recientes antes de salir.' },
+    'dashboard.widget.tips.card2Title': { en: 'Ten Essentials', es: 'Los diez esenciales' },
+    'dashboard.widget.tips.card2Sub': { en: 'Navigation, headlamp, sun protection, insulation, repair kit, fire, first aid, shelter, food, water.', es: 'Navegación, frontal, protección solar, abrigo, reparación, fuego, primeros auxilios, refugio, comida y agua.' },
+    'dashboard.widget.tips.card3Title': { en: 'Leave No Trace', es: 'No dejes rastro' },
+    'dashboard.widget.tips.card3Sub': { en: 'Pack out all trash, respect wildlife, and camp on durable surfaces.', es: 'Llévate toda la basura, respeta la fauna y acampa en superficies resistentes.' },
 
     // ── Sponsor widget (the "Enjoying Trip Dialed?" support card) ───
     'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?', es: '¿Disfrutas Trip Dialed?' },

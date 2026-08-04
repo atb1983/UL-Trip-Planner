@@ -106,7 +106,16 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['.pref-global-actions {\n          flex-wrap: wrap;', 'view rail flex wrapping contract'],
   ['align-content: center;', 'view rail centered flex lines'],
   ['.pref-view-switcher > * { margin-top: 0; margin-bottom: 0; }', 'view switcher direct-child margin reset'],
+  ['--pref-search-control-height: 52px;', 'search row shared control height contract'],
+  ['.pref-search-row > .pref-search-input-wrap,\n        .pref-search-row > .pref-view-switcher {', 'search row direct control sizing'],
+  ['height: var(--pref-search-control-height);', 'search row control explicit height'],
+  ['.pref-search-row .search-input-canonical {', 'search input row-scoped sizing'],
+  ['height: 100%;', 'search input fills shared control height'],
+  ['.pref-search-row .pref-search-icon {\n          line-height: 1;', 'search icon baseline normalization'],
+  ['height: 100%;\n          display: inline-flex;\n          align-items: center;', 'search icon fills and centers in wrapper'],
+  ['width: 44px; height: 44px; display: none;', 'search clear control touch target'],
   ['.pref-view-switcher button {\n          width: auto;', 'view switcher button width reset'],
+  ['height: 100%;\n          min-width: 44px;', 'view options fill shared switcher height'],
   ['min-height: 44px;', 'accessible view option touch target'],
   ['grid-template-columns: repeat(2, minmax(0, 1fr)) !important;', 'fixed desktop two-column Preferences grid'],
   ['grid-auto-rows: auto;', 'content-sized Preferences grid rows'],
@@ -124,6 +133,32 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['@media (max-width: 560px)', 'narrow Extensions rail fallback'],
   ['.pref-section-actions--plugins {\n            flex-basis: 100%;', 'controlled narrow rail wrapping'],
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
+
+// Plugin-card nesting regression: renderPrefTile owns the card/top/body
+// closures, so plugin controls must be inserted before the top row closes.
+const tileRendererStart = component.indexOf('function renderPrefTile(');
+const tileRendererEnd = component.indexOf('\n  /**\n   * Resolve a plugin\'s icon', tileRendererStart);
+if (tileRendererStart < 0 || tileRendererEnd < 0) throw new Error('Could not isolate renderPrefTile()');
+const tileRenderer = component.slice(tileRendererStart, tileRendererEnd);
+const tileTopStart = tileRenderer.indexOf('<div class="pref-tile-top">');
+const controlSlot = tileRenderer.indexOf("${control || ''}");
+const tileTopClose = tileRenderer.indexOf('</div>', controlSlot);
+if (tileTopStart < 0 || controlSlot < tileTopStart || tileTopClose < controlSlot) {
+  throw new Error('Plugin tile control slot is not inside the tile top row');
+}
+checks += 1;
+checkPresent(tileRenderer, "${footer || ''}", 'plugin tile footer owned by tile renderer');
+const keyStatusStart = component.indexOf('keyBadgeHtml = `');
+const keyStatusEnd = component.indexOf('    const badgeText', keyStatusStart);
+if (keyStatusStart < 0 || keyStatusEnd < 0) throw new Error('Could not isolate plugin key-status markup');
+const keyStatusMarkup = component.slice(keyStatusStart, keyStatusEnd);
+checkPresent(keyStatusMarkup, 'data-plugin-key-status=', 'plugin key-status container');
+const keyStatusCloseCount = (keyStatusMarkup.match(/<\/div>/g) || []).length;
+if (keyStatusCloseCount !== 2) {
+  throw new Error('Expected key-status branches to close two local containers, found ' + keyStatusCloseCount);
+}
+checks += 1;
+checkAbsent(keyStatusMarkup, '</div>\n        </div>\n        </div>\n      </div>', 'plugin key-status outer card closures');
 
 checkAbsent(renderer, 'style="', 'condensed renderer inline styles');
 checkAbsent(component, 'grid-template-rows: repeat(2, minmax(220px, 1fr));', 'forced desktop empty Preferences row');
@@ -170,6 +205,9 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
   ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid view toggle)']
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
+checkPresent(component, 'class="pref-plugin-table-row pref-plugin-table-row--in"', 'Basic extension table rows render in the visible animation state');
+checkPresent(component, '.pref-plugin-table-row { opacity: 0;', 'table-row initial animation state remains explicit');
+checkPresent(component, '.pref-plugin-table-row--in { opacity: 1;', 'table-row visible animation state remains explicit');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');

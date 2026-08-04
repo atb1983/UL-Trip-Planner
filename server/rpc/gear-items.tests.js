@@ -112,6 +112,24 @@ async function run() {
   assert.equal(docs.get('user-a:Bivy').userId, 'user-a', 'CSV userId cannot override authenticated ownership');
   assert.equal(docs.get('user-a:Bivy').name, 'Bivy');
 
+  const emptyHeaderSeed = await handler.execute('seedCategoryServer', [
+    'Header Edge Cases', [['Item', 'Weight', '', '$unsafe', 'nested.path'], ['Socks', '50', 'stray-data', 'blocked', 'blocked']],
+  ], 'user-a');
+  assert.equal(emptyHeaderSeed.count, 1);
+  assert.equal(docs.has('user-a:Socks'), true);
+  assert.equal(docs.get('user-a:Socks').Weight, '50', 'valid CSV fields remain imported');
+  assert.equal(docs.get('user-a:Socks')[''], undefined, 'empty CSV headers must not become MongoDB update paths');
+  assert.equal(docs.get('user-a:Socks').$unsafe, undefined, 'dollar-prefixed headers must not become MongoDB update paths');
+  assert.equal(docs.get('user-a:Socks')['nested.path'], undefined, 'dotted headers must not become MongoDB update paths');
+
+  const reservedHeaderSeed = await handler.execute('seedCategoryServer', [
+    'Reserved Header Edge Cases', [['Item', 'createdAt', '_id', 'name', 'item', 'userId'], ['Bottle', 'attacker-time', 'attacker-id', 'spoofed', 'spoofed', 'attacker']],
+  ], 'user-a');
+  assert.equal(reservedHeaderSeed.count, 1);
+  assert.equal(docs.get('user-a:Bottle').userId, 'user-a', 'reserved ownership header cannot override authenticated ownership');
+  assert.notEqual(docs.get('user-a:Bottle').createdAt, 'attacker-time', 'reserved timestamp header cannot override server timestamps');
+  assert.equal(docs.get('user-a:Bottle').name, 'Bottle', 'reserved name headers cannot override the CSV item name');
+
   const weight = await handler.execute('setGearWeightTypeServer', ['Bivy', 'worn'], 'user-a');
   assert.equal(weight.weightType, 'worn');
   const bulk = await handler.execute('bulkModifyGearLibraryCsvServer', [['Bivy', 'Pad'], 'setWeightType:consumable'], 'user-a');

@@ -77,15 +77,26 @@
   margin-bottom: 6px; font-weight: 700;
 }
 .sl-input-row {
-  display: flex; gap: 6px; align-items: center;
-  min-height: 36px;
+  --sl-control-height: 36px;
+  display: flex; gap: 6px; align-items: stretch;
+  min-height: var(--sl-control-height);
 }
-.sl-loc-icon {
+.sl-input-row > .sl-loc-icon {
   font-size: 16px; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
-  flex-shrink: 0; width: 20px; height: 36px; box-sizing: border-box;
+  flex: 0 0 20px; width: 20px; height: var(--sl-control-height);
+  margin: 0; box-sizing: border-box; vertical-align: middle;
   transition: opacity .15s;
   color: var(--text-secondary, #94a3b8);
+}
+
+/* Every direct control in the row uses the same outer height. */
+.sl-input-row > .sl-input-wrap,
+.sl-input-row > .sl-gps-btn,
+.sl-input-row > .sl-map-btn {
+  height: var(--sl-control-height);
+  margin: 0;
+  box-sizing: border-box;
 }
 
 /* Input wrapper: relative container so the clear button sits inside the input */
@@ -93,10 +104,10 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 36px;
 }
 .sl-loc-input {
   width: 100%; height: 100%;
+  margin: 0;
   background: rgba(0,0,0,0.3);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   border-radius: var(--radius-sm, 8px);
@@ -124,15 +135,16 @@
 }
 
 /* Clear button: absolutely positioned inside the input, shown only when input has text */
-.sl-clear-btn {
+.sl-input-wrap > .sl-clear-btn {
   position: absolute;
   right: 0; top: 0;
-  width: 28px; height: 100%;
-  padding: 0; border: none; border-radius: 0 6px 6px 0;
+  width: 28px; height: var(--sl-control-height);
+  margin: 0; padding: 0; border: none; border-radius: 0 6px 6px 0;
   background: none;
   color: var(--text-tertiary, #64748b); cursor: pointer; font-size: 14px;
   line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
+  vertical-align: middle;
   transition: all .15s;
   font-family: inherit;
   /* width: auto + min-width: 0 — override the legacy `button { width: 100% }` leak. */
@@ -148,7 +160,7 @@
   border: 1px solid rgba(6,182,212,0.25);
   color: var(--accent, #06b6d4); font-size: 16px; cursor: pointer;
   transition: all .15s; flex-shrink: 0; font-family: inherit;
-  height: 36px; box-sizing: border-box;
+  box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 40px; width: auto; line-height: 1;
 }
@@ -161,7 +173,7 @@
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   color: var(--text-secondary, #94a3b8); font-size: 16px; cursor: pointer;
   transition: all .15s; flex-shrink: 0; font-family: inherit;
-  height: 36px; box-sizing: border-box;
+  box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 40px; width: auto; line-height: 1;
 }
@@ -278,7 +290,6 @@
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 480px) {
   .sl-root { margin: 0 -8px; border-radius: var(--radius-lg, 16px); }
-  .sl-input-row { flex-wrap: wrap; }
 }
 
 /* ── Reduced motion ─────────────────────────────────────────────── */

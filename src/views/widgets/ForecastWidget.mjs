@@ -16,8 +16,8 @@
  * Pattern: renders UI structure first with -- placeholders, then fills
  * data from cachedRpc('getWeatherForecast') (server-side RPC that has
  * access to the OpenWeatherMap API key).
- * Only shows the "Set your home location" empty state when location is
- * truly missing — not when weather data hasn't loaded yet.
+ * When location or provider setup is missing, shows a clearly labeled demo
+ * forecast with a direct setup action instead of an empty/loading shell.
  *
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
@@ -58,6 +58,17 @@
     + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important}'
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
+    + '.fc-demo-notice{display:flex;align-items:center;gap:9px;margin:0 0 9px;padding:8px 10px;border:1px solid rgba(241,196,15,0.35);border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(241,196,15,0.12),rgba(245,158,11,0.04));color:var(--text-secondary,#94a3b8);}'
+    + '.fc-demo-notice[hidden]{display:none!important}'
+    + '.fc-demo-mark{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent);color:var(--warning,#f59e0b);font-size:14px;flex-shrink:0;}'
+    + '.fc-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
+    + '.fc-demo-label{font-size:9px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:var(--warning,#f59e0b);}'
+    + '.fc-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
+    + '.fc-demo-action{min-height:32px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
+    + '.fc-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
+    + '.fc-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
+    + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
+    + '@media (max-width:360px){.fc-demo-notice{align-items:flex-start;flex-wrap:wrap}.fc-demo-action{margin-left:34px}}'
     // ── Compact header (Forecast first pilot) ────────────────────────
     // The shared .w-h chrome reserves ~28px for the WAM trigger + 6px
     // padding + 10px margin ≈ 45px before content. Scoped override for
@@ -77,6 +88,24 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _detectLocale() {
+    try {
+      var stored = typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage.getItem('td_locale') : null;
+      if (stored === 'es' || stored === 'en') return stored;
+    } catch (_) {}
+    return (typeof navigator !== 'undefined' && /^es(?:-|$)/i.test(navigator.language || '')) ? 'es' : 'en';
+  }
+
+  function _t(key, fallback) {
+    try {
+      var dict = typeof window !== 'undefined' && window.i18nDict;
+      var entry = dict && dict[key];
+      if (entry && typeof entry === 'object') return entry[_detectLocale()] || entry.en || fallback;
+    } catch (_) {}
+    return fallback || key;
   }
 
   function _conditionEmoji(cond) {
@@ -213,26 +242,13 @@
     return null;
   }
 
-  // ── Empty state: NO location set ────────────────────────────
-  var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🌤️', 'Forecast', null, { titleId: 'forecast-widget-title', i18nKey: 'widget.title.forecast' });
-    return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(
-      h +
-      '<div class="fc-empty-body">' +
-        '<p class="fc-empty-text">Set your home location to see the weather forecast.</p>' +
-        '<button type="button" class="ul-cta ul-cta--primary" id="forecast-set-location-btn" ' +
-                'aria-label="Set home location to enable forecast">' +
-          '<span>📍 Set Location</span>' +
-        '</button>' +
-      '</div>',
-      null,
-      { labelledBy: 'forecast-widget-title' }
-    );
-  })();
-
   // ── Populated template: renders UI structure, data filled later ──
   var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🌤️', 'Forecast', null, { titleId: 'forecast-widget-title', i18nKey: 'widget.title.forecast' });
+    var h = window.BaseWidget.header('🌤️', 'Forecast', null, {
+      titleId: 'forecast-widget-title',
+      i18nKey: 'widget.title.forecast',
+      metaHtml: '<span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>'
+    });
 
     // Mini-preview: shown when widget is collapsed
     var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +
@@ -275,7 +291,13 @@
         '</div>';
     }
 
-    var body = h + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>';
+    var demoNotice = '<div class="fc-demo-notice" data-bind="fc-demo-notice" role="status" hidden>' +
+      '<span class="fc-demo-mark" aria-hidden="true">🎭</span>' +
+      '<div class="fc-demo-copy"><span class="fc-demo-label" data-bind="fc-demo-label">' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>' +
+      '<span class="fc-demo-text" data-bind="fc-demo-text"></span></div>' +
+      '<button type="button" class="fc-demo-action" data-bind="fc-demo-action"></button>' +
+    '</div>';
+    var body = h + demoNotice + miniPreview + heroHtml + trendHtml + '<div class="fc-card-strip" id="fc-cards-row">' + cardsHtml + '</div>';
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
   })();
 
@@ -399,6 +421,172 @@
     }
   }
 
+  // ── Demo forecast ─────────────────────────────────────────────
+  // This is intentionally deterministic and clearly labeled. It is a
+  // presentation fallback only: no demo value is persisted, sent to the
+  // server, or mixed into a live weather response.
+  var DEMO_DAYS = [
+    { high: 22, low: 14, rain: 18, condition: 'Partly cloudy' },
+    { high: 24, low: 15, rain: 12, condition: 'Clear' },
+    { high: 20, low: 13, rain: 42, condition: 'Light rain' },
+    { high: 19, low: 11, rain: 28, condition: 'Cloudy' },
+    { high: 23, low: 12, rain: 9, condition: 'Sunny' }
+  ];
+
+  function _buildDemoWeather() {
+    var demoWeekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var today = new Date();
+    var days = DEMO_DAYS.map(function (spec, dayIndex) {
+      var hourly = [];
+      for (var hour = 0; hour < 14; hour++) {
+        var progress = hour / 13;
+        var temp = spec.low + (spec.high - spec.low) * Math.sin(Math.PI * progress);
+        hourly.push({
+          time: String(hour).padStart(2, '0') + ':00',
+          slot: {
+            temp: Math.round(temp),
+            rain: hour >= 7 && hour <= 10 ? spec.rain : Math.max(0, spec.rain - 12),
+            condition: spec.condition
+          }
+        });
+      }
+      return {
+        weekday: demoWeekdays[(today.getDay() + dayIndex) % 7],
+        actualHigh: spec.high,
+        actualLow: spec.low,
+        hourly: hourly,
+        start: { condition: spec.condition }
+      };
+    });
+    return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };
+  }
+
+  function _hasValidLocation(location) {
+    return !!(location && typeof location.lat === 'number' &&
+      (typeof location.lon === 'number' || typeof location.lng === 'number'));
+  }
+
+  function _getDemoReason() {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var status = window.PluginKeyAvailability.computeStatus('weather');
+        if (status && status.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    return 'unavailable';
+  }
+
+  function _setMeta(slotEl, text, className) {
+    var meta = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+    if (!meta) return;
+    meta.textContent = text;
+    if (meta.classList) {
+      meta.classList.remove('fc-meta-live', 'fc-meta-demo', 'fc-meta-warning');
+      if (className) meta.classList.add(className);
+    }
+  }
+
+  function _clearDemoInteraction(slotEl) {
+    if (slotEl && slotEl.__forecastDemoClick && typeof slotEl.removeEventListener === 'function') {
+      try { slotEl.removeEventListener('click', slotEl.__forecastDemoClick); } catch (_) {}
+    }
+    if (slotEl) {
+      try { delete slotEl.__forecastDemoClick; } catch (_) { slotEl.__forecastDemoClick = null; }
+      try { slotEl.removeAttribute('data-forecast-demo'); } catch (_) {}
+    }
+  }
+
+  function _openForecastSetup(reason) {
+    if (typeof window === 'undefined') return;
+    var isLocation = reason === 'location';
+    var message = isLocation
+      ? _t('widget.forecast.demo.toast.location', 'This is demo forecast data. Set a home location to see your local forecast.')
+      : reason === 'api-key'
+        ? _t('widget.forecast.demo.toast.apiKey', 'This is demo forecast data. Add an OpenWeather API key to see live forecasts.')
+        : _t('widget.forecast.demo.toast.unavailable', 'Live forecast data is unavailable right now. Showing sample data instead.');
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast(message, 'warning'); } catch (_) {}
+    }
+    try {
+      if (isLocation) {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+        } else if (typeof window.globalHandleLocationBadgeClick === 'function') {
+          window.globalHandleLocationBadgeClick();
+        }
+        return;
+      }
+      if (reason === 'unavailable') return;
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  function _wireDemoInteraction(slotEl, reason) {
+    _clearDemoInteraction(slotEl);
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    var handler = function (event) {
+      var target = event && event.target;
+      var interactive = target && target.closest ? target.closest('button, input, a, select, textarea, .wam-trigger') : null;
+      if (interactive && !interactive.classList.contains('fc-demo-action')) return;
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      _openForecastSetup(reason);
+      if (reason === 'unavailable') {
+        mountForecastWidget(slotEl, {
+          homeLocation: getHomeLocation(),
+          forceRefresh: true
+        });
+      }
+    };
+    slotEl.__forecastDemoClick = handler;
+    slotEl.setAttribute('data-forecast-demo', reason);
+    slotEl.addEventListener('click', handler);
+  }
+
+  function _renderDemo(slotEl, reason) {
+    if (!slotEl) return;
+    _clearDemoInteraction(slotEl);
+    slotEl.innerHTML = POPULATED_TEMPLATE;
+    var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
+    if (root && root.classList) root.classList.add('fc-demo-widget');
+    _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'fc-meta-demo');
+    var notice = slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-demo-notice"]') : null;
+    if (notice) {
+      notice.hidden = false;
+      var copy = reason === 'location'
+        ? _t('widget.forecast.demo.location', 'Set a home location to unlock your local forecast.')
+        : reason === 'api-key'
+          ? _t('widget.forecast.demo.apiKey', 'Add an OpenWeather API key to unlock live forecasts.')
+          : _t('widget.forecast.demo.unavailable', 'Live forecast is unavailable right now. Sample data is shown.');
+      var action = reason === 'location'
+        ? _t('widget.forecast.demo.action.location', 'Set location')
+        : reason === 'api-key'
+          ? _t('widget.forecast.demo.action.apiKey', 'Add API key')
+          : _t('widget.forecast.demo.action.unavailable', 'Try again');
+      var textEl = slotEl.querySelector('[data-bind="fc-demo-text"]');
+      var actionEl = slotEl.querySelector('[data-bind="fc-demo-action"]');
+      if (textEl) textEl.textContent = copy;
+      if (actionEl) {
+        actionEl.textContent = action;
+        actionEl.setAttribute('aria-label', action);
+      }
+    }
+    _renderData(slotEl, _buildDemoWeather());
+    _wireDemoInteraction(slotEl, reason);
+  }
+
+  function _renderLive(slotEl, weather) {
+    _clearDemoInteraction(slotEl);
+    var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
+    if (root && root.classList) root.classList.remove('fc-demo-widget');
+    _setMeta(slotEl, _t('widget.forecast.status.live', 'Live data'), 'fc-meta-live');
+    _renderData(slotEl, weather);
+  }
+
   // ─── Mount ───────────────────────────────────────────────────
   function mountForecastWidget(slotEl, props) {
     props = props || {};
@@ -407,33 +595,41 @@
     var homeLocation = props.homeLocation || getHomeLocation();
     var forceRefresh = !!props.forceRefresh;
 
-    // Only show "Set location" when location is truly missing
-    if (!homeLocation || typeof homeLocation.lat !== 'number' ||
-        (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
-      slotEl.innerHTML = EMPTY_TEMPLATE;
-      var ctaBtn = slotEl.querySelector('#forecast-set-location-btn');
-      if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
-        ctaBtn.addEventListener('click', function () {
-          if (typeof window === 'undefined') return;
-          if (typeof window.globalHandleLocationBadgeClick === 'function') {
-            try { window.globalHandleLocationBadgeClick(); } catch (_) {}
-          }
-        });
+    // Missing location is a setup gap, not an empty product state. Show the
+    // same useful demo forecast as the missing-key path and explain the next
+    // step on tap.
+    if (!_hasValidLocation(homeLocation)) {
+      _renderDemo(slotEl, 'location');
+      return;
+    }
+
+    // Render the UI structure first with placeholders.
+    _clearDemoInteraction(slotEl);
+    slotEl.innerHTML = POPULATED_TEMPLATE;
+
+    // A caller-provided response is authoritative: it may be a cached or
+    // provider-selected result, so do not replace it by inspecting browser
+    // key state. Normal dashboard mounts take the status-gated path below.
+    if (props.weather) {
+      if (props.weather.demo === true) {
+        _renderDemo(slotEl, 'unavailable');
+      } else {
+        _renderLive(slotEl, props.weather);
       }
       return;
     }
 
-    // Render the UI structure first with placeholders
-    slotEl.innerHTML = POPULATED_TEMPLATE;
-
-    // Use props.weather immediately if provided.
-    if (props.weather) {
-      _renderData(slotEl, props.weather);
+    // A configured key is intentionally determined through the centralized
+    // status seam. No raw key is read by this widget.
+    var demoReason = _getDemoReason();
+    if (demoReason === 'api-key') {
+      _renderDemo(slotEl, demoReason);
       return;
     }
 
-    // Fetch forecast data via server-side RPC (cachedRpc goes through
-    // the GAS backend which has access to the OpenWeatherMap API key).
+    // Fetch forecast data via the server-side RPC. If the provider is
+    // unavailable or a key was removed between status check and request,
+    // replace the loading shell with the clearly labeled demo state.
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
         window.cachedRpc('getWeatherForecast',
@@ -442,17 +638,24 @@
           { forceRefresh: forceRefresh }
         ).then(function (data) {
           if (data && data.days && data.days.length > 0) {
-            _renderData(slotEl, data);
+            _renderLive(slotEl, data);
+          } else {
+            _renderDemo(slotEl, _getDemoReason());
           }
         }).catch(function () {
-          // Silently fail — widget keeps placeholder state
+          _renderDemo(slotEl, _getDemoReason());
         });
+      } else {
+        _renderDemo(slotEl, 'unavailable');
       }
-    } catch (_) {}
+    } catch (_) {
+      _renderDemo(slotEl, _getDemoReason());
+    }
   }
 
   function unmountForecastWidget(slotEl) {
     if (slotEl) {
+      _clearDemoInteraction(slotEl);
       if (typeof window !== 'undefined' && window.PluginEventBus &&
           typeof window.PluginEventBus.off === 'function') {
         try { window.PluginEventBus.off('weather', 'data:updated', _handleWeatherUpdate); } catch (_) {}
@@ -474,7 +677,7 @@
           if (weather && weather.days && weather.days.length > 0) {
             var slots = document.querySelectorAll('[data-widget="Forecast"]');
             for (var si = 0; si < slots.length; si++) {
-              _renderData(slots[si], weather);
+              _renderLive(slots[si], weather);
             }
           }
         }).catch(function () {});

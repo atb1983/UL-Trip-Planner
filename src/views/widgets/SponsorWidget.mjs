@@ -2,8 +2,8 @@
  * SponsorWidget.mjs — dashboard "Sponsored Gear" carousel.
  * =====================================================================
  *
- * Shows ONE sponsored gear item at a time with a compact horizontal
- * hero card (emoji tile + brand/name/meta + one-line pitch + CTA),
+ * Shows ONE sponsored gear item at a time with an image-first editorial
+ * card (large product/trail image + brand/name/meta + pitch + CTA),
  * left/right arrow navigation, dot indicators, and auto-rotation every
  * 60 seconds. Each sponsor tints the card with its own accent via CSS
  * custom properties (--sp-accent / --sp-grad), so the palette stays
@@ -24,7 +24,8 @@
   // ── Self-contained widget CSS ─────────────────────────────────────
   var SPONSOR_CSS = ''
     + '.sp-carousel{position:relative}'
-    // Compact horizontal hero card — no fixed min-height
+    // Base card rules are retained for compatibility; the image-first rules
+    // below intentionally replace the old horizontal presentation.
     + '.sp-hero-card{--sp-accent:#06b6d4;--sp-pill-bg:rgba(6,182,212,0.14);--sp-tile:rgba(6,182,212,0.10);position:relative;width:100%;box-sizing:border-box;border-radius:var(--radius,12px);padding:12px 14px;display:flex;align-items:center;gap:12px;overflow:hidden;background:var(--sp-grad,linear-gradient(135deg,#0f172a 0%,#1e293b 100%));border:1px solid rgba(255,255,255,0.08);transition:border-color 0.2s ease,box-shadow 0.2s ease}'
     + '.sp-hero-card:hover{border-color:rgba(255,255,255,0.16);box-shadow:0 6px 20px rgba(0,0,0,0.35)}'
     + '.sp-hero-visual{flex-shrink:0;width:56px;height:56px;border-radius:12px;background:var(--sp-tile,rgba(255,255,255,0.06));border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.04),0 4px 12px rgba(0,0,0,0.3);transition:transform 0.18s ease}'
@@ -76,7 +77,42 @@
     + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dot,.sp-nav-arrow,.sp-hero-cta,.sp-hero-img{transition:none!important}'
     + '.sp-hero-cta:hover{transform:none}'
     + '.sp-hero-card:hover .sp-hero-visual,.sp-hero-card:hover .sp-hero-img{transform:none}'
-    + '}';
+    + '}'
+    // Image-first redesign: the photograph is the product story; text is a
+    // readable caption layer rather than a competing horizontal tile.
+    + '.sp-hero-card{display:block;min-height:302px;padding:0;border-radius:16px;background:var(--sp-grad,linear-gradient(135deg,#0f172a,#1e293b));border-color:rgba(255,255,255,0.12);box-shadow:0 12px 34px rgba(0,0,0,0.32)}'
+    + '.sp-hero-card:hover{transform:translateY(-2px);box-shadow:0 16px 42px rgba(0,0,0,0.42)}'
+    + '.sp-hero-img-wrap{position:absolute;inset:0;height:auto;border-radius:inherit;background:var(--sp-grad,linear-gradient(135deg,#0f172a,#1e293b))}'
+    + '.sp-hero-img{width:100%;height:100%;object-fit:cover;opacity:0.94;transform:scale(1.01);transition:opacity 0.4s ease,transform 0.7s ease}'
+    + '.sp-hero-card:hover .sp-hero-img{opacity:1;transform:scale(1.045)}'
+    + '.sp-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,19,0.04) 20%,rgba(7,10,19,0.18) 42%,rgba(7,10,19,0.94) 100%)}'
+    + '.sp-hero-visual{display:none}'
+    + '.sp-hero-card[data-sp-img="missing"] .sp-hero-visual{display:flex;position:absolute;inset:0;margin:auto;width:72px;height:72px;font-size:34px;background:var(--sp-tile,rgba(255,255,255,0.06));z-index:2}'
+    + '.sp-hero-info{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;gap:5px;padding:50px 58px 64px;min-width:0;background:linear-gradient(180deg,transparent,rgba(7,10,19,0.08));}'
+    + '.sp-hero-brand-row{gap:8px;min-width:0}'
+    + '.sp-hero-brand{flex:1;min-width:0;font-size:9px;color:rgba(255,255,255,0.72)}'
+    + '.sp-sponsored-pill{position:static;flex-shrink:0;font-size:7px;padding:3px 8px;background:rgba(7,10,19,0.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}'
+    + '.sp-hero-name{font-size:21px;line-height:1.08;text-shadow:0 2px 12px rgba(0,0,0,0.38)}'
+    + '.sp-hero-meta{font-size:10px;gap:8px}'
+    + '.sp-hero-cat{color:var(--sp-accent,#06b6d4);background:transparent;padding:0;border:0}'
+    + '.sp-hero-weight{color:rgba(255,255,255,0.84)}'
+    + '.sp-hero-why{max-width:36ch;font-size:10px;line-height:1.4;color:rgba(255,255,255,0.78);-webkit-line-clamp:2;line-clamp:2}'
+    + '.sp-hero-actions{display:flex;align-items:center;justify-content:flex-end;width:100%;margin-top:6px;min-height:44px}'
+    + '.sp-hero-cta{margin-top:0;align-self:auto;min-height:44px;box-sizing:border-box;padding:8px 14px;color:#fff;background:var(--sp-accent,#06b6d4);box-shadow:0 4px 14px rgba(0,0,0,0.28)}'
+    + '.sp-hero-cta:hover{background:color-mix(in srgb,var(--sp-accent,#06b6d4) 82%,#fff);box-shadow:0 7px 18px rgba(0,0,0,0.35)}'
+    // Quiet edge controls: the 44px hit areas remain, but the visible
+    // treatment is a slim translucent rail instead of heavy circles.
+    + '.sp-nav-arrow{top:50%;transform:translateY(-50%);width:44px;height:56px;border:0;border-radius:12px;background:linear-gradient(90deg,rgba(7,10,19,0.58),rgba(7,10,19,0.16));color:rgba(255,255,255,0.86);font-family:Arial,sans-serif;font-size:29px;font-weight:300;line-height:1;box-shadow:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}'
+    + '.sp-nav-arrow:hover{transform:translateY(-50%);background:rgba(7,10,19,0.68);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,0.2)}'
+    + '.sp-nav-prev{left:10px}.sp-nav-next{right:10px}'
+    + '.sp-carousel-dots{left:50%;right:auto;bottom:10px;transform:translateX(-50%);gap:0}'
+    + '.sp-carousel-dot{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;background:transparent;box-shadow:none;border-radius:50%}'
+    + '.sp-carousel-dot span{display:block;width:8px;height:8px;background:rgba(255,255,255,0.42);border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.3)}'
+    + '.sp-carousel-dot--active{width:44px;background:transparent}'
+    + '.sp-carousel-dot--active span{width:22px;border-radius:99px;background:var(--sp-accent,#06b6d4)}'
+    + '.sp-carousel-pause-hint{bottom:14px;left:14px;background:rgba(7,10,19,0.48);color:rgba(255,255,255,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}'
+    + '@media (max-width:420px){.sp-hero-card{min-height:286px}.sp-hero-info{padding-left:52px;padding-right:52px;padding-bottom:62px}.sp-hero-name{font-size:18px}.sp-hero-why{max-width:30ch}.sp-carousel-pause-hint{display:none}.sp-nav-prev{left:7px}.sp-nav-next{right:7px}}'
+    + '@media (prefers-reduced-motion:reduce){.sp-hero-card:hover{transform:none}.sp-hero-card:hover .sp-hero-img{transform:scale(1.01)}}';
 
   var SPONSORS = [
     {
@@ -87,11 +123,11 @@
       why: 'Multi-season DCF shelter engineered for storm + snow load.',
       weight: '680g',
       category: 'Shelter',
-      url: 'https://www.hyperlitemountaingear.com/products/ultamid-2',
+      url: 'https://www.hyperlitemountaingear.com/products/ultamid-2-ultralight-pyramid-tent',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 40%, #1a2332 100%)',
       accent: '#3b82f6',
-      image: 'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
-      alt: 'Ultralight DCF tent pitched on a mountain ridge'
+      image: 'https://cdn.shopify.com/s/files/1/3004/4846/products/hyperlite-mountain-gear-shelters-ultamid-2-ultralight-pyramid-tent-white-29737452896301.jpg?v=1649241638',
+      alt: 'Hyperlite Mountain Gear UltaMid 2 ultralight pyramid tent'
     },
     {
       id: 'therm-a-rest-xlite',
@@ -104,8 +140,8 @@
       url: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1c2a1f 40%, #1a2321 100%)',
       accent: '#10b981',
-      image: 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
-      alt: 'Hiker resting on a ridge -- ultralight sleep system in action'
+      image: 'https://cascadedesigns.com/cdn/shop/files/06752_NeoAir_XLite_NXT_Regular_Pump_Sack_Open_1800x1800.jpg',
+      alt: 'Therm-a-Rest NeoAir XLite NXT sleeping pad'
     },
     {
       id: 'senchi-alpha-60-hoodie',
@@ -118,8 +154,8 @@
       url: 'https://senchidesigns.com/products/alpha-direct-60-hoodie',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #251a2e 40%, #1d1a2e 100%)',
       accent: '#a78bfa',
-      image: 'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=800&q=80',
-      alt: 'Cold-weather hiking on a snowy ridge'
+      image: 'https://senchidesigns.com/cdn/shop/files/A60-HD-SMOKE.jpg',
+      alt: 'Senchi Designs Alpha Direct 60 Hoodie'
     },
     {
       id: 'msr-pocketrocket-deluxe',
@@ -132,8 +168,8 @@
       url: 'https://www.msrgear.com/p/pocketrocket-deluxe',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #2a1f1a 40%, #231f1a 100%)',
       accent: '#f59e0b',
-      image: 'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=800&q=80',
-      alt: 'Backcountry canyon scenery -- stove-friendly trip'
+      image: 'https://cascadedesigns.com/cdn/shop/files/13736_PocketRocket_Deluxe_Stove_Hero_1800x1800.jpg',
+      alt: 'MSR PocketRocket Deluxe camping stove'
     },
     {
       id: 'zpacks-plex-sol',
@@ -146,8 +182,8 @@
       url: 'https://zpacks.com/products/plex-solo',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1a2a2e 40%, #15232a 100%)',
       accent: '#06b6d4',
-      image: 'https://images.unsplash.com/photo-1465447142348-e9952c393450?auto=format&fit=crop&w=800&q=80',
-      alt: 'Ultralight single-wall shelter under forest canopy'
+      image: 'https://zpacks.com/cdn/shop/files/Plex_Solo_Classic_Tent_1800x1800.jpg',
+      alt: 'Zpacks Plex Solo ultralight tent'
     }
   ];
 
@@ -157,6 +193,16 @@
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /** Only allow the external HTTPS links used by sponsor data. */
+  function _safeUrl(value) {
+    var url = String(value || '').trim();
+    return /^https:\/\//i.test(url) ? url : '';
+  }
+
+  function _sponsorAriaLabel(s) {
+    return 'View ' + String(s.name || 'sponsored gear') + ' at ' + String(s.brand || 'the sponsor');
   }
 
   /** Inline CSS custom properties for a sponsor (accent + gradient). */
@@ -220,17 +266,18 @@
     var body =
       '<div class="sp-carousel" role="region" aria-roledescription="carousel" aria-label="Sponsored gear recommendations">' +
 
-        '<div class="sp-hero-card" data-sp-img="' + (s.image ? 'present' : 'missing') + '" style="' + _spVars(s) + '">' +
-          (s.image ? '<div class="sp-hero-img-wrap"><img class="sp-hero-img" src="' + s.image + '" alt="' + _esc(s.alt || s.name) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>' : '') +
+        '<div class="sp-hero-card" data-sp-img="' + (_safeUrl(s.image) ? 'present' : 'missing') + '" style="' + _spVars(s) + '">' +
+          '<div class="sp-hero-img-wrap"><img class="sp-hero-img"' + (s.image ? ' src="' + _esc(_safeUrl(s.image)) + '"' : '') + ' alt="' + _esc(s.alt || s.name) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>' +
           '<div class="sp-hero-overlay" aria-hidden="true"></div>' +
           // ── Overlay arrows ──
-          '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">◂</button>' +
-          '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide">▸</button>' +
+          '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">‹</button>' +
+          '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide">›</button>' +
 
-          // ── Emoji tile ──
+          // Fallback visual remains available when a sponsor has no image;
+          // with a photo present it is deliberately hidden so the image leads.
           '<div class="sp-hero-visual" aria-hidden="true">' + s.emoji + '</div>' +
 
-          // ── Info column ──
+          // ── Caption / info layer ──
           '<div class="sp-hero-info">' +
             '<div class="sp-hero-brand-row">' +
               '<span class="sp-hero-brand">' + _esc(s.brand) + '</span>' +
@@ -243,7 +290,9 @@
               '<span class="sp-hero-weight">' + (_isUl(s.weight) ? '<span class="sp-weight-ul">UL</span>' : '') + _esc(s.weight) + '</span>' +
             '</div>' +
             '<div class="sp-hero-why">' + _esc(s.why) + '</div>' +
-            '<a class="sp-hero-cta" href="' + s.url + '" target="_blank" rel="noopener nofollow" role="button"><span data-i18n="sponsorSlideshow.cta">Shop Now</span> ↗</a>' +
+            '<div class="sp-hero-actions">' +
+              '<a class="sp-hero-cta" href="' + _esc(_safeUrl(s.url)) + '" target="_blank" rel="noopener noreferrer nofollow" aria-label="' + _esc(_sponsorAriaLabel(s)) + '"><span data-i18n="sponsorSlideshow.cta">Shop Now</span> ↗</a>' +
+            '</div>' +
           '</div>' +
 
           // ── Dots (inline at card bottom-right) ──
@@ -264,14 +313,26 @@
     heroCard.style.setProperty('--sp-grad', s.gradient || '');
     heroCard.style.setProperty('--sp-pill-bg', 'rgba(' + _hexRgb(s.accent) + ',0.14)');
     heroCard.style.setProperty('--sp-tile', 'rgba(' + _hexRgb(s.accent) + ',0.10)');
-    // Swap the staged photo overlay (s.image changes per slide)
+    var mini = heroCard.parentNode && heroCard.parentNode.parentNode && heroCard.parentNode.parentNode.querySelector('.sp-mini');
+    if (mini) {
+      mini.style.setProperty('--sp-accent', s.accent || '#06b6d4');
+      mini.style.setProperty('--sp-grad', s.gradient || '');
+      mini.style.setProperty('--sp-tile', 'rgba(' + _hexRgb(s.accent) + ',0.10)');
+      var miniName = mini.querySelector('.sp-mini-name');
+      if (miniName) miniName.textContent = s.name;
+      var miniBrand = mini.querySelector('.sp-mini-brand');
+      if (miniBrand) miniBrand.textContent = s.brand;
+    }
+    // Swap the staged photo while keeping the element available for later slides.
     var img = heroCard.querySelector('.sp-hero-img');
     if (img) {
-      if (s.image) {
-        img.src = s.image;
+      var imageUrl = _safeUrl(s.image);
+      if (imageUrl) {
+        img.src = imageUrl;
         img.alt = s.alt || s.name || '';
         heroCard.setAttribute('data-sp-img', 'present');
       } else {
+        img.removeAttribute('src');
         heroCard.setAttribute('data-sp-img', 'missing');
       }
     }
@@ -284,11 +345,14 @@
     var catEl = heroCard.querySelector('.sp-hero-cat');
     if (catEl) catEl.textContent = s.category;
     var wEl = heroCard.querySelector('.sp-hero-weight');
-    if (wEl) wEl.textContent = s.weight;
+    if (wEl) wEl.innerHTML = (_isUl(s.weight) ? '<span class="sp-weight-ul">UL</span>' : '') + _esc(s.weight);
     var whyEl = heroCard.querySelector('.sp-hero-why');
     if (whyEl) whyEl.textContent = s.why;
     var cta = heroCard.querySelector('.sp-hero-cta');
-    if (cta) cta.href = s.url;
+    if (cta) {
+      cta.href = _safeUrl(s.url);
+      cta.setAttribute('aria-label', _sponsorAriaLabel(s));
+    }
   }
 
   /** Slide to a specific index. Returns the new index. */
@@ -349,6 +413,17 @@
       clearInterval(_timers[slotKey]);
       delete _timers[slotKey];
     }
+  }
+
+  /** Hide a broken photo and reveal the product-icon fallback. */
+  function _wireImageFallback(wrapperEl) {
+    var heroCard = wrapperEl && wrapperEl.querySelector('.sp-hero-card');
+    var img = heroCard && heroCard.querySelector('.sp-hero-img');
+    if (!heroCard || !img) return;
+    img.addEventListener('error', function () {
+      heroCard.setAttribute('data-sp-img', 'missing');
+      img.removeAttribute('src');
+    });
   }
 
   /** Wire arrow buttons, dot clicks, and keyboard nav. */
@@ -464,6 +539,7 @@
     // Wire navigation + start timer
     var wrapper = slotEl.querySelector('.sp-carousel');
     if (wrapper) {
+      _wireImageFallback(wrapper);
       _wireNav(wrapper, slotKey);
       _wirePauseHover(wrapper, slotKey);
       _startTimer(wrapper, slotKey);

@@ -1,20 +1,5 @@
 
-- widgets Sponsored Gear should reskin or re doit
 - Notifications config full panel, needs to be reskin or redo. it is not great
-
-
-- Preferences
-   - <div class="pref-search-row">
-                <div class="pref-search-input-wrap">
-                <span class="pref-search-icon" aria-hidden="true">🔍</span>
-                <input type="search" data-pref-search-input="" data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…" aria-label="Search preferences" class="search-input-canonical">
-                <button type="button" data-pref-search-clear="" data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
-              </div>
-              <div class="pref-view-switcher" data-pref-view-switcher="" role="group" aria-label="Preferences view">
-                <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="true" data-view-bound="true">☷ <span data-i18n="preferences.view.grid">Grid</span></button>
-                <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="false" data-view-bound="true">≡ <span data-i18n="preferences.view.table">Table</span></button>
-              </div>
-              </div>.  tthis needs to be vertically aligned (see agents.md)
 
 
     🔑 API KEYS

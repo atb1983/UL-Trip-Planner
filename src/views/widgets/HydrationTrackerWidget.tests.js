@@ -1,13 +1,14 @@
 /**
  * HydrationTrackerWidget.tests.js — dashboard hydration & nutrition tracker tests.
  *
- * Coverage (6 groups):
- *   1. Source check (no imports, window attach, title updated).
- *   2. Mount renders hydration + nutrition markup.
- *   3. Mount populates hydration data-bind hooks from draft.
- *   4. Mount populates nutrition data-bind hooks from draft.
+ * Coverage (8 groups):
+ *   1. Source check (no imports, window attach, compact visual contract).
+ *   2. Mount renders the concise visual summary.
+ *   3. Compact view keeps detailed inspector metrics out of its markup.
+ *   4. Mount populates headline targets from draft intensity.
  *   5. Nutrition intensity scaling (low < mod < high).
- *   6. Unmount clears slot.
+ *   6. Reduced-motion CSS fallback is present.
+ *   7. Unmount clears slot.
  *
  * Run:    node src/views/widgets/HydrationTrackerWidget.tests.js
  */
@@ -133,8 +134,10 @@ async function runTests() {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
     t.assert(/window\.mountHydrationTrackerWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountHydrationTrackerWidget\s*=/.test(mjsSrc), 'unmount attached');
-    t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title updated to Hydration & Nutrition');
+    t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title remains Hydration & Nutrition');
     t.assert(/function getNutritionData/.test(mjsSrc), 'getNutritionData heuristic present');
+    t.assert(/ht-water-orb/.test(mjsSrc), 'compact view has a visual water orb');
+    t.assert(/ht-fuel-fill/.test(mjsSrc), 'compact view has a visual fuel bar');
     t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
     const escDefIdx = mjsSrc.indexOf('function _esc');
     const escUseIdx = mjsSrc.indexOf('_esc(hData.label)');
@@ -151,17 +154,28 @@ async function runTests() {
     t.assert(esc(undefined) === '', '_esc undefined-safe');
   });
 
-  await tester.group('mount renders hydration + nutrition markup', (t) => {
+  await tester.group('mount renders the concise visual summary', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
     t.assert(slot._innerHTML.indexOf('hydration-tracker-widget') !== -1, 'renders tracker widget');
-    t.assert(slot._innerHTML.indexOf('Hydration & Nutrition') !== -1, 'renders new title');
-    t.assert(slot._innerHTML.indexOf('ht-nut-head') !== -1, 'renders nutrition section head');
-    t.assert(slot._innerHTML.indexOf('ht-cals') !== -1, 'renders calories hook');
-    t.assert(slot._innerHTML.indexOf('ht-food') !== -1, 'renders food-weight hook');
-    t.assert(slot._innerHTML.indexOf('ht-protein') !== -1, 'renders protein hook');
+    t.assert(slot._innerHTML.indexOf('Hydration & Nutrition') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('ht-visual') !== -1, 'renders visual summary');
+    t.assert(slot._innerHTML.indexOf('ht-water-fill') !== -1, 'renders animated water fill');
+    t.assert(slot._innerHTML.indexOf('ht-fuel-fill') !== -1, 'renders animated fuel fill');
+    t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'visual summary has an accessible name');
+  });
+
+  await tester.group('compact view keeps detailed inspector metrics out', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot);
+    ['ht-rate', 'ht-lytes', 'ht-src', 'ht-food', 'ht-protein'].forEach(function (key) {
+      t.assert(slot._innerHTML.indexOf('data-bind="' + key + '"') === -1,
+        key + ' is reserved for the full detail view');
+    });
   });
 
   await tester.group('mount renders hydration values from draft intensity', (t) => {
@@ -169,44 +183,32 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot);
-    // high + Hiking + crew defaults to 'Solo' → (5.5 + 0.5) × 0.85 = 5.1 L/day,
-    // rate ≈ 0.42–0.43 L/hr (5.1/12 floats to 0.4249… → toFixed(2) is
-    // locale-independent for the value but float-sensitive, so match the
-    // pattern, not the exact digits), 10 tabs
+    // high + Hiking + crew defaults to 'Solo' → (5.5 + 0.5) × 0.85 = 5.1 L/day.
     t.assert(/data-bind="ht-amt">5\.1</.test(slot._innerHTML), 'water amount rendered (5.1 L)');
-    t.assert(/data-bind="ht-rate">0\.4\d L\/hr</.test(slot._innerHTML), 'rate includes units (~0.4x L/hr)');
-    t.assert(/data-bind="ht-lytes">10 tabs</.test(slot._innerHTML), 'electrolytes includes unit (10 tabs)');
+    t.assert(slot._innerHTML.includes('--ht-water-pct:85%'), 'water orb receives an intensity-derived fill level');
+    t.assert(slot._innerHTML.includes('High exertion'), 'intensity label remains visible');
   });
 
-  await tester.group('mount renders nutrition values from draft intensity', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"high","activity":"Hiking","crew":"Solo"}' } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountHydrationTrackerWidget(slot);
-    // high + Hiking + Solo → (3600 + 400) × 0.9 = 3600 kcal, 0.9 kg, 135 g protein.
-    // toLocaleString() is locale-sensitive (e.g. "3,600" en / "3.600" es) —
-    // match the digit pattern agnostically and normalize separators.
-    const cals = /data-bind="ht-cals">([\d.,]+) kcal</.exec(slot._innerHTML);
-    const calsNum = cals ? parseInt(String(cals[1]).replace(/[,.]/g, ''), 10) : 0;
-    t.assert(calsNum === 3600, 'calories rendered (3600 kcal)');
-    t.assert(/data-bind="ht-food">0\.9 kg</.test(slot._innerHTML), 'food weight rendered (0.9 kg)');
-    t.assert(/data-bind="ht-protein">135 g</.test(slot._innerHTML), 'protein rendered (135 g)');
-  });
-
-  await tester.group('nutrition intensity scaling (low < mod < high)', (t) => {
-    const run = (draft) => {
+  await tester.group('fuel visual scales with nutrition intensity', (t) => {
+    const renderFuelPct = (draft) => {
       const sb = buildSandbox({});
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
-      const m = /data-bind="ht-cals">([\d.,]+) kcal</.exec(slot._innerHTML);
-      return m ? parseInt(String(m[1]).replace(/[,.]/g, ''), 10) || 0 : 0;
+      const match = /style="--ht-fuel-pct:(\d+)%"/.exec(slot._innerHTML);
+      return match ? Number(match[1]) : 0;
     };
-    const low = run({ intensity: 'low' });
-    const mod = run({ intensity: 'mod' });
-    const high = run({ intensity: 'high' });
-    t.assert(low > 0 && low < mod, `low (${low}) < mod (${mod})`);
-    t.assert(mod < high, `mod (${mod}) < high (${high})`);
+    const low = renderFuelPct({ intensity: 'low' });
+    const mod = renderFuelPct({ intensity: 'mod' });
+    const high = renderFuelPct({ intensity: 'high' });
+    t.assert(low > 0 && low < mod, `low fuel load (${low}%) < mod (${mod}%)`);
+    t.assert(mod < high, `mod fuel load (${mod}%) < high (${high}%)`);
+  });
+
+  await tester.group('reduced-motion CSS disables decorative animation', (t) => {
+    t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
+    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill\{animation:none!important\}/.test(mjsSrc),
+      'reduced-motion disables water and fuel animations');
   });
 
   await tester.group('unmount clears the slot', (t) => {

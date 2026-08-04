@@ -1,12 +1,13 @@
 /**
  * MapWidget.tests.js — dashboard location + mini-map preview tests.
  *
- * Coverage (5 groups):
+ * Coverage (6 groups):
  *   1. Source check.
  *   2. Empty state renders when no location set.
- *   3. Mount renders populated card with mini-map container.
- *   4. Mount populates data-bind hooks from cache/props.
- *   5. Unmount clears slot and destroys Leaflet map instance.
+ *   3. Populated card is a read-only location summary.
+ *   4. Mount renders populated card with mini-map container.
+ *   5. Mount populates data-bind hooks from cache/props.
+ *   6. Unmount clears slot and destroys Leaflet map instance.
  *
  * Run:    node src/views/widgets/MapWidget.tests.js
  */
@@ -175,6 +176,16 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('dash-map-set-btn') !== -1, 'renders set button');
   });
 
+  await tester.group('populated card is a read-only location summary', (t) => {
+    t.assert(mjsSrc.indexOf('id="dash-map-explore-btn"') === -1, 'does not render duplicate Open Map button');
+    t.assert(mjsSrc.indexOf('id="dash-map-change-btn"') === -1, 'does not render duplicate edit button');
+    t.assert(mjsSrc.indexOf('dash-map-open-hint') === -1, 'does not render a redundant tap-to-open hint');
+    t.assert(mjsSrc.indexOf('dash-map-wiki-link') === -1, 'does not render a redundant Learn more link');
+    t.assert(mjsSrc.indexOf('widget.map.learnMore') === -1, 'does not retain the Learn more translation hook');
+    t.assert(/role="img" tabindex="0"/.test(mjsSrc) === false, 'map preview is not keyboard-actionable');
+    t.assert(mjsSrc.indexOf('function _openMapPanel') === -1, 'does not keep a redundant map-opening helper');
+  });
+
   await tester.group('mount renders populated card with mini-map container', (t) => {
     const sb = buildSandbox({
       home: { lat: 40.41, lon: -3.70, name: 'Madrid' }
@@ -185,8 +196,10 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'renders map widget card');
     t.assert(slot._innerHTML.indexOf('dash-map-preview') !== -1, 'renders mini-map container');
     t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Madrid', 'renders location name via data-bind');
-    t.assert(slot._innerHTML.indexOf('dash-map-explore-btn') !== -1, 'renders explore button');
-    t.assert(slot._innerHTML.indexOf('dash-map-change-btn') !== -1, 'renders change button');
+    t.assert(slot._innerHTML.indexOf('dash-map-explore-btn') === -1, 'does not render explore button');
+    t.assert(slot._innerHTML.indexOf('dash-map-change-btn') === -1, 'does not render change button');
+    t.assert(slot._innerHTML.indexOf('dash-map-wiki-link') === -1, 'does not render Learn more link');
+    t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'preview is presented as a non-interactive image');
   });
 
   await tester.group('mount populates data-bind hooks from cache', (t) => {

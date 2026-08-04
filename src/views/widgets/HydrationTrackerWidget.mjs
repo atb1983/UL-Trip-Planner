@@ -14,32 +14,38 @@
 
   var CSS = ''
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.ht-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}'
-    + '.ht-title{font-family:Outfit,sans-serif;font-weight:800;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px}'
-    + '.ht-emoji{font-size:14px}'
-    + '.ht-hero{display:flex;align-items:center;gap:10px;margin-bottom:8px}'
-    + '.ht-gauge{width:40px;height:40px;border-radius:10px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}'
-    + '.ht-amt{font-family:Outfit,sans-serif;font-weight:850;font-size:20px;color:var(--text-primary,#f8fafc);line-height:1}'
-    + '.ht-unit{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-left:2px}'
-    + '.ht-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px}'
-    + '.ht-meta{display:flex;gap:8px}'
-    + '.ht-cell{flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 8px}'
-    + '.ht-k{font-size:8px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px}'
-    + '.ht-v{font-family:Outfit,sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc)}'
     + '.ht-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}'
-    + '.ht-mini-ico{width:36px;height:36px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}'
+    + '.ht-mini-ico{width:36px;height:36px;border-radius:50%;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}'
     + '.ht-mini-body{flex:1;min-width:0}'
     + '.ht-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
-    + '@media (prefers-reduced-motion:reduce){.ht-gauge{transition:none!important}}'
-    // ── Nutrition sub-section (green-tinted, mirrors hydration meta) ──
-    + '.ht-nut-head{display:flex;align-items:center;gap:6px;margin:10px 0 6px}'
-    + '.ht-nut-title{font-family:Outfit,sans-serif;font-weight:800;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--success,#10b981)}'
-    + '.ht-nut-em{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);margin-left:auto;text-transform:none;letter-spacing:0.3px}'
-    + '.ht-cell.ht-nut-cell{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.2)}'
-    + '.ht-cell.ht-nut-cell .ht-k{color:var(--success,#10b981)}';
+    // ── Compact visual summary ──
+    + '.ht-body{padding-top:2px}'
+    + '.ht-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px;min-height:122px}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:108px;height:108px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate}'
+    + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none}'
+    + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both}'
+    + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite}'
+    + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45)}'
+    + '.ht-amt{font-family:Outfit,sans-serif;font-weight:850;font-size:26px;line-height:0.95;letter-spacing:-0.7px}'
+    + '.ht-unit{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
+    + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
+    + '.ht-fuel{min-width:0}'
+    + '.ht-fuel-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px}'
+    + '.ht-fuel-icon{font-size:17px;line-height:1}'
+    + '.ht-fuel-value{margin-left:auto;font-family:Outfit,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
+    + '.ht-fuel-track{height:12px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,0.22)}'
+    + '.ht-fuel-fill{--ht-fuel-pct:90%;height:100%;width:var(--ht-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);box-shadow:0 0 14px rgba(34,197,94,0.28);animation:ht-fuel-fill 1.2s cubic-bezier(0.22,1,0.36,1) both}'
+    + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700}'
+    + '.ht-intensity{display:inline-flex;align-items:center;gap:5px;margin-top:13px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700}'
+    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor}'
+    + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
+    + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
+    + '@keyframes ht-fuel-fill{from{width:0}to{width:var(--ht-fuel-pct)}}'
+    + '@media (max-width:360px){.ht-visual{grid-template-columns:92px minmax(0,1fr);gap:10px}.ht-water-orb{width:88px;height:88px}.ht-amt{font-size:22px}.ht-fuel-value{font-size:16px}}'
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -120,11 +126,12 @@
   function mountHydrationTrackerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-    var locale = props.locale || detectLocale();
 
     var draft = props.draft || readTripDraft() || {};
     var hData = getHydrationData(draft);
     var nData = getNutritionData(draft);
+    var waterPct = Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
+    var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-ico" aria-hidden="true">💧</div>'
@@ -135,25 +142,22 @@
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
-      + '<div class="ht-hero">'
-        + '<div class="ht-gauge" aria-hidden="true">💧</div>'
-        + '<div>'
-          + '<div class="ht-amt"><span id="ht-amt" data-bind="ht-amt">' + hData.water + '</span><span class="ht-unit">L/day</span></div>'
-          + '<div class="ht-sub" id="ht-sub" data-bind="ht-sub">' + _esc(hData.label) + '</div>'
+      + '<div class="ht-visual" role="img" aria-label="Water target ' + hData.water + ' liters and fuel target ' + nData.cals + ' calories">'
+        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%">'
+          + '<div class="ht-water-fill" aria-hidden="true"></div>'
+          + '<div class="ht-water-content">'
+            + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + hData.water + '</span>'
+            + '<span class="ht-unit">L water</span>'
+            + '<span class="ht-orb-label">daily target</span>'
+          + '</div>'
+        + '</div>'
+        + '<div class="ht-fuel">'
+          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>Fuel target</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
+          + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
+          + '<div class="ht-fuel-caption"><span>kcal / day</span><span>' + fuelPct + '% energy load</span></div>'
         + '</div>'
       + '</div>'
-      + '<div class="ht-meta">'
-        + '<div class="ht-cell"><div class="ht-k">Rate</div><div class="ht-v" id="ht-rate" data-bind="ht-rate">' + hData.rate + ' L/hr</div></div>'
-        + '<div class="ht-cell"><div class="ht-k">Electrolytes</div><div class="ht-v" id="ht-lytes" data-bind="ht-lytes">' + hData.lytes + ' tabs</div></div>'
-        + '<div class="ht-cell"><div class="ht-k">Sources</div><div class="ht-v" id="ht-src" data-bind="ht-src">' + _esc(hData.sources) + '</div></div>'
-      + '</div>'
-      // ── Nutrition & Hydration: calorie/fuel estimate from the same draft ──
-      + '<div class="ht-nut-head"><span class="ht-nut-title" aria-hidden="true">🍎</span><span class="ht-nut-title">Nutrition</span><span class="ht-nut-em">est. per day</span></div>'
-      + '<div class="ht-meta">'
-        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Calories</div><div class="ht-v" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + ' kcal</div></div>'
-        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Food wt.</div><div class="ht-v" id="ht-food" data-bind="ht-food">' + nData.foodKg + ' kg</div></div>'
-        + '<div class="ht-cell ht-nut-cell"><div class="ht-k">Protein</div><div class="ht-v" id="ht-protein" data-bind="ht-protein">' + nData.protein + ' g</div></div>'
-      + '</div>'
+      + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
     + '</div>';
 
     var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });

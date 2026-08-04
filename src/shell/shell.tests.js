@@ -914,6 +914,36 @@ async function runTests() {
       'setup card has one persistent dismiss path');
     t.assert(chromeSrc.includes('setup-card-footer-dismiss'),
       'footer "Dismiss all" is the single dismiss affordance');
+    t.assert(/if \(viewType === 'dashboard' && showApiKey && !showSetupCard/.test(chromeSrc),
+      'API-key reminder banner is restricted to the dashboard view');
+
+    // Runtime guard: a missing-key scenario rendered for a non-dashboard
+    // view (Trip Designer uses `designing`) must not create or insert the
+    // duplicate API-key banner.
+    const runtimeContainers = {};
+    const runtimeSb = buildSandbox({
+      document: buildMockDocument(runtimeContainers),
+      window: buildMockWindow({ search: '', localStorageState: { mock_scenario: 'missing-key' } }),
+    });
+    vm.runInContext(combined, runtimeSb);
+    let inserted = false;
+    const hero = { parentNode: { insertBefore() { inserted = true; } } };
+    const runtimeCanvas = {
+      querySelector(selector) { return selector === '.trip-designer-hero' ? hero : null; },
+      querySelectorAll() { return []; },
+    };
+    runtimeSb.window.globalRenderScenarioBanners(runtimeCanvas, '.trip-designer-hero', 'designing');
+    t.assert(inserted === false,
+      'Trip Designer view does not insert the dashboard API-key banner at runtime');
+    const sharedUiSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_shared-ui.css'), 'utf8');
+    t.assert(/\.setup-card-task\.completed\s*\{\s*display:\s*none;\s*\}/.test(sharedUiSrc),
+      'completed setup task rows are omitted instead of remaining as dimmed reminders');
+    t.assert(!/row\.classList\.add\('completed'\)/.test(chromeSrc),
+      'setup CTA clicks do not mark tasks completed before the underlying flow succeeds');
+    t.assert(/Opening a setup flow is not completion/.test(chromeSrc),
+      'setup task completion is documented as condition-driven rather than click-driven');
+    t.assert(!chromeSrc.includes('setup-progress-fill') && !chromeSrc.includes('setup-progress-text'),
+      'setup card does not show stale progress UI without condition-driven completion state');
     t.assert(!chromeSrc.includes('setup-card-dismiss'),
       'redundant header X button removed — the footer "Dismiss all" is the single dismiss');
     t.assert(chromeSrc.includes('There is deliberately no browser-global fallback'),
@@ -922,6 +952,54 @@ async function runTests() {
       'setup dismissal reads only a user-scoped storage key');
     t.assert(chromeSrc.includes('if (!storageKey) return;'),
       'setup dismissal writes only a user-scoped storage key');
+    const compactCss = sharedUiSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+    const cssBlock = function (selector) {
+      const start = compactCss.indexOf(selector + ' {');
+      if (start < 0) return '';
+      return compactCss.slice(start, compactCss.indexOf('}', start));
+    };
+    const cardBlock = cssBlock('.setup-card');
+    t.assert(/--setup-control-height:\s*44px;/.test(cardBlock),
+      'setup card defines one shared 44px control-height contract');
+    t.assert(/padding:\s*12px 14px;/.test(cardBlock),
+      'setup card uses condensed outer spacing');
+    t.assert(/-webkit-line-clamp:\s*1;/.test(cssBlock('.setup-card-task-desc')),
+      'setup task descriptions are clamped to one line in the compact card');
+    const taskActionBlock = cssBlock('.setup-card-task-action');
+    t.assert(/height:\s*var\(--setup-control-height\);/.test(taskActionBlock)
+      && /box-sizing:\s*border-box;/.test(taskActionBlock),
+      'setup task actions share the fixed control height without changing focus geometry');
+    const footerDismissBlock = cssBlock('.setup-card-footer-dismiss');
+    t.assert(/height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
+      && /min-height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
+      && !/margin-block:\s*-8px;/.test(footerDismissBlock)
+      && /width:\s*auto;/.test(footerDismissBlock),
+      'setup footer dismissal keeps its stable 44px hit area without a margin hack');
+    const reducedMotionStart = compactCss.lastIndexOf('@media (prefers-reduced-motion: reduce)');
+    const reducedMotionCss = reducedMotionStart >= 0 ? compactCss.slice(reducedMotionStart) : '';
+    t.assert(/\.setup-card-task-action\s*,[\s\S]*\.setup-card-footer-dismiss/.test(reducedMotionCss),
+      'reduced-motion rule includes both setup action control types');
+    const mobileStart = compactCss.lastIndexOf('@media (max-width: 640px)');
+    const mobileCss = mobileStart >= 0 ? compactCss.slice(mobileStart) : '';
+    t.assert(/\.setup-card-task-action[\s\S]*height:\s*var\(--setup-control-height\);/.test(mobileCss),
+      'wrapped mobile setup actions retain the shared touch height');
+    const footerBlock = cssBlock('.setup-card-footer');
+    t.assert(/display:\s*grid;/.test(footerBlock)
+      && /grid-template-columns:\s*minmax\(0, 1fr\) auto;/.test(footerBlock)
+      && /align-items:\s*center;/.test(footerBlock),
+      'footer uses aligned hint and dismissal columns');
+    t.assert(/margin-top:\s*2px;/.test(footerBlock)
+      && /padding-top:\s*2px;/.test(footerBlock),
+      'footer uses compact vertical spacing');
+    t.assert(/display:\s*inline-flex;/.test(footerDismissBlock)
+      && /align-items:\s*center;/.test(footerDismissBlock)
+      && /justify-content:\s*center;/.test(footerDismissBlock),
+      'footer dismissal label is centered within its stable hit area');
+    const narrowFooterStart = compactCss.lastIndexOf('@media (max-width: 360px)');
+    const narrowFooterCss = narrowFooterStart >= 0 ? compactCss.slice(narrowFooterStart) : '';
+    t.assert(/\.setup-card-footer[\s\S]*grid-template-columns:\s*1fr;/.test(narrowFooterCss)
+      && /\.setup-card-footer-dismiss[\s\S]*justify-self:\s*end;/.test(narrowFooterCss),
+      'footer stacks safely at the narrowest supported width');
   });
 
   // ─── Setup-card/banner buttons must not be stretched by the legacy

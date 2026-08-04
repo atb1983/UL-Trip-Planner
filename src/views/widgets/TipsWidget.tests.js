@@ -93,6 +93,20 @@ function buildSandbox(opts) {
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const win = {
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    BaseWidget: {
+      header(emoji, title, meta, opts) {
+        const key = opts && opts.i18nKey;
+        const entry = key && i18n[key];
+        const displayTitle = entry ? (entry[locale] || entry.en || title) : title;
+        return '<div class="w-h" id="' + ((opts && opts.titleId) || '') + '">' +
+          '<span class="w-emoji">' + emoji + '</span><span class="w-title">' + displayTitle + '</span>' +
+          ((opts && opts.metaHtml) || '') + '</div>';
+      },
+      container(body, extraClass, opts) {
+        return '<div class="widget' + (extraClass ? ' ' + extraClass : '') + '"' +
+          (opts && opts.labelledBy ? ' aria-labelledby="' + opts.labelledBy + '"' : '') + '>' + body + '</div>';
+      },
+    },
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
     addEventListener() {},
@@ -111,13 +125,14 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
+    'widget.title.todaysTips':         { en: "Today's Tips",              es: 'Consejos de Hoy' },
     'dashboard.widget.tips.title':    { en: "Today's Tips",              es: 'Consejos de Hoy' },
-    'dashboard.widget.tips.card1Title': { en: 'Start with a preset',     es: 'Empieza con un plan' },
-    'dashboard.widget.tips.card1Sub':   { en: 'Choose a pre-made plan to get going fast.', es: 'Elige un plan predefinido para empezar rápido.' },
-    'dashboard.widget.tips.card2Title': { en: 'Set your home base',      es: 'Configura tu base' },
-    'dashboard.widget.tips.card2Sub':   { en: 'Enable weather and trail data.', es: 'Activa el clima y datos del sendero.' },
-    'dashboard.widget.tips.card3Title': { en: 'Add an API key',          es: 'Añade una clave API' },
-    'dashboard.widget.tips.card3Sub':   { en: 'Unlock live data integration.', es: 'Desbloquea integración de datos en vivo.' },
+    'dashboard.widget.tips.card1Title': { en: 'Check Trail Conditions', es: 'Revisa las condiciones del sendero' },
+    'dashboard.widget.tips.card1Sub':   { en: 'Verify trail status, snow levels, and recent reports before heading out.', es: 'Comprueba el estado del sendero, la nieve y los avisos recientes antes de salir.' },
+    'dashboard.widget.tips.card2Title': { en: 'Ten Essentials', es: 'Los diez esenciales' },
+    'dashboard.widget.tips.card2Sub':   { en: 'Navigation, headlamp, sun protection, insulation, repair kit, fire, first aid, shelter, food, water.', es: 'Navegación, frontal, protección solar, abrigo, reparación, fuego, primeros auxilios, refugio, comida y agua.' },
+    'dashboard.widget.tips.card3Title': { en: 'Leave No Trace', es: 'No dejes rastro' },
+    'dashboard.widget.tips.card3Sub':   { en: 'Pack out all trash, respect wildlife, camp on durable surfaces.', es: 'Llévate toda la basura, respeta la fauna y acampa en superficies resistentes.' },
   };
 }
 
@@ -145,12 +160,18 @@ async function runTests() {
       'tips template mounted');
     t.assert(slot._innerHTML.includes("Today's Tips"),
       'widget title rendered');
-    t.assert(slot._innerHTML.includes('Start with a preset'),
-      'card 1 title rendered');
-    t.assert(slot._innerHTML.includes('Set your home base'),
-      'card 2 title rendered');
-    t.assert(slot._innerHTML.includes('Add an API key'),
-      'card 3 title rendered');
+    t.assert(slot._innerHTML.includes('Check Trail Conditions'),
+      'card 1 actionable safety tip rendered');
+    t.assert(slot._innerHTML.includes('Ten Essentials'),
+      'card 2 actionable safety tip rendered');
+    t.assert(slot._innerHTML.includes('Leave No Trace'),
+      'card 3 actionable safety tip rendered');
+    t.assert(slot._innerHTML.includes('Pack out all trash, respect wildlife, camp on durable surfaces.'),
+      'card copy matches the full safety tips panel');
+    t.assert(slot._innerHTML.indexOf('Set your home base') === -1,
+      'stale home-location onboarding reminder is removed');
+    t.assert(slot._innerHTML.indexOf('Add an API key') === -1,
+      'stale API-key onboarding reminder is removed');
   });
 
   await tester.group('meta label shows "3 tips"', (t) => {
@@ -173,8 +194,12 @@ async function runTests() {
     sb.sandbox.window.mountTipsWidget(slot, { locale: 'es' });
     t.assert(slot._innerHTML.includes('Consejos de Hoy'),
       'locale=es: widget.title renders Spanish');
-    t.assert(slot._innerHTML.includes('Empieza con un plan'),
-      'locale=es: card 1 title renders Spanish');
+    t.assert(slot._innerHTML.includes('Revisa las condiciones del sendero'),
+      'locale=es: trail-conditions tip renders Spanish');
+    t.assert(slot._innerHTML.includes('Los diez esenciales'),
+      'locale=es: Ten Essentials tip renders Spanish');
+    t.assert(slot._innerHTML.includes('No dejes rastro'),
+      'locale=es: Leave No Trace tip renders Spanish');
     t.assert(slot._innerHTML.indexOf("Today's Tips") === -1,
       'locale=es does NOT leak English title');
   });
