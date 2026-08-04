@@ -131,6 +131,9 @@ async function runTests() {
       'mount function attached to window.mountSponsorWidget');
     t.assert(/window\.unmountSponsorWidget\s*=/.test(mjsSrc),
       'unmount function attached to window.unmountSponsorWidget');
+    t.assert(mjsSrc.includes('11627_thermarest_neoair_xlite_nxt_solarflare_regular_angle.jpg'), 'Therm-a-Rest uses the current Shopify asset');
+    t.assert(mjsSrc.includes('10955_msr_pocketrocketdeluxe_1.jpg'), 'MSR uses the current Shopify asset');
+    t.assert(mjsSrc.includes('Zpacks-PlexSolo-3-olive_'), 'Zpacks uses the current Shopify asset');
     t.assert(!/f1c40f/.test(mjsSrc),
       'legacy flat-yellow #f1c40f removed');
     t.assert(/sponsor-widget/.test(mjsSrc),
@@ -149,6 +152,7 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('class="sp-hero-img"'), 'renders the sponsored image');
     t.assert(slot._innerHTML.includes('cdn.shopify.com/s/files/1/3004/4846/products/hyperlite-mountain-gear-shelters-ultamid-2'), 'uses the current Shopify-hosted product image rather than a stale storefront asset');
     t.assert(!slot._innerHTML.includes('MG-0919_1800x1800.jpg'), 'does not render the retired Hyperlite asset');
+
     t.assert(/\.sp-hero-card\{[^}]*min-height:302px/.test(slot._innerHTML), 'image-first card has a generous visual stage');
     t.assert(/\.sp-hero-info\{position:absolute;left:0;right:0;bottom:0/.test(slot._innerHTML), 'product details are layered as a bottom caption');
     t.assert(slot._innerHTML.includes('.sp-hero-actions{display:flex;align-items:center;justify-content:flex-end'), 'CTA has a dedicated balanced action row');
@@ -185,6 +189,8 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('aria-label="View UltaMid 2 at Hyperlite Mountain Gear"'),
       'CTA has a product-specific accessible name');
     t.assert(!slot._innerHTML.includes('javascript:'), 'rendered links contain no unsafe javascript protocol');
+    t.assert(!mjsSrc.includes('cascadedesigns.com/cdn/shop/files/'), 'does not retain retired Cascade Designs storefront image paths');
+    t.assert(!mjsSrc.includes('zpacks.com/cdn/shop/files/'), 'does not retain retired Zpacks storefront image paths');
   });
 
   await tester.group('image failure has a product-icon fallback', (t) => {

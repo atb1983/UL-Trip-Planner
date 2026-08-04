@@ -64,11 +64,11 @@
     + '.fc-demo-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
     + '.fc-demo-label{font-size:9px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:var(--warning,#f59e0b);}'
     + '.fc-demo-text{font-size:10px;font-weight:600;line-height:1.3;}'
-    + '.fc-demo-action{min-height:32px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
+    + '.fc-demo-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;min-height:44px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--warning,#f59e0b) 45%,transparent);border-radius:7px;background:color-mix(in srgb,var(--warning,#f59e0b) 14%,transparent);color:var(--text-primary,#f8fafc);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,transform .15s ease;}'
     + '.fc-demo-action:hover{background:color-mix(in srgb,var(--warning,#f59e0b) 24%,transparent);transform:translateY(-1px)}'
     + '.fc-demo-action:focus-visible{outline:2px solid var(--warning,#f59e0b);outline-offset:2px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
-    + '@media (max-width:360px){.fc-demo-notice{align-items:flex-start;flex-wrap:wrap}.fc-demo-action{margin-left:34px}}'
+    + '@media (max-width:360px){.fc-demo-notice{align-items:flex-start;flex-wrap:wrap}.fc-demo-copy{flex-basis:calc(100% - 34px)}.fc-demo-action{margin-left:34px}}'
     // ── Compact header (Forecast first pilot) ────────────────────────
     // The shared .w-h chrome reserves ~28px for the WAM trigger + 6px
     // padding + 10px margin ≈ 45px before content. Scoped override for

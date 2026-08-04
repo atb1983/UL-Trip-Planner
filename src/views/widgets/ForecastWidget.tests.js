@@ -191,6 +191,10 @@ async function runTests() {
     t.assert(/data-forecast-demo/.test(source), 'demo state is marked on the slot');
     t.assert(/Demo data/.test(source), 'demo state has an explicit label');
     t.assert(/computeStatus\('weather'\)/.test(source), 'key status uses the centralized availability seam');
+    t.assert(source.includes('.fc-demo-action{display:inline-flex;'), 'demo action uses inline-flex instead of stretching');
+    t.assert(source.includes('flex:0 0 auto;width:auto;'), 'demo action does not grow to the full notice width');
+    t.assert(source.includes('min-height:44px;'), 'demo action preserves the 44px touch target');
+    t.assert(source.includes('.fc-demo-copy{flex-basis:calc(100% - 34px)}'), 'narrow notices reserve room for the icon while wrapping');
   });
 
   await tester.group('missing location renders useful demo forecast and routes to location setup', (t) => {

@@ -137,10 +137,10 @@
       why: 'Industry-standard inflatable pad — 4-season warmth at 354g.',
       weight: '354g',
       category: 'Sleep System',
-      url: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
+      url: 'https://cascadedesigns.com/products/neoair-xlite-nxt-sleeping-pad',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1c2a1f 40%, #1a2321 100%)',
       accent: '#10b981',
-      image: 'https://cascadedesigns.com/cdn/shop/files/06752_NeoAir_XLite_NXT_Regular_Pump_Sack_Open_1800x1800.jpg',
+      image: 'https://cdn.shopify.com/s/files/1/0574/0642/3174/files/11627_thermarest_neoair_xlite_nxt_solarflare_regular_angle.jpg?v=1724820257',
       alt: 'Therm-a-Rest NeoAir XLite NXT sleeping pad'
     },
     {
@@ -165,10 +165,10 @@
       why: 'Compact canister stove that performs in cold + low fuel conditions.',
       weight: '83g',
       category: 'Cookware',
-      url: 'https://www.msrgear.com/p/pocketrocket-deluxe',
+      url: 'https://cascadedesigns.com/products/pocketrocket-deluxe-stove',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #2a1f1a 40%, #231f1a 100%)',
       accent: '#f59e0b',
-      image: 'https://cascadedesigns.com/cdn/shop/files/13736_PocketRocket_Deluxe_Stove_Hero_1800x1800.jpg',
+      image: 'https://cdn.shopify.com/s/files/1/0574/0642/3174/files/10955_msr_pocketrocketdeluxe_1.jpg?v=1724820261',
       alt: 'MSR PocketRocket Deluxe camping stove'
     },
     {
@@ -179,10 +179,10 @@
       why: 'Lightest 3-season shelter under 600g for fast-and-light trips.',
       weight: '538g',
       category: 'Shelter',
-      url: 'https://zpacks.com/products/plex-solo',
+      url: 'https://zpacks.com/products/plex-solo-tent',
       gradient: 'linear-gradient(135deg, #0f172a 0%, #1a2a2e 40%, #15232a 100%)',
       accent: '#06b6d4',
-      image: 'https://zpacks.com/cdn/shop/files/Plex_Solo_Classic_Tent_1800x1800.jpg',
+      image: 'https://cdn.shopify.com/s/files/1/0004/4652/9572/files/Zpacks-PlexSolo-3-olive_9e01fdef-7d9d-409e-9b0a-7cd05579b355.webp?v=1759761933',
       alt: 'Zpacks Plex Solo ultralight tent'
     }
   ];
