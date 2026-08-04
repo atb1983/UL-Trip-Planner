@@ -896,6 +896,23 @@ function _netSnapshot() {
 }
 
 /**
+ * Humanize the raw Network Information API effectiveType for display
+ * ('4g' → '4G', 'slow-2g' → '2G slow'). Keeps the popover readable for
+ * non-technical users; unknown/empty values fall through unchanged (the
+ * caller renders the em-dash placeholder).
+ */
+function _humanizeEffectiveType(et) {
+  if (typeof et !== 'string' || !et) return '';
+  var map = {
+    'slow-2g': '2G slow',
+    '2g': '2G',
+    '3g': '3G',
+    '4g': '4G'
+  };
+  return map[et.toLowerCase()] || et;
+}
+
+/**
  * Topbar mount: brand on the left, mode badge in the center, status
  * dot on the right. All three zones are read-only (no interactive
  * elements) — the 28px chrome strip has no room for 44×44px touch
@@ -1484,7 +1501,7 @@ function globalMountFooter(container) {
         stateEl.setAttribute('data-net-state', snap.status);
       }
       const speedEl = pop.querySelector('[data-net-speed]');
-      if (speedEl) speedEl.textContent = snap.effectiveType || '—';
+      if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || '—';
       const saveEl = pop.querySelector('[data-net-save]');
       if (saveEl) saveEl.textContent = snap.saveData ? 'ON' : 'OFF';
       const errEl = pop.querySelector('[data-net-error]');

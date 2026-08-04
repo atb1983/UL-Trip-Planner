@@ -84,7 +84,8 @@
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 14px 18px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
-  background: rgba(15,23,42,0.85); backdrop-filter: blur(16px);
+  background: rgba(15,23,42,0.85); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent); backdrop-filter: blur(16px);
   flex-shrink: 0; flex-wrap: wrap; position: relative; z-index: 10;
 }
 .mp-header-title {
@@ -135,7 +136,8 @@
 /* ── Popovers (tile, overlays, more) ────────────────────────────── */
 .mp-popover {
   position: absolute; top: calc(100% + 6px); left: 0; width: 180px;
-  background: rgba(15,23,42,0.95); border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(15,23,42,0.95); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent); border: 1px solid rgba(255,255,255,0.12);
   border-radius: var(--radius-sm, 8px); padding: 6px; z-index: 9999;
   box-shadow: 0 12px 30px rgba(0,0,0,0.5);
   backdrop-filter: blur(16px);
@@ -548,7 +550,8 @@
 }
 /* Pending-marker tooltip — clean white-on-dark label, readable */
 .mp-pending-tooltip {
-  background: rgba(15,23,42,0.92) !important;
+  background: rgba(15,23,42,0.92) !important; /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) !important;
   border: 1px solid rgba(255,255,255,0.15) !important;
   color: #f8fafc !important;
   font-size: 11px !important; font-weight: 700 !important;
@@ -563,7 +566,8 @@
 /* ── Transport mode popover (triggered from Calculate Route) ── */
 .mp-transport-popover {
   position: absolute; bottom: calc(100% + 8px); left: 0; right: 0;
-  background: rgba(15,23,42,0.97);
+  background: rgba(15,23,42,0.97); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 97%, transparent);
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: var(--radius-sm, 8px);
   padding: 6px; z-index: 100;

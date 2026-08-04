@@ -546,7 +546,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .td-custom-name,
 .td-custom-intensity {
   padding: 6px 10px;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(15, 23, 42, 0.6); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 6px;
   color: var(--text-primary, #f8fafc);
@@ -587,7 +588,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     linear-gradient(135deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.55) 100%),
     radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.25) 0%, transparent 60%),
     radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.25) 0%, transparent 60%),
-    #0b0f19;
+    var(--bg, #0b0f19);
   display: flex;
   align-items: flex-end;
   padding: 16px;
@@ -607,7 +608,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.15) 40%, rgba(15, 23, 42, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.15) 40%, rgba(15, 23, 42, 0.72) 100%); /* pre-color-mix fallback */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg, #0b0f19) 35%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 15%, transparent) 40%, color-mix(in srgb, var(--bg, #0b0f19) 72%, transparent) 100%);
 }
 
 .insp-content {
@@ -706,7 +708,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .mini-stat {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(15, 23, 42, 0.4); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 40%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   padding: 10px 8px;

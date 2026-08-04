@@ -100,3 +100,18 @@ test('current byte-parity (source == mirror) holds', async () => {
   const mir = await readFile('public/js/i18n-dict.mjs', 'utf-8');
   assert.equal(src, mir, 'source and mirror must be byte-identical');
 });
+
+test('geolocation diagnostics keys exist in BOTH locale blocks (2 each)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  const keys = [
+    'dashboard.location.toast.insecure',
+    'dashboard.location.toast.iframe',
+    'dashboard.location.toast.blocked',
+    'dashboard.location.toast.supported',
+  ];
+  for (const key of keys) {
+    const count = (src.match(new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length;
+    assert.equal(count, 2, `key '${key}' should appear twice (en + es); got ${count}`);
+  }
+});

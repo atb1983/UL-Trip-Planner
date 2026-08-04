@@ -150,6 +150,10 @@ function loadPanel(file, mockWindow) {
     clearInterval: function () {},
     document: mock.document,
     window: mock.window,
+    // Hoist the mock storage as a bare global too — panel mount paths
+    // read `localStorage` directly (not window.localStorage), matching
+    // the browser where the two are the same binding.
+    localStorage: mock.window.localStorage,
   };
   vm.createContext(sandbox);
   vm.runInContext(stripEsm(src), sandbox);
@@ -322,6 +326,106 @@ async function runTests() {
           'FavouritesPanel does not call the legacy globalOpenMapView() modal');
         t.assert(!/window\.globalShowPanel\s*\(\s*[\'\"]map[\'\"]/.test(executableFavouritesSrc),
           'FavouritesPanel does not use the static globalShowPanel map fallback');
+      }
+    }
+  });
+
+  // ─── NotificationsConfigPanel reskin regression (07-2026) ───────────
+  //
+  // The config panel was reskinned: header hero (icon + kicker + title),
+  // live summary strip (role=status with a state dot), grouped toggle cards
+  // with right-side switches, per-group count chips, and a locked empty
+  // state when the Notifications plugin is disabled. All legacy wiring
+  // hooks (data-notif-key switches, #notif-cfg-feed-link, cfg-save-badge,
+  // .notif-cfg-sub is-disabled) must survive — the shell mounts the panel
+  // by reading those selectors directly.
+  await tester.group('NotificationsConfigPanel reskin: markup + wiring hooks (regression)', (t) => {
+    const win = loadPanel('NotificationsConfigPanel.mjs', {
+      globalGetNotificationPrefs: () => ({
+        notificationsEnabled: true,
+        notif_severeWeather: true,
+        notif_tripDay: false,
+      }),
+      globalSetNotificationPref: () => {},
+      globalRightInspector: { mountPanel: () => {} },
+      NOTIFICATION_TYPE_MAP: {
+        severeWeather: { type: 'severeWeather', label: 'Severe weather alerts', icon: '⛈️', desc: 'High wind.', tier: 'basic', defaultOn: true, pluginId: 'weather' },
+        tripDay: { type: 'tripDay', label: 'Trip-day reminders', icon: '📅', desc: '24h reminder.', tier: 'pro', defaultOn: true, pluginId: 'notifications' },
+      },
+      pluginList: [
+        { id: 'weather', label: 'Detailed Forecast', icon: '🌤️' },
+        { id: 'notifications', label: 'Notifications', icon: '🔔' },
+      ],
+    });
+    const panelObj = win.NotificationsConfigPanel;
+    t.assert(panelObj && typeof panelObj.getContent === 'function',
+      'NotificationsConfigPanel is attached to window and exposes getContent()');
+
+    let html = null;
+    try { html = panelObj.getContent({}); } catch (e) { html = null; t.assert(false, 'NotificationsConfigPanel.getContent() does not throw'); return; }
+
+    // New header hero.
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-head') !== -1,
+      'reskin: renders the header hero (notif-cfg-head)');
+    t.assert(typeof html === 'string' && html.indexOf('Alerts &amp; Reminders') !== -1,
+      'reskin: header kicker copy is present');
+
+    // Live summary strip with state dot + role=status.
+    t.assert(typeof html === 'string' && /class="notif-cfg-summary" data-state="[a-z]+" role="status"/.test(html),
+      'reskin: renders the live summary strip with data-state + role=status');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-summary-dot') !== -1,
+      'reskin: summary strip includes the status dot');
+    t.assert(typeof html === 'string' && /alert types enabled/.test(html),
+      'reskin: summary strip shows the enabled-count text');
+
+    // Grouped rows with icon chips + right-side switches.
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group') !== -1,
+      'reskin: renders plugin-grouped sections');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-row-icon') !== -1,
+      'reskin: toggle rows include the icon chip');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-count') !== -1,
+      'reskin: plugin headers include the per-group count chip');
+
+    // Legacy wiring hooks that the shell mount path depends on.
+    t.assert(typeof html === 'string' && html.indexOf('id="notif-cfg-feed-link"') !== -1,
+      'wiring: keeps #notif-cfg-feed-link for the feed opener');
+    t.assert(typeof html === 'string' && html.indexOf('data-cfg-save-badge') !== -1,
+      'wiring: keeps [data-cfg-save-badge] for the flash-save indicator');
+    t.assert(typeof html === 'string' && html.indexOf('data-notif-key="notificationsEnabled"') !== -1,
+      'wiring: keeps the notificationsEnabled master switch');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-sub') !== -1,
+      'wiring: keeps .notif-cfg-sub for master-gated disabling');
+    t.assert(typeof html === 'string' && html.indexOf('aria-label=') !== -1 && html.indexOf('role="switch"') !== -1,
+      'a11y: switches keep role=switch + aria-label');
+
+    // Master row keeps its distinct surface.
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-master') !== -1,
+      'reskin: master switch row keeps its distinct class');
+
+    // Locked empty state when the Notifications plugin is disabled.
+    // The panel's mount reads localStorage 'plugin_notifications' and
+    // renders the locked state when it is 'false'. The sandbox mock
+    // localStorage returns null by default (plugin enabled), so pass a
+    // window whose localStorage getItem returns 'false' for that key.
+    {
+      const lockedStorage = {
+        getItem: (k) => (k === 'plugin_notifications' ? 'false' : null),
+        setItem: () => {},
+        removeItem: () => {},
+      };
+      const winLocked = loadPanel('NotificationsConfigPanel.mjs', { localStorage: lockedStorage });
+      const lockedPanel = winLocked.NotificationsConfigPanel;
+      t.assert(lockedPanel && typeof lockedPanel.mount === 'function',
+        'locked state: NotificationsConfigPanel exposes mount()');
+      const lockedEl = { innerHTML: '' };
+      try {
+        lockedPanel.mount(lockedEl);
+        t.assert(lockedEl.innerHTML.indexOf('notif-cfg-locked') !== -1,
+          'locked state: plugin-disabled panel renders the notif-cfg-locked empty state');
+        t.assert(lockedEl.innerHTML.indexOf('Notifications Disabled') !== -1,
+          'locked state: locked copy is shown');
+      } catch (e) {
+        t.assert(false, 'locked state: mount does not throw (' + (e && e.message ? e.message : 'ok') + ')');
       }
     }
   });

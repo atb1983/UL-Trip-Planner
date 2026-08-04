@@ -24,7 +24,8 @@
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 13px 18px; flex-shrink: 0; flex-wrap: wrap;
   border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
 }
 .sr-header h2 {
   font-family: 'Outfit', sans-serif; font-weight: 800;
@@ -327,7 +328,8 @@
 .sr-detail {
   border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;
-  background: rgba(15,23,42,0.6); max-height: 380px; overflow-y: auto;
+  background: rgba(15,23,42,0.6); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent); max-height: 380px; overflow-y: auto;
   flex-shrink: 0;
 }
 .sr-detail-title {

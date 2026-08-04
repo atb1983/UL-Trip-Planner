@@ -15,7 +15,12 @@
     padding: 1px 16px !important;
     height: 100% !important;
     border-bottom: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    /* Tint-aware: derived from --bg so the active color-tint re-themes the
+       topbar chrome (was hardcoded navy rgba(15,23,42,*) which never changed).
+       The rgba() line is the pre-color-mix fallback (browserslist floors at
+       Chrome 90; color-mix needs 111+) — unsupported browsers keep the navy. */
     background: linear-gradient(180deg, rgba(15, 23, 42, 0.5) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg, #0b0f19) 50%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%, transparent) 100%) !important;
     color: var(--palette-fg, #f8fafc) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-size: 12px !important;

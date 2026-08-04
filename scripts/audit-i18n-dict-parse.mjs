@@ -212,6 +212,30 @@ export async function auditI18nDict() {
     });
   }
 
+  // ------------------------------------------------------------------
+  // Check 9: required geolocation-diagnostics keys present in BOTH
+  // locale blocks (en + es). The geolocation error path depends on
+  // `dashboard.location.toast.{insecure,iframe,blocked,supported}` to
+  // give actionable copy instead of the misleading "not supported"
+  // message. Each key must appear twice (once per locale); a missing
+  // locale would silently fall back to English copy.
+  // ------------------------------------------------------------------
+  const REQUIRED_GEO_KEYS = [
+    'dashboard.location.toast.insecure',
+    'dashboard.location.toast.iframe',
+    'dashboard.location.toast.blocked',
+    'dashboard.location.toast.supported',
+  ];
+  for (const key of REQUIRED_GEO_KEYS) {
+    const count = (srcText.match(new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length;
+    if (count !== 2) {
+      findings.push({
+        kind: 'geo-diagnostics-keys',
+        message: `key '${key}' appears ${count} time(s) (expected 2 — one per en/es locale block). Geolocation diagnostics copy would silently fall back to a single locale.`,
+      });
+    }
+  }
+
   return findings;
 }
 

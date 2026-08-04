@@ -1203,7 +1203,8 @@
     line-height: 1;
     cursor: pointer;
     color: var(--text-secondary, #94a3b8);
-    background: rgba(15, 23, 42, 0.6);
+    background: rgba(15, 23, 42, 0.6); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent);
     border: 1px solid rgba(255, 255, 255, 0.06);
     opacity: 1;
     transition: background 0.18s ease, color 0.18s ease;
@@ -1220,7 +1221,8 @@
 .wam-trigger:hover,
 .wam-open .wam-trigger {
     color: var(--text-primary, #f8fafc);
-    background: rgba(15, 23, 42, 0.85);
+    background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
     border-color: rgba(255, 255, 255, 0.12);
 }
 

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-04T09:11:57.336Z
+  Generated: 2026-08-04T09:49:21.144Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -797,6 +797,10 @@ button, input, select, textarea, label, form { margin: 0; }
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.3px;
+    /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+       from _forms.css which otherwise pushes every CTA down (e.g. the
+       dashboard hero PLAN NEW TRIP button's phantom top gap). */
+    margin: 0;
     text-decoration: none;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s, filter 0.15s;
@@ -2030,7 +2034,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .td-custom-name,
 .td-custom-intensity {
   padding: 6px 10px;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(15, 23, 42, 0.6); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 6px;
   color: var(--text-primary, #f8fafc);
@@ -2071,7 +2076,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     linear-gradient(135deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.55) 100%),
     radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.25) 0%, transparent 60%),
     radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.25) 0%, transparent 60%),
-    #0b0f19;
+    var(--bg, #0b0f19);
   display: flex;
   align-items: flex-end;
   padding: 16px;
@@ -2091,7 +2096,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.15) 40%, rgba(15, 23, 42, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.15) 40%, rgba(15, 23, 42, 0.72) 100%); /* pre-color-mix fallback */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg, #0b0f19) 35%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 15%, transparent) 40%, color-mix(in srgb, var(--bg, #0b0f19) 72%, transparent) 100%);
 }
 
 .insp-content {
@@ -2189,7 +2195,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .mini-stat {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(15, 23, 42, 0.4); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 40%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   padding: 10px 8px;
@@ -3417,7 +3424,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   top: calc(100% + 6px);
   right: 0;
   min-width: 200px;
-  background: rgba(15, 23, 42, 0.96);
+  background: rgba(15, 23, 42, 0.96); /* pre-color-mix fallback */
+  background: color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
@@ -4913,7 +4921,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     line-height: 1;
     cursor: pointer;
     color: var(--text-secondary, #94a3b8);
-    background: rgba(15, 23, 42, 0.6);
+    background: rgba(15, 23, 42, 0.6); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent);
     border: 1px solid rgba(255, 255, 255, 0.06);
     opacity: 1;
     transition: background 0.18s ease, color 0.18s ease;
@@ -4930,7 +4939,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .wam-trigger:hover,
 .wam-open .wam-trigger {
     color: var(--text-primary, #f8fafc);
-    background: rgba(15, 23, 42, 0.85);
+    background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
     border-color: rgba(255, 255, 255, 0.12);
 }
 
@@ -5063,7 +5073,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 #all-gear-manager-root,
 #logic-manager-root,
 #gear-optimizer-rules-container {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 55%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 75%, transparent) 100%) !important;
   border-radius: 16px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   backdrop-filter: blur(16px) saturate(180%) !important;
@@ -5355,7 +5366,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 /* -- Onboarding / empty state --------------------------------------------- */
 .glm-onboarding-overlay {
-  background: radial-gradient(circle, rgba(15, 23, 42, 0.6) 0%, rgba(7, 10, 19, 0.85) 100%) !important;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.6) 0%, rgba(7, 10, 19, 0.85) 100%) !important; /* pre-color-mix fallback */
+  background: radial-gradient(circle, color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5) !important;
@@ -5498,7 +5510,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 /* -- Drawer --------------------------------------------------------------- */
 #gc-drawer {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
@@ -5538,7 +5551,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* -- Panel ---------------------------------------------------------------- */
 .ltm-panel,
 #smc-logic-tuner .ltm-panel {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
@@ -5845,7 +5859,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 .import-modal-card,
 #import-modal-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   padding: 24px !important;
@@ -5882,7 +5897,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .delete-confirm-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(239, 68, 68, 0.15) !important;
   border-radius: 16px !important;
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.08) !important;
@@ -5992,7 +6008,8 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .glm-action-overlay > div,
 #agm-delete-loading-overlay > div,
 #glm-add-rule-loading-overlay > div {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
@@ -6812,7 +6829,8 @@ input.location-input {
       animation: none !important;
     }
     .shared-modal-overlay.panel .shared-modal-card {
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.7) 0%, rgba(8, 12, 24, 0.9) 100%) !important;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.7) 0%, rgba(8, 12, 24, 0.9) 100%) !important; /* pre-color-mix fallback */
+      background: linear-gradient(145deg, color-mix(in srgb, var(--bg, #0b0f19) 70%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 90%, transparent) 100%) !important;
       border: 1px solid rgba(6, 182, 212, 0.2) !important;
       border-radius: 16px !important;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;

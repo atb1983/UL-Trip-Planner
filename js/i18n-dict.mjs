@@ -204,7 +204,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.confirm.desc': "Use your device's GPS to set your home location? This personalises forecasts and daylight tracking.",
     'dashboard.location.confirm.allow': 'ALLOW',
     'dashboard.location.confirm.cancel': 'NOT NOW',
-    'dashboard.location.toast.supported': 'Geolocation is not supported in this browser.',
+    'dashboard.location.toast.supported': 'Location isn\'t available in this browser or on this device.',
+    'dashboard.location.toast.blocked': 'Location is blocked by your browser or device settings. Check site permissions and try again.',
     // BUGFIX: `navigator.geolocation` being undefined usually means a
     // non-secure context (plain HTTP) or a permission-policy-blocked
     // iframe, NOT an unsupported browser. These two keys give the user
@@ -1322,7 +1323,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.location.confirm.desc': '\u00bfUsar GPS para configurar tu ubicaci\u00f3n? Personaliza pron\u00f3sticos y seguimiento de luz diurna.',
     'dashboard.location.confirm.allow': 'PERMITIR',
     'dashboard.location.confirm.cancel': 'AHORA NO',
-    'dashboard.location.toast.supported': 'La geolocalizaci\u00f3n no es compatible con este navegador.',
+    'dashboard.location.toast.supported': 'La ubicaci\u00f3n no est\u00e1 disponible en este navegador o en este dispositivo.',
+    'dashboard.location.toast.blocked': 'La ubicaci\u00f3n est\u00e1 bloqueada por tu navegador o la configuraci\u00f3n del dispositivo. Revisa los permisos del sitio e int\u00e9ntalo de nuevo.',
     // BUGFIX mirror: non-secure context / blocked iframe causes.
     'dashboard.location.toast.insecure': 'La ubicaci\u00f3n requiere una conexi\u00f3n segura (HTTPS). Abre la app mediante https:// o localhost.',
     'dashboard.location.toast.iframe': 'La ubicaci\u00f3n est\u00e1 bloqueada en esta vista incrustada. Abre la app en su propia pesta\u00f1a.',
