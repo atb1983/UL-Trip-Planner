@@ -1055,16 +1055,25 @@ async function runTests() {
       'sign-out modal falls back to the frame document when the parent is cross-origin');
   });
 
-  // ─── Font scale: SINGLE zoom mechanism — ROOT-element zoom. The root
-  // zoom behaves like browser zoom (whole page scales post-layout, so fixed
-  // 100vw×100vh shells, 100vh children and fr tracks stay coherent with no
-  // compensation). A shell-level zoom (html[data-font-scale] #shell …
-  // { zoom }) was tried first: it multiplied descendant used lengths while
-  // the box compensation only fixed the shell's own size, so the grid
-  // overflowed the overflow:hidden clip — footer hidden, width misaligned
-  // (verified in-app at Large, 2026-08-04). This group pins the corrected
-  // contract so a future editor can't reintroduce the regression. ──
-  await tester.group('font scale: single zoom mechanism (root html zoom, no shell-level zoom)', (t) => {
+  // ─── Font scale: SINGLE zoom mechanism — ROOT-element zoom. Root zoom
+  // behaves like browser zoom (whole page scales post-layout, so px/fr/%
+  // lengths and the fixed shell stay coherent with no compensation). Two
+  // regression traps are pinned below:
+  //   1. Shell-level zoom (html[data-font-scale] #shell … { zoom }) was
+  //      tried first: it multiplied descendant used lengths while the box
+  //      compensation only fixed the shell's own size, so the grid
+  //      overflowed the overflow:hidden clip — footer hidden, width
+  //      misaligned (verified in-app at Large, 2026-08-04).
+  //   2. Viewport units (100vh/100vw) on the fixed shell/sheets: Firefox's
+  //      root zoom MULTIPLIES vh/vw on descendants (100vh → zoom ×
+  //      viewport, e.g. 785px on 683px at Large), pushing the footer + the
+  //      rail's bottom-pinned Preferences button below the visible fold
+  //      (verified in a headless Firefox repro, 2026-08-04). The fixed
+  //      shell therefore uses height:100% and sheets inset:0/% — never
+  //      100vh/100vw.
+  // This group pins the corrected contract so a future editor can't
+  // reintroduce either regression. ──
+  await tester.group('font scale: single zoom mechanism (root html zoom, no shell-level zoom, no 100vh shell)', (t) => {
     const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
     const indexShell = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
     // index-shell.html IS the effective mechanism: root zoom per preset.
@@ -1087,6 +1096,28 @@ async function runTests() {
     t.assert(
       !/#shell\.active-new-shell \{ zoom:/.test(shellHtml),
       'Shell.html has NO #shell.active-new-shell { zoom } rules (root zoom is the single mechanism)'
+    );
+    // Firefox-root-zoom trap: the fixed shell must size with % (viewport-
+    // resolved WITHOUT the zoom multiplier), never 100vh/100vw.
+    t.assert(
+      /#shell\.active-new-shell \{[\s\S]*?height: 100%;/.test(shellHtml),
+      'Shell.html sizes the fixed #shell.active-new-shell with height:100%'
+    );
+    t.assert(
+      !/#shell\.active-new-shell \{[\s\S]*?height: 100vh/.test(shellHtml),
+      'Shell.html does NOT use height:100vh on the fixed shell (Firefox root zoom multiplies vh → clipped footer/Preferences)'
+    );
+    // Sheets overlaying the viewport (rail-sheet + sub-panel) must size with
+    // % / inset:0 — 100vw would overflow the zoomed viewport in Firefox.
+    // Structural match on DECLARATIONS only (width/max-width/height: …100vw)
+    // so future comment prose mentioning 100vw can't spuriously fail the
+    // pin. The desktop #shell-inspector rule uses min(480px, 92vw) — 92vw,
+    // not 100vw, and min() caps at 480px, so it is exempt by design.
+    const vwDecl = /(?:width|max-width|height)\s*:\s*[^;}]*?100vw[;}]/;
+    const vwLines = shellHtml.split('\n').filter(line => vwDecl.test(line));
+    t.assert(
+      vwLines.length === 0,
+      `Shell.html has NO 100vw DECLARATIONS on the fixed shell/sheet descendants (got ${vwLines.length}: ${vwLines.join(' | ').slice(0, 120)})`
     );
     // The @supports-not-zoom body-% fallback (old Firefox) is still present.
     t.assert(
