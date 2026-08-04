@@ -22,7 +22,6 @@
  * Tests: src/views/widgets/WidgetActionMenu.tests.js
  */
 
-(function () {
   'use strict';
 
   var MENU_TRIGGER_CLASS = 'wam-trigger';
@@ -627,4 +626,6 @@
     };
   }
 
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { attach, closeMenu, detach, openMenu };

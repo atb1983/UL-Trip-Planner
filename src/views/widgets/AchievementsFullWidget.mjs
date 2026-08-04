@@ -2,7 +2,7 @@
  * AchievementsFullWidget.mjs — Extended Achievements inspector panel.
  * Visual reskin with clean layout.
  */
-(function () {
+
   'use strict';
 
   var BADGE_META = {
@@ -147,4 +147,6 @@
       window.WidgetRegistry.register('AchievementsFull', { mount: mountAchievementsFull, unmount: unmountAchievementsFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountAchievementsFull, unmountAchievementsFull };

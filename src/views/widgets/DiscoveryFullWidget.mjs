@@ -2,7 +2,7 @@
  * DiscoveryFullWidget.mjs — Extended Discovery inspector panel.
  * Shows full discovery list of places to explore.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="discovery" id="at-insp-discovery" role="region" aria-labelledby="at-insp-discovery-title">' +
@@ -53,4 +53,6 @@
       window.WidgetRegistry.register('DiscoveryFull', { mount: mountDiscoveryFull, unmount: unmountDiscoveryFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountDiscoveryFull, unmountDiscoveryFull };

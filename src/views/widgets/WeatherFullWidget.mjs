@@ -22,7 +22,6 @@
  *   - _resolveHomeCoords for dashboard context
  */
 
-(function () {
   'use strict';
 
   // ─── Escaping helper ────────────────────────────────────────────────
@@ -351,4 +350,6 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountWeatherFull, unmountWeatherFull };

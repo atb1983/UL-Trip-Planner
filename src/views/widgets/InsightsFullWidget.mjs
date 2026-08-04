@@ -9,7 +9,7 @@
  *   window.mountInsightsFull(slotEl, props) -> fills slot.innerHTML + hydrates
  *   window.unmountInsightsFull(slotEl) -> clears slot
  */
-(function () {
+
   'use strict';
 
   var TEMPLATE =
@@ -290,4 +290,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountInsightsFull, unmountInsightsFull };

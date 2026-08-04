@@ -2,7 +2,7 @@
  * LunarPhaseFullWidget.mjs — Extended Lunar Forecast inspector panel.
  * Shows detailed moon phase, illumination, rise/set times, and night-hike advisories.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="lunar" id="at-insp-lunar" role="region" aria-labelledby="at-insp-lunar-title">' +
@@ -88,4 +88,6 @@
       window.WidgetRegistry.register('LunarPhaseFull', { mount: mountLunarPhaseFull, unmount: unmountLunarPhaseFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountLunarPhaseFull, unmountLunarPhaseFull };

@@ -21,7 +21,6 @@
  * CSS lives in ActiveTripView.html under .at-insp-pitch-* + .pg-* namespaces.
  */
 
-(function () {
   'use strict';
 
   function _esc(s) {
@@ -646,4 +645,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { HEADER_TEMPLATE, mountPitchFull, unmountPitchFull };

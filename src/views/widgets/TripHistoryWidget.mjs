@@ -20,12 +20,11 @@
  *   - Reads 'trip_dialed_pastLogs_cache' (completed trip logs)
  *
  * Conventions (mirrors DashboardView.mjs + sibling widgets + AGENTS.md):
- *   - NO `import` statements (GAS include-pipeline gotcha).
+ *   - ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  *   - NO `export` statements (window-attached; tests use vm.runInContext).
  *   - Auto-attaches to window at module init.
  */
 
-(function () {
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
@@ -306,4 +305,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountTripHistoryWidget, refreshTripHistoryWidget, unmountTripHistoryWidget };

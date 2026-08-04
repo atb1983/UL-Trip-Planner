@@ -12,11 +12,10 @@
  *   window.unmountSupportWidget(slotEl)    → clears slot
  *
  * Conventions (mirrors sibling widgets + AGENTS.md):
- *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
+ *   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge assignments kept for legacy callers.
  *   - Window-attached; tests use vm.runInContext.
  */
 
-(function () {
   'use strict';
 
   var SUPPORT_CSS = ''
@@ -98,4 +97,6 @@
       }
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountSupportWidget, unmountSupportWidget };

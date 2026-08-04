@@ -38,6 +38,15 @@ class SimpleTester {
 
 const source = fs.readFileSync(path.join(__dirname, 'InspirationWidget.mjs'), 'utf8');
 
+// PR-R4.5 Slice 1: the widget is now a real ESM module (top-level `export`).
+// The vm sandbox executes classic scripts, so strip import/export lines
+// before evaluating — same pattern as the other widget test suites.
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
 function buildSlot() {
   const slot = {
     _innerHTML: '',
@@ -96,7 +105,7 @@ function buildSandbox(options) {
     Date
   };
   vm.createContext(sandbox);
-  vm.runInContext(source, sandbox);
+  vm.runInContext(stripEsm(source), sandbox);
   return { sandbox, callbacks, timers };
 }
 

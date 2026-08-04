@@ -15,7 +15,6 @@
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
-(function () {
   'use strict';
 
   // ── i18n helpers (mirrors SupportFull/SupportWidget) ─────────────────
@@ -221,4 +220,6 @@
       window.WidgetRegistry.register('GearWeightFull', { mount: mountGearWeightFull, unmount: unmountGearWeightFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountGearWeightFull, unmountGearWeightFull };

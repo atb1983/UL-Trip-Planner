@@ -2,7 +2,7 @@
  * SponsorFullWidget.mjs — Extended Sponsor inspector panel.
  * Shows detailed sponsor gear recommendations and links.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="sponsor" id="at-insp-sponsor" role="region" aria-labelledby="at-insp-sponsor-title">' +
@@ -50,4 +50,6 @@
       window.WidgetRegistry.register('SponsorFull', { mount: mountSponsorFull, unmount: unmountSponsorFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountSponsorFull, unmountSponsorFull };

@@ -889,6 +889,24 @@ function build() {
     });
   }
 
+  // PR-R4.5 Slice 1: widget .mjs modules → public/js/widgets/.
+  // index-shell.html imports them as `/js/widgets/<Name>.mjs` (the same
+  // root-absolute runtime contract as `/js/*` above). The widget files are
+  // no longer inlined into the shared module block — each is a real ESM
+  // module with its own scope, imported by index-shell.html.
+  const widgetsDir = path.join(COMPONENTS_DIR, 'src', 'views', 'widgets');
+  if (fs.existsSync(widgetsDir)) {
+    const publicWidgetsDir = path.join(PUBLIC_DIR, 'js', 'widgets');
+    if (!fs.existsSync(publicWidgetsDir)) {
+      fs.mkdirSync(publicWidgetsDir, { recursive: true });
+    }
+    const widgetFiles = fs.readdirSync(widgetsDir).filter(f => f.endsWith('.mjs') && !f.endsWith('.tests.js'));
+    widgetFiles.forEach(file => {
+      fs.copyFileSync(path.join(widgetsDir, file), path.join(publicWidgetsDir, file));
+      console.log(`  ✓ Copied: js/widgets/${file}`);
+    });
+  }
+
   // Copy the external client presenter mirror to public/. ApiKeyManager is
   // authored as ESM under src/legacy/, but its compatibility URL remains a
   // classic script, so strip the module keyword while generating the mirror.

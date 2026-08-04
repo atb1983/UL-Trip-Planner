@@ -2,7 +2,7 @@
  * DebriefFullWidget.mjs — Trip Summary inspector panel.
  * Extracted from ActiveTripView.mjs AT_INSPECTOR_DEBRIEF_TEMPLATE + hydration.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="debrief" id="at-insp-debrief" role="region" aria-labelledby="at-insp-debrief-title">' +
@@ -82,4 +82,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountDebriefFull, unmountDebriefFull };

@@ -13,7 +13,6 @@
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
-(function () {
   'use strict';
 
   var SUPPORT_URL = 'https://www.buymeacoffee.com/tripdialed';
@@ -113,4 +112,6 @@
       window.WidgetRegistry.register('SupportFull', { mount: mountSupportFull, unmount: unmountSupportFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountSupportFull, unmountSupportFull };

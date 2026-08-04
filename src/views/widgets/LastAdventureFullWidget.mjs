@@ -2,7 +2,7 @@
  * LastAdventureFullWidget.mjs — Extended Last Adventure inspector panel.
  * Shows full trip details, stats breakdown, and journal highlights.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="last-adventure" id="at-insp-last-adventure" role="region" aria-labelledby="at-insp-last-adventure-title">' +
@@ -91,4 +91,6 @@
       window.WidgetRegistry.register('LastAdventureFull', { mount: mountLastAdventureFull, unmount: unmountLastAdventureFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountLastAdventureFull, unmountLastAdventureFull };

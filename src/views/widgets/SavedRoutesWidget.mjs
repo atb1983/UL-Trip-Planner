@@ -19,10 +19,9 @@
  *
  * Data source: localStorage key `td_saved_routes` (same as SavedRoutesPanel).
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   var SR_CSS = ''
@@ -292,4 +291,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountSavedRoutesWidget, refreshSavedRoutesWidget, unmountSavedRoutesWidget };

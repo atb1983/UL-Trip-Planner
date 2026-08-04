@@ -12,11 +12,10 @@
  *   window.unmountAchievementsWidget(slotEl)
  *   window.refreshAchievementsWidget(slotEl, data)
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  * Tests: src/views/widgets/AchievementsWidget.tests.js
  */
 
-(function () {
   'use strict';
 
   var BADGE_META = (typeof window !== 'undefined' && window.__achBadgeMeta) || {
@@ -330,4 +329,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountAchievementsWidget, refreshAchievementsWidget, unmountAchievementsWidget };

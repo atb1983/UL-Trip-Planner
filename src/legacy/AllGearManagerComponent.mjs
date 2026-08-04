@@ -77,13 +77,13 @@ export var Component_AllGearManager = {
           </p>
 
           <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
-            <button onclick="window._confirmLoadSampleGear()" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <button data-agm-action="load-sample" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📥 Load Recommended Gear
             </button>
-            <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <button data-agm-action="import-csv" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📁 Import from CSV
             </button>
-            <button onclick="window.globalShowAddGearModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <button data-agm-action="add-gear" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               ➕ Add Item Manually
             </button>
           </div>
@@ -415,7 +415,13 @@ export var Component_AllGearManager = {
 
     const escapeHtmlAttr = (str) => {
       if (!str) return '';
-      return str.toString().replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      // `&` first so it can never be re-parsed as an entity reference
+      // once the value lands inside an HTML attribute (data-agm-* payloads
+      // are read back via dataset, which entity-decodes).
+      return str.toString()
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     };
 
     // Gather unique brands and categories for autocompletion suggestions
@@ -433,40 +439,40 @@ export var Component_AllGearManager = {
 
     const renderTableHeaderHtml = (count = itemsList.length) => `
       <tr>
-        <th class="col-gear-select"><input type="checkbox" id="agm-select-all" onclick="window.globalToggleSelectAllGear(this)"></th>
+        <th class="col-gear-select"><input type="checkbox" id="agm-select-all" data-agm-action="select-all"></th>
         <th class="col-gear-img">📷 Img</th>
-        <th class="col-gear-name" onclick="window.globalSortGearTable('col-gear-name', event)" style="cursor: pointer;">
+        <th class="col-gear-name" data-agm-action="sort" data-agm-col="col-gear-name" style="cursor: pointer;">
           <div class="header-title-wrap">
             <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
-            <button id="trigger-filter-name" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('name', event)" title="Filter Name">🔍</button>
-            <div id="popover-filter-name" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <button id="trigger-filter-name" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="name" title="Filter Name">🔍</button>
+            <div id="popover-filter-name" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
-        <th class="col-gear-brand" onclick="window.globalSortGearTable('col-gear-brand', event)" style="cursor: pointer;">
+        <th class="col-gear-brand" data-agm-action="sort" data-agm-col="col-gear-brand" style="cursor: pointer;">
           <div class="header-title-wrap">
             <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
-            <button id="trigger-filter-brand" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('brand', event)" title="Filter Brand">🔍</button>
-            <div id="popover-filter-brand" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <button id="trigger-filter-brand" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="brand" title="Filter Brand">🔍</button>
+            <div id="popover-filter-brand" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <input type="text" id="header-filter-brand" placeholder="Filter brand..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
-        <th class="col-gear-category" onclick="window.globalSortGearTable('col-gear-category', event)" style="cursor: pointer;">
+        <th class="col-gear-category" data-agm-action="sort" data-agm-col="col-gear-category" style="cursor: pointer;">
           <div class="header-title-wrap">
             <span>📂 Category <span class="sort-indicator">⇅</span><span class="agm-tier-legend" data-legend="Tier legend:&#10;🔵 wear   (clothing layers)&#10;🟣 shelter (tent, pad, bag)&#10;🟠 tech    (electronics)&#10;🟡 food    (cooking, food)&#10;🟢 hydration (filters, bottles)&#10;🔴 safety  (first aid, tools)" aria-label="Tier color legend">?</span></span>
-            <button id="trigger-filter-category" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('category', event)" title="Filter Category">🔍</button>
-            <div id="popover-filter-category" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <button id="trigger-filter-category" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="category" title="Filter Category">🔍</button>
+            <div id="popover-filter-category" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
-        <th class="col-gear-weight" onclick="window.globalSortGearTable('col-gear-weight', event)" style="cursor: pointer;">
+        <th class="col-gear-weight" data-agm-action="sort" data-agm-col="col-gear-weight" style="cursor: pointer;">
           <div class="header-title-wrap">
             <span>⚖️ Weight <span class="sort-indicator">⇅</span></span>
-            <button id="trigger-filter-weight" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('weight', event)" title="Filter Weight">🔍</button>
-            <div id="popover-filter-weight" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <button id="trigger-filter-weight" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="weight" title="Filter Weight">🔍</button>
+            <div id="popover-filter-weight" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <div class="range-filter-row">
                 <input type="number" id="header-filter-weight-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable(undefined, this)" onchange="window.globalFilterGearTable(undefined, this)">
                 <span>-</span>
@@ -478,8 +484,8 @@ export var Component_AllGearManager = {
         <th class="col-gear-desc">
           <div class="header-title-wrap">
             <span>📝 Description</span>
-            <button id="trigger-filter-desc" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('desc', event)" title="Filter Description">🔍</button>
-            <div id="popover-filter-desc" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <button id="trigger-filter-desc" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="desc" title="Filter Description">🔍</button>
+            <div id="popover-filter-desc" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
@@ -488,10 +494,10 @@ export var Component_AllGearManager = {
           <div class="header-title-wrap">
             <div style="display: flex; align-items: center; gap: 4px;">
               <span>⚙️ Type</span>
-              <button id="trigger-filter-wtype" class="header-filter-trigger" onclick="window.globalToggleHeaderFilterPopover('wtype', event)" title="Filter Type">🔍</button>
+              <button id="trigger-filter-wtype" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="wtype" title="Filter Type">🔍</button>
             </div>
             <!-- total-badge relocated to top-right corner of the table column (see .floating-corner) -->
-            <div id="popover-filter-wtype" class="header-filter-popover hidden" onclick="event.stopPropagation()">
+            <div id="popover-filter-wtype" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <select id="header-filter-wtype" class="header-filter-input" onchange="window.globalFilterGearTable(undefined, this)">
                 <option value="">All Types</option>
                 <option value="0">Carry</option>
@@ -506,11 +512,11 @@ export var Component_AllGearManager = {
 
     const renderRowHtml = (item, idx) => {
       const linkHtml = item.url
-        ? `<a href="${item.url}" target="_blank" onclick="event.stopPropagation()" class="gear-url-link" title="View product link">🔗</a>`
+        ? `<a href="${item.url}" target="_blank" data-agm-action="stop-prop" class="gear-url-link" title="View product link">🔗</a>`
         : `<span class="gear-url-link disabled" style="opacity: 0.25; cursor: default; filter: grayscale(1); margin-left: 4px;" title="No product link available">🔗</span>`;
 
       const mainImg = item.imgUrl
-        ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" onclick="window.globalShowImagePreview('${item.imgUrl}', '${item.name.replace(/'/g, "\\'")}', event)"></div>`
+        ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" data-agm-action="image-preview" data-agm-img="${escapeHtmlAttr(item.imgUrl)}" data-agm-name="${escapeHtmlAttr(item.name)}"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
 
       const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">
@@ -543,7 +549,7 @@ export var Component_AllGearManager = {
 
       return `
         <tr class="agm-gear-row"
-            onclick="window.globalHandleRowClick(this, event)"
+            data-agm-action="row-click"
             style="cursor: pointer;"
             data-id="${item.id || ''}"
             data-price="${escapeHtmlAttr(item.price || '')}"
@@ -564,11 +570,11 @@ export var Component_AllGearManager = {
             data-tags="${escapeHtmlAttr(JSON.stringify(tagsList))}"
             data-search="${escapeHtmlAttr(searchStr)}">
           <td class="col-gear-select">
-            <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
+            <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" data-agm-action="row-select">
           </td>
           <td class="col-gear-img">${imgCell}</td>
 
-          <td class="col-gear-name agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+          <td class="col-gear-name agm-editable-cell" data-agm-action="cell-edit">
             <div class="view-mode">
               <div class="gear-item-name-wrap">
                 <span class="gear-item-name-text">${item.name}</span>
@@ -580,14 +586,14 @@ export var Component_AllGearManager = {
               <div class="cell-edit-wrapper">
                 <input type="text" class="agm-inline-input agm-input-name" placeholder="Item Name" value="${escapeHtmlAttr(item.name)}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
                 <div class="cell-actions">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                  <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
+                  <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
                 </div>
               </div>
             </div>
           </td>
 
-          <td class="col-gear-brand agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+          <td class="col-gear-brand agm-editable-cell" data-agm-action="cell-edit">
             <div class="view-mode">
               <span>${item.brand || '-'}</span>
               <span class="cell-pencil">✏️</span>
@@ -596,14 +602,14 @@ export var Component_AllGearManager = {
               <div class="cell-edit-wrapper">
                 <input type="text" class="agm-inline-input agm-input-brand" list="agm-brand-suggestions" value="${escapeHtmlAttr(item.brand || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
                 <div class="cell-actions">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                  <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
+                  <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
                 </div>
               </div>
             </div>
           </td>
 
-          <td class="col-gear-category agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+          <td class="col-gear-category agm-editable-cell" data-agm-action="cell-edit">
             <div class="view-mode">
               ${getCategoryBadge(item.category || 'Other')}
               <span class="cell-pencil">✏️</span>
@@ -612,14 +618,14 @@ export var Component_AllGearManager = {
               <div class="cell-edit-wrapper">
                 <input type="text" class="agm-inline-input agm-input-category" list="agm-category-suggestions" value="${escapeHtmlAttr(item.category || '')}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
                 <div class="cell-actions">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                  <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
+                  <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
                 </div>
               </div>
             </div>
           </td>
 
-          <td class="col-gear-weight agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+          <td class="col-gear-weight agm-editable-cell" data-agm-action="cell-edit">
             <div class="view-mode">
               <span class="badge-weight">${weightDisplay}</span>
               <span class="cell-pencil">✏️</span>
@@ -629,13 +635,13 @@ export var Component_AllGearManager = {
                 <input type="number" step="any" class="agm-inline-input agm-input-weight" value="${item.weight || 0}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
                 <span class="agm-weight-unit-label" style="font-size: 10px; color: #888;">g</span>
                 <div class="cell-actions">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                  <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
+                  <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
                 </div>
               </div>
             </div>
           </td>
-          <td class="col-gear-desc agm-editable-cell" onclick="window.globalStartCellEdit(this, event)">
+          <td class="col-gear-desc agm-editable-cell" data-agm-action="cell-edit">
             <div class="view-mode">
               <div class="gear-desc-text" title="${cleanDesc}">${item.desc || '-'}</div>
               <span class="cell-pencil">✏️</span>
@@ -644,8 +650,8 @@ export var Component_AllGearManager = {
               <div class="cell-edit-wrapper" style="align-items: center;">
                 <textarea class="agm-inline-textarea agm-input-desc" style="height: 36px; resize: vertical;" onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); window.globalSaveCellEdit(this, event); } else if(event.key==='Escape') { window.globalCancelCellEdit(this, event); }">${item.desc || ''}</textarea>
                 <div class="cell-actions" style="flex-direction: column; gap: 4px;">
-                  <span class="cell-action-btn" onclick="window.globalSaveCellEdit(this, event)" title="Save">✔️</span>
-                  <span class="cell-action-btn" onclick="window.globalCancelCellEdit(this, event)" title="Cancel">❌</span>
+                  <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
+                  <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
                 </div>
               </div>
             </div>
@@ -677,7 +683,7 @@ export var Component_AllGearManager = {
 
         return `
           <div class="agm-gear-row agm-gear-card" 
-            onclick="window.globalHandleRowClick(this, event)"
+            data-agm-action="row-click"
             data-id="${item.id}"
             data-price="${escapeHtmlAttr(item.price || '')}"
             data-index="${idx}"
@@ -700,15 +706,15 @@ export var Component_AllGearManager = {
             
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <div style="display: flex; align-items: center; gap: 8px;">
-                <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" onclick="window.globalToggleGearRowSelect(event)">
+                <input type="checkbox" class="agm-row-select" data-name="${escapeHtmlAttr(item.name)}" data-agm-action="row-select">
                 <div>
                   <span class="badge-brand" style="font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase;">${escapeHtmlAttr(item.brand || 'No Brand')}</span>
                   <div class="gear-item-name-text" style="font-size: 13px; font-weight: 800; color: #fff; margin-top: 2px;">${escapeHtmlAttr(item.name)}</div>
                 </div>
               </div>
               <div style="display: flex; gap: 4px;">
-                <button type="button" class="btn-icon" onclick="window.globalShowEditGearModal('${item.id}')" title="Edit Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; color: #ccc;">✏️</button>
-                <button type="button" class="btn-icon danger" onclick="window._confirmDeleteGearItem('${item.id}')" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
+                <button type="button" class="btn-icon" data-agm-action="edit-gear" data-agm-id="${escapeHtmlAttr(item.id)}" title="Edit Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; cursor: pointer; color: #ccc;">✏️</button>
+                <button type="button" class="btn-icon danger" data-agm-action="delete-gear" data-agm-id="${escapeHtmlAttr(item.id)}" title="Delete Item" style="width: 24px; height: 24px; font-size: 10px; background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.25); border-radius: 6px; cursor: pointer; color: #ff7675;">🗑️</button>
               </div>
             </div>
 
@@ -752,7 +758,7 @@ export var Component_AllGearManager = {
               <thead>${renderTableHeaderHtml(groups[cat].length)}</thead>
               <tbody>
                 ${groupRows}
-                <tr class="agm-create-gear-row" onclick="window.globalShowAddGearModalWithPrefilledCategory('${escapeHtmlAttr(cat)}')">
+                <tr class="agm-create-gear-row" data-agm-action="add-gear-cat" data-agm-cat="${escapeHtmlAttr(cat)}">
                   <td colspan="8" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02); border: none;">
                     <button style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s ease;">➕ Create New Gear Item</button>
                   </td>
@@ -784,13 +790,13 @@ export var Component_AllGearManager = {
                   </p>
 
                   <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 280px;">
-                    <button onclick="window._confirmLoadSampleGear()" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                    <button data-agm-action="load-sample" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                       📥 Load Recommended Gear
                     </button>
-                    <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'gear');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                    <button data-agm-action="import-csv" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                       📁 Import from CSV
                     </button>
-                    <button onclick="window.globalShowAddGearModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+                    <button data-agm-action="add-gear" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                       ➕ Add Item Manually
                     </button>
                   </div>
@@ -817,31 +823,31 @@ export var Component_AllGearManager = {
               <div class="settings-row">
                 <span class="settings-label">Weight Unit</span>
                 <div class="agm-unit-toggle" style="margin: 0;">
-                  <button id="agm-settings-unit-g" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('g')" title="Grams">g</button>
-                  <button id="agm-settings-unit-oz" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('oz')" title="Ounces">oz</button>
+                  <button id="agm-settings-unit-g" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active-unit' : ''}" data-agm-action="weight-unit" data-agm-unit="g" title="Grams">g</button>
+                  <button id="agm-settings-unit-oz" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active-unit' : ''}" data-agm-action="weight-unit" data-agm-unit="oz" title="Ounces">oz</button>
                 </div>
               </div>
               <!-- View Mode Layout -->
               <div class="settings-row">
                 <span class="settings-label">View Layout</span>
                 <div class="agm-unit-toggle" style="margin: 0; display: flex;">
-                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('list')" title="Single List Layout" style="flex: 1;">📋</button>
-                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('grouped')" title="Grouped by Category" style="flex: 1;">🗂️</button>
-                  <button id="agm-view-btn-grid" class="agm-unit-btn ${viewMode === 'grid' ? 'active-unit' : ''}" onclick="window.globalSetAgmViewMode('grid')" title="Visual Grid Layout" style="flex: 1;">田</button>
+                  <button id="agm-view-btn-list" class="agm-unit-btn ${viewMode === 'list' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="list" title="Single List Layout" style="flex: 1;">📋</button>
+                  <button id="agm-view-btn-grouped" class="agm-unit-btn ${viewMode === 'grouped' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="grouped" title="Grouped by Category" style="flex: 1;">🗂️</button>
+                  <button id="agm-view-btn-grid" class="agm-unit-btn ${viewMode === 'grid' ? 'active-unit' : ''}" data-agm-action="view-mode" data-agm-mode="grid" title="Visual Grid Layout" style="flex: 1;">田</button>
                 </div>
               </div>
               <!-- Font Size -->
               <div class="settings-row">
                 <span class="settings-label">Font Size</span>
                 <div class="agm-font-adjust" style="margin: 0;">
-                  <button class="agm-font-btn font-dec" onclick="window.globalAdjustGearTableFont(-1)" title="Decrease font size">A−</button>
-                  <button class="agm-font-btn font-inc" onclick="window.globalAdjustGearTableFont(1)" title="Increase font size">A+</button>
+                  <button class="agm-font-btn font-dec" data-agm-action="adjust-font" data-agm-delta="-1" title="Decrease font size">A−</button>
+                  <button class="agm-font-btn font-inc" data-agm-action="adjust-font" data-agm-delta="1" title="Increase font size">A+</button>
                 </div>
               </div>
               <!-- Sticky Headers Toggle -->
               <div class="settings-row">
                 <span class="settings-label">Sticky Headers</span>
-                <input type="checkbox" id="agm-sticky-headers-toggle" onclick="window.globalToggleAgmStickyHeaders(this.checked)" style="cursor: pointer; margin: 0;" checked>
+                <input type="checkbox" id="agm-sticky-headers-toggle" data-agm-action="sticky-headers" style="cursor: pointer; margin: 0;" checked>
               </div>
             </div>
           </div>
@@ -856,9 +862,9 @@ export var Component_AllGearManager = {
                   <span>Get CSV from PackWizard.com 🧙‍♂️</span>
                 </a>
               </div>
-              <button type="button" class="settings-import-btn" onclick="window.globalClickSelectFile()">📥 Import CSV</button>
+              <button type="button" class="settings-import-btn" data-agm-action="select-file">📥 Import CSV</button>
               <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
-              <button type="button" class="settings-import-btn" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;" onclick="window.globalExportGearLibraryToCsv()" title="Export gear library as CSV file">📥 Export Gear Library CSV</button>
+              <button type="button" class="settings-import-btn" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;" data-agm-action="export-csv" title="Export gear library as CSV file">📥 Export Gear Library CSV</button>
             </div>
           </div>
         </div>
@@ -877,8 +883,8 @@ export var Component_AllGearManager = {
             </div>
             <div class="gc-head-actions" style="display: flex; gap: 8px;">
               <div class="gc-unit-toggle gc-unit-global" role="group" aria-label="Weight unit" style="display: flex; background: rgba(0,0,0,0.2); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 8px; padding: 2px;">
-                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('g')" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">g</button>
-                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('oz')" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">oz</button>
+                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active-unit' : ''}" data-agm-action="weight-unit" data-agm-unit="g" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">g</button>
+                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active-unit' : ''}" data-agm-action="weight-unit" data-agm-unit="oz" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">oz</button>
               </div>
             </div>
           </div>
@@ -895,13 +901,13 @@ export var Component_AllGearManager = {
                        onkeyup="window.globalFilterGearTable(this.value)">
               </div>
               <div class="agm-stats-wrap">
-                <button id="agm-clear-filters" class="agm-clear-btn hidden" onclick="window.globalClearAllGearFilters()" title="Clear all filters">✕ Clear Filters</button>
+                <button id="agm-clear-filters" class="agm-clear-btn hidden" data-agm-action="clear-filters" title="Clear all filters">✕ Clear Filters</button>
                 <div class="agm-stat-badge total-badge floating-corner" aria-label="Total items in inventory">
                   <span class="badge-dot"></span>
                   <span class="badge-label">${items.length} items</span>
                 </div>
-                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalShowAddGearModal()" style="background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%); border-color: rgba(30,132,73,0.5);" title="Create New Item">➕ Add Item</button>
-                <button type="button" class="agm-settings-toggle-btn" onclick="window.globalToggleAllGearSettingsPanel()" title="Master Settings">⚙️ Settings</button>
+                <button type="button" class="agm-settings-toggle-btn" data-agm-action="add-gear" style="background: linear-gradient(135deg, #27ae60 0%, #1e8449 100%); border-color: rgba(30,132,73,0.5);" title="Create New Item">➕ Add Item</button>
+                <button type="button" class="agm-settings-toggle-btn" data-agm-action="toggle-settings" title="Master Settings">⚙️ Settings</button>
                 <div id="agm-loading-spinner" class="spinner hidden" title="Loading…"></div>
               </div>
             </div>
@@ -910,13 +916,13 @@ export var Component_AllGearManager = {
             <div id="agm-bulk-bar" class="agm-bulk-bar hidden">
               <span id="agm-bulk-count" class="agm-bulk-count" data-total="0">0 of 0 selected</span>
               <div class="agm-segment-control bulk-segment-control" style="margin-right: 8px;">
-                <button class="agm-segment-btn btn-carry" onclick="window.globalBulkWeightTypeAction(0)" title="Set selected to Carry">🎒 Carry</button>
-                <button class="agm-segment-btn btn-worn" onclick="window.globalBulkWeightTypeAction(1)" title="Set selected to Worn 👕">👕 Worn</button>
-                <button class="agm-segment-btn btn-cons" onclick="window.globalBulkWeightTypeAction(2)" title="Set selected to Consumable 🍶">🍶 Consumable</button>
+                <button class="agm-segment-btn btn-carry" data-agm-action="bulk-weight-type" data-agm-type="0" title="Set selected to Carry">🎒 Carry</button>
+                <button class="agm-segment-btn btn-worn" data-agm-action="bulk-weight-type" data-agm-type="1" title="Set selected to Worn 👕">👕 Worn</button>
+                <button class="agm-segment-btn btn-cons" data-agm-action="bulk-weight-type" data-agm-type="2" title="Set selected to Consumable 🍶">🍶 Consumable</button>
               </div>
-              <button class="agm-bulk-btn bulk-duplicate" onclick="var n=document.querySelectorAll('.agm-row-select:checked').length; if(!n){(window.globalShowToast||alert)('Select at least one item first.','warn');return;} (window.globalBulkAction?window.globalBulkAction('duplicate'):(window.globalShowToast||alert)('Duplicate selected: '+n+' items (handler not wired yet).','info'));" title="Duplicate selected items" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;">📋 Duplicate</button>
-              <button class="agm-bulk-btn bulk-favorite" onclick="var n=document.querySelectorAll('.agm-row-select:checked').length; if(!n){(window.globalShowToast||alert)('Select at least one item first.','warn');return;} (window.globalBulkAction?window.globalBulkAction('favorite'):(window.globalShowToast||alert)('Favorited: '+n+' items (handler not wired yet).','success'));" title="Mark selected items as favorite" style="background: rgba(241, 196, 15, 0.15) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important;">⭐ Favorite</button>
-              <button class="agm-bulk-btn bulk-delete" onclick="window.globalBulkAction('delete')" title="Delete selected">🗑️ Delete</button>
+              <button class="agm-bulk-btn bulk-duplicate" data-agm-action="bulk-duplicate" title="Duplicate selected items" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;">📋 Duplicate</button>
+              <button class="agm-bulk-btn bulk-favorite" data-agm-action="bulk-favorite" title="Mark selected items as favorite" style="background: rgba(241, 196, 15, 0.15) !important; border: 1px solid rgba(241, 196, 15, 0.3) !important; color: #f1c40f !important;">⭐ Favorite</button>
+              <button class="agm-bulk-btn bulk-delete" data-agm-action="bulk-delete" title="Delete selected">🗑️ Delete</button>
             </div>
           </div>
 
@@ -926,11 +932,11 @@ export var Component_AllGearManager = {
 
           <!-- Drawer: gc-drawer (item detail/edit, slide over from right) -->
           <div class="gc-dialog" id="gc-drawer" aria-hidden="true" style="position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: flex-end; padding: 0;">
-            <div class="gc-dialog-backdrop" onclick="window.globalCloseGcDrawer()" style="position: absolute; inset: 0; background: rgba(2,6,23,0.7); backdrop-filter: blur(3px);"></div>
+            <div class="gc-dialog-backdrop" data-agm-action="close-drawer" style="position: absolute; inset: 0; background: rgba(2,6,23,0.7); backdrop-filter: blur(3px);"></div>
             <div class="gc-dialog-card drawer" style="position: relative; height: 100%; border-radius: 16px 0 0 16px; width: 420px; max-width: 90vw; background: var(--color-bg, #0f121e); border-left: 1px solid var(--border-soft); box-shadow: -10px 0 30px rgba(0,0,0,0.5); display: flex; flex-direction: column;" role="dialog" aria-modal="true" aria-label="Item details">
               <div class="gc-dialog-head" style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0;">
                 <div class="gc-dialog-title" style="font-family: 'Sora'; font-weight: 850; font-size: 18px;">ℹ️ Item details</div>
-                <button class="gc-dialog-x" onclick="window.globalCloseGcDrawer()" style="background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-soft); color: var(--text-mute); width: 28px; height: 28px; border-radius: 8px; cursor: pointer;">✕</button>
+                <button class="gc-dialog-x" data-agm-action="close-drawer" style="background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-soft); color: var(--text-mute); width: 28px; height: 28px; border-radius: 8px; cursor: pointer;">✕</button>
               </div>
               <div class="gc-dialog-body" style="padding: 20px; flex: 1; overflow-y: auto;">
                 <div style="display:flex; gap:16px; align-items:center; margin-bottom:20px;">

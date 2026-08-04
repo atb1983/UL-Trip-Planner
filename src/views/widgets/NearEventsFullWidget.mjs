@@ -2,7 +2,7 @@
  * NearEventsFullWidget.mjs — Extended Near Events inspector panel.
  * Shows detailed upcoming events with expanded descriptions.
  */
-(function () {
+
   'use strict';
 
   function setBind(slotEl, key, value) {
@@ -324,4 +324,6 @@
       window.WidgetRegistry.register('NearEventsFull', { mount: mountNearEventsFull, unmount: unmountNearEventsFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountNearEventsFull, unmountNearEventsFull };

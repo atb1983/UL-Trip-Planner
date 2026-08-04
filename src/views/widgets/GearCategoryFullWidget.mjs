@@ -15,7 +15,6 @@
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
-(function () {
   'use strict';
 
   var CAT_ICONS = {
@@ -279,4 +278,6 @@
       window.WidgetRegistry.register('GearCategoryFull', { mount: mountGearCategoryFull, unmount: unmountGearCategoryFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountGearCategoryFull, unmountGearCategoryFull };

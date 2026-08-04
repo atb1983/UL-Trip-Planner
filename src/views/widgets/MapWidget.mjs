@@ -13,10 +13,9 @@
  *   window.unmountMapWidget(slotEl)      → clears slot + destroys map
  *   window.refreshMapWidget(slotEl)       → clears cache + re-mounts
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   var CACHE_KEY = 'user_location_info_cache';
@@ -402,4 +401,6 @@
       }
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountMapWidget, refreshMapWidget, unmountMapWidget };

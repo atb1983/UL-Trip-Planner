@@ -534,17 +534,17 @@ Acceptance criteria:
 #### PR-R4.2 — Replace native dialogs and inline event handlers (completion)
 
 **Priority:** P1/P2  \
-**Status:** Native `alert()` (42), `confirm()` (19), and `prompt()` (2) calls removed from active paths; inline `onclick` migration and dialog lifecycle tests remain
+**Status:** Native `alert()` (42), `confirm()` (19), and `prompt()` (2) calls removed from active paths; inline `onclick` migration complete; dialog lifecycle tests remain
 
 Remaining work:
 
-- [ ] Migrate the 2 remaining inline `onclick` sites (`AllGearManagerComponent.mjs` template-generated handlers, `DialogSavedLocation.html`) to delegated or module event listeners.
+- [x] Migrate the 2 remaining inline `onclick` sites (`AllGearManagerComponent.mjs` template-generated handlers, `DialogSavedLocation.html`) to delegated or module event listeners — DONE via `data-agm-action` (`AllGearManager.html` → `globalBindAgmDelegates`) and `data-bk-action` (`DialogSavedLocation.html` delegated listener); server-rendered output verified to contain zero inline `onclick`.
 - [ ] Add dialog focus, escape, cancellation, and restore behavior tests.
 
 Acceptance criteria:
 
 - [x] No native `alert()`/`confirm()`/`prompt()` calls remain in active production paths.
-- [ ] Inline `onclick` handlers are migrated in remaining legacy files.
+- [x] Inline `onclick` handlers are migrated in remaining legacy files.
 - [ ] Dialog focus, escape, cancellation, and restore behavior are tested.
 
 #### PR-R4.3 — Legacy visual-system migration
@@ -585,7 +585,7 @@ Acceptance criteria:
 #### PR-R4.5 — Retire the GAS-style include pipeline (phased migration)
 
 **Priority:** P2  \
-**Status:** Plan approved — no code migration started yet; gate (`npm run audit:gas-style`) passes with the 2026-08-04 baseline
+**Status:** Slice 1 (widget `.mjs` → real ESM) landed — gate (`npm run audit:gas-style`) passes with the 2026-08-04 re-baseline
 
 **Problem.** The GAS-style architecture is sunset-bound (§2.3), but the actual removal has never been sequenced. `audit:gas-style` currently records **145 GAS-style `<?!= include(...)` scriptlet directives** in classic contexts and **86 classic `<script>` blocks** across **~70 files**, dominated by `src/views/index-shell.html` (111 GAS includes / 16 classic scripts) and `src/views/TripMainView.html` (14 GAS includes). These are not stray leftovers — they are the app's composition layer: every component, controller, and view is currently stitched together by the include pipeline (`server/build-legacy-pipeline.js`) and the request-time scriptlet evaluator (`server/legacy/render-template.mjs`).
 
@@ -597,7 +597,9 @@ Acceptance criteria:
 
 1. **Slice 0 — Freeze & inventory (current state, already landed).** Baseline at 145 GAS includes / 86 classic scripts; `audit:gas-style` wired into `check:gates` + `check:all`. No new GAS-style code may be added (enforced).
 
-2. **Slice 1 — Widget `.mjs` includes → module block.** ~50 `src/views/widgets/*.mjs` files (MapWidget, TodayWidget, TimerWidget, …) are currently included at HTML level with an explicit "NO `import` statements — GAS include-pipeline gotcha" header. Convert each to a proper ESM module (real `export`s, no self-contained `<script>` wrapper) and include them inside the existing `<script type="module">` block in `index-shell.html`, replacing the bare HTML-level include. This alone removes the largest single block of HTML-level includes from the gated count. Verification: widget suite tests pass; dashboard widgets mount; `audit:gas-style --update`.
+2. **Slice 1 — Widget `.mjs` includes → module block. [LANDED]** ~50 `src/views/widgets/*.mjs` files (MapWidget, TodayWidget, TimerWidget, …) are currently included at HTML level with an explicit "NO `import` statements — GAS include-pipeline gotcha" header. Convert each to a proper ESM module (real `export`s, no self-contained `<script>` wrapper) and include them inside the existing `<script type="module">` block in `index-shell.html`, replacing the bare HTML-level include. This alone removes the largest single block of HTML-level includes from the gated count. Verification: widget suite tests pass; dashboard widgets mount; `audit:gas-style --update`.
+
+   **What landed (2026-08-04):** All 74 `src/views/widgets/*.mjs` files converted from IIFE-wrapped GAS include files to real ESM modules: IIFE wrappers removed, explicit `export { ... }` blocks added (window bridge assignments kept unchanged for legacy callers), and the `index-shell.html` module block now imports them as `import '/js/widgets/<Name>.mjs'` in the original include order. Both build paths mirror `src/views/widgets/*.mjs` → `public/js/widgets/` (Vite `closeBundle` + `server/build-legacy-pipeline.js` copy block) so the raw root-absolute imports resolve at runtime — the same mechanism already used by `/js/i18n-bridge.mjs`. `InspirationWidget.tests.js` gained a `stripEsm` step (the test harness runs raw source in a VM, which now contains `export` keywords). `WidgetCatalogue.mjs` (side-effect-only, early-`return` guard) and `WidgetActionMenu.mjs` (object-literal attach) got bespoke conversions. Remaining IIFE occurrences in widget files are legitimate inner scopes (template builders, callbacks). index-shell `esmIncludes` count dropped 127 → 65; the 62 converted includes are no longer scriptlet includes at all.
 
 3. **Slice 2 — Classic `<script>` wrappers → module block.** The remaining classic executable `<script>` blocks (86 total, e.g. `filterEngine.js`, `savedLocationView.js`, `userPreferencesStore.js`, `mapLeaflet.js` wrappers in `index-shell.html`) get the same treatment: make the source an ESM module with explicit exports and include it in the module block. Each conversion needs its own behavior-preserving test or an existing suite to pin it.
 
