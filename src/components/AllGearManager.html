@@ -226,6 +226,138 @@
         }
       }
     }
+    // PR-R4.2: bind the delegated click dispatcher for data-agm-action
+    // attributes (once per document, guarded inside).
+    window.globalBindAgmDelegates(container);
+  };
+
+  /**
+   * PR-R4.2 — single delegated click listener for the gear manager.
+   * The server-rendered component HTML (AllGearManagerComponent.mjs) now
+   * carries `data-agm-action` attributes instead of inline `onclick`
+   * handlers. This listener dispatches those actions to the same
+   * `window.global*` functions, preserving behaviour (each handler still
+   * receives the element + click event, and the handlers themselves call
+   * event.stopPropagation() exactly as before). Bound once per document;
+   * covers both the main document and the sandbox iframe content.
+   */
+  window.globalBindAgmDelegates = function (root) {
+    const doc = root && root.ownerDocument ? root.ownerDocument : document;
+    if (doc.__agmDelegatesBound) return;
+    doc.__agmDelegatesBound = true;
+    doc.addEventListener('click', function (e) {
+      const el = e.target && e.target.closest ? e.target.closest('[data-agm-action]') : null;
+      if (!el) return;
+      const action = el.getAttribute('data-agm-action');
+      const ds = el.dataset || {};
+      const W = (doc.defaultView || window);
+      switch (action) {
+        case 'stop-prop':
+          // Preserves the old inline `event.stopPropagation()` sites
+          // (popovers, links) without swallowing default behaviour.
+          e.stopPropagation();
+          break;
+        case 'load-sample':
+          if (typeof W._confirmLoadSampleGear === 'function') W._confirmLoadSampleGear();
+          break;
+        case 'import-csv': {
+          const inp = doc.createElement('input');
+          inp.type = 'file'; inp.accept = '.csv';
+          inp.onchange = function (ev) {
+            const f = ev.target.files[0];
+            if (f && typeof W.globalProcessOnboardingFile === 'function') W.globalProcessOnboardingFile(f, 'gear');
+          };
+          inp.click();
+          break;
+        }
+        case 'add-gear':
+          if (typeof W.globalShowAddGearModal === 'function') W.globalShowAddGearModal();
+          break;
+        case 'add-gear-cat':
+          if (typeof W.globalShowAddGearModalWithPrefilledCategory === 'function') W.globalShowAddGearModalWithPrefilledCategory(ds.agmCat || '');
+          break;
+        case 'select-all':
+          if (typeof W.globalToggleSelectAllGear === 'function') W.globalToggleSelectAllGear(el);
+          break;
+        case 'sort':
+          if (typeof W.globalSortGearTable === 'function') W.globalSortGearTable(ds.agmCol, e, el);
+          break;
+        case 'filter-toggle':
+          if (typeof W.globalToggleHeaderFilterPopover === 'function') W.globalToggleHeaderFilterPopover(ds.agmFilter, e);
+          break;
+        case 'image-preview':
+          if (typeof W.globalShowImagePreview === 'function') W.globalShowImagePreview(ds.agmImg || '', ds.agmName || '', e);
+          break;
+        case 'row-click':
+          if (typeof W.globalHandleRowClick === 'function') W.globalHandleRowClick(el.closest('.agm-gear-row') || el, e);
+          break;
+        case 'row-select':
+          if (typeof W.globalToggleGearRowSelect === 'function') W.globalToggleGearRowSelect(e);
+          break;
+        case 'cell-edit':
+          if (typeof W.globalStartCellEdit === 'function') W.globalStartCellEdit(el, e);
+          break;
+        case 'cell-save':
+          if (typeof W.globalSaveCellEdit === 'function') W.globalSaveCellEdit(el, e);
+          break;
+        case 'cell-cancel':
+          if (typeof W.globalCancelCellEdit === 'function') W.globalCancelCellEdit(el, e);
+          break;
+        case 'edit-gear':
+          if (typeof W.globalShowEditGearModal === 'function') W.globalShowEditGearModal(ds.agmId);
+          break;
+        case 'delete-gear':
+          if (typeof W._confirmDeleteGearItem === 'function') W._confirmDeleteGearItem(ds.agmId);
+          break;
+        case 'weight-unit':
+          if (typeof W.globalSetWeightUnit === 'function') W.globalSetWeightUnit(ds.agmUnit);
+          break;
+        case 'view-mode':
+          if (typeof W.globalSetAgmViewMode === 'function') W.globalSetAgmViewMode(ds.agmMode);
+          break;
+        case 'adjust-font':
+          if (typeof W.globalAdjustGearTableFont === 'function') W.globalAdjustGearTableFont(parseInt(ds.agmDelta, 10) || 0);
+          break;
+        case 'sticky-headers':
+          if (typeof W.globalToggleAgmStickyHeaders === 'function') W.globalToggleAgmStickyHeaders(el.checked);
+          break;
+        case 'select-file':
+          if (typeof W.globalClickSelectFile === 'function') W.globalClickSelectFile();
+          break;
+        case 'export-csv':
+          if (typeof W.globalExportGearLibraryToCsv === 'function') W.globalExportGearLibraryToCsv();
+          break;
+        case 'clear-filters':
+          if (typeof W.globalClearAllGearFilters === 'function') W.globalClearAllGearFilters();
+          break;
+        case 'toggle-settings':
+          if (typeof W.globalToggleAllGearSettingsPanel === 'function') W.globalToggleAllGearSettingsPanel();
+          break;
+        case 'bulk-weight-type':
+          if (typeof W.globalBulkWeightTypeAction === 'function') W.globalBulkWeightTypeAction(parseInt(ds.agmType, 10) || 0);
+          break;
+        case 'bulk-duplicate': {
+          const n = (doc.querySelectorAll('.agm-row-select:checked')).length;
+          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast('Select at least one item first.', 'warn'); return; }
+          if (typeof W.globalBulkAction === 'function') W.globalBulkAction('duplicate');
+          else if (typeof W.globalShowToast === 'function') W.globalShowToast('Duplicate selected: ' + n + ' items (handler not wired yet).', 'info');
+          break;
+        }
+        case 'bulk-favorite': {
+          const n = (doc.querySelectorAll('.agm-row-select:checked')).length;
+          if (!n) { if (typeof W.globalShowToast === 'function') W.globalShowToast('Select at least one item first.', 'warn'); return; }
+          if (typeof W.globalBulkAction === 'function') W.globalBulkAction('favorite');
+          else if (typeof W.globalShowToast === 'function') W.globalShowToast('Favorited: ' + n + ' items (handler not wired yet).', 'success');
+          break;
+        }
+        case 'bulk-delete':
+          if (typeof W.globalBulkAction === 'function') W.globalBulkAction('delete');
+          break;
+        case 'close-drawer':
+          if (typeof W.globalCloseGcDrawer === 'function') W.globalCloseGcDrawer();
+          break;
+      }
+    });
   };
 
   window.globalToggleAgmStickyHeaders = function (sticky) {
@@ -775,7 +907,7 @@
   /**
    * Sorts the gear table by column.
    */
-  window.globalSortGearTable = function (colClass, event) {
+  window.globalSortGearTable = function (colClass, event, headerEl) {
     if (event) event.stopPropagation();
 
     const doc = window.globalGetActiveDocument();
@@ -790,8 +922,13 @@
     const headers = doc.querySelectorAll('.gear-table th');
     headers.forEach(th => th.classList.remove('sorted-asc', 'sorted-desc'));
 
-    const headerCell = event ? event.currentTarget : doc.querySelector(`.gear-table th.${colClass}`);
-    if (headerCell) {
+    // PR-R4.2: prefer the explicit header element passed by the delegated
+    // listener. In the old inline-onclick world, `event.currentTarget` was
+    // the `<th>`; with document-level delegation it would be the document
+    // itself, silently breaking the sort indicator. `headerEl` restores
+    // the original behaviour without relying on event.currentTarget.
+    const headerCell = headerEl || (event ? event.currentTarget : null) || doc.querySelector(`.gear-table th.${colClass}`);
+    if (headerCell && headerCell.classList) {
       headerCell.classList.add(isAsc ? 'sorted-asc' : 'sorted-desc');
     }
 

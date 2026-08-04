@@ -273,6 +273,23 @@ const staticFilesPlugin = {
         fs.copyFileSync(src, dest);
       }
     });
+    // PR-R4.5 Slice 1: widget .mjs modules → public/js/widgets/.
+    // index-shell.html imports them as `/js/widgets/<Name>.mjs` (root-absolute,
+    // same runtime contract as `/js/*` from the js/ mirror above). The
+    // `express.static('/js')` mount in server/bootstrap/middleware.mjs serves
+    // this directory, and the dev Vite middleware serves the same path from
+    // the project root. Mirroring here (instead of inlining the IIFEs into the
+    // shared module block) is what makes each widget a real ESM module with
+    // its own scope — see docs/architecture-security-ux-remediation-roadmap.md PR-R4.5.
+    const widgetsSrc = path.join(projectRoot, 'src', 'views', 'widgets');
+    if (fs.existsSync(widgetsSrc)) {
+      const publicWidgetsDir = path.join(PUBLIC_DIR, 'js', 'widgets');
+      fs.mkdirSync(publicWidgetsDir, { recursive: true });
+      for (const wf of fs.readdirSync(widgetsSrc)) {
+        if (!wf.endsWith('.mjs') || wf.endsWith('.tests.js')) continue;
+        fs.copyFileSync(path.join(widgetsSrc, wf), path.join(publicWidgetsDir, wf));
+      }
+    }
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
     // while generating its classic-script payload from the canonical ESM
     // source. This mirrors the legacy pipeline's source-to-public transform.

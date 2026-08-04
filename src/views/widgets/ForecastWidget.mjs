@@ -19,10 +19,9 @@
  * Only shows the "Set your home location" empty state when location is
  * truly missing — not when weather data hasn't loaded yet.
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   // ─── Self-contained widget CSS — design tokens only ───────────
@@ -510,4 +509,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { _buildTrendSvg, _conditionEmoji, _shortCondition, _tempGradeClass, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

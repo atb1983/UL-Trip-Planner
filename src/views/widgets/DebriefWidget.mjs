@@ -7,7 +7,7 @@
  *   window.mountDebriefWidget(slotEl, props) → fills slot.innerHTML
  *   window.unmountDebriefWidget(slotEl) → clears slot
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="ov-card" id="ov-debrief-card">' +
@@ -71,4 +71,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountDebriefWidget, unmountDebriefWidget };

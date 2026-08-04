@@ -31,7 +31,7 @@
  *     (Used by ActiveTripView to show different widgets per trip state.)
  *
  * Conventions:
- *   - NO `import` / `export` statements (GAS include-pipeline).
+   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge kept for legacy callers.
  *   - Window-attached; tests use vm.runInContext.
  *   - Mirrors src/shell/registry.mjs in pattern + naming but adapted for
  *     widget-specific lifecycle (mount + unmount) + DOM discovery.
@@ -39,7 +39,6 @@
  * Tests: src/views/widgets/WidgetRegistry.tests.js
  */
 
-(function () {
   'use strict';
 
   /**
@@ -644,4 +643,6 @@
     window.WidgetRegistryConstructor = WidgetRegistry;
   }
 
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { WidgetRegistry, globalWidgetRegistry };

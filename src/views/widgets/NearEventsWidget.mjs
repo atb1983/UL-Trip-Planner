@@ -14,10 +14,9 @@
  *   window.unmountNearEventsWidget(slotEl)     → clears slot
  *   data-binds: ne-count / ne-first-event / ne-list / ne-empty
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   // ── Self-contained widget CSS (declared BEFORE the template so the
@@ -735,4 +734,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { globalRegenerateNearEvents, mountNearEventsWidget, unmountNearEventsWidget };

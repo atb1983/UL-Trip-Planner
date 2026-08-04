@@ -9,8 +9,8 @@
  * hardcoded arrays.
  *
  * Conventions:
- *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
- *   - Singleton IIFE that calls WidgetRegistry.registerMeta() for each widget.
+ *   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge assignments kept for legacy callers.
+ *   - Real ESM module (PR-R4.5 Slice 1) that calls WidgetRegistry.registerMeta() for each widget.
  *   - Widget name matches data-widget="..." attribute used in DashboardView / ActiveTripView.
  *   - Must be included AFTER WidgetRegistry.mjs and BEFORE any consumer reads from the registry.
  *
@@ -24,7 +24,6 @@
  * @see WidgetPanel.mjs — reads from WidgetRegistry.getAllMeta()
  */
 
-(function () {
   'use strict';
 
   var WR = (typeof window !== 'undefined' && window.WidgetRegistry &&
@@ -32,8 +31,7 @@
            ? window.WidgetRegistry
            : null;
 
-  if (!WR) return; // Registry not ready — catalogue will be empty. This is safe;
-                    // consumers should handle empty results gracefully.
+  if (WR) { // Registry not ready → catalogue stays empty. Consumers handle empty results gracefully.
 
   // ── Dashboard grid widgets ───────────────────────────────────────────
   // These appear in the dashboard's 3-column widget grid (data-widget in
@@ -250,10 +248,12 @@
     pluginId: 'celestial'
   });
 
-  WR.registerMeta('Debrief', {
-    label: 'Trip Debrief', icon: '📝', accent: '#94a3b8',
-    category: 'activity', type: 'grid',
-    desc: 'Post-trip log notes, photo attachments, and gear performance ratings.'
-  });
+    WR.registerMeta('Debrief', {
+      label: 'Trip Debrief', icon: '📝', accent: '#94a3b8',
+      category: 'activity', type: 'grid',
+      desc: 'Post-trip log notes, photo attachments, and gear performance ratings.'
+    });
+  }
 
-})();
+// PR-R4.5 Slice 1: real ESM module. Side-effect only: registers widget metadata
+// with WidgetRegistry at import time (no public API surface).

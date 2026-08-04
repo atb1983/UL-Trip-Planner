@@ -18,10 +18,9 @@
  * When absent, fetches via cachedRpc('getWeatherForecast') using the
  * home location (globalLocationStore / user_location_coords).
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   // ─── Self-contained widget CSS — design tokens only ───────────
@@ -420,4 +419,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountForecastFull, unmountForecastFull };

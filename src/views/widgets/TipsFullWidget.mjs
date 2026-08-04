@@ -2,7 +2,7 @@
  * TipsFullWidget.mjs — Extended Travel Tips inspector panel.
  * Visual reskin with clean card layout.
  */
-(function () {
+
   'use strict';
 
   var TIPS = [
@@ -59,4 +59,6 @@
       window.WidgetRegistry.register('TipsFull', { mount: mountTipsFull, unmount: unmountTipsFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountTipsFull, unmountTipsFull };

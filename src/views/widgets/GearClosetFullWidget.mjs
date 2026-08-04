@@ -2,7 +2,7 @@
  * GearClosetFullWidget.mjs — Extended Gear Closet inspector panel.
  * Shows expanded gear catalog with categories, search, and detailed stats.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="gear-closet" id="at-insp-gear-closet" role="region" aria-labelledby="at-insp-gear-closet-title">' +
@@ -86,4 +86,6 @@
       window.WidgetRegistry.register('GearClosetFull', { mount: mountGearClosetFull, unmount: unmountGearClosetFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountGearClosetFull, unmountGearClosetFull };

@@ -11,10 +11,9 @@
  *   window.unmountLifetimeStatsWidget(slotEl)
  *   window.refreshLifetimeStatsWidget(slotEl, data)
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   // ── Self-contained widget CSS ─────────────────────────────────────
@@ -191,4 +190,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountLifetimeStatsWidget, refreshLifetimeStatsWidget, unmountLifetimeStatsWidget };

@@ -5,7 +5,7 @@
     position: relative;
     flex: 1;
     border-radius: 16px;
-    padding: 20px;
+    padding: 18px;
     cursor: pointer;
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     text-align: left;
@@ -13,11 +13,20 @@
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
     outline: none;
+    animation: cardSlideIn 0.4s ease both;
+  }
+
+  .preset-card:nth-child(1) { animation-delay: 0.05s; }
+  .preset-card:nth-child(2) { animation-delay: 0.12s; }
+
+  @keyframes cardSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
   .preset-card:hover:not(.preset-selected-basic):not(.preset-selected-pro) {
@@ -58,7 +67,7 @@
   .preset-card-title {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
-    font-size: 15px;
+    font-size: 14px;
     color: #f8fafc;
     letter-spacing: -0.2px;
     flex: 1;
@@ -67,11 +76,11 @@
 
   .preset-card-badge {
     margin-left: auto;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.5px;
-    padding: 3px 8px;
-    border-radius: 6px;
+    padding: 2px 7px;
+    border-radius: 5px;
     text-transform: uppercase;
   }
 
@@ -88,7 +97,7 @@
   }
 
   .preset-card-desc {
-    font-size: 13px;
+    font-size: 12.5px;
     color: #94a3b8;
     line-height: 1.45;
     padding-right: 32px;
@@ -100,15 +109,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
 
   .preset-card-features li {
-    font-size: 12.5px;
+    font-size: 12px;
     color: #cbd5e1;
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 7px;
     line-height: 1.35;
   }
 
@@ -117,6 +126,7 @@
     color: #10b981;
     font-weight: 900;
     flex-shrink: 0;
+    font-size: 11px;
   }
 
   .preset-card-pro .preset-card-features li::before {
@@ -125,24 +135,30 @@
 
   .preset-options-panel {
     margin-top: 6px;
+    animation: fadeIn 0.3s ease 0.15s both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
   .preset-options-panel p {
     color: #94a3b8;
     line-height: 1.55;
-    font-size: 14px;
+    font-size: 13.5px;
     text-align: left;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
   .preset-cta-primary {
     width: 100%;
-    padding: 13px;
+    padding: 12px;
     border: none;
     border-radius: 10px;
     cursor: pointer;
     font-weight: 700;
-    font-size: 14.5px;
+    font-size: 14px;
     transition: all 0.2s ease;
     color: #fff;
     font-family: inherit;
@@ -289,7 +305,7 @@
   .ob-step-heading {
     font-family: 'Outfit', sans-serif;
     font-weight: 900;
-    font-size: 22px;
+    font-size: 20px;
     margin: 0 0 8px;
     color: #06b6d4;
   }
@@ -299,12 +315,13 @@
     font-size: 13px;
     margin-bottom: 8px;
     line-height: 1.45;
+    transition: opacity 0.2s ease;
   }
 
   .ob-progress {
     background: rgba(255, 255, 255, 0.08);
     border-radius: 10px;
-    height: 10px;
+    height: 8px;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.05);
   }
@@ -312,8 +329,9 @@
   .ob-progress-bar {
     height: 100%;
     background: linear-gradient(90deg, #3498db, #2ecc71);
-    transition: width 0.4s ease;
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
     width: 0%;
+    border-radius: 10px;
   }
 
   /* ── Gear closet choices ──────────────────────────────────────────── */
@@ -336,7 +354,12 @@
     font-family: inherit;
     width: 100%;
     display: block;
+    animation: cardSlideIn 0.35s ease both;
   }
+
+  .ob-gear-card:nth-child(1) { animation-delay: 0.05s; }
+  .ob-gear-card:nth-child(2) { animation-delay: 0.1s; }
+  .ob-gear-card:nth-child(3) { animation-delay: 0.15s; }
 
   .ob-gear-card:hover {
     border-color: rgba(255, 255, 255, 0.18);
@@ -356,17 +379,17 @@
 
   .ob-gear-title {
     font-weight: 800;
-    font-size: 14.5px;
+    font-size: 14px;
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 4px;
+    gap: 7px;
+    margin-bottom: 3px;
   }
 
   .ob-gear-desc {
-    font-size: 13px;
+    font-size: 12.5px;
     color: #94a3b8;
-    line-height: 1.45;
+    line-height: 1.4;
   }
 
   .ob-gear-badge {
@@ -374,37 +397,40 @@
     background: #10b981;
     color: #fff;
     font-size: 9px;
-    padding: 2px 7px;
+    padding: 2px 6px;
     border-radius: 5px;
     font-weight: 800;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
   }
 
   /* ── Success state ────────────────────────────────────────────────── */
   .ob-success-icon {
     font-size: 44px;
     margin-bottom: 14px;
-    animation: obPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: successPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
   }
 
-  @keyframes obPop {
-    0% { transform: scale(0.7); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
+  @keyframes successPop {
+    0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+    60% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
 
   .ob-success-title {
     color: #10b981;
     font-family: 'Outfit', sans-serif;
     font-weight: 900;
-    font-size: 22px;
+    font-size: 20px;
     margin: 0 0 10px;
+    animation: fadeIn 0.35s ease 0.15s both;
   }
 
   .ob-success-body {
     color: #94a3b8;
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.6;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
+    animation: fadeIn 0.35s ease 0.22s both;
   }
 
   .ob-success-body b {
@@ -415,9 +441,10 @@
   .ob-hint {
     color: #5dade2;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     margin-top: 8px;
     display: block;
+    animation: fadeIn 0.35s ease 0.28s both;
   }
 
   .hidden { display: none !important; }
@@ -896,10 +923,10 @@
       aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
       <div class="preset-card-header">
         <span class="preset-card-icon" aria-hidden="true">${icon}</span>
-        <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic Version' : 'Pro Version'}</span>
+        <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic' : 'Pro'}</span>
         <span class="preset-card-badge ${badgeClass}">${badgeText}</span>
       </div>
-      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Simpler workspace with core plugins enabled.' : 'Full-featured workspace with all advanced plugins.'}</div>
+      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core features, no clutter. Good for weekend trips and casual planning.' : 'Full toolkit for serious trip design, gear optimization, and celestial planning.'}</div>
       <ul class="preset-card-features">
         ${features}
       </ul>
@@ -948,6 +975,25 @@
     let html = lines.join('<br>');
     if (opts && opts.hint) html += `<br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">${opts.hint}</span>`;
     return html;
+  }
+
+  // Toggle the expandable details panel for a preset card.
+  function toggleDetails(card, detailsId) {
+    const details = document.getElementById(detailsId);
+    const toggle = card.querySelector('.preset-card-details-toggle');
+    if (!details || !toggle) return;
+    const isExpanded = details.classList.contains('expanded');
+    if (isExpanded) {
+      details.classList.remove('expanded');
+      toggle.classList.remove('expanded');
+      toggle.querySelector('span:last-child').textContent = 'See details';
+      toggle.setAttribute('aria-expanded', 'false');
+    } else {
+      details.classList.add('expanded');
+      toggle.classList.add('expanded');
+      toggle.querySelector('span:last-child').textContent = 'Hide details';
+      toggle.setAttribute('aria-expanded', 'true');
+    }
   }
 
   // ─── Gear closet step (3 → 4) ─────────────────────────────────────────
@@ -1139,15 +1185,21 @@
       : {};
     const welcomeUsername = userIdentity.username || userIdentity.displayName || 'Explorer';
 
+    const _buildStepIndicator = (maxSteps, activeStep) => {
+      const display = Math.min(activeStep, maxSteps);
+      let html = '';
+      for (let i = 1; i <= maxSteps; i++) {
+        html += `<div class="ob-step-dot${i === display ? ' active' : ''}${i < display ? ' done' : ''}"></div>`;
+      }
+      return html;
+    };
+
     // All 4 steps live inside ONE bodyHtml — showStep() toggles `.hidden`
     // on each step div, no re-mount needed. The OK button on step 4 navigates
     // back to the dashboard (inline) or closes the modal (legacy).
     const dialogInnerHTML = `
     <div id="ob-step-indicator" class="ob-step-indicator" aria-hidden="true">
-      <div class="ob-step-dot active"></div>
-      <div class="ob-step-dot"></div>
-      <div class="ob-step-dot"></div>
-      <div class="ob-step-dot"></div>
+      ${_buildStepIndicator(wizardMaxStep, 1)}
     </div>
 
     <div id="first-run-step-1">
@@ -1175,7 +1227,7 @@
       <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒</div>
       <h2 class="ob-step-heading" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
       <p class="ob-step-subtitle" data-i18n="onboarding.welcome.gearCloset.subtitle">
-        Your core rules are set! Now choose how to populate your gear repository.
+        Your core rules are set. Choose how to populate your gear repository.
       </p>
 
       <div id="gear-options-container" class="ob-gear-choices">
@@ -1221,7 +1273,7 @@
 
     <div id="first-run-step-4" class="hidden">
       <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎉</div>
-      <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">Setup Complete!</h2>
+      <h2 class="ob-success-title" data-i18n="onboarding.welcome.success.title">You're all set!</h2>
       <p id="first-run-success-msg" class="ob-success-body"></p>
       <button id="first-run-ok-btn" class="preset-cta-primary preset-cta-primary-basic" data-i18n="onboarding.welcome.success.ok">
         OK, Let's Go!

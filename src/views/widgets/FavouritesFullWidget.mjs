@@ -2,7 +2,7 @@
  * FavouritesFullWidget.mjs — Extended Favourites inspector panel.
  * Shows all saved locations in an expanded grid with details.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="favourites" id="at-insp-favourites" role="region" aria-labelledby="at-insp-favourites-title">' +
@@ -75,4 +75,6 @@
       window.WidgetRegistry.register('FavouritesFull', { mount: mountFavouritesFull, unmount: unmountFavouritesFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountFavouritesFull, unmountFavouritesFull };

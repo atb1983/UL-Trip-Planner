@@ -2,7 +2,7 @@
  * SkylineFullWidget.mjs — Extended Skyline inspector panel.
  * Shows detailed sky events, transit times, and viewing conditions.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="skyline" id="at-insp-skyline" role="region" aria-labelledby="at-insp-skyline-title">' +
@@ -76,4 +76,6 @@
       window.WidgetRegistry.register('SkylineFull', { mount: mountSkylineFull, unmount: unmountSkylineFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountSkylineFull, unmountSkylineFull };

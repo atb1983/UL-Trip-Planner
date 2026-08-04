@@ -5,10 +5,9 @@
  * day/night bands, live position dots, elevation curves, and rise/set times.
  * Attaches window.mountSkylineWidget and window.unmountSkylineWidget.
  *
- * NO `import` statements — GAS include-pipeline gotcha.
+ * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-(function () {
   'use strict';
 
   function _esc(s) {
@@ -407,4 +406,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountSkylineWidget, refreshSkylineWidget, unmountSkylineWidget };

@@ -1309,73 +1309,74 @@
   /* P2.1 closeout: WidgetRegistry must load BEFORE DashboardView.mjs
         so the profile registration at module init finds window.WidgetRegistry.
         BaseWidget + WidgetActionMenu follow before individual widgets. */
-    <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
-    <?!= include('src/views/widgets/WidgetCatalogue.mjs'); ?>
+    import '/js/widgets/WidgetRegistry.mjs';
+    import '/js/widgets/WidgetCatalogue.mjs';
     /* P2.1: BaseWidget helper — loaded BEFORE any widget that uses it
-       so window.BaseWidget is available at mount time. */ <?!= include('src/views/widgets/BaseWidget.mjs'); ?>
-    <?!= include('src/views/widgets/WidgetActionMenu.mjs'); ?>
+       so window.BaseWidget is available at mount time. */
+    import '/js/widgets/BaseWidget.mjs';
+    import '/js/widgets/WidgetActionMenu.mjs';
   <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/DashboardCustomizeMenu.mjs'); ?>
-    <?!= include('src/views/widgets/ForecastWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ForecastFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SavedRoutesWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SkylineWidget.mjs'); ?>
-    <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
+    import '/js/widgets/ForecastWidget.mjs';
+    import '/js/widgets/ForecastFullWidget.mjs';
+    import '/js/widgets/SavedRoutesWidget.mjs';
+    import '/js/widgets/SkylineWidget.mjs';
+    import '/js/widgets/LastAdventureWidget.mjs';
     <?!= include('src/components/inspirationWidget.js'); ?>
-    <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
-    <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TipsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TipsFullWidget.mjs'); ?>
-     <?!= include('src/views/widgets/TripPrepWidget.mjs'); ?>
+    import '/js/widgets/InspirationWidget.mjs';
+    import '/js/widgets/LifetimeStatsWidget.mjs';
+    import '/js/widgets/TipsWidget.mjs';
+    import '/js/widgets/TipsFullWidget.mjs';
+    import '/js/widgets/TripPrepWidget.mjs';
 
-     <?!= include('src/views/widgets/TripHistoryWidget.mjs'); ?>
-    <?!= include('src/views/widgets/LunarPhaseWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearClosetWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearPackWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearPackFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearWeightWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearWeightFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/PackWeightSummaryWidget.mjs'); ?>
-    <?!= include('src/views/widgets/PackWeightSummaryFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ElevationProfileWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ElevationProfileFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/HydrationTrackerWidget.mjs'); ?>
-    <?!= include('src/views/widgets/HydrationTrackerFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearCategoryWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearCategoryFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MissionTipsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MissionTipsFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SupportWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SupportFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MapWidget.mjs'); ?>
-      <?!= include('src/views/widgets/NearEventsWidget.mjs'); ?>
-      <?!= include('src/views/widgets/MapWidget.mjs'); ?>
-    <?!= include('src/views/widgets/InsightsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ScoreWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TodayWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TimerWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearWidget.mjs'); ?>
-        <?!= include('src/views/widgets/HydrationWidget.mjs'); ?>
-        <?!= include('src/views/widgets/CelestialWidget.mjs'); ?>
-        <?!= include('src/views/widgets/DebriefWidget.mjs'); ?>
-    <?!= include('src/views/widgets/WeatherFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TodayWeatherFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/InsightsFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ScoreFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TodayFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TimerFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/CelestialFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/HydrationFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/ActiveTripFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SummaryFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MapFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/DebriefFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/PitchFullWidget.mjs'); ?>
-    <?!= include('src/views/widgets/PitchWidget.mjs'); ?>
-    <?!= include('src/views/widgets/JournalFullWidget.mjs'); ?>
+    import '/js/widgets/TripHistoryWidget.mjs';
+    import '/js/widgets/LunarPhaseWidget.mjs';
+    import '/js/widgets/GearClosetWidget.mjs';
+    import '/js/widgets/GearPackWidget.mjs';
+    import '/js/widgets/GearPackFullWidget.mjs';
+    import '/js/widgets/GearWeightWidget.mjs';
+    import '/js/widgets/GearWeightFullWidget.mjs';
+    import '/js/widgets/PackWeightSummaryWidget.mjs';
+    import '/js/widgets/PackWeightSummaryFullWidget.mjs';
+    import '/js/widgets/ElevationProfileWidget.mjs';
+    import '/js/widgets/ElevationProfileFullWidget.mjs';
+    import '/js/widgets/HydrationTrackerWidget.mjs';
+    import '/js/widgets/HydrationTrackerFullWidget.mjs';
+    import '/js/widgets/GearCategoryWidget.mjs';
+    import '/js/widgets/GearCategoryFullWidget.mjs';
+    import '/js/widgets/MissionTipsWidget.mjs';
+    import '/js/widgets/MissionTipsFullWidget.mjs';
+    import '/js/widgets/SponsorWidget.mjs';
+    import '/js/widgets/SupportWidget.mjs';
+    import '/js/widgets/SupportFullWidget.mjs';
+    import '/js/widgets/AchievementsWidget.mjs';
+    import '/js/widgets/MapWidget.mjs';
+      import '/js/widgets/NearEventsWidget.mjs';
+      import '/js/widgets/MapWidget.mjs';
+    import '/js/widgets/InsightsWidget.mjs';
+    import '/js/widgets/ScoreWidget.mjs';
+    import '/js/widgets/TodayWidget.mjs';
+    import '/js/widgets/TimerWidget.mjs';
+    import '/js/widgets/GearWidget.mjs';
+        import '/js/widgets/HydrationWidget.mjs';
+        import '/js/widgets/CelestialWidget.mjs';
+        import '/js/widgets/DebriefWidget.mjs';
+    import '/js/widgets/WeatherFullWidget.mjs';
+    import '/js/widgets/TodayWeatherFullWidget.mjs';
+    import '/js/widgets/InsightsFullWidget.mjs';
+    import '/js/widgets/ScoreFullWidget.mjs';
+    import '/js/widgets/TodayFullWidget.mjs';
+    import '/js/widgets/TimerFullWidget.mjs';
+    import '/js/widgets/CelestialFullWidget.mjs';
+    import '/js/widgets/HydrationFullWidget.mjs';
+    import '/js/widgets/GearFullWidget.mjs';
+    import '/js/widgets/ActiveTripFullWidget.mjs';
+    import '/js/widgets/SummaryFullWidget.mjs';
+    import '/js/widgets/MapFullWidget.mjs';
+    import '/js/widgets/DebriefFullWidget.mjs';
+    import '/js/widgets/PitchFullWidget.mjs';
+    import '/js/widgets/PitchWidget.mjs';
+    import '/js/widgets/JournalFullWidget.mjs';
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

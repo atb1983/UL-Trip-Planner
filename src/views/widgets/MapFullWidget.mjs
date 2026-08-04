@@ -2,7 +2,7 @@
  * MapFullWidget.mjs — Route Map inspector panel.
  * Visual reskin with clean card layout.
  */
-(function () {
+
   'use strict';
 
   function setBind(slotEl, key, value) {
@@ -70,4 +70,6 @@
       window.WidgetRegistry.register('MapFull', { mount: mountMapFull, unmount: unmountMapFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountMapFull, unmountMapFull };

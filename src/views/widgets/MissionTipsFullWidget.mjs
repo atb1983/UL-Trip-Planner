@@ -2,7 +2,7 @@
  * MissionTipsFullWidget.mjs — Extended Mission Tips inspector panel.
  * Visual reskin with clean card layout.
  */
-(function () {
+
   'use strict';
 
   var TIPS = [
@@ -59,4 +59,6 @@
       window.WidgetRegistry.register('MissionTipsFull', { mount: mountMissionTipsFull, unmount: unmountMissionTipsFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountMissionTipsFull, unmountMissionTipsFull };

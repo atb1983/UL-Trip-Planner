@@ -1014,10 +1014,10 @@
 
   <!-- Main Tab Navigation -->
   <div class="tab-navigation hidden">
-    <button id="tab-btn-saved" class="tab-btn active" onclick="window.globalBucketActions.globalSwitchTab('saved')"
+    <button id="tab-btn-saved" class="tab-btn active" data-bk-action="switch-tab" data-bk-tab="saved"
       title="View your collection of favorites">⭐ My Favorites</button>
     <button id="tab-btn-discovery" class="tab-btn discovery"
-      onclick="window.globalBucketActions.globalSwitchTab('discovery')" title="Search for interesting spots nearby">🛰️
+      data-bk-action="switch-tab" data-bk-tab="discovery" title="Search for interesting spots nearby">🛰️
       Explore Nearby</button>
   </div>    <!-- VIEW 1: FAVOURITE LOCATIONS -->
   <div id="view-saved" class="hidden">
@@ -1029,9 +1029,9 @@
         <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..."
           aria-label="Add new favorite location" oninput="window.globalBucketActions._syncAddFavClearBtn()">
         <button type="button" class="btn-clear" id="add-fav-clear"
-          onclick="window.globalBucketActions._clearAddFavInput()" title="Clear input"
+          data-bk-action="clear-add-fav" title="Clear input"
           aria-label="Clear input">✕</button>
-        <button class="btn-add" id="btn-add-fav" onclick="window.globalBucketActions.globalAdd()">ADD</button>
+        <button class="btn-add" id="btn-add-fav" data-bk-action="add">ADD</button>
       </div>
     </div>
 
@@ -1059,43 +1059,7 @@
              feature itself is also Pro-gated, so this is a discoverability
              + UX win — free users get no entry point. -->
       <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)"
-        aria-label="View all favorites on map" onclick="(function(){
-            const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
-              ? window.parent.globalIsProUser()
-              : true;
-            if (!isProUser) {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
-              return;
-            }
-            const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
-            const points = items
-              .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
-              .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
-            if (points.length === 0) {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
-              return;
-            }
-            if (typeof window.parent.globalOpenMapView !== 'function') {
-              if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
-              return;
-            }
-            // Close the saved dialog first so the map modal — which
-            // lives on its own #map-view-modal overlay — isn't masked
-            // by the dialog's overlay chrome. Mirrors the
-            // globalOpenMap() pattern + the PluginsPresenter chip-
-            // to-preferences handler. The map modal stays open after
-            // closing because it lives on its own overlay z-stacked
-            // above the saved dialog's overlay.
-            // Open-then-close (matches the per-card `globalOpenMap`
-            // pattern + the proven in-app-map flow). See the comment
-            // in `_renderInAppMapBtn` for the iframe-setTimeout race
-            // rationale against close-then-open-via-setTimeout. DO
-            // NOT reorder to close-first here without a
-            // `window.parent.setTimeout(...)` wrapper around the
-            // open call.
-            window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'My favorites' });
-            if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
-          })()"
+        aria-label="View all favorites on map" data-bk-action="view-all-saved"
         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;">
         <span style="font-size: 14px;">🗺️</span>
         <span>View All on Map</span>
@@ -1139,7 +1103,7 @@
           </select>
         </div>
       </div>
-      <button id="modalBtnScan" onclick="window.globalBucketActions.globalStartDiscoveryScan()"
+      <button id="modalBtnScan" data-bk-action="start-scan"
         style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);"
         title="Search for spots nearby">📡 Search Area</button>
     </div>
@@ -1157,7 +1121,7 @@
           oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below"
           style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
       </div>
-      <button type="button" id="btnViewAllDiscovery" onclick="window.globalBucketActions.globalViewAllDiscoveryOnMap()"
+      <button type="button" id="btnViewAllDiscovery" data-bk-action="view-all-discovery"
         style="height: 38px; padding: 0 14px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.22) 0%, rgba(142, 68, 173, 0.14) 100%); color: #fff; border: 1px solid rgba(155, 89, 182, 0.4); border-radius: 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;"
         title="View all discovered spots on the in-app map (Pro)">🗺️ View All on Map</button>
     </div>
@@ -1172,7 +1136,7 @@
             Hidden by default; globalShowDiscoveryPicker shows it. -->
     <div id="discovery-actions-footer" class="hidden"
       style="padding: 15px; border-top: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(52, 152, 219, 0.08) 100%);">
-      <button class="btn-add" id="btnDiscoveryAdd" onclick="window.globalBucketActions.globalSaveSelectedDiscovery()"
+      <button class="btn-add" id="btnDiscoveryAdd" data-bk-action="save-discovery"
         style="background: #3498db; color: #fff; width: 100%; height: 50px; border-radius: 12px; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; border: none; cursor: pointer;"
         title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
     </div>
@@ -1241,6 +1205,61 @@
     };
 
     /**
+     * PR-R4.2 — HTML-attribute escape for `data-bk-*` payload attributes.
+     * Unlike `_attrJs` (JSON-stringified for inline JS), this keeps the
+     * RAW value so the delegated listener can read it back with
+     * `getAttribute` (browsers decode `&quot;`/`&amp;`/`&lt;` entities,
+     * yielding the original string).
+     */
+    var _attrHtml = window._attrHtml || function (v) {
+      return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    };
+
+    /**
+     * PR-R4.2 — DEMO-banner click handler extracted from the inline
+     * onclick expression (`PluginKeyAvailability.getBadgeClickHandler()`
+     * or the open-preferences fallback).
+     */
+    var _handleDemoBannerClick = window._handleDemoBannerClick || function () {
+      const PKA = window.PluginKeyAvailability;
+      if (PKA && typeof PKA.getBadgeClickHandler === 'function') {
+        PKA.getBadgeClickHandler();
+        return;
+      }
+      if (window.parent && typeof window.parent.globalOpenPreferencesModal === 'function') window.parent.globalOpenPreferencesModal('apikeys');
+      if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
+    };
+
+    /**
+     * PR-R4.2 — "View all favorites on map" handler extracted from the
+     * inline IIFE on #btnViewAllSaved. Behaviour is unchanged: Pro gate,
+     * point build/filter, multi-point map open, then close this dialog.
+     */
+    var _handleViewAllSavedOnMap = window._handleViewAllSavedOnMap || function () {
+      const isProUser = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsProUser === 'function')
+        ? window.parent.globalIsProUser()
+        : true;
+      if (!isProUser) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+        return;
+      }
+      const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
+      const points = items
+        .map(p => ({ lat: parseFloat(p.lat), lon: parseFloat(p.lon), name: p.name }))
+        .filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
+      if (points.length === 0) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('No favorites with valid coordinates to show on the map.', 'error');
+        return;
+      }
+      if (typeof window.parent.globalOpenMapView !== 'function') {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
+        return;
+      }
+      window.parent.globalOpenMapView({ mode: 'multi', points: points, title: 'My favorites' });
+      if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
+    };
+
+    /**
      * Build the HTML for the per-card "View in app map" button. Hoisted
      * out of `globalRender` / `globalShowDiscoveryPicker` so the static
      * template string isn't reconstructed on every card (200+ cards would
@@ -1249,15 +1268,14 @@
      *
      * @param {number} lat
      * @param {number} lon
-     * @param {string} name - encoded with _attrJs() so it's safe inside a
-     *   double-quoted HTML onclick attribute. Plain JSON.stringify would
-     *   have emitted a bare "Yosemite" that closes the attribute boundary.
+     * @param {string} name - raw name; stored in a `data-bk-name` payload
+     *   attribute (escaped with _attrHtml) so the delegated listener can
+     *   read it back and pass it to `globalOpenMapView`.
      * @param {boolean} isProUser - when false, returns '' (button hidden)
      * @returns {string} the button HTML, or '' if the user isn't Pro
      */
     var _renderInAppMapBtn = window._renderInAppMapBtn || function (lat, lon, name, isProUser) {
       if (!isProUser) return '';
-      const safeName = _attrJs(name);
       // Close the saved dialog first so the map modal — which lives on
       // its own #map-view-modal overlay — isn't masked by the dialog's
       // overlay chrome. Mirrors the `globalOpenMap()` flow below and
@@ -1270,7 +1288,7 @@
       // src/presenters/PluginsPresenter.js:116 pattern (close; setTimeout(open, 60)) \u2014
       // a synchronous close+open would land the map on top of a
       // dialog overlay that's still mid-fade for one frame.
-      return `<div class="btn-icon" onclick="event.stopPropagation(); window.parent.globalOpenMapView('${lat}', '${lon}', ${safeName}); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
+      return `<div class="btn-icon" data-bk-action="open-map-view" data-bk-lat="${lat}" data-bk-lon="${lon}" data-bk-name="${_attrHtml(name)}" title="View in app map (Pro)">\ud83d\uddfa\ud83d\uddfa</div>`;
     }
 
     /**
@@ -1320,20 +1338,10 @@
 
     var _renderFavoritesDemoBanner = window._renderFavoritesDemoBanner || function () {
       if (!_isWeatherDemo()) return '';
-      // _isWeatherDemo returned TRUE, so PluginKeyAvailability exists
-      // and computeStatus is a function — access is safe.
-      const PKA = window.PluginKeyAvailability;
-      const pkgHandler = (typeof PKA.getBadgeClickHandler === 'function')
-        ? PKA.getBadgeClickHandler()
-        : "if(window.parent && typeof window.parent.globalOpenPreferencesModal === 'function') window.parent.globalOpenPreferencesModal('apikeys'); if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();";
-      // Defense-in-depth escape. `getBadgeClickHandler()` is OUR own
-      // code and shouldn't contain `"` or `&`, but if a future change
-      // accidentally introduces one, this keeps the HTML onclick
-      // attribute boundary intact. Mirrors the `_attrJs()` helper's
-      // `&->&amp; "->&quot;` transform without the JSON.stringify wrap
-      // (pkgHandler is already a JS expression, not a value).
-      const safeHandler = String(pkgHandler || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-      return '<div class="fav-demo-banner" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="API key required for live location discovery \u2014 showing demo data. Click to manage API keys." onclick="' + safeHandler + '"><span>\ud83c\udfad DEMO MODE</span><span style="font-size: 10px;">\ud83d\udd11 ADD API KEY \u2192</span></div>';
+      // PR-R4.2: click handling moved to the delegated listener
+      // (`data-bk-action="demo-api-keys"` → `_handleDemoBannerClick`),
+      // so no JS-expression string is baked into an HTML attribute.
+      return '<div class="fav-demo-banner" data-bk-action="demo-api-keys" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="API key required for live location discovery \u2014 showing demo data. Click to manage API keys."><span>\ud83c\udfad DEMO MODE</span><span style="font-size: 10px;">\ud83d\udd11 ADD API KEY \u2192</span></div>';
     }
     window._renderFavoritesDemoBanner = _renderFavoritesDemoBanner;
 
@@ -1928,7 +1936,7 @@
         container.innerHTML = `
             <div class="place-card" style="padding: 10px 16px; flex-direction: row; align-items: center; gap: 15px; min-height: 60px; background: rgba(155, 89, 182, 0.1); border-color: rgba(155, 89, 182, 0.3);">
               <div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 10px;">
-                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllDiscovery(this.checked)">
+                <input type="checkbox" id="discovery-select-all" class="discovery-checkbox" data-bk-action="select-all-discovery">
                 <div>
                 <div class="place-name" style="color: var(--accent); font-size: 13px;">✅ SELECT ALL SPOTS</div>
                 <div class="place-desc" style="padding-bottom: 8px;">${candidates.length} unique travel spots identified</div>
@@ -1949,7 +1957,7 @@
           const distHtml = (dVal !== null)
             ? `<span class="dist-badge">📍 ${dVal}km</span>`
             : `<span class="dist-badge unknown">📍 unknown</span>`;
-          const wikiBtn = item.wiki ? `<div class="btn-icon" onclick="window.open('${item.wiki}', '_blank')" title="Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
+          const wikiBtn = item.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(item.wiki)}" title="Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
 
           let badgeBg = 'rgba(255,255,255,0.05)';
           let badgeBorder = 'rgba(255,255,255,0.1)';
@@ -1995,10 +2003,10 @@
           const catBadge = `<span style="font-size: 8px; background: ${badgeBg}; color: ${badgeColor}; padding: 2px 6px; border-radius: 4px; margin-left: 8px; border: 1px solid ${badgeBorder}; vertical-align: middle; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">${item.category || 'Landmark'}</span>`;
 
           return `
-              <div class="place-card ${glowClass}" onclick="const cb = this.querySelector('.discovery-checkbox'); cb.checked = !cb.checked;">
+              <div class="place-card ${glowClass}" data-bk-action="toggle-card">
                 ${ribbonHtml}
                 <div class="card-main" style="cursor: pointer;">
-                  <img src="${item.img}" class="place-image" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
+                  <img src="${item.img}" class="place-image" data-bk-action="google-images" data-bk-name="${_attrHtml(item.name)}" title="View photos on Google Images">
                   <div class="place-body">
                     <div class="place-name">${item.name}${distHtml}${catBadge}${forecastHtml}</div>
                     <div class="place-desc">
@@ -2008,9 +2016,9 @@
                   </div>
                 </div>
                 <div class="card-actions">
-                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" onclick="event.stopPropagation(); window.globalBucketActions.globalSyncSelectAllState();">
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${item.lat}', '${item.lon}')" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${item.lat}', '${item.lon}', ${safeNameJs})" title="View on Map">📍</div>
+                  <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" data-bk-action="sync-select">
+                  <div class="btn-icon" data-bk-action="copy-coords" data-bk-lat="${item.lat}" data-bk-lon="${item.lon}" title="Quick Copy Coordinates">📋</div>
+                  <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${item.lat}" data-bk-lon="${item.lon}" data-bk-name="${_attrHtml(item.name)}" title="View on Map">📍</div>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -2322,7 +2330,7 @@
           headerCard.style.cssText = 'padding: 10px 16px; align-items: center; min-height: 60px; background: linear-gradient(180deg, rgba(52, 152, 219, 0.18) 0%, rgba(20,20,30,0.4) 100%); border-color: rgba(52, 152, 219, 0.45); cursor: default;';
           headerCard.innerHTML =
             '<div class="place-body" style="flex: 1; display: flex; align-items: center; gap: 12px;">'
-            + '<input type="checkbox" id="saved-select-all" class="discovery-checkbox" onclick="window.globalBucketActions.globalToggleSelectAllSaved(this.checked)" style="width: 20px; height: 20px; cursor: pointer;" aria-label="Select all favourites">'
+            + '<input type="checkbox" id="saved-select-all" class="discovery-checkbox" data-bk-action="select-all-saved" style="width: 20px; height: 20px; cursor: pointer;" aria-label="Select all favourites">'
             + '<div style="flex:1; min-width:0;">'
             + '<div class="place-name" style="color: var(--accent); font-size: 13px;">\u2705 SELECT ALL FAVOURITES</div>'
             + '<div class="place-desc" style="padding-bottom: 8px;">' + subtitle + '</div>'
@@ -2367,11 +2375,11 @@
           // so the resulting literal survives being interpolated into a
           // double-quoted HTML onclick="..." attribute.
           const safeNameJs = _attrJs(p.name);
-          const selectBtn = selectionDisabled ? '' : `<button class="btn-select" onclick="window.globalBucketActions.globalSelect(${safeNameJs}, '${p.lat}', '${p.lon}')" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
-          const wikiBtn = p.wiki ? `<div class="btn-icon" onclick="window.open('${p.wiki}', '_blank')" title="Open Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
+          const selectBtn = selectionDisabled ? '' : `<button class="btn-select" data-bk-action="select" data-bk-name="${_attrHtml(p.name)}" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
+          const wikiBtn = p.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(p.wiki)}" title="Open Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
 
           const isSelected = this.state.selectedItems && this.state.selectedItems.has(p.name);
-          const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); window.globalBucketActions.globalToggleSelectItem(${safeNameJs}, this.checked);" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
+          const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} data-bk-action="toggle-select-item" data-bk-name="${_attrHtml(p.name)}" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
 
           const hasNote = p.note && p.note.trim().length > 0;
           const notesExpandedClass = hasNote ? 'expanded' : '';
@@ -2405,7 +2413,7 @@
           card.innerHTML = `
               <div class="card-main">
                 ${bulkCheckbox}
-                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" onclick="event.stopPropagation(); window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(${safeNameJs}), '_blank')" title="View photos on Google Images">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" data-bk-action="google-images" data-bk-name="${_attrHtml(p.name)}" title="View photos on Google Images">
               <div class="place-body">
                 <div class="place-header">
                   <div class="place-name">${displayName}${forecastHtml}</div>
@@ -2420,16 +2428,16 @@
               </div>
               </div>
               <div class="card-actions">
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalCopyCoords('${p.lat}', '${p.lon}')" title="Copy Coordinates">📋</div>
-                <div class="btn-icon" onclick="event.stopPropagation(); window.globalBucketActions.globalOpenMap('${p.lat}', '${p.lon}', ${safeNameJs})" title="View on Map">📍</div>
+                <div class="btn-icon" data-bk-action="copy-coords" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="Copy Coordinates">📋</div>
+                <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" data-bk-name="${_attrHtml(p.name)}" title="View on Map">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
-                <div class="btn-icon danger" onclick="event.stopPropagation(); window.globalBucketActions.globalRemove(${safeNameJs}, this)" title="Delete Spot">🗑️</div>
+                <div class="btn-icon danger" data-bk-action="remove" data-bk-name="${_attrHtml(p.name)}" title="Delete Spot">🗑️</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
                 <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote(${safeNameJs}, this.value, ${idx})">${p.note || ''}</textarea>
-                <div class="notes-toggle" onclick="window.globalBucketActions.globalToggleNotes(${idx}, this)" title="Toggle trip notes editor">${notesToggleText}</div>
+                <div class="notes-toggle" data-bk-action="toggle-notes" data-bk-idx="${idx}" title="Toggle trip notes editor">${notesToggleText}</div>
               </div>
             `;
           frag.appendChild(card);
@@ -2797,7 +2805,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         const l = document.getElementById('loading-overlay');
         const t = document.getElementById('loading-text');
         l.classList.remove('hidden'); l.style.opacity = '1';
-        t.innerHTML = `<span style="color:#ff7675">⚠️ ${m}</span><br><button onclick="location.reload()" style="margin-top:20px; background:#333; color:#fff; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-size:10px;">RETRY CONNECTION</button>`;
+        t.innerHTML = `<span style="color:#ff7675">⚠️ ${m}</span><br><button data-bk-action="reload" style="margin-top:20px; background:#333; color:#fff; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-size:10px;">RETRY CONNECTION</button>`;
       },
 
       // ====================================================================
@@ -3443,6 +3451,63 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
       }
     };
 
+
+    // PR-R4.2 — single delegated click listener for the saved-locations
+    // dialog. Server-rendered + JS-generated markup now carries
+    // `data-bk-action` attributes (with `data-bk-*` payloads) instead of
+    // inline `onclick` handlers. Dispatches to the same
+    // `globalBucketActions` methods, preserving behaviour — handlers that
+    // previously called event.stopPropagation() are now selected by
+    // `closest('[data-bk-action]')`, so the innermost action wins exactly
+    // as the old stopPropagation boundaries did.
+    if (!document.__bkDelegatesBound) {
+      document.__bkDelegatesBound = true;
+      document.addEventListener('click', function (e) {
+        const el = e.target && e.target.closest ? e.target.closest('[data-bk-action]') : null;
+        if (!el) return;
+        const action = el.getAttribute('data-bk-action');
+        const ds = el.dataset || {};
+        const A = window.globalBucketActions;
+        switch (action) {
+          case 'switch-tab': if (A) A.globalSwitchTab(ds.bkTab); break;
+          case 'clear-add-fav': if (A) A._clearAddFavInput(); break;
+          case 'add': if (A) A.globalAdd(); break;
+          case 'view-all-saved': if (typeof window._handleViewAllSavedOnMap === 'function') window._handleViewAllSavedOnMap(); break;
+          case 'start-scan': if (A) A.globalStartDiscoveryScan(); break;
+          case 'view-all-discovery': if (A) A.globalViewAllDiscoveryOnMap(); break;
+          case 'save-discovery': if (A) A.globalSaveSelectedDiscovery(); break;
+          case 'open-map-view': {
+            e.stopPropagation();
+            if (window.parent && typeof window.parent.globalOpenMapView === 'function') {
+              window.parent.globalOpenMapView(ds.bkLat, ds.bkLon, ds.bkName);
+            }
+            if (window.parent && typeof window.parent.closeTopmostModal === 'function') window.parent.closeTopmostModal();
+            break;
+          }
+          case 'demo-api-keys': if (typeof window._handleDemoBannerClick === 'function') window._handleDemoBannerClick(); break;
+          case 'select-all-discovery': if (A) A.globalToggleSelectAllDiscovery(!!el.checked); break;
+          case 'select-all-saved': if (A) A.globalToggleSelectAllSaved(!!el.checked); break;
+          case 'open-wiki': if (ds.bkUrl) window.open(ds.bkUrl, '_blank'); break;
+          case 'toggle-card': {
+            const cb = el.querySelector('.discovery-checkbox');
+            if (cb) cb.checked = !cb.checked;
+            break;
+          }
+          case 'google-images':
+            e.stopPropagation();
+            window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(ds.bkName || ''), '_blank');
+            break;
+          case 'sync-select': if (A) A.globalSyncSelectAllState(); break;
+          case 'copy-coords': if (A) A.globalCopyCoords(ds.bkLat, ds.bkLon); break;
+          case 'open-map': if (A) A.globalOpenMap(ds.bkLat, ds.bkLon, ds.bkName); break;
+          case 'select': if (A) A.globalSelect(ds.bkName, ds.bkLat, ds.bkLon); break;
+          case 'toggle-select-item': if (A) A.globalToggleSelectItem(ds.bkName, !!el.checked); break;
+          case 'remove': if (A) A.globalRemove(ds.bkName, el); break;
+          case 'toggle-notes': if (A) A.globalToggleNotes(parseInt(ds.bkIdx, 10), el); break;
+          case 'reload': location.reload(); break;
+        }
+      });
+    }
 
     // Fire the fullscreen-button injection as soon as the dialog
     // loads. Runs once per iframe lifetime; the parent's

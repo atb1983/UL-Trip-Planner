@@ -11,11 +11,10 @@
  *   window.unmountTimerWidget(slotEl) → clears slot
  *
  * Conventions:
- *   - NO `import` / `export` statements
+   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge kept for legacy callers.
  *   - Window-attached; tests use vm.runInContext
  */
 
-(function () {
   'use strict';
 
   var TEMPLATE =
@@ -175,4 +174,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountTimerWidget, unmountTimerWidget };

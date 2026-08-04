@@ -9,7 +9,6 @@
  * Window-attached; registered as 'GearCategory' in WidgetRegistry.
  */
 
-(function () {
   'use strict';
 
   function _getItems() {
@@ -135,4 +134,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountGearCategoryWidget, unmountGearCategoryWidget };

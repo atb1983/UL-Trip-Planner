@@ -2,7 +2,7 @@
  * LifetimeStatsFullWidget.mjs — Extended Lifetime Metrics inspector panel.
  * Visual reskin with stat cards, level badge, and yearly breakdown.
  */
-(function () {
+
   'use strict';
 
   function setBind(slotEl, key, value) {
@@ -109,4 +109,6 @@
       window.WidgetRegistry.register('LifetimeStatsFull', { mount: mountLifetimeStatsFull, unmount: unmountLifetimeStatsFull });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountLifetimeStatsFull, unmountLifetimeStatsFull };

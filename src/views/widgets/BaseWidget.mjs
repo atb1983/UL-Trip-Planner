@@ -19,13 +19,12 @@
  *     full widget HTML with header + body
  *
  * Conventions:
- *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
+ *   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge assignments kept for legacy callers.
  *   - Window-attached; loaded BEFORE any widget file that uses it.
  *
  * Tests: none needed — logic is trivial HTML concatenation.
  */
 
-(function () {
   'use strict';
 
   var BaseWidget = {};
@@ -119,4 +118,6 @@
   if (typeof window !== 'undefined') {
     window.BaseWidget = BaseWidget;
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { BaseWidget };

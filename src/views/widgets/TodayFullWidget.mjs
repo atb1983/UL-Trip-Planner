@@ -2,7 +2,7 @@
  * TodayFullWidget.mjs — Today's Plan inspector panel.
  * Extracted from ActiveTripView.mjs AT_INSPECTOR_TODAY_TEMPLATE + hydration.
  */
-(function () {
+
   'use strict';
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="today" id="at-insp-today" role="region" aria-labelledby="at-insp-today-title">' +
@@ -93,4 +93,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { TEMPLATE, mountTodayFull, unmountTodayFull };

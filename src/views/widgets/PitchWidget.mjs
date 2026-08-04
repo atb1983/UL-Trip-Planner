@@ -14,12 +14,11 @@
  *   window.unmountPitchWidget(slotEl) → clears slot
  *
  * Conventions:
- *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
+ *   - Real ESM module (PR-R4.5 Slice 1): explicit `export`s; window bridge assignments kept for legacy callers.
  *   - Window-attached; tests use vm.runInContext.
  *   - Uses BaseWidget.header() + BaseWidget.container() for consistent chrome.
  */
 
-(function () {
   'use strict';
 
   // ─── Self-contained widget CSS ───────────────────────────────────
@@ -292,4 +291,6 @@
       });
     }
   }
-})();
+// PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
+// compatibility bridge for legacy consumers; the canonical API is the export list.
+export { mountPitchWidget, unmountPitchWidget };
