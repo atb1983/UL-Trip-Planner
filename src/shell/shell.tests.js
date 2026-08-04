@@ -912,8 +912,10 @@ async function runTests() {
       'Pro gear task reuses the existing gear closet panel');
     t.assert(chromeSrc.includes("_dismissSetupBanner(card, 'setup-card')"),
       'setup card has one persistent dismiss path');
-    t.assert(!chromeSrc.includes('setup-card-later'),
-      'redundant footer "Do this later" button removed — the header X is the single dismiss');
+    t.assert(chromeSrc.includes('setup-card-footer-dismiss'),
+      'footer "Dismiss all" is the single dismiss affordance');
+    t.assert(!chromeSrc.includes('setup-card-dismiss'),
+      'redundant header X button removed — the footer "Dismiss all" is the single dismiss');
     t.assert(chromeSrc.includes('There is deliberately no browser-global fallback'),
       'setup dismissal documents the fail-open cross-account privacy boundary');
     t.assert(chromeSrc.includes('if (!storageKey) return false;'),

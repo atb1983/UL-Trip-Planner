@@ -464,6 +464,7 @@ if (typeof window !== 'undefined') {
       const title = setupT('setup.card.title', 'Finish setting up your workspace', 'Termina de configurar tu espacio de trabajo');
       const subtitle = setupT('setup.card.subtitle', 'You can do these whenever you’re ready. Your dashboard works without completing them.', 'Puedes hacerlo cuando quieras. Tu panel funciona aunque no completes estos pasos.');
       const dismissLabel = setupT('setup.card.dismiss', 'Dismiss setup reminders', 'Descartar recordatorios de configuración');
+      const footerDismissLabel = setupT('setup.card.footerDismiss', 'Dismiss all', 'Descartar todo');
       const rows = tasks.map(function (task) {
         return '<div class="setup-card-task" data-setup-task="' + task.id + '">' +
           '<div class="setup-card-task-icon" aria-hidden="true">' + task.icon + '</div>' +
@@ -473,20 +474,39 @@ if (typeof window !== 'undefined') {
           '<button type="button" class="setup-card-task-action">' + escapeSetupText(task.action) + '</button>' +
           '</div>';
       }).join('');
+      const totalTasks = tasks.length;
       const card = document.createElement('section');
       card.className = 'setup-banner setup-card';
       card.id = 'progressive-setup-card';
       card.setAttribute('aria-labelledby', 'progressive-setup-title');
-      card.innerHTML = '<div class="setup-card-header"><div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
-        '<div class="setup-banner-body"><h2 class="setup-banner-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
-        '<p class="setup-banner-sub">' + escapeSetupText(subtitle) + '</p></div>' +
-        '<button type="button" class="setup-banner-dismiss setup-card-dismiss" aria-label="' + escapeSetupText(dismissLabel) + '">' + window.UL_ICONS.close + '</button></div>' +
-        '<div class="setup-card-tasks">' + rows + '</div>';
+      card.innerHTML = '<div class="setup-card-header"><div class="setup-card-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
+        '<div class="setup-card-header-body"><h2 class="setup-card-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
+        '<p class="setup-card-subtitle">' + escapeSetupText(subtitle) + '</p></div></div>' +
+        '<div class="setup-card-progress"><div class="setup-card-progress-track"><div class="setup-card-progress-fill" id="setup-progress-fill"></div></div>' +
+        '<span class="setup-card-progress-text" id="setup-progress-text">0 / ' + totalTasks + ' done</span></div>' +
+        '<div class="setup-card-tasks">' + rows + '</div>' +
+        '<div class="setup-card-footer"><span class="setup-card-footer-hint">You can always set these up later from Settings.</span>' +
+        '<button type="button" class="setup-card-footer-dismiss" aria-label="' + escapeSetupText(footerDismissLabel) + '">' + escapeSetupText(footerDismissLabel) + '</button></div>';
 
-      card.querySelectorAll('[data-setup-task]').forEach(function (row) {
+      const progressFill = card.querySelector('#setup-progress-fill');
+      const progressText = card.querySelector('#setup-progress-text');
+      const taskRows = card.querySelectorAll('[data-setup-task]');
+      let completedCount = 0;
+
+      function updateProgress() {
+        const pct = totalTasks > 0 ? (completedCount / totalTasks) * 100 : 0;
+        if (progressFill) progressFill.style.width = pct + '%';
+        if (progressText) progressText.textContent = completedCount + ' / ' + totalTasks + ' done';
+      }
+
+      taskRows.forEach(function (row) {
         const action = row.querySelector('.setup-card-task-action');
         if (!action) return;
         action.addEventListener('click', function () {
+          if (row.classList.contains('completed')) return;
+          row.classList.add('completed');
+          completedCount += 1;
+          updateProgress();
           const taskId = row.getAttribute('data-setup-task');
           try {
             if (taskId === 'location' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
@@ -499,13 +519,13 @@ if (typeof window !== 'undefined') {
           } catch (_) {}
         });
       });
-      // The header X is the card's single dismiss affordance (it persists
-      // the dismissal via _dismissSetupBanner so the card stays gone — the
-      // earlier footer "Do this later" button duplicated this and was removed).
-      const dismissButton = card.querySelector('.setup-card-dismiss');
-      if (dismissButton) dismissButton.addEventListener('click', function () {
-        _dismissSetupBanner(card, 'setup-card');
-      });
+
+      const footerDismissBtn = card.querySelector('.setup-card-footer-dismiss');
+      if (footerDismissBtn) {
+        footerDismissBtn.addEventListener('click', function () {
+          _dismissSetupBanner(card, 'setup-card');
+        });
+      }
       heroCard.parentNode.insertBefore(card, heroCard);
       if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
     }
