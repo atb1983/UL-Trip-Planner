@@ -1,3 +1,289 @@
 /* ═══════════════════════════════════════════════════════════════════
    SetLocationPanel — canonical CSS classes
+   Mockup-aligned: header with gradient icon, status card, empty state,
+   labeled input card with focus/valid/invalid/coord-mode, chips,
+   map preview, animated apply button. Tokens + motion per design system.
    ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Panel shell ────────────────────────────────────────────────── */
+.sl-root { border-radius: var(--radius-xl, 20px); padding: 16px 16px 18px; }
+.sl-root-inner { display: flex; flex-direction: column; gap: 10px; }
+
+/* ── Header ─────────────────────────────────────────────────────── */
+.sl-header { display: flex; align-items: center; gap: 12px; }
+.sl-icon {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, rgba(6,182,212,0.2), rgba(16,185,129,0.1));
+  border: 1px solid rgba(6,182,212,0.25);
+  display: grid; place-items: center; font-size: 20px; flex-shrink: 0;
+}
+.sl-title { font-weight: 800; font-size: 15px; line-height: 1.2; font-family: 'Sora', 'Outfit', sans-serif; }
+.sl-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
+
+/* ── Status card (when location is set) ─────────────────────────── */
+.sl-status {
+  padding: 10px 14px; border-radius: var(--radius, 12px);
+  background: rgba(16,185,129,0.06);
+  border: 1px solid rgba(16,185,129,0.2);
+  display: flex; align-items: center; gap: 10px;
+}
+.sl-status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-green, #10b981);
+  box-shadow: 0 0 10px rgba(16,185,129,0.6); flex-shrink: 0;
+}
+.sl-status-text { font-size: 11px; font-weight: 700; color: var(--accent-green, #10b981); }
+.sl-status-coords {
+  font-size: 10px; color: var(--text-secondary, #94a3b8);
+  font-family: 'Outfit', monospace; margin-top: 1px;
+}
+.sl-status-edit {
+  margin-left: auto; padding: 4px 8px; border-radius: 6px;
+  background: none; border: 1px solid transparent;
+  color: var(--text-tertiary, #64748b); cursor: pointer; font-size: 14px;
+  transition: all .12s; flex-shrink: 0; font-family: inherit; line-height: 1;
+  /* width: auto — override legacy `button { width: 100% }` leak. */
+  width: auto;
+}
+.sl-status-edit:hover {
+  color: var(--accent, #06b6d4);
+  background: rgba(6,182,212,0.08);
+  border-color: rgba(6,182,212,0.2);
+}
+.sl-status-edit:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
+/* ── Empty state ────────────────────────────────────────────────── */
+.sl-empty {
+  padding: 14px; text-align: center; border-radius: var(--radius, 12px);
+  border: 1px dashed var(--border-strong, rgba(255,255,255,0.12));
+  background: rgba(255,255,255,0.01);
+}
+.sl-empty-ico { font-size: 22px; margin-bottom: 4px; opacity: 0.6; }
+.sl-empty-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+.sl-empty-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.5; }
+
+/* ── Unified location input ─────────────────────────────────────── */
+.sl-input-card {
+  padding: 10px 12px 12px; border-radius: var(--radius, 12px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  position: relative;
+}
+.sl-input-label {
+  font-size: 10px; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  margin-bottom: 6px; font-weight: 700;
+}
+.sl-input-row {
+  display: flex; gap: 6px; align-items: center;
+  min-height: 36px;
+}
+.sl-loc-icon {
+  font-size: 16px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; width: 20px; height: 36px; box-sizing: border-box;
+  transition: opacity .15s;
+  color: var(--text-secondary, #94a3b8);
+}
+
+/* Input wrapper: relative container so the clear button sits inside the input */
+.sl-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+.sl-loc-input {
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 8px);
+  padding: 0 28px 0 12px; /* right padding for the clear button */
+  color: var(--text-primary, #f8fafc); font-size: 13px; line-height: 1;
+  font-family: inherit; outline: none; box-sizing: border-box;
+  transition: border-color .2s, box-shadow .2s;
+}
+.sl-loc-input:focus {
+  border-color: var(--accent, #06b6d4);
+  box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+}
+.sl-loc-input::placeholder { color: var(--text-tertiary, #64748b); }
+.sl-loc-input.valid {
+  border-color: var(--accent-green, #10b981);
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
+}
+.sl-loc-input.invalid {
+  border-color: var(--critical, #ef4444);
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.12);
+}
+.sl-loc-input.coord-mode {
+  border-color: var(--warning, #f59e0b);
+  box-shadow: 0 0 0 3px rgba(245,158,11,0.12);
+}
+
+/* Clear button: absolutely positioned inside the input, shown only when input has text */
+.sl-clear-btn {
+  position: absolute;
+  right: 0; top: 0;
+  width: 28px; height: 100%;
+  padding: 0; border: none; border-radius: 0 6px 6px 0;
+  background: none;
+  color: var(--text-tertiary, #64748b); cursor: pointer; font-size: 14px;
+  line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: all .15s;
+  font-family: inherit;
+  /* width: auto + min-width: 0 — override the legacy `button { width: 100% }` leak. */
+  width: 28px; min-width: 0;
+}
+.sl-clear-btn:hover {
+  color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.06);
+}
+.sl-clear-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-gps-btn {
+  padding: 0 12px; border-radius: var(--radius-sm, 8px);
+  background: rgba(6,182,212,0.1);
+  border: 1px solid rgba(6,182,212,0.25);
+  color: var(--accent, #06b6d4); font-size: 16px; cursor: pointer;
+  transition: all .15s; flex-shrink: 0; font-family: inherit;
+  height: 36px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; width: auto; line-height: 1;
+}
+.sl-gps-btn:hover { background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); }
+.sl-gps-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-gps-btn.loading { opacity: 0.6; pointer-events: none; }
+.sl-map-btn {
+  padding: 0 12px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  color: var(--text-secondary, #94a3b8); font-size: 16px; cursor: pointer;
+  transition: all .15s; flex-shrink: 0; font-family: inherit;
+  height: 36px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; width: auto; line-height: 1;
+}
+.sl-map-btn:hover {
+  background: rgba(255,255,255,0.06);
+  border-color: var(--border-strong, rgba(255,255,255,0.12));
+  color: var(--text-primary, #f8fafc);
+}
+.sl-map-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* ── Validation state badge ─────────────────────────────────────── */
+.sl-validation-row {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 4px; font-size: 10px; min-height: 16px;
+}
+.sl-validation-icon {
+  font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; flex-shrink: 0;
+}
+.sl-validation-text { font-weight: 600; white-space: nowrap; }
+.sl-validation-text.success { color: var(--accent-green, #10b981); }
+.sl-validation-text.error { color: var(--critical, #ef4444); }
+.sl-validation-text.warning { color: var(--warning, #f59e0b); }
+.sl-validation-text.info { color: var(--text-secondary, #94a3b8); }
+.sl-validation-coords {
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  font-family: 'Outfit', monospace; margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ── Chips: history & suggestions ───────────────────────────────── */
+.sl-chips-section { display: none; margin-top: 8px; }
+.sl-history { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.sl-history-label {
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  font-weight: 700; margin-bottom: 4px;
+}
+.sl-chip {
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 600;
+  cursor: pointer; transition: all .12s; white-space: nowrap; font-family: inherit;
+}
+.sl-chip:hover {
+  background: rgba(6,182,212,0.08);
+  border-color: rgba(6,182,212,0.2);
+  color: var(--text-primary, #f8fafc);
+}
+.sl-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-chip.history { border-style: dashed; }
+
+/* ── Map preview ────────────────────────────────────────────────── */
+.sl-map-preview {
+  margin-top: 8px; border-radius: var(--radius, 12px); overflow: hidden;
+  border: 1px solid var(--border-strong, rgba(255,255,255,0.12));
+  background: rgba(0,0,0,0.3); position: relative; height: 120px; display: none;
+}
+.sl-map-preview.visible { display: block; }
+.sl-map-preview-inner {
+  width: 100%; height: 100%; display: flex; align-items: center;
+  justify-content: center; position: relative;
+  background: linear-gradient(180deg, rgba(6,182,212,0.05), rgba(16,185,129,0.03));
+}
+.sl-map-preview-pin {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -100%); font-size: 28px;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); z-index: 2;
+}
+.sl-map-preview-label {
+  position: absolute; bottom: 8px; left: 0; right: 0; text-align: center;
+  font-size: 10px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+.sl-map-preview-coords {
+  position: absolute; top: 6px; right: 6px; font-size: 9px;
+  color: var(--text-tertiary, #64748b);
+  font-family: 'Outfit', monospace;
+  background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 4px;
+}
+
+/* ── Footer actions ─────────────────────────────────────────────── */
+.sl-footer { padding-top: 0; display: flex; flex-direction: column; gap: 6px; }
+.sl-apply {
+  padding: 10px; border-radius: var(--radius, 12px);
+  background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.06));
+  border: 1px solid rgba(6,182,212,0.3);
+  color: var(--accent, #06b6d4); font-size: 12px; font-weight: 800;
+  cursor: pointer; transition: all .2s; font-family: inherit;
+  height: 38px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  /* width: 100% after the legacy override so the full-width CTA still
+     spans the panel. The `width: auto` below is overridden by this
+     explicit 100% — the !important is to beat the legacy unscoped
+     `button { width: 100% }` from _forms.css which may have a
+     higher specificity. */
+  width: 100% !important;
+}
+.sl-apply:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(6,182,212,0.28), rgba(6,182,212,0.12));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(6,182,212,0.15);
+}
+.sl-apply:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-apply:disabled { opacity: 0.4; cursor: not-allowed; }
+.sl-hint {
+  font-size: 10px; color: var(--text-tertiary, #64748b);
+  text-align: center; font-style: italic; line-height: 1.5;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .sl-root { margin: 0 -8px; border-radius: var(--radius-lg, 16px); }
+  .sl-input-row { flex-wrap: wrap; }
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .sl-apply, .sl-gps-btn, .sl-map-btn, .sl-chip, .sl-status-edit,
+  .sl-loc-input { transition-duration: 0.01ms !important; }
+  .sl-apply:hover:not(:disabled) { transform: none; }
+}
