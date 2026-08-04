@@ -114,8 +114,17 @@
        scaling only body's font-size (%) barely moves anything. The
        effective mechanism is `zoom` on the ROOT element (<html>), which
        behaves like browser zoom: the whole page scales uniformly AFTER
-       layout, so fixed-position elements, 100vh/100% children, and grid
-       fractions all stay coherent with no compensation needed.
+       layout, so px/fr/% lengths and fixed-position shells stay
+       coherent with no compensation needed.
+
+       ⚠ VIEWPORT-UNIT TRAP (verified 2026-08-04): under root zoom,
+       Firefox multiplies vh/vw units on descendants (100vh → zoom ×
+       viewport). The fixed shell #shell.active-new-shell therefore uses
+       `height: 100%` (resolves against the viewport WITHOUT the
+       multiplier) — NOT `100vh`, which pushed the footer and the rail's
+       bottom-pinned Preferences button below the visible fold at
+       Large. Same rule for any fixed descendant: use % / inset: 0,
+       never 100vh/100vw. See src/shell/chrome/Shell.html.
 
        NOTE: do NOT move this to `zoom` on #shell (or any non-root
        element). A shell-level zoom multiplies the used lengths of its

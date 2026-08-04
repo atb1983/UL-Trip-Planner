@@ -85,7 +85,17 @@
     top: 0;
     left: 0;
     width: 100%;
-    height: 100vh;
+    /* Height MUST be 100%, NOT 100vh. Under the root-element font-scale
+       zoom (html[data-font-scale] { zoom }), Firefox multiplies viewport
+       units (vh/vw) on descendants: 100vh resolves to zoom × viewport
+       (e.g. 785px on a 683px viewport at Large), so the fixed shell's
+       bottom ~15% — footer + the rail's bottom-pinned Preferences
+       button — lands below the visible fold and gets clipped.
+       height:100% on a position:fixed element resolves against the
+       viewport WITHOUT the zoom multiplier (verified in a headless
+       Firefox repro, 2026-08-04). Same rule applies to any fixed
+       descendant: use % / inset, never 100vh/100vw. */
+    height: 100%;
     box-sizing: border-box;
     overflow: hidden;
     /* P2 closeout (code-review): explicit z-index anchors the shell's
@@ -101,9 +111,18 @@
   /* ── App-wide font scale (Preferences → Font size) ─────────────────
      The effective mechanism is `zoom` on the ROOT element (<html>),
      defined in src/views/index-shell.html. Root zoom behaves like
-     browser zoom: the whole page scales AFTER layout, so this
-     position:fixed 100vw×100vh grid, its 100vh children, and the
-     grid's fr tracks all stay coherent — no compensation needed.
+     browser zoom: the whole page scales AFTER layout, so px-based
+     sizes, fr tracks, and % lengths stay coherent — no compensation
+     needed.
+
+     ⚠ VIEWPORT-UNIT TRAP (verified 2026-08-04): do NOT use 100vh/
+     100vw on the fixed shell or any fixed descendant. Firefox's root
+     zoom multiplies viewport units on descendants (100vh → zoom ×
+     viewport, e.g. 785px on 683px at Large), pushing the footer +
+     bottom-pinned rail button below the fold. Use `height: 100%` /
+     `inset: 0` (resolve against the viewport WITHOUT the multiplier)
+     instead — that is why #shell.active-new-shell above uses
+     height:100% and the sheet overlays use inset:0.
 
      Do NOT re-add `zoom` on #shell here. A shell-level zoom multiplies
      the used lengths of descendants (100vh children, 1fr rows) while
@@ -151,6 +170,11 @@
      The InspectorSlot class toggles `.inspector-open`; CSS only has
      to declare the visual states. */
   #shell-inspector.inspector-open {
+    /* 92vw is deliberately exempt from the viewport-unit trap: it's a
+       CLAMP inside min() that caps at 480px (and ≤768px is overridden
+       by the mobile block below), so Firefox's root-zoom multiplication
+       of vw can never make the panel overflow. Do not change to a bare
+       100vw/100vh. */
     width: min(480px, 92vw);
   }
 
@@ -185,8 +209,8 @@
 
   .rail-sheet-panel {
     position: relative;
-    width: min(480px, 92vw);
-    max-width: 100vw;
+    width: min(480px, 92%);
+    max-width: 100%;
     height: 100%;
     background: var(--glass-strong, rgba(7, 10, 19, 0.75));
     backdrop-filter: blur(20px);
@@ -297,8 +321,8 @@
 
   /* Fullscreen modes */
   .rail-sheet-wrapper.fullscreen .rail-sheet-panel {
-    width: 100vw;
-    max-width: 100vw;
+    width: 100%;
+    max-width: 100%;
     border-left: none;
   }
 
@@ -357,18 +381,18 @@
      the user understands they're in a focused panel. */
   @media (max-width: 768px) {
     #shell-inspector.inspector-open {
-      width: 100vw;
+      width: 100%;
     }
 
     .rail-sheet-panel {
-      width: 100vw;
-      max-width: 100vw;
+      width: 100%;
+      max-width: 100%;
     }
 
     /* Keep sub-panel overlays full-width too */
     #shell-inspector .insp-subpanel-panel {
-      width: 100vw;
-      max-width: 100vw;
+      width: 100%;
+      max-width: 100%;
     }
   }
 
@@ -397,8 +421,8 @@
 
   #shell-inspector .insp-subpanel-panel {
     position: relative;
-    width: min(480px, 92vw);
-    max-width: 100vw;
+    width: min(480px, 92%);
+    max-width: 100%;
     height: 100%;
     background: var(--glass-strong, rgba(7, 10, 19, 0.75));
     backdrop-filter: blur(20px);
