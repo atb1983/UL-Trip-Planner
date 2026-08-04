@@ -59,8 +59,13 @@
       window._wgGroupBy = groupBy;
       var categories = _buildCategories(groupBy);
 
+      // P165 gallery gate — only show widgets whose owning plugin is
+      // enabled (mirrors the condensed panel's _getEnabledCatalogue).
+      var available = (typeof window.__wg.enabledWidgets === 'function')
+        ? window.__wg.enabledWidgets() : WIDGETS;
+
       // Filter — matching field depends on group-by mode
-      var filtered = WIDGETS.filter(function (w) {
+      var filtered = available.filter(function (w) {
         var matchSearch = !filter || w.label.toLowerCase().indexOf(filter) >= 0 || w.id.toLowerCase().indexOf(filter) >= 0 || (w.desc && w.desc.toLowerCase().indexOf(filter) >= 0) || (w.pluginId && w.pluginId.toLowerCase().indexOf(filter) >= 0);
         var matchCat = activeCat === 'all' || (groupBy === 'plugin' ? (w.pluginId || 'standalone') === activeCat : w.category === activeCat);
         return matchSearch && matchCat;
@@ -92,7 +97,7 @@
         itemsHtml = _buildGridView(filtered, visState, activeCat, groupBy);
       }
 
-      var visibleCount = WIDGETS.filter(function (w) { return !!visState[w.id]; }).length;
+      var visibleCount = available.filter(function (w) { return !!visState[w.id]; }).length;
 
       container.innerHTML =
         '<div class="wg-gallery">'
@@ -117,7 +122,7 @@
         + '</div>'
         + '<p class="wg-hero-desc">' + S.t('widget.gallery.desc', 'Manage dashboard widgets \u2014 toggle visibility, configure plugins, and more.') + '</p>'
         + '<div class="wg-hero-stats">'
-        + '<span class="wg-hero-stat">\ud83d\udccb <span class="wg-hero-stat-value">' + WIDGETS.length + '</span> ' + S.t('widget.gallery.total', 'total') + '</span>'
+        + '<span class="wg-hero-stat">\ud83d\udccb <span class="wg-hero-stat-value">' + available.length + '</span> ' + S.t('widget.gallery.total', 'total') + '</span>'
         + '<span class="wg-hero-stat">\ud83d\udcc1 <span class="wg-hero-stat-value">' + categories.length + '</span> ' + S.t('widget.gallery.categories', 'categories') + '</span>'
         + '<span class="wg-hero-stat">\ud83d\udfe2 <span class="wg-hero-stat-value">' + visibleCount + '</span> ' + S.t('widget.gallery.shown', 'shown') + '</span>'
         + '</div>'
@@ -154,7 +159,7 @@
       + '</div>'
       // ── Footer ──
         + '<div class="wg-footer">'
-        + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' ' + S.t('widget.gallery.visible', 'visible') + '</span>'
+        + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + available.length + ' ' + S.t('widget.gallery.visible', 'visible') + '</span>'
         + '<span class="wg-save-badge" id="wg-save-badge">\u2713 ' + S.t('widget.gallery.saved', 'Saved') + '</span>'
         + '</div>'
          + '</div>';
@@ -223,15 +228,22 @@
       return widgets.map(function (w, i) {
         var on = !!visState[w.id];
         var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
+        // Pro-tier widgets are locked (badge + disabled toggle) for
+        // Basic users — shown, not hidden, so the gate is discoverable.
+        var locked = (typeof window.__wg.isLocked === 'function')
+          ? window.__wg.isLocked(w) : false;
+        var proBadge = locked
+          ? '<span class="wg-pro-badge" title="' + S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') + '">\ud83d\udc51 ' + S.t('widget.gallery.pro', 'Pro') + '</span>'
+          : '';
 
-        return '<div class="wg-card wg-card-enter" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide') + '">'
-          + '<div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '"></div>'
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
+          + '<div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div>'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
-          + '<div class="wg-card-name">' + w.label + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
+          + '<div class="wg-card-name">' + w.label + proBadge + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
-          + '</div>'           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
+          + '</div>'           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '>'
           + '<span class="wg-card-toggle-dot"></span>'
           + '</button>'
           + '</div>'
@@ -317,12 +329,17 @@
       var showPluginCol = !isGrouped;
       return widgets.map(function (w) {
         var on = !!visState[w.id];
-        return '<td class="wg-td-chk"><div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '"></div></td>'
+        var locked = (typeof window.__wg.isLocked === 'function')
+          ? window.__wg.isLocked(w) : false;
+        var proBadge = locked
+          ? '<span class="wg-pro-badge" title="' + S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') + '">\ud83d\udc51 ' + S.t('widget.gallery.pro', 'Pro') + '</span>'
+          : '';
+        return '<td class="wg-td-chk"><div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div></td>'
           + '<td class="wg-td-icon">' + w.icon + '</td>'
-          + '<td class="wg-td-name">' + w.label + '</td>'
+          + '<td class="wg-td-name">' + w.label + proBadge + '</td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + (PLUGIN_LABELS[w.pluginId] || w.pluginId || '') + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
-          + '<td><button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label + '" role="switch" aria-checked="' + on + '"><span class="wg-card-toggle-dot"></span></button></td>';
+          + '<td><button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (locked ? S.t('widget.gallery.pro', 'Pro') + ' ' + w.label : (on ? S.t('widget.gallery.hide', 'Hide') : S.t('widget.gallery.show', 'Show')) + ' ' + w.label) + '" role="switch" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-card-toggle-dot"></span></button></td>';
       }).join('');
     }
 

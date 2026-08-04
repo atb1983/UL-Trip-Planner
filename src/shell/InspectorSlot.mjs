@@ -408,6 +408,15 @@ export class InspectorSlot {
         profile: '👤', 'set-location': '📍',
         'saved-routes': '📂',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
+        // Full-widget inspector panels: friendlier header than the raw
+        // 'TipsFull' panel id prettification (TODO list item).
+        'TipsFull': '💡',
+      };
+
+      // Friendly display titles for panels whose raw id is an internal
+      // WidgetRegistry name. Falls back to the prettified panelId.
+      const TITLES = {
+        'TipsFull': "Today's Tips",
       };
 
       if (iconEl) iconEl.textContent = ICONS[panelId]
@@ -422,7 +431,8 @@ export class InspectorSlot {
           return (meta && meta.icon) ? meta.icon : null;
         })()
         || '📋';
-      if (textEl) textEl.textContent = panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
+      if (textEl) textEl.textContent = TITLES[panelId]
+        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
     }
 

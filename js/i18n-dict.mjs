@@ -528,6 +528,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.footer': 'Trip Dialed · free ultralight trip planner',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Report issue or feature',
+    // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
+    'shell.network.aria': 'Network status',
+    'shell.network.title': 'Network status',
+    'shell.network.speed': 'Connection speed',
+    'shell.network.saveData': 'Data saver',
+    'shell.network.lastError': 'Last error',
     'widget.supportFull.rowFree': 'Free forever',
     'widget.supportFull.rowFreeSub': 'No ads, no paywall, no tracking.',
     'widget.supportFull.rowHikers': 'Built by hikers',
@@ -1627,6 +1633,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.supportFull.footer': 'Trip Dialed · planificador de viajes ultraligero gratuito',
     // Shell footer chrome — Report issue/feature button (ChromeMounts.mjs)
     'shell.footer.report': 'Reportar un problema o sugerir una función',
+    // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
+    'shell.network.aria': 'Estado de la red',
+    'shell.network.title': 'Estado de la red',
+    'shell.network.speed': 'Velocidad de conexión',
+    'shell.network.saveData': 'Ahorro de datos',
+    'shell.network.lastError': 'Último error',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
     'widget.supportFull.rowHikers': 'Hecho por senderistas',

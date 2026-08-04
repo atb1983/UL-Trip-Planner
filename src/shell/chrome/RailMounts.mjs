@@ -164,8 +164,12 @@ function buildDashboardTabs(includeHidden) {
   // Deduplicate by id in case a plugin already declares the same tab.
   // Core tabs also resolve sidebar_priority_<id> overrides so the
   // right-click reorder can move them among the dynamic section.
+  // NOTE: 'saved-routes' is deliberately NOT a core tab — the savedRoutes
+  // plugin catalog entry already declares its dashboard sidebar surface,
+  // so the loop above adds the tab only when that plugin is enabled (and
+  // the user is on the Pro tier it requires). Keeping a CORE_TABS copy
+  // here made the tab unconditional, defeating the plugin gate.
   const CORE_TABS = [
-    { id: 'saved-routes', icon: '📂', label: 'Saved Routes', priority: 155 },
     { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
     { id: 'gear-closet2', icon: '📦', label: 'Gear Closet 2', priority: 201 },
   ];
@@ -490,7 +494,7 @@ function globalMountRail(container) {
     container.innerHTML = `
     <div class="rail-inner">
       ${isDashboard ? `
-      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons">⋯</button>
+      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
           ${pinnedTopHtml}

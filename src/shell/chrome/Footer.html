@@ -200,16 +200,46 @@
     font-weight: 800 !important;
   }
 
+  /* Network status dot (footer) — the ConnectionMonitor LED.
+     data-status drives the color: online=green, degraded=amber,
+     offline=red. The dot is a real <button> now (popover trigger), so
+     reset the button chrome the legacy globals (button { width: 100%;
+     margin-top: 25px }) would otherwise impose. */
+  #shell-footer .footer-net {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-shrink: 0 !important;
+  }
+
   #shell-footer .topbar-status-dot {
     display: inline-flex !important;
     align-items: center !important;
     gap: 6px !important;
+    padding: 2px 0 !important;
+    border: none !important;
+    background: none !important;
+    font-family: inherit !important;
     font-size: 9px !important;
     font-weight: 700 !important;
     letter-spacing: 0.5px !important;
     text-transform: uppercase !important;
     color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+    width: auto !important;
+    margin: 0 !important;
     flex-shrink: 0 !important;
+    cursor: pointer !important;
+    transition: color 0.18s ease !important;
+  }
+
+  #shell-footer .topbar-status-dot:hover {
+    color: rgba(248, 250, 252, 0.85) !important;
+  }
+
+  #shell-footer .topbar-status-dot:focus-visible {
+    outline: 2px solid var(--shell-chroma, #2ecc71) !important;
+    outline-offset: 2px !important;
+    border-radius: 3px !important;
   }
 
   #shell-footer .topbar-status-dot-led {
@@ -219,5 +249,101 @@
     border-radius: 50% !important;
     background: var(--palette-success, #2ecc71) !important;
     box-shadow: 0 0 6px var(--palette-success, #2ecc71) !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-footer .topbar-status-dot[data-status="degraded"] .topbar-status-dot-led {
+    background: var(--palette-warning, #f59e0b) !important;
+    box-shadow: 0 0 6px var(--palette-warning, #f59e0b) !important;
+  }
+
+  #shell-footer .topbar-status-dot[data-status="offline"] .topbar-status-dot-led {
+    background: var(--palette-critical, #ef4444) !important;
+    box-shadow: 0 0 6px var(--palette-critical, #ef4444) !important;
+  }
+
+  /* Network popover — the footer is `overflow: hidden`, so ChromeMounts
+     moves the popover to document.body with fixed positioning (anchored
+     just above the dot via getBoundingClientRect — same pattern as
+     rail-ctx-menu). Only the visual surface is styled here; position is
+     set inline by JS. */
+  .footer-net-popover {
+    width: 240px !important;
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+    background: #0f172a !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+    color: rgba(248, 250, 252, 0.8) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 11px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    z-index: 1000 !important;
+    text-align: left !important;
+  }
+
+  .footer-net-popover[hidden] {
+    display: none !important;
+  }
+
+  .footer-net-pop-head {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .footer-net-pop-title {
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.3px !important;
+    color: rgba(248, 250, 252, 0.9) !important;
+  }
+
+  .footer-net-pop-state {
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    padding: 2px 8px !important;
+    border-radius: 8px !important;
+    background: color-mix(in srgb, var(--palette-success, #2ecc71) 14%, transparent) !important;
+    color: var(--palette-success, #2ecc71) !important;
+  }
+
+  .footer-net-pop-state[data-net-state="degraded"] {
+    background: color-mix(in srgb, var(--palette-warning, #f59e0b) 14%, transparent) !important;
+    color: var(--palette-warning, #f59e0b) !important;
+  }
+
+  .footer-net-pop-state[data-net-state="offline"] {
+    background: color-mix(in srgb, var(--palette-critical, #ef4444) 14%, transparent) !important;
+    color: var(--palette-critical, #ef4444) !important;
+  }
+
+  .footer-net-pop-grid {
+    display: grid !important;
+    grid-template-columns: auto 1fr !important;
+    gap: 4px 10px !important;
+    margin: 0 !important;
+  }
+
+  .footer-net-pop-grid dt {
+    color: rgba(248, 250, 252, 0.45) !important;
+    font-weight: 600 !important;
+  }
+
+  .footer-net-pop-grid dd {
+    margin: 0 !important;
+    text-align: right !important;
+    font-weight: 700 !important;
+    color: rgba(248, 250, 252, 0.85) !important;
+    word-break: break-word !important;
+  }
+
+  .footer-net-pop-grid dd.net-error {
+    color: var(--palette-critical, #ef4444) !important;
   }
 </style>

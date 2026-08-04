@@ -812,6 +812,50 @@
     color: var(--accent, #06b6d4);
   }
 
+  /* Pro-tier badge — shown on locked widgets for Basic users */
+  .wg-pro-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+    margin-left: 6px;
+    letter-spacing: 0.3px;
+    line-height: 1.3;
+    vertical-align: middle;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.14));
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--warning, #f59e0b);
+  }
+
+  /* Locked (Pro-gated) card treatment */
+  .wg-card--locked {
+    opacity: 0.82;
+    border-style: dashed;
+    border-color: rgba(245, 158, 11, 0.25);
+    background:
+      radial-gradient(ellipse 140% 60% at 10% 0%, rgba(245, 158, 11, 0.05) 0%, transparent 70%),
+      var(--glass, rgba(15, 23, 42, 0.55));
+  }
+
+  .wg-card--locked .wg-card-toggle {
+    cursor: not-allowed;
+    opacity: 0.45;
+    filter: grayscale(0.6);
+  }
+
+  .wg-card--locked .wg-card-toggle:hover {
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .wg-card--locked .wg-plugin-badge {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--warning, #f59e0b);
+  }
+
   /* ── Table view ────────────────────────────────────────────────── */
   /* Scrollable wrapper — prevents the table from breaking layout on
      narrow screens. The wrapper scrolls horizontally when the table

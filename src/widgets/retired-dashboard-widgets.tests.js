@@ -33,6 +33,22 @@ if (fs.existsSync(path.join(__dirname, 'DiscoveryRotorWidget.mjs'))) {
   throw new Error('DiscoveryRotorWidget.mjs still exists');
 }
 
+// ── Widget tier + plugin gating (widgets gallery) ──────────────────
+// Celestial / sky widgets are Pro-tier: the catalogue marks them, and the
+// gallery renders them locked (badge + disabled toggle) for Basic users.
+const celestialPro = widgetCatalogue.match(/id: 'slot-(lunar-phase|near-events|skyline)'[^\n]*tier: 'pro'/g) || [];
+if (celestialPro.length < 3) {
+  throw new Error('widget-catalogue.mjs: celestial widgets must be tier:\'pro\' (found ' + celestialPro.length + ' of 3)');
+}
+const persistence = read('src/widgets/widget-persistence.mjs');
+const renderer = read('src/widgets/widget-renderer.mjs');
+present(persistence, 'enabledWidgets: _enabledWidgets,', 'widget-persistence exposes enabledWidgets');
+present(persistence, 'isLocked: _isLocked,', 'widget-persistence exposes isLocked');
+present(renderer, 'window.__wg.enabledWidgets', 'widget-renderer gates gallery on enabled plugins');
+present(renderer, 'window.__wg.isLocked', 'widget-renderer gates Pro widgets via isLocked');
+present(renderer, 'wg-pro-badge', 'widget-renderer renders Pro badge');
+present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state');
+
 present(fixture, "tab: 'favourites'", 'locations plugin sidebar surfaces');
 present(fixture, "tab: 'discovery'", 'locations plugin sidebar surfaces');
 present(fixture, "panelId: 'favourites'", 'locations plugin inspector surfaces');
@@ -43,4 +59,4 @@ const locationsEntry = generatedCatalog.match(/\{ id: "locations"[\s\S]*?\n/);
 if (!locationsEntry || !/surfaces:\s*\{[\s\S]*?"widget":\[\]/.test(locationsEntry[0])) {
   throw new Error('generated locations plugin does not have an empty widget surface');
 }
-console.log('retired-dashboard-widgets.tests.js: 31 passed, 0 failed');
+console.log('retired-dashboard-widgets.tests.js: 38 passed, 0 failed');

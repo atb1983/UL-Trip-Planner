@@ -284,8 +284,15 @@
       if (s.date <= date) current = s;
       if (!next && s.date > date) next = s;
     }
-    if (!next) next = seasons.spring;
-    next.date = new Date(next.date.getFullYear() + 1, next.date.getMonth(), next.date.getDate());
+    // BUGFIX (2026-08): the year bump below used to run UNCONDITIONALLY, so
+    // a season already found inside the current year (e.g. Autumn Equinox on
+    // Aug 4) got pushed a full year ahead — the dashboard showed "In 415 days"
+    // for the equinox that was actually ~49 days away. Only roll to next
+    // year's spring when the current year has no upcoming season left.
+    if (!next) {
+      next = seasons.spring;
+      next.date = new Date(next.date.getFullYear() + 1, next.date.getMonth(), next.date.getDate());
+    }
 
     return { current: current, next: next };
   }
@@ -496,15 +503,20 @@
     var season = getSeasonInfo(now);
     if (season.next) {
       var days = daysUntil(season.next.date);
-      var urgency = days <= 0 ? 'today' : (days === 1 ? 'tomorrow' : 'future');
-      events.push({
-        name: season.next.name,
-        emoji: season.next.emoji,
-        type: 'season',
-        urgency: urgency,
-        daysUntil: days,
-        desc: 'In ' + days + ' day' + (days !== 1 ? 's' : '')
-      });
+      // Horizon guard: the next seasonal marker (solstice/equinox) is always
+      // within ~92 days, but keep it consistent with EVENT_LOOKAHEAD_DAYS so
+      // a date-edge case can never surface a far-future card in the widget.
+      if (days <= EVENT_LOOKAHEAD_DAYS) {
+        var urgency = days <= 0 ? 'today' : (days === 1 ? 'tomorrow' : 'future');
+        events.push({
+          name: season.next.name,
+          emoji: season.next.emoji,
+          type: 'season',
+          urgency: urgency,
+          daysUntil: days,
+          desc: 'In ' + days + ' day' + (days !== 1 ? 's' : '')
+        });
+      }
     }
 
     var weatherPromise = Promise.resolve(null);

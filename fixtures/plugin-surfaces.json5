@@ -623,7 +623,7 @@
 
   {
     id: 'nutrition',
-    tier: 'basic',
+    tier: 'pro',
     category: 'Planning Utilities',
     label: 'Nutrition & Hydration',
     icon: '🍎',
