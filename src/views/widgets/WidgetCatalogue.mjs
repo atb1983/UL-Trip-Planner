@@ -81,7 +81,7 @@
     label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Current moon phase, illumination, and next phase transition.',
-    pluginId: 'lunar'
+    pluginId: 'lunar', tier: 'pro'
   });
 
   WR.registerMeta('GearCloset', {
@@ -153,7 +153,8 @@
   WR.registerMeta('Skyline', {
     label: 'Skyline', icon: '🌄', accent: '#06b6d4',
     category: 'activity', type: 'grid',
-    desc: 'Sunrise/sunset timeline and golden-hour windows for your location.'
+    desc: 'Sunrise/sunset timeline and golden-hour windows for your location.',
+    tier: 'pro'
   });
 
 
@@ -245,7 +246,7 @@
     label: 'Celestial Outlook', icon: '🔭', accent: '#a78bfa',
     category: 'cond', type: 'grid',
     desc: 'Sun arc curve, moon phase calendar & meteor shower alerts.',
-    pluginId: 'celestial'
+    pluginId: 'celestial', tier: 'pro'
   });
 
     WR.registerMeta('Debrief', {

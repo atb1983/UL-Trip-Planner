@@ -684,6 +684,22 @@
   // ── API Keys overview ─────────────────────────────────────────────────────
   // API entry lives in the shared right inspector. This section intentionally
   // stays compact: provider identity, configured/missing mark, and Configure.
+  // Plugin enablement for API-key cards: a card is active when ANY of its
+  // owning plugins is enabled (matches the plugin_<id> contract used by the
+  // plugin manager). Pro-tier plugin keys get a Pro badge for Basic users.
+  const API_KEY_PRO_PLUGINS = { lunar: true, sky: true, map: true };
+  function _apiKeyPluginEnabled(pluginId) {
+    if (!pluginId) return true;
+    try { return localStorage.getItem('plugin_' + pluginId) !== 'false'; } catch (_) { return true; }
+  }
+  function _apiKeyCardState(info) {
+    const ids = (info && info.pluginIds) || [];
+    if (!ids.length) return { enabled: true, pro: false };
+    const enabled = ids.some(_apiKeyPluginEnabled);
+    const pro = ids.some(function (pid) { return !!API_KEY_PRO_PLUGINS[pid]; }) && !isUserPro();
+    return { enabled: enabled, pro: pro };
+  }
+
   function renderApiKeysPanel(userApiKeys) {
     const keys = userApiKeys || window.currentPluginsApiKeys || {};
     const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
@@ -710,13 +726,26 @@
             ${API_KEY_INFO.map(function (info) {
               var configured = !!String(keys[info.keyName] || '').trim()
                 || (isDev && !!String(devKeys[info.keyName] || '').trim());
-              return '<article class="pref-api-overview-card" data-api-overview-card="' + info.keyName + '">'
+              var cardState = _apiKeyCardState(info);
+              var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
+              var proBadge = cardState.pro
+                ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable">👑 Pro</span>'
+                : '';
+              var statusText = configured ? '✓' : '•';
+              var statusTitle = configured ? 'API key configured' : 'API key missing';
+              var statusCls = configured ? 'is-configured' : 'is-missing';
+              if (!cardState.enabled) {
+                statusText = '🔒';
+                statusTitle = 'Extension disabled — enable the plugin to configure this key';
+                statusCls = 'is-locked';
+              }
+              return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" aria-disabled="' + (!cardState.enabled) + '">'
                 + '<div class="pref-api-overview-identity">'
                 + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
-                + '<span class="pref-api-overview-copy"><strong>' + info.displayName + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
+                + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
                 + '</div>'
-                + '<span class="pref-api-overview-status ' + (configured ? 'is-configured' : 'is-missing') + '" data-api-overview-status="' + info.keyName + '" title="' + (configured ? 'API key configured' : 'API key missing') + '" aria-label="' + (configured ? 'API key configured' : 'API key missing') + '">' + (configured ? '✓' : '•') + '</span>'
-                + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
+                + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusText + '</span>'
+                + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? '' : ' disabled aria-disabled="true"') + '><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
                 + '</article>';
             }).join('')}
           </div>
@@ -1848,6 +1877,9 @@
       btn.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
+        // Disabled cards (all owning plugins disabled) are read-only —
+        // never open the provider form for an extension the user can't use.
+        if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
         var focusKey = btn.getAttribute('data-api-overview-configure') || '';
         if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
           window.globalRightInspector.openSubPanel('api-keys', {
@@ -2850,6 +2882,12 @@
         // should disappear; if it was a manual edit, the banner should reflect the new state.
         if (typeof window.globalCheckMissingApiKeys === 'function') {
           try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
+        }
+        // Flip the topbar weather pill out of its "Add weather key" CTA
+        // into the live state now that a key is configured (no page
+        // reload needed).
+        if (typeof window.globalRefreshTopbarWeatherState === 'function') {
+          try { window.globalRefreshTopbarWeatherState(); } catch (e) { /* topbar is best-effort */ }
         }
         // Targeted plugin-tile refresh: if the user is currently inside the
         // prefs modal looking at the plugins section, the matching tile is
@@ -3973,7 +4011,10 @@
           display: flex;
           align-items: center;
           gap: 5px;
-          margin-bottom: 3px;
+          /* Margin was sized for the old name-below layout; the condensed
+             hero now shows only the kicker next to the tier pill, so the
+             kicker centers against the pill without extra offset. */
+          margin-bottom: 0;
           color: var(--accent, #06b6d4);
           font-size: 9px;
           font-weight: 800;
@@ -5115,6 +5156,13 @@
           flex-shrink: 0;
         }
         .pref-search-row { display: flex; align-items: stretch; gap: 10px; }
+        /* Explicit cross-axis stretch on BOTH children so the search input
+           and the Grid/Table switcher always share the row height — the
+           input sizes from line-height (~48px) while the switcher is a
+           deterministic ~50px (44px touch targets + padding + border).
+           Without the explicit self-stretch, an unrelated button reset can
+           leave the two controls vertically drifting. */
+        .pref-search-row > * { align-self: stretch; }
         .pref-search-input-wrap {
           position: relative;
           flex: 1;
@@ -5131,6 +5179,7 @@
         .pref-search-row .search-input-canonical {
           flex: 1 1 auto;
           min-width: 0;
+          min-height: 48px; /* matches the switcher's 44px targets + padding */
           align-self: stretch;
         }
         .pref-search-icon {
@@ -5601,6 +5650,52 @@
         }
         .pref-api-overview-status.is-configured { background: rgba(16,185,129,0.16); color: var(--success, #10b981); }
         .pref-api-overview-status.is-missing { border: 1px solid rgba(245,158,11,0.45); background: rgba(245,158,11,0.08); color: var(--warning, #f59e0b); }
+        .pref-api-overview-status.is-locked { background: rgba(100,116,139,0.14); color: var(--text-tertiary, #64748b); border: 1px solid rgba(255,255,255,0.1); }
+        /* Disabled card — every owning plugin is turned off; read-only so the
+           user isn't sent to configure a key for an extension they can't use. */
+        .pref-api-overview-card.is-disabled {
+          opacity: 0.6;
+          border-style: dashed;
+          border-color: rgba(255,255,255,0.14);
+          background: rgba(255,255,255,0.015);
+          cursor: default;
+        }
+        .pref-api-overview-card.is-disabled:hover {
+          border-color: rgba(255,255,255,0.2);
+          background: rgba(255,255,255,0.015);
+          transform: none;
+        }
+        .pref-api-overview-card.is-disabled .pref-api-overview-configure {
+          opacity: 0.5;
+          cursor: not-allowed;
+          border-color: rgba(255,255,255,0.12);
+          background: rgba(255,255,255,0.04);
+          color: var(--text-tertiary, #64748b);
+        }
+        .pref-api-overview-card.is-disabled .pref-api-overview-configure:hover {
+          background: rgba(255,255,255,0.04);
+          border-color: rgba(255,255,255,0.12);
+        }
+        /* Pro-tier plugin keys — amber badge for Basic users */
+        .pref-api-overview-card.is-pro .pref-api-overview-icon {
+          background: rgba(245,158,11,0.12);
+        }
+        .pref-api-overview-pro {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          margin-left: 6px;
+          padding: 2px 7px;
+          border-radius: 4px;
+          border: 1px solid rgba(245,158,11,0.35);
+          background: linear-gradient(135deg, rgba(245,158,11,0.18), rgba(217,119,6,0.14));
+          color: var(--warning, #f59e0b);
+          font-size: 9px;
+          font-weight: 700;
+          letter-spacing: 0.3px;
+          line-height: 1.3;
+          vertical-align: middle;
+        }
         .pref-api-overview-configure {
           display: inline-flex;
           min-width: 40px;
@@ -5650,14 +5745,6 @@
     var userPro = isUserPro();
     var tier = userPro ? 'pro' : 'basic';
 
-    // Identity line (reuses the avatar resolver used by the full panel).
-    var identity = window.__userIdentity || { displayName: 'User', email: '', initial: 'U', avatarUrl: '' };
-    var avatarUrl = identity.avatarUrl || __resolveAvatarUrl();
-    var safeAvatar = avatarUrl ? String(avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
-    var avatarInner = safeAvatar
-      ? '<img class="pref-condensed-avatar-image" src="' + safeAvatar + '" alt="" referrerpolicy="no-referrer" />'
-      : (identity.initial || 'U');
-
     // API-key status summary — counts configured keys (incl. developer .env).
     var keys = (window.currentPluginsApiKeys || window.__userApiKeys || {});
     var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
@@ -5696,12 +5783,10 @@
       + '<div class="pref-condensed">'
       + '<section class="pref-condensed-hero" aria-labelledby="pref-condensed-title">'
       + '<div class="pref-condensed-header">'
-      + '<div class="pref-condensed-avatar">' + avatarInner + '</div>'
-      + '<div class="pref-condensed-identity">'
-      + '<div class="pref-condensed-kicker"><span aria-hidden="true">⚙</span> <span data-i18n="preferences.condensed.workspace">Workspace settings</span></div>'
-      + '<div id="pref-condensed-title" class="pref-condensed-name" data-i18n="preferences.condensed.name">' + (identity.displayName || 'User') + '</div>'
-      + '<div class="pref-condensed-email">' + (identity.email || '') + '</div>'
-      + '</div>'
+      // P-review: drop the user identity block (avatar / display name / email)
+      // from the condensed hero — it duplicates the full profile panel and the
+      // condensed surface should stay focused on workspace configuration.
+      + '<div class="pref-condensed-kicker"><span aria-hidden="true">⚙</span> <span id="pref-condensed-title" data-i18n="preferences.condensed.workspace">Workspace settings</span></div>'
       + '<span class="pref-tier-pill pref-tier-pill-' + tier + ' pref-condensed-tier">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
       + '<div class="pref-condensed-stats" role="list" data-i18n-aria-label="preferences.condensed.summaryAria" aria-label="Preferences summary">'
       + '<div class="pref-condensed-stat" role="listitem"><span class="pref-condensed-stat-icon" aria-hidden="true">🔑</span><span class="pref-condensed-stat-value">' + setKeys + '/' + totalKeys + '</span><span class="pref-condensed-stat-label" data-i18n="preferences.condensed.apiKeysReady">API keys ready</span></div>'

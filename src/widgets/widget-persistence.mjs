@@ -24,6 +24,34 @@
     var VIS_KEY = 'td_widget_visibility';
     window.__WG_VIS_KEY = VIS_KEY;
 
+    // ── Plugin enablement + tier gates (shared by persistence + renderer) ──
+
+    /** True when a plugin is not explicitly disabled via plugin_<id>. */
+    function _pluginEnabled(pluginId) {
+      if (!pluginId) return true;
+      try { return localStorage.getItem('plugin_' + pluginId) !== 'false'; } catch (_) { return true; }
+    }
+
+    /** True when the current user is on the Pro tier (default: basic). */
+    function _isProUser() {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalGetUserTier === 'function') {
+          return window.globalGetUserTier() === 'pro';
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    /** True when a Pro-tier widget is locked for the current user. */
+    function _isLocked(w) {
+      return !!w && w.tier === 'pro' && !_isProUser();
+    }
+
+    /** The catalogue restricted to widgets whose owning plugin is enabled. */
+    function _enabledWidgets() {
+      return WIDGETS.filter(function (w) { return _pluginEnabled(w.pluginId); });
+    }
+
     // ── Sorting state ──────────────────────────────────────────────
 
     var VIEW_KEY = 'td_widget_view';
@@ -59,11 +87,14 @@
 
     // ── Module-level state (fixes closure staleness in bulk actions) ──
 
-    /** Load visibility from localStorage with widget defaults. */
+    /** Load visibility from localStorage with widget defaults.
+     *  Defaults are seeded only for widgets whose owning plugin is enabled
+     *  — a disabled plugin's widgets stay out of the map so counts and the
+     *  dashboard never surface them as available. */
     function _loadVis() {
       var state = {};
       try { var raw = localStorage.getItem(VIS_KEY); if (raw) state = JSON.parse(raw); } catch (_) { }
-      WIDGETS.forEach(function (w) {
+      _enabledWidgets().forEach(function (w) {
         if (!(w.id in state)) state[w.id] = !w.hideDefault;
       });
       return state;
@@ -85,20 +116,27 @@
 
     /** Toggle a single widget on/off — DOM mutation + save + dashboard sync. */
     function _softToggle(container, widgetId) {
+      var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+      // Defense-in-depth: never toggle a Pro-locked widget for a Basic user.
+      if (_isLocked(w)) return;
       var vis = _loadVis();
       vis[widgetId] = !vis[widgetId];
       _saveVis(vis);
 
-      // Update all toggle buttons for this widget (grid + table may coexist in stale DOM)
-      var btns = container.querySelectorAll('[data-toggle="' + widgetId + '"]');
-      for (var i = 0; i < btns.length; i++) {
-        var btn = btns[i];
-        var on = !!vis[widgetId];
-        if (on) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
-        else { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
+      // Update all toggle buttons for this widget (grid + table may coexist in stale DOM).
+      // container may be null when the caller only wants the persisted state to
+      // change (e.g. the condensed widget panel — it re-renders on refresh()).
+      if (container && typeof container.querySelectorAll === 'function') {
+        var btns = container.querySelectorAll('[data-toggle="' + widgetId + '"]');
+        for (var i = 0; i < btns.length; i++) {
+          var btn = btns[i];
+          var on = !!vis[widgetId];
+          if (on) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
+          else { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
+        }
       }
 
-      _showSavedBadge(container);
+      if (container) _showSavedBadge(container);
       _updateCounts(container);
       _applyFloatingVis(vis);
       // Sync dashboard grid for grid-type widgets only (floating widgets
@@ -123,6 +161,7 @@
 
     /** Show a "✓ Saved" badge that auto-fades after 1.5s. */
     function _showSavedBadge(container) {
+      if (!container || typeof container.querySelector !== 'function') return;
       var badge = container.querySelector('#wg-save-badge');
       if (!badge) return;
       badge.classList.add('show');
@@ -133,17 +172,22 @@
       }, 1500);
     }
 
-    /** Update the visible-count footer text (i18n via S.t()). */
+    /** Update the visible-count footer text (i18n via S.t()). Counts only
+     *  widgets whose owning plugin is enabled. */
     function _updateCounts(container) {
+      if (!container || typeof container.querySelector !== 'function') return;
       var vis = _loadVis();
-      var count = WIDGETS.filter(function (w) { return !!vis[w.id]; }).length;
+      var enabled = _enabledWidgets();
+      var count = enabled.filter(function (w) { return !!vis[w.id]; }).length;
       var cntEl = container.querySelector('#wg-count');
-      if (cntEl) cntEl.textContent = count + ' / ' + WIDGETS.length + ' ' + (S && S.t ? S.t('widget.gallery.visible', 'visible') : 'visible');
+      if (cntEl) cntEl.textContent = count + ' / ' + enabled.length + ' ' + (S && S.t ? S.t('widget.gallery.visible', 'visible') : 'visible');
     }
 
-    /** Apply floating-widget visibility to live DOM. */
+    /** Apply floating-widget visibility to live DOM. Only touches widgets
+     *  whose owning plugin is enabled — a disabled plugin's floating widget
+     *  must not be re-shown by a stale visibility entry. */
     function _applyFloatingVis(vis) {
-      WIDGETS.forEach(function (w) {
+      _enabledWidgets().forEach(function (w) {
         if (w.type !== 'floating') return;
         var el = document.getElementById(w.id);
         if (!el) return;
@@ -153,28 +197,30 @@
       });
     }
 
-    /** Build dynamic category/plugin list from WIDGETS, respecting the
-     *  active group-by mode. When groupBy is 'plugin', chips show plugin
+    /** Build dynamic category/plugin list from the enabled widgets, respecting
+     *  the active group-by mode. When groupBy is 'plugin', chips show plugin
      *  IDs/labels instead of widget categories. When 'none', only 'All'
-     *  is shown. Defaults to 'category'. */
+     *  is shown. Defaults to 'category'. Widgets whose owning plugin is
+     *  disabled are excluded so chips and counts reflect what's available. */
     function _buildCategories(groupBy) {
       groupBy = groupBy || 'category';
+      var enabled = _enabledWidgets();
       // Group-by Off — only 'All' chip
       if (groupBy === 'none') {
-        return [{ id: 'all', label: 'All', count: WIDGETS.length }];
+        return [{ id: 'all', label: 'All', count: enabled.length }];
       }
       // Group by plugin — build chips from plugin IDs
       if (groupBy === 'plugin') {
         var seenP = {};
-        var catsP = [{ id: 'all', label: 'All', count: WIDGETS.length }];
-        WIDGETS.forEach(function (w) {
+        var catsP = [{ id: 'all', label: 'All', count: enabled.length }];
+        enabled.forEach(function (w) {
           var key = w.pluginId || 'standalone';
           if (!seenP[key]) {
             seenP[key] = true;
             catsP.push({ id: key, label: PLUGIN_LABELS[key] || key, count: 0 });
           }
         });
-        WIDGETS.forEach(function (w) {
+        enabled.forEach(function (w) {
           var key = w.pluginId || 'standalone';
           var cat = catsP.find(function (c) { return c.id === key; });
           if (cat) cat.count++;
@@ -183,14 +229,14 @@
       }
       // Default: group by widget category
       var seen = {};
-      var cats = [{ id: 'all', label: 'All', count: WIDGETS.length }];
-      WIDGETS.forEach(function (w) {
+      var cats = [{ id: 'all', label: 'All', count: enabled.length }];
+      enabled.forEach(function (w) {
         if (!seen[w.category]) {
           seen[w.category] = true;
           cats.push({ id: w.category, label: CAT_LABELS[w.category] || w.category, count: 0 });
         }
       });
-      WIDGETS.forEach(function (w) {
+      enabled.forEach(function (w) {
         var cat = cats.find(function (c) { return c.id === w.category; });
         if (cat) cat.count++;
       });
@@ -232,6 +278,12 @@
       scrollGalleryToTop: _scrollGalleryToTop,
       saveSortPref: _saveSortPref,
       saveCollapsePref: _saveCollapsePref,
+
+      // Plugin enablement + tier gates (shared with the renderer)
+      pluginEnabled: _pluginEnabled,
+      enabledWidgets: _enabledWidgets,
+      isProUser: _isProUser,
+      isLocked: _isLocked,
 
       // Sort state (plain values — WidgetsPanel.html copies to locals)
       sortField: _sortField,

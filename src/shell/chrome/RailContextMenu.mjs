@@ -51,12 +51,35 @@ function openRailContextMenu(e) {
   );
 }
 
+// The ⋯ trigger element that currently has the popover open (for
+// aria-expanded sync + click-again-to-close). Reset when the menu is
+// dismissed by any path (outside click / Escape / toggle).
+let _ctxTriggerEl = null;
+function _setTriggerExpanded(open) {
+  if (_ctxTriggerEl && typeof _ctxTriggerEl.setAttribute === 'function') {
+    _ctxTriggerEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+}
+
 /**
  * Open the same popover anchored to an element (the ⋯ top-of-rail button),
  * so touch users without a right-click can reach the visibility menu.
+ * Toggle contract: clicking the trigger while its popover is open closes it
+ * (the document capture listener skips #rail-ctx-trigger targets so the
+ * decision stays here instead of dismiss-then-reopen racing).
  */
 function globalOpenRailContextMenu(anchorEl) {
   if (!anchorEl) return;
+  // Toggle off: the popover is already open — close it and reset state.
+  const existing = (typeof document !== 'undefined') ? document.getElementById('rail-ctx-menu') : null;
+  if (existing) {
+    if (existing.parentNode) existing.parentNode.removeChild(existing);
+    _setTriggerExpanded(false);
+    _ctxTriggerEl = null;
+    return;
+  }
+  _ctxTriggerEl = anchorEl;
+  _setTriggerExpanded(true);
   let x = 12, y = 12;
   if (typeof anchorEl.getBoundingClientRect === 'function') {
     const r = anchorEl.getBoundingClientRect();
@@ -247,6 +270,10 @@ function _openRailContextMenuAt(clientX, clientY) {
     // Hardening: if the popover was already removed externally, tear down
     // the document listeners so they can't leak.
     if (!menu.parentNode) { dismiss(); return; }
+    // The ⋯ trigger toggles the menu itself — don't dismiss from the capture
+    // listener, or the trigger's own handler would immediately reopen it.
+    if (ev.target && typeof ev.target.closest === 'function' &&
+        ev.target.closest('#rail-ctx-trigger')) return;
     if (menu && !menu.contains(ev.target)) dismiss();
   }
   function onKey(ev) {
@@ -254,6 +281,8 @@ function _openRailContextMenuAt(clientX, clientY) {
   }
   function dismiss() {
     if (menu && menu.parentNode) menu.parentNode.removeChild(menu);
+    _setTriggerExpanded(false);
+    _ctxTriggerEl = null;
     if (typeof document !== 'undefined') {
       document.removeEventListener('click', onDocClick, true);
       document.removeEventListener('keydown', onKey, true);

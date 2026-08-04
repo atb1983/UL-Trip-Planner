@@ -924,6 +924,55 @@ async function runTests() {
       'setup dismissal writes only a user-scoped storage key');
   });
 
+  // ─── Setup-card/banner buttons must not be stretched by the legacy
+  // unscoped `input, select, button { width: 100% }` rules in _forms.css /
+  // _buttons.css (both are inlined into the shell). flex-basis:auto defers
+  // to `width`, so every setup action button needs an explicit width:auto. ──
+  await tester.group('setup action buttons override the legacy button width:100% leak', (t) => {
+    const sharedUi = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_shared-ui.css'), 'utf8');
+    // Strip block comments first — a comment may contain `{ width: 100% }`
+    // (the very leak being pinned) which would truncate the naive }-slice.
+    const noComments = sharedUi.replace(/\/\*[\s\S]*?\*\//g, '');
+    ['.setup-card-task-action', '.setup-banner-btn', '.setup-card-footer-dismiss'].forEach(function (sel) {
+      const blockStart = noComments.indexOf(sel + ' {');
+      t.assert(blockStart >= 0, sel + ' base rule exists');
+      const blockEnd = noComments.indexOf('}', blockStart);
+      const block = noComments.slice(blockStart, blockEnd);
+      t.assert(/width:\s*auto;/.test(block),
+        sel + ' base rule sets width:auto (beats legacy button { width:100% })');
+    });
+  });
+
+  // ─── Footer network status dot + popover (ChromeMounts.mjs) — the dot is a
+  // real button (popover trigger) that reads the live ConnectionMonitor
+  // snapshot; labels resolve through globalT with the shell.network.* keys. ──
+  await tester.group('footer network status dot: button + popover + live ConnectionMonitor wiring', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const footerCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
+    // Dot is an interactive button (was a read-only span with display:none).
+    t.assert(/id="footer-status-dot"[^>]*aria-haspopup="true"/.test(chromeSrc),
+      'status dot is a button with aria-haspopup (popover trigger)');
+    t.assert(/id="footer-net-popover"/.test(chromeSrc),
+      'footer renders the network popover container');
+    t.assert(/data-net-speed/.test(chromeSrc) && /data-net-save/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
+      'popover has speed / data-saver / last-error value slots');
+    // Live wiring: reads ConnectionMonitor.getSnapshot() + subscribes to onChange.
+    t.assert(/window\.ConnectionMonitor\.getSnapshot/.test(chromeSrc),
+      'dot state reads the ConnectionMonitor snapshot');
+    t.assert(/window\.ConnectionMonitor\.onChange/.test(chromeSrc),
+      'dot subscribes to ConnectionMonitor.onChange for live updates');
+    t.assert(/_netSnapshot\(\)/.test(chromeSrc),
+      'ChromeMounts defines the _netSnapshot() helper');
+    // data-status drives the LED color (online/degraded/offline).
+    t.assert(/data-status="degraded"/.test(footerCssSrc) && /data-status="offline"/.test(footerCssSrc),
+      'Footer.html colors the LED by data-status (degraded amber / offline red)');
+    // i18n keys for the popover labels exist in the shared dict.
+    const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.saveData', 'shell.network.lastError']) {
+      t.assert(i18nSrc.includes("'" + key + "'"), 'i18n dict defines ' + key);
+    }
+  });
+
   // ─── 18b. Sign-out: single confirmation + landing-page destination ──
   await tester.group('sign-out confirms once and lands on the landing page', (t) => {
     const modalSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'ModalsController.html'), 'utf8');

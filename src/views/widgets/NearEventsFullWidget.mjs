@@ -5,6 +5,15 @@
 
   'use strict';
 
+  // Canonical escape helper (same module-scope `_esc` pattern as the
+  // sibling widgets) — event names/descriptions are interpolated into
+  // innerHTML at the output boundary.
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}

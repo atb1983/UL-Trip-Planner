@@ -59,9 +59,19 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['class="pref-section-actions"', 'wrapping section actions'],
   ['class="pref-section-actions pref-section-actions--plugins"', 'compact Extensions action rail'],
   ['class="pref-api-overview-grid"', 'compact API overview grid'],
-  ['class="pref-api-overview-card"', 'compact API provider card'],
+  ["'pref-api-overview-card'", 'compact API provider card (dynamic class concat)'],
+  ['data-api-overview-card="', 'API provider card data hook'],
   ['data-api-overview-status="', 'API overview verification status'],
   ['data-api-overview-configure="', 'API overview Configure action'],
+  // Disabled-plugin gating for API key cards: all-owning-plugins-disabled
+  // cards render read-only (dashed .is-disabled, locked status, disabled
+  // Configure) and pro-tier plugin keys get an amber Pro badge.
+  ['pref-api-overview-card.is-disabled', 'disabled API card class contract'],
+  ['pref-api-overview-card.is-pro', 'pro-tier API card class contract'],
+  ['pref-api-overview-pro', 'pro-tier API key badge'],
+  ['is-locked', 'locked API status glyph'],
+  ['_apiKeyCardState', 'API card plugin-enablement gate'],
+  ['_apiKeyPluginEnabled', 'API card plugin-enabled helper'],
   ['data-i18n="preferences.apiKey.configure"', 'API overview Configure i18n hook'],
   ['class="pref-dev-actions"', 'developer action stack'],
   ['data-dev-action="tools"', 'delegated developer tools action'],

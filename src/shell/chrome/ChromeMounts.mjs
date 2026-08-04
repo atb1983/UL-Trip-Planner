@@ -115,36 +115,122 @@ function _isWeatherPluginEnabled() {
 }
 
 /**
- * Apply weather-plugin-aware visibility to topbar weather chips.
- *
- * Chips fall into two categories:
- *   - Server-data chips (temp, sync): only hidden when weather is disabled;
- *     never auto-shown. globalRefreshTopbarData is the sole path to show them
- *     (it only fires when real data arrives from the weather service).
- *   - Client-data chips (sunrise, sunset): toggled both ways because they
- *     can be computed locally from coordinates at any time.
- *
- * @param {string} [chipId] - Optional specific chip ID. If omitted, applies to all 4.
- * @param {boolean} [optForceShow] - When true, server-data chips are also shown
- *   (used by globalRefreshTopbarData when real data is available).
+ * Shared weather API-key check (mirrors the setup-card/scenario-banner
+ * `_hasWeatherKey` reads). Returns true when an OpenWeather key is
+ * available from any canonical source: the in-memory merged key surface
+ * (`window.currentPluginsApiKeys` / `window.__userApiKeys`) or the legacy
+ * localStorage fallback. Single source of truth so the topbar pill's
+ * no-API-key state and the setup-card CTA never disagree.
  */
-function _applyWeatherChipVisibility(chipId, optForceShow) {
-  var weatherOn = _isWeatherPluginEnabled();
-  var ids = chipId ? [chipId] : ['topbar-weather'];
-  var SERVER_DATA = {};
-  for (var i = 0; i < ids.length; i++) {
-    var el = document.getElementById(ids[i]);
-    if (!el) continue;
-    if (SERVER_DATA[ids[i]]) {
-      // Server-data chips: only hide when weather is disabled;
-      // show only when optForceShow is passed (real data available).
-      if (!weatherOn) el.style.display = 'none';
-      else if (optForceShow) el.style.display = '';
-    } else {
-      // Client-data chips: toggle both ways.
-      el.style.display = weatherOn ? '' : 'none';
+function _hasWeatherApiKey() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (window.currentPluginsApiKeys && typeof window.currentPluginsApiKeys.openweather === 'string' && window.currentPluginsApiKeys.openweather.trim()) return true;
+    if (window.__userApiKeys && typeof window.__userApiKeys.openweather === 'string' && window.__userApiKeys.openweather.trim()) return true;
+    if (window.localStorage && window.localStorage.getItem('pref_apikey_openweather')) return true;
+  } catch (_) { /* best-effort */ }
+  return false;
+}
+
+/**
+ * Open the Preferences full panel on the API-keys section and then the
+ * API-key configuration sub-panel focused on the OpenWeather provider.
+ * Mirrors the setup-card weather CTA so the topbar weather pill's
+ * no-key state lands the user directly on the weather key input.
+ */
+function _openWeatherApiKeyConfig() {
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
     }
+  } catch (_) { /* best-effort */ }
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('api-keys', {
+        title: 'API Keys',
+        icon: window.UL_ICONS.key,
+        props: { focusKey: 'openweather' }
+      });
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * Render the #topbar-weather pill's current state. The pill is a single
+ * button whose content + click target depend on app state:
+ *   - weather plugin disabled            → pill hidden
+ *   - no home location set               → "Set location" CTA (amber),
+ *                                          click opens the set-location panel
+ *   - location set but no weather API key → "Add weather key" CTA (amber),
+ *                                          click opens Preferences → API keys
+ *   - location + key present             → live sunrise/sunset (+ temp/sync
+ *                                          once globalRefreshTopbarData lands)
+ * Rebuilding the CTA innerHTML wipes the live spans, so the live restore
+ * branch re-creates the standard pill chrome before filling sun times.
+ */
+function _renderTopbarWeatherState(container) {
+  if (!container) return;
+  var weatherPill = container.querySelector('#topbar-weather');
+  if (!weatherPill) return;
+  if (!_isWeatherPluginEnabled()) {
+    weatherPill.style.display = 'none';
+    return;
   }
+  var home = _resolveHomeCoords();
+  var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
+
+  if (!hasLoc) {
+    weatherPill.classList.add('w-cta', 'w-unset-loc');
+    weatherPill.classList.remove('w-unset-key', 'w-live');
+    if (weatherPill.getAttribute('data-w-state') !== 'loc') {
+      weatherPill.setAttribute('data-w-state', 'loc');
+      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.pin + '</span><span>Set location</span>';
+    }
+    weatherPill.title = 'Set your home base to see sunrise, sunset and weather';
+    weatherPill.setAttribute('aria-label', 'Set your home base');
+    weatherPill.style.display = '';
+    return;
+  }
+
+  if (!_hasWeatherApiKey()) {
+    weatherPill.classList.add('w-cta', 'w-unset-key');
+    weatherPill.classList.remove('w-unset-loc', 'w-live');
+    if (weatherPill.getAttribute('data-w-state') !== 'key') {
+      weatherPill.setAttribute('data-w-state', 'key');
+      weatherPill.innerHTML = '<span aria-hidden="true">' + window.UL_ICONS.key + '</span><span>Add weather key</span>';
+    }
+    weatherPill.title = 'Add an OpenWeather API key for live temperatures';
+    weatherPill.setAttribute('aria-label', 'Add an OpenWeather API key');
+    weatherPill.style.display = '';
+    return;
+  }
+
+  // Live state — restore the standard pill chrome (idempotent).
+  weatherPill.classList.remove('w-cta', 'w-unset-loc', 'w-unset-key');
+  weatherPill.classList.add('w-live');
+  if (weatherPill.getAttribute('data-w-state') !== 'live') {
+    weatherPill.setAttribute('data-w-state', 'live');
+    weatherPill.innerHTML = '<span aria-hidden="true" style="margin-right:2px;">' + ((window.UL_ICONS && window.UL_ICONS.sun) || '☀️') + '</span>' +
+      '<span id="tw-sunrise">--:--</span><span class="tw-sep" aria-hidden="true"></span>' +
+      '<span id="tw-sunset">--:--</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
+      '<span aria-hidden="true" style="margin-right:1px;">' + ((window.UL_ICONS && window.UL_ICONS.temp) || '🌡️') + '</span>' +
+      '<span id="tw-temp">—°</span><span class="tw-sep-dot" aria-hidden="true">·</span>' +
+      '<span id="tw-sync">---</span>';
+  }
+  var times = _computeSunTimes(home.lat, home.lon);
+  var srEl = weatherPill.querySelector('#tw-sunrise');
+  var ssEl = weatherPill.querySelector('#tw-sunset');
+  if (srEl && times.sunrise) {
+    var srShort = times.sunrise.replace(/\s*(AM|PM)/i, '').trim();
+    srEl.textContent = '↑' + srShort;
+    srEl.title = 'Sunrise ' + times.sunrise;
+  }
+  if (ssEl && times.sunset) {
+    var ssShort = times.sunset.replace(/\s*(AM|PM)/i, '').trim();
+    ssEl.textContent = '↓' + ssShort;
+    ssEl.title = 'Sunset ' + times.sunset;
+  }
+  weatherPill.style.display = '';
 }
 
 /**
@@ -154,6 +240,14 @@ function _applyWeatherChipVisibility(chipId, optForceShow) {
  */
 function globalRefreshTopbarData(cfg) {
   if (!cfg) return;
+  // Re-evaluate the weather pill state first — when this fires with real
+  // weather data the user HAS an API key, so a pill stuck in the
+  // "Add weather key" CTA (e.g. key saved after mount) flips to live
+  // before the temp/sync spans are written below.
+  try {
+    var _tpEl = document.getElementById('shell-topbar');
+    if (_tpEl && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_tpEl);
+  } catch (_) { /* best-effort */ }
   try {
     if (cfg.temperature != null) {
       var weatherOn = _isWeatherPluginEnabled();
@@ -774,6 +868,34 @@ function _dismissSetupBanner(banner, flag) {
 }
 
 /**
+ * Resolve the current network snapshot for the footer status dot + popover
+ * from ConnectionMonitor (window.ConnectionMonitor — singleton attached by
+ * src/services/ConnectionMonitor.mjs). Fails open to a healthy ONLINE shape
+ * so the chrome never errors when the monitor hasn't booted (test sandbox,
+ * pre-DOM). Returns { status, label, effectiveType, saveData, lastError }.
+ */
+function _netSnapshot() {
+  var fallback = { status: 'online', label: 'Online', effectiveType: '', saveData: false, lastError: null };
+  try {
+    if (typeof window === 'undefined' || !window.ConnectionMonitor || typeof window.ConnectionMonitor.getSnapshot !== 'function') {
+      return fallback;
+    }
+    var snap = window.ConnectionMonitor.getSnapshot();
+    if (!snap || typeof snap !== 'object') return fallback;
+    var status = snap.status === 'offline' ? 'offline' : (snap.status === 'degraded' ? 'degraded' : 'online');
+    var label = status === 'offline' ? 'Offline' : (status === 'degraded' ? 'Degraded' : 'Online');
+    return {
+      status: status,
+      label: label,
+      effectiveType: typeof snap.effectiveType === 'string' && snap.effectiveType ? snap.effectiveType : '',
+      saveData: snap.saveData === true,
+      lastError: (snap.lastError && typeof snap.lastError === 'object' && typeof snap.lastError.message === 'string' && snap.lastError.message) ? snap.lastError : null
+    };
+  } catch (_) { /* best-effort */ }
+  return fallback;
+}
+
+/**
  * Topbar mount: brand on the left, mode badge in the center, status
  * dot on the right. All three zones are read-only (no interactive
  * elements) — the 28px chrome strip has no room for 44×44px touch
@@ -834,42 +956,11 @@ function globalMountTopbar(container) {
   // only consumer to read the orphan `td_home_location` key, so the sun
   // + location chips stayed stuck at `--:--`/fallback forever for real
   // users. Read canonical first, fall back to legacy for cached users.
+  // Weather pill state — no-API-key / no-location CTA states or the live
+  // sunrise/sunset pill (computed locally, no API required). The state
+  // renderer owns the pill's content + visibility on every mount.
   try {
-    let lat = null, lon = null;
-    try {
-      var homed = _resolveHomeCoords();
-      if (homed && typeof homed.lat === 'number' && typeof homed.lon === 'number') {
-        lat = homed.lat; lon = homed.lon;
-      }
-    } catch (_) { /* best-effort */ }
-    if (lat != null && lon != null) {
-      // Hide the sunrise/sunset chips when the weather plugin is disabled.
-      var weatherOn = _isWeatherPluginEnabled();
-      const times = _computeSunTimes(lat, lon);
-      // Compute-and-write the sun chips + location chip on every topbar mount.
-      // Earlier the topbar mount only wrote these on a later `globalRefreshTopbarData`
-      // call (which never fired for users without OpenWeather key). Computing
-      // directly here keeps the chips in sync with whatever canonical location
-      // the user has set, even on cold-start.
-      const weatherPill = container.querySelector('#topbar-weather');
-      if (weatherPill) {
-        var srEl = weatherPill.querySelector('#tw-sunrise');
-        var ssEl = weatherPill.querySelector('#tw-sunset');
-        if (srEl && times.sunrise) {
-          var srShort = times.sunrise.replace(/\s*(AM|PM)/i, '').trim();
-          srEl.textContent = '↑' + srShort;
-          srEl.title = 'Sunrise ' + times.sunrise;
-        }
-        if (ssEl && times.sunset) {
-          var ssShort = times.sunset.replace(/\s*(AM|PM)/i, '').trim();
-          ssEl.textContent = '↓' + ssShort;
-          ssEl.title = 'Sunset ' + times.sunset;
-        }
-        weatherPill.style.display = weatherOn ? '' : 'none';
-      }
-      // Ensure all weather chips reflect the current plugin state now.
-      _applyWeatherChipVisibility();
-    }
+    _renderTopbarWeatherState(container);
   } catch (_) { /* swallow */ }
 
   // Generic location-change subscription: refresh the topbar location chip
@@ -884,18 +975,9 @@ function globalMountTopbar(container) {
         var lat = (home && typeof home.lat === 'number') ? home.lat : null;
         var lon = (home && typeof home.lon === 'number') ? home.lon : null;
         if (lat != null && lon != null) {
-          try {
-            var weatherOn = _isWeatherPluginEnabled();
-            var times = _computeSunTimes(lat, lon);
-            var weatherPill = container.querySelector('#topbar-weather');
-            if (weatherPill) {
-              var srEl = weatherPill.querySelector('#tw-sunrise');
-              var ssEl = weatherPill.querySelector('#tw-sunset');
-              if (srEl && times.sunrise) srEl.textContent = times.sunrise;
-              if (ssEl && times.sunset) ssEl.textContent = times.sunset;
-              weatherPill.style.display = weatherOn ? '' : 'none';
-            }
-          } catch (_) {}
+          // Re-evaluate the pill state (may flip CTA → live now that a
+          // location exists).
+          try { _renderTopbarWeatherState(container); } catch (_) {}
         }
         var locEl = container.querySelector('#topbar-location');
         if (locEl) {
@@ -1018,33 +1100,52 @@ function globalMountTopbar(container) {
       } catch (_) { /* best-effort */ }
     }
   } catch (_) { /* swallow */ }
-  // ── Weather pill — click opens the weather detail panel ─────────────
-  // Matches the location badge + user pill click pattern: taps into
-  // globalRightInspector.mountPanel to open the weather panel (TodayWeatherFull
-  // widget) with the user's home coords so real weather data is fetched.
+  // ── Weather pill — state-aware click target ─────────────────────────
+  // The pill is a single button whose action follows its current state
+  // (evaluated at click time so a change is always honored):
+  //   no location   → set-location panel
+  //   no API key    → Preferences → API keys → OpenWeather config
+  //   location + key → weather detail panel (TodayWeatherFull) with home coords
   try {
     var weatherBtn = container.querySelector('#topbar-weather');
     if (weatherBtn && weatherBtn.getAttribute('data-td-weather-wired') !== 'true') {
-      var _openWeatherPanel = function () {
+      var _topbarWeatherAction = function () {
+        var home = _resolveHomeCoords();
+        var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
+        try {
+          if (!hasLoc && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('set-location');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+        if (hasLoc && !_hasWeatherApiKey()) {
+          _openWeatherApiKeyConfig();
+          return;
+        }
         try {
           if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            var _home = _resolveHomeCoords();
             var _loc = null;
-            if (_home && typeof _home.lat === 'number' && typeof _home.lon === 'number') {
-              _loc = { lat: _home.lat, lon: _home.lon, name: _home.name || '' };
-            }
+            if (hasLoc) _loc = { lat: home.lat, lon: home.lon, name: home.name || '' };
             window.globalRightInspector.mountPanel('weather', { location: _loc });
             return;
           }
         } catch (_) { /* fall through */ }
       };
-      weatherBtn.addEventListener('click', _openWeatherPanel);
+      weatherBtn.addEventListener('click', _topbarWeatherAction);
       weatherBtn.addEventListener('keydown', function (ev) {
         if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
         ev.preventDefault();
-        _openWeatherPanel();
+        _topbarWeatherAction();
       });
       weatherBtn.setAttribute('data-td-weather-wired', 'true');
+      // Public refresh hook — call after API-key saves so the pill can
+      // flip out of the "Add weather key" CTA into the live state.
+      TripDialed.register('globalRefreshTopbarWeatherState', function () {
+        try {
+          var _tpEl = document.getElementById('shell-topbar');
+          if (_tpEl) _renderTopbarWeatherState(_tpEl);
+        } catch (_) { /* best-effort */ }
+      });
     }
   } catch (_) { /* best-effort */ }
 
@@ -1359,6 +1460,77 @@ function globalMountFooter(container) {
     `;
   }
 
+  // Network popover lifecycle — shared by the per-render dot click wiring.
+  // Defined ABOVE render() so render can safely call them synchronously
+  // (no TDZ on first mount) and can clean any stale popover left in
+  // document.body from a previous open when the footer re-renders.
+  const _updateNet = function () {
+    try {
+      if (!container || !container.parentNode) return;
+      const dot = container.querySelector('#footer-status-dot');
+      if (!dot) return;
+      const snap = _netSnapshot();
+      dot.setAttribute('data-status', snap.status);
+      const labelEl = dot.querySelector('.topbar-status-dot-label');
+      if (labelEl) labelEl.textContent = snap.label;
+      // The popover may live in the footer (fresh render) OR in document.body
+      // (moved there while open) — resolve via document lookup so live
+      // updates reach whichever location is current.
+      const pop = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
+      if (!pop) return;
+      const stateEl = pop.querySelector('[data-net-state]');
+      if (stateEl) {
+        stateEl.textContent = snap.label;
+        stateEl.setAttribute('data-net-state', snap.status);
+      }
+      const speedEl = pop.querySelector('[data-net-speed]');
+      if (speedEl) speedEl.textContent = snap.effectiveType || '—';
+      const saveEl = pop.querySelector('[data-net-save]');
+      if (saveEl) saveEl.textContent = snap.saveData ? 'ON' : 'OFF';
+      const errEl = pop.querySelector('[data-net-error]');
+      if (errEl) {
+        errEl.textContent = snap.lastError ? snap.lastError.message : '—';
+        errEl.classList.toggle('net-error', !!snap.lastError);
+      }
+    } catch (_) { /* best-effort */ }
+  };
+  const _closeNetPopover = function () {
+    try {
+      if (typeof document === 'undefined') return;
+      const pop = document.getElementById('footer-net-popover');
+      if (pop) {
+        pop.setAttribute('hidden', '');
+        if (pop.parentNode && pop.parentNode !== container) pop.parentNode.removeChild(pop);
+      }
+      const dot = container ? container.querySelector('#footer-status-dot') : null;
+      if (dot) dot.setAttribute('aria-expanded', 'false');
+    } catch (_) { /* best-effort */ }
+  };
+  const _openNetPopover = function (dot) {
+    try {
+      if (typeof document === 'undefined' || !document.body || !dot) return;
+      let pop = document.getElementById('footer-net-popover');
+      if (!pop) {
+        // Fresh render replaced the footer nodes after the last close —
+        // grab the current popover from the footer markup.
+        pop = container ? container.querySelector('#footer-net-popover') : null;
+      }
+      if (!pop) return;
+      // Move out of the clipped footer into body, anchored just above the
+      // dot via getBoundingClientRect (rail-ctx-menu pattern).
+      document.body.appendChild(pop);
+      const rect = dot.getBoundingClientRect();
+      pop.removeAttribute('hidden');
+      pop.style.position = 'fixed';
+      pop.style.top = 'auto';
+      pop.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
+      pop.style.left = 'auto';
+      pop.style.right = Math.max(8, (window.innerWidth - rect.right)) + 'px';
+      dot.setAttribute('aria-expanded', 'true');
+      _updateNet();
+    } catch (_) { /* best-effort */ }
+  };
+
   function render(mode) {
     // Compute the mode label up-front so it is embedded directly in the
     // rendered markup (keeps the mock-DOM innerHTML snapshot accurate and
@@ -1387,6 +1559,33 @@ function globalMountFooter(container) {
     const safeReportLabel = String(reportLabel)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // Network status dot + popover — resolve the live ConnectionMonitor
+    // snapshot and localized labels so the markup embeds real values on
+    // every render (mock-DOM innerHTML stays accurate for tests). Same
+    // globalT bridge as the Report label above.
+    const net = _netSnapshot();
+    const netT = function (key, fallback) {
+      try {
+        if (window.globalT && typeof window.globalT === 'function') {
+          const localized = window.globalT(key);
+          if (localized && localized !== key) return localized;
+        }
+      } catch (_) { /* best-effort */ }
+      return fallback;
+    };
+    const safeNetAria = String(netT('shell.network.aria', 'Network status'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const safeNetLabel = String(net.label)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetTitle = String(netT('shell.network.title', 'Network status'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetSpeedLabel = String(netT('shell.network.speed', 'Connection speed'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetSaveLabel = String(netT('shell.network.saveData', 'Data saver'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetErrorLabel = String(netT('shell.network.lastError', 'Last error'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     container.innerHTML = `
       <div class="footer-inner">
         <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
@@ -1403,9 +1602,27 @@ function globalMountFooter(container) {
             <span data-i18n="shell.footer.report">${safeReportLabel}</span>
           </button>
         </span>
-        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
-          <span class="topbar-status-dot-led" aria-hidden="true"></span>
-          <span class="topbar-status-dot-label">ONLINE</span>
+        <span class="footer-net" id="footer-net">
+          <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="online"
+            aria-haspopup="true" aria-expanded="false" aria-label="${safeNetAria}"
+            data-i18n-aria-label="shell.network.aria">
+            <span class="topbar-status-dot-led" aria-hidden="true"></span>
+            <span class="topbar-status-dot-label">${safeNetLabel}</span>
+          </button>
+          <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
+            <div class="footer-net-pop-head">
+              <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
+              <span class="footer-net-pop-state" data-net-state="">${safeNetLabel}</span>
+            </div>
+            <dl class="footer-net-pop-grid">
+              <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
+              <dd data-net-speed="">—</dd>
+              <dt data-i18n="shell.network.saveData">${safeNetSaveLabel}</dt>
+              <dd data-net-save="">—</dd>
+              <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
+              <dd data-net-error="">—</dd>
+            </dl>
+          </div>
         </span>
       </div>
     `;
@@ -1432,6 +1649,29 @@ function globalMountFooter(container) {
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // Network status dot → popover toggle. Each render replaces the nodes,
+    // so a fresh listener here is safe (no accumulation). Clicking the dot
+    // while the popover is open closes it (aria-expanded tracks state); an
+    // outside-click document listener (wired once per mount below) closes it
+    // when the user taps anywhere else.
+    // CLIPPING GUARD: the footer is `overflow: hidden`, so the popover is
+    // moved to document.body with fixed positioning when opened (same
+    // pattern as rail-ctx-menu) — a child of the footer would be clipped.
+    try {
+      _closeNetPopover(); // clean any popover orphaned in body by a prior open
+      const netDot = container.querySelector('#footer-status-dot');
+      if (netDot && netDot.getAttribute('data-td-net-wired') !== 'true') {
+        netDot.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          if (netDot.getAttribute('aria-expanded') === 'true') {
+            _closeNetPopover();
+          } else {
+            _openNetPopover(netDot);
+          }
+        });
+        netDot.setAttribute('data-td-net-wired', 'true');
+      }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
   }
 
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
@@ -1439,6 +1679,36 @@ function globalMountFooter(container) {
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(render);
   }
+  // Live network state — refresh the dot LED + label + popover values from
+  // ConnectionMonitor on every snapshot change (subscribe once per mount;
+  // the callbacks re-query the current DOM nodes so re-renders stay in sync).
+  try {
+    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.onChange === 'function') {
+      window.ConnectionMonitor.onChange(_updateNet);
+    }
+    _updateNet();
+    // Outside-click + Escape close (single mount-level listener).
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', function (ev) {
+        try {
+          const dot = container ? container.querySelector('#footer-status-dot') : null;
+          const pop = document.getElementById('footer-net-popover');
+          if (!dot || !pop || pop.hasAttribute('hidden')) return;
+          const t = ev && ev.target;
+          if (t && (dot.contains(t) || pop.contains(t))) return;
+          _closeNetPopover();
+        } catch (_) { /* best-effort */ }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (!ev || ev.key !== 'Escape') return;
+        try {
+          const pop = document.getElementById('footer-net-popover');
+          if (!pop || pop.hasAttribute('hidden')) return;
+          _closeNetPopover();
+        } catch (_) { /* best-effort */ }
+      });
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 // A.9 PR-N — topbar "Draft auto-saved Xs ago" pill. Polls
@@ -1522,7 +1792,13 @@ function globalMountKeyboardShortcuts() {
     if (weatherOn === _cachedWeatherOn) return;  // no change
     _cachedWeatherOn = weatherOn;
 
-    _applyWeatherChipVisibility(); // applies to all weather chips
+    // Re-render the pill through the state renderer — it owns the pill's
+    // visibility (hidden when the plugin is off) AND its CTA/live content,
+    // so a plugin toggle flips the whole pill instead of just its display.
+    try {
+      var _topbarEl = document.getElementById('shell-topbar');
+      if (_topbarEl && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_topbarEl);
+    } catch (_) { /* best-effort */ }
   }
 
   // Cross-tab: native storage event fires in OTHER tabs when

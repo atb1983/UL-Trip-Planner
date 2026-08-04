@@ -117,8 +117,10 @@ function buildSandbox(opts) {
     document: {},
     window: win,
     Date: Date,
-    // _esc is a global provided by the app shell (shared escape helper).
-    _esc: function (s) { return String(s == null ? '' : s); },
+    // NOTE: deliberately NO sandbox `_esc` — the widget must define its
+    // own module-scope escape helper (like every sibling widget). If it
+    // ever calls `_esc` without defining it, mount throws ReferenceError
+    // and the test fails, catching the bug the old fake-global masked.
   };
   vm.createContext(sb);
   return { sandbox: sb };
@@ -133,6 +135,20 @@ async function runTests() {
     t.assert(/window\.unmountHydrationTrackerWidget\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title updated to Hydration & Nutrition');
     t.assert(/function getNutritionData/.test(mjsSrc), 'getNutritionData heuristic present');
+    t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
+    const escDefIdx = mjsSrc.indexOf('function _esc');
+    const escUseIdx = mjsSrc.indexOf('_esc(hData.label)');
+    t.assert(escDefIdx !== -1 && escUseIdx !== -1 && escDefIdx < escUseIdx, '_esc is defined before its first call site');
+  });
+
+  await tester.group('_esc escapes HTML at the output boundary', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const esc = sb.sandbox._esc;
+    t.assert(typeof esc === 'function', '_esc is available in module scope');
+    t.assert(esc('<b>"x" & y</b>') === '&lt;b&gt;&quot;x&quot; &amp; y&lt;/b&gt;', '_esc escapes <, >, &, and "');
+    t.assert(esc(null) === '', '_esc null-safe');
+    t.assert(esc(undefined) === '', '_esc undefined-safe');
   });
 
   await tester.group('mount renders hydration + nutrition markup', (t) => {

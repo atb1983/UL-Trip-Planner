@@ -146,6 +146,8 @@
    * @param {string} meta.type — "grid" or "floating"
    * @param {string} [meta.desc] — Short description
    * @param {string} [meta.pluginId] — Owning plugin (e.g. "weather", "map")
+   * @param {string} [meta.tier] — Tier gate ("basic" | "pro") when the widget
+   *   is a Pro-only feature
    * @param {boolean} [meta.hideDefault] — Starts hidden if true
    */
   WidgetRegistry.prototype.registerMeta = function (name, meta) {
@@ -170,7 +172,7 @@
   /**
    * Get metadata for all registered widgets.
    * Returns an array sorted by label for consistent UI ordering.
-   * @returns {Array<{name: string, label: string, icon: string, accent: string, category: string, type: string, desc?: string, pluginId?: string, hideDefault?: boolean}>}
+   * @returns {Array<{name: string, label: string, icon: string, accent: string, category: string, type: string, desc?: string, pluginId?: string, tier?: string, hideDefault?: boolean}>}
    */
   WidgetRegistry.prototype.getAllMeta = function () {
     var result = [];
@@ -186,6 +188,7 @@
           type: m.type || 'grid',
           desc: m.desc || '',
           pluginId: m.pluginId || null,
+          tier: m.tier || null,
           hideDefault: !!m.hideDefault
         });
       }

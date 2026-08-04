@@ -41,6 +41,15 @@
     + '.ht-cell.ht-nut-cell{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.2)}'
     + '.ht-cell.ht-nut-cell .ht-k{color:var(--success,#10b981)}';
 
+  // Canonical escape helper (matches the sibling widgets' module-scope
+  // `_esc` pattern — the widget interpolates user/draft-derived strings
+  // into innerHTML at the output boundary, so escaping is mandatory).
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function _fmtNum(n) {
     if (n == null || isNaN(n)) return '--';
     return String(n);

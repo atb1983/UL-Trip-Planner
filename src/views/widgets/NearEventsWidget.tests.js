@@ -168,6 +168,29 @@ async function runTests() {
   // WidgetRegistry.register called
   assert(/WidgetRegistry\.register\('NearEvents'/.test(mjsSrc), 'WidgetRegistry.register called with NearEvents');
 
+  // Regression (2026-08): getSeasonInfo used to bump the next season a FULL
+  // YEAR ahead unconditionally, so on Aug 4 the widget showed
+  // "Autumn Equinox · In 415 days" instead of the ~49-day in-year date.
+  // The year rollover must only happen when no season remains in the year.
+  {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const gsi = sb.sandbox.getSeasonInfo;
+    assert(typeof gsi === 'function', 'getSeasonInfo is reachable from the module scope');
+    if (typeof gsi === 'function') {
+      const base = new Date(2026, 7, 4); // Aug 4, 2026
+      const r = gsi(base);
+      assert(r && r.next && r.next.date, 'getSeasonInfo returns a next-season date');
+      const days = Math.ceil((r.next.date.getTime() - base.getTime()) / 86400000);
+      assert(days > 0 && days <= 180,
+        'next season is inside the 180-day horizon (was 415 pre-fix), got ' + days + ' days');
+      // Late-year check: Dec 26 must roll to next spring (year-bump path).
+      const late = gsi(new Date(2026, 11, 26));
+      assert(late.next && late.next.date.getFullYear() === 2027,
+        'after the last season of the year, next rolls to next year\'s spring');
+    }
+  }
+
   // Mount respects disabled categories via localStorage (ne_cat_moon=false)
   {
     const localStorageMock = {

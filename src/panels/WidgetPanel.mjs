@@ -81,7 +81,8 @@ var WIDGET_PANEL_ID = 'widgets';
         desc: w.desc,
         active: active,
         bg: w.accent,
-        pluginId: w.pluginId || null
+        pluginId: w.pluginId || null,
+        tier: w.tier || 'basic'
       });
     }
     return cat;
@@ -99,10 +100,20 @@ var WIDGET_PANEL_ID = 'widgets';
 
   /** Toggle a widget and sync to dashboard via shared __wg API. */
   function _toggleWidget(wObj) {
+    // Pro-tier widgets stay locked for Basic users — no-op the toggle so
+    // the gate can't be bypassed from the condensed panel.
+    if (wObj && wObj.tier === 'pro' &&
+        typeof window !== 'undefined' && window.__wg &&
+        typeof window.__wg.isProUser === 'function' &&
+        !window.__wg.isProUser()) {
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && window.__wg &&
           typeof window.__wg.softToggle === 'function') {
-        window.__wg.softToggle(wObj.id, !wObj.active);
+        // softToggle(container, widgetId) — null container = no DOM update
+        // needed here (the condensed list re-renders via refresh()).
+        window.__wg.softToggle(null, wObj.id);
         wObj.active = !wObj.active;
         return;
       }
@@ -209,13 +220,15 @@ var WIDGET_PANEL_ID = 'widgets';
     for (var i = 0; i < Math.min(enabledCat.length, 5); i++) {
       var w = enabledCat[i];
       var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
-      html += '<div class="panel-featured-item wg-item-clickable" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '">' +
+      var wLocked = (w.tier === 'pro' && typeof window !== 'undefined' && window.__wg &&
+        typeof window.__wg.isProUser === 'function' && !window.__wg.isProUser());
+      html += '<div class="panel-featured-item wg-item-clickable' + (wLocked ? ' is-pro-locked' : '') + '" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '" title="' + (wLocked ? 'Pro feature — upgrade to enable' : '') + '">' +
         '<div class="panel-featured-ico" style="background:' + _esc(w.bg) + '22;border-color:' + _esc(w.bg) + '55">' + w.emoji + '</div>' +
         '<div class="panel-featured-body">' +
-          '<div class="panel-featured-name">' + _esc(w.name) + '</div>' +
+          '<div class="panel-featured-name">' + _esc(w.name) + (wLocked ? '<span class="wg-pro-badge">👑 Pro</span>' : '') + '</div>' +
           '<div class="panel-featured-cat">' + _esc(w.category) + ' · ' + _esc(w.type) + '</div>' +
         '</div>' +
-        '<span class="panel-featured-dist">' + (w.active ? '🟢' : '⚪') + '</span>' +
+        '<span class="panel-featured-dist">' + (w.active ? '🟢' : (wLocked ? '🔒' : '⚪')) + '</span>' +
       '</div>';
     }
     html += '</div>' +

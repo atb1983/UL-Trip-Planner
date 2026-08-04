@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-04T07:50:31.809Z
+  Generated: 2026-08-04T09:11:57.336Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -8767,6 +8767,21 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   background: rgba(255,255,255,0.06);
   border-color: rgba(6,182,212,0.25);
 }
+
+/* Pro-tier widgets locked for Basic users — amber dashed treatment + lock dot */
+.panel-featured-item.is-pro-locked {
+  border-style: dashed;
+  border-color: rgba(245,158,11,0.30);
+  background: rgba(245,158,11,0.04);
+  cursor: not-allowed;
+}
+.panel-featured-item.is-pro-locked:hover {
+  background: rgba(245,158,11,0.07);
+  border-color: rgba(245,158,11,0.45);
+}
+.panel-featured-item.is-pro-locked .panel-featured-dist {
+  color: var(--warning, #f59e0b);
+}
 .panel-featured-ico {
   width: 34px;
   height: 34px;
@@ -9142,6 +9157,9 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   transition: all 0.15s ease;
   font-family: inherit;
   white-space: nowrap;
+  /* width: auto — override the legacy unscoped `button { width: 100% }`
+     in _forms.css so banner CTAs hug their labels (AGENTS.md §5.4). */
+  width: auto;
 }
 
 .setup-banner--loc .setup-banner-btn {
@@ -9226,11 +9244,21 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   .setup-banner-actions {
     width: 100%;
     justify-content: flex-end;
+    /* Multiple CTAs (e.g. the welcome banner's Gear Closet + Add Partners
+       + Plan a Trip) wrap onto their own rows instead of overflowing. */
+    flex-wrap: wrap;
   }
   .setup-banner-btn {
-    flex: 1;
+    /* Same compact-chip treatment as .setup-card-task-action — never let
+       the action buttons stretch full-width on a narrow canvas (AGENTS.md
+       §5.4). flex: 0 0 auto hugs the label; the row right-aligns via the
+       actions container above. height: 44px matches the card chips' touch
+       target (§5.2) — the desktop height is 32px. */
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 120px;
     justify-content: center;
-    min-width: 0;
+    height: 44px;
   }
 }
 
@@ -9439,19 +9467,29 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 
 .setup-card-task-action {
-  min-height: 34px;
+  /* Never let the action chip stretch — it must hug its label at every
+     width (AGENTS.md §5.4: the desktop shell shouldn't degrade into
+     full-width buttons when the canvas narrows under the inspector).
+     flex: 0 0 auto is the explicit belt-and-suspenders guarantee on
+     top of the default flex-grow:0, and width: auto overrides the legacy
+     unscoped `input, select, button { width: 100% }` rule in _forms.css
+     that otherwise stretches every button in the shell (flex-basis:auto
+     defers to `width`). */
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  min-height: 40px;
   border: 1px solid rgba(255,255,255,0.14);
   border-radius: 9px;
   background: rgba(255,255,255,0.07);
   color: var(--text-primary, #f8fafc);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   padding: 6px 14px;
   white-space: nowrap;
   transition: all 0.2s ease;
-  flex-shrink: 0;
 }
 
 .setup-card-task-action:hover {
@@ -9459,22 +9497,24 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 
 .setup-card-task:nth-child(1) .setup-card-task-action {
-  border-color: rgba(245,158,11,0.4);
+  border-color: rgba(245,158,11,0.45);
   color: #fbbf24;
+  background: rgba(245,158,11,0.12);
 }
 .setup-card-task:nth-child(1) .setup-card-task-action:hover {
-  background: rgba(245,158,11,0.18);
-  border-color: rgba(245,158,11,0.65);
+  background: rgba(245,158,11,0.2);
+  border-color: rgba(245,158,11,0.7);
   box-shadow: 0 4px 12px rgba(245,158,11,0.2);
 }
 
 .setup-card-task:nth-child(2) .setup-card-task-action {
-  border-color: rgba(239,68,68,0.4);
+  border-color: rgba(239,68,68,0.45);
   color: #fca5a5;
+  background: rgba(239,68,68,0.12);
 }
 .setup-card-task:nth-child(2) .setup-card-task-action:hover {
-  background: rgba(239,68,68,0.18);
-  border-color: rgba(239,68,68,0.65);
+  background: rgba(239,68,68,0.2);
+  border-color: rgba(239,68,68,0.7);
   box-shadow: 0 4px 12px rgba(239,68,68,0.2);
 }
 
@@ -9534,6 +9574,10 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   padding: 4px 8px;
   border-radius: 6px;
   transition: all 0.2s ease;
+  /* width: auto — override the legacy unscoped `button { width: 100% }`
+     rules (_forms.css + _buttons.css) so this text button hugs its
+     label instead of stretching across the card footer. */
+  width: auto;
 }
 
 .setup-card-footer-dismiss:hover {
@@ -9550,8 +9594,14 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   .setup-card-task {
     flex-wrap: wrap;
   }
+  /* Compact chips instead of full-width buttons — the task wraps and the
+     action sits right-aligned on its own row, keeping a real 44px touch
+     target (AGENTS.md §5.2) without spanning the whole card. */
   .setup-card-task-action {
-    width: 100%;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 120px;
+    margin-left: auto;
     margin-top: 8px;
   }
   .setup-card-task-body {

@@ -156,6 +156,31 @@
     margin-right: 2px !important;
   }
 
+  /* Weather pill — unset / CTA states (no location, no API key). Amber
+     accent mirrors the .topbar-loc-badge.loc-unset treatment so the pill
+     reads as an actionable nudge ("Set location" / "Add weather key")
+     instead of a broken weather chip. Click target is state-aware in
+     ChromeMounts.mjs (_topbarWeatherAction). */
+  #shell-topbar .topbar-weather-pill.w-cta {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+    background: rgba(251, 191, 36, 0.10) !important;
+    font-weight: 700 !important;
+  }
+
+  #shell-topbar .topbar-weather-pill.w-cta:hover,
+  #shell-topbar .topbar-weather-pill.w-cta:focus-visible {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.6) !important;
+    background: rgba(251, 191, 36, 0.16) !important;
+  }
+
+  #shell-topbar .topbar-weather-pill.w-cta > span:last-child {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
   /* Sync label inside the weather pill — muted text, smaller */
   #shell-topbar .topbar-weather-pill #tw-sync {
     font-size: 8.5px !important;

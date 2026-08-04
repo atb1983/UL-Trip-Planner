@@ -97,6 +97,19 @@
     flex: 0 0 auto !important;
   }
 
+  /* Pinned sections (Dashboard top / Preferences bottom) — keep their
+     buttons at natural height (min-height 44/28px). The base `flex:
+     1 1 0; max-height: 72px` distribution is meant for the scrollable
+     middle; applied to a single pinned button it stretches the row and
+     leaves a big empty gap around the icon (the Preferences tab "too
+     much empty space" complaint). flex: 0 0 auto makes the pinned
+     buttons hug their content. */
+  #shell-rail .rail-pinned-top .rail-tablist > li,
+  #shell-rail .rail-bottom-pinned .rail-tablist > li {
+    flex: 0 0 auto !important;
+    max-height: none !important;
+  }
+
   /* Each tab button — 44×44px min touch target on MOBILE per
      AGENTS.md §6.2 / WCAG 2.5.5. On desktop, all tabs (pinned +
      scrollable) are reduced to 34px to save vertical space. The
@@ -480,6 +493,11 @@
     line-height: 1;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
+    /* Visual separator below the ⋯ trigger — matches the rail-separator
+       line style so the customize affordance reads as its own section
+       above the pinned Dashboard tab. */
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    margin-bottom: 4px;
   }
   #shell-rail .rail-ctx-trigger:hover,
   #shell-rail .rail-ctx-trigger:focus-visible {
