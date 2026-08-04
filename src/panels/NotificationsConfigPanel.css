@@ -1,23 +1,296 @@
 /* ═══════════════════════════════════════════════════════════════════
    NotificationsConfigPanel — extracted from inline <style>
+   Reskinned: header hero, live summary strip, grouped toggle cards,
+   right-side switches, locked empty state. Tokens + motion per design
+   system.
    ═══════════════════════════════════════════════════════════════════ */
-.notif-cfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
-.cfg-save-badge { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); transition: opacity 0.25s; }
-.cfg-save-badge[data-state="saved"] { background: rgba(16,185,129,0.15); color: #10b981; border-color: rgba(16,185,129,0.3); }
+.notif-cfg {
+  padding: 4px 2px 12px;
+  color: var(--text-primary, #f8fafc);
+}
+
+/* ── Save badge ──────────────────────────────────────────────────── */
+.cfg-save-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--text-warning, #fbbf24);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  transition: opacity 0.25s, background-color 0.25s, color 0.25s, border-color 0.25s;
+}
+.cfg-save-badge[data-state="saved"] {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--text-success, #34d399);
+  border-color: rgba(16, 185, 129, 0.28);
+}
 .cfg-save-badge[hidden] { display: none; }
-.notif-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
-.notif-cfg-group { margin-bottom: 14px; }
-.notif-cfg-plugin-header { display: flex; align-items: center; gap: 8px; padding: 6px 14px 8px; font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 800; color: var(--text-secondary, #94a3b8); letter-spacing: 0.01em; }
-.notif-cfg-plugin-icon { font-size: 15px; line-height: 1; }
-.notif-cfg-plugin-name { flex: 1; text-transform: uppercase; letter-spacing: 0.06em; }
-.notif-cfg-tier { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 4px; background: rgba(246,211,101,0.12); color: #f6d365; letter-spacing: 0.08em; }
-.notif-cfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
-.notif-cfg-master { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.18); }
+
+/* ── Header hero ─────────────────────────────────────────────────── */
+.notif-cfg-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(6, 182, 212, 0.18);
+}
+.notif-cfg-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  font-size: 21px;
+  border-radius: 12px;
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.22);
+}
+.notif-cfg-head-copy { flex: 1; min-width: 0; }
+.notif-cfg-head-kicker {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-accent, #22d3ee);
+}
+.notif-cfg-head-title {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  margin-top: 1px;
+}
+
+/* Feed link (shared .notif-cfg-feed-link baseline lives in
+   RightConfigPanel.css; here we size it for the header row). */
+.notif-cfg-head .notif-cfg-feed-link {
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* ── Live summary strip ──────────────────────────────────────────── */
+.notif-cfg-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.07);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  transition: background-color 0.25s, border-color 0.25s;
+}
+.notif-cfg-summary-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--success, #10b981);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+.notif-cfg-summary[data-state="paused"] .notif-cfg-summary-dot {
+  background: var(--warning, #f59e0b);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+}
+.notif-cfg-summary[data-state="none"] {
+  background: rgba(148, 163, 184, 0.06);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+.notif-cfg-summary[data-state="none"] .notif-cfg-summary-dot {
+  background: var(--text-tertiary, #64748b);
+  box-shadow: none;
+}
+.notif-cfg-summary-text { flex: 1; min-width: 0; line-height: 1.45; }
+
+/* ── Intro copy ──────────────────────────────────────────────────── */
+.notif-cfg-intro {
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.55;
+  margin: 0 2px 12px;
+}
+
+/* ── Master row ──────────────────────────────────────────────────── */
+.notif-cfg-master {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border-color: rgba(6, 182, 212, 0.24);
+}
+.notif-cfg-master .notif-cfg-row-icon {
+  background: rgba(6, 182, 212, 0.12);
+  border-color: rgba(6, 182, 212, 0.24);
+}
+
+/* ── Toggle rows ─────────────────────────────────────────────────── */
+.notif-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.notif-cfg-row:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.notif-cfg-row:focus-within {
+  border-color: rgba(6, 182, 212, 0.45);
+}
+.notif-cfg-row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  font-size: 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
 .notif-cfg-body { flex: 1; min-width: 0; }
-.notif-cfg-title { font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-.notif-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }
-.notif-cfg-sub { opacity: 1; transition: opacity 0.2s; }
-.notif-cfg-sub.is-disabled { opacity: 0.4; pointer-events: none; }
-.notif-cfg-feed-link { display: block; width: 100%; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 700; text-align: center; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.25); color: #67e8f9; cursor: pointer; transition: all 0.18s ease; font-family: inherit; box-sizing: border-box; }
-.notif-cfg-feed-link:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: #a5f3fc; }
-.notif-cfg-feed-link:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }
+.notif-cfg-title {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.notif-cfg-desc {
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+/* Right-side switch: keeps the 44×44 touch target (pref-switch) while
+   the row card provides the surface. */
+.notif-cfg-row .pref-switch {
+  order: 2;
+  margin-left: auto;
+}
+
+/* ── Plugin groups ───────────────────────────────────────────────── */
+.notif-cfg-group { margin-bottom: 14px; }
+.notif-cfg-plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 8px;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  letter-spacing: 0.01em;
+}
+.notif-cfg-plugin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  font-size: 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.notif-cfg-plugin-name {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.notif-cfg-group-count {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-tertiary, #64748b);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.notif-cfg-tier {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+}
+.notif-cfg-tier-pro {
+  background: rgba(246, 211, 101, 0.12);
+  color: #f6d365;
+}
+.notif-cfg-tier-basic {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+}
+
+/* ── Sub-section (gated by master switch) ────────────────────────── */
+.notif-cfg-sub { opacity: 1; transition: opacity 0.2s ease; }
+.notif-cfg-sub.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ── Locked empty state (plugin disabled) ────────────────────────── */
+.notif-cfg-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.notif-cfg-locked-icon {
+  font-size: 30px;
+  opacity: 0.8;
+  margin-bottom: 4px;
+}
+.notif-cfg-locked-title {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+}
+.notif-cfg-locked-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.55;
+  max-width: 240px;
+}
+
+/* ── Motion & narrow-width guards ────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .cfg-save-badge,
+  .notif-cfg-summary,
+  .notif-cfg-row,
+  .notif-cfg-sub {
+    transition: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .notif-cfg-head { padding: 12px 10px; }
+  .notif-cfg-head .notif-cfg-feed-link { padding: 6px 10px; }
+  .notif-cfg-row { gap: 10px; padding: 10px; }
+}

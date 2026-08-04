@@ -940,25 +940,48 @@ const BADGE_SOURCES = {
     return 0;
   },
   'widgets': function () {
+    // The badge must match the Widget Gallery right-panel's "shown"
+    // counter: only widgets whose OWNING PLUGIN IS ENABLED and that are
+    // currently visible count. Both surfaces share the canonical __wg
+    // API (widget-persistence.mjs) so they can never drift.
     try {
-      if (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE && window.localStorage) {
-        var catalogue = window.__WIDGETS_CATALOGUE;
-        // PR-R3.1: prefer the canonical WidgetPersistence adapter.
-        var vis = {};
-        if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
-            typeof window.WidgetPersistence.load === 'function') {
-          vis = window.WidgetPersistence.load();
-        } else {
-          var raw = window.localStorage.getItem('td_widget_visibility');
-          vis = raw ? JSON.parse(raw) : {};
-        }
+      if (typeof window !== 'undefined' && window.__wg &&
+          typeof window.__wg.enabledWidgets === 'function' &&
+          typeof window.__wg.loadVis === 'function') {
+        var available = window.__wg.enabledWidgets();
+        var vis = window.__wg.loadVis();
+        if (!Array.isArray(available)) return 0;
         var count = 0;
-        for (var i = 0; i < catalogue.length; i++) {
-          var w = catalogue[i];
-          var active = vis.hasOwnProperty(w.id) ? !!vis[w.id] : !w.hideDefault;
-          if (active) count++;
+        for (var i = 0; i < available.length; i++) {
+          if (vis && vis.hasOwnProperty(available[i].id) && !!vis[available[i].id]) count++;
         }
         return count;
+      }
+      // Fallback when the widget-persistence module hasn't loaded yet:
+      // same semantics — filter the full catalogue to widgets whose
+      // owning plugin is enabled, then count the visible ones.
+      if (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE && window.localStorage) {
+        var catalogue = window.__WIDGETS_CATALOGUE;
+        var visMap = {};
+        if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
+            typeof window.WidgetPersistence.load === 'function') {
+          visMap = window.WidgetPersistence.load();
+        } else {
+          var raw = window.localStorage.getItem('td_widget_visibility');
+          visMap = raw ? JSON.parse(raw) : {};
+        }
+        var n = 0;
+        for (var j = 0; j < catalogue.length; j++) {
+          var w = catalogue[j];
+          // Skip widgets whose owning plugin is disabled (gallery parity).
+          if (w.pluginId && typeof window.__wg === 'object' && window.__wg &&
+              typeof window.__wg.pluginEnabled === 'function') {
+            if (!window.__wg.pluginEnabled(w.pluginId)) continue;
+          }
+          var active = visMap.hasOwnProperty(w.id) ? !!visMap[w.id] : !w.hideDefault;
+          if (active) n++;
+        }
+        return n;
       }
     } catch (_) { /* catalogue or localStorage may be unavailable */ }
     return 0;

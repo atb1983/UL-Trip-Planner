@@ -1835,32 +1835,48 @@
     if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
       // BUGFIX: a missing geolocation API almost never means the browser
       // "doesn't support it" — modern browsers hide the API in non-secure
-      // contexts (plain HTTP, not localhost) and inside iframes without a
-      // geolocation permission policy. Diagnose the real cause first.
+      // contexts (plain HTTP, not localhost), inside iframes without a
+      // geolocation permission policy, or when a browser/OS setting or
+      // extension disables it. Diagnose the real cause first.
       var toastFn = typeof globalShowToast === 'function' ? globalShowToast : null;
-      var toastUnsupported = function () { if (toastFn) toastFn('Geolocation is not supported in this browser.', 'error'); };
+      var toastUnsupported = function () { if (toastFn) toastFn('Location isn\'t available in this browser or on this device.', 'error'); };
+      var toastBlocked = function () { if (toastFn) toastFn('Location is blocked by your browser or device settings. Check site permissions and try again.', 'error'); };
       // 1. Non-secure context (HTTP) → actionable HTTPS guidance.
       if (typeof window !== 'undefined' && window.isSecureContext === false) {
         if (toastFn) toastFn('Location requires a secure connection (HTTPS). Open the app over https:// or localhost.', 'error');
         return;
       }
-      // 2. Embedded iframe without geolocation permission policy.
+      // 2. Embedded iframe without geolocation permission policy. The
+      //    cross-origin catch is NOT a pass-through: if reading window.top
+      //    throws, we ARE inside a frame, so report the embed cause instead
+      //    of falling through to the misleading "not supported" toast.
       try {
         if (typeof window !== 'undefined' && window.self !== window.top) {
           if (toastFn) toastFn('Location is blocked inside this embedded view. Open the app in its own tab.', 'error');
           return;
         }
-      } catch (_) { /* cross-origin frame access throws — treat as blocked */ }
-      // 3. Check if permission was denied vs. truly unsupported.
+      } catch (_) {
+        if (toastFn) toastFn('Location is blocked inside this embedded view. Open the app in its own tab.', 'error');
+        return;
+      }
+      // 3. Check if permission was denied vs. policy-blocked vs. genuinely
+      //    unavailable. permissions.query rejects with NotAllowedError when
+      //    a Permissions-Policy/embedder blocks geolocation — report that
+      //    as a block, not as a lack of browser support.
       if (navigator.permissions && typeof navigator.permissions.query === 'function') {
         navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
           if (status.state === 'denied') {
-            if (toastFn) toastFn('Location access is blocked. Grant permission in your browser settings.', 'error');
+            // User denied the site permission → precise, actionable copy.
+            if (toastFn) toastFn('Location permission denied. Enable it in your browser settings.', 'error');
           } else {
             toastUnsupported();
           }
-        }).catch(function () {
-          toastUnsupported();
+        }).catch(function (err) {
+          if (err && (err.name === 'NotAllowedError' || /permissions policy|not allowed/i.test(err.message || ''))) {
+            toastBlocked();
+          } else {
+            toastUnsupported();
+          }
         });
       } else {
         toastUnsupported();

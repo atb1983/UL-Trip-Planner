@@ -14,7 +14,8 @@
 #all-gear-manager-root,
 #logic-manager-root,
 #gear-optimizer-rules-container {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 55%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 75%, transparent) 100%) !important;
   border-radius: 16px !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   backdrop-filter: blur(16px) saturate(180%) !important;
@@ -306,7 +307,8 @@
 
 /* -- Onboarding / empty state --------------------------------------------- */
 .glm-onboarding-overlay {
-  background: radial-gradient(circle, rgba(15, 23, 42, 0.6) 0%, rgba(7, 10, 19, 0.85) 100%) !important;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.6) 0%, rgba(7, 10, 19, 0.85) 100%) !important; /* pre-color-mix fallback */
+  background: radial-gradient(circle, color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5) !important;
@@ -449,7 +451,8 @@
 
 /* -- Drawer --------------------------------------------------------------- */
 #gc-drawer {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
@@ -489,7 +492,8 @@
 /* -- Panel ---------------------------------------------------------------- */
 .ltm-panel,
 #smc-logic-tuner .ltm-panel {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 96%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
@@ -796,7 +800,8 @@
 
 .import-modal-card,
 #import-modal-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   padding: 24px !important;
@@ -833,7 +838,8 @@
 }
 
 .delete-confirm-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(239, 68, 68, 0.15) !important;
   border-radius: 16px !important;
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.08) !important;
@@ -943,7 +949,8 @@
 .glm-action-overlay > div,
 #agm-delete-loading-overlay > div,
 #glm-add-rule-loading-overlay > div {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important; /* pre-color-mix fallback */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bg, #0b0f19) 92%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;

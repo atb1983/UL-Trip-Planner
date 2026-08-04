@@ -112,10 +112,19 @@
     /* ── Font size scale ──────────────────────────────────────── */
     /* The app UI is px-based (328+ explicit font-size declarations), so
        scaling only body's font-size (%) barely moves anything. The
-       effective mechanism is `zoom` on <html>, which scales the whole
-       UI uniformly (supported in Chrome/Edge/Safari and Firefox 126+).
-       For browsers without zoom support (older Firefox), the body %
-       fallback below still enlarges relative/inherited text. */
+       effective mechanism is `zoom` on the ROOT element (<html>), which
+       behaves like browser zoom: the whole page scales uniformly AFTER
+       layout, so fixed-position elements, 100vh/100% children, and grid
+       fractions all stay coherent with no compensation needed.
+
+       NOTE: do NOT move this to `zoom` on #shell (or any non-root
+       element). A shell-level zoom multiplies the used lengths of its
+       descendants (100vh children, 1fr rows) while the box
+       compensation only corrects the shell's own size — the grid then
+       overflows the shell's overflow:hidden clip, hiding the footer
+       and misaligning the width. Verified in-app at Large (2026-08-04).
+       Root-element zoom is the single mechanism; see also
+       src/shell/chrome/Shell.html for the fallback contract. */
     html[data-font-scale="small"]   { zoom: 0.85; }
     html[data-font-scale="large"]   { zoom: 1.15; }
     html[data-font-scale="xlarge"]  { zoom: 1.3; }

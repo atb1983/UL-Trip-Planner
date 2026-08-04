@@ -26,6 +26,7 @@
  */
 
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
+var _PAUSED_SUMMARY_TEXT = 'All notifications paused — master switch is off.';
 
 // ── Fallback type map if the catalog hasn't loaded yet ────────────────
 var _FALLBACK_NOTIF_MAP = {
@@ -151,6 +152,26 @@ function _notificationsConfigBuildBodyHtml() {
 
   var grouped = _buildGroupedSections();
 
+  // Tally totals for the summary strip
+  var totalTypes = 0;
+  var enabledTypes = 0;
+  grouped.ordered.forEach(function (pid) {
+    var types = grouped.groups[pid];
+    if (!types) return;
+    totalTypes += types.length;
+    types.forEach(function (def) {
+      var prefKey = 'notif_' + def.type;
+      var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
+      if (on) enabledTypes++;
+    });
+  });
+
+  var summaryText = !masterOn
+    ? _PAUSED_SUMMARY_TEXT
+    : (enabledTypes === 0
+      ? 'No alert types enabled yet — flip a switch below to get started.'
+      : enabledTypes + ' of ' + totalTypes + ' alert types enabled.');
+
   // Build HTML for each plugin group
   var sectionsHtml = '';
   grouped.ordered.forEach(function (pid) {
@@ -162,14 +183,23 @@ function _notificationsConfigBuildBodyHtml() {
     // Show tier badge for non-system plugins
     var firstDef = types[0];
     if (firstDef && firstDef.tier && firstDef.tier !== 'system') {
-      tierBadge = '<span class="notif-cfg-tier">' + (firstDef.tier === 'pro' ? 'PRO' : '') + '</span>';
+      tierBadge = '<span class="notif-cfg-tier notif-cfg-tier-' + (firstDef.tier === 'pro' ? 'pro' : 'basic') + '">' + (firstDef.tier === 'pro' ? 'PRO' : 'CORE') + '</span>';
     }
 
+    // Per-group enabled count
+    var groupOn = 0;
+    types.forEach(function (def) {
+      var prefKey = 'notif_' + def.type;
+      var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
+      if (on) groupOn++;
+    });
+
     var sectionHtml = ''
-      + '<div class="notif-cfg-group">'
+      + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'
       +   '<div class="notif-cfg-plugin-header">'
-      +     '<span class="notif-cfg-plugin-icon">' + (plugin.icon || '🔔') + '</span>'
+      +     '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
       +     '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
+      +     '<span class="notif-cfg-group-count">' + groupOn + '/' + types.length + ' on</span>'
       +     tierBadge
       +   '</div>';
 
@@ -177,12 +207,13 @@ function _notificationsConfigBuildBodyHtml() {
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
       sectionHtml += ''
-        + '<div class="notif-cfg-row">'
-        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (masterOn ? '' : ' disabled') + '></button>'
+        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '">'
+        +   '<span class="notif-cfg-row-icon" aria-hidden="true">' + (def.icon || '🔔') + '</span>'
         +   '<div class="notif-cfg-body">'
-        +     '<div class="notif-cfg-title">' + (def.icon || '🔔') + ' ' + def.label + '</div>'
+        +     '<div class="notif-cfg-title">' + def.label + '</div>'
         +     '<div class="notif-cfg-desc">' + (def.desc || '') + '</div>'
         +   '</div>'
+        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + def.label + '"' + (masterOn ? '' : ' disabled') + '></button>'
         + '</div>';
     });
 
@@ -193,17 +224,28 @@ function _notificationsConfigBuildBodyHtml() {
   return ''
     + '<div class="notif-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<button type="button" class="notif-cfg-feed-link" id="notif-cfg-feed-link">📋 View Notification Feed</button>'
+    +   '<div class="notif-cfg-head">'
+    +     '<span class="notif-cfg-head-icon" aria-hidden="true">🔔</span>'
+    +     '<div class="notif-cfg-head-copy">'
+    +       '<div class="notif-cfg-head-kicker">Alerts &amp; Reminders</div>'
+    +       '<div class="notif-cfg-head-title">Notifications</div>'
+    +     '</div>'
+    +     '<button type="button" class="notif-cfg-feed-link" id="notif-cfg-feed-link" aria-label="View the notification feed">📋 Feed</button>'
+    +   '</div>'
+    +   '<div class="notif-cfg-summary" data-state="' + (!masterOn ? 'paused' : (enabledTypes === 0 ? 'none' : 'ready')) + '" role="status">'
+    +     '<span class="notif-cfg-summary-dot" aria-hidden="true"></span>'
+    +     '<span class="notif-cfg-summary-text">' + summaryText + '</span>'
+    +   '</div>'
     +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once. Notifications are grouped by the plugin that owns them — disabling a plugin also disables its notifications.</div>'
     +   '<div class="notif-cfg-row notif-cfg-master">'
-    +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '"></button>'
+    +     '<span class="notif-cfg-row-icon" aria-hidden="true">🛎️</span>'
     +     '<div class="notif-cfg-body">'
-    +       '<div class="notif-cfg-title">🔔 Enable notifications</div>'
+    +       '<div class="notif-cfg-title">Enable notifications</div>'
     +       '<div class="notif-cfg-desc">Master switch for all browser notifications. Your browser must allow notifications for this to work.</div>'
     +     '</div>'
+    +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +   '</div>'
     +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
-  
     + '</div>';
 }
 
@@ -214,9 +256,10 @@ function notificationsConfigPanelMount(slotEl) {
   var notificationsPluginEnabled = true;
   try { notificationsPluginEnabled = localStorage.getItem('plugin_notifications') !== 'false'; } catch (_) {}
   if (!notificationsPluginEnabled) {
-    slotEl.innerHTML = '<div class="notif-cfg" style="padding: 12px 16px; color: var(--text-secondary, #94a3b8);">'
-      + '<div style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">🔒 Notifications Disabled</div>'
-      + '<div style="font-size: 11px; line-height: 1.5;">Enable the Notifications plugin in Preferences to configure alerts.</div>'
+    slotEl.innerHTML = '<div class="notif-cfg notif-cfg-locked">'
+      + '<div class="notif-cfg-locked-icon" aria-hidden="true">🔒</div>'
+      + '<div class="notif-cfg-locked-title">Notifications Disabled</div>'
+      + '<div class="notif-cfg-locked-desc">Enable the Notifications plugin in Preferences to configure alerts.</div>'
       + '</div>';
     return;
   }
@@ -231,7 +274,56 @@ function notificationsConfigPanelMount(slotEl) {
       else { cb.setAttribute('disabled', 'true'); }
     });
   }
-  syncSubDisabled((typeof window.globalGetNotificationPrefs === 'function' ? window.globalGetNotificationPrefs().notificationsEnabled : true) !== false);
+
+  // Keep the summary strip + per-group chips live after any toggle.
+  // Uses the same grouped-counting path as the initial render, so the
+  // numbers always agree (enabled plugins only).
+  function syncSummaryStrip() {
+    var summary = slotEl.querySelector('.notif-cfg-summary');
+    if (!summary) return;
+    var prefsNow = {};
+    try {
+      if (typeof window.globalGetNotificationPrefs === 'function') {
+        prefsNow = window.globalGetNotificationPrefs() || {};
+      }
+    } catch (_) {}
+    var masterNow = prefsNow.notificationsEnabled !== false;
+    var groupedNow = _buildGroupedSections();
+    var tot = 0, on = 0;
+    groupedNow.ordered.forEach(function (pid) {
+      var types = groupedNow.groups[pid];
+      if (!types) return;
+      tot += types.length;
+      types.forEach(function (def) {
+        var prefKey = 'notif_' + def.type;
+        if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) on++;
+      });
+    });
+    var state = !masterNow ? 'paused' : (on === 0 ? 'none' : 'ready');
+    summary.setAttribute('data-state', state);
+    var text = summary.querySelector('.notif-cfg-summary-text');
+    if (text) {
+      text.textContent = !masterNow
+        ? _PAUSED_SUMMARY_TEXT
+        : (on === 0
+          ? 'No alert types enabled yet — flip a switch below to get started.'
+          : on + ' of ' + tot + ' alert types enabled.');
+    }
+    // Refresh per-group chips too.
+    slotEl.querySelectorAll('.notif-cfg-group').forEach(function (group) {
+      var pid = group.getAttribute('data-notif-group');
+      var types = pid ? groupedNow.groups[pid] : null;
+      if (!types) return;
+      var onCnt = 0;
+      types.forEach(function (def) {
+        var prefKey = 'notif_' + def.type;
+        if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) onCnt++;
+      });
+      var chip = group.querySelector('.notif-cfg-group-count');
+      if (chip) chip.textContent = onCnt + '/' + types.length + ' on';
+    });
+  }
+  syncSummaryStrip();
 
   // Wire the "View Notification Feed" button
   var feedLink = slotEl.querySelector('#notif-cfg-feed-link');
@@ -255,6 +347,7 @@ function notificationsConfigPanelMount(slotEl) {
       }
       cb.setAttribute('aria-checked', desired ? 'true' : 'false');
       _notificationsConfigFlashSave(slotEl);
+      syncSummaryStrip();
       if (key === 'notificationsEnabled') {
         syncSubDisabled(desired);
         if (!desired && typeof window.globalShowToast === 'function') {

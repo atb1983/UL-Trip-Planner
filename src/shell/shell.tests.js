@@ -943,6 +943,34 @@ async function runTests() {
     });
   });
 
+  // ─── Color Tint: shell chrome + panel surfaces must derive from --bg so the
+  // active data-color-tint re-themes the whole app (not just the canvas). Each
+  // color-mix(in srgb, var(--bg...)) background keeps a navy rgba fallback line
+  // BEFORE it for browsers below the color-mix support floor (Chrome 111+). ──
+  await tester.group('color tint: chrome/panel surfaces derive from --bg (not hardcoded navy)', (t) => {
+    const chromeFiles = ['Topbar.html', 'Rail.html', 'Footer.html'].map(f =>
+      fs.readFileSync(path.join(SHELL_DIR, 'chrome', f), 'utf8'));
+    chromeFiles.forEach((src, idx) => {
+      const name = ['Topbar.html', 'Rail.html', 'Footer.html'][idx];
+      t.assert(/color-mix\(in srgb, var\(--bg/.test(src),
+        name + ' chrome background derives from --bg (tint-aware)');
+      // Every hardcoded-navy gradient line must be IMMEDIATELY followed by its
+      // color-mix override (progressive enhancement: old browsers keep navy).
+      const lines = src.split('\n');
+      let navyWithoutTint = 0;
+      lines.forEach((line, i) => {
+        if (!/background:.*rgba\(15, 23, 42/.test(line)) return;
+        const next = lines[i + 1] || '';
+        if (!/color-mix\(in srgb, var\(--bg/.test(next)) navyWithoutTint++;
+      });
+      t.assert(navyWithoutTint === 0, name + ' every hardcoded-navy bg has a tint override after it');
+    });
+    // The generated Styles.html (from the partials) carries the tinted surfaces.
+    const stylesHtml = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'Styles.html'), 'utf8');
+    t.assert(stylesHtml.includes('color-mix(in srgb, var(--bg, #0b0f19)'),
+      'generated Styles.html contains tint-derived surfaces (sync:styles ran)');
+  });
+
   // ─── Footer network status dot + popover (ChromeMounts.mjs) — the dot is a
   // real button (popover trigger) that reads the live ConnectionMonitor
   // snapshot; labels resolve through globalT with the shell.network.* keys. ──
@@ -963,6 +991,36 @@ async function runTests() {
       'dot subscribes to ConnectionMonitor.onChange for live updates');
     t.assert(/_netSnapshot\(\)/.test(chromeSrc),
       'ChromeMounts defines the _netSnapshot() helper');
+    // Humanized effectiveType labels in the popover speed slot ('4g' → '4G',
+    // 'slow-2g' → '2G slow') — raw API strings are machine-y and confusing.
+    t.assert(/function\s+_humanizeEffectiveType\s*\(/.test(chromeSrc),
+      'ChromeMounts defines the _humanizeEffectiveType() helper');
+    t.assert(/'slow-2g': '2G slow'/.test(chromeSrc),
+      'humanizer maps slow-2g → "2G slow"');
+    t.assert(/'4g': '4G'/.test(chromeSrc),
+      'humanizer maps 4g → "4G"');
+    t.assert(/textContent = _humanizeEffectiveType\(snap\.effectiveType\)/.test(chromeSrc),
+      'popover speed slot renders the humanized effectiveType');
+    // Behavioral pin: evaluate the helper in a sandbox and verify the map.
+    {
+      const sb2 = buildSandbox();
+      // ChromeMounts calls TripDialed.register() at module level, so prepend
+      // the real bridge (defines TripDialed at module scope) — the same way
+      // the `combined` bundle does.
+      vm.runInContext(
+        stripEsm(bridgeSrc) + '\n' +
+        stripEsm(chromeSrc) +
+        '\n;globalThis._humanizeEffectiveType = _humanizeEffectiveType;\n',
+        sb2
+      );
+      const h = sb2._humanizeEffectiveType;
+      t.assert(typeof h === 'function', 'humanizer loads and is callable');
+      t.assert(h('4g') === '4G' && h('slow-2g') === '2G slow' && h('3g') === '3G' && h('2g') === '2G',
+        'humanizer maps the four standard effectiveType values');
+      t.assert(h('') === '' && h(undefined) === '' && h(null) === '',
+        'humanizer returns empty for missing values');
+      t.assert(h('5g') === '5g', 'unknown effectiveType falls through unchanged');
+    }
     // data-status drives the LED color (online/degraded/offline).
     t.assert(/data-status="degraded"/.test(footerCssSrc) && /data-status="offline"/.test(footerCssSrc),
       'Footer.html colors the LED by data-status (degraded amber / offline red)');
@@ -995,6 +1053,52 @@ async function runTests() {
     // The branded sign-out modal must survive a cross-origin parent.
     t.assert(modalSrc.includes('topDoc = document;'),
       'sign-out modal falls back to the frame document when the parent is cross-origin');
+  });
+
+  // ─── Font scale: SINGLE zoom mechanism — ROOT-element zoom. The root
+  // zoom behaves like browser zoom (whole page scales post-layout, so fixed
+  // 100vw×100vh shells, 100vh children and fr tracks stay coherent with no
+  // compensation). A shell-level zoom (html[data-font-scale] #shell …
+  // { zoom }) was tried first: it multiplied descendant used lengths while
+  // the box compensation only fixed the shell's own size, so the grid
+  // overflowed the overflow:hidden clip — footer hidden, width misaligned
+  // (verified in-app at Large, 2026-08-04). This group pins the corrected
+  // contract so a future editor can't reintroduce the regression. ──
+  await tester.group('font scale: single zoom mechanism (root html zoom, no shell-level zoom)', (t) => {
+    const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    const indexShell = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    // index-shell.html IS the effective mechanism: root zoom per preset.
+    // The rules are column-aligned (3/3/2/1 spaces after the preset attr),
+    // so assert each exact line.
+    const expectedRootRules = [
+      'html[data-font-scale="small"]   { zoom: 0.85; }',
+      'html[data-font-scale="large"]   { zoom: 1.15; }',
+      'html[data-font-scale="xlarge"]  { zoom: 1.3; }',
+      'html[data-font-scale="xxlarge"] { zoom: 1.5; }',
+    ];
+    expectedRootRules.forEach((rule, i) => {
+      const preset = ['small', 'large', 'xlarge', 'xxlarge'][i];
+      t.assert(indexShell.includes(rule),
+        `index-shell.html keeps the root ${preset} zoom rule`);
+    });
+    // Shell.html must NOT re-add a shell-level zoom (it would break the
+    // fixed shell's grid: descendant lengths multiply while the box
+    // compensation only fixes the shell's own size → clipped footer).
+    t.assert(
+      !/#shell\.active-new-shell \{ zoom:/.test(shellHtml),
+      'Shell.html has NO #shell.active-new-shell { zoom } rules (root zoom is the single mechanism)'
+    );
+    // The @supports-not-zoom body-% fallback (old Firefox) is still present.
+    t.assert(
+      /@supports not \(zoom: 1\)/.test(indexShell) &&
+      /html\[data-font-scale="large"\] body \{ font-size: 115%; \}/.test(indexShell),
+      'index-shell.html keeps the @supports-not-zoom body-% fallback for old engines'
+    );
+    // Boot restore of the saved scale is still wired.
+    t.assert(
+      /document\.documentElement\.setAttribute\('data-font-scale', savedFontScale\)/.test(indexShell),
+      'index-shell.html restores the saved data-font-scale at boot'
+    );
   });
 
   await tester.group('ChromeMounts: topbar + footer register + render via registry', (t) => {
@@ -1216,6 +1320,35 @@ async function runTests() {
       'RailMounts.mjs defines LEGACY_TAB_KEY = \'last_active_tab\' for returning-user fallback');
     t.assert(/getItem\(\s*LEGACY_TAB_KEY\s*\)/.test(railMountsSrc),
       'resolveActiveTab() reads LEGACY_TAB_KEY for fallback when td_rail_active is absent');
+  });
+
+  // ─── 22b. Widgets sidebar badge must match the Widget Gallery right-panel
+  // "shown" counter: only widgets whose OWNING PLUGIN IS ENABLED and that are
+  // currently visible count. Both surfaces share the canonical __wg API
+  // (widget-persistence.mjs) so they can never drift. ───
+  await tester.group('widgets sidebar badge matches the Widget Gallery shown counter', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const rendererSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'widgets', 'widget-renderer.mjs'), 'utf8');
+
+    // The rail badge source must call the SAME canonical functions the gallery
+    // uses: __wg.enabledWidgets() (plugin-gated) + __wg.loadVis() (visibility).
+    t.assert(/window\.__wg\.enabledWidgets/.test(railMountsSrc),
+      'rail widgets badge counts __wg.enabledWidgets() (plugin-gated, gallery parity)');
+    t.assert(/window\.__wg\.loadVis/.test(railMountsSrc),
+      'rail widgets badge reads visibility via __wg.loadVis() (gallery parity)');
+    // Parity: the gallery computes visibleCount the same way — enabled widgets
+    // whose visState entry is truthy.
+    t.assert(/available\.filter\(function \(w\) \{ return !!visState\[w\.id\]; \}\)/.test(rendererSrc),
+      'gallery shown counter = enabled widgets with truthy visibility (parity source)');
+    // Fallback path (module not loaded yet) still applies the plugin gate so
+    // disabled-plugin widgets never inflate the badge.
+    t.assert(/window\.__wg\.pluginEnabled/.test(railMountsSrc),
+      'rail fallback path still applies the plugin gate via __wg.pluginEnabled');
+    // The primary path must short-circuit on the canonical API BEFORE any
+    // raw catalogue iteration — the old all-catalogue count (which included
+    // disabled-plugin widgets) is what this fixes.
+    t.assert(/__wg\.enabledWidgets/.test(railMountsSrc) && /return count;/.test(railMountsSrc),
+      'rail widgets badge returns a count (enabled + visible), never the raw catalogue length');
   });
 
   // ─── 23. globalMountRail: renders 4 tab buttons with aria-selected + role=tab ────
