@@ -115,7 +115,7 @@
       // sponsor's current Shopify product handle.
       isSponsored: true,
       sponsorLabel: 'Therm-a-Rest',
-      sponsorUrl: 'https://www.thermarest.com/shop/neoair-xlite-nxt',
+      sponsorUrl: 'https://cascadedesigns.com/products/neoair-xlite-nxt-sleeping-pad',
       description: 'Lightweight inflatable sleeping pad with R-value 4.5 for 3-season use.',
       whyRecommended: 'Industry-standard inflatable pad — 4-season warmth at 354g.',
     },
@@ -286,7 +286,7 @@
       // sponsor's current Shopify product handle.
       isSponsored: true,
       sponsorLabel: 'MSR',
-      sponsorUrl: 'https://www.msrgear.com/p/pocketrocket-deluxe',
+      sponsorUrl: 'https://cascadedesigns.com/products/pocketrocket-deluxe-stove',
       description: 'Canister stove with built-in pressure regulator for cold-weather use.',
       whyRecommended: 'Compact canister stove that performs in cold + low fuel conditions.',
     },
