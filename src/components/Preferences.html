@@ -183,6 +183,16 @@
     return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
   }
 
+  // Notify data consumers after a plugin preference changes. The event bus is
+  // the canonical cross-component seam; keep this best-effort so Preferences
+  // still works in partial/test surfaces where the bus is not loaded.
+  function emitPluginToggled(pluginIds) {
+    var bus = window.globalAppEventBus;
+    if (!bus || typeof bus.emit !== 'function') return;
+    var ids = Array.isArray(pluginIds) ? pluginIds.filter(Boolean) : [pluginIds];
+    if (ids.length) bus.emit('plugin:toggled', { pluginIds: ids });
+  }
+
   // Reset the Preferences scroll position to the top. In fullscreen mode
   // (.pref-root--fullscreen) the scroll container is [data-pref-content]
   // (.pref-main is switched to overflow:hidden), so resetting
@@ -2304,6 +2314,7 @@
           try { window.globalCheckMissingApiKeys(); } catch (e) { }
         }
         window.globalApplyPlugins && window.globalApplyPlugins();
+        emitPluginToggled(catalog.map(function (p) { return p.id; }));
         const content = document.querySelector('[data-pref-content]');
         if (content) {
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
@@ -2459,6 +2470,7 @@
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
         }
+        emitPluginToggled(id);
         // Re-render the Extensions section so dependent cards immediately
         // reflect the Map state without changing the separately persisted
         // Saved Routes preference.
@@ -3668,6 +3680,10 @@
         }
         @media (max-width: 800px) {
           .pref-card-grid { grid-template-columns: 1fr; }
+          .pref-plugin-category > .pref-card-grid {
+            grid-template-columns: 1fr;
+            grid-auto-rows: minmax(228px, auto);
+          }
           .pref-card-grid--2col {
             grid-template-columns: 1fr;
             grid-template-rows: none;
@@ -4333,6 +4349,24 @@
         .pref-api-key-grid {
           grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
         }
+
+        /* Extension categories are independent grids. Keep empty desktop
+           tracks so a category with one plugin occupies one normal card
+           slot instead of expanding across the whole subsection. A fixed
+           row/card geometry also keeps sparse categories aligned with the
+           three-column categories beside them. */
+        .pref-plugin-category > .pref-card-grid {
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+          grid-auto-rows: minmax(228px, auto);
+          align-items: stretch;
+        }
+        .pref-plugin-category > .pref-card-grid > .pref-tile {
+          width: 100%;
+          height: auto;
+          min-height: 228px;
+          box-sizing: border-box;
+        }
+
         .pref-card-grid--2col {
           /* Keep the four core settings in a predictable 2×2 mosaic. The
              rows are content-sized so the grid cannot manufacture a blank
@@ -4472,6 +4506,16 @@
           .pref-api-key-grid { grid-template-columns: 1fr !important; }
           .pref-api-input-row { grid-template-columns: minmax(0, 1fr) auto; }
           .pref-api-input-row > a.pref-btn { grid-column: 1 / -1; }
+        }
+        @media (max-width: 560px) {
+          /* Let narrow cards grow for wrapped descriptions/translations. */
+          .pref-plugin-category > .pref-card-grid {
+            grid-auto-rows: auto;
+          }
+          .pref-plugin-category > .pref-card-grid > .pref-tile {
+            height: auto;
+            min-height: 0;
+          }
         }
         @media (max-width: 420px) {
           .pref-section { padding: 14px; }

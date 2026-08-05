@@ -138,6 +138,10 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },
+  globalRefreshFooterNetworkState: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
   _computeSunTimes: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — keep module-local; no external consumer remains',

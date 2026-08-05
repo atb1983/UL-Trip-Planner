@@ -132,7 +132,27 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['flex-wrap: nowrap;', 'single-line Extensions action rail'],
   ['@media (max-width: 560px)', 'narrow Extensions rail fallback'],
   ['.pref-section-actions--plugins {\n            flex-basis: 100%;', 'controlled narrow rail wrapping'],
+  ['.pref-plugin-category > .pref-card-grid {', 'extension-category grid sizing scope'],
+  ['grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));', 'single-plugin categories preserve empty desktop tracks'],
+  ['grid-auto-rows: minmax(228px, auto);', 'extension cards use a consistent minimum desktop row height without clipping'],
+  ['.pref-plugin-category > .pref-card-grid > .pref-tile {', 'extension cards stay inside one grid track'],
+  ['min-height: 228px;', 'extension cards keep a consistent minimum height'],
+  ['height: auto;', 'extension cards can grow for wrapped content'],
+  ['@media (max-width: 800px)', 'extension grid tablet breakpoint'],
+  ['grid-template-columns: 1fr;\n            grid-auto-rows: minmax(228px, auto);', 'extension grid collapses to one fixed-width track'],
+  ['@media (max-width: 560px)', 'extension grid narrow breakpoint'],
+  ['grid-auto-rows: auto;\n          }\n          .pref-plugin-category > .pref-card-grid > .pref-tile', 'narrow extension cards return to natural grid rows'],
+  ['grid-auto-rows: auto;\n          }\n          .pref-plugin-category > .pref-card-grid > .pref-tile {\n            height: auto;\n            min-height: 0;', 'narrow extension cards have no artificial minimum height'],
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
+
+// A sparse category must remain a normal one-track card. Keep this guard
+// scoped to the extension-category grid rule so unrelated full-row layouts
+// elsewhere in Preferences can still use grid-column spanning.
+const extensionGridStart = component.indexOf('.pref-plugin-category > .pref-card-grid {');
+const extensionGridEnd = component.indexOf('\n        .pref-card-grid--2col {', extensionGridStart);
+if (extensionGridStart < 0 || extensionGridEnd < 0) throw new Error('Could not isolate extension-category grid CSS');
+const extensionGridCss = component.slice(extensionGridStart, extensionGridEnd);
+checkAbsent(extensionGridCss, 'grid-column:', 'single-plugin extension cards do not span the full category row');
 
 // Plugin-card nesting regression: renderPrefTile owns the card/top/body
 // closures, so plugin controls must be inserted before the top row closes.

@@ -76,6 +76,7 @@ var WIDGET_PANEL_ID = 'widgets';
         id: w.id,
         emoji: w.icon,
         name: w.label,
+        categoryId: w.category || '',
         category: _CAT_LABELS[w.category] || w.category || '',
         type: w.type,
         desc: w.desc,
@@ -93,21 +94,39 @@ var WIDGET_PANEL_ID = 'widgets';
     return catalogue.filter(function (w) {
       if (!w.pluginId) return true;
       try {
+        // Use the same tier + preference gate as the full gallery whenever
+        // the shared persistence module is available. The localStorage
+        // fallback keeps early boot resilient but is not the authority.
+        if (typeof window !== 'undefined' && window.__wg &&
+            typeof window.__wg.pluginEnabled === 'function') {
+          return window.__wg.pluginEnabled(w.pluginId);
+        }
         return localStorage.getItem('plugin_' + w.pluginId) !== 'false';
       } catch (_) { return true; }
     });
   }
 
+  /** True when the item cannot be enabled in the current account state. */
+  function _isLockedWidget(wObj) {
+    if (!wObj) return false;
+    // Keep the tier gate fail-closed during the brief boot window before
+    // widget-persistence.mjs exposes __wg.
+    if (wObj.tier === 'pro' &&
+        (typeof window === 'undefined' || !window.__wg ||
+         typeof window.__wg.isLocked !== 'function')) {
+      return true;
+    }
+    if (typeof window === 'undefined' || !window.__wg) return false;
+    if (typeof window.__wg.isLocked === 'function' && window.__wg.isLocked(wObj)) return true;
+    return typeof window.__wg.isPluginUnavailable === 'function' &&
+      window.__wg.isPluginUnavailable(wObj);
+  }
+
   /** Toggle a widget and sync to dashboard via shared __wg API. */
   function _toggleWidget(wObj) {
-    // Pro-tier widgets stay locked for Basic users — no-op the toggle so
-    // the gate can't be bypassed from the condensed panel.
-    if (wObj && wObj.tier === 'pro' &&
-        typeof window !== 'undefined' && window.__wg &&
-        typeof window.__wg.isProUser === 'function' &&
-        !window.__wg.isProUser()) {
-      return;
-    }
+    // Pro-tier and unavailable-plugin widgets stay discoverable but cannot
+    // be enabled from the condensed panel.
+    if (_isLockedWidget(wObj)) return;
     try {
       if (typeof window !== 'undefined' && window.__wg &&
           typeof window.__wg.softToggle === 'function') {
@@ -194,15 +213,40 @@ var WIDGET_PANEL_ID = 'widgets';
   function _buildCondensedHtml(props) {
     var catalogue = _buildCatalogue();
     var enabledCat = _getEnabledCatalogue(catalogue);
+    // The condensed panel is also a discovery surface: keep locked widgets
+    // in the catalogue so Nutrition/Elevation are visible even when their
+    // Pro plugin is unavailable. Active counts remain plugin-gated.
+    var discoverableCat = catalogue;
     var activeCount = enabledCat.filter(function(w){ return w.active; }).length;
-    var totalCount = enabledCat.length;
+    var totalCount = discoverableCat.length;
 
-    // C2: dynamic category count from shared catalogue module
-    var catCount = (typeof window !== 'undefined' && window.__WIDGET_CAT_LABELS)
-      ? Object.keys(window.__WIDGET_CAT_LABELS).length
-      : 0;
+    // Count categories represented by this catalogue, not every label in
+    // the shared dictionary (which also contains the synthetic "all" chip).
+    // This keeps the condensed summary honest when a deployment exposes a
+    // smaller or filtered catalogue.
+    var categoryIds = {};
+    discoverableCat.forEach(function (item) {
+      if (item.categoryId || item.category) {
+        categoryIds[item.categoryId || item.category] = true;
+      }
+    });
+    var catCount = Object.keys(categoryIds).length;
+
+    // Keep the compact summary useful: active widgets first, then locked
+    // discovery items. This guarantees unavailable Pro widgets are visible
+    // without turning the condensed panel into the full gallery.
+    var featured = enabledCat.slice(0, 2);
+    var lockedItems = discoverableCat.filter(function (item) {
+      return _isLockedWidget(item) && featured.indexOf(item) === -1;
+    });
+    // Reserve three slots for locked discovery items so important Pro
+    // widgets such as Elevation and Hydration are not hidden behind the
+    // active-widget summary. The full gallery remains the exhaustive view.
+    featured = featured.concat(lockedItems.slice(0, 3));
 
     // ── Canonical condensed view — matches panel-condensed-* pattern ──
+    // The compact list is a preview, not the full catalogue. Say so
+    // explicitly instead of making the top-level totals look like row count.
     var html = '<div class="sheet-condensed">' +
       '<div class="panel-condensed">' +
         '<div class="panel-condensed-header">' +
@@ -212,20 +256,22 @@ var WIDGET_PANEL_ID = 'widgets';
         '</div>' +
         '<div class="panel-mini-stats">' +
           '<div class="panel-mini-stat"><div class="v v--accent">' + activeCount + '</div><div class="l">Active</div></div>' +
-          '<div class="panel-mini-stat"><div class="v">' + totalCount + '</div><div class="l">Available</div></div>' +
+          '<div class="panel-mini-stat"><div class="v">' + totalCount + '</div><div class="l">Catalogue</div></div>' +
           '<div class="panel-mini-stat"><div class="v v--warning">' + catCount + '</div><div class="l">Categories</div></div>' +
         '</div>' +
         '<div class="panel-featured">' +
-          '<div class="panel-featured-title">Active Widgets</div>';
-    for (var i = 0; i < Math.min(enabledCat.length, 5); i++) {
-      var w = enabledCat[i];
+          '<div class="panel-featured-title">Featured highlights · ' + featured.length + ' of ' + totalCount + '</div>';
+    for (var i = 0; i < featured.length; i++) {
+      var w = featured[i];
       var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
-      var wLocked = (w.tier === 'pro' && typeof window !== 'undefined' && window.__wg &&
-        typeof window.__wg.isProUser === 'function' && !window.__wg.isProUser());
-      html += '<div class="panel-featured-item wg-item-clickable' + (wLocked ? ' is-pro-locked' : '') + '" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '" title="' + (wLocked ? 'Pro feature — upgrade to enable' : '') + '">' +
+      var wLocked = _isLockedWidget(w);
+      var pluginLabels = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_LABELS) || {};
+      var pluginLabel = w.pluginId ? (pluginLabels[w.pluginId] || w.pluginId) : '';
+      var lockLabel = w.pluginId ? (_esc(pluginLabel) + ' plugin required') : 'Pro feature — upgrade to enable';
+      html += '<div class="panel-featured-item wg-item-clickable' + (wLocked ? ' is-pro-locked' : '') + '" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '" title="' + (wLocked ? lockLabel : '') + '">' +
         '<div class="panel-featured-ico" style="background:' + _esc(w.bg) + '22;border-color:' + _esc(w.bg) + '55">' + w.emoji + '</div>' +
         '<div class="panel-featured-body">' +
-          '<div class="panel-featured-name">' + _esc(w.name) + (wLocked ? '<span class="wg-pro-badge">👑 Pro</span>' : '') + '</div>' +
+          '<div class="panel-featured-name">' + _esc(w.name) + (wLocked ? '<span class="wg-pro-badge">🔒 ' + (w.pluginId ? _esc(pluginLabel) : 'Pro') + '</span>' : '') + '</div>' +
           '<div class="panel-featured-cat">' + _esc(w.category) + ' · ' + _esc(w.type) + '</div>' +
         '</div>' +
         '<span class="panel-featured-dist">' + (w.active ? '🟢' : (wLocked ? '🔒' : '⚪')) + '</span>' +

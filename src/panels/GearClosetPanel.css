@@ -142,6 +142,11 @@
 .gc-empty-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 17px; display: block; letter-spacing: -0.3px; color: var(--text-primary, #f8fafc); }
 .gc-empty-desc { font-size: 12px; color: var(--text-secondary, #94a3b8); margin: 8px 0 20px; line-height: 1.6; max-width: 300px; margin-left: auto; margin-right: auto; }
 .gc-empty-actions { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+/* Empty-state CTA should size to its label, not stretch across the card. */
+.gc-empty-actions .gc-empty-add {
+  width: fit-content; max-width: 100%; align-self: center;
+  box-sizing: border-box; white-space: normal; text-align: center;
+}
 .gc-empty-actions-row { display: flex; gap: 10px; }
 
 /* ── FULL VIEW: Toolbar ─────────────────────────────────────────── */

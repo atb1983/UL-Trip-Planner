@@ -351,6 +351,78 @@ async function runTests() {
       'map control is omitted when the map plugin is disabled');
   });
 
+  // ─── Widget Gallery discovery keeps unavailable Hydration visible ────
+  await tester.group('WidgetPanel: unavailable Nutrition widgets stay discoverable', (t) => {
+    const nutritionCatalogue = [
+      {
+        id: 'slot-hydration', icon: '💧', label: 'Hydration & Nutrition',
+        category: 'activity', type: 'grid', desc: 'Water and fuel targets.',
+        pluginId: 'nutrition', tier: 'pro', accent: 'var(--accent-blue)'
+      },
+    ];
+    const win = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: nutritionCatalogue,
+      __WIDGET_CAT_LABELS: { activity: 'Activity' },
+      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      __wg: {
+        loadVis: () => ({ 'slot-hydration': false }),
+        pluginEnabled: () => false,
+        isLocked: () => true,
+        isPluginUnavailable: () => true,
+        softToggle: () => { throw new Error('locked widget must not toggle'); },
+      },
+    });
+    const html = win.WidgetPanel.getContent({});
+    t.assert(html.indexOf('Hydration &amp; Nutrition') !== -1,
+      'Nutrition-disabled Hydration remains visible in the condensed gallery');
+    t.assert(html.indexOf('is-pro-locked') !== -1 && html.indexOf('🔒 Nutrition &amp; Hydration') !== -1,
+      'unavailable Hydration is marked locked with its dependency');
+
+    const earlyBootWin = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: nutritionCatalogue,
+      __WIDGET_CAT_LABELS: { activity: 'Activity' },
+      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+    });
+    const earlyBootHtml = earlyBootWin.WidgetPanel.getContent({});
+    t.assert(earlyBootHtml.indexOf('is-pro-locked') !== -1,
+      'Pro Hydration remains locked before the shared widget persistence module loads');
+    t.assert(html.indexOf('0 active · 1 total widgets') !== -1,
+      'active count stays plugin-gated while discoverable total includes Hydration');
+
+    // The condensed panel intentionally shows a five-item preview. Keep the
+    // preview count and catalogue/category totals explicit so users do not
+    // mistake the summary numbers for the number of rendered rows.
+    const previewCatalogue = [
+      { id: 'w-1', icon: '1️⃣', label: 'One', category: 'weather', type: 'grid' },
+      { id: 'w-2', icon: '2️⃣', label: 'Two', category: 'planning', type: 'grid' },
+      { id: 'w-3', icon: '3️⃣', label: 'Three', category: 'trips', type: 'grid', tier: 'pro' },
+      { id: 'w-4', icon: '4️⃣', label: 'Four', category: 'discovery', type: 'grid', tier: 'pro' },
+      { id: 'w-5', icon: '5️⃣', label: 'Five', category: 'gear', type: 'grid', tier: 'pro' },
+      { id: 'w-6', icon: '6️⃣', label: 'Six', category: 'celestial', type: 'grid' },
+      { id: 'w-7', icon: '7️⃣', label: 'Seven', category: 'activity', type: 'grid' },
+      { id: 'w-8', icon: '8️⃣', label: 'Eight', category: 'weather-secondary', type: 'grid' },
+      { id: 'w-9', icon: '9️⃣', label: 'Nine', category: 'planning', type: 'grid' },
+    ];
+    const previewWin = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: previewCatalogue,
+      __WIDGET_CAT_LABELS: {
+        weather: 'Weather', 'weather-secondary': 'Weather', planning: 'Planning', trips: 'Trips',
+        discovery: 'Discovery', gear: 'Gear', celestial: 'Celestial',
+        activity: 'Activity',
+      },
+    });
+    const previewHtml = previewWin.WidgetPanel.getContent({});
+    const previewRows = (previewHtml.match(/class="panel-featured-item/g) || []).length;
+    t.assert(previewHtml.indexOf('Featured highlights · 5 of 9') !== -1,
+      'condensed gallery labels the five rendered highlights against the nine-widget catalogue');
+    t.assert(previewRows === 5,
+      'condensed gallery renders the documented five-item preview');
+    t.assert(previewHtml.indexOf('>8</div><div class="l">Categories</div>') !== -1,
+      'condensed gallery counts canonical category IDs even when display labels repeat');
+    t.assert(previewHtml.indexOf('>9</div><div class="l">Catalogue</div>') !== -1,
+      'condensed gallery labels the full catalogue total separately from the preview rows');
+  });
+
   // ─── NotificationsConfigPanel reskin regression (07-2026) ───────────
   //
   // The config panel was reskinned: header hero (icon + kicker + title),

@@ -216,6 +216,13 @@
     flex-shrink: 0 !important;
   }
 
+  /* `#shell-footer .footer-net` uses !important for chrome alignment, so
+     the disabled state needs an equally authoritative rule; the hidden
+     attribute alone cannot beat that declaration. */
+  #shell-footer .footer-net.network-plugin-disabled {
+    display: none !important;
+  }
+
   #shell-footer .topbar-status-dot {
     display: inline-flex !important;
     align-items: center !important;
