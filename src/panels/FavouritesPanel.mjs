@@ -2596,7 +2596,7 @@
       window.addEventListener('online', function _favOnOnline() {
         var pending = _loadPendingFromLocal();
         if (pending.length > 0) {
-          console.log('[FavouritesPanel] Browser came online — retrying ' + pending.length + ' pending change' + (pending.length > 1 ? 's' : ''));
+          globalThis._Logger?.info('[FavouritesPanel] Browser came online — retrying ' + pending.length + ' pending change' + (pending.length > 1 ? 's' : ''));
           _retrySync();
         }
       });

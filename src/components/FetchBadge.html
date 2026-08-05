@@ -22,7 +22,7 @@
    * fetch call sites via the canonical ESM module at `js/api.service.mjs`).
    *
    * Source detection — honest about the limits:
-   *   • Server-side console.log (GearRepository, AstroEventsService) does NOT
+   *   • Server-side logging (GearRepository, AstroEventsService) does NOT
    *     reach the browser, so we use a TIME-HEURISTIC + method-name sniff:
    *       * method name matches /cache/i → "cache"
    *       * duration < 15ms → assume local in-memory cache
@@ -287,7 +287,7 @@
     }
 
     /**
-     * Heuristic source label. Server-side console.log never reaches the
+     * Heuristic source label. Server-side logging never reaches the
      * browser, so we can't directly tap [GEAR_REPO] Cache Hit etc. Instead,
      * we infer from the duration + method-name shape. Good enough for an
      * at-a-glance dev pill; the precise layer-2 is to ship `_meta: {source}`

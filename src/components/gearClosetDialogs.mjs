@@ -296,7 +296,7 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
           groupWrapper = row.closest('.agm-category-group-wrapper');
           row.remove();
         }
-        console.log("Deleted " + itemName);
+        globalThis._Logger?.info('Deleted ' + itemName);
         window.invalidateAllGearCache();
 
         if (groupWrapper) {

@@ -1050,7 +1050,7 @@
   // can call it. Reads/writes module-level selectedPreset + module-level
   // applySelectedPreset.
   async function handleStartImport() {
-    console.log(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
+    globalThis._Logger?.info(`> [FIRST_RUN] Starting import for preset: ${selectedPreset}`);
     applySelectedPreset();
     showStep(2);
 
@@ -1100,7 +1100,7 @@
   // success step. The gear onboarding is deferred to the Suggestions
   // floating widget on the dashboard post-setup.
   function handleProQuickSetup() {
-    console.log('> [FIRST_RUN] Quick setup for Pro preset (no import).');
+    globalThis._Logger?.info('> [FIRST_RUN] Quick setup for Pro preset (no import).');
     applySelectedPreset();
 
     // Set a zero-count success message so the user knows everything worked
@@ -1117,7 +1117,7 @@
 
   // ─── Welcome BACK dialog (single-screen for users with existing data) ───
   function showWelcomeBackDialog() {
-    console.log("> [FIRST_RUN] Data exists, showing welcome back dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] Data exists, showing welcome back dialog.");
 
     const dialogInnerHTML = `
     <p class="ob-welcome-subtitle" data-i18n="onboarding.welcomeBack.subtitle">Great to see you again. Choose your workspace preset before we launch.</p>
@@ -1176,7 +1176,7 @@
 
   // ─── Welcome TO Trip Dialed (4-step wizard for fresh users) ─────────────
   function showImportSampleDataDialog() {
-    console.log("> [FIRST_RUN] Showing import sample data dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] Showing import sample data dialog.");
 
     // Resolve the name from the canonical auth-check cache. Escape it before
     // interpolation because this dialog is mounted through bodyHtml.

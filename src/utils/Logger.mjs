@@ -71,6 +71,12 @@ const LEVELS = { debug: 0, info: 1, warn: 2, error: 3, none: 99 };
 function resolveLevel() {
   if (typeof process !== 'undefined' && process.env && process.env.NODE_ENV === 'test') return 'none';
   if (typeof process !== 'undefined' && process.env && process.env.NODE_ENV === 'production') return 'warn';
+  // Browser production builds: the HTML-emit plugin in vite.config.mjs
+  // stamps `window.__APP_MODE='production'` into public/index.html (and the
+  // other HTML entries) right before </head>. Dev-server renders via
+  // server/legacy/render-template.mjs have no stamp, so this falls through
+  // to 'debug' and keeps info/debug visible during local development.
+  if (typeof window !== 'undefined' && window.__APP_MODE === 'production') return 'warn';
   return 'debug';
 }
 

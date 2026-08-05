@@ -70,9 +70,9 @@ export const JournalService = {
         await repo.deleteMany({ isHistory: true });
       }
 
-      console.log('> [TRIP] JournalService.saveLog — saving trip log to MongoDB...', { isHistory: !!logEntry.isHistory, activity: logEntry.missionParams?.activity });
+      globalThis._Logger?.info('> [TRIP] JournalService.saveLog — saving trip log to MongoDB...', { isHistory: !!logEntry.isHistory, activity: logEntry.missionParams?.activity });
       const id = await repo.save(logEntry);
-      console.log(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
+      globalThis._Logger?.info(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
       return { success: true, id: id };
     } catch (e) {
       console.error(`> [JOURNAL] Failed to save trip log: ${e.message}`);
@@ -91,7 +91,7 @@ export const JournalService = {
         logs = await repo.getAll();
       }
       const logCount = Array.isArray(logs) ? logs.length : (logs ? 1 : 0);
-      console.log(`> [JOURNAL] Retrieved ${logCount} trip logs from database.`);
+      globalThis._Logger?.info(`> [JOURNAL] Retrieved ${logCount} trip logs from database.`);
       return logs;
     } catch (e) {
       console.error(`> [JOURNAL] Failed to fetch trip logs: ${e.message}`);
@@ -113,7 +113,7 @@ export const JournalService = {
       const success = await repo.deleteById(logToDelete._id || logToDelete.id);
 
       if (success) {
-        console.log(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
+        globalThis._Logger?.info(`> [JOURNAL] Successfully deleted trip log at index ${index}`);
       } else {
         console.warn(`> [JOURNAL] Failed to delete trip log at index ${index}`);
       }

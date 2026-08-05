@@ -305,7 +305,7 @@ window.addEventListener('load', function() {
   // (which handles the new shell's hydration).
 
   if (cachedResult) {
-    console.log("> [SYSTEM] Instant-Resume: Drawing cached state...");
+    globalThis._Logger?.info("> [SYSTEM] Instant-Resume: Drawing cached state...");
     lastApiResult = cachedResult;
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
@@ -828,21 +828,23 @@ window.globalConfirmDeleteActiveTrip = function() {
   // touches the lexical binding (which is most of the codebase,
   // e.g. src/controllers/DashboardController.html:203/349/359 and
   // src/views/ResultDisplayView.html:72). Use the lexical here too.
-  try {    console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
-      "lexical=", typeof lastApiResult, !!lastApiResult,
+  try {    globalThis._Logger?.info("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:", {
+      lexical: typeof lastApiResult,
+      present: !!lastApiResult,
       // Phase 6a §10.5 — defensive read (see Storage.mjs).
-      "| localStorage present=", !!Storage?.mission?.getLastApiResult?.());
+      localStoragePresent: !!Storage?.mission?.getLastApiResult?.()
+    });
     if (lastApiResult) {
       const _ts = lastApiResult.timestamp;
-      console.log("> [SYSTEM-DEL]   timestamp:", _ts ? new Date(_ts).toISOString() : '(none/unset)');
-      console.log("> [SYSTEM-DEL]   activity:", lastApiResult.activity || '(none)');
-      console.log("> [SYSTEM-DEL]   cityInput:", lastApiResult.cityInput || '(none)');
+      globalThis._Logger?.info("> [SYSTEM-DEL]   timestamp:", _ts ? new Date(_ts).toISOString() : '(none/unset)');
+      globalThis._Logger?.info("> [SYSTEM-DEL]   activity:", lastApiResult.activity || '(none)');
+      globalThis._Logger?.info("> [SYSTEM-DEL]   cityInput:", lastApiResult.cityInput || '(none)');
     }
-    console.log("> [SYSTEM-DEL]   is_mission_locked=", localStorage.getItem('is_mission_locked'));
-    console.log("> [SYSTEM-DEL]   is_mission_completed=", localStorage.getItem('is_mission_completed'));
-    console.log("> [SYSTEM-DEL]   mission_deployed_at=", localStorage.getItem('mission_deployed_at') || '(none)');
+    globalThis._Logger?.info("> [SYSTEM-DEL]   is_mission_locked=", localStorage.getItem('is_mission_locked'));
+    globalThis._Logger?.info("> [SYSTEM-DEL]   is_mission_completed=", localStorage.getItem('is_mission_completed'));
+    globalThis._Logger?.info("> [SYSTEM-DEL]   mission_deployed_at=", localStorage.getItem('mission_deployed_at') || '(none)');
   } catch (e) { /* logging is best-effort */ }
-  console.log("> [SYSTEM] Deleting active trip from dashboard..."); // existing log, preserved for any grep dashboards
+  globalThis._Logger?.info("> [SYSTEM] Deleting active trip from dashboard..."); // existing log, preserved for any grep dashboards
 
   // 1. Clear all session/mission state
   window.isMissionLocked = false;
@@ -864,11 +866,12 @@ window.globalConfirmDeleteActiveTrip = function() {
 
   lastApiResult = null;
   try {
-    console.log("> [SYSTEM-DEL] Post-delete verification:",
-      "lexical=", !!lastApiResult,
+    globalThis._Logger?.info("> [SYSTEM-DEL] Post-delete verification:", {
+      lexical: !!lastApiResult,
       // Phase 6a §10.5 — defensive read (see Storage.mjs).
-      "| localStorage=", !!Storage?.mission?.getLastApiResult?.(),
-      "| is_mission_locked=", localStorage.getItem('is_mission_locked'));
+      localStorage: !!Storage?.mission?.getLastApiResult?.(),
+      isMissionLocked: localStorage.getItem('is_mission_locked')
+    });
   } catch (e) { /* logging is best-effort */ }
 
   // 2. Update UI
@@ -888,7 +891,7 @@ window.globalConfirmDeleteActiveTrip = function() {
 };
 
 window.globalStartFreshTrip = function() {
-  console.log('> [TRIP] Creating new trip — user clicked Create Trip');
+  globalThis._Logger?.info('> [TRIP] Creating new trip — user clicked Create Trip');
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
   if (lastApiResult && !window.isMissionCompleted) {
@@ -975,7 +978,7 @@ window.globalCompletedTabConfettiFired = false; // Reset on fresh trip
 window.gearRecalculationTriggered = false; // Reset on fresh trip
 
 function process(forceRefresh = false, isSilent = false, targetTab = 'briefing', callback = null) {
-  console.log(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
+  globalThis._Logger?.info(`> [PROCESS] Starting calculation. forceRefresh=${forceRefresh}, silent=${isSilent}`);
 
   let progressInterval;
   if (isProcessing) return;
@@ -1131,7 +1134,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // and the actual overlay hide. Keeping a single source of truth for the
         // draw transition avoids redundant progress churn.
 
-        console.log(`> [TRIP] Trip plan calculated successfully. activity=${activity}, location=${location}, duration=${duration}`);
+        globalThis._Logger?.info(`> [TRIP] Trip plan calculated successfully. activity=${activity}, location=${location}, duration=${duration}`);
         globalDraw(r, targetTab); // No change here
         if (callback) callback();
 
@@ -1143,7 +1146,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         .then(res => res.json())
         .then(data => {
           if (data && data.success) {
-            console.log(`> [TRIP] Saved to MongoDB. insertedId=${data.insertedId}`);
+            globalThis._Logger?.info(`> [TRIP] Saved to MongoDB. insertedId=${data.insertedId}`);
           } else {
             console.warn('> [TRIP] MongoDB save returned unexpected response:', data);
           }

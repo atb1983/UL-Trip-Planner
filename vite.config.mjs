@@ -104,9 +104,13 @@ const HTML_BUNDLES = [
 // (they inherit styles from the parent page).
 const htmlEmitPlugin = (() => {
   let resolvedHtmls = null;
+  let appMode = 'development';
   return {
     name: 'ul-html-emit',
     apply: 'build',
+    configResolved(config) {
+      appMode = config.isProduction ? 'production' : (config.mode || 'development');
+    },
     buildStart() {
       resolvedHtmls = {};
       // P0.1 PR-N: theme.css link injected right before </head> if
@@ -119,6 +123,14 @@ const htmlEmitPlugin = (() => {
       // Guarded by `.includes('</head>')` so the worst-case silent
       // failure is "no token CSS available" — never a broken page.
       const THEME_LINK = '<link rel="stylesheet" href="styles/theme.css">';
+      // PR-R5.8: app-mode stamp so the client logger
+      // (src/utils/Logger.mjs → resolveLevel) can suppress info/debug in
+      // production builds. `config.isProduction` is Vite's canonical build
+      // mode flag (true for the default `vite build` regardless of any
+      // ambient NODE_ENV); `configResolved` fires before `buildStart`.
+      // Dev-server renders (via server/legacy/render-template.mjs)
+      // intentionally have no stamp.
+      const APP_MODE_STAMP = `<script>window.__APP_MODE=${JSON.stringify(appMode)};</script>`;
       for (const bundle of HTML_BUNDLES) {
         const inputPath = path.resolve(projectRoot, bundle.input);
         let content = resolveBundleFromString(
@@ -127,6 +139,9 @@ const htmlEmitPlugin = (() => {
         );
         if (content.includes('</head>') && !content.includes('href="styles/theme.css"')) {
           content = content.replace('</head>', `${THEME_LINK}\n</head>`);
+        }
+        if (content.includes('</head>') && !content.includes('<script>window.__APP_MODE=')) {
+          content = content.replace('</head>', `${APP_MODE_STAMP}\n</head>`);
         }
         resolvedHtmls[bundle.output] = content;
       }

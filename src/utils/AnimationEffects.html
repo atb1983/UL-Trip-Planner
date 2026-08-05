@@ -36,7 +36,7 @@ function globalGoToGearMessage() {
 window.globalGoToGearMessage = globalGoToGearMessage;
 
 function globalFireMissionCommitSequence() {
-  console.log("🛰️ [SYSTEM] Trip Syncing...");
+  globalThis._Logger?.info("🛰️ [SYSTEM] Trip Syncing...");
 
   // 1. Confetti Side-Bursts (Gold and Blue) — ANIMATION territory, stays here.
   if (typeof confetti === 'function') {
@@ -95,7 +95,7 @@ window.globalFireMissionCommitSequence = globalFireMissionCommitSequence;
  * Replaces the basic showToast with a visual "Success" event.
  */
 function globalFireSuccessSequence(customMsg) {
-  console.log("🚀 [SUCCESS] Mission Committed!");
+  globalThis._Logger?.info("🚀 [SUCCESS] Mission Committed!");
 
   // 1. Confetti Burst (if canvas-confetti is available)
   if (typeof confetti === 'function') {
@@ -145,7 +145,7 @@ window.globalFireSuccessSequence = globalFireSuccessSequence;
  * Triggers professional confetti bursts and a UI haptic flash.
  */
 function globalFireCompletionSequence() {
-  console.log("🏆 [SUCCESS] Adventure Archived!");
+  globalThis._Logger?.info("🏆 [SUCCESS] Adventure Archived!");
 
   // 1. High-Fidelity Confetti (using canvas-confetti if available)
   if (typeof confetti === 'function') {

@@ -97,10 +97,10 @@
    * Triggered on app load to cache rules and Gear Closet data.
    */
   window.preFetchGearLogicData = async function () {
-    console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
+    globalThis._Logger?.info("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
 
     if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
-      console.log("> [SYSTEM] Welcome dialog not completed yet. Skipping pre-fetch of gear logic and library.");
+      globalThis._Logger?.info("> [SYSTEM] Welcome dialog not completed yet. Skipping pre-fetch of gear logic and library.");
       window.cachedRichGearLibrary = [];
       return;
     }
@@ -129,7 +129,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
 
     const cached = await GearDB.get();
     if (cached) {
-      console.log(`> [SYSTEM] Loading Gear Closet data from IndexedDB (Instant: ${cached.length} items)`);
+      globalThis._Logger?.info(`> [SYSTEM] Loading Gear Closet data from IndexedDB (Instant: ${cached.length} items)`);
       window.cachedRichGearLibrary = cached;
     } else {
       window.cachedRichGearLibrary = [];
@@ -204,7 +204,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
    * Typically called from the Settings dialog.
    */
   function loadGearLogicManager() {
-    console.log("[LOGIC TUNER] loadGearLogicManager() called");
+    globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager() called");
 
     // Local helper: hide the GLM loading overlay AND any/all
     // #glm-loading-spinner nodes inside this dialog. Two elements share the
@@ -231,7 +231,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
     if (!container) {
       const iframe = document.querySelector('#modal-body iframe');
       if (iframe) {
-        console.log("[LOGIC TUNER] loadGearLogicManager: checking iframe for logic-manager-root");
+        globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: checking iframe for logic-manager-root");
         container = iframe.contentDocument.getElementById('logic-manager-root');
       }
     }
@@ -239,10 +239,10 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
       // GearOptimizerPanel handles its own refresh — the old modal is not mounted.
       return;
     }
-    console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
+    globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);
 
     if (cachedLogicHtml) {
-      console.log("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
+      globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: using cached HTML");
       container.innerHTML = cachedLogicHtml;
 
       // Manually evaluate script tags since innerHTML does not execute scripts.
@@ -278,7 +278,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
           const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
           const _tomb = Object.keys(_po || {}).filter(k => _po && _po[k] && _po[k].__deleted === true);
           if (_tomb.length) {
-            console.log('> [PHASE38] loadGearLogicManager [cached re-open]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
+            globalThis._Logger?.info('> [PHASE38] loadGearLogicManager [cached re-open]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
             _tomb.forEach(k => { const rows = container.querySelectorAll('[data-key="' + k + '"]'); rows.forEach(r => r.remove()); });
             if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
           }
@@ -309,10 +309,10 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
     const lastApi = window.lastApiResult || (window.parent && window.parent.lastApiResult);
     const currentActivity = (lastApi && lastApi.activity) || 'hiking';
     const dogComing = !!(lastApi && lastApi.dogComing);
-    console.log("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
+    globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: fetching from server...");
     window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
       .then(html => {
-        console.log("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
+        globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: server responded with HTML, length:", html ? html.length : 0);
         cachedLogicHtml = html;
         container.innerHTML = html;
 
@@ -353,7 +353,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
             const _po = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             const _tomb = Object.keys(_po || {}).filter(k => _po && _po[k] && _po[k].__deleted === true);
             if (_tomb.length) {
-              console.log('> [PHASE38] loadGearLogicManager [server-fetch]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
+              globalThis._Logger?.info('> [PHASE38] loadGearLogicManager [server-fetch]: filtering ' + _tomb.length + ' tombstoned rule(s):', _tomb);
               _tomb.forEach(k => { const rows = container.querySelectorAll('[data-key="' + k + '"]'); rows.forEach(r => r.remove()); });
               if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
             }
@@ -363,7 +363,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
         if (window.globalUpdateGearClosetLinks) {
           window.globalUpdateGearClosetLinks();
         }
-        console.log("[LOGIC TUNER] loadGearLogicManager: refresh complete");
+        globalThis._Logger?.info("[LOGIC TUNER] loadGearLogicManager: refresh complete");
       })
       .catch(err => {
         console.error("[LOGIC TUNER] loadGearLogicManager: server fetch failed:", err);
@@ -475,10 +475,10 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
    * Directly updates the table row DOM to show the override without needing a full reload.
    */
   window.globalUpdateRowFromTuner = function (key, layerKey, newValue, isSleep) {
-    console.log("> [TUNER] globalUpdateRowFromTuner called. key:", key, "layerKey:", layerKey, "newValue:", newValue, "isSleep:", isSleep);
+    globalThis._Logger?.info("> [TUNER] globalUpdateRowFromTuner called.", { key, layerKey, newValue, isSleep });
     const doc = document;
     const rows = Array.from(doc.querySelectorAll(`#logic-row-${key}, #sleep-logic-row-${key}`));
-    console.log("> [TUNER] Matching rows found:", rows.length);
+    globalThis._Logger?.info("> [TUNER] Matching rows found:", rows.length);
     if (rows.length === 0) return;
 
     rows.forEach(row => {
@@ -559,7 +559,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
   };
 
   window.addEventListener('message', function (event) {
-    console.log("> [TUNER] Iframe received postMessage:", event.data);
+    globalThis._Logger?.info("> [TUNER] Iframe received postMessage:", event.data);
     if (event.data && event.data.type === 'UPDATE_ROW') {
       const d = event.data;
       window.globalUpdateRowFromTuner(d.key, d.layerKey, d.newValue, d.isSleep);
@@ -1725,16 +1725,16 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
           if (window.globalPreferenceManager) {
             const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
-              console.log('> [PHASE38] tombstoning rule key=' + key);window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+              globalThis._Logger?.info('> [PHASE38] tombstoning rule key=' + key);window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
           } else if (window.parent && window.parent.globalPreferenceManager) {
             const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
             logicOverrides[key] = { __deleted: true, __deletedAt: "PHASE38" };
-              console.log('> [PHASE38] tombstoning rule key=' + key);window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+              globalThis._Logger?.info('> [PHASE38] tombstoning rule key=' + key);window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
           } else {
             try {
               const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
               current[key] = { __deleted: true, __deletedAt: "PHASE38" };
-              console.log('> [PHASE38] (raw localStorage) tombstoning rule key=' + key);localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+              globalThis._Logger?.info('> [PHASE38] (raw localStorage) tombstoning rule key=' + key);localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
             } catch (e) {
               console.error("Failed to delete from localStorage:", e);
             }

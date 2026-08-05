@@ -284,16 +284,16 @@ window._getCustomWindowTunerHtml = function() {
 
 // New function to apply the custom window settings to the local state
 function globalSaveCustomWindowSettings() {
-  console.log("> Trip Start Date Saving custom window settings.");
-  console.log(`> [CUSTOM_WINDOW] Custom Start Offset: ${window.customStartOffset}h, Custom Duration: ${window.customDurationHours}h`);
+  globalThis._Logger?.info("> Trip Start Date Saving custom window settings.");
+  globalThis._Logger?.info(`> [CUSTOM_WINDOW] Custom Start Offset: ${window.customStartOffset}h, Custom Duration: ${window.customDurationHours}h`);
   globalSetStartDate('custom'); // Ensure the main UI's hidden input is set to 'custom'
   globalRenderStartDateOptions(); // Refresh Step 3 cards to show the saved custom values
-  console.log("> [CUSTOM_WINDOW] globalSetStartDate('custom') called.");
+  globalThis._Logger?.info("> [CUSTOM_WINDOW] globalSetStartDate('custom') called.");
   globalCloseTopmostModal();
-  console.log("> [CUSTOM_WINDOW] globalCloseTopmostModal() called.");
+  globalThis._Logger?.info("> [CUSTOM_WINDOW] globalCloseTopmostModal() called.");
   if (window.globalShowToast) {
     globalShowToast("Custom mission window updated!", "success");
-    console.log("> [CUSTOM_WINDOW] Confirmation toast triggered.");
+    globalThis._Logger?.info("> [CUSTOM_WINDOW] Confirmation toast triggered.");
   }
 }
 window.globalSaveCustomWindowSettings = globalSaveCustomWindowSettings;

@@ -532,7 +532,7 @@
         }
       },
 
-      log(msg) { console.log(`[ASTRO] ${msg}`); },
+      log(msg) { globalThis._Logger?.info(`[ASTRO] ${msg}`); },
 
       handleSuccess(data) {
         const loading = document.getElementById('loading');

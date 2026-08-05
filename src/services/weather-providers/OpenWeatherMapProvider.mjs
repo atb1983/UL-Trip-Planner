@@ -100,10 +100,10 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     const cacheKey = 'fwd_' + trimmed.toLowerCase().replace(/\s+/g, ' ');
     const cached = _forwardGeocodeCache.get(cacheKey);
     if (cached) {
-      console.log('[GEOCODE-OWM] cache hit for "' + cacheKey + '" -> lat=' + cached.lat + ' lon=' + cached.lon);
+      globalThis._Logger?.info('[GEOCODE-OWM] cache hit for "' + cacheKey + '" -> lat=' + cached.lat + ' lon=' + cached.lon);
       return cached;
     }
-    console.log('[GEOCODE-OWM] cache miss for "' + cacheKey + '", calling Nominatim...');
+    globalThis._Logger?.info('[GEOCODE-OWM] cache miss for "' + cacheKey + '", calling Nominatim...');
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=1`;
       const options = {
@@ -121,12 +121,12 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
           if (Number.isFinite(lat) && Number.isFinite(lon)) {
             const result = { lat, lon };
             _forwardGeocodeCache.put(cacheKey, result, 21600); // 6-hour TTL — place coords don't change
-            console.log('[GEOCODE-OWM] Nominatim resolved "' + trimmed + '" -> lat=' + lat + ' lon=' + lon + ' display_name=' + (results[0].display_name || ''));
+            globalThis._Logger?.info('[GEOCODE-OWM] Nominatim resolved "' + trimmed + '" -> lat=' + lat + ' lon=' + lon + ' display_name=' + (results[0].display_name || ''));
             return result;
           }
         }
       }
-      console.log('[GEOCODE-OWM] Nominatim returned no results for "' + trimmed + '"');
+      globalThis._Logger?.info('[GEOCODE-OWM] Nominatim returned no results for "' + trimmed + '"');
     } catch (e) {
       console.warn('[GEOCODE-OWM] Nominatim geocode failed for "' + trimmed + '":', e.message || e);
     }
@@ -139,7 +139,7 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     // the absence and fall back to manual-mode synthesis without
     // throwing.
     if (this.disabled) return null;
-    console.log(`> [WEATHER] Fetching live data for: ${locationParams}`);
+    globalThis._Logger?.info(`> [WEATHER] Fetching live data for: ${locationParams}`);
 
     const urlQuery = locationParams.match(/^(-?\d+\.?\d*),\s*(-?\d+\.?\d*)$/)
       ? `lat=${locationParams.split(',')[0].trim()}&lon=${locationParams.split(',')[1].trim()}`
@@ -218,44 +218,44 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
 
   reverseGeocode(lat, lon) {
     if (lat === null || lon === null || typeof lat !== 'number' || typeof lon !== 'number') {
-      console.log('[REVGEO-OWM] reverseGeocode called with invalid coords, returning "Unknown Location"');
+      globalThis._Logger?.info('[REVGEO-OWM] reverseGeocode called with invalid coords, returning "Unknown Location"');
       return "Unknown Location";
     }
     // Phase 13 — short-circuit when the provider is disabled (no API key
     // configured). Skips the OWM geocode call that would otherwise crash
     // because `this.apiKey` is null.
     if (this.disabled) {
-      console.log('[REVGEO-OWM] provider disabled (no API key), returning "Unknown Location"');
+      globalThis._Logger?.info('[REVGEO-OWM] provider disabled (no API key), returning "Unknown Location"');
       return "Unknown Location";
     }
     const apiKeyOk = !!this.apiKey;
-    console.log('[REVGEO-OWM] reverseGeocode: lat=' + lat + ' lon=' + lon + ' apiKeyPresent=' + apiKeyOk + ' apiKeyPreview=' + (apiKeyOk ? this.apiKey.substring(0, 6) + '...' : 'MISSING'));
+    globalThis._Logger?.info('[REVGEO-OWM] reverseGeocode: lat=' + lat + ' lon=' + lon + ' apiKeyPresent=' + apiKeyOk + ' apiKeyPreview=' + (apiKeyOk ? this.apiKey.substring(0, 6) + '...' : 'MISSING'));
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     // Module-level createTtlCache() (Phase 24 replacement for CacheService.getScriptCache).
     const cached = _geocodeCache.get(cacheKey);
     if (cached) {
-      console.log('[REVGEO-OWM] cache hit for ' + cacheKey + ' -> ' + cached);
+      globalThis._Logger?.info('[REVGEO-OWM] cache hit for ' + cacheKey + ' -> ' + cached);
       return cached;
     }
-    console.log('[REVGEO-OWM] cache miss, calling OWM reverse geocode API...');
+    globalThis._Logger?.info('[REVGEO-OWM] cache miss, calling OWM reverse geocode API...');
 
     try {
       const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`;
       const res = httpFetch(url);
-      console.log('[REVGEO-OWM] OWM response code:', res.getResponseCode());
+      globalThis._Logger?.info('[REVGEO-OWM] OWM response code:', res.getResponseCode());
       const data = JSON.parse(res.getContentText());
       if (data?.length > 0) {
         const result = `${data[0].name}, ${data[0].country}`;
-        console.log('[REVGEO-OWM] geocode success:', result);
+        globalThis._Logger?.info('[REVGEO-OWM] geocode success:', result);
         _geocodeCache.put(cacheKey, result, 21600); // Cache geocode for 6 hours
         return result;
       }
-      console.log('[REVGEO-OWM] OWM returned empty array, falling back to coord string');
+      globalThis._Logger?.info('[REVGEO-OWM] OWM returned empty array, falling back to coord string');
     } catch (e) {
-      console.error('[REVGEO-OWM] geocode failed:', e.message || e);
+      globalThis._Logger?.error('[REVGEO-OWM] geocode failed:', e.message || e);
     }
     const fallback = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-    console.log('[REVGEO-OWM] returning fallback:', fallback);
+    globalThis._Logger?.info('[REVGEO-OWM] returning fallback:', fallback);
     return fallback;
   }
 }

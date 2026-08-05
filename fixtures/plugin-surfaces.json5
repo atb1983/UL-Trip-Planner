@@ -647,7 +647,7 @@
     id: 'lifetime',
     tier: 'pro',
     category: 'Planning Utilities',
-    label: 'Lifetime Stats',
+    label: 'Stats',
     icon: '📊',
     desc: 'Cumulative trip stats: total distance, trips, and adventure summary.',
     isCard: false,

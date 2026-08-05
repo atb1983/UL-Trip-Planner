@@ -428,7 +428,7 @@
 
     // Guard: If first-time signup welcome is active, don't let boot/hydration reset step to 0 or 1
     if (window.isWelcomeActive && (stepNumber === 0 || stepNumber === 1)) {
-      console.log(`> [NAV] Guarding active welcome screen, ignoring transition to step ${stepNumber}`);
+      globalThis._Logger?.info(`> [NAV] Guarding active welcome screen, ignoring transition to step ${stepNumber}`);
       return;
     }
 
@@ -556,7 +556,7 @@
       if (typeof window.globalUpdateDashboardDynamicGreeting === 'function') {
         window.globalUpdateDashboardDynamicGreeting();
       }
-      console.log('> [NAV] globalChangeStep(0) — syncing dashboard trip widgets');
+      globalThis._Logger?.info('> [NAV] globalChangeStep(0) — syncing dashboard trip widgets');
       if (typeof window.globalUpdateDashboardTripWidgets === 'function') {
         window.globalUpdateDashboardTripWidgets();
       }

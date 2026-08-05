@@ -50,7 +50,7 @@
   // `typeof window.globalShowGearPreview === 'function'`.
   window.addEventListener('DOMContentLoaded', function () {
     if (typeof window.globalShowGearPreview !== 'function') {
-      console.debug('[gear-preview] module not yet loaded — globalShowGearPreview is undefined (ESM async, will resolve shortly)');
+      globalThis._Logger?.debug('[gear-preview] module not yet loaded — globalShowGearPreview is undefined (ESM async, will resolve shortly)');
     }
   });
 </script>

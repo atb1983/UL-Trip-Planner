@@ -80,7 +80,7 @@ export const LunarPhasePresenter = {
       // Normalize input for display consistency
       const name = (typeof locationInfo === 'object' && locationInfo !== null) ? locationInfo.name : locationInfo;
 
-      console.log(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${name || 'Session'} (Dialog 2)`);
+      globalThis._Logger?.info(`> [LUNAR-PRESENTER] Calculating 60-day outlook for ${name || 'Session'} (Dialog 2)`);
 
       const config = this.getDialogConfig(name, mode);
 
@@ -103,7 +103,7 @@ export const LunarPhasePresenter = {
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed && Array.isArray(parsed.forecast)) {
-            console.log(`> [LUNAR-PRESENTER] Cache hit for ${name || 'default'}; skipping 60-day loop`);
+            globalThis._Logger?.info(`> [LUNAR-PRESENTER] Cache hit for ${name || 'default'}; skipping 60-day loop`);
             return parsed;
           }
         }

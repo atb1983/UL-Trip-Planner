@@ -11,17 +11,17 @@ export var MissionPlanner = class MissionPlanner {
   }
 
   async plan(params, forceRefresh) {
-    console.log(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
+    globalThis._Logger?.info(`> [PLANNER] Starting mission plan for ${params.cityInput} (Lat: ${params.lat}, Lon: ${params.lon})...`);
 
     const { activity, manualTemp, cityInput, lat, lon, weatherMode, sleepMode, duration, dogComing, userWeight, dogWeight, startDate, mockScenario, clientOverrides, clientSettings, clientPackedState, clientBriefingOrder, userCount, petCount } = params;
 
     // SINGLE SOURCE OF TRUTH: Initialize the centralized temporal logic for the mission window
-    console.log(`> [PLANNER] Handover to WindowService: startDate=${startDate}, duration=${duration}, customStart=${params.customStartTs}`);
+    globalThis._Logger?.info(`> [PLANNER] Handover to WindowService: startDate=${startDate}, duration=${duration}, customStart=${params.customStartTs}`);
     const missionWindow = MissionWindowService.create(startDate, duration, params.customStartTs, params.customDurationHours);
 
     const startIdx = missionWindow.startIdx; // Retrieve the numerical index resolved by the service
     if (params.customStartTs || params.customDurationHours) {
-      console.log(`> [PLANNER] Mission window initialized with custom values. Start: ${new Date(missionWindow.start * 1000).toLocaleString()}, Duration: ${missionWindow.durationHours}h`);
+      globalThis._Logger?.info(`> [PLANNER] Mission window initialized with custom values. Start: ${new Date(missionWindow.start * 1000).toLocaleString()}, Duration: ${missionWindow.durationHours}h`);
     }
 
     const durationHours = missionWindow.durationHours;
@@ -46,7 +46,7 @@ export var MissionPlanner = class MissionPlanner {
     // the fallback if it cares (and we'll surface it as `r.weather.
     // synthesized` in the post-processor below too).
     if (!weather) {
-      console.log("> [PLANNER] Live weather unavailable (" + weatherMode + " mode + no key). Falling back to manual bucket: " + manualTemp);
+      globalThis._Logger?.info("> [PLANNER] Live weather unavailable (" + weatherMode + " mode + no key). Falling back to manual bucket: " + manualTemp);
       weather = weatherService.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, 'manual', durationHours, startIdx, manualTemp, mockScenario, missionWindow);
       if (weather) {
         weather.synthesized = true;
@@ -157,7 +157,7 @@ export var MissionPlanner = class MissionPlanner {
     };
 
     // Centralized Warning Analysis & Scoring
-    console.log("> [PLANNER] Analyzing trip hazards and calculating safety score...");
+    globalThis._Logger?.info("> [PLANNER] Analyzing trip hazards and calculating safety score...");
     const intel = WarningService.getTripInsights(missionContext);
     missionContext.advice = intel.alerts;
     missionContext.forecastAlerts = intel.forecastAlerts;
@@ -169,7 +169,7 @@ export var MissionPlanner = class MissionPlanner {
     missionContext.score = intel.score;
     missionContext.severityColor = intel.maxSeverity === 2 ? 'severe' : (intel.maxSeverity === 1 ? 'moderate' : 'stable');
 
-    console.log("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
+    globalThis._Logger?.info("> [JOURNAL-LOG] Calling Presenter.prepare for journal generation...");
     const reportData = await SituationReportPresenter.prepare(missionContext);
 
     // Merge Data: Combine Planner logic with Presenter's UI output.
@@ -184,12 +184,12 @@ export var MissionPlanner = class MissionPlanner {
       thresholds: getThresholds()
     };
 
-    console.log(`> [PLANNER] Plan complete. Compiling payload for transmission...`);
+    globalThis._Logger?.info(`> [PLANNER] Plan complete. Compiling payload for transmission...`);
     // Final aggressive pruning to ensure we stay under Google's serialization limit.
     PayloadOptimizationService.optimize(finalResult, startIdx);
 
     const payloadSize = JSON.stringify(finalResult).length;
-    console.log(`> [PLANNER] Final Payload Size: ${(payloadSize / 1024).toFixed(2)} KB`);
+    globalThis._Logger?.info(`> [PLANNER] Final Payload Size: ${(payloadSize / 1024).toFixed(2)} KB`);
     return finalResult;
   }
 

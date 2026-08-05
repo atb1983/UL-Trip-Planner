@@ -51,6 +51,6 @@
     { "id": "PR-R5.5", "title": "Concurrency, browser-flow, and resilience test matrix", "status": "partial", "owners": ["S", "B"], "evidence": ["server/rpc-concurrency.tests.js"] },
     { "id": "PR-R5.6", "title": "Browser support, accessibility, and performance budgets", "status": "partial", "owners": ["S", "P", "B"], "evidence": ["docs/browser-support-matrix.md", "docs/accessibility-checklist.md", "docs/performance-budgets.md"] },
     { "id": "PR-R5.7", "title": "Threat model, privacy, and telemetry decision record", "status": "done", "owners": ["S", "P"], "evidence": ["docs/threat-model.md", "docs/adr/ADR-001-telemetry-privacy-and-release-policy.md"] },
-    { "id": "PR-R5.8", "title": "Logging standardization and console hygiene", "status": "partial", "owners": ["S"], "evidence": ["src/utils/Logger.mjs", "server/operational-log.js", "scripts/audit-console.mjs"] }
+    { "id": "PR-R5.8", "title": "Logging standardization and console hygiene", "status": "done", "owners": ["S"], "evidence": ["src/utils/Logger.mjs", "server/operational-log.js", "scripts/audit-console.mjs", "eslint.config.mjs", "vite.config.mjs"] }
   ]
 }

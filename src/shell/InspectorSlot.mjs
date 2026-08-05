@@ -110,7 +110,7 @@ export class InspectorSlot {
         var wrapper = c.querySelector('.rail-sheet-wrapper');
         var ws = wrapper ? window.getComputedStyle(wrapper) : null;
         var bodyEl = c.querySelector('.rail-sheet-body');
-        console.info('[Inspector.open]', {
+        globalThis._Logger?.info('[Inspector.open]', {
           activePanelId: _diagSelf._activePanelId,
           containerClasses: c.className,
           containerWidth: cs.width,
@@ -907,7 +907,7 @@ if (typeof window !== 'undefined') {
     if (typeof document === 'undefined') return null;
     var c = document.getElementById('shell-inspector');
     if (!c) {
-      console.info('[TD-DIAG] #shell-inspector missing from DOM');
+      globalThis._Logger?.info('[TD-DIAG] #shell-inspector missing from DOM');
       return null;
     }
     var insp = window.globalRightInspector;
@@ -938,7 +938,7 @@ if (typeof window !== 'undefined') {
       windowWidgetPanel: typeof window.WidgetPanel,
       windowCelestialOutlookPanel: typeof window.CelestialOutlookPanel
     };
-    console.info('[TD-DIAG] inspector state', dump);
+    globalThis._Logger?.info('[TD-DIAG] inspector state', dump);
     return dump;
   };
 
@@ -948,7 +948,7 @@ if (typeof window !== 'undefined') {
   if (typeof window.location !== 'undefined' &&
       /[?&]tddiag=1\b/.test(window.location.search || '')) {
     window.__tdDiagPanel = true;
-    console.info('[TD-DIAG] Diagnostics ON. Click sidebar buttons + watch console. '
+    globalThis._Logger?.info('[TD-DIAG] Diagnostics ON. Click sidebar buttons + watch console. '
       + 'At any time call window.__tdDiagDumpPanel() for current state.');
   }
 
