@@ -97,19 +97,6 @@
       "phase": "R3.7"
     },
     {
-      "path": "src/legacy/loader-tips-content.mjs",
-      "disposition": "retain",
-      "owner": "Content domain",
-      "description": "DEPRECATED compatibility adapter. Canonical source moved to fixtures/loader-tips-content.mjs in PR-R3.7.",
-      "callers": [
-        "server/server.js (compatibility map)"
-      ],
-      "replacement": "fixtures/loader-tips-content.mjs",
-      "risk": "low",
-      "removalCondition": "All callers use fixtures/ path; src/legacy/ adapter removed in PR-R4 cleanup.",
-      "phase": "R4"
-    },
-    {
       "path": "src/components/MapView.html",
       "disposition": "migrate",
       "owner": "Map domain",
@@ -469,6 +456,12 @@
     }
   ],
   "removed": [
+    {
+      "path": "src/legacy/loader-tips-content.mjs",
+      "disposition": "archive",
+      "removedIn": "PR-R3.7",
+      "note": "Deprecated adapter removed after server/server.js and fixture tests were verified against fixtures/loader-tips-content.mjs."
+    },
     {
       "path": "src/components/WidgetsPanel.html.bak",
       "disposition": "archive",

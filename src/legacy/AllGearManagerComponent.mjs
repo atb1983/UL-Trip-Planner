@@ -1,10 +1,10 @@
 /**
- * Component_AllGearManager: Encapsulates the UI logic for rendering the Master Gear Library table.
+ * Component_AllGearManager: Encapsulates the UI logic for rendering the Master Gear Closet table.
  */
 export var Component_AllGearManager = {
   /**
-   * Renders the Master Gear Library table.
-   * @param {Array<Object>} items - An array of gear library items.
+   * Renders the Master Gear Closet table.
+   * @param {Array<Object>} items - An array of Gear Closet items.
    * @returns {string} HTML string for the gear manager.
    */
   render(items, viewMode = 'list', currentWeightUnit = 'g') {
@@ -864,7 +864,7 @@ export var Component_AllGearManager = {
               </div>
               <button type="button" class="settings-import-btn" data-agm-action="select-file">📥 Import CSV</button>
               <input type="file" id="settings-pw-file" accept=".csv,.json" style="display:none" onchange="window.globalHandlePackWizardFile(this)">
-              <button type="button" class="settings-import-btn" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;" data-agm-action="export-csv" title="Export gear library as CSV file">📥 Export Gear Library CSV</button>
+              <button type="button" class="settings-import-btn" style="background: rgba(52, 152, 219, 0.15) !important; border: 1px solid rgba(52, 152, 219, 0.3) !important; color: #5dade2 !important;" data-agm-action="export-csv" title="Export Gear Closet as CSV file">📥 Export Gear Closet CSV</button>
             </div>
           </div>
         </div>

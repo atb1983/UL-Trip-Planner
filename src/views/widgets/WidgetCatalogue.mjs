@@ -169,14 +169,14 @@
     label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Elevation gain/loss preview for your most recent saved route.',
-    pluginId: 'map'
+    pluginId: 'map', tier: 'pro', galleryFeatured: true
   });
 
   WR.registerMeta('HydrationTracker', {
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    pluginId: 'nutrition'
+    pluginId: 'nutrition', tier: 'pro', galleryFeatured: true
   });
 
   WR.registerMeta('Forecast', {
@@ -190,7 +190,7 @@
     label: 'Saved Routes', icon: '📂', accent: '#10b981',
     category: 'activity', type: 'grid',
     desc: 'Quick overview of your saved routes with route count and recent activity.',
-    pluginId: 'savedRoutes'
+    pluginId: 'savedRoutes', tier: 'pro', galleryFeatured: true
   });
 
   // ── Active Trip workspace widgets ──────────────────────────────────

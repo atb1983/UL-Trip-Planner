@@ -417,6 +417,14 @@
     transition: transform 0.18s ease, box-shadow 0.18s ease !important;
   }
 
+  /* The base bell geometry uses !important, so the disabled owner state
+     must also use an explicit class rule rather than relying on hidden or
+     an inline display:none alone. */
+  #shell-topbar .topbar-notif-badge.notifications-plugin-disabled {
+    display: none !important;
+    pointer-events: none !important;
+  }
+
   #shell-topbar .topbar-notif-badge:hover,
   #shell-topbar .topbar-notif-badge:focus-visible {
     transform: scale(1.12) !important;

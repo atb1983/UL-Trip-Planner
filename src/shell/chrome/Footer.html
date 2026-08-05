@@ -358,4 +358,40 @@
   .footer-net-pop-grid dd.net-error {
     color: var(--palette-critical, #ef4444) !important;
   }
+
+  .footer-net-config {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    min-height: 44px !important;
+    width: auto !important;
+    margin: 10px 0 0 auto !important;
+    padding: 6px 9px !important;
+    border: 1px solid color-mix(in srgb, var(--accent, #2ecc71) 35%, transparent) !important;
+    border-radius: 7px !important;
+    background: color-mix(in srgb, var(--accent, #2ecc71) 10%, transparent) !important;
+    color: var(--accent, #2ecc71) !important;
+    font: inherit !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    cursor: pointer !important;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease !important;
+  }
+
+  .footer-net-config:hover,
+  .footer-net-config:focus-visible {
+    background: color-mix(in srgb, var(--accent, #2ecc71) 18%, transparent) !important;
+    border-color: color-mix(in srgb, var(--accent, #2ecc71) 60%, transparent) !important;
+  }
+
+  .footer-net-config:focus-visible {
+    outline: 2px solid var(--accent, #2ecc71) !important;
+    outline-offset: 2px !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footer-net-config { transition: none !important; }
+  }
 </style>

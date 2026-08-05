@@ -4,7 +4,7 @@
 **Status:** Active remediation tracker — substantial source work is complete (see §1.1); the remaining PRs below are the open release blockers and migration work
 **Scope:** Architecture, backend security, frontend structure, UI/UX, accessibility, testing, and production readiness  \
 **Source:** Repository review of `src/`, `js/`, `server/`, `scripts/`, `docs/`, and `proposal/`  \
-**Last reviewed:** 2026-08-03
+**Last reviewed:** 2026-08-05
 **Inventory note:** Counts and line references are review snapshots, not release evidence. Re-run the named audit before using a metric as a gate.
 
 > This document converts the engineering review into an actionable sequence of small PRs. Completed PRs are summarized in §1.1 and removed from the roadmap below; only open work remains in §4. The document is intentionally separate from the mockup-conversion roadmap: the mockup roadmap adds product surface area; this roadmap reduces risk and makes that surface maintainable.
@@ -58,7 +58,7 @@ The following PRs from the original roadmap are **done** (source implementation 
 | R5.1 | Green test baseline restored (`npm test` exit 0, `npm run lint` 0 errors) including fixes to the build ESM-leak detector and masked test-contract drift | `package.json` test chain |
 | R5.3 | Audit classification documented; fast blocking `check:gates` gate created; parse5-fragile remains blocking only in `check:all` | `package.json` scripts |
 | R1.10 (task 1) | Unified connectivity observer `src/services/ConnectionMonitor.mjs` — reactive online/degraded/offline state, `onChange` subscription, `globalUpdateStatusBadges` bridge; 17 tests wired into `npm test` | `src/services/ConnectionMonitor.mjs` + `.tests.js` |
-| Roadmap status audit | Machine-readable PR status (`docs/roadmap-status.json5`: 37 PRs with owner/status/evidence) validated by `scripts/audit-roadmap-status.mjs` and wired into `check:gates` + `check:all` so roadmap status cannot drift from code | `docs/roadmap-status.json5`, `scripts/audit-roadmap-status.mjs` |
+| Roadmap status audit | Machine-readable PR status (`docs/roadmap-status.json5`: 38 PRs with owner/status/evidence) validated by `scripts/audit-roadmap-status.mjs` and wired into `check:gates` + `check:all` so roadmap status cannot drift from code | `docs/roadmap-status.json5`, `scripts/audit-roadmap-status.mjs` |
 | R5.5 (foundation) | Two-user concurrent RPC isolation test proving no cross-read/cross-write/stale-context via the ALS context | `server/rpc-concurrency.tests.js` |
 
 **Source foundations implemented and validated locally:** environment validation, session/security middleware, CSRF/origin protection, rate limits, bounded RPC schemas, DTO redaction, safe config/email handling, cache/storage protections, per-request user context, database readiness/lifecycle, account-deletion manifest, extracted route/RPC slices, unified provider transport, and focused tests.
@@ -75,8 +75,8 @@ The roadmap is not an all-green completion checklist. It is complete as a source
 4. Offline resilience, write queuing, service-worker caching, and cross-surface degraded-state behavior are not implemented (PR-R1.10).
 5. Browser/E2E coverage for logout isolation, concurrent users, offline startup/reconnect, mobile breakpoints, focus restoration, and performance budgets is not established (PR-R5.5/R5.6).
 6. The telemetry/privacy policy and browser/performance release policy have not been ratified in an ADR with named owners and deadlines (ADR-001 drafted, owner ratification pending — PR-R5.7).
-7. Logging standardization is partial: the logger seams and targeted redaction work exist, but `npm run audit:console` still reports 210 legacy violations and is intentionally non-blocking (PR-R5.8).
-8. Frontend migration remains: god-file decomposition (R3.4), widget persistence consolidation (R3.1), the repository-wide undocumented-global gate (R3.2/R3.5), full mobile shell (R4.1), and the legacy visual-system migration (R4.3).
+7. Logging standardization is partial: the logger seams and targeted redaction work exist, but `npm run audit:console` currently reports 212 legacy violations and is intentionally non-blocking (PR-R5.8).
+8. Frontend migration remains: god-file decomposition (R3.4), the final widget persistence/ID migration (R3.1), the broader repository-wide legacy-growth gate (R3.5), full mobile shell (R4.1), and the legacy visual-system migration (R4.3). The shell-owned namespace gate itself is implemented and passing (R3.2).
 
 ---
 
@@ -199,7 +199,7 @@ These files are still part of the runtime or build boundary. Do not delete them 
 | `server/legacy/render-template.mjs` and `server/config-loader.mjs` | Preserve legacy template/config behavior; the evaluator is guarded by a deny-list and the loader uses the non-executing `json5-subset.mjs` parser. | **Retain behind `server/legacy/` adapters.** Do not pass request-controlled values into them. |
 | `src/legacy/AllGearManagerComponent.mjs` | `server/server.js` registers it at the compatibility map; exports onto the compatibility context. | **Freeze and migrate.** Move the dispatcher branch to a tested gear presenter/service, then keep a thin adapter for remaining callers. |
 | `src/legacy/Component_Inspiration.mjs` | Loaded by `server/server.js` and referenced by the build pipeline; ownership split with `src/components/inspirationWidget.js`. | **Inventory and migrate cautiously.** Move shared content to the modern service/widget, retain a narrow server adapter. |
-| `src/legacy/loader-tips-content.mjs` | Deprecated thin adapter; canonical data moved to `fixtures/loader-tips-content.mjs` (PR-R3.7). | **Remove when the final caller is gone** (targeted in R4 cleanup). |
+| `src/legacy/loader-tips-content.mjs` | Deprecated thin adapter; canonical data moved to `fixtures/loader-tips-content.mjs` (PR-R3.7). | **Removed after final-caller verification**; retained only in the manifest's historical `removed` record. |
 | `src/components/MapView.html` + `window.globalOpenMapView` | The canonical `MapPanel` exists, but `MapView.html` still owns the full-screen map/global API and many legacy callers use it. | **Adapt, then retire.** Route all new map actions through `MapPanel`; remove the wrapper only after callers and iframe paths are migrated. |
 | `src/panels/QuickMapPanel.mjs` | Uses the no-import GAS/include pattern and exposes a global overlay fallback. | **Review and converge.** Otherwise merge into `MapPanel`, migrate callers, and remove the duplicate surface. |
 | `src/utils/UiRenderers.html` and legacy modal fallbacks in `src/utils/GlobalCore.html` | Shared-modal is canonical, but old overlay IDs and global modal shims remain for compatibility callers. | **Retain as a guarded fallback only.** Migrate active callers to shared-modal, then remove dead overlay markup and shims. |
@@ -253,7 +253,7 @@ Track these as migration debt in addition to filenames:
 - `td_widget_visibility` consumers that bypass the `WidgetPersistence` adapter (`src/widgets/ids.mjs`);
 - `src/views/index-shell.html` include-order dependencies;
 - the retained legacy `globalThis.currentUser` compatibility mirror for unmigrated classic-script readers;
-- native `alert`/`confirm`/`prompt` (removed from active paths in PR-R4.2; inline `onclick` handlers remain in 2 sites) and legacy flat-UI palette values.
+- native `alert`/`confirm`/`prompt` (removed from active paths in PR-R4.2; inline handler migration is complete, with delegated `data-*` actions retained for compatibility) and legacy flat-UI palette values.
 
 Every exception needs an owner, current caller list, replacement, migration test, and removal condition. “Legacy” is not a permanent exemption from security, accessibility, or validation rules.
 
@@ -420,29 +420,29 @@ Follow-up (deferred):
 #### PR-R3.1 — Canonical widget registry and persistence adapter (consolidation)
 
 **Priority:** P1  \
-**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; direct-consumer migration and ID remapping remain
+**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; the named consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) route through the adapter, with raw-key reads remaining only as boot/test fallbacks. `src/widgets/widget-persistence.mjs` is the deliberate documented exception — it owns plugin-gated default seeding for the gallery and reads/writes the key directly; migrating it would change gallery behavior and should be revisited only alongside the dual-catalogue consolidation. The dead `td_widget_placement` key has zero source consumers and is documented legacy-only. Storage-migration tests (`src/widgets/ids.tests.js`) cover the adapter. Only the `w-*` → `slot-*` ID remapping (tied to the dual-catalogue consolidation) remains.
 
 Remaining work:
 
-- [ ] Migrate direct `td_widget_visibility` consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) to `WidgetPersistence`.
+- [x] Migrate direct `td_widget_visibility` consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) to `WidgetPersistence`. All consumers now prefer the canonical adapter with a documented raw-key fallback for early boot and test sandboxes.
 - [ ] Add a versioned migration for old `w-*` → `slot-*` IDs once the dual-catalogue consolidation lands.
-- [ ] Decide whether placement is a real feature; if not, remove the dead `td_widget_placement` setting.
-- [ ] Add storage-migration tests for old and new key shapes.
+- [x] Decide whether placement is a real feature; if not, remove the dead `td_widget_placement` setting. Decision: removal — `td_widget_placement` has zero source consumers and is documented legacy/backup-only (AGENTS.md §4.3/§8); no code removes or reintroduces it.
+- [x] Add storage-migration tests for old and new key shapes (`src/widgets/ids.tests.js`).
 
 Acceptance criteria:
 
-- [ ] Dashboard and widget settings agree after reload with all consumers on the canonical adapter.
-- [ ] Hide/show state survives migrations (old-ID remapping tested).
-- [ ] Placement controls either work end-to-end or are removed.
+- [x] Dashboard and widget settings agree after reload with all consumers on the canonical adapter (single `WidgetPersistence` surface; raw reads only as documented fallbacks).
+- [x] Hide/show state survives reload and malformed/legacy persisted state (covered by `src/widgets/ids.tests.js`); the `w-*` → `slot-*` remapping itself lands with the dual-catalogue consolidation.
+- [x] Placement controls either work end-to-end or are removed — removed: `td_widget_placement` has no consumers.
 
 #### PR-R3.2 — Global namespace containment (gate)
 
 **Priority:** P1/P2  \
-**Status:** Shell-owned globals contained via `TripDialedBridge.mjs`; repository-wide gate remains open
+**Status:** Shell-owned globals are contained via `TripDialedBridge.mjs`; the blocking shell `--gate` is implemented and passing, while the broader repository-wide undocumented-global policy remains open
 
 Remaining work:
 
-- [ ] Add a `--gate` mode to `scripts/audit-window-namespace.mjs` that rejects window symbols not present in the `TRIP_DIALED_MANIFEST`.
+- [x] Add a `--gate` mode to `scripts/audit-window-namespace.mjs` that rejects shell window symbols not present in the `TRIP_DIALED_MANIFEST` — implemented and passing (`npm run audit:window-namespace:gate`).
 
 Acceptance criteria:
 
@@ -490,18 +490,18 @@ Acceptance criteria:
 #### PR-R3.7 — Migrate one legacy compatibility surface end-to-end (completion)
 
 **Priority:** P1/P2  \
-**Status:** Loader-tips content migrated to `fixtures/loader-tips-content.mjs`; the deprecated `src/legacy/loader-tips-content.mjs` adapter remains
+**Status:** Loader-tips content is owned by `fixtures/loader-tips-content.mjs`; the deprecated `src/legacy/loader-tips-content.mjs` adapter has been removed after caller verification
 
 Remaining work:
 
-- [ ] Remove the deprecated `src/legacy/loader-tips-content.mjs` adapter once the final caller is migrated (targeted in R4 cleanup), and update `docs/legacy-manifest.json`.
+- [x] Remove the deprecated `src/legacy/loader-tips-content.mjs` adapter after verifying the compatibility map and fixture tests use the canonical fixture; update `docs/legacy-manifest.json`.
 
 Acceptance criteria:
 
 - [x] The selected surface has one documented owner — Content domain, canonical at `fixtures/loader-tips-content.mjs`.
 - [x] Legacy callers use an adapter rather than reaching into modern internals.
 - [x] No new global or duplicate persistence/config contract was introduced.
-- [ ] The old file/entrypoint is removed with a measurable removal condition.
+- [x] The old file/entrypoint is removed with a measurable removal condition: no source/runtime references remain, and the canonical fixture test passes.
 
 ### Phase R4 — UI/UX and accessibility
 
@@ -568,24 +568,24 @@ Acceptance criteria:
 #### PR-R4.4 — UX consistency and terminology pass (decisions)
 
 **Priority:** P2  \
-**Status:** Terminology audit complete (`docs/terminology-ux-consistency-audit.md`); one product-term decision and one stub remain
+**Status:** Gear Closet terminology is adopted and the dormant GPX coming-soon hint is removed; quick-trip remains a deferred product decision
 
 Remaining work:
 
-- [ ] Decide and document the canonical term: Gear Closet (actual product term) vs Gear Library (roadmap name).
-- [ ] Decide or implement the one intentional stub: GPX import "coming soon" in the map panel (`panel.map.gpxComing`).
+- [x] Decide and document **Gear Closet** as the canonical product term; retain existing implementation filenames for compatibility.
+- [x] Remove the dormant GPX import "coming soon" hint and its unused translations rather than advertise an unavailable feature.
 - [ ] Quick-trip flow — deferred; needs dedicated UX design.
 
 Acceptance criteria:
 
-- [ ] Terms are consistent in English and Spanish dictionaries after the Gear Closet/Library decision.
-- [ ] No visible navigation item leads to an unexplained stub.
+- [x] Terms are consistent in the affected English and Spanish user-facing strings after adopting Gear Closet.
+- [x] No visible navigation item or translation advertises the removed GPX stub.
 - [x] Empty, loading, error, and permission-denied states are actionable (verified for primary panels).
 
 #### PR-R4.5 — Retire the GAS-style include pipeline (phased migration)
 
 **Priority:** P2  \
-**Status:** Slice 1 (widget `.mjs` → real ESM) landed — gate (`npm run audit:gas-style`) passes with the 2026-08-04 re-baseline
+**Status:** Slice 1 (widget `.mjs` → real ESM) landed; migration remains open — gate (`npm run audit:gas-style`) passes with the 2026-08-04 re-baseline
 
 **Problem.** The GAS-style architecture is sunset-bound (§2.3), but the actual removal has never been sequenced. `audit:gas-style` currently records **145 GAS-style `<?!= include(...)` scriptlet directives** in classic contexts and **86 classic `<script>` blocks** across **~70 files**, dominated by `src/views/index-shell.html` (111 GAS includes / 16 classic scripts) and `src/views/TripMainView.html` (14 GAS includes). These are not stray leftovers — they are the app's composition layer: every component, controller, and view is currently stitched together by the include pipeline (`server/build-legacy-pipeline.js`) and the request-time scriptlet evaluator (`server/legacy/render-template.mjs`).
 

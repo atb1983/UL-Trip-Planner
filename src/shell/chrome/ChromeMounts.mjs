@@ -181,11 +181,17 @@ function _isNetworkPluginEnabled() {
 function _setTopbarNotificationVisibility(notificationBadge, enabled) {
   if (!notificationBadge) return;
   if (!enabled) {
+    if (notificationBadge.classList && typeof notificationBadge.classList.add === 'function') {
+      notificationBadge.classList.add('notifications-plugin-disabled');
+    }
     notificationBadge.hidden = true;
     notificationBadge.style.display = 'none';
     notificationBadge.setAttribute('aria-hidden', 'true');
     notificationBadge.setAttribute('tabindex', '-1');
     return;
+  }
+  if (notificationBadge.classList && typeof notificationBadge.classList.remove === 'function') {
+    notificationBadge.classList.remove('notifications-plugin-disabled');
   }
   notificationBadge.hidden = false;
   notificationBadge.style.display = '';
@@ -440,6 +446,11 @@ function globalUpdateNotificationBadge(count, optPrevCount) {
     var counter = document.getElementById('topbar-notif-counter');
     var bell = document.getElementById('topbar-notifications');
     if (!counter) return;
+    // NotificationCenter can refresh the counter after plugin preferences
+    // change. Re-apply the owner gate here so a late badge update cannot
+    // make a disabled Notifications plugin visible again.
+    if (bell) _setTopbarNotificationVisibility(bell, _isNotificationsPluginEnabled());
+    if (!_isNotificationsPluginEnabled()) return;
     var n = (typeof count === 'number' && isFinite(count)) ? Math.max(0, Math.round(count)) : 0;
     if (n > 0) {
       var wasZero = (typeof optPrevCount === 'number' ? (optPrevCount <= 0) : (counter.classList.contains('notif-counter-hidden') || counter.textContent === '0' || counter.textContent === ''));
@@ -685,10 +696,10 @@ if (typeof window !== 'undefined') {
         pluginId: 'gearInventory',
         id: 'gear',
         icon: window.UL_ICONS.camp,
-        title: setupT('setup.card.gear.title', 'Set up your gear library', 'Configura tu biblioteca de equipo'),
-        desc: setupT('setup.card.gear.desc', 'Use defaults, import your own library, or start with an empty closet.', 'Usa valores predeterminados, importa tu biblioteca o empieza con el armario vacío.'),
+        title: setupT('setup.card.gear.title', 'Set up your Gear Closet', 'Configura tu Armario de equipo'),
+        desc: setupT('setup.card.gear.desc', 'Use defaults, import your own gear, or start with an empty closet.', 'Usa valores predeterminados, importa tu equipo o empieza con el armario vacío.'),
         time: setupT('setup.card.gear.time', 'About 2–5 minutes', 'Unos 2–5 minutos'),
-        action: setupT('setup.card.gear.action', 'Open gear library', 'Abrir biblioteca de equipo')
+        action: setupT('setup.card.gear.action', 'Open Gear Closet', 'Abrir Armario de equipo')
       });
     }
     // Keep this filter as the final safety net: future setup tasks can be
@@ -1007,7 +1018,7 @@ function _dismissSetupBanner(banner, flag) {
  * pre-DOM). Returns { status, label, effectiveType, saveData, lastError }.
  */
 function _netSnapshot() {
-  var fallback = { status: 'online', label: 'Online', effectiveType: '', saveData: false, lastError: null };
+  var fallback = { status: 'online', label: 'Online', effectiveType: '', saveData: false, appDataSaver: false, lastError: null };
   try {
     if (typeof window === 'undefined' || !window.ConnectionMonitor || typeof window.ConnectionMonitor.getSnapshot !== 'function') {
       return fallback;
@@ -1016,11 +1027,19 @@ function _netSnapshot() {
     if (!snap || typeof snap !== 'object') return fallback;
     var status = snap.status === 'offline' ? 'offline' : (snap.status === 'degraded' ? 'degraded' : 'online');
     var label = status === 'offline' ? 'Offline' : (status === 'degraded' ? 'Degraded' : 'Online');
+    var appDataSaver = false;
+    try {
+      var networkMonitor = window.NetworkMonitor;
+      var networkMode = networkMonitor && typeof networkMonitor.getMode === 'function'
+        ? networkMonitor.getMode() : null;
+      appDataSaver = !!(networkMode && networkMode.allowMobileData === false);
+    } catch (_) { /* optional app-level network monitor */ }
     return {
       status: status,
       label: label,
       effectiveType: typeof snap.effectiveType === 'string' && snap.effectiveType ? snap.effectiveType : '',
       saveData: snap.saveData === true,
+      appDataSaver: appDataSaver,
       lastError: (snap.lastError && typeof snap.lastError === 'object' && typeof snap.lastError.message === 'string' && snap.lastError.message) ? snap.lastError : null
     };
   } catch (_) { /* best-effort */ }
@@ -1647,6 +1666,8 @@ function globalMountFooter(container) {
       if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || '—';
       const saveEl = pop.querySelector('[data-net-save]');
       if (saveEl) saveEl.textContent = snap.saveData ? 'ON' : 'OFF';
+      const appSaveEl = pop.querySelector('[data-net-app-save]');
+      if (appSaveEl) appSaveEl.textContent = snap.appDataSaver ? 'ON' : 'OFF';
       const errEl = pop.querySelector('[data-net-error]');
       if (errEl) {
         errEl.textContent = snap.lastError ? snap.lastError.message : '—';
@@ -1753,6 +1774,16 @@ function globalMountFooter(container) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetErrorLabel = String(netT('shell.network.lastError', 'Last error'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetAppSaveLabel = String(netT('shell.network.appSaveData', 'App data saver'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetConfigureLabel = String(netT('shell.network.configure', 'Configure data saver'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetSpeedValue = _humanizeEffectiveType(net.effectiveType) || '—';
+    const safeNetSaveValue = net.saveData ? 'ON' : 'OFF';
+    const safeNetAppSaveValue = net.appDataSaver ? 'ON' : 'OFF';
+    const safeNetErrorValue = String(net.lastError ? net.lastError.message : '—')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     container.innerHTML = `
       <div class="footer-inner">
         <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
@@ -1770,7 +1801,7 @@ function globalMountFooter(container) {
           </button>
         </span>
         <span class="footer-net" id="footer-net">
-          <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="online"
+          <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
             aria-haspopup="true" aria-expanded="false" aria-controls="footer-net-popover" aria-label="${safeNetAria}"
             data-i18n-aria-label="shell.network.aria">
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
@@ -1783,12 +1814,20 @@ function globalMountFooter(container) {
             </div>
             <dl class="footer-net-pop-grid">
               <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
-              <dd data-net-speed="">—</dd>
+              <dd data-net-speed="">${safeNetSpeedValue}</dd>
               <dt data-i18n="shell.network.saveData">${safeNetSaveLabel}</dt>
-              <dd data-net-save="">—</dd>
+              <dd data-net-save="">${safeNetSaveValue}</dd>
+              <dt data-i18n="shell.network.appSaveData">${safeNetAppSaveLabel}</dt>
+              <dd data-net-app-save="">${safeNetAppSaveValue}</dd>
               <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
-              <dd data-net-error="">—</dd>
+              <dd data-net-error="">${safeNetErrorValue}</dd>
             </dl>
+            <button type="button" class="footer-net-config" data-net-config="true"
+              aria-label="${safeNetConfigureLabel}"
+              data-i18n-aria-label="shell.network.configure">
+              <span aria-hidden="true">⚙️</span>
+              <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
+            </button>
           </div>
         </span>
       </div>
@@ -1811,6 +1850,22 @@ function globalMountFooter(container) {
           try {
             if (typeof window.globalOpenAccountFeedbackModal === 'function') {
               window.globalOpenAccountFeedbackModal();
+            }
+          } catch (_) { /* best-effort */ }
+        });
+      }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // Data-saver configuration opens the existing Network config panel, so
+    // the footer does not duplicate the app's canonical setting control.
+    try {
+      const configBtn = container.querySelector('[data-net-config]');
+      if (configBtn) {
+        configBtn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          _closeNetPopover();
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('network-config');
             }
           } catch (_) { /* best-effort */ }
         });
@@ -1866,6 +1921,9 @@ function globalMountFooter(container) {
   try {
     if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.onChange === 'function') {
       window.ConnectionMonitor.onChange(_updateNet);
+    }
+    if (typeof window !== 'undefined' && window.NetworkMonitor && typeof window.NetworkMonitor.onUpdate === 'function') {
+      window.NetworkMonitor.onUpdate(_updateNet);
     }
     _updateNet();
     // Outside-click + Escape close (single mount-level listener).

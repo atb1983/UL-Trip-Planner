@@ -83,7 +83,8 @@ var WIDGET_PANEL_ID = 'widgets';
         active: active,
         bg: w.accent,
         pluginId: w.pluginId || null,
-        tier: w.tier || 'basic'
+        tier: w.tier || 'basic',
+        galleryFeatured: w.galleryFeatured === true
       });
     }
     return cat;
@@ -236,13 +237,20 @@ var WIDGET_PANEL_ID = 'widgets';
     // discovery items. This guarantees unavailable Pro widgets are visible
     // without turning the condensed panel into the full gallery.
     var featured = enabledCat.slice(0, 2);
-    var lockedItems = discoverableCat.filter(function (item) {
-      return _isLockedWidget(item) && featured.indexOf(item) === -1;
+    // Keep important dashboard surfaces discoverable in the compact preview
+    // even when they are not among the first active catalogue entries. The
+    // full gallery remains exhaustive; this flag only controls which items
+    // receive one of the five compact highlight slots.
+    var priorityItems = discoverableCat.filter(function (item) {
+      return item.galleryFeatured === true && featured.indexOf(item) === -1;
     });
-    // Reserve three slots for locked discovery items so important Pro
-    // widgets such as Elevation and Hydration are not hidden behind the
-    // active-widget summary. The full gallery remains the exhaustive view.
-    featured = featured.concat(lockedItems.slice(0, 3));
+    var lockedItems = discoverableCat.filter(function (item) {
+      return _isLockedWidget(item) && featured.indexOf(item) === -1 && priorityItems.indexOf(item) === -1;
+    });
+    featured = featured.concat(priorityItems).concat(lockedItems);
+    // Preserve the compact five-item contract while ensuring priority items
+    // win over generic locked discovery entries.
+    featured = featured.slice(0, 5);
 
     // ── Canonical condensed view — matches panel-condensed-* pattern ──
     // The compact list is a preview, not the full catalogue. Say so

@@ -133,6 +133,10 @@ async function runTests() {
       'weather-gear-config.json5', 'weather-gear-config.schema.json',
       'nutrition-config.json5', 'nutrition-config.schema.json',
       'advice-content.json5', 'advice-content.schema.json',
+      'avatar-assets.json5', 'avatar-assets.schema.json',
+      'unsplash-assets.json5', 'unsplash-assets.schema.json',
+      'curated-locations.json5', 'curated-locations.schema.json',
+      'plugin-surfaces.json5', 'plugin-surfaces.schema.json',
     ];
     for (const name of pairs) {
       t.assert(fs.existsSync(path.join(FIXTURES_DIR, name)),
@@ -153,6 +157,10 @@ async function runTests() {
       'weather-gear-config.schema.json',
       'nutrition-config.schema.json',
       'advice-content.schema.json',
+      'avatar-assets.schema.json',
+      'unsplash-assets.schema.json',
+      'curated-locations.schema.json',
+      'plugin-surfaces.schema.json',
     ];
     for (const name of schemas) {
       const src = fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8');

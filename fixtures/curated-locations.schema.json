@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/curated-locations.schema.json",
   "title": "curated-locations",
   "description": "Canonical SOT for 3 curated fallback destinations (Node-only, read server-side via config-loader.mjs#loadJson5Config).",
   "type": "object",

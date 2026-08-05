@@ -389,6 +389,33 @@ async function runTests() {
     t.assert(html.indexOf('0 active · 1 total widgets') !== -1,
       'active count stays plugin-gated while discoverable total includes Hydration');
 
+    // Map-owned Elevation must remain discoverable in the compact preview
+    // even when it is enabled but appears later in the catalogue than the
+    // first two active entries. Its Map dependency is unchanged; only the
+    // compact highlight selection is explicit and stable.
+    const elevationCatalogue = [
+      { id: 'slot-basic-one', icon: '1️⃣', label: 'First', category: 'weather', type: 'grid' },
+      { id: 'slot-basic-two', icon: '2️⃣', label: 'Second', category: 'planning', type: 'grid' },
+      { id: 'slot-elevation', icon: '⛰️', label: 'Elevation Profile', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Elevation gain.' },
+      { id: 'slot-other', icon: '3️⃣', label: 'Other', category: 'gear', type: 'grid' },
+    ];
+    const elevationWin = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: elevationCatalogue,
+      __WIDGET_CAT_LABELS: { weather: 'Weather', planning: 'Planning', activity: 'Activity', gear: 'Gear' },
+      __WIDGET_PLUGIN_LABELS: { map: 'Map' },
+      __wg: {
+        loadVis: () => ({}),
+        pluginEnabled: (id) => id !== 'disabled',
+        isLocked: (w) => w && w.pluginId === 'disabled',
+        isPluginUnavailable: (w) => w && w.pluginId === 'disabled',
+      },
+    });
+    const elevationHtml = elevationWin.WidgetPanel.getContent({});
+    t.assert(elevationHtml.indexOf('Elevation Profile') !== -1,
+      'Map-owned Elevation remains visible in the condensed gallery highlights');
+    t.assert(elevationHtml.indexOf('data-wg-idx="2"') !== -1,
+      'Elevation highlight keeps its canonical catalogue index for detail inspection');
+
     // The condensed panel intentionally shows a five-item preview. Keep the
     // preview count and catalogue/category totals explicit so users do not
     // mistake the summary numbers for the number of rendered rows.

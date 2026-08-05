@@ -29,7 +29,7 @@
       var customAgmPresent = (typeof Storage !== 'undefined' && Storage && Storage.agm);
       if (!customAgmPresent) {
         if (typeof window.__bootLog === 'function') {
-          window.__bootLog('STORAGE', 'Storage.agm is undefined — gear library preferences will silently fall back to defaults', 'error');
+          window.__bootLog('STORAGE', 'Storage.agm is undefined — Gear Closet preferences will silently fall back to defaults', 'error');
         }
         console.error(
           '[gearLibraryStore] ⚠️ Storage.agm is undefined (native Storage type: ' + nativeStorageType + ').\n' +

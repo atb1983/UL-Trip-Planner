@@ -5,7 +5,7 @@
    * Phase 124 PR-N — defensive Storage.agm pattern (see Storage.mjs):
    * every Storage.agm.X(args) below uses `Storage?.agm?.X?.(args)`
    * instead of direct access, so a missing Storage or Storage.agm no
-   * longer surfaces as "Failed to load Gear Library: ...". Reads
+   * longer surfaces as "Failed to load Gear Closet: ...". Reads
    * retain their `|| default` fallback; writes become silent no-ops.
    * Supersedes the prior partial-guard form (only line ~26 used to
    * be defensive) — all 31 remaining Storage.agm sites now follow
@@ -65,7 +65,7 @@
       // entry that surfaces in any console scan alongside the other
       // boot events.
       if (typeof window.__bootLog === 'function') {
-        window.__bootLog('STORAGE', 'Storage.agm is undefined — gear library preferences will silently fall back to defaults (see expanded console.error below)', 'error');
+        window.__bootLog('STORAGE', 'Storage.agm is undefined — Gear Closet preferences will silently fall back to defaults (see expanded console.error below)', 'error');
       }
       console.error(
         '[AllGearManager] ⚠️ Storage.agm is undefined (native Storage type: ' + nativeStorageType + ').\n' +
@@ -139,7 +139,7 @@
         '      Then add this include in src/views/index-shell.html BEFORE `src/components/AllGearManager`:\n' +
         '      <?!= include(\'src/utils/Storage\'); ?>\n' +
         '\n' +
-        '  (b) Accept the silent-fallback behavior. The gear library will work but won\'t persist these ~20 preferences across page reloads:\n' +
+        '  (b) Accept the silent-fallback behavior. The Gear Closet will work but won\'t persist these ~20 preferences across page reloads:\n' +
         '      - Search query (agm.getSearch / setSearch)\n' +
         '      - Column filters: brand, name, category, weight min/max, description, price min/max, weight type (agm.getBrand / setBrand / ...etc)\n' +
         '      - View mode: list / grid (agm.getViewMode / setViewMode)\n' +
@@ -437,7 +437,7 @@
   };
 
   /**
-   * Loads the Master Gear Library content from the server or cache.
+   * Loads the Master Gear Closet content from the server or cache.
    */
   window.loadAllGearManager = function () {
     let container = document.getElementById('all-gear-manager-root');
@@ -484,7 +484,7 @@
         try { window.wireAgmOnboardTour(); } catch (e) { }
       })
       .catch(err => {
-        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Library: ${(err && err.message) || err}</div>`;
+        container.innerHTML = `<div style="padding:20px; color:#ff7675; text-align:center;">Failed to load Gear Closet: ${(err && err.message) || err}</div>`;
       });
   };
 
@@ -593,7 +593,7 @@
   };
 
   /**
-   * Filters the gear library table.
+   * Filters the Gear Closet table.
    */
   window.globalFilterGearTable = function (val, triggerEl) {
     const doc = window.globalGetActiveDocument();
@@ -1567,7 +1567,7 @@
 </script>
 
 <style>
-  /* Styling for the Master Gear Library table */
+  /* Styling for the Master Gear Closet table */
   :root {
     /* Design language tokens (synced with src/auth/Login.html) */
     --color-bg: hsl(210, 10%, 8%);

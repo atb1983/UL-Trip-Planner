@@ -1266,8 +1266,17 @@ async function runTests() {
       'footer network visibility uses dedicated plugin-gate helpers');
     t.assert(/\.footer-net\.network-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(footerCssSrc),
       'Footer CSS overrides the normal inline-flex rule for disabled Network');
-    t.assert(/data-net-speed/.test(chromeSrc) && /data-net-save/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
-      'popover has speed / data-saver / last-error value slots');
+    t.assert(/data-net-speed/.test(chromeSrc) && /data-net-save/.test(chromeSrc) && /data-net-app-save/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
+      'popover has browser data-saver / app data-saver / last-error value slots');
+    t.assert(/data-net-config/.test(chromeSrc) && /mountPanel\('network-config'\)/.test(chromeSrc),
+      'popover exposes a configuration action that opens the existing Network config panel');
+    t.assert(/_closeNetPopover\(\)[\s\S]*?mountPanel\('network-config'\)/.test(chromeSrc),
+      'configuration action closes the popover before opening settings');
+    t.assert(/footer-net-config/.test(footerCssSrc) && /min-height:\s*44px/.test(footerCssSrc),
+      'configuration action has the canonical 44px touch target');
+    t.assert(/<span data-i18n="shell\.network\.configure">/.test(chromeSrc)
+      && /data-i18n-aria-label="shell\.network\.configure"/.test(chromeSrc),
+      'configuration action exposes live i18n hooks for its label and accessible name');
     // Live wiring: reads ConnectionMonitor.getSnapshot() + subscribes to onChange.
     t.assert(/window\.ConnectionMonitor\.getSnapshot/.test(chromeSrc),
       'dot state reads the ConnectionMonitor snapshot');
@@ -1285,6 +1294,10 @@ async function runTests() {
       'humanizer maps 4g → "4G"');
     t.assert(/textContent = _humanizeEffectiveType\(snap\.effectiveType\)/.test(chromeSrc),
       'popover speed slot renders the humanized effectiveType');
+    t.assert(/appDataSaver/.test(chromeSrc) && /allowMobileData === false/.test(chromeSrc),
+      'popover exposes the canonical app-level data-saver mode');
+    t.assert(/window\.NetworkMonitor\.onUpdate\(_updateNet\)/.test(chromeSrc),
+      'popover refreshes app-level data-saver state when NetworkMonitor changes');
     // Behavioral pin: evaluate the helper in a sandbox and verify the map.
     {
       const sb2 = buildSandbox();
@@ -1355,7 +1368,7 @@ async function runTests() {
       'Footer.html colors the LED by data-status (degraded amber / offline red)');
     // i18n keys for the popover labels exist in the shared dict.
     const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.saveData', 'shell.network.lastError']) {
+    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.saveData', 'shell.network.appSaveData', 'shell.network.configure', 'shell.network.lastError']) {
       t.assert(i18nSrc.includes("'" + key + "'"), 'i18n dict defines ' + key);
     }
   });
@@ -2510,6 +2523,65 @@ async function runTests() {
     t.assert(badge.hidden === false && badge.style.display === ''
       && !('aria-hidden' in attrs) && !('tabindex' in attrs),
       're-enabled notification badge is visible and restored to the tab order');
+
+    const topbarCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    t.assert(chromeSrc.includes("bell) _setTopbarNotificationVisibility(bell, _isNotificationsPluginEnabled())"),
+      'notification counter updates re-apply the plugin visibility gate');
+    const disabledNotifCssStart = topbarCss.indexOf('.topbar-notif-badge.notifications-plugin-disabled');
+    const disabledNotifCss = disabledNotifCssStart >= 0
+      ? topbarCss.slice(disabledNotifCssStart, topbarCss.indexOf('}', disabledNotifCssStart))
+      : '';
+    t.assert(disabledNotifCss.includes('display: none !important;'),
+      'Topbar CSS has an authoritative hidden rule for disabled notifications');
+
+    // Runtime regression: a late nonzero counter update must not reveal the
+    // bell after the Notifications plugin has been disabled. Re-enabling the
+    // plugin and updating the count restores the visible/accessibility state.
+    {
+      const store = { plugin_notifications: 'false' };
+      const bellClasses = new Set();
+      const counterClasses = new Set(['notif-counter-hidden']);
+      const bell = {
+        hidden: false,
+        style: { display: '' },
+        offsetWidth: 0,
+        classList: {
+          add: (...names) => names.forEach((name) => bellClasses.add(name)),
+          remove: (...names) => names.forEach((name) => bellClasses.delete(name)),
+          contains: (name) => bellClasses.has(name),
+        },
+        setAttribute() {},
+        removeAttribute() {},
+      };
+      const counter = {
+        textContent: '0',
+        style: { opacity: '0' },
+        classList: {
+          add: (...names) => names.forEach((name) => counterClasses.add(name)),
+          remove: (...names) => names.forEach((name) => counterClasses.delete(name)),
+          contains: (name) => counterClasses.has(name),
+        },
+      };
+      const runtimeSb = buildSandbox({
+        window: buildMockWindow({ localStorageState: store }),
+        document: { getElementById: (id) => id === 'topbar-notifications' ? bell : (id === 'topbar-notif-counter' ? counter : null) },
+      });
+      runtimeSb.localStorage = runtimeSb.window.localStorage;
+      vm.runInContext(combined, runtimeSb);
+      runtimeSb.globalUpdateNotificationBadge(3);
+      t.assert(bell.hidden === true && bell.style.display === 'none'
+        && bellClasses.has('notifications-plugin-disabled')
+        && counter.textContent === '0',
+        'late notification count cannot reveal a disabled plugin badge');
+
+      store.plugin_notifications = 'true';
+      runtimeSb.globalUpdateNotificationBadge(3);
+      t.assert(bell.hidden === false && bell.style.display === ''
+        && !bellClasses.has('notifications-plugin-disabled')
+        && counter.textContent === '3',
+        'late notification count restores the badge when the plugin is re-enabled');
+    }
   });
 
   return tester.report();

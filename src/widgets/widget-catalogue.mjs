@@ -23,8 +23,8 @@
       { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'planning', type: 'grid', pluginId: 'tripPrep', desc: 'Pre-trip checklist, packing summary, and route overview.' },
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
       { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', desc: 'Current moon phase, illumination, and next phase transition.' },
-      { id: 'slot-elevation', label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', desc: 'Elevation gain/loss preview for your most recent saved route.' },
-      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'nutrition', tier: 'pro', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
+      { id: 'slot-elevation', label: 'Elevation Profile', icon: '⛰️', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Elevation gain/loss preview for your most recent saved route.' },
+      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'nutrition', tier: 'pro', galleryFeatured: true, desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
       { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Essential gear checklist with check/uncheck tracking.' },
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Your personal gear catalog and pack weight tracker.' },
       { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
@@ -37,7 +37,7 @@
       { id: 'slot-map', label: 'Map', icon: '🗺️', accent: '#10b981', category: 'discovery', type: 'grid', pluginId: 'map', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'achievements', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
-      { id: 'slot-saved-routes', label: 'Saved Routes', icon: '📂', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'savedRoutes', tier: 'pro', desc: 'Quick overview of your saved routes with route count and recent activity.' },
+      { id: 'slot-saved-routes', label: 'Saved Routes', icon: '📂', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'savedRoutes', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your saved routes with route count and recent activity.' },
       { id: 'slot-pitch', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'pitch', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
     ];
 

@@ -64,6 +64,9 @@
       // Dashboard mounting still uses enabledWidgets().
       var available = (typeof window.__wg.galleryWidgets === 'function')
         ? window.__wg.galleryWidgets() : WIDGETS;
+      // Keep this discovery surface exhaustive: Elevation remains present
+      // even when Map is disabled or the account is not Pro, where its card
+      // is rendered locked rather than silently omitted.
 
       // Filter — matching field depends on group-by mode
       var filtered = available.filter(function (w) {

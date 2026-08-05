@@ -74,7 +74,7 @@
   if (typeof window.globalImportDefaultGear !== 'function') {
     window.globalImportDefaultGear = async function () {
       try {
-        if (typeof globalShowToast === 'function') globalShowToast('Fetching sample gear library...', 'info');
+        if (typeof globalShowToast === 'function') globalShowToast('Fetching sample Gear Closet...', 'info');
         var res = await fetch('/fixtures/atb1983%27s%20Pack.csv');
         if (!res.ok) throw new Error('Failed to fetch sample gear CSV file.');
         var masterCsvText = await res.text();
@@ -90,7 +90,7 @@
         if (typeof globalShowToast === 'function') globalShowToast('Caching gear items locally...', 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
-        if (typeof globalShowToast === 'function') globalShowToast('Gear library successfully imported!', 'success');
+        if (typeof globalShowToast === 'function') globalShowToast('Gear Closet successfully imported!', 'success');
 
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
