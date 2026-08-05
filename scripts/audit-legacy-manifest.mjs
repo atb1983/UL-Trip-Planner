@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+/**
+ * audit-legacy-manifest.mjs
+ *
+ * Validates docs/legacy-manifest.json as an executable migration inventory.
+ * The manifest is intentionally JSON (not JSON5), so parsing failures are
+ * reported directly instead of being silently normalized.
+ *
+ * Checks:
+ *   - every declared disposition has a non-empty description;
+ *   - active entry paths exist and removed paths do not exist;
+ *   - paths stay inside the repository and are not duplicated;
+ *   - entries have ownership, callers, replacement, risk, and removal data;
+ *   - patterns have ownership, replacement, risk, and removal data;
+ *   - every disposition used by an entry is declared (including canonical).
+ *
+ * Usage: node scripts/audit-legacy-manifest.mjs
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MANIFEST_PATH = path.join(PROJECT_ROOT, 'docs', 'legacy-manifest.json');
+const ALLOWED_RISKS = new Set(['low', 'medium', 'high', 'critical']);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validateRelativePath(value, label, projectRoot, errors) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    errors.push(`${label}: path must be a non-empty string`);
+    return null;
+  }
+  const normalized = value.replaceAll('\\', '/');
+  const resolvedRoot = path.resolve(projectRoot);
+  const resolved = path.resolve(resolvedRoot, normalized);
+  const insideRoot = resolved === resolvedRoot || resolved.startsWith(`${resolvedRoot}${path.sep}`);
+  if (path.isAbsolute(normalized) || normalized.split('/').includes('..') || !insideRoot) {
+    errors.push(`${label}: path must remain inside the repository: ${value}`);
+    return null;
+  }
+  return { normalized, resolved };
+}
+
+function requireString(object, key, label, errors) {
+  if (typeof object[key] !== 'string' || object[key].trim() === '') {
+    errors.push(`${label}: ${key} must be a non-empty string`);
+  }
+}
+
+function requireStringArray(object, key, label, errors) {
+  if (!Array.isArray(object[key]) || object[key].length === 0) {
+    errors.push(`${label}: ${key} must be a non-empty array`);
+    return;
+  }
+  object[key].forEach((item, index) => {
+    if (typeof item !== 'string' || item.trim() === '') {
+      errors.push(`${label}: ${key}[${index}] must be a non-empty string`);
+    }
+  });
+}
+
+function validateRisk(value, label, errors) {
+  if (!ALLOWED_RISKS.has(value)) {
+    errors.push(`${label}: risk must be one of ${[...ALLOWED_RISKS].join(', ')}`);
+  }
+}
+
+/**
+ * Validate a parsed legacy manifest.
+ * @param {unknown} manifest
+ * @param {string} [projectRoot=PROJECT_ROOT]
+ * @returns {string[]} human-readable violations; empty means valid
+ */
+export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
+  const errors = [];
+  if (!isPlainObject(manifest)) return ['manifest must be an object'];
+
+  if (typeof manifest.$schema !== 'string' || manifest.$schema.trim() === '') {
+    errors.push('$schema must be a non-empty relative path');
+  } else {
+    const schemaPath = validateRelativePath(manifest.$schema, '$schema', projectRoot, errors);
+    if (schemaPath && !fs.existsSync(schemaPath.resolved)) {
+      errors.push(`$schema: referenced schema does not exist: ${manifest.$schema}`);
+    }
+  }
+
+  if (!isPlainObject(manifest.dispositions) || Object.keys(manifest.dispositions).length === 0) {
+    errors.push('dispositions must be a non-empty object');
+  }
+  const dispositions = isPlainObject(manifest.dispositions) ? manifest.dispositions : {};
+  for (const [name, description] of Object.entries(dispositions)) {
+    if (!/^[a-z][a-z0-9-]*$/.test(name)) errors.push(`dispositions: invalid name: ${name}`);
+    if (typeof description !== 'string' || description.trim() === '') {
+      errors.push(`dispositions.${name}: description must be a non-empty string`);
+    }
+  }
+  const knownDispositions = new Set(Object.keys(dispositions));
+
+  for (const collection of ['entries', 'patterns', 'removed']) {
+    if (!Array.isArray(manifest[collection])) {
+      errors.push(`${collection} must be an array`);
+    }
+  }
+  const entries = Array.isArray(manifest.entries) ? manifest.entries : [];
+  const patterns = Array.isArray(manifest.patterns) ? manifest.patterns : [];
+  const removed = Array.isArray(manifest.removed) ? manifest.removed : [];
+
+  const activePaths = new Set();
+  for (const [index, entry] of entries.entries()) {
+    const label = `entries[${index}]`;
+    if (!isPlainObject(entry)) {
+      errors.push(`${label} must be an object`);
+      continue;
+    }
+    const pathInfo = validateRelativePath(entry.path, `${label}.path`, projectRoot, errors);
+    if (pathInfo) {
+      if (activePaths.has(pathInfo.normalized)) errors.push(`${label}: duplicate active path: ${entry.path}`);
+      activePaths.add(pathInfo.normalized);
+      if (!fs.existsSync(pathInfo.resolved)) errors.push(`${label}: active path does not exist: ${entry.path}`);
+      else if (!fs.statSync(pathInfo.resolved).isFile()) errors.push(`${label}: active path is not a file: ${entry.path}`);
+    }
+    if (!knownDispositions.has(entry.disposition)) errors.push(`${label}: undeclared disposition: ${entry.disposition}`);
+    requireString(entry, 'owner', label, errors);
+    requireString(entry, 'description', label, errors);
+    requireStringArray(entry, 'callers', label, errors);
+    requireString(entry, 'replacement', label, errors);
+    requireString(entry, 'risk', label, errors);
+    validateRisk(entry.risk, label, errors);
+    requireString(entry, 'removalCondition', label, errors);
+    requireString(entry, 'phase', label, errors);
+  }
+
+  const removedPaths = new Set();
+  for (const [index, entry] of removed.entries()) {
+    const label = `removed[${index}]`;
+    if (!isPlainObject(entry)) {
+      errors.push(`${label} must be an object`);
+      continue;
+    }
+    const pathInfo = validateRelativePath(entry.path, `${label}.path`, projectRoot, errors);
+    if (pathInfo) {
+      if (removedPaths.has(pathInfo.normalized)) errors.push(`${label}: duplicate removed path: ${entry.path}`);
+      removedPaths.add(pathInfo.normalized);
+      if (activePaths.has(pathInfo.normalized)) errors.push(`${label}: path appears in both entries and removed: ${entry.path}`);
+      if (fs.existsSync(pathInfo.resolved)) errors.push(`${label}: removed path still exists: ${entry.path}`);
+    }
+    if (!knownDispositions.has(entry.disposition)) errors.push(`${label}: undeclared disposition: ${entry.disposition}`);
+    requireString(entry, 'removedIn', label, errors);
+    requireString(entry, 'note', label, errors);
+  }
+
+  const patternIds = new Set();
+  for (const [index, pattern] of patterns.entries()) {
+    const label = `patterns[${index}]`;
+    if (!isPlainObject(pattern)) {
+      errors.push(`${label} must be an object`);
+      continue;
+    }
+    requireString(pattern, 'id', label, errors);
+    if (typeof pattern.id === 'string' && pattern.id.trim() !== '') {
+      if (patternIds.has(pattern.id)) errors.push(`${label}: duplicate pattern id: ${pattern.id}`);
+      patternIds.add(pattern.id);
+    }
+    requireString(pattern, 'description', label, errors);
+    requireString(pattern, 'owner', label, errors);
+    requireString(pattern, 'replacement', label, errors);
+    requireString(pattern, 'risk', label, errors);
+    validateRisk(pattern.risk, label, errors);
+    requireString(pattern, 'removalCondition', label, errors);
+    requireString(pattern, 'phase', label, errors);
+  }
+
+  return errors;
+}
+
+function main() {
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  } catch (error) {
+    console.error(`[audit:legacy-manifest] FAIL — cannot parse ${path.relative(PROJECT_ROOT, MANIFEST_PATH)}: ${error.message}`);
+    process.exit(1);
+  }
+
+  const errors = validateManifest(manifest);
+  if (errors.length > 0) {
+    console.error(`[audit:legacy-manifest] FAIL — ${errors.length} violation(s)`);
+    for (const error of errors) console.error(`  ✗ ${error}`);
+    process.exit(1);
+  }
+
+  console.log(`[audit:legacy-manifest] OK — ${manifest.entries.length} active entries, `
+    + `${manifest.patterns.length} patterns, ${manifest.removed.length} removed paths, `
+    + `${Object.keys(manifest.dispositions).length} dispositions`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -7,6 +7,7 @@
     "migrate": "Transitional god file or active legacy surface \u2014 split by responsibility, extract one seam at a time.",
     "archive": "Repository artifact (backup, old test snapshot) \u2014 delete after caller verification.",
     "generated": "Generated output \u2014 never edit directly; regenerate from source.",
+    "canonical": "Current source of truth \u2014 retain as the authoritative implementation; no replacement is required.",
     "pattern": "Legacy pattern (not a file) \u2014 track as migration debt with owner and removal condition."
   },
   "entries": [

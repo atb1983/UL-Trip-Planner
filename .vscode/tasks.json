@@ -2,9 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start Atlas MongoDB",
+      "label": "Start MongoDB (Docker)",
       "type": "shell",
-      "command": "if docker info > /dev/null 2>&1; then atlas local start local9206 || true; else echo '❌ Error: Docker is not running. Please start Docker Desktop.' && exit 1; fi",
+      "command": "if docker info > /dev/null 2>&1; then docker start ul-trip-planner-mongo 2>/dev/null || docker run -d --name ul-trip-planner-mongo --restart unless-stopped -p 49783:27017 -v ul-trip-planner-mongo-data:/data/db mongo:latest; else echo '❌ Error: Docker is not running. Please start Docker Desktop.' && exit 1; fi",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -20,7 +20,7 @@
       "type": "npm",
       "script": "dev",
       "dependsOn": [
-        "Start Atlas MongoDB"
+        "Start MongoDB (Docker)"
       ],
       "problemMatcher": [],
       "presentation": {
