@@ -130,8 +130,8 @@
       }
       return false;
     }
-    const cached = window.currentPluginsApiKeys || {};
-    return !!(cached.nasa || cached.astronomy);
+    const cached = window.__apiKeyStatus || {};
+    return !!((cached.nasa && cached.nasa.configured) || (cached.astronomy && cached.astronomy.configured));
   }
 
   function _inspirationCheckHasGeoCoords() {

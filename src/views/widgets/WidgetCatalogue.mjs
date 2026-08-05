@@ -67,7 +67,8 @@
   WR.registerMeta('TripPrep', {
     label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
     category: 'activity', type: 'grid',
-    desc: 'Pre-trip checklist, packing summary, and route overview.'
+    desc: 'Pre-trip checklist, packing summary, and route overview.',
+    pluginId: 'system'
   });
 
   WR.registerMeta('TripHistory', {
@@ -113,14 +114,15 @@
   WR.registerMeta('MissionTips', {
     label: 'Trail Tips', icon: '💡', accent: '#f59e0b',
     category: 'activity', type: 'grid',
-    desc: 'Rotating ultralight backpacking tips and advice.'
+    desc: 'Rotating ultralight backpacking tips and advice.',
+    pluginId: 'tips'
   });
 
   WR.registerMeta('Support', {
     label: 'Support the App', icon: '☕', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Support the Trip Dialed project with a coffee donation.',
-    pluginId: 'donate'
+    pluginId: 'system'
   });
 
   WR.registerMeta('Sponsor', {
@@ -155,7 +157,7 @@
     label: 'Skyline', icon: '🌄', accent: '#06b6d4',
     category: 'activity', type: 'grid',
     desc: 'Sunrise/sunset timeline and golden-hour windows for your location.',
-    tier: 'pro'
+    tier: 'pro', pluginId: 'sky'
   });
 
 
@@ -177,7 +179,7 @@
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    pluginId: 'nutrition', tier: 'pro', galleryFeatured: true
+    pluginId: 'hydration', tier: 'pro', galleryFeatured: true
   });
 
   WR.registerMeta('Forecast', {

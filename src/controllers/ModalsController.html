@@ -3265,7 +3265,7 @@
     if (window.__developerEnvApiKeysPromise && typeof window.__developerEnvApiKeysPromise.then === 'function') {
       return window.__developerEnvApiKeysPromise;
     }
-    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-keys')
+    window.__developerEnvApiKeysPromise = fetch('/api/auth/api-key-status')
       .then(r => (r && typeof r.json === 'function') ? r.json() : ({}))
       .then(d => {
         // Phase 45 PR-N (review-tweaked) — generation guard. If
@@ -3278,14 +3278,14 @@
         if (d && d.__fetchGeneration !== undefined && d.__fetchGeneration !== currentGen) {
           return {}; // Stale resolution — discard silently.
         }
-        const isDev = !!(d && d.isDeveloper);
-        const devKeys = (isDev && d && d.devEnvKeys) ? d.devEnvKeys : {};
+        const devKeys = {};
         // Re-check the generation one more time AFTER parsing JSON so
         // a clear-then-fire-during-parse race is also caught.
         if ((window.__developerEnvApiKeysFetchGeneration || 0) !== currentGen) {
           return {};
         }
-        window.__developerEnvApiKeys = devKeys;
+        window.__apiKeyStatus = (d && d.status) || {};
+        window.__developerEnvApiKeys = {};
         // Track the dev flag alongside the cache so the calling code
         // can compare and skip a re-fire when nothing relevant has
         // changed. We deliberately don't include `user.id` in this
@@ -3301,7 +3301,7 @@
         // a guaranteed re-fire (since the gate compares against the
         // current user.devFlag). Coalescing on the in-flight Promise
         // keeps concurrent calls to one round-trip.
-        window.__developerEnvApiKeysIsDev = isDev;
+        window.__developerEnvApiKeysIsDev = false;
         window.__developerEnvApiKeysPromise = null;
         return devKeys;
       })

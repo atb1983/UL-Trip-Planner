@@ -56,6 +56,7 @@ The following checks were run during this review on 2026-08-05:
 | `npm run audit:gas-style` | Pass | 92 HTML files; 130 GAS includes; 84 classic script blocks; 66 ESM module includes tracked but not gated |
 | `npm run audit:backup-artifacts` | Pass | 0 backup artifacts found in source tree |
 | `npm run audit:legacy-manifest` | New gate | Validates active/removed paths, declared dispositions, ownership metadata, and migration fields; includes `canonical` disposition coverage |
+| `npm run audit:widget-plugins` | New gate | Validates widget catalogue ↔ plugin catalog ownership: every gallery `pluginId` must exist in `plugin-surfaces.json5` and match the surface-declared owner; every declared surface slot must have a gallery entry (PR-A14) |
 | `npm run audit:static-surface` | Pass | Public roots, route guards, and fixture allowlist passed |
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
 | `npm run audit:window-namespace` | Pass / informative | 1,097 distinct symbols; 2,870 references; 542 monolithic symbols; 555 drift candidates |
@@ -419,29 +420,38 @@ Landed 2026-08-05. Findings and outcome:
 Implemented first slice:
 
 - added `scripts/audit-legacy-manifest.mjs` as an executable validator;
-- added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, and CLI regression coverage;
+- added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, duplicate-pattern, and CLI regression coverage;
+- added the previously missing `docs/legacy-manifest.schema.json` referenced by the manifest;
 - wired `npm run audit:legacy-manifest` into `check:all`, `check:gates`, and the test suite;
 
 Remaining tasks:
 
-- validate every `entries[].path` exists or appears in `removed[]`;
+- validate direct source-to-generated mappings and known public fragment relationships;
 - validate every listed caller and replacement path where machine-checkable;
-- extend the manifest schema so every declared disposition is valid, including the currently used `canonical` value, or rename that value to an approved disposition;
+- extend semantic validation as new disposition metadata is introduced; the currently used `canonical` value is now declared and covered;
 - add `active`, `transitional`, `orphan-candidate`, `generated`, and `removed` states;
 - distinguish “retained compatibility” from “not yet investigated”;
 - require an owner, removal condition, and last-verified date for active legacy entries;
 - fail CI when a removed entry reappears without an explicit migration update;
 - add a direct source-to-generated mapping check for known public mirrors and fragments instead of relying only on the current mirror-pair heuristic.
 
-**Exit criteria:** the manifest is an executable inventory rather than documentation that can drift. The first executable validation slice is now in place; direct source-to-generated mapping checks and stronger metadata policy remain open.
+**Exit criteria:** the manifest is an executable inventory rather than documentation that can drift. Path/disposition/metadata validation is now in place; direct source-to-generated mapping checks and stronger metadata policy remain open.
 
-### PR-A3 — API-key provider boundary: remove raw browser key consumers
+### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 STARTED
 
 **Priority:** P0 security  
 **Risk:** High  
 **Scope:** provider adapters, `ApiKeysPanel`, `GlobalCore`, `MapView`, `MapPanel`, inspiration, server RPC/provider paths
 
-Tasks:
+Implemented first slice:
+
+- added authenticated `GET /api/auth/api-key-status`, returning only configured/masked status;
+- moved `PluginsPresenter`, Preferences status loading, API-key overview, warning checks, and the legacy `ApiKeyManager` completion check to the status-only contract;
+- changed API-key saves to submit only the edited provider field; the server now merges it with the encrypted stored siblings, so the browser no longer needs a raw-key cache to preserve untouched keys;
+- removed raw `effectiveApiKeys` from the API-key save response;
+- added route/DTO regression assertions for the status-only response.
+
+Remaining tasks:
 
 - inventory every raw-key consumer;
 - migrate one provider vertical slice to a server-owned call;
@@ -450,7 +460,7 @@ Tasks:
 - add response, log, and browser-global regression tests proving raw keys do not escape;
 - update the legacy manifest and release checklist.
 
-**Exit criteria:** no active feature requires raw provider keys in a broad browser global.
+**Exit criteria:** no active feature requires raw provider keys in a broad browser global. The status-only UI/save slice is now in place; provider execution paths such as weather and maps still require migration to server-owned adapters.
 
 ### PR-A4 — Retire the server `globalThis.currentUser` writer
 
@@ -621,6 +631,27 @@ Tasks:
 
 **Exit criteria:** the web mobile experience is reliable before it is packaged into iOS/Android.
 
+### PR-A14 — Widget ↔ plugin ownership contract + gallery visibility guard (✅ done 2026-08-05)
+
+**Priority:** P0 correctness/governance
+**Risk:** Low
+**Scope:** `src/widgets/widget-catalogue.mjs`, `fixtures/plugin-surfaces.json5`, `DashboardView.mjs`, `PluginsManager.html`, new audit gate
+
+**Problem:** the widget gallery silently hid widgets whose `pluginId` did not exist in the plugin catalog (`window.globalIsPluginEnabled` fails closed for unknown ids). Trip Preparation, Support the App, Travel Tips, Trail Tips, and Last Adventure were permanently invisible in the gallery; Lunar Phase, Skyline, and the Hydration & Nutrition widget responded to the wrong plugin toggle; `slot-pack-weight` had no gallery entry at all.
+
+Landed:
+
+- fixed stale `pluginId`s in `src/widgets/widget-catalogue.mjs` (trip-prep/support → `system`, tips/mission-tips → `tips`, last-adventure → `lastAdventure`, lunar-phase → `lunar`, skyline → `sky`);
+- added the missing `slot-pack-weight` gallery entry (`gearManager`);
+- split the Hydration Tracker surfaces out of `nutrition` into a dedicated `hydration` plugin (widget slot, deployed sidebar tab, AT hydration panel), with a one-time migration seeding `plugin_hydration = 'false'` for users who had explicitly disabled `nutrition`;
+- aligned the registry metadata (`WidgetCatalogue.mjs`), the dashboard static fallback maps, and the onboarding Pro preset;
+- added `scripts/audit-widget-plugin-mappings.mjs` + tests, wired into `check:all`, `check:gates`, and the test suite;
+- added `docs/widget-plugin-architecture.md` — the operating contract for plugins, widgets, the gallery, and the diagnosis checklist.
+
+**Remaining ambiguity:** `slot-elevation` (Elevation Profile) has no `surfaces.widget` declaration; the dashboard treats it as always-on while the gallery gates it by `map`. Tracked by the audit's explicit allowlist; product decision required to declare real ownership.
+
+**Exit criteria:** met — every gallery widget maps to a real, surface-declared plugin; a widget whose owning plugin is disabled never appears, and a widget owned by an enabled plugin always appears in the gallery.
+
 ## 8. Recommended order
 
 Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale include + `TripMainView` classification) is **done** — the dormant result-view chain was removed as a complete slice. The remaining safest order is:
@@ -639,6 +670,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 11. PR-A10 index-shell/GAS reduction
 12. PR-A12 browser/E2E release gate
 13. PR-A13 mobile shell hardening
+14. ✅ PR-A14 widget↔plugin ownership contract + gallery visibility guard (done 2026-08-05)
 ```
 
 This order front-loads security and correctness, then removes the largest coupled legacy surfaces, then reduces the build/runtime compatibility layer.

@@ -42,24 +42,15 @@ const PluginsPresenter = {
    */
   async getPluginsWithStatus() {
     try {
-      const res = await fetch('/api/auth/api-keys');
+      const res = await fetch('/api/auth/api-key-status');
       const data = await res.json();
-      // Phase 36 PR-N — the server pre-merges user.apiKeys + devEnvKeys
-      // into `effectiveApiKeys` (dev-priority, user-floor). Reading
-      // effectiveApiKeys removes the need for each PluginsPresenter
-      // consumer to gate on isDeveloper — for non-devs the server
-      // passes {} as devEnvKeys, so effectiveApiKeys is identical to
-      // the user's saved keys; for devs, devEnvKeys already populate
-      // the merged object. Legacy `data.apiKeys` is the floor for
-      // pre-PR-N backends.
-      const userKeys = (data && (data.effectiveApiKeys || data.apiKeys)) || {};
-      const isDeveloper = data.isDeveloper || false;
+      const status = (data && data.status) || {};
 
       return this._plugins.map(plugin => ({
         ...plugin,
-        isEnabled: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
-        isConfigured: plugin.keyRequired ? !!userKeys[plugin.keyRequired] : true,
-        isDeveloper: isDeveloper
+        isEnabled: plugin.keyRequired ? !!(status[plugin.keyRequired] && status[plugin.keyRequired].configured) : true,
+        isConfigured: plugin.keyRequired ? !!(status[plugin.keyRequired] && status[plugin.keyRequired].configured) : true,
+        isDeveloper: false
       })).sort((a, b) => {
         if (a.category < b.category) return -1;
         if (a.category > b.category) return 1;

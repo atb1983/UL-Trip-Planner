@@ -1,0 +1,312 @@
+# Widget ↔ Plugin Architecture & Contracts
+
+**Last updated:** 2026-08-05
+
+This document is the operating contract for how **plugins**, **widgets**, and the
+**Widget Gallery** relate to each other. It exists because these pieces drifted
+apart repeatedly, with symptoms like *"the Trip Preparation widget is not shown
+in the widget gallery."* If you are changing plugins or widgets, read this first.
+An automated guard (`npm run audit:widget-plugins`) enforces the core contract,
+so the rules below are machine-checked, not just documentation.
+
+---
+
+## 1. The golden rules (TL;DR)
+
+1. **One plugin per product surface.** Every widget/panel/tab must be owned by
+   exactly one plugin, declared in `fixtures/plugin-surfaces.json5`.
+2. **If a plugin is disabled → its widgets are not shown.** The Widget Gallery
+   hides them completely; the dashboard removes them. Nothing renders as an
+   empty ghost card.
+3. **If a plugin is enabled and owns a widget → that widget appears in the
+   Widget Gallery.** Pro-tier widgets appear but stay **locked** (🔒, disabled
+   toggle) for Basic users — hidden only when the owning plugin is off.
+   **If a plugin is toggled to enabled. we need to set the widget(s) as visible
+4. **A widget whose `pluginId` does not exist in the plugin catalog can NEVER
+   appear in the gallery.** The enablement gate fails closed for unknown ids.
+   This is the bug class that hid Trip Prep / Support / Travel Tips / Trail
+   Tips. `npm run audit:widget-plugins` blocks it.
+5. **The plugin catalog (`fixtures/plugin-surfaces.json5`) is the authority on
+   ownership.** The widget catalogue's `pluginId` field must agree with it.
+
+---
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Plugin** | A toggleable feature module declared in `fixtures/plugin-surfaces.json5` (id, tier, label, icon, surfaces, notifications). Persisted as `plugin_<id>` in localStorage. |
+| **Widget** | A dashboard/active-trip card. Two flavours: the compact grid widget (e.g. `TripPrepWidget`) and its `*Full` inspector variant (e.g. `TripPrepFullWidget`). |
+| **Slot** | The DOM id a widget mounts into (`slot-trip-prep`, `slot-forecast`, …). The canonical key used for visibility persistence (`td_widget_visibility`) and plugin ownership. |
+| **Surface** | A declared place where a plugin appears: `sidebar` (rail tab), `widget` (grid slot), `active` (AT inspector panel), `designer`, `inspector`, `badge`. |
+| **Widget catalogue** | `src/widgets/widget-catalogue.mjs` → `window.__WIDGETS_CATALOGUE`. The **data source of the Widget Gallery** (label, icon, accent, category, `pluginId`, tier). |
+| **Registry metadata** | `src/views/widgets/WidgetCatalogue.mjs` → `WidgetRegistry.registerMeta(...)`. Display metadata for the inspector/panel surfaces. **Not** the gallery source. |
+| **Focus map** | `WIDGET_FOCUS_MAP`, generated from `surfaces.widget[].focus`. Decides which widgets land in the dashboard 🎯 Focus grid per profile. |
+
+---
+
+## 3. Single source of truth: `fixtures/plugin-surfaces.json5`
+
+Every plugin is declared here, including its **widget surfaces**:
+
+```json5
+{
+  id: 'weather',
+  tier: 'basic',
+  location: 'plugin',
+  label: 'Detailed Forecast',
+  icon: '🌤️',
+  isCard: true,
+  surfaces: {
+    sidebar:  [ { mode: 'deployed', tab: 'weather', label: 'Weather Detail' } ],
+    widget:   [ { slot: 'slot-forecast', span: 1, tint: 'blue', label: 'Weather Window', focus: ['first-time','returning','active'] } ],
+    active:   [ { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' } ],
+    designer: [],
+    inspector: [],
+    badge:    [],
+  },
+  notifications: [ /* … */ ],
+}
+```
+
+The `widget` array is the **ownership declaration**: `slot-forecast` belongs to
+the `weather` plugin. A widget must never be declared on two plugins.
+
+### Build pipeline
+
+```bash
+fixtures/plugin-surfaces.json5          # ← edit this (the authority)
+        │  scripts/build-plugin-catalog.mjs   (npm run build:plugins)
+        ▼
+src/components/PluginCatalog.generated.html   # → window.pluginList, WIDGET_FOCUS_MAP,
+                                              #   PRO/BASIC/SETTINGS/ALL plugin id arrays
+        ▼
+npm run build                          # full pipeline → public/
+```
+
+**Never hand-edit `src/components/PluginCatalog.generated.html`.** After editing
+the json5, run `npm run build:plugins` and `npm run build`.
+
+---
+
+## 4. Plugin enablement semantics — `globalIsPluginEnabled(pluginId)`
+
+Defined in `src/components/PluginsManager.html`; shared by the rail, the gallery,
+the customize menu, the dashboard, and the inspector. Effective order:
+
+1. **Unknown plugin id → `false`.** If the id is not in `pluginList`, the gate
+   **fails closed**. This is deliberate: a widget referencing a non-existent
+   plugin is a wiring bug, and hiding it beats silently showing it.
+2. `localStorage['plugin_' + id] === 'false'` → `false` (user disabled it).
+3. **Tier gate:** `tier === 'pro'` and the user is not Pro
+   (`globalGetUserTier() !== 'pro'`) → `false`.
+4. **Dependencies:** every id in `requires` must also be enabled (recursive).
+
+Defaults: plugins are **enabled unless explicitly disabled**
+(`plugin_<id> === 'false'`). There is no "opt-in" default for normal plugins.
+`system`-tier plugins are always on (no toggle in Preferences).
+
+**Tier model**
+
+| Tier | Visible in Preferences? | Gate |
+|---|---|---|
+| `system` | No (hidden) | Always enabled |
+| `basic` | Yes | Only the `plugin_<id> === 'false'` toggle |
+| `pro` | Yes (Pro-gated) | Toggle + user tier must be Pro |
+
+---
+
+## 5. The widget catalogue — gallery data source
+
+`src/widgets/widget-catalogue.mjs` feeds **only the gallery** (and the
+condensed Widgets panel via `WidgetPanel.mjs`). Each entry:
+
+```js
+{ id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
+  category: 'planning', type: 'grid', pluginId: 'system',
+  desc: 'Pre-trip checklist, packing summary, and route overview.' }
+```
+
+| Field | Meaning | Rule |
+|---|---|---|
+| `id` | Slot id (`slot-*`) | Must match the dashboard slot id **and** a `surfaces.widget[].slot` when declared |
+| `pluginId` | Owning plugin id | **Must exist in `fixtures/plugin-surfaces.json5`** and match the surface-declared owner. Enforced by the audit. |
+| `tier` | `'basic'` (default) / `'pro'` | `pro` widgets render locked for Basic users |
+| `category` / `type` | Gallery grouping / grid vs floating | — |
+| `hideDefault` / `galleryFeatured` | Default visibility / condensed-panel highlight | — |
+
+`__WIDGET_PLUGIN_LABELS` / `__WIDGET_PLUGIN_ICONS` in the same file provide the
+"Group by plugin" chips and badges. Keys should be real plugin ids.
+
+---
+
+## 6. How the Widget Gallery decides what to show
+
+Pipeline (`src/widgets/widget-renderer.mjs` + `src/widgets/widget-persistence.mjs`):
+
+```
+window.__WIDGETS_CATALOGUE          (every known widget)
+        │  _enabledWidgets()  =  filter(w => globalIsPluginEnabled(w.pluginId))
+        ▼
+available widgets  ──►  gallery cards
+        │                    ├─ plugin disabled → entry never renders
+        │                    ├─ plugin enabled, tier pro, user basic → card renders LOCKED
+        │                    └─ plugin enabled → normal card + toggle
+        ▼
+visibility persisted in td_widget_visibility (seeded only for enabled widgets)
+```
+
+Consequences that matter day-to-day:
+
+- **Disabled plugin → widget hidden from the gallery, period.** It also
+  disappears from the dashboard (content removed, not just hidden) and from the
+  ⚙️ Customize menu and the rail badge counts.
+- **Enabled plugin → widget visible in the gallery** even if the user has it
+  hidden on the dashboard (the gallery toggle is how you re-show it).
+- **Unknown `pluginId` → widget invisible forever** (fail-closed gate). This is
+  the bug from the golden rules; the audit catches it before it ships.
+- The dashboard grid, the ⚙️ Customize popover, and the rail badge all resolve
+  slot→plugin ownership from `window.pluginList` **surfaces** (with a static
+  fallback map in `DashboardView.mjs`), so they were already mostly correct —
+  the gallery is the surface that reads `pluginId` from the catalogue directly,
+  which is why the drift showed up there first.
+
+---
+
+## 7. Adding a widget (checklist)
+
+1. **Slot + mount point** — add `<div id="slot-xxx" data-widget="MyWidget">` to
+   the dashboard/AT grid template and to `DW_ALL_SLOTS` in `src/views/DashboardView.mjs`.
+2. **Implementation** — create `src/views/widgets/MyWidget.mjs` (+ optional
+   `MyWidgetFull.mjs`), register with `WidgetRegistry.register('MyWidget', …)`,
+   and include it in `src/views/index-shell.html`.
+3. **Registry metadata** — add `WR.registerMeta('MyWidget', { … })` in
+   `src/views/widgets/WidgetCatalogue.mjs`.
+4. **Ownership** — declare the surface in `fixtures/plugin-surfaces.json5`
+   under the owning plugin: `widget: [ { slot: 'slot-xxx', span: 1, tint: '…', label: '…', focus: […] } ]`.
+   Run `npm run build:plugins`.
+5. **Gallery entry** — add the matching entry to `src/widgets/widget-catalogue.mjs`
+   with the **same `pluginId`** as the surface owner. Run `npm run audit:widget-plugins`.
+6. **i18n** — add English + Spanish flat keys per the current pattern.
+7. **Tests** — widget tests + a regression assertion in the appropriate suite.
+
+**If the widget should always be on** (no toggle), declare it on the `system`
+plugin (like `slot-trip-prep`, `slot-score`, `slot-support`) — do not invent a
+plugin id that doesn't exist in the catalog.
+
+---
+
+## 8. Adding a plugin
+
+1. Add the entry to `fixtures/plugin-surfaces.json5` (see the SCHEMA block at
+   the top of the file). `location`: `'plugin'` (toggleable) / `'settings'` /
+   `'system'` (always-on, hidden).
+2. `npm run build:plugins` to regenerate the catalog.
+3. If it owns widgets, add/align the gallery entries (`pluginId`) — the audit
+   verifies the wiring.
+4. If it should be enabled for Pro users by the onboarding presets, add
+   `plugin_<id>: isPro ? 'true' : 'false'` to `src/onboarding/Onboarding_Welcome.html`.
+5. Add i18n for the Preferences card label/desc if it's a new card.
+
+---
+
+## 9. Diagnosing "widget X is missing from the gallery"
+
+Run the audit first — it names the exact violation:
+
+```bash
+npm run audit:widget-plugins
+```
+
+Manual checklist:
+
+1. **Does `globalIsPluginEnabled(pluginId)` return true?** In the browser
+   console: `window.globalIsPluginEnabled('<pluginId>')`.
+   - `false` + plugin id unknown → the catalogue `pluginId` is stale (fix the
+     catalogue, or add the plugin to `plugin-surfaces.json5`).
+   - `false` + user Basic + pro plugin → tier lock (widget should still render
+     **locked**, not vanish — if it's missing entirely, keep going).
+2. **Is the slot declared in a plugin's `surfaces.widget`?** If not, the
+   dashboard may still show it but the gallery/contract treat it as ambiguous
+   (see §11, `slot-elevation`).
+3. **Is the slot in `src/widgets/widget-catalogue.mjs`?** A surface without a
+   catalogue entry = can't be toggled from the gallery.
+4. **Does the catalogue `pluginId` match the surface owner?** Mismatch → the
+   gallery responds to the wrong toggle.
+5. **Is it in `DW_ALL_SLOTS` / the grid template?** No slot → nothing to mount.
+6. **Check the persisted flag:** `localStorage.getItem('plugin_<id>')` —
+   `'false'` disables; anything else (incl. `null`) enables.
+
+---
+
+## 10. The automated guard — `npm run audit:widget-plugins`
+
+`scripts/audit-widget-plugin-mappings.mjs` (wired into `check:all`, `check:gates`,
+and `npm test`):
+
+| Check | Fails when |
+|---|---|
+| Unknown plugin | a catalogue `pluginId` has no plugin in `plugin-surfaces.json5` |
+| Ownership parity | catalogue `pluginId` ≠ surface-declared owner for a declared slot |
+| Surface coverage | a `surfaces.widget[].slot` has no catalogue entry |
+| Unsurfaced slot | a catalogue slot has no surface declaration (unless explicitly allowlisted) |
+| Missing `pluginId` / duplicate ids | catalogue hygiene |
+
+`slot-elevation` is the one allowlisted "unsurfaced" slot (see §11). Removing a
+widget or plugin requires updating both sources — the audit will tell you which.
+
+---
+
+## 11. Known inconsistencies & the 2026-08 cleanup
+
+**Fixed 2026-08** (stale `pluginId`s in `src/widgets/widget-catalogue.mjs` that
+did not exist in the plugin catalog — these widgets were permanently invisible
+in the gallery):
+
+| Widget | Was | Now (authority) |
+|---|---|---|
+| `slot-trip-prep` (Trip Prep) | `tripPrep` ❌ | `system` |
+| `slot-support` (Support the App) | `donate` ❌ | `system` |
+| `slot-tips` (Travel Tips) | `missionTips` ❌ | `tips` |
+| `slot-mission-tips` (Trail Tips) | `missionTips` ❌ | `tips` |
+| `slot-last-adventure` | `history` ❌ | `lastAdventure` |
+| `slot-lunar-phase` | `celestial` ❌ | `lunar` |
+| `slot-skyline` | `celestial` ❌ | `sky` |
+| `slot-hydration` | `nutrition` ❌ | `hydration` (new dedicated plugin, split from nutrition) |
+| `slot-pack-weight` | *(missing from catalogue)* | added (`gearManager`) |
+
+The `hydration` split also moved the deployed Hydration sidebar tab and the
+active-trip Hydration panel from `nutrition` to the new `hydration` plugin, and
+added a one-time migration seeding `plugin_hydration = 'false'` for users who had
+explicitly disabled `nutrition` (so their prior choice is preserved).
+
+**Remaining ambiguity (deliberate, allowlisted):**
+
+- `slot-elevation` (Elevation Profile) is not declared in any plugin's
+  `surfaces.widget`. The dashboard treats it as always-on (no surface → no
+  gate), while the gallery gates it by the catalogue `pluginId: 'map'` (Pro).
+  Resolving this requires a product decision: declare it under the `map` plugin
+  in `plugin-surfaces.json5` (gallery and dashboard agree) or mark it
+  always-on. Until then it is tracked by the audit's allowlist.
+
+---
+
+## 12. Related files
+
+| File | Role |
+|---|---|
+| `fixtures/plugin-surfaces.json5` | **Authority** — plugins, surfaces, notifications |
+| `fixtures/plugin-surfaces.schema.json` | JSON Schema for the above (validated by `npm run validate-config`) |
+| `scripts/build-plugin-catalog.mjs` | Generates `PluginCatalog.generated.html` |
+| `src/components/PluginCatalog.generated.html` | Generated — `pluginList`, `WIDGET_FOCUS_MAP`, id arrays |
+| `src/components/PluginsManager.html` | `globalIsPluginEnabled`, `globalApplyPlugins`, tier, catalog exposure |
+| `src/widgets/widget-catalogue.mjs` | Gallery data source (`__WIDGETS_CATALOGUE`) |
+| `src/widgets/widget-persistence.mjs` | `__wg` gate helpers (`enabledWidgets`, `isLocked`, `isPluginUnavailable`) |
+| `src/widgets/widget-renderer.mjs` | Gallery render functions |
+| `src/views/widgets/WidgetCatalogue.mjs` | `WidgetRegistry.registerMeta` display metadata |
+| `src/views/DashboardView.mjs` | Grid template, `DW_ALL_SLOTS`, dynamic surface resolution + static fallback maps |
+| `src/views/DashboardCustomizeMenu.mjs` | ⚙️ Customize popover (surface-driven gating) |
+| `src/panels/WidgetPanel.mjs` | Condensed Widgets panel (reads the same catalogue + gate) |
+| `src/components/WidgetsPanel.html` | Full gallery orchestrator (`globalRenderWidgetGallery`) |
+| `scripts/audit-widget-plugin-mappings.mjs` | **Guard** enforcing the contract |
+| `docs/architecture-security-legacy-audit-2026-08.md` | Remediation roadmap tracking |

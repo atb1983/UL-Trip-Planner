@@ -19,9 +19,10 @@ function _apiKeysEscape(value) {
   });
 }
 
-function _apiKeysCurrentValue(keyName) {
-  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
-  return String(keys[keyName] || '');
+function _apiKeysCurrentValue(_keyName) {
+  // Raw values are never hydrated into the panel. Inputs are intentionally
+  // empty and show only the server-provided masked status placeholder.
+  return '';
 }
 
 function _apiKeysBuildHtml(props) {
@@ -30,17 +31,13 @@ function _apiKeysBuildHtml(props) {
   var focusKey = props && props.focusKey ? String(props.focusKey) : '';
   var cards = infos.map(function (info) {
     var currentValue = _apiKeysCurrentValue(info.keyName);
-    var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-    var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-    var hasDevKey = isDev && !!(devKeys[info.keyName] && String(devKeys[info.keyName]).trim());
-    var hasKey = currentValue.trim().length > 0 || hasDevKey;
-    var maskedTail = hasKey
-      ? '••••••••' + (currentValue ? currentValue.slice(-4) : devKeys[info.keyName].slice(-4))
-      : 'Paste your API key…';
+    var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+    var status = statusMap[info.keyName] || { configured: false, masked: '' };
+    var hasKey = !!status.configured;
+    var maskedTail = hasKey ? (status.masked || '••••••••') : 'Paste your API key…';
     var message = bridge && typeof bridge.validationMessage === 'function'
       ? bridge.validationMessage(info, currentValue)
       : { tone: 'neutral', text: '' };
-    if (hasDevKey && !currentValue.trim()) message = { tone: 'ok', text: '✓ Active via developer .env config' };
     var isFocused = focusKey === info.keyName;
     return ''
       + '<article class="api-cfg-card' + (isFocused ? ' is-focused' : '') + '" data-api-config-card="' + _apiKeysEscape(info.keyName) + '">'
@@ -54,7 +51,8 @@ function _apiKeysBuildHtml(props) {
       +   '<div class="api-cfg-field">'
       +     '<label for="api-cfg-input-' + _apiKeysEscape(info.keyName) + '">API key</label>'
       +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
-      +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="' + _apiKeysEscape(currentValue) + '" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" />'
+      +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" />'
+
       +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">👁️</button>'
       +     '</div>'
       +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
@@ -112,23 +110,17 @@ function _apiKeysSetValidation(slotEl, keyName, value) {
 function _apiKeysUpdateSummary(slotEl) {
   var bridge = _apiKeysBridge();
   var infos = bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [];
-  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
-  var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-  var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+  var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
   var configured = infos.filter(function (info) {
-    return !!String(keys[info.keyName] || '').trim()
-      || (isDev && !!String(devKeys[info.keyName] || '').trim());
+    return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
   }).length;
   var summary = slotEl.querySelector('[data-api-config-summary]');
   if (summary) summary.textContent = configured + ' of ' + infos.length + ' providers configured';
 }
 
 function _apiKeysUpdateCardStatus(slotEl, keyName) {
-  var keys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
-  var isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-  var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-  var configured = !!String(keys[keyName] || '').trim()
-    || (isDev && !!String(devKeys[keyName] || '').trim());
+  var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+  var configured = !!(statusMap[keyName] && statusMap[keyName].configured);
   var status = slotEl.querySelector('[data-api-config-status="' + keyName + '"]');
   if (!status) return;
   status.classList.toggle('is-configured', configured);

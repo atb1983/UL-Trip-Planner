@@ -1475,15 +1475,11 @@
     var config = (typeof window !== 'undefined' && window.MAP_CONFIG) || {};
     var routing = config.routing || {};
     var key = '';
-    if (typeof window !== 'undefined' && window.currentPluginsApiKeys) {
-      key = (window.currentPluginsApiKeys.openrouteservice || '').trim();
-    }
-    if (!key) {
-      key = (localStorage.getItem(routing.apiKeyStorageKey || 'openrouteservice_api_key') || '').trim();
-    }
-    if (!key && typeof window !== 'undefined' && window.__developerEnvApiKeys) {
-      key = (window.__developerEnvApiKeys.openrouteservice || '').trim();
-    }
+    // Raw provider credentials are intentionally unavailable in the browser.
+    // Route fetching must use the future authenticated server proxy.
+    key = '';
+    // Do not fall back to browser storage or developer globals: provider
+    // credentials must be consumed by a server-owned routing adapter.
     if (!key) {
       _toast(_t('panel.map.needApiKey', 'Add a free OpenRouteService API key in Preferences → API Keys for real routes.'), 'warn');
       // Fall back to haversine estimates

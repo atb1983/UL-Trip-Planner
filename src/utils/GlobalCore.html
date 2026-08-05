@@ -532,15 +532,12 @@
     // — the helper below is a tiny one-off RPC and adding it to the
     // cache would require threading apiKeys alongside devEnvKeys.
     const tryGate = (data) => {
-      const apikeys = (data && data.apiKeys) || {};
-      const devKeys = (data && data.devEnvKeys) || {};
-      const isDev = !!(data && data.isDeveloper);
-      const userKeySet = !!(apikeys.ipgeolocation && String(apikeys.ipgeolocation).trim());
-      const devEnvSet = isDev && !!(devKeys.ipgeolocation && String(devKeys.ipgeolocation).trim());
+      const status = (data && data.status) || {};
+      const keyConfigured = !!(status.ipgeolocation && status.ipgeolocation.configured);
       // Dev user OR non-dev with the key saved → no modal needed. The
       // existing Phase 10/13 dev-env fallback on the server covers devs;
       // user-saved keys cover everyone else.
-      if (userKeySet || devEnvSet) {
+      if (keyConfigured) {
         proceed();
         return;
       }
@@ -573,7 +570,7 @@
       proceed();
       return;
     }
-    fetch('/api/auth/api-keys')
+    fetch('/api/auth/api-key-status')
       .then(r => (r && typeof r.json === 'function') ? r.json() : {})
       .then(tryGate)
       .catch(() => proceed()); // network fail / 401 / etc → silent fallback to manual entry
@@ -657,13 +654,10 @@
       if (!meta) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
       const keyName = meta.keyName;
       if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
-      const userKeys = (typeof window !== 'undefined' && window.currentPluginsApiKeys) || {};
-      const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+      const statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
       const isDeveloper = (typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper()) || !!(window.currentUser && window.currentUser.isDeveloper);
-      const userSaved = !!(userKeys[keyName] && String(userKeys[keyName]).trim());
-      if (userSaved) return { available: true, demo: false, keyName, reason: 'user-key' };
-      const devEnvSet = isDeveloper && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
-      if (devEnvSet) return { available: true, demo: false, keyName, reason: 'dev-env' };
+      const configured = !!(statusMap[keyName] && statusMap[keyName].configured);
+      if (configured) return { available: true, demo: false, keyName, reason: 'server-status' };
       if (meta.storageKey) {
         try {
           const v = localStorage.getItem(meta.storageKey);

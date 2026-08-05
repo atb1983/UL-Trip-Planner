@@ -522,7 +522,7 @@
     const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
       ? (window.globalGetPluginKeysMap()[p.id] || null)
       : null;
-    const hasKey = keyInfo ? ((userApiKeys || {})[keyInfo.keyName] || '').trim().length > 0 : true;
+    const hasKey = keyInfo ? !!((userApiKeys || {})[keyInfo.keyName] && (userApiKeys || {})[keyInfo.keyName].configured) : true;
     // Phase 13.7 — semantics change: a plugin whose key is missing is no
     // longer HARD-locked (the prior hard-lock blocked the switch and
     // forced the plugin off). Below we track the new variable as
@@ -611,7 +611,7 @@
     var cardClickAttr = 'data-plugin-card-click="' + p.id + '"';
     // derives demo-mode state live via window.PluginKeyAvailability.
     // computeStatus which keeps it in sync after persistApiKey updates
-    // window.currentPluginsApiKeys (so when a user adds a key, then
+    // the status-only cache (so when a user adds a key, then
     // toggles a plugin OFF→ON, the toast correctly reads "available,
     // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
@@ -814,9 +814,7 @@
   }
 
   function renderApiKeysPanel(userApiKeys) {
-    const keys = userApiKeys || window.currentPluginsApiKeys || {};
-    const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-    const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    const status = userApiKeys || {};
     return `
       <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <div class="pref-section-header">
@@ -837,8 +835,7 @@
         <div class="pref-section-body">
           <div class="pref-api-overview-grid">
             ${API_KEY_INFO.map(function (info) {
-              var configured = !!String(keys[info.keyName] || '').trim()
-                || (isDev && !!String(devKeys[info.keyName] || '').trim());
+              var configured = !!(status[info.keyName] && status[info.keyName].configured);
               var cardState = _apiKeyCardState(info);
               var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
               var proBadge = cardState.pro
@@ -1121,8 +1118,8 @@
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     var apiKeysCount = '0/4';
     try {
-      var kk = (typeof window.currentPluginsApiKeys === 'object' && window.currentPluginsApiKeys) || {};
-      var configured = API_KEY_INFO.filter(function(info){ return (kk[info.keyName] || '').trim().length > 0; }).length;
+      var kk = (typeof window.__apiKeyStatus === 'object' && window.__apiKeyStatus) || {};
+      var configured = API_KEY_INFO.filter(function(info){ return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
       apiKeysCount = configured + '/' + API_KEY_INFO.length;
     } catch (e) { apiKeysCount = '0/' + API_KEY_INFO.length; }
     return `
@@ -1633,18 +1630,14 @@
   }
 
   function fetchUserApiKeys() {
-    // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys into
-    // `effectiveApiKeys` (dev-priority, user-floor). Prefer it; legacy
-    // `data.apiKeys` is the floor for old backends that haven't shipped
-    // the merge yet. The returned shape stays
-    // `{ openweather, nasa, ipgeolocation, openrouteservice }` on every
-    // path (never `undefined`), so consumers like renderPluginsPanel
-    // can index straight in.
+    // Status-only contract: preferences and extension availability need only
+    // configured/masked state, never raw credentials. Raw values remain in
+    // the input/save flow until the provider-consumer migration is complete.
     if (typeof fetch !== 'function') return Promise.resolve({});
     return new Promise(resolve => {
-      fetch('/api/auth/api-keys')
+      fetch('/api/auth/api-key-status')
         .then(res => (res && typeof res.json === 'function') ? res.json() : ({}))
-        .then(data => resolve((data && (data.effectiveApiKeys || data.apiKeys)) || {}))
+        .then(data => resolve((data && data.status) || {}))
         .catch(() => resolve({}));
     });
   }
@@ -2458,7 +2451,7 @@
         // Phase 13.7 — derive demo-mode state LIVE from
         // PluginKeyAvailability.computeStatus. This is the single
         // source of truth, so a persistApiKey write to
-        // window.currentPluginsApiKeys is reflected immediately: the
+        // the status-only cache is reflected immediately: the
         // user adding an API key, then toggling a previously-key-missing
         // plugin OFF→ON, no longer receives a stale "Running in Demo
         // Mode" toast. The fallback to null keeps the handler safe if
@@ -2589,12 +2582,7 @@
         if (!val && input.dataset.userEdited !== 'true') {
           val = input.getAttribute('data-current-value') || '';
         }
-        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
-        const msg = (hasDevKey && !val)
-          ? { tone: 'ok', text: '✓ Active via developer .env config' }
-          : validationMessage(info, val);
+        const msg = validationMessage(info, val);
         const hintEl = root.querySelector('div[data-api-validation="' + keyName + '"]');
         if (hintEl) {
           hintEl.textContent = msg.text;
@@ -2619,10 +2607,10 @@
         if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
         // Confirmation gate: clearing a key the user previously set is a
         // destructive action (dependent plugins stop working). Compare
-        // against the cached currentPluginsApiKeys — the input.value is
+        // against the narrow save adapter cache — the input.value is
         // always empty for unedited fields, so checking the input alone
         // would falsely prompt when the user blurs without editing.
-        const cachedValue = ((window.currentPluginsApiKeys || {})[keyName] || '').trim();
+        const cachedValue = ((window.__userApiKeysForSave || {})[keyName] || '').trim();
         const trimmed = (input.value || '').trim();
         if (cachedValue && !trimmed) {
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
@@ -2922,7 +2910,7 @@
 
   // Persist a single API key (alongside the staged values from the other
   // two inputs) to /api/auth/api-keys. On success, refresh the status pill
-  // and the masked placeholder, update window.currentPluginsApiKeys, flash
+  // and the masked placeholder, update the status-only cache, flash
   // the Auto-saved chip, and surface a small toast — same UX as the legacy
   // globalSaveSingleApiKey but stays inside the Prefs modal.
   //
@@ -2948,18 +2936,10 @@
         return;
       }
     }
-    // CRITICAL: payload MUST seed from the in-memory cache, NOT iterate
-    // every input. Inputs render with `placeholder` set to the masked key
-    // tail but `input.value === ''` (we never repopulate the value
-    // attribute for security — a shoulder-surfer could otherwise read it
-    // out of DevTools). Reading input.value for unedited fields would
-    // send `''` and the server's `/api/auth/api-keys` replace-merge would
-    // wipe those sibling keys. Always start from window.currentPluginsApiKeys.
-    const payload = { ...(window.currentPluginsApiKeys || {}) };
-    // Now write the field actually being saved — `value` is the string
-    // passed by the caller (the input's current content); fall back to
-    // '' so a key clear still works.
-    payload[keyName] = value || '';
+    // Inputs render with an empty value and a masked placeholder. Send only
+    // the field being changed; the server merges it with the encrypted
+    // sibling values so the browser never needs a raw-key cache.
+    const payload = { [keyName]: value || '' };
     return fetch('/api/auth/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2976,31 +2956,20 @@
           }
           return;
         }
-        // Phase 36 PR-N — trust the server's freshly merged
-        // `effectiveApiKeys` for the runtime view of
-        // `currentPluginsApiKeys` instead of locally merging the
-        // just-sent payload. Dev users get their .env key back as the
-        // effective runtime key, even if the just-sent
-        // user.apiKeys.<key> is blank. Fall back to the local payload
-        // for pre-PR-N backends.
-        window.currentPluginsApiKeys = {
-          ...(window.currentPluginsApiKeys || {}),
-          ...((data && data.effectiveApiKeys) || payload)
-        };
-        const isDev = typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper();
-        const devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
-        const hasDevKey = isDev && !!(devKeys[keyName] && String(devKeys[keyName]).trim());
+        // Refresh only the status DTO. The response intentionally does not
+        // contain effectiveApiKeys or any raw credential.
+        window.__apiKeyStatus = (data && data.status) || window.__apiKeyStatus || {};
+        const statusEntry = window.__apiKeyStatus[keyName] || { configured: false, masked: '' };
         const pill = root.querySelector('[data-api-status="' + keyName + '"]');
         const matchingInput = root.querySelector('input[data-api-key-input="' + keyName + '"]');
         if (pill) {
-          if (trimmed.length > 0 || hasDevKey) {
-            pill.textContent = hasDevKey && trimmed.length === 0 ? '✓ Configured (.env)' : '✓ Configured';
+          if (statusEntry.configured) {
+            pill.textContent = '✓ Configured';
             pill.style.background = 'rgba(16,185,129,0.15)';
             pill.style.color = '#10b981';
             if (matchingInput) {
-              const displayVal = trimmed || (hasDevKey ? devKeys[keyName] : '');
-              matchingInput.placeholder = '••••••••' + displayVal.slice(-4);
-              matchingInput.setAttribute('data-current-value', trimmed);
+              matchingInput.placeholder = statusEntry.masked || '••••••••';
+              matchingInput.setAttribute('data-current-value', '');
               delete matchingInput.dataset.userEdited;
             }
           } else {
@@ -3019,9 +2988,7 @@
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.saved', info.displayName + ' API key saved.'), 'success');
         }
-        // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
-        // has been updated — if this save was triggered from a banner click, the banner
-        // should disappear; if it was a manual edit, the banner should reflect the new state.
+        // Re-evaluate status-only dashboard indicators after the save.
         if (typeof window.globalCheckMissingApiKeys === 'function') {
           try { window.globalCheckMissingApiKeys(); } catch (e) { /* banner is best-effort */ }
         }
@@ -3063,13 +3030,10 @@
   };
 
   window.globalRefreshApiKeyOverview = function () {
-    var keys = window.currentPluginsApiKeys || {};
-    var isDev = typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper();
-    var devKeys = window.__developerEnvApiKeys || {};
+    var statusMap = window.__apiKeyStatus || {};
     document.querySelectorAll('[data-api-overview-status]').forEach(function (status) {
       var keyName = status.getAttribute('data-api-overview-status');
-      var configured = !!String(keys[keyName] || '').trim()
-        || (isDev && !!String(devKeys[keyName] || '').trim());
+      var configured = !!(statusMap[keyName] && statusMap[keyName].configured);
       status.classList.toggle('is-configured', configured);
       status.classList.toggle('is-missing', !configured);
       status.textContent = configured ? '✓' : '•';
@@ -5955,13 +5919,10 @@
     var tier = userPro ? 'pro' : 'basic';
 
     // API-key status summary — counts configured keys (incl. developer .env).
-    var keys = (window.currentPluginsApiKeys || window.__userApiKeys || {});
-    var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    var statusMap = window.__apiKeyStatus || {};
     var totalKeys = API_KEY_INFO.length;
     var setKeys = API_KEY_INFO.filter(function (info) {
-      var v = (keys[info.keyName] || '').trim();
-      var dv = (devKeys[info.keyName] || '').toString().trim();
-      return v.length > 0 || dv.length > 0;
+      return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
     }).length;
     var keyStatusClass = setKeys === 0 ? 'is-empty' : (setKeys === totalKeys ? 'is-complete' : 'is-partial');
     var keyStatusLabel = setKeys === 0
@@ -6105,7 +6066,9 @@
         var tiers = results[0], userApiKeys = results[1];
         try {
           // Cache keys so plugin key-status derivations stay in sync.
-          window.currentPluginsApiKeys = userApiKeys || {};
+          // The status-only response is safe to retain for availability
+          // indicators. Do not copy it into the legacy raw-key global.
+          window.__apiKeyStatus = userApiKeys || {};
           content.innerHTML = renderSectionPanels(tiers || {}, userApiKeys || {});
           var main = root.querySelector('[data-pref-main]');
           if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);

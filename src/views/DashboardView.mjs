@@ -405,6 +405,9 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
 // omitted because they are always-on.
+// NOTE: this static map is only a FALLBACK — at runtime the authoritative
+// slot→plugin ownership comes from window.pluginList (generated from
+// fixtures/plugin-surfaces.json5) via _resolveDynamicWidgetSurfaces().
 var WIDGET_PLUGIN_MAP = {
   'slot-forecast': 'weather',
   'slot-saved-routes': 'map',
@@ -414,7 +417,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-inspiration': 'inspiration',
   'slot-tips': 'tips',
   'slot-history': 'history',
-  'slot-support': 'donate',
+  'slot-support': 'system',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'achievements',
   'slot-map': 'map',
@@ -422,8 +425,8 @@ var WIDGET_PLUGIN_MAP = {
   'slot-pitch': 'pitch',
   'slot-gear-closet': 'gearManager',
   'slot-pack-weight': 'gearManager',
+  'slot-hydration': 'hydration',
   'slot-elevation': null,
-  'slot-hydration': null,
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -437,7 +440,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Inspiration': 'inspiration',
   'Tips': 'tips',
   'TripHistory': 'history',
-  'Support': 'donate',
+  'Support': 'system',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
   'Achievements': 'achievements',
@@ -447,7 +450,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'GearCloset': 'gearManager',
   'PackWeightSummary': 'gearManager',
   'ElevationProfile': 'map',
-  'HydrationTracker': null,
+  'HydrationTracker': 'hydration',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.

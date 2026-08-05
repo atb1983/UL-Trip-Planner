@@ -26,6 +26,11 @@ const path = require('node:path');
   assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'hiker@example.com' }).success, true);
   assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'not-an-email' }).success, false);
   assert.equal(schemas.apiKeysSchema.safeParse({ openweather: 'x'.repeat(501) }).success, false);
+  assert.match(routeSource, /router\.get\('\/api-key-status', requireAuth/);
+  assert.match(routeSource, /res\.json\(\{ status: buildApiKeyStatusDto\(effectiveApiKeys\) \}\)/);
+  const statusRouteSource = routeSource.slice(routeSource.indexOf("router.get('/api-key-status'"), routeSource.indexOf("router.get('/api-keys'"));
+  assert.doesNotMatch(statusRouteSource, /res\.json\(\{[^}]*\b(?:apiKeys|effectiveApiKeys|devEnvKeys)\b/s,
+    'status route does not serialize raw or effective key maps');
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: { theme: 'dark' } }).success, true);
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: 'x' }).success, false);
   assert.equal(schemas.resetPasswordSchema.safeParse({ token: 'token', password: 'a-secure-password' }).success, true);

@@ -1,0 +1,36 @@
+- if a plugin is now enabled (after being dsisable), we should make the widget visible automatically
+- if preferences -> select all , we should show a toast about this , same as per hidding
+- the 👋
+Finish setting up your workspace
+
+You can do these whenever you’re ready. Your dashboard works without completing them.
+📍
+Set your home baseAbout 30 seconds
+Get local forecasts, sunrise/sunset, and nearby discoveries.
+🔑
+Enable live weatherAbout 1 minute
+Add an OpenWeather key for live forecasts. Demo weather remains available.
+⛺
+Set up your Gear ClosetAbout 2–5 minutes
+Use defaults, import your own gear, or start with an empty closet.  works but only if the user closes and opens the app. we should listen to the preferences or enabled (or disabled) plugins in order to show or hide this without restarting
+- lunar widget we get "Current phase
+Full Moon
+--%
+illuminated
+" can we fix the --% part?
+
+- Message: 🚨 _tdsSet is not defined
+Location: http://127.0.0.1:3000/ : Line 93128, col 3
+
+Failing snippet:
+Line 93128, col 3
+
+Full stack:
+_setCelGroupMode@http://127.0.0.1:3000/:93128:3
+celestialPanelMount/<@http://127.0.0.1:3000/:94061:27
+
+
+- Lunar Forecast condesed version, Dark-Sky Windows´s part lack of css or style
+- Lunar forecast full version "<div class="lunar-page-nav"><button class="lunar-page-btn lunar-page-btn--disabled" id="lunar-page-prev" type="button" disabled=""><span aria-hidden="true">◀</span> Prev</button><span class="lunar-page-label"><span aria-hidden="true">📅</span> Current Period</span><button class="lunar-page-btn lunar-page-btn--right" id="lunar-page-next" type="button">Next <span aria-hidden="true">▶</span></button></div>". lack of css or style
+
+- 

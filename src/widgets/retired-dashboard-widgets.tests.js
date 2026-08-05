@@ -45,7 +45,9 @@ if (celestialPro.length < 3) {
 // Dashboard widgets must also be represented in the gallery catalogue;
 // otherwise they can render on the dashboard but cannot be configured.
 const requiredGalleryWidgets = [
-  { id: 'slot-hydration', pluginId: 'nutrition', label: 'Hydration & Nutrition' },
+  // Hydration & Nutrition widget is owned by the dedicated `hydration`
+  // plugin (2026-08 split from nutrition — see docs/widget-plugin-architecture.md).
+  { id: 'slot-hydration', pluginId: 'hydration', label: 'Hydration & Nutrition' },
   { id: 'slot-saved-routes', pluginId: 'map', label: 'Saved Routes' },
   { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
 ];
