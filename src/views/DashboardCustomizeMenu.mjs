@@ -131,8 +131,74 @@
     }
   }
 
+  // ── Plugin enablement — mirrors DashboardView._isWidgetPluginEnabled ──
+  // The customize list must not show widgets whose owning plugin is
+  // disabled (or Pro-locked for the current tier). Relying on slot
+  // innerHTML is unreliable: globalArrangeDashboardWidgets empties
+  // disabled slots, but mountSlots(secGrid) re-populates them after the
+  // visibility loop, so a content check alone lets hidden widgets back
+  // into the list. Gating on the plugin id (same contract the arrange
+  // function uses to hide them) is the source of truth.
+  function _resolvePluginMap() {
+    var map = {};
+    try {
+      var catalog = (typeof window !== 'undefined' && (window.pluginList || (typeof window.globalGetPluginCatalog === 'function' && window.globalGetPluginCatalog()))) || [];
+      if (Array.isArray(catalog)) {
+        for (var i = 0; i < catalog.length; i++) {
+          var p = catalog[i];
+          if (p && p.surfaces && Array.isArray(p.surfaces.widget)) {
+            for (var j = 0; j < p.surfaces.widget.length; j++) {
+              var w = p.surfaces.widget[j];
+              if (w && w.slot && p.id) map[w.slot] = p.id;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    // Secondary: canonical widget catalogue (id → pluginId).
+    try {
+      if (typeof window !== 'undefined' && Array.isArray(window.__WIDGETS_CATALOGUE)) {
+        for (var k = 0; k < window.__WIDGETS_CATALOGUE.length; k++) {
+          var wd = window.__WIDGETS_CATALOGUE[k];
+          if (wd && wd.id && wd.pluginId && !map[wd.id]) map[wd.id] = wd.pluginId;
+        }
+      }
+    } catch (_) {}
+    return map;
+  }
+
+  function _isSlotWidgetEnabled(slotId, pluginMap) {
+    var pluginId = pluginMap[slotId];
+    if (!pluginId) return true;
+    try {
+      // Canonical shared gate (widget-persistence.mjs) first.
+      if (typeof window !== 'undefined' && window.__wg &&
+          typeof window.__wg.pluginEnabled === 'function') {
+        return window.__wg.pluginEnabled(pluginId);
+      }
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        return window.globalIsPluginEnabled(pluginId);
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem('plugin_' + pluginId) !== 'false';
+      }
+    } catch (_) {}
+    // Pro-tier gate: same rule as the arrange function — a Pro plugin is
+    // hidden for non-Pro users even when enabled.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalGetUserTier === 'function') {
+        var tier = window.globalGetUserTier();
+        var cat = (typeof window.globalGetPluginCatalog === 'function')
+          ? window.globalGetPluginCatalog().find(function (p) { return p.id === pluginId; })
+          : null;
+        if (cat && cat.tier === 'pro' && tier !== 'pro') return false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
   // ── Section builder — live DOM order = dashboard display order ──
-  function _appendSection(menu, label, grid, vis, isFirstSection) {
+  function _appendSection(menu, label, grid, vis, isFirstSection, pluginMap) {
     if (!grid || typeof grid.querySelectorAll !== 'function') return 0;
     var slotEls = grid.querySelectorAll('[data-widget]');
     var items = [];
@@ -142,9 +208,14 @@
       var name = slot.getAttribute('data-widget');
       var slotId = slot.getAttribute('id');
       if (!name || !slotId) continue;
-      // Plugin-disabled / unmounted slots carry no widget content
-      // (globalArrangeDashboardWidgets empties them) — skip so the
-      // list only shows widgets the user can actually toggle.
+      // Plugin-disabled / Pro-locked slots must never appear — checked
+      // against the plugin id (see _isSlotWidgetEnabled), NOT innerHTML,
+      // because mountSlots re-populates disabled slots after the arrange
+      // loop empties them.
+      if (pluginMap && !_isSlotWidgetEnabled(slotId, pluginMap)) continue;
+      // Secondary guard: genuinely unmounted slots (no content at all)
+      // stay out of the list — a disabled plugin that also failed to
+      // mount should not be toggleable.
       var hasContent = false;
       try {
         var html = slot.innerHTML || '';
@@ -216,11 +287,12 @@
 
     var focusGrid = document.getElementById('dw-focus-grid');
     var secGrid = document.getElementById('dw-secondary-grid');
+    var pluginMap = _resolvePluginMap();
     var focusCount = _appendSection(
-      menu, _t('dashboard.customize.focus', '🎯 Focus'), focusGrid, vis, true
+      menu, _t('dashboard.customize.focus', '🎯 Focus'), focusGrid, vis, true, pluginMap
     );
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false
+      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap
     );
     if (!focusCount && !secCount) {
       var empty = document.createElement('div');

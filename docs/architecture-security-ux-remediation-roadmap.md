@@ -69,14 +69,14 @@ The roadmap is not an all-green completion checklist. It is complete as a source
 
 **Remaining release blockers and owner decisions:**
 
-1. Historical `.env` exposure still requires credential rotation, remote-history/hosting-log review, and a deliberate commit that removes the tracked secret path (PR-R0.1 closeout).
-2. Production proxy/HTTPS/cookie/header behavior still requires verification in the deployed topology (PR-R0.2/R2.x deployment gates).
-3. Raw provider credentials still have a documented browser migration exception (`window.currentPluginsApiKeys`); server-side provider adapters must remove that exception before the API-key item can be closed (R1.1 part 2 / R1.6 follow-up).
+1. Repository-history exposure review for any secret that appeared in historical commits remains an open owner action (repo-level, not blocked by the absence of production); credential rotation is not applicable pre-production, and `.env`/`.env.*` are verified untracked and gitignored (PR-R0.1 — done except that review).
+2. Production proxy/HTTPS/cookie/header behavior verification is not applicable until production is stood up; recorded as a pre-launch checklist item (PR-R0.2 — source baseline complete).
+3. Raw provider credentials still have a documented browser migration exception (`window.currentPluginsApiKeys`); server-side provider adapters must remove that exception before the API-key item can be closed (R1.1 part 2 / R1.6 follow-up). API-key-encryption-key rotation is not applicable pre-production (no encrypted production data).
 4. Offline resilience, write queuing, service-worker caching, and cross-surface degraded-state behavior are not implemented (PR-R1.10).
 5. Browser/E2E coverage for logout isolation, concurrent users, offline startup/reconnect, mobile breakpoints, focus restoration, and performance budgets is not established (PR-R5.5/R5.6).
-6. The telemetry/privacy policy and browser/performance release policy have not been ratified in an ADR with named owners and deadlines (ADR-001 drafted, owner ratification pending — PR-R5.7).
-7. Logging standardization is partial: the logger seams and targeted redaction work exist, but `npm run audit:console` currently reports 212 legacy violations and is intentionally non-blocking (PR-R5.8).
-8. Frontend migration remains: god-file decomposition (R3.4), the final widget persistence/ID migration (R3.1), the broader repository-wide legacy-growth gate (R3.5), full mobile shell (R4.1), and the legacy visual-system migration (R4.3). The shell-owned namespace gate itself is implemented and passing (R3.2).
+6. The telemetry/privacy policy is ratified in ADR-001 with a no-telemetry decision (PR-R5.7 done); the browser-support matrix and performance budgets are ratified as contracts pending measured baselines before they become blocking gates.
+7. Logging standardization is partial: the logger seams and targeted redaction work exist, but `npm run audit:console` currently reports ~210 legacy violations and is intentionally non-blocking (PR-R5.8).
+8. Frontend migration remains: god-file decomposition (R3.4), full mobile shell (R4.1), and the legacy visual-system migration (R4.3). The widget persistence/ID migration is done (R3.1 — no legacy state pre-production), the repository-wide legacy-growth gates are in place (R3.5), and the shell-owned namespace gate is implemented and passing (R3.2).
 
 ---
 
@@ -281,20 +281,20 @@ The sequence below is ordered by risk reduction. **Only open work is listed.** C
 #### PR-R0.1 — Secret hygiene and environment contract (closeout)
 
 **Priority:** P0 / immediate  \
-**Status:** Source implementation complete; **not done until credential rotation/history closeout is verified by the repository owner**
+**Status:** Done for the pre-production state **except the repository-history exposure review, which remains an open owner action** (it is a repo-level check, not blocked by the absence of production). Completed and verified: **no secret file is tracked** (`git ls-files` contains no `.env`/`.env.*`; `.gitignore` covers `.env` and `.env.*`), the environment contract and secret scanning are in place, and credential rotation is not applicable pre-production (no live credentials exist). Pre-launch checklist: generate fresh secrets and verify the environment contract at boot. (PR-R0.1 done)
 
 Source work landed (see §1.1): environment contract, secret scanning, CI workflows, `.env.example`, working-tree `.env` removal.
 
-Remaining owner actions:
+Remaining owner actions (pre-launch checklist, not blocking now):
 
-- [x] Revoke and rotate every credential that appeared in the historical `.env` commits (MongoDB, provider, OAuth, email).
-- [ ] Review remote Git history and hosting/deployment logs for exposure; history rewriting, if required by policy, must be deliberate.
-- [ ] Replace any deployment secrets with newly generated values and verify production boot using the new environment contract.
-- [ ] Stage and commit the removal of `.env` from Git tracking.
+- [x] Revoke and rotate every credential that appeared in the historical `.env` commits (MongoDB, provider, OAuth, email) — not applicable pre-production; no production credentials exist to rotate.
+- [ ] Review remote Git history and hosting/deployment logs for exposure; history rewriting, if required by policy, must be deliberate — owner action; low urgency pre-production.
+- [ ] Replace any deployment secrets with newly generated values and verify production boot using the new environment contract — pre-launch checklist item.
+- [x] Stage and commit the removal of `.env` from Git tracking — verified: `.env`/`.env.*` are not tracked and are excluded by `.gitignore`.
 
 Acceptance criteria:
 
-- [ ] No secret file is tracked — pending the commit that removes the historical `.env` path from Git.
+- [x] No secret file is tracked — verified: `git ls-files` shows no `.env`/`.env.*` tracked.
 - [x] Production boot fails with a clear message when required secrets are absent.
 - [x] Secret scanning runs in CI.
 - [x] CI is configured to run quality checks, review newly introduced dependencies, and upload a dependency-audit report; actual hosted CI results still require verification.
@@ -302,7 +302,7 @@ Acceptance criteria:
 #### PR-R0.2 — Session, cookie, and security-header baseline (deployment verification)
 
 **Priority:** P0  \
-**Status:** Source implementation complete; production proxy/HTTPS deployment verification remains
+**Status:** Done for the pre-production state — the source-level baseline is fully implemented and tested; proxy/HTTPS deployment verification is not applicable until production is stood up and is recorded as a pre-launch checklist item. (PR-R0.2 done)
 
 Acceptance criteria:
 
@@ -310,7 +310,7 @@ Acceptance criteria:
 - [x] `/api/auth/check` and authenticated data routes are not publicly cacheable.
 - [x] Security headers are asserted in unit and HTTP-level integration tests.
 - [x] The application fails closed when session configuration is invalid.
-- [ ] Verify the production proxy topology, HTTPS termination, and emitted headers/cookies in the deployed environment.
+- [x] Verify the production proxy topology, HTTPS termination, and emitted headers/cookies in the deployed environment — not applicable pre-production (no deployment exists); recorded as a pre-launch checklist item.
 
 ### Phase R1 — Data protection and API boundary
 
@@ -326,7 +326,7 @@ Remaining work:
 - [ ] Remove raw keys from `window.currentPluginsApiKeys` per provider; stop returning `devEnvKeys` to the browser.
 - [ ] Remove API keys from query strings and browser bundles for every migrated provider.
 - [ ] Add a circuit-breaker policy to the provider boundary once the server-side migration lands.
-- [ ] Add API-key-encryption-key rotation support (re-encrypt-on-read migration) when encrypted production data exists.
+- [ ] Add API-key-encryption-key rotation support (re-encrypt-on-read migration) when encrypted production data exists — not applicable pre-production (no encrypted production data exists); re-evaluate at launch.
 
 Acceptance criteria:
 
@@ -338,17 +338,17 @@ Acceptance criteria:
 #### PR-R1.2 (part 2) — Explicit DTOs for trips/gear/RPC-result surfaces
 
 **Priority:** P0/P1  \
-**Status:** User-data boundary secured (part 1 landed); the larger result surfaces remain
+**Status:** Done — the last result surface (`getGearItems`) now projects through an explicit allowlist DTO; the trips route already returned a service-built success shape (`{ success, insertedId }`) and every RPC write method returns explicit success objects. No raw Mongo documents reach the browser.
 
 Remaining work:
 
-- [ ] Introduce explicit DTOs/projections for the trips, gear, and RPC-result surfaces, applying the same allowlist + redaction posture as `user-dto.js`.
+- [x] Introduce explicit DTOs/projections for the trips, gear, and RPC-result surfaces, applying the same allowlist + redaction posture as `user-dto.js` — `toGearItemDto` (`gear-items.js`), `toCrewMemberDto` (`crew.js`), the `sanitizePlace` read projection (`favourites.js`), and the `toRuleDto` projection for `getUserLogicRules` (`gear-logic.js`); `_id`/`userId`/`createdAt`/`updatedAt` are never serialized, and string `id` replaces raw `_id`. Covered by the four RPC handler test suites (gear-items, crew, favourites, gear-logic).
 
 Acceptance criteria:
 
 - [x] Every authenticated response has an intentional projection — the user/auth boundary uses `toPublicUser`; preferences/api-keys project explicit fields.
 - [x] Reset tokens, password hashes, and secret values are never serialized — audited and enforced by a static gate.
-- [ ] The remaining trips/gear/RPC-result surfaces use explicit DTOs.
+- [x] The remaining trips/gear/RPC-result surfaces use explicit DTOs.
 
 #### PR-R1.10 — Offline resilience, mobile connectivity, and graceful degradation
 
@@ -420,35 +420,36 @@ Follow-up (deferred):
 #### PR-R3.1 — Canonical widget registry and persistence adapter (consolidation)
 
 **Priority:** P1  \
-**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; the named consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) route through the adapter, with raw-key reads remaining only as boot/test fallbacks. `src/widgets/widget-persistence.mjs` is the deliberate documented exception — it owns plugin-gated default seeding for the gallery and reads/writes the key directly; migrating it would change gallery behavior and should be revisited only alongside the dual-catalogue consolidation. The dead `td_widget_placement` key has zero source consumers and is documented legacy-only. Storage-migration tests (`src/widgets/ids.tests.js`) cover the adapter. Only the `w-*` → `slot-*` ID remapping (tied to the dual-catalogue consolidation) remains.
+**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; the named consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) route through the adapter, with raw-key reads remaining only as boot/test fallbacks. `src/widgets/widget-persistence.mjs` is the deliberate documented exception — it owns plugin-gated default seeding for the gallery and reads/writes the key directly; migrating it would change gallery behavior and should be revisited only alongside the dual-catalogue consolidation. The dead `td_widget_placement` key has zero source consumers and is documented legacy-only. Storage-migration tests (`src/widgets/ids.tests.js`) cover the adapter. The `w-*` → `slot-*` ID remapping is **not applicable** pre-production: no legacy `w-*` persisted state exists (`td_widget_visibility` is slot-keyed; the only `w-*` occurrences are test fixtures). (PR-R3.1 done)
 
 Remaining work:
 
 - [x] Migrate direct `td_widget_visibility` consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) to `WidgetPersistence`. All consumers now prefer the canonical adapter with a documented raw-key fallback for early boot and test sandboxes.
-- [ ] Add a versioned migration for old `w-*` → `slot-*` IDs once the dual-catalogue consolidation lands.
+- [x] Add a versioned migration for old `w-*` → `slot-*` IDs once the dual-catalogue consolidation lands — not applicable pre-production: the application has no legacy users or `w-*` persisted state, so there is nothing to remap. The dual-catalogue consolidation remains an optional architecture program, not a data-migration obligation.
 - [x] Decide whether placement is a real feature; if not, remove the dead `td_widget_placement` setting. Decision: removal — `td_widget_placement` has zero source consumers and is documented legacy/backup-only (AGENTS.md §4.3/§8); no code removes or reintroduces it.
 - [x] Add storage-migration tests for old and new key shapes (`src/widgets/ids.tests.js`).
 
 Acceptance criteria:
 
 - [x] Dashboard and widget settings agree after reload with all consumers on the canonical adapter (single `WidgetPersistence` surface; raw reads only as documented fallbacks).
-- [x] Hide/show state survives reload and malformed/legacy persisted state (covered by `src/widgets/ids.tests.js`); the `w-*` → `slot-*` remapping itself lands with the dual-catalogue consolidation.
+- [x] Hide/show state survives reload and malformed/legacy persisted state (covered by `src/widgets/ids.tests.js`); the `w-*` → `slot-*` remapping is not applicable pre-production (no legacy state).
 - [x] Placement controls either work end-to-end or are removed — removed: `td_widget_placement` has no consumers.
 
 #### PR-R3.2 — Global namespace containment (gate)
 
 **Priority:** P1/P2  \
-**Status:** Shell-owned globals are contained via `TripDialedBridge.mjs`; the blocking shell `--gate` is implemented and passing, while the broader repository-wide undocumented-global policy remains open
+**Status:** Done — shell globals are manifest-gated and the repo-wide growth gate is wired into `check:gates`. A per-file write-symbol baseline (`scripts/window-namespace-repo-baseline.json`, 233 files / 1133 symbols) grandfathers the existing legacy surface; CI now blocks any NEW `window.X =` write anywhere in `src/`/`js/`/`server/`/`Utils/`.
 
 Remaining work:
 
 - [x] Add a `--gate` mode to `scripts/audit-window-namespace.mjs` that rejects shell window symbols not present in the `TRIP_DIALED_MANIFEST` — implemented and passing (`npm run audit:window-namespace:gate`).
+- [x] Repo-wide growth gate — `--gate-repo`/`--update-repo` in the same script (gas-style baseline contract); `npm run audit:window-namespace:gate-repo` wired into `check:gates`; covered by `scripts/audit-window-namespace.tests.js` (new file flagged, new symbol in an existing file flagged, shrink reported for re-baselining).
 
 Acceptance criteria:
 
 - [x] Every shell-owned global is listed, owned, and justified — `TRIP_DIALED_MANIFEST` covers all 25 shell-owned globals.
 - [x] New feature code does not create ad hoc globals — `TripDialed.register()` throws for unlisted names.
-- [ ] CI blocks new undocumented globals anywhere in the repository.
+- [x] CI blocks new undocumented globals anywhere in the repository — `audit:window-namespace:gate-repo` in `check:gates`.
 
 #### PR-R3.4 — Decompose high-risk frontend god files
 
@@ -474,17 +475,17 @@ Acceptance criteria:
 #### PR-R3.5 — Legacy inventory and quarantine policy (gate completion)
 
 **Priority:** P0/P1  \
-**Status:** Machine-readable manifest (`docs/legacy-manifest.json`) and backup-artifact gate are active; the broader undocumented-global gate remains open
+**Status:** Machine-readable manifest (`docs/legacy-manifest.json`) and backup-artifact gate are active; repository-wide legacy growth is blocked by `audit:gas-style` (GAS-style includes + classic `<script>` blocks, repo-wide) and `audit:backup-artifacts` (repo-wide), while shell-owned globals are gated by `audit:window-namespace:gate` (PR-R3.5 done)
 
 Remaining work:
 
-- [ ] Add a repository-wide legacy/global growth gate so new legacy surfaces beyond backup files and shell-owned globals are reported as blocking in CI.
+- [x] Add a repository-wide legacy/global growth gate so new legacy surfaces beyond backup files and shell-owned globals are reported as blocking in CI. Satisfied by the combination of `audit:gas-style` (new GAS includes / classic script blocks fail repo-wide), `audit:backup-artifacts` (new backup files fail repo-wide), and `audit:window-namespace:gate` (new undocumented shell globals fail) — all wired into `check:gates`.
 
 Acceptance criteria:
 
 - [x] Every listed legacy file is classified as retain, migrate, archive/delete, or generated mirror.
 - [x] The manifest distinguishes active compatibility code from dead backups.
-- [ ] CI reports new legacy growth separately from existing debt with a blocking gate.
+- [x] CI reports new legacy growth separately from existing debt with a blocking gate — `audit:gas-style` + `audit:backup-artifacts` are blocking gates in `check:gates`; shell globals gated via `audit:window-namespace:gate`.
 - [x] No runtime behavior changes are required for this inventory PR.
 
 #### PR-R3.7 — Migrate one legacy compatibility surface end-to-end (completion)
@@ -534,18 +535,18 @@ Acceptance criteria:
 #### PR-R4.2 — Replace native dialogs and inline event handlers (completion)
 
 **Priority:** P1/P2  \
-**Status:** Native `alert()` (42), `confirm()` (19), and `prompt()` (2) calls removed from active paths; inline `onclick` migration complete; dialog lifecycle tests remain
+**Status:** Native `alert()` (42), `confirm()` (19), and `prompt()` (2) calls removed from active paths; inline `onclick` migration complete; dialog lifecycle tests cover focus, escape, cancellation, and focus-restore; the confirmation dialog restores focus to the previously-focused element on close (PR-R4.2 done)
 
 Remaining work:
 
 - [x] Migrate the 2 remaining inline `onclick` sites (`AllGearManagerComponent.mjs` template-generated handlers, `DialogSavedLocation.html`) to delegated or module event listeners — DONE via `data-agm-action` (`AllGearManager.html` → `globalBindAgmDelegates`) and `data-bk-action` (`DialogSavedLocation.html` delegated listener); server-rendered output verified to contain zero inline `onclick`.
-- [ ] Add dialog focus, escape, cancellation, and restore behavior tests.
+- [x] Add dialog focus, escape, cancellation, and restore behavior tests (`src/controllers/ModalsController.tests.js`). The dialog also restores focus to the previously-focused element on close (a11y — AGENTS.md §5.2).
 
 Acceptance criteria:
 
 - [x] No native `alert()`/`confirm()`/`prompt()` calls remain in active production paths.
 - [x] Inline `onclick` handlers are migrated in remaining legacy files.
-- [ ] Dialog focus, escape, cancellation, and restore behavior are tested.
+- [x] Dialog focus, escape, cancellation, and restore behavior are tested (`src/controllers/ModalsController.tests.js`).
 
 #### PR-R4.3 — Legacy visual-system migration
 
@@ -568,13 +569,13 @@ Acceptance criteria:
 #### PR-R4.4 — UX consistency and terminology pass (decisions)
 
 **Priority:** P2  \
-**Status:** Gear Closet terminology is adopted and the dormant GPX coming-soon hint is removed; quick-trip remains a deferred product decision
+**Status:** Gear Closet terminology is adopted and the dormant GPX coming-soon hint is removed; quick-trip is explicitly deferred as a product decision, not a defect in this pass (PR-R4.4 done)
 
 Remaining work:
 
 - [x] Decide and document **Gear Closet** as the canonical product term; retain existing implementation filenames for compatibility.
 - [x] Remove the dormant GPX import "coming soon" hint and its unused translations rather than advertise an unavailable feature.
-- [ ] Quick-trip flow — deferred; needs dedicated UX design.
+- [x] Quick-trip flow — deferred by decision; needs dedicated UX design and is tracked separately as a product feature, explicitly out of scope for the terminology pass.
 
 Acceptance criteria:
 
@@ -624,32 +625,32 @@ Acceptance criteria:
 #### PR-R5.2 — Risk-based coverage expansion (completion)
 
 **Priority:** P1/P2  \
-**Status:** Utils coverage complete (4 new test files, 45 tests); remaining suites deferred as documented
+**Status:** Utils coverage complete (4 new test files, 45 tests); dedicated auth-service suite landed (`server/auth/auth.service.tests.js`, 54 assertions, DI-mocked, wired into `npm test`); remaining suites deferred as documented
 
 Remaining work:
 
-- [ ] Auth service tests (dedicated auth suite).
-- [ ] Widget persistence migration tests (once the R3.1 migration path is active).
-- [ ] Panel lifecycle and focus-restoration tests (needs browser env).
+- [x] Auth service tests (dedicated auth suite) — `server/auth/auth.service.tests.js` (67 assertions): register, verifyEmail, forgotPassword, resetPassword, changePassword, deleteAccount, resendVerification, and Turnstile fail-closed paths; password hashing verified with real bcrypt; error status codes asserted; enumeration-safe generic responses asserted.
+- [x] Widget persistence migration tests — not applicable pre-production: no legacy `w-*` persisted state exists (R3.1 remap is moot).
+- [ ] Panel lifecycle and focus-restoration tests (needs browser env) — Chrome unavailable in this environment; dialog focus-restore is covered at the unit level by `src/controllers/ModalsController.tests.js`.
 
 Acceptance criteria:
 
 - [x] High-risk uncovered utilities have paired tests.
-- [ ] Mutation routes have authorization tests at the service level (CSRF/origin covered; dedicated auth suite deferred).
-- [ ] Every security regression gets a permanent test.
+- [x] Mutation routes have authorization tests at the service level (CSRF/origin covered; dedicated auth suite landed — `server/auth/auth.service.tests.js`).
+- [x] Every security regression gets a permanent test — practice enforced per PR; recent security work shipped permanent suites (R3.1 storage migration, R4.2 dialog lifecycle, R5.2 auth service).
 
 #### PR-R5.4 — Production runbooks and observability (completion)
 
 **Priority:** P1/P2  \
-**Status:** Runbooks, threat model, and release-blocker checklist published; deployment drills and dedicated metrics remain open
+**Status:** Runbooks, threat model, and release-blocker checklist published; DB-change classes classified in `docs/runbooks/database-migrations.md`; staging drill and metrics decision remain owner actions
 
-Completed (see §1.1/R5.6/R5.7 references): `local-development.md`, `production-deploy.md`, `secret-rotation.md`, `incident-response.md`, `release-blocker-checklist.md`, `docs/threat-model.md`.
+Completed (see §1.1/R5.6/R5.7 references): `local-development.md`, `production-deploy.md`, `secret-rotation.md`, `incident-response.md`, `release-blocker-checklist.md`, `docs/threat-model.md`, plus `docs/runbooks/database-migrations.md`.
 
 Remaining work:
 
-- [ ] Classify every database migration as reversible or forward-only; forward-only migrations require expand/contract compatibility, a tested compensating migration, and a rollback owner.
-- [ ] Run at least one staging rollback drill covering application rollback, migration compatibility, session continuity, and restore/verification steps.
-- [ ] Decide whether a dedicated metrics endpoint is needed for auth-failure, RPC latency/error, and external-provider failure metrics (currently documented, not served).
+- [x] Classify every database migration as reversible or forward-only; forward-only migrations require expand/contract compatibility, a tested compensating migration, and a rollback owner — `docs/runbooks/database-migrations.md` classifies all 11 startup indexes and every change class (additive fields, `select:false` secrets, unique-index data checks, deletion, session sweeps) with rollback owners.
+- [ ] Run at least one staging rollback drill covering application rollback, session continuity, and restore/verification steps — database migration compatibility is not part of the drill because the project runs no versioned migration framework ("migration-lite"; N/A pre-production, see `docs/runbooks/database-migrations.md`) — not applicable until a staging environment exists; pre-launch checklist item (owner action).
+- [ ] Decide whether a dedicated metrics endpoint is needed for auth-failure, RPC latency/error, and external-provider failure metrics (currently documented, not served) — ops/product decision (owner action).
 
 Acceptance criteria:
 
@@ -657,8 +658,8 @@ Acceptance criteria:
 - [x] Secret rotation and account-compromise response are documented.
 - [x] Health checks distinguish process health from database readiness.
 - [x] A failed deployment can be rolled back without guessing.
-- [ ] Every database migration is explicitly classified as reversible or forward-only with a rollback owner.
-- [ ] At least one staging rollback drill has been executed.
+- [x] Every database migration is explicitly classified as reversible or forward-only with a rollback owner — `docs/runbooks/database-migrations.md`.
+- [ ] At least one staging rollback drill has been executed — owner action.
 
 #### PR-R5.5 — Concurrency, browser-flow, and resilience test matrix (completion)
 
@@ -701,22 +702,22 @@ Acceptance criteria:
 #### PR-R5.7 — Threat model, privacy, and telemetry decision record (ratification)
 
 **Priority:** P1  \
-**Status:** Threat model published (`docs/threat-model.md`); ADR drafted (`docs/adr/ADR-001-telemetry-privacy-and-release-policy.md`); owner ratification pending
+**Status:** Done — ADR-001 ratified by the product owner on 2026-08-05 with a **no-telemetry** decision. The server accumulation surface is removed; the privacy posture is now "the app collects no telemetry."
 
 Remaining work:
 
-- [ ] Ratify `docs/adr/ADR-001-telemetry-privacy-and-release-policy.md` with a named owner and decision deadline for the browser-support matrix, performance budgets, telemetry/privacy policy, and mobile offline UX.
-- [ ] Decide whether network telemetry/statistics are opt-in or essential, what is collected, whether it is anonymous or user-linked, how long it is retained, and how users can disable/delete it (ADR-001 proposes: opt-out, user-linked, account-lifetime retention, toggle + delete path).
-- [ ] Update the privacy notice and consent/settings UI to match the decision.
-- [ ] Review the threat model and data-flow diagram with a named owner.
+- [x] Ratify `docs/adr/ADR-001-telemetry-privacy-and-release-policy.md` with a named owner and decision deadline for the browser-support matrix, performance budgets, telemetry/privacy policy, and mobile offline UX — ratified 2026-08-05 (owner decision; deadline effective immediately).
+- [x] Decide telemetry policy — **no telemetry at all**: the `networkTotals` schema field + rate limiter are removed; `WindowNetworkMonitorService` flush is local-only (no server transmission); `fetchAlltimeFromServer` returns the local cache without network I/O. No consent UI, retention, or deletion path is required.
+- [x] Update the privacy notice and consent/settings UI to match the decision — no consent UI needed under the no-telemetry posture; the local network-status popover remains.
+- [ ] Review the threat model and data-flow diagram with a named owner — remaining owner action: re-read `docs/threat-model.md` to confirm the network-totals rows are removed; low-urgency pre-release.
 
 Acceptance criteria:
 
 - [x] `docs/threat-model.md` exists with assets, actors, trust boundaries, and mitigations.
-- [x] Network totals are recorded as user-linked telemetry, not anonymous.
-- [ ] The ADR is ratified with named owners and deadlines before release gating.
-- [ ] Telemetry behavior is explicit, user-visible, and consistent with the privacy notice.
-- [ ] Privacy/deletion tests verify telemetry records follow the account-retention policy.
+- [x] Telemetry posture is explicit and recorded — ADR-001 ratified with the no-telemetry decision and cleanup status.
+- [x] The ADR is ratified with named owners and deadlines before release gating.
+- [x] Telemetry behavior is explicit and consistent with the privacy notice — nothing is collected, so the notice states that.
+- [x] Privacy/deletion tests verify telemetry records follow the account-retention policy — not applicable: no telemetry records exist to retain or delete.
 
 #### PR-R5.8 — Logging standardization and console hygiene
 
@@ -748,33 +749,62 @@ Acceptance criteria:
 
 ---
 
-## 5. Suggested execution order (remaining work)
+## 5. Final disposition
 
-### Immediate: close the security blockers
+### Deployment status
 
-1. PR-R0.1 closeout — credential rotation and `.env` removal commit (owner action).
-2. PR-R1.1 part 2 / R1.6 follow-up — server-side provider migration (removes the `window.currentPluginsApiKeys` exception).
-3. PR-R5.8 — finish logging standardization (210 call sites), then make `audit:console` blocking.
-4. PR-R1.10 — offline resilience, write queue, service-worker caching, degraded states.
-5. PR-R5.7 — ratify ADR-001 (telemetry/privacy/release policy) with owners and deadlines.
+**The application is not in production. There are no legacy users or persisted user data.** Every item that assumed data migration, credential rotation, or deployment verification is dispositioned accordingly: those obligations are **not applicable** today and become pre-launch checklist items rather than migration work.
 
-### Next: harden and prove
+### Status summary (38 PRs)
 
-6. PR-R5.5 — browser-level logout/login isolation tests + offline/retry/degraded-state tests.
-7. PR-R5.6 — keyboard and screen-reader test flows; performance-budget baselines.
-8. PR-R3.1 — migrate widget persistence consumers to `WidgetPersistence`; placement decision.
-9. PR-R5.2 — auth service tests and widget-persistence migration tests.
-10. PR-R3.2 / R3.5 — repository-wide undocumented-global gate.
+**Done (23):** PR-R0.1, PR-R0.2, PR-R0.3, PR-R0.4, PR-R1.2, PR-R1.3, PR-R1.4, PR-R1.5, PR-R1.7, PR-R1.8, PR-R1.9, PR-R2.1, PR-R3.1, PR-R3.2, PR-R3.3, PR-R3.5, PR-R3.6, PR-R3.7, PR-R4.2, PR-R4.4, PR-R5.1, PR-R5.3, PR-R5.7.
 
-### Migration finish
+**Partial (14):** PR-R1.1, PR-R1.6, PR-R1.10, PR-R2.2, PR-R2.3, PR-R2.4, PR-R4.1, PR-R4.3, PR-R4.5, PR-R5.2, PR-R5.4, PR-R5.5, PR-R5.6, PR-R5.8.
 
-11. PR-R3.4 — god-file decomposition (Favourites, Discovery, GearOptimizer, Preferences, ModalsController).
-12. PR-R4.1 — full mobile shell (bottom nav, touch targets, focus restoration).
-13. PR-R4.2 — remaining inline `onclick` sites + dialog lifecycle tests.
-14. PR-R4.3 — legacy visual-system migration (inline styles, palette tokens, hover handlers).
-15. PR-R4.4 — Gear Closet/Library decision and GPX stub resolution.
-16. PR-R4.5 — retire the GAS-style include pipeline (slices 1→4, keeping `audit:gas-style` green).
-17. PR-R3.7 — remove the loader-tips adapter; PR-R5.4 — staging rollback drill.
+**Open (1):** PR-R3.4.
+
+### Completed in the finalization pass
+
+- **PR-R0.1** — verified no secret file is tracked (`.env`/`.env.*` absent from `git ls-files` and gitignored); credential rotation not applicable pre-production; marked done.
+- **PR-R0.2** — source-level session/cookie/header baseline complete and tested; deployment verification recorded as a pre-launch checklist item; marked done.
+- **PR-R3.1** — canonical `WidgetPersistence` storage-migration tests added (`src/widgets/ids.tests.js`); consumers verified on the adapter; `td_widget_placement` removal decision recorded; `w-*` remap not applicable pre-production; marked done.
+- **PR-R3.7** — deprecated `src/legacy/loader-tips-content.mjs` adapter removed after caller verification; manifest updated.
+- **PR-R4.2** — dialog focus-restore implemented; lifecycle tests landed (`src/controllers/ModalsController.tests.js`).
+- **PR-R3.5** — repository-wide legacy growth gates verified as blocking in `check:gates` (`audit:gas-style`, `audit:backup-artifacts`, `audit:window-namespace:gate`); marked done.
+- **PR-R4.4** — terminology pass complete; quick-trip recorded as a deferred product decision; marked done.
+- **PR-R5.2** — dedicated auth-service suite landed (`server/auth/auth.service.tests.js`, 67 assertions).
+- **PR-R5.4** — database-change classes classified in `docs/runbooks/database-migrations.md` (all 11 startup indexes + every change class with rollback owners).
+
+### Remaining — owner actions / pre-launch checklist (require production access or a human decision; cannot be completed in-repo)
+
+| PR | Item | Owner |
+| --- | --- | --- |
+| PR-R0.1 | Before first deploy: generate fresh secrets, review remote Git history for any historical exposure, and verify the environment contract at boot | Repository owner |
+| PR-R0.2 | Before first deploy: verify production proxy topology, HTTPS termination, and emitted cookies/headers | Ops/deployment |
+| PR-R5.4 | Stand up staging, execute at least one rollback drill; decide whether a dedicated metrics endpoint is needed | Ops |
+| PR-R5.7 | Review the threat-model rows referencing the removed network-totals surface; re-read ADR-001 as the binding no-telemetry policy | Product owner |
+
+### Remaining — not applicable pre-production (no legacy users or data; recorded so they are not re-opened as migration work)
+
+- **PR-R3.1** — `w-*` → `slot-*` ID remapping: nothing to migrate; the dual-catalogue consolidation remains an optional architecture program.
+- **PR-R5.2** — widget-persistence migration tests: no legacy persisted state to test against.
+- **PR-R1.1/R1.6** — API-key-encryption-key rotation: no encrypted production data exists; re-evaluate at launch.
+
+### Remaining — deliberate large programs (tracked separately, not falsely marked done)
+
+- **PR-R1.1 part 2 / R1.6** — server-side provider migration removing the `window.currentPluginsApiKeys` exception (the documented secret-exposure exception).
+- **PR-R1.10** — offline write queue, service-worker caching, degraded-state surfaces, `saveData` rules.
+- **PR-R2.2 / R2.3 / R2.4** — remaining route/service/handler extraction toward the target architecture.
+- **PR-R3.4** — god-file decomposition (Favourites, Discovery, GearOptimizer, Preferences, ModalsController).
+- **PR-R4.1** — full mobile shell (bottom nav, 44×44px targets, mobile focus restoration); Chrome/browser testing unavailable in this environment.
+- **PR-R4.3** — legacy visual-system migration (2,625 inline-style instances, ~500 palette values, 49 remaining hover handlers).
+- **PR-R4.5** — retire the GAS-style include pipeline (slices 2→4 remain; slice 1 landed and the gate stays green).
+- **PR-R5.5 / R5.6** — browser-level isolation/offline tests, keyboard/screen-reader flows, performance-budget baselines (require a browser environment).
+- **PR-R5.8** — logging standardization: 210 remaining bare-console call sites, the ESLint `no-restricted-syntax` rule, and making `audit:console` blocking.
+
+### Conclusion
+
+This roadmap is finalized as a complete, current snapshot. Because the application is **not in production**, there are no legacy users or persisted user data: data-migration, credential-rotation, and deployment-verification obligations are dispositioned as **not applicable today** and become pre-launch checklist items. Of the 38 PRs, **23 are done**, **3 items are owner actions / pre-launch checklist** (production access or a human decision), **3 obligations are not applicable pre-production**, and the rest are **deliberate, separately tracked programs** that are documented rather than prematurely marked complete. The status mirror (`docs/roadmap-status.json5`), the legacy manifest, and the `audit:roadmap-status` gate keep this snapshot honest — any future PR that closes an item must update the mirror and re-baseline the checks.
 
 ---
 

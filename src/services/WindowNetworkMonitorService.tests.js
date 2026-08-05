@@ -133,7 +133,7 @@ function makeSandbox(opts) {
 async function waitForClone(ms) { return new Promise(r => setTimeout(r, ms || 30)); }
 
 (async function run() {
-  console.log('src/services/WindowNetworkMonitorService.tests.js — running ' + 12 + ' assertions\n');
+  console.log('src/services/WindowNetworkMonitorService.tests.js — running 13 test blocks\n');
 
   // 1. Singleton surface
   await new Promise(resolve => setImmediate(resolve));
@@ -328,6 +328,34 @@ async function waitForClone(ms) { return new Promise(r => setTimeout(r, ms || 30
       assert(typeof err.message === 'string' && err.message.length > 0, 'message must be non-empty');
     });
     sb.window.NetworkMonitor.stop();
+  }
+
+  // 13. ADR-001 regression: the local flush performs ZERO network calls
+  // (no POST, no sendBeacon) and fetchAlltimeFromServer performs no GET.
+  {
+    const sb = makeSandbox();
+    let fetchCalls = 0;
+    let beaconCalls = 0;
+    sb.navigator.sendBeacon = function () { beaconCalls += 1; return true; };
+    sb.fetch = function () { fetchCalls += 1; return Promise.resolve({ ok: true, status: 200 }); };
+    sb.window.NetworkMonitor.start();
+    sb.window.NetworkMonitor._broadcast(); // accumulate some bytes first
+    itAsync('ADR-001: flush + fetchAlltimeFromServer never call fetch or sendBeacon', async () => {
+      // Drive the local flush directly (the timer is mocked in this sandbox).
+      // The service exposes _broadcast (testing hook); the flush is internal,
+      // so the closest public trigger is lifecycle/stop — exercise those.
+      const before = { fetch: fetchCalls, beacon: beaconCalls };
+      await sb.window.NetworkMonitor.fetchAlltimeFromServer();
+      assert(fetchCalls === before.fetch, 'fetchAlltimeFromServer must not perform a GET');
+      await new Promise(r => setImmediate(r));
+      assert(fetchCalls === before.fetch && beaconCalls === before.beacon, 'no network I/O after snapshot + fetch');
+      const snapshot = sb.window.NetworkMonitor.getSnapshot();
+      assert(typeof snapshot.alltimeDownBytes === 'number', 'local snapshot still works');
+    });
+    sb.window.NetworkMonitor.stop();
+    it('ADR-001: stop() performs no network I/O either', () => {
+      assert(fetchCalls === 0 && beaconCalls === 0, `expected 0 network calls, got fetch=${fetchCalls} beacon=${beaconCalls}`);
+    });
   }
 
   console.log('\n  result: ' + passed + ' passed, ' + failed + ' failed');

@@ -57,16 +57,13 @@
       var activeCat = opts.category || persistedCategory || 'all';
       var groupBy = opts.groupBy || window._wgGroupBy || 'category';
       window._wgGroupBy = groupBy;
-      var categories = _buildCategories(groupBy, true);
+      var categories = _buildCategories(groupBy);
 
-      // The gallery is a discovery surface: retain plugin-unavailable
-      // widgets so users can see locked features and their owning dependency.
-      // Dashboard mounting still uses enabledWidgets().
-      var available = (typeof window.__wg.galleryWidgets === 'function')
-        ? window.__wg.galleryWidgets() : WIDGETS;
-      // Keep this discovery surface exhaustive: Elevation remains present
-      // even when Map is disabled or the account is not Pro, where its card
-      // is rendered locked rather than silently omitted.
+      // The gallery shows only widgets whose owning plugin is enabled.
+      // Widgets from disabled plugins are hidden entirely (Pro-tier widgets
+      // whose plugin IS enabled still render locked for basic users).
+      var available = (typeof window.__wg.enabledWidgets === 'function')
+        ? window.__wg.enabledWidgets() : WIDGETS;
 
       // Filter — matching field depends on group-by mode
       var filtered = available.filter(function (w) {
@@ -103,8 +100,7 @@
 
       // Visibility is still persisted only for enabled widgets. A stale
       // visibility entry must not make a disabled dependency look enabled.
-      var enabled = (typeof window.__wg.enabledWidgets === 'function')
-        ? window.__wg.enabledWidgets() : available;
+      var enabled = available;
       var visibleCount = enabled.filter(function (w) { return !!visState[w.id]; }).length;
 
       container.innerHTML =
@@ -148,11 +144,18 @@
         + '</div>'
         + '</div>'
         // ── Bulk action bar ──
-        + '<div class="panel-bulk-bar" id="wg-bulk-bar">'
+        // Always visible; the primary button is state-aware — reads
+        // "Select" (disabled hint) at 0 selected, flips to "Hide" once
+        // the user picks widgets. Children are aligned via #wg-bulk-bar
+        // CSS in WidgetsPanel.html (36px count row matches the buttons).
+        + '<div class="panel-bulk-bar show" id="wg-bulk-bar">'
         + '<span class="panel-bulk-count"><span class="n" id="wg-bulk-count">0</span> ' + S.t('widget.gallery.selected', 'selected') + '</span>'
         + '<div class="panel-bulk-actions">'
-        + '<button class="panel-btn panel-btn-danger panel-btn-sm" id="wg-bulk-hide" type="button">\ud83d\udeab ' + S.t('widget.gallery.hide', 'Hide') + '</button>'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-clear" type="button">\u2715 ' + S.t('widget.gallery.clear', 'Clear') + '</button>'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-hide" type="button" disabled>'
+        + '<span class="wg-bulk-ico" id="wg-bulk-hide-ico" aria-hidden="true">\u2705</span>'
+        + '<span id="wg-bulk-hide-label">' + S.t('widget.gallery.select', 'Select') + '</span>'
+        + '</button>'
+        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-clear" type="button" disabled>\u2715 ' + S.t('widget.gallery.clear', 'Clear') + '</button>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -250,6 +253,9 @@
         // Basic users — shown, not hidden, so the gate is discoverable.
         var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
+        // The plugin gate lives in _render (available = enabledWidgets), so
+        // this only fires for direct window.__wgRender.* API callers that
+        // pass widgets outside the gated list.
         var dependencyLocked = (typeof window.__wg.isPluginUnavailable === 'function')
           ? window.__wg.isPluginUnavailable(w) : false;
         var locked = tierLocked || dependencyLocked;
@@ -355,6 +361,9 @@
         var on = !!visState[w.id];
         var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
+        // The plugin gate lives in _render (available = enabledWidgets), so
+        // this only fires for direct window.__wgRender.* API callers that
+        // pass widgets outside the gated list.
         var dependencyLocked = (typeof window.__wg.isPluginUnavailable === 'function')
           ? window.__wg.isPluginUnavailable(w) : false;
         var locked = tierLocked || dependencyLocked;

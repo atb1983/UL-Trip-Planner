@@ -54,6 +54,21 @@ function createGearLogicHandler({ getDb, getGearLogicService, now = () => new Da
     return Object.fromEntries(RESET_FIELDS.map((field) => [field, '-']));
   }
 
+  /**
+   * PR-R1.2 — project a persisted rule document to its public shape:
+   * rule fields, section, key, and a string id. `_id`/`userId`/
+   * `createdAt`/`updatedAt` never leave the server.
+   */
+  function toRuleDto(rule) {
+    const out = { id: rule && rule._id != null ? String(rule._id) : '' };
+    for (const field of RULE_FIELDS) {
+      if (rule && Object.prototype.hasOwnProperty.call(rule, field)) out[field] = rule[field];
+    }
+    out.section = (rule && rule.section) || '';
+    out.key = (rule && rule.key) || '';
+    return out;
+  }
+
   function buildImportDocuments(section, rows) {
     return rows.map((row) => {
       const document = projectRule(row, row.section || section || 'clothing');
@@ -160,7 +175,10 @@ function createGearLogicHandler({ getDb, getGearLogicService, now = () => new Da
       if (method === 'getUserLogicRules') {
         const clothing = await collection.find({ userId, section: 'clothing' }).limit(2000).toArray();
         const sleep = await collection.find({ userId, section: 'sleep' }).limit(2000).toArray();
-        return { clothing, sleep };
+        return {
+          clothing: (Array.isArray(clothing) ? clothing : []).map(toRuleDto),
+          sleep: (Array.isArray(sleep) ? sleep : []).map(toRuleDto),
+        };
       }
 
       if (method === 'importCSVRules') {

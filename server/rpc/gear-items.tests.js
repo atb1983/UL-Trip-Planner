@@ -71,6 +71,22 @@ async function run() {
           }
           return { upsertedCount: operations.length };
         },
+        find(filter) {
+          calls.push(['find', filter]);
+          return {
+            limit() {
+              return {
+                async toArray() {
+                  const out = [];
+                  for (const [key, doc] of docs.entries()) {
+                    if (key.startsWith(filter.userId + ':')) out.push({ ...doc });
+                  }
+                  return out;
+                },
+              };
+            },
+          };
+        },
       };
     },
   };
@@ -155,6 +171,32 @@ async function run() {
     const candidate = call[1];
     return !candidate || typeof candidate !== 'object' || candidate.userId === 'user-a' || candidate.userId === 'user-b';
   }));
+
+  // ── PR-R1.2: getGearItems returns explicit DTOs, never raw docs ──
+  const seededItems = [
+    { name: 'DtoTent', item: 'DtoTent', brand: 'Acme', weight: 1100, tags: ['shelter'] },
+    { name: 'DtoPad', item: 'DtoPad', brand: 'Therm', weight: 350, tags: 'sleep' },
+  ];
+  for (const seeded of seededItems) {
+    await handler.execute('addGearItemServer', [seeded], 'user-a');
+  }
+  await handler.execute('setGearWeightTypeServer', ['DtoTent', 'worn'], 'user-a');
+  const list = await handler.execute('getGearItems', [], 'user-a');
+  assert.ok(Array.isArray(list), 'getGearItems returns an array');
+  const dtoTent = list.find((i) => i.name === 'DtoTent');
+  assert.ok(dtoTent, 'DTO list contains the seeded item');
+  assert.equal(dtoTent.brand, 'Acme', 'DTO keeps client-facing fields');
+  assert.equal(dtoTent.weight, 1100, 'DTO keeps numeric weight');
+  assert.equal(dtoTent.weightType, 'worn', 'DTO keeps weightType set via the weight-type write path');
+  assert.deepEqual(dtoTent.tags, ['shelter'], 'DTO normalizes tags array');
+  assert.equal(dtoTent.userId, undefined, 'DTO never leaks userId');
+  assert.equal(dtoTent.createdAt, undefined, 'DTO never leaks createdAt');
+  assert.equal(dtoTent.updatedAt, undefined, 'DTO never leaks updatedAt');
+  assert.equal(dtoTent._id, undefined, 'DTO never leaks raw _id (uses string id instead)');
+  assert.equal(typeof dtoTent.id, 'string', 'DTO exposes id as a string');
+  const dtoPad = list.find((i) => i.name === 'DtoPad');
+  assert.deepEqual(dtoPad.tags, ['sleep'], 'DTO normalizes comma-string tags');
+  assert.equal(list.some((i) => i.userId !== undefined), false, 'no item in the list leaks userId');
   console.log('gear-items.tests.js: all assertions passed');
 }
 

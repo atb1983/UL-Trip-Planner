@@ -251,6 +251,47 @@
     color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
   }
 
+  /* ── Home (Dashboard) anchor pill ──────────────────────────────────────
+     The Dashboard button is the app's home anchor, so it gets a subtle
+     chroma-tinted pill that reads as the primary destination rather than
+     a plain plugin tab:
+       - idle:   soft tint fill + brighter icon + rounded pill, inset 5px
+       - hover:  stronger tint (hover-capable only)
+       - active: filled tint + chroma icon — replaces the generic left-bar
+         accent, because a left border inside a rounded pill looks broken.
+     Pure CSS keyed on [data-tab="overview"] — no markup change, so the
+     renderer's `class="rail-tab"` contract (and its tests) stay intact.
+     Uses --shell-chroma + --palette-fg tokens with rgba fallbacks before
+     each color-mix line, matching the rail's established tint pattern. */
+  #shell-rail .rail-tab[data-tab="overview"] {
+    width: calc(100% - 10px) !important;
+    margin: 0 auto !important;
+    border-radius: 12px !important;
+    border-left-color: transparent !important;
+    background: rgba(6, 182, 212, 0.12) !important; /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent) !important;
+    color: var(--palette-fg, #f8fafc) !important;
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-tab[data-tab="overview"]:hover {
+      background: rgba(6, 182, 212, 0.2) !important; /* pre-color-mix fallback */
+      background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent) !important;
+    }
+  }
+  /* Selected home pill — the default state on the dashboard canvas. The
+     (1,2,0) selector beats the generic (1,1,1) selected rule so the pill
+     keeps its rounded chroma fill instead of falling back to the left bar. */
+  #shell-rail .rail-tab[data-tab="overview"][aria-selected="true"] {
+    background: rgba(6, 182, 212, 0.24) !important; /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 24%, transparent) !important;
+    color: var(--shell-chroma, #06b6d4) !important;
+    border-left-color: transparent !important;
+  }
+  /* Focus ring follows the pill radius so keyboard focus stays tidy. */
+  #shell-rail .rail-tab[data-tab="overview"]:focus-visible {
+    border-radius: 12px !important;
+  }
+
   /* Visually-hidden label — only SR-reachable. Sighted users rely on
      the icon emoji + title attribute (browser tooltip). */
   #shell-rail .rail-tab .rail-tab-label {

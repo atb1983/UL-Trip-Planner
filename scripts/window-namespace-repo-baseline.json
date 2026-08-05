@@ -1,0 +1,1608 @@
+{
+  "version": 1,
+  "updated": "2026-08-05T08:06:03.222Z",
+  "files": {
+    "js/api.service.mjs": [
+      "API"
+    ],
+    "js/api.service.tests.js": [
+      "getBadgeClickHandler",
+      "globalParseLocationInput",
+      "globalRefreshModifiedCount",
+      "parent"
+    ],
+    "js/app-cache.mjs": [
+      "AppCache",
+      "__cacheLog"
+    ],
+    "js/app.init.mjs": [
+      "AppInit"
+    ],
+    "js/cached-rpc.mjs": [
+      "cachedRpc"
+    ],
+    "js/plugin-event-bus.mjs": [
+      "PluginEventBus"
+    ],
+    "js/shared-modal/core.mjs": [
+      "__sharedModalEscBound"
+    ],
+    "js/shared-modal/utils.mjs": [
+      "__sharedModalStack"
+    ],
+    "js/shared-modal/utils.tests.js": [
+      "__sharedModalStack"
+    ],
+    "js/trip-dialed-storage.mjs": [
+      "TripDialedStorage"
+    ],
+    "server/build-legacy-pipeline.js": [
+      "ADVENTURE_IMAGES",
+      "APP_URLS",
+      "AVATAR_ASSETS",
+      "UNSPLASH_ASSETS",
+      "_DOG_IMAGES",
+      "_EXPLORER_IMAGES"
+    ],
+    "src/auth/Login.tests.js": [
+      "URLSearchParams",
+      "document",
+      "fetch",
+      "localStorage"
+    ],
+    "src/components/AllGearManager.html": [
+      "Storage",
+      "__storageDiagnosticEmitted",
+      "globalAdjustGearTableFont",
+      "globalApplyAgmStickyHeadersState",
+      "globalApplyPackWizardVisibility",
+      "globalApplySavedColumnVisibilities",
+      "globalBindAgmDelegates",
+      "globalBindOutsideClickDismiss",
+      "globalCancelCellEdit",
+      "globalClearAllGearFilters",
+      "globalClearBulkGearSelection",
+      "globalCloseAllHeaderPopovers",
+      "globalDismissAgmInfoBanner",
+      "globalFilterGearTable",
+      "globalGetActiveDocument",
+      "globalHandleRowClick",
+      "globalHideActionOverlay",
+      "globalRestartAgmTour",
+      "globalRestoreGearFilters",
+      "globalSaveCellEdit",
+      "globalShowActionOverlay",
+      "globalShowDeleteConfirmModal",
+      "globalShowEditGearModalFromRow",
+      "globalShowQuickEditGearModalFromRow",
+      "globalSoftRefreshAllGearManager",
+      "globalSortGearTable",
+      "globalStartCellEdit",
+      "globalSyncIframeContext",
+      "globalToggleAgmStickyHeaders",
+      "globalToggleAllGearSettingsPanel",
+      "globalToggleColumnVisibility",
+      "globalToggleGearRowSelect",
+      "globalToggleHeaderFilterPopover",
+      "globalToggleSelectAllGear",
+      "globalUpdateBulkBarState",
+      "invalidateAllGearCache",
+      "loadAllGearManager",
+      "wireAgmOnboardTour"
+    ],
+    "src/components/ApiKeyWarning.html": [
+      "__componentApiKeyWarningLoaded",
+      "__refreshDashboardTripCardIfAvailable",
+      "__tripCardBadgeFingerprint",
+      "globalCheckMissingApiKeys",
+      "globalDismissMissingApiKey",
+      "globalFixMissingApiKey",
+      "globalShowApiKeyWarning"
+    ],
+    "src/components/BulkActionsBar.html": [
+      "FloatingBulkActionsBar"
+    ],
+    "src/components/CelestialOutlookPanel.html": [
+      "AstroOutlook"
+    ],
+    "src/components/component_stats.html": [
+      "ComponentStats",
+      "__componentStatsLocalGearCount",
+      "__componentStatsRulesHint",
+      "__componentStatsSrgGearCount",
+      "_cachedProfileStats",
+      "_renderProfileStats",
+      "globalToggleStats"
+    ],
+    "src/components/CrewQuickEditor.html": [
+      "_activeEditIdx",
+      "_addExplorerModal",
+      "_addPartnerModal",
+      "_crewExplorers",
+      "_crewPartners",
+      "_draggedIdx",
+      "_draggedType",
+      "_moveMember",
+      "_onCrewDragEnd",
+      "_onCrewDragOver",
+      "_onCrewDragStart",
+      "_onCrewDrop",
+      "_promoteToLead",
+      "_promptForMemberImageUrl",
+      "_removeExplorerModal",
+      "_removePartnerModal",
+      "_renderCrewModalContent",
+      "_setActiveMember",
+      "_syncCrewBodyToSharedModal",
+      "_toggleCrewIconPicker",
+      "_toggleMemberActive",
+      "_updateActiveMemberData",
+      "globalOpenCrewQuickEditor",
+      "globalSaveCrewQuickEditor"
+    ],
+    "src/components/CustomItem.html": [
+      "openCustomItemDialog"
+    ],
+    "src/components/DurationSelection.html": [
+      "globalRenderDurationOptions"
+    ],
+    "src/components/FavouritesPanel.html": [
+      "globalOpenFavouritesPanelInline"
+    ],
+    "src/components/FetchBadge.html": [
+      "globalIsDevFetchBadgeEnabled"
+    ],
+    "src/components/filterEngine.js": [
+      "globalClearAllGearFilters",
+      "globalSortGearTable"
+    ],
+    "src/components/gearClosetData.mjs": [
+      "_csvHeaders",
+      "_dbDupCount",
+      "_fileDupCount",
+      "_isCSVMode",
+      "_packWizardFileData",
+      "_parsedCSVRows",
+      "_pwFileName",
+      "currentWeightUnit",
+      "globalBulkWeightTypeAction",
+      "globalClickSelectFile",
+      "globalExportGearLibraryToCsv",
+      "globalHandlePackWizardFile",
+      "globalImportDefaultGear",
+      "globalParseCSV",
+      "globalRunPackWizardSync",
+      "globalSelectModalSegment",
+      "globalSelectModalWeightType",
+      "globalSetGearWeightType",
+      "globalSetGearWeightTypeInline",
+      "globalSetWeightUnit"
+    ],
+    "src/components/gearClosetDialogs.mjs": [
+      "_isCSVMode",
+      "_packWizardFileData",
+      "_parsedCSVRows",
+      "globalBulkAction",
+      "globalCloseGcDrawer",
+      "globalCloseImportDialog",
+      "globalCloseImportDialogAndReload",
+      "globalDeleteGearItem",
+      "globalOpenGcDrawer",
+      "globalShowImagePreview",
+      "globalShowImportDialog",
+      "globalTriggerSyncFromModal"
+    ],
+    "src/components/gearDialogs.mjs": [
+      "cachedLogicHtml",
+      "cachedLogicRules",
+      "cachedSleepRules",
+      "globalAddGearItemToCellPrompt",
+      "globalAddNewLogicRulePrompt",
+      "globalDeleteGearItemFromRule",
+      "globalOpenSwapDialog",
+      "globalShowRowPreview"
+    ],
+    "src/components/GearEditDialog.html": [
+      "_allAvailableGearTags",
+      "_currentGearWizardStep",
+      "_editingGearItemData",
+      "_gearFieldsTouched",
+      "_onEditGearSaveCallback",
+      "_releaseGearModalFocusTrap",
+      "_setupGearModalFocusTrap",
+      "_totalGearWizardSteps",
+      "detectRecommendations",
+      "globalAddEditGearTag",
+      "globalAutoRecommendGearFields",
+      "globalCloseEditGearModal",
+      "globalCloseQuickEditGearModal",
+      "globalFilterEditGearTags",
+      "globalGoToGearWizardStep",
+      "globalHandleEditGearTagInput",
+      "globalQuickAutoRecommend",
+      "globalRemoveEditGearTag",
+      "globalRenderEditGearTags",
+      "globalSaveGearEdit",
+      "globalSaveQuickGearEdit",
+      "globalSetAgmViewMode",
+      "globalShowAddGearModal",
+      "globalShowAddGearModalWithPrefilledCategory",
+      "globalShowEditGearModal",
+      "globalShowQuickEditGearModal",
+      "globalToggleUltralightTag",
+      "globalUpdateEditGearSaveButton",
+      "globalUpdateQuickEditSaveButton"
+    ],
+    "src/components/gearImporter.js": [
+      "globalClickSelectFile",
+      "globalCloseImportDialog",
+      "globalCloseImportDialogAndReload",
+      "globalImportDefaultGear",
+      "globalPrepareDefaultGearRows",
+      "invalidateAllGearCache"
+    ],
+    "src/components/gearLibraryStore.js": [
+      "__storageDiagnosticEmitted",
+      "globalAdjustGearTableFont",
+      "globalApplyPackWizardVisibility",
+      "globalApplySavedColumnVisibilities",
+      "globalGetActiveDocument",
+      "globalSetWeightUnit",
+      "globalStorageDiagnostic",
+      "globalToggleAllGearSettingsPanel",
+      "globalToggleColumnVisibility"
+    ],
+    "src/components/gearLogicActions.mjs": [
+      "cachedLogicHtml",
+      "cachedLogicRules",
+      "cachedSleepRules",
+      "glmHideLoadingOverlay",
+      "globalClearBulkSelection",
+      "globalCopyLogicRule",
+      "globalCopyLogicRuleRow",
+      "globalDeleteLogicRuleRow",
+      "globalEditLogicRule",
+      "globalImportDefaultRules",
+      "globalResetCellFromRule",
+      "globalSoftCloneRuleRow",
+      "globalSoftDeleteBulk",
+      "globalSoftInsertRuleRow",
+      "globalToggleLogicTunerSettingsPanel",
+      "globalToggleSelectAllRows",
+      "globalUpdateSelectAllState"
+    ],
+    "src/components/gearValidator.js": [
+      "globalDetectGearDuplicates",
+      "globalParseCSV",
+      "globalValidateGearCSVHeaders"
+    ],
+    "src/components/ImportDialog.html": [
+      "_dbDupCount",
+      "_fileDupCount",
+      "_successCount",
+      "_uniqueRowsToImport",
+      "globalBackToUpload",
+      "globalCloseOnboardingImportDialog",
+      "globalFinishImportFlow",
+      "globalHandleOnboardingDefault",
+      "globalOpenOnboardingImportDialog",
+      "globalProcessOnboardingFile",
+      "globalStartProcessImport"
+    ],
+    "src/components/inspirationWidget.js": [
+      "UNSPLASH_ASSETS",
+      "__inspirationPrefillLocation",
+      "__lastInspirationChoice",
+      "__startInspirationTrip",
+      "globalBootstrapInspirationMoodBar",
+      "globalGenerateInspiration",
+      "globalRefreshInspiration",
+      "globalSendToBasecampSetup",
+      "globalSetInspirationMood"
+    ],
+    "src/components/Journal.html": [
+      "__journalAutosaveWired",
+      "globalSaveJournalDraft"
+    ],
+    "src/components/LastAdventure.html": [
+      "__componentLastAdventureLoaded",
+      "globalDismissLastAdventure",
+      "globalRenderLastAdventure"
+    ],
+    "src/components/LifetimeStats.html": [
+      "__componentLifetimeStatsLoaded",
+      "computeLifetimeStats",
+      "globalOpenLifetimeStatsModal"
+    ],
+    "src/components/LocationInput.html": [
+      "__mapViewOnClose",
+      "globalClearLocationMapCallback",
+      "globalGetLocationInputHtml",
+      "globalInitLocationComponent",
+      "globalRestoreLocationFromStorage",
+      "globalSaveLocationToStorage"
+    ],
+    "src/components/logicTuner/logicTuner.html": [
+      "cachedLogicRules",
+      "cachedMasterGearList",
+      "cachedRichGearLibrary",
+      "cachedSleepRules",
+      "editLogicRuleWithLayer",
+      "globalAdjustTableFont",
+      "globalApplyActivityLocks",
+      "globalBuildRuleKey",
+      "globalBulkDeleteRules",
+      "globalBulkDuplicateRules",
+      "globalBulkPreviewRules",
+      "globalClearAllFilters",
+      "globalClearBulkSelection",
+      "globalExportCSV",
+      "globalFilterLogicTable",
+      "globalHandleCSVRuleFileSelected",
+      "globalHideGlmActionOverlay",
+      "globalOnFilterChange",
+      "globalRefreshLogicManager",
+      "globalRestoreAllFilters",
+      "globalRuleKeyForRule",
+      "globalShowCSVProgressModal",
+      "globalShowDeleteConfirmModal",
+      "globalShowGlmActionOverlay",
+      "globalSortLogicTableByDefault",
+      "globalSwitchTab",
+      "globalTriggerCSVRuleImport",
+      "globalUpdateGearClosetLinks",
+      "globalUpdateRowFromTuner",
+      "invalidateLogicCache",
+      "preFetchGearLogicData"
+    ],
+    "src/components/logicTuner/logicTunerModal.html": [
+      "autoSelectBestAlternative",
+      "cachedRichGearLibrary",
+      "currentLogicIsAddMode",
+      "globalCloseLogicTunerModal",
+      "globalToggleTunerFullscreen",
+      "openLogicTunerModal",
+      "openLogicTunerModalLoading"
+    ],
+    "src/components/LunarForecastPanel.html": [
+      "LunarForecast"
+    ],
+    "src/components/mapLeaflet.js": [
+      "ensureLeaflet",
+      "mapLeaflet"
+    ],
+    "src/components/MapView.html": [
+      "MapService",
+      "__mapViewOnClose",
+      "_mpCtxWpIdx",
+      "globalHandleMapMenuAction",
+      "globalIsMapPluginEnabled",
+      "globalIsProUser",
+      "globalOpenMapView"
+    ],
+    "src/components/NetworkStats.html": [
+      "globalOpenNetworkStatsModal"
+    ],
+    "src/components/NotificationCenter.html": [
+      "NotificationCenter"
+    ],
+    "src/components/PastTripLogs.html": [
+      "globalBuildPastLogsBody"
+    ],
+    "src/components/PluginCatalog.generated.html": [
+      "WIDGET_FOCUS_MAP",
+      "pluginList"
+    ],
+    "src/components/PluginsManager.html": [
+      "currentUserTier",
+      "globalApplyPlugins",
+      "globalGetAllPlugins",
+      "globalGetPluginCatalog",
+      "globalGetPluginForPanel",
+      "globalGetPluginKeysMap",
+      "globalGetUserTier",
+      "globalIsPluginEnabled",
+      "globalSetUserTierPersist",
+      "globalSyncUserPreferences"
+    ],
+    "src/components/Preferences.html": [
+      "__phase141DoUpsell",
+      "__phase141UpsellBound",
+      "__phase141UpsellInit",
+      "__prefConfirmDowngrade",
+      "__prefCurrentSection",
+      "__prefEnabledProExtensions",
+      "__prefSurfaceVisBound",
+      "__prefSurfaceVisInit",
+      "__preferencesApiKeys",
+      "__resolveAvatarUrl",
+      "currentPluginsApiKeys",
+      "getCondensedMarkup",
+      "getMarkup",
+      "globalGetNotificationPrefs",
+      "globalHighlightApiKeyCard",
+      "globalLoadPreferencesContent",
+      "globalOpenPreferencesModal",
+      "globalRefreshApiKeyOverview",
+      "globalRenderPrefQuickJump",
+      "globalRenderProUpsellStrip",
+      "globalSetNotificationPref",
+      "globalUpdatePluginTileAfterKeySave",
+      "globalWirePrefTierSwitcher",
+      "resetPrefsScrollTop",
+      "wireExtensionsViewToggle",
+      "wirePreferenceHandlers",
+      "wirePreferencesViewToggle"
+    ],
+    "src/components/PreferencesCondensed.tests.js": [
+      "UnitsPanel",
+      "__preferencesApiKeys",
+      "getMarkup",
+      "globalRefreshApiKeyOverview",
+      "wireExtensionsViewToggle"
+    ],
+    "src/components/RecentLocations.html": [
+      "globalDeleteRecentLocation",
+      "globalRenderRecentLocationsComponent"
+    ],
+    "src/components/StartDateSelection.html": [
+      "_getCustomWindowTunerHtml",
+      "_updateStartDateSummary",
+      "customDurationHours",
+      "customStartOffset",
+      "customStartTs",
+      "globalFocusSlider",
+      "globalRenderStartDateOptions",
+      "globalResetCustomWindow",
+      "globalSaveCustomWindowSettings",
+      "globalToggleCustomWindow",
+      "globalUpdateCustomWindow"
+    ],
+    "src/components/TimeOfDayBackdrop.html": [
+      "globalRenderTimeOfDayBackdrop"
+    ],
+    "src/components/TripCommonCard.html": [
+      "_renderDemoBadgeIfWeatherDemo",
+      "globalGenerateMissionCardHtml",
+      "globalShuffleAdventurePhoto"
+    ],
+    "src/components/WidgetsPanel.html": [
+      "API",
+      "AchievementRepository",
+      "AchievementsService",
+      "GearRepository",
+      "UserStatsRepository",
+      "__tdWeatherService",
+      "__wgRender_postRender",
+      "_wgGroupBy",
+      "globalOpenWidgetsPanelInline",
+      "globalRenderWidgetGallery"
+    ],
+    "src/controllers/DashboardController.html": [
+      "_dashboardExtrasRefreshed",
+      "completedTabConfettiFired",
+      "gearRecalculationTriggered",
+      "globalCompletedTabConfettiFired",
+      "globalConfirmDeleteActiveTrip",
+      "globalConfirmStartFreshTrip",
+      "globalDeleteActiveTrip",
+      "globalHandleLocationBadgeClick",
+      "globalRefreshDashboardExtras",
+      "globalRequestHomeLocation",
+      "globalResumeActiveTrip",
+      "globalRevealAfterLoader",
+      "globalStartFreshTrip",
+      "globalUpdateDashboardDynamicGreeting",
+      "globalUpdateStatusBadges",
+      "isMissionCompleted",
+      "isMissionLocked",
+      "process",
+      "startDashboardCountdown"
+    ],
+    "src/controllers/ModalsController.html": [
+      "FocusTrap",
+      "FragmentLoader",
+      "__clearClpAutoGps",
+      "__clpAutoGpsTimer",
+      "__developerEnvApiKeys",
+      "__developerEnvApiKeysIsDev",
+      "__developerEnvApiKeysPromise",
+      "__flRedeclarationSkippedLogged",
+      "__phase33TunerStubLogged",
+      "__sharedModalStack",
+      "__userIdentity",
+      "_renderProfileStats",
+      "ensureClpStyles",
+      "ensureLocV2Styles",
+      "globalApplyDevBadgeToAvatars",
+      "globalApplyProBadgeToAvatars",
+      "globalBuildCurrentLocationPanelHtml",
+      "globalBuildFavouritesPanelHtml",
+      "globalClearDeveloperCache",
+      "globalCloseAccountDialog",
+      "globalExpandInlinePanel",
+      "globalFetchDeveloperEnvApiKeys",
+      "globalGetLocationInputHtmlV2",
+      "globalHandleDeleteAccount",
+      "globalHandleProfileChangePassword",
+      "globalHandleSendFeedback",
+      "globalInitClpFavouritesTable",
+      "globalInitLocationComponentV2",
+      "globalIsUserDeveloper",
+      "globalLogout",
+      "globalOpenAccountDeleteModal",
+      "globalOpenAccountDialog",
+      "globalOpenAccountFeedbackModal",
+      "globalOpenAccountPasswordModal",
+      "globalOpenAllGearManagerDirect",
+      "globalOpenAstroEventsInline",
+      "globalOpenBucketListModal",
+      "globalOpenCurrentLocationInline",
+      "globalOpenDeveloperToolsModal",
+      "globalOpenGearConfigurationDirect",
+      "globalOpenLunarForecastInline",
+      "globalOpenMapView",
+      "globalOpenProfileModal",
+      "globalRefreshDeveloperStatus",
+      "globalResendVerificationEmail",
+      "globalRestoreLocationFromStorageV2",
+      "globalSaveLocationToStorageV2",
+      "globalShowCalendarAuthModal",
+      "globalShowConfirmDialog",
+      "globalShowConfirmDialogV2",
+      "globalShowMissingApiKeyModal",
+      "globalShowSignOutConfirmModal",
+      "globalToggleStats",
+      "globalUpdateCurrentLocationSidebarLabel",
+      "globalUpdateUserAvatar",
+      "globalUpdateUserInfo",
+      "openLogicTunerModal"
+    ],
+    "src/controllers/ModalsController.tests.js": [
+      "globalShowConfirmDialogV2"
+    ],
+    "src/controllers/NavigationController.html": [
+      "__dashboardSavedScrollTop",
+      "globalBackToWizard",
+      "globalChangeStep",
+      "globalCompletedTabConfettiFired",
+      "globalEnterMissionReadyMode",
+      "globalEnterTripMode",
+      "globalExecuteMissionReady",
+      "globalExecuteMissionUnlock",
+      "globalExitMissionReadyMode",
+      "globalRenderActivityOptions",
+      "globalReturnToDashboard",
+      "globalSetActivity",
+      "globalSetDogComing",
+      "globalSetDuration",
+      "globalSetForecastSource",
+      "globalSetMockScenario",
+      "globalSetSleepMode",
+      "globalSetStartDate",
+      "globalSwitchMainTab",
+      "globalValidateAndGoToProfile",
+      "globalValidateWizardStep",
+      "isMissionLocked",
+      "isProcessing"
+    ],
+    "src/controllers/QuickEditorsController.html": [
+      "globalOpenLocationQuickEditor",
+      "globalOpenTitleEditor",
+      "globalOpenWindowQuickEditor",
+      "globalSaveLocationQuickEditor",
+      "globalSaveMissionTitle",
+      "globalUpdateActiveMissionHeaderTitle"
+    ],
+    "src/controllers/SystemController.html": [
+      "escapeHtml",
+      "globalAddTripToCalendar",
+      "globalClearCache",
+      "globalCollectErrorContext",
+      "globalCollectErrorMessage",
+      "globalCopyErrorContext",
+      "globalCreateConfetti",
+      "globalDisplayMissionCompletedStatus",
+      "globalExecuteCalendarAdd",
+      "globalExecuteFullReset",
+      "globalHandleGlobalError",
+      "globalHardReset",
+      "globalOpenGearSheet",
+      "globalSendBrowserNotification",
+      "globalShowErrorOverlay",
+      "globalShowReportBugDialog",
+      "globalShowToast",
+      "globalStartPlanning",
+      "globalSubmitBugReport",
+      "globalUpdateActiveMissionBadgeVisibility"
+    ],
+    "src/legacy/AllGearManagerComponent.mjs": [
+      "_confirmDeleteGearItem",
+      "_confirmLoadSampleGear"
+    ],
+    "src/legacy/ApiKeyManager.mjs": [
+      "ApiKeyManager"
+    ],
+    "src/onboarding/Onboarding_Handler.html": [
+      "_firstRunSafetyFired",
+      "handleFirstRun"
+    ],
+    "src/onboarding/Onboarding_Shell.html": [
+      "globalRenderSetupStep2MissionCard"
+    ],
+    "src/onboarding/Onboarding_Welcome.html": [
+      "_firstRunOpenImportDialog",
+      "globalHandleGearClosetChoice",
+      "globalImportMasterGearSample",
+      "globalImportSampleData",
+      "globalSetPresetMode",
+      "globalSetWelcomeActive",
+      "globalTogglePresetDetails",
+      "isWelcomeActive",
+      "showImportSampleDataDialog",
+      "showWelcomeBackDialog"
+    ],
+    "src/onboarding/Onboarding_Welcome.tests.js": [
+      "URLSearchParams",
+      "document",
+      "fetch",
+      "globalGetAllPlugins",
+      "globalT",
+      "isWelcomeActive",
+      "localStorage"
+    ],
+    "src/panels/_shared-panel.mjs": [
+      "_sharedPanel"
+    ],
+    "src/panels/ActivitiesConfigPanel.mjs": [
+      "ActivitiesConfigPanel"
+    ],
+    "src/panels/ApiKeysPanel.mjs": [
+      "ApiKeysPanel"
+    ],
+    "src/panels/BriefingPanel.mjs": [
+      "BriefingPanel"
+    ],
+    "src/panels/CelestialOutlookPanel.mjs": [
+      "CelestialOutlookPanel",
+      "__pendingRegistrations",
+      "_openCelestialGoogleCalendar",
+      "_planTripFromEvent"
+    ],
+    "src/panels/ColorTintPanel.mjs": [
+      "ColorTintPanel"
+    ],
+    "src/panels/CrewPanel.mjs": [
+      "CrewPanel"
+    ],
+    "src/panels/DiscoveryPanel.mjs": [
+      "DiscoveryPanel",
+      "__tdPlanTripDestination"
+    ],
+    "src/panels/FavouritesPanel.mjs": [
+      "FavouritesPanel"
+    ],
+    "src/panels/FontSizePanel.mjs": [
+      "FontSizePanel"
+    ],
+    "src/panels/GearCloset2Panel.mjs": [
+      "GearCloset2Panel",
+      "cachedGearItems"
+    ],
+    "src/panels/GearClosetPanel.mjs": [
+      "GearClosetPanel",
+      "cachedGearItems"
+    ],
+    "src/panels/GearOptimizerPanel.mjs": [
+      "GearOptimizerPanel",
+      "__gopProps",
+      "__gopSlotEl",
+      "_triggerGopRefresh",
+      "cachedLogicHtml",
+      "cachedLogicRules",
+      "cachedSleepRules"
+    ],
+    "src/panels/HistoryPanel.mjs": [
+      "HistoryPanel"
+    ],
+    "src/panels/InspirationConfigPanel.mjs": [
+      "InspirationConfigPanel"
+    ],
+    "src/panels/LanguagePanel.mjs": [
+      "LanguagePanel"
+    ],
+    "src/panels/LunarForecastPanel.mjs": [
+      "LunarForecastPanel",
+      "_exportLunarICS",
+      "_planTripFromDate"
+    ],
+    "src/panels/MapPanel.mjs": [
+      "MapPanel",
+      "_mpCtxWpIdx"
+    ],
+    "src/panels/NearEventsConfigPanel.mjs": [
+      "NearEventsConfigPanel"
+    ],
+    "src/panels/NetworkConfigPanel.mjs": [
+      "NetworkConfigPanel"
+    ],
+    "src/panels/NotificationFeedPanel.mjs": [
+      "NotificationFeed",
+      "NotificationFeedPanel"
+    ],
+    "src/panels/NotificationsConfigPanel.mjs": [
+      "NotificationsConfigPanel"
+    ],
+    "src/panels/PlanPanel.mjs": [
+      "PlanPanel"
+    ],
+    "src/panels/PreferencesPanel.mjs": [
+      "PreferencesPanel",
+      "globalOpenPreferencesModal"
+    ],
+    "src/panels/ProfilePanel.mjs": [
+      "ProfilePanel"
+    ],
+    "src/panels/QuickMapPanel.mjs": [
+      "QuickMapPanel"
+    ],
+    "src/panels/SavedRoutesPanel.mjs": [
+      "SavedRoutesPanel"
+    ],
+    "src/panels/SetLocationPanel.mjs": [
+      "SetLocationPanel"
+    ],
+    "src/panels/SkytimePanel.mjs": [
+      "SkytimePanel",
+      "_openSkyGoogleCalendar",
+      "_planSkyTrip"
+    ],
+    "src/panels/StatsPanel.mjs": [
+      "StatsPanel"
+    ],
+    "src/panels/UnitsPanel.mjs": [
+      "UnitsPanel"
+    ],
+    "src/panels/WeatherPanel.mjs": [
+      "WeatherPanel"
+    ],
+    "src/panels/WidgetPanel.mjs": [
+      "WidgetPanel",
+      "__pendingRegistrations"
+    ],
+    "src/presenters/PluginsPresenter.js": [
+      "PluginsPresenter"
+    ],
+    "src/repositories/AchievementRepository.mjs": [
+      "AchievementRepository"
+    ],
+    "src/repositories/UserStatsRepository.mjs": [
+      "UserStatsRepository"
+    ],
+    "src/services/AstroEventsService.mjs": [
+      "AstroEventsService"
+    ],
+    "src/services/ConnectionMonitor.mjs": [
+      "ConnectionMonitor"
+    ],
+    "src/services/ConnectionMonitor.tests.js": [
+      "globalUpdateStatusBadges"
+    ],
+    "src/services/HydrationService.mjs": [
+      "HydrationService",
+      "customDurationHours",
+      "customStartOffset",
+      "customStartTs",
+      "lastApiResult"
+    ],
+    "src/services/LocationCoordinator.mjs": [
+      "LocationCoordinator"
+    ],
+    "src/services/MissionWindowService.mjs": [
+      "MissionWindowService"
+    ],
+    "src/services/WeatherProcessingService.mjs": [
+      "WeatherProcessingService"
+    ],
+    "src/services/WeatherService.mjs": [
+      "EnvironmentUtils",
+      "LogisticsEvaluator",
+      "MockWeatherProvider",
+      "OpenWeatherMapProvider",
+      "WeatherInteractor",
+      "WeatherService",
+      "__tdWeatherService"
+    ],
+    "src/services/WikiService.mjs": [
+      "WikiService"
+    ],
+    "src/services/WindowNetworkMonitorService.mjs": [
+      "NetworkMonitor",
+      "fetch"
+    ],
+    "src/shared/EventImageHelper.mjs": [
+      "EventImageHelper",
+      "__celUnsplashCache"
+    ],
+    "src/shell/chrome/ChromeMounts.mjs": [
+      "__topbarLastSync"
+    ],
+    "src/shell/InspectorSlot.mjs": [
+      "__pendingRegistrations",
+      "__tdDiagDumpPanel",
+      "__tdDiagPanel"
+    ],
+    "src/shell/shell.tests.js": [
+      "document",
+      "globalGetUserTier",
+      "globalRightInspector",
+      "globalShowPanel"
+    ],
+    "src/shell/TripDialedBridge.mjs": [
+      "TripDialed"
+    ],
+    "src/stores/appDataStore.mjs": [
+      "appDataStore"
+    ],
+    "src/utils/AnimationEffects.html": [
+      "globalFireCompletionSequence",
+      "globalFireMissionCommitSequence",
+      "globalFireSuccessSequence",
+      "globalGoToGearMessage",
+      "missionReadyToastFired"
+    ],
+    "src/utils/Config.mjs": [
+      "APP_CONSTANTS",
+      "APP_URLS",
+      "CONFIG",
+      "MAP_CONFIG",
+      "PLUGIN_TIERS",
+      "SLEEP_MODE_COMFORT",
+      "SLEEP_MODE_ULTRALIGHT",
+      "UNIFIED_ACTIVITIES",
+      "UNIFIED_ACTIVITIES_WITH_ALL",
+      "UNIFIED_TEMP_RANGES",
+      "getMapConfig",
+      "getPluginTiers",
+      "getTempStyles"
+    ],
+    "src/utils/GearDataImporter.html": [
+      "GearDataImporter"
+    ],
+    "src/utils/GlobalCore.html": [
+      "EnvironmentUtils",
+      "LUNAR_FORECAST_DEFAULT_DAYS",
+      "MISSION_DURATION_OPTIONS",
+      "MISSION_START_DATE_OPTIONS",
+      "MISSION_TAGS",
+      "PluginKeyAvailability",
+      "SKY_PALETTE",
+      "_globalLoaderState",
+      "escapeHtml",
+      "gearRecalculationTriggered",
+      "globalCalculateDistance",
+      "globalCalculateWeightBreakdown",
+      "globalCollectErrorContext",
+      "globalCollectErrorMessage",
+      "globalCopyErrorContext",
+      "globalCopyToClipboard",
+      "globalGearUtils",
+      "globalGetMoonEmoji",
+      "globalGetSeasonFromMonth",
+      "globalGetSlotSeverity",
+      "globalGetWeatherBackground",
+      "globalGetWeatherEmoji",
+      "globalHandleGlobalError",
+      "globalHexToRgb",
+      "globalHideLoader",
+      "globalInitLocationDetection",
+      "globalIsNight",
+      "globalIsValidUrl",
+      "globalParseLocationInput",
+      "globalShowErrorOverlay",
+      "globalShowReportBugDialog",
+      "globalShowToast",
+      "globalSubmitBugReport",
+      "globalTempGradeClass",
+      "globalTripStateResolver",
+      "globalUISectionColors",
+      "globalUpdateLoader",
+      "google",
+      "isMissionCompleted",
+      "isMissionLocked",
+      "runIpGeolocationFallbackGate",
+      "updateStorageUsageIndicator"
+    ],
+    "src/utils/GlobalJournal.html": [
+      "journalRepo"
+    ],
+    "src/utils/GlobalLocationStore.mjs": [
+      "globalLocationStore"
+    ],
+    "src/utils/GlobalPdf.html": [
+      "_downloadPdfFromBase64",
+      "globalDownloadHistoryLogPdf",
+      "globalDownloadJournalOnlyPdf",
+      "globalDownloadTripSummary"
+    ],
+    "src/utils/GlobalPreferences.html": [
+      "globalPreferenceManager"
+    ],
+    "src/utils/GlobalRoster.html": [
+      "globalRosterService"
+    ],
+    "src/utils/Logger.mjs": [
+      "_Logger"
+    ],
+    "src/utils/LunarUtils.mjs": [
+      "LunarUtils"
+    ],
+    "src/utils/Storage.html": [
+      "Storage"
+    ],
+    "src/utils/Tooltips.html": [
+      "globalAttachTripCardHoverTooltip",
+      "globalCloseAllTooltips",
+      "globalHideFloatingTooltip",
+      "globalShowFloatingTooltip",
+      "globalToggleCustomTooltip"
+    ],
+    "src/utils/UiKit.html": [
+      "UL_ICONS",
+      "globalBadge",
+      "globalButton",
+      "globalEscapeHtml",
+      "globalIconSpan"
+    ],
+    "src/utils/UiRenderers.html": [
+      "globalCloseWebAppModal",
+      "globalCreateGearRow",
+      "globalGetCategoryStats",
+      "globalGetCustomTooltipHtml",
+      "globalGetGearIcon",
+      "globalGetWeatherEmojiWithOverlay",
+      "globalHexToRgb",
+      "globalOpenItemEditorFromPacklist",
+      "globalOpenNewItemEditor",
+      "globalRenderCalendarIconButton",
+      "globalRenderCategoryFooter",
+      "globalRenderClientPackableItem",
+      "globalRenderCrewTooltipHtml",
+      "globalRenderCustomItemsForSection",
+      "globalRenderDetailedChecklist",
+      "globalRenderIconSelector",
+      "globalRenderLocationComponentHtml",
+      "globalRenderLocationDetailsHtml",
+      "globalRenderRating",
+      "globalRenderSkeleton",
+      "globalRenderTimeWindowStatus",
+      "globalRenderTooltipContent",
+      "globalRenderWeatherIcon",
+      "globalRenderWeatherIconForPlan",
+      "globalRenderWeatherIconWithOverlay",
+      "globalShowGearLoadoutModal",
+      "globalShowMissionDeployedModal",
+      "globalSyncDeploymentUI",
+      "globalUpdateManualWindowSummary",
+      "globalUpdateWeatherSnapshot",
+      "globalWeatherTooltip"
+    ],
+    "src/views/ActiveTripView.mjs": [
+      "AT_BRIEFING_TEMPLATE",
+      "AT_CANVAS_TEMPLATE",
+      "AT_DRAFT_KEY",
+      "AT_HEADER_TEMPLATE",
+      "AT_HERO_TEMPLATE",
+      "AT_INSPECTOR_TEMPLATE",
+      "AT_JOURNAL_KEY",
+      "AT_LUNAR_PHASE_NAMES",
+      "AT_SECONDARY_GRID_TEMPLATE",
+      "CURATED_LOCATIONS",
+      "__atListenerRegistered",
+      "atComputeLunarPhase",
+      "atComputeWeatherScore",
+      "atDeriveAdvisories",
+      "atDerivePitches",
+      "atDeriveTripState",
+      "atFormatDate",
+      "atFormatJournalTime",
+      "atFormatSunHM",
+      "atGetDraftMonth",
+      "atHydrateBriefingCards",
+      "atHydrateHeaderFromDraft",
+      "atInit",
+      "atLoadConfirmState",
+      "atParseHM",
+      "atReadJournalNotes",
+      "atReadTripDraft",
+      "atRenderLatestNote",
+      "atSetBind",
+      "atWriteJournalNotes",
+      "globalActiveTripOnModeChange",
+      "globalConfirmWeather",
+      "globalDeployMission",
+      "globalDiscardActiveTrip",
+      "globalFinishMission",
+      "globalFinishPacking",
+      "globalMountActiveTripView",
+      "globalQuickAddNote",
+      "globalShowPanel",
+      "globalUnmountActiveTripView",
+      "globalUpdateTripUI",
+      "isMissionLocked",
+      "tdParseFeel"
+    ],
+    "src/views/ActiveTripView.tests.js": [
+      "isMissionLocked"
+    ],
+    "src/views/AstroEventsDialog.html": [
+      "onload"
+    ],
+    "src/views/DashboardCustomizeMenu.mjs": [
+      "globalOpenDashboardCustomize"
+    ],
+    "src/views/DashboardCustomizeMenu.tests.js": [
+      "pluginList"
+    ],
+    "src/views/DashboardView.html": [
+      "i18nDict"
+    ],
+    "src/views/DashboardView.mjs": [
+      "__dashboardImportWarnEmitted",
+      "__tripDesignerState",
+      "_globalRefreshDashboardViewImmediate",
+      "_syncDashboardEmptyState",
+      "determineDashboardProfile",
+      "globalArrangeDashboardWidgets",
+      "globalClearShellHeader",
+      "globalGetDashboardHeroStats",
+      "globalMountDashboardView",
+      "globalOpenWidgetFullPanel",
+      "globalRefreshDashboardView",
+      "globalUnmountDashboardView",
+      "globalUpdateCanvasTools"
+    ],
+    "src/views/DashboardView.tests.js": [
+      "WIDGET_FOCUS_MAP",
+      "globalClickSelectFile",
+      "globalGetWeatherEmoji",
+      "globalHasOpenWeatherKey",
+      "globalIsNight",
+      "globalOpenPreferencesModal",
+      "globalRenderScenarioBanners",
+      "globalRightInspector",
+      "globalShellMode",
+      "globalShowPanel",
+      "globalShowToast",
+      "lastApiResult"
+    ],
+    "src/views/DialogSavedLocation.html": [
+      "_renderFavoritesDemoBanner",
+      "globalBucketActions",
+      "onload"
+    ],
+    "src/views/EnvironmentView.html": [
+      "_skyTimelineObserverAttached",
+      "globalHandleAstroModal",
+      "globalInitSkyTimelineDrag",
+      "globalJumpToForecastTime",
+      "globalOpenLunarForecast",
+      "globalSwitchTrendTab",
+      "globalToggleIndividualGraphFullScreen",
+      "globalToggleSkyTimelineFullScreen",
+      "globalToggleTrendsFullScreen"
+    ],
+    "src/views/index-shell.html": [
+      "__bootLog",
+      "__tripDesignerReady",
+      "globalGetWeatherBackground",
+      "globalGetWeatherEmoji",
+      "globalIsNight",
+      "globalReapplyI18n",
+      "globalSelectLocation",
+      "globalStartImportFlow",
+      "globalT"
+    ],
+    "src/views/JournalView.html": [
+      "_pendingDeleteIndex",
+      "addTag",
+      "currentJournalPhaseIdx",
+      "globalChangeJournalPhase",
+      "globalClearLogSearch",
+      "globalClosePastLogs",
+      "globalCompletedTabConfettiFired",
+      "globalConfirmDeleteTripLog",
+      "globalDebouncedSaveJournalDraft",
+      "globalDeleteTripLog",
+      "globalDownloadTripReport",
+      "globalFilterTripLogs",
+      "globalGoToJournalPhase",
+      "globalHandleJournalNext",
+      "globalHandleTagInput",
+      "globalInitializeJournalDraft",
+      "globalLoadLogEntry",
+      "globalNavigateToJournalSection",
+      "globalPopulateGoodDefaults",
+      "globalPopulateReviewSection",
+      "globalQuickVibeLog",
+      "globalRemoveTag",
+      "globalRenderJournalSectionNav",
+      "globalRenderTagSuggestions",
+      "globalRenderTripLogs",
+      "globalRenderTripNotesPanel",
+      "globalSaveCurrentTripLog",
+      "globalSearchUnsplashForTrip",
+      "globalSetJournalOption",
+      "globalSetLogsViewMode",
+      "globalSetRating",
+      "globalShareAdventure",
+      "globalShareAdventureNarrative",
+      "globalShowPastLogs",
+      "globalShuffleJournalPhoto",
+      "globalSortTripLogs",
+      "globalToggleJournalSection",
+      "globalToggleSearchClear",
+      "globalUISectionColors",
+      "globalUpdateAdventureNarrativePreview",
+      "globalUpdateCharCounter",
+      "globalUpdateJournalPhotoPreview",
+      "globalUpdateJournalSectionVisuals",
+      "globalUpdateJournalWizardUI",
+      "globalUpdateSocialPreview",
+      "handleTagInput",
+      "isMissionCompleted",
+      "isMissionLocked",
+      "journalWizardConfig",
+      "lastApiResult",
+      "quickVibeLog",
+      "removeTag",
+      "renderJournalSectionNav",
+      "updateCharCounter"
+    ],
+    "src/views/LunarPhaseDialog.html": [
+      "addLunarToCalendar",
+      "copyLunarDay",
+      "onload"
+    ],
+    "src/views/PackingView.html": [
+      "globalInitializeDashboardStickyState",
+      "globalInitializePackAllIcons",
+      "globalOpenPackedGearOverview",
+      "globalPackAllCategoryItems",
+      "globalPackAllEssentialsAndExtras",
+      "globalPackAllMissionItems",
+      "globalToggleDashboardSticky",
+      "globalTogglePackItem",
+      "globalUpdateProgressBar"
+    ],
+    "src/views/ResultDisplayView.html": [
+      "gearRecalculationTriggered",
+      "globalApplyWeatherStyles",
+      "globalColorUtils",
+      "globalDraw",
+      "globalDrawHeader",
+      "globalFilterEssentials",
+      "globalGetStatsValuesFromSection",
+      "globalHydrateBriefingGrid",
+      "globalRenderChecklist",
+      "globalRenderWeatherUnavailable",
+      "globalStowSitRepCards",
+      "globalUpdateGearSections",
+      "globalUpdateNutrition"
+    ],
+    "src/views/SituationReportView.mjs": [
+      "globalUpdateBriefingAstronomy"
+    ],
+    "src/views/SkyTimelineUI.mjs": [
+      "_skyTimelineObserverAttached"
+    ],
+    "src/views/TripDesignerView.html": [
+      "i18nDict"
+    ],
+    "src/views/TripDesignerView.mjs": [
+      "TripDesignerView",
+      "__activePickerField",
+      "__mapViewOnClose",
+      "__tdAutoSaveDraft",
+      "__tdDesignerDraftKey",
+      "__tdDraftJustSaved",
+      "__tdDraftLastSavedAt",
+      "__tdForecastFetchTime",
+      "__tdForecastFetched",
+      "__tdForecastOrigin",
+      "__tdIsMounted",
+      "__tdLastWeatherData",
+      "__tdOpenSurpriseModal",
+      "__tdWeatherService",
+      "__tripDesignerLocale",
+      "__tripDesignerReady",
+      "__tripDesignerState",
+      "globalApplyTripDesignerI18n",
+      "globalMountTripDesignerView",
+      "globalUnmountTripDesignerView",
+      "tdFormatDuration",
+      "tdFormatLocation",
+      "tdStateStore",
+      "userlocation"
+    ],
+    "src/views/TripDesignerView.tests.js": [
+      "__tripDesignerReady"
+    ],
+    "src/views/TripMainView.html": [
+      "__tripContextInterval",
+      "globalAddAstroEventToCalendar",
+      "globalInitAdviceToggles",
+      "globalOpenGoogleCalendarEvent",
+      "globalShareTrip",
+      "globalSyncResponsiveLayout",
+      "globalToggleAdviceGroup",
+      "globalUpdateTripContext"
+    ],
+    "src/views/widgets/AchievementsFullWidget.mjs": [
+      "mountAchievementsFull",
+      "unmountAchievementsFull"
+    ],
+    "src/views/widgets/AchievementsWidget.mjs": [
+      "mountAchievementsWidget",
+      "refreshAchievementsWidget",
+      "unmountAchievementsWidget"
+    ],
+    "src/views/widgets/ActiveTripFullWidget.mjs": [
+      "ActiveTripFullTemplate",
+      "mountActiveTripFull",
+      "unmountActiveTripFull"
+    ],
+    "src/views/widgets/BaseWidget.mjs": [
+      "BaseWidget"
+    ],
+    "src/views/widgets/CelestialFullWidget.mjs": [
+      "CelestialFullTemplate",
+      "mountCelestialFull",
+      "unmountCelestialFull"
+    ],
+    "src/views/widgets/CelestialWidget.mjs": [
+      "mountCelestialWidget",
+      "unmountCelestialWidget"
+    ],
+    "src/views/widgets/DebriefFullWidget.mjs": [
+      "DebriefFullTemplate",
+      "mountDebriefFull",
+      "unmountDebriefFull"
+    ],
+    "src/views/widgets/DebriefWidget.mjs": [
+      "mountDebriefWidget",
+      "unmountDebriefWidget"
+    ],
+    "src/views/widgets/DiscoveryFullWidget.mjs": [
+      "DiscoveryFullTemplate",
+      "mountDiscoveryFull",
+      "unmountDiscoveryFull"
+    ],
+    "src/views/widgets/ElevationProfileFullWidget.mjs": [
+      "ElevationProfileFullTemplate",
+      "mountElevationProfileFull",
+      "unmountElevationProfileFull"
+    ],
+    "src/views/widgets/ElevationProfileWidget.mjs": [
+      "mountElevationProfileWidget",
+      "unmountElevationProfileWidget"
+    ],
+    "src/views/widgets/FavouritesFullWidget.mjs": [
+      "FavouritesFullTemplate",
+      "mountFavouritesFull",
+      "unmountFavouritesFull"
+    ],
+    "src/views/widgets/ForecastFullWidget.mjs": [
+      "mountForecastFull",
+      "unmountForecastFull"
+    ],
+    "src/views/widgets/ForecastWidget.mjs": [
+      "forecastConditionEmoji",
+      "forecastShortCondition",
+      "forecastTempGrade",
+      "forecastTrendSvg",
+      "mountForecastWidget",
+      "refreshForecastWidget",
+      "unmountForecastWidget"
+    ],
+    "src/views/widgets/GearCategoryFullWidget.mjs": [
+      "mountGearCategoryFull",
+      "unmountGearCategoryFull"
+    ],
+    "src/views/widgets/GearCategoryWidget.mjs": [
+      "mountGearCategoryWidget",
+      "unmountGearCategoryWidget"
+    ],
+    "src/views/widgets/GearClosetFullWidget.mjs": [
+      "GearClosetFullTemplate",
+      "mountGearClosetFull",
+      "unmountGearClosetFull"
+    ],
+    "src/views/widgets/GearClosetWidget.mjs": [
+      "mountGearClosetWidget",
+      "unmountGearClosetWidget"
+    ],
+    "src/views/widgets/GearFullWidget.mjs": [
+      "GearFullTemplate",
+      "mountGearFull",
+      "unmountGearFull"
+    ],
+    "src/views/widgets/GearPackFullWidget.mjs": [
+      "mountGearPackFull",
+      "unmountGearPackFull"
+    ],
+    "src/views/widgets/GearPackWidget.mjs": [
+      "mountGearPackWidget",
+      "unmountGearPackWidget"
+    ],
+    "src/views/widgets/GearWeightFullWidget.mjs": [
+      "mountGearWeightFull",
+      "unmountGearWeightFull"
+    ],
+    "src/views/widgets/GearWeightWidget.mjs": [
+      "mountGearWeightWidget",
+      "unmountGearWeightWidget"
+    ],
+    "src/views/widgets/GearWidget.mjs": [
+      "mountGearWidget",
+      "unmountGearWidget"
+    ],
+    "src/views/widgets/HydrationFullWidget.mjs": [
+      "HydrationFullTemplate",
+      "mountHydrationFull",
+      "unmountHydrationFull"
+    ],
+    "src/views/widgets/HydrationTrackerFullWidget.mjs": [
+      "HydrationScenarioCalculator",
+      "mountHydrationTrackerFull",
+      "unmountHydrationTrackerFull"
+    ],
+    "src/views/widgets/HydrationTrackerWidget.mjs": [
+      "mountHydrationTrackerWidget",
+      "unmountHydrationTrackerWidget"
+    ],
+    "src/views/widgets/HydrationWidget.mjs": [
+      "mountHydrationWidget",
+      "unmountHydrationWidget"
+    ],
+    "src/views/widgets/InsightsFullWidget.mjs": [
+      "InsightsFullTemplate",
+      "mountInsightsFull",
+      "unmountInsightsFull"
+    ],
+    "src/views/widgets/InsightsWidget.mjs": [
+      "mountInsightsWidget",
+      "unmountInsightsWidget"
+    ],
+    "src/views/widgets/InspirationFullWidget.mjs": [
+      "InspirationFullTemplate",
+      "mountInspirationFull",
+      "unmountInspirationFull"
+    ],
+    "src/views/widgets/InspirationWidget.mjs": [
+      "mountInspirationWidget",
+      "refreshInspirationWidget",
+      "unmountInspirationWidget"
+    ],
+    "src/views/widgets/JournalFullWidget.mjs": [
+      "JournalFullTemplate",
+      "mountJournalFull",
+      "unmountJournalFull"
+    ],
+    "src/views/widgets/LastAdventureFullWidget.mjs": [
+      "LastAdventureFullTemplate",
+      "mountLastAdventureFull",
+      "unmountLastAdventureFull"
+    ],
+    "src/views/widgets/LastAdventureWidget.mjs": [
+      "mountLastAdventureWidget",
+      "refreshLastAdventureWidget",
+      "unmountLastAdventureWidget"
+    ],
+    "src/views/widgets/LifetimeStatsFullWidget.mjs": [
+      "LifetimeStatsFullTemplate",
+      "mountLifetimeStatsFull",
+      "unmountLifetimeStatsFull"
+    ],
+    "src/views/widgets/LifetimeStatsWidget.mjs": [
+      "mountLifetimeStatsWidget",
+      "refreshLifetimeStatsWidget",
+      "unmountLifetimeStatsWidget"
+    ],
+    "src/views/widgets/LunarPhaseFullWidget.mjs": [
+      "LunarPhaseFullTemplate",
+      "mountLunarPhaseFull",
+      "unmountLunarPhaseFull"
+    ],
+    "src/views/widgets/LunarPhaseWidget.mjs": [
+      "mountLunarPhaseWidget",
+      "unmountLunarPhaseWidget"
+    ],
+    "src/views/widgets/MapFullWidget.mjs": [
+      "MapFullTemplate",
+      "mountMapFull",
+      "unmountMapFull"
+    ],
+    "src/views/widgets/MapWidget.mjs": [
+      "mountMapWidget",
+      "refreshMapWidget",
+      "unmountMapWidget"
+    ],
+    "src/views/widgets/MissionTipsFullWidget.mjs": [
+      "MissionTipsFullTemplate",
+      "mountMissionTipsFull",
+      "unmountMissionTipsFull"
+    ],
+    "src/views/widgets/MissionTipsWidget.mjs": [
+      "mountMissionTipsWidget",
+      "unmountMissionTipsWidget"
+    ],
+    "src/views/widgets/NearEventsFullWidget.mjs": [
+      "NearEventsFullTemplate",
+      "mountNearEventsFull",
+      "unmountNearEventsFull"
+    ],
+    "src/views/widgets/NearEventsWidget.mjs": [
+      "globalRegenerateNearEvents",
+      "mountNearEventsWidget",
+      "unmountNearEventsWidget"
+    ],
+    "src/views/widgets/PackWeightSummaryFullWidget.mjs": [
+      "PackWeightSummaryFullTemplate",
+      "mountPackWeightSummaryFull",
+      "unmountPackWeightSummaryFull"
+    ],
+    "src/views/widgets/PackWeightSummaryWidget.mjs": [
+      "mountPackWeightSummaryWidget",
+      "unmountPackWeightSummaryWidget"
+    ],
+    "src/views/widgets/PitchFullWidget.mjs": [
+      "PitchFullTemplate",
+      "mountPitchFull",
+      "unmountPitchFull"
+    ],
+    "src/views/widgets/PitchWidget.mjs": [
+      "mountPitchWidget",
+      "unmountPitchWidget"
+    ],
+    "src/views/widgets/SavedRoutesWidget.mjs": [
+      "mountSavedRoutesWidget",
+      "refreshSavedRoutesWidget",
+      "unmountSavedRoutesWidget"
+    ],
+    "src/views/widgets/ScoreFullWidget.mjs": [
+      "ScoreFullTemplate",
+      "mountScoreFull",
+      "unmountScoreFull"
+    ],
+    "src/views/widgets/ScoreWidget.mjs": [
+      "mountScoreWidget",
+      "unmountScoreWidget"
+    ],
+    "src/views/widgets/SkylineFullWidget.mjs": [
+      "SkylineFullTemplate",
+      "mountSkylineFull",
+      "unmountSkylineFull"
+    ],
+    "src/views/widgets/SkylineWidget.mjs": [
+      "mountSkylineWidget",
+      "refreshSkylineWidget",
+      "unmountSkylineWidget"
+    ],
+    "src/views/widgets/SponsorFullWidget.mjs": [
+      "SponsorFullTemplate",
+      "mountSponsorFull",
+      "unmountSponsorFull"
+    ],
+    "src/views/widgets/SponsorWidget.mjs": [
+      "mountSponsorWidget",
+      "unmountSponsorWidget"
+    ],
+    "src/views/widgets/SummaryFullWidget.mjs": [
+      "SummaryFullTemplate",
+      "mountSummaryFull",
+      "unmountSummaryFull"
+    ],
+    "src/views/widgets/SupportFullWidget.mjs": [
+      "mountSupportFull",
+      "unmountSupportFull"
+    ],
+    "src/views/widgets/SupportWidget.mjs": [
+      "mountSupportWidget",
+      "unmountSupportWidget"
+    ],
+    "src/views/widgets/TimerFullWidget.mjs": [
+      "TimerFullTemplate",
+      "mountTimerFull",
+      "unmountTimerFull"
+    ],
+    "src/views/widgets/TimerWidget.mjs": [
+      "mountTimerWidget",
+      "unmountTimerWidget"
+    ],
+    "src/views/widgets/TipsFullWidget.mjs": [
+      "TipsFullTemplate",
+      "mountTipsFull",
+      "unmountTipsFull"
+    ],
+    "src/views/widgets/TipsWidget.mjs": [
+      "mountTipsWidget",
+      "unmountTipsWidget"
+    ],
+    "src/views/widgets/TodayFullWidget.mjs": [
+      "TodayFullTemplate",
+      "mountTodayFull",
+      "unmountTodayFull"
+    ],
+    "src/views/widgets/TodayWeatherFullWidget.mjs": [
+      "TodayWeatherFullTemplate",
+      "mountTodayWeatherFull",
+      "refreshTodayWeatherFull",
+      "unmountTodayWeatherFull"
+    ],
+    "src/views/widgets/TodayWidget.mjs": [
+      "mountTodayWidget",
+      "unmountTodayWidget"
+    ],
+    "src/views/widgets/TripHistoryFullWidget.mjs": [
+      "TripHistoryFullTemplate",
+      "mountTripHistoryFull",
+      "unmountTripHistoryFull"
+    ],
+    "src/views/widgets/TripHistoryWidget.mjs": [
+      "mountTripHistoryWidget",
+      "refreshTripHistoryWidget",
+      "unmountTripHistoryWidget"
+    ],
+    "src/views/widgets/TripPrepFullWidget.mjs": [
+      "TripPrepFullTemplate",
+      "mountTripPrepFull",
+      "unmountTripPrepFull"
+    ],
+    "src/views/widgets/TripPrepWidget.mjs": [
+      "mountTripPrepWidget",
+      "unmountTripPrepWidget"
+    ],
+    "src/views/widgets/WeatherFullWidget.mjs": [
+      "WeatherFullTemplate",
+      "mountWeatherFull",
+      "unmountWeatherFull"
+    ],
+    "src/views/widgets/WidgetActionMenu.mjs": [
+      "widgetActionMenu"
+    ],
+    "src/views/widgets/WidgetActionMenu.tests.js": [
+      "document"
+    ],
+    "src/views/widgets/WidgetRegistry.mjs": [
+      "WidgetRegistry",
+      "WidgetRegistryConstructor"
+    ],
+    "src/views/widgets/WidgetRegistry.tests.js": [
+      "document"
+    ],
+    "src/widgets/ids.mjs": [
+      "WidgetIds",
+      "WidgetPersistence"
+    ],
+    "src/widgets/widget-catalogue.mjs": [
+      "__WIDGETS_CATALOGUE",
+      "__WIDGET_CAT_ICONS",
+      "__WIDGET_CAT_LABELS",
+      "__WIDGET_PLUGIN_ICONS",
+      "__WIDGET_PLUGIN_LABELS"
+    ],
+    "src/widgets/widget-persistence.mjs": [
+      "__WG_VIS_KEY",
+      "__wg",
+      "__wgSort"
+    ],
+    "src/widgets/widget-renderer.mjs": [
+      "__wgRender",
+      "_wgGroupBy"
+    ],
+    "Utils/Cache.mjs": [
+      "createTtlCache"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+- What genuinely remains (not falsely closable): browser/E2E tests (Chrome unavailable here), the offline queue + service worker, GAS-pipeline retirement, legacy visual migration, god-file decomposition, mobile shell, remaining route extraction, and the 210 console.log migrations. These are large programs or blocked on a browser environment — I kept them honest rather than marking them done.
+
+ - it's the single source of truth for what's left, and  check:gates  depends on it.
+2. I keep closing items — I can keep picking off the genuinely-completable ones (e.g., R5.8 console-log batches, R2.x extraction slices, more DTO/decomposition work). It won't hit 38/38 until the browser-env items are unblocked (Chrome/E2E), but I can keep shrinking the list.
+
+- WarningGear Inventory is currently unavailable because its extension is disabled. Ok so , Let´s make teh Gear Optimizer and Gear Inventory work together. so let´s have a single plugin. it is ok to still ahve 2 sidebar buttons and widgets and so on. but if let´s keep them as 1 single plugin Gear Manager or something like that
+
+- 🥾
+No trips yet
+Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.
+
+this is good but it would be nice having a button that says Plan your firs trip and goes to teh trip designer (closing the history full panel first of course)
+
+- preferences -> table view ext-table is good but I can´t enable or disable plugins there
+- preferences -> table view ext-table , can we sort by . also group y basic or pro then then by sort name by default-  if tapping on a row w eneed to show the details (right panel)
+- when table view it doesn´t work well with class="pref-plugin-subsection" is it duplicated in this case? shall we have 2 tables ? one with subsection basic and subsection pro perhaps?
+
+when table view the class="pref-card-grid pref-card-grid--2col" still shows as a grid
+
+Travel history should be an option in the PREFERENCES´s section. so we can hide or show it
+
+<span class="pref-api-overview-status is-missing" data-api-overview-status="openweather" title="API key missing" aria-label="API key missing">•</span>.  it is not clear what that ´•´ symbol does at all . we need something better
+
+
+- widgets should be a a priority field, so it will be shown by default  in that order. the user coudl modify the order using the dashboard´s -> customize option 
+
+
+- widget gallrry if 0 selected don´t show <div class="panel-bulk-bar show" id="wg-bulk-bar"><span class="panel-bulk-count"><span class="n" id="wg-bulk-count">0</span> selected</span><div class="panel-bulk-actions"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-hide" type="button" disabled=""><span class="wg-bulk-ico" id="wg-bulk-hide-ico" aria-hidden="true">✅</span><span id="wg-bulk-hide-label">Select</span></button><button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-clear" type="button" disabled="">✕ Clear</button></div></div>
+
+- widget gallery, are we still showing fake preview widgets?
+
+- Saved Routes is part of the map´s plugin, so don´t show it as a plugin on the pro extension list (preferences)
+
+
+- class="sheet-full-only prof-full" improve this, show real data, real enabled extensions , improve misalignment elements as per agents.md
+

@@ -11,14 +11,14 @@
  *   • LIVE KB/s panel — 2 large counters (down + up) + a 30-sample
  *     sparkline canvas (1Hz refresh driven by NetworkMonitor.onUpdate).
  *   • ALL TIME panel — 4 stat cells: Total Down, Total Up, Total Requests,
- *     Session uptime. Reads from the merged
- *     (alltimeServer + alltimePending) snapshot.
+ *     Session uptime. Reads the local all-time snapshot
+ *     (ADR-001 no-telemetry policy: nothing is stored on a server).
  *   • Network Mode segment — WiFi + Mobile ↔ WiFi only. Calls
  *     NetworkMonitor.setMode({allowMobileData: ?}). Status row reads the
  *     current connection so the user knows whether they're gated.
  *   • Bottom button row — Reset Session (clears _session fields only;
- *     all-time preserved) + Resync Server (forces a fresh GET so the
- *     dialog reflects the latest server snapshot).
+ *     all-time preserved) + Refresh Totals (re-reads the local all-time
+ *     cache; there is no server to resync).
  *
  * Browser-fallback banner: when navigator.connection/.effectiveType is
  * unavailable (Safari, Firefox private, some mobile WebViews), the
@@ -45,8 +45,8 @@ function globalOpenNetworkStatsModal() {
   }
   // start() is idempotent — guarded by _started inside the service.
   try { Nm.start(); } catch (_) { /* service may not be loaded yet */ }
-  // Pull server-defined totals in parallel so the panel reflects the
-  // latest snapshot by the time the user reads it.
+  // ADR-001 (no telemetry): pull the local all-time totals so the panel
+  // reflects the latest local snapshot (no server round-trip).
   try { Nm.fetchAlltimeFromServer(); } catch (_) { /* offline-friendly */ }
 
   const mode = Nm.getMode();
@@ -83,7 +83,7 @@ function globalOpenNetworkStatsModal() {
       </div>
 
       <div style="margin-bottom: 18px;">
-        <h4 style="margin: 0 0 10px 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📈 ALL TIME (this device + server)</h4>
+        <h4 style="margin: 0 0 10px 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px;">📈 ALL TIME (this device)</h4>
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
           <div style="background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.04); padding: 10px; border-radius: 8px;">
             <div style="font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;">Total Down</div>
@@ -128,11 +128,11 @@ function globalOpenNetworkStatsModal() {
           onmouseout="this.style.background='rgba(255,255,255,0.05)'">
           ↺ Reset Session
         </button>
-        <button type="button" data-action="resync-server"
+        <button type="button" data-action="refresh-totals"
           style="flex: 1; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
           onmouseover="this.style.background='rgba(52,152,219,0.25)'"
           onmouseout="this.style.background='rgba(52,152,219,0.15)'">
-          ↻ Resync Server
+          ↻ Refresh Totals
         </button>
       </div>
     </div>
@@ -157,7 +157,7 @@ function globalOpenNetworkStatsModal() {
   const overlay = document.getElementById('smc-network-stats');
   if (!overlay) return;
   overlay.addEventListener('click', (ev) => {
-    const target = ev.target instanceof Element ? ev.target.closest('[data-set-network-mode], [data-action="reset-session"], [data-action="resync-server"]') : null;
+    const target = ev.target instanceof Element ? ev.target.closest('[data-set-network-mode], [data-action="reset-session"], [data-action="refresh-totals"]') : null;
     if (!target || !overlay.contains(target)) return;
     if (target.getAttribute('data-set-network-mode') === 'all') {
       Nm.setMode({ allowMobileData: true });
@@ -172,7 +172,9 @@ function globalOpenNetworkStatsModal() {
       _sparklineHistory.maxDown = 1;
       _sparklineHistory.maxUp = 1;
       _renderNetworkStatsSnap(Nm.getSnapshot());
-    } else if (target.getAttribute('data-action') === 'resync-server') {
+    } else if (target.getAttribute('data-action') === 'refresh-totals') {
+      // ADR-001 (no telemetry): refresh from the local cache — no server
+      // round-trip exists.
       Nm.fetchAlltimeFromServer().then(() => _renderNetworkStatsSnap(Nm.getSnapshot()));
     }
   });
