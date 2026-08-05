@@ -192,11 +192,6 @@ const LEGACY_RPC_INVENTORY = {
     removalTarget: 'client-side modal or server/rpc/astro.js',
     status: 'bridged',
   },
-  addAstroEventToCalendar: {
-    owner: 'allowlisted, no server-side impl (client: TripMainView.html)',
-    removalTarget: 'server/rpc/astro.js or de-allowlist',
-    status: 'missing',
-  },
 
   // ── Location / geo bridges ─────────────────────────────────────────
   reverseGeocode: {

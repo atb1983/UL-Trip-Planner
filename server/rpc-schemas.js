@@ -189,7 +189,9 @@ const getAstroEventsData = locationModeArgs;
 const getCurrentWeather = locationModeArgs;
 // ForecastWidget RPC — returns full normalized weather data including days array.
 const getWeatherForecast = locationModeArgs;
-const addAstroEventToCalendar = z.tuple([looseObj]);
+// PR-A1: `addAstroEventToCalendar` de-allowlisted — its only client was
+// src/views/TripMainView.html (removed as a dormant result-view chain) and
+// the method had no server-side implementation (status: missing).
 // PR-R1.3: real callers (LunarPhaseDialog, LunarForecastPanel ×2) send
 // (locationInfo, mode) — the previous z.tuple([z.any()]) rejected the
 // 2-arg wire shape with VALIDATION_ERROR, a live bug.
@@ -392,7 +394,6 @@ const rpcSchemas = {
   getAstroEventsData,
   getCurrentWeather,
   getWeatherForecast,
-  addAstroEventToCalendar,
   getLunarForecastData,
 
   // ── inspiration card + dialog openers (Phase 8) ────────────────────

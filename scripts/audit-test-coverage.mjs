@@ -28,7 +28,6 @@
  *       * Other project-root `.mjs` (app code outside Repos/Services)
  *       * Project-root `.js` classic scripts (legacy but still wired)
  *   - LOW:
- *       * `app.init.mjs` (shell entrypoint — no logic worth testing)
  *       * Anything else with a trivial / single-function shape
  *
  * Heuristic filters (mirror audit-god-files.mjs §9.1 sweep):
@@ -147,8 +146,10 @@ function isHighRisk(rel) {
   return HIGH_RISK_PATTERNS.some(p => p.test(file));    // Repos + Services
 }
 function isLowRisk(rel) {
-  const file = basename(rel);
-  if (file === 'app.init.mjs') return true;             // shell entrypoint
+  // PR-A1: the `app.init.mjs` shell-entrypoint exemption was removed with
+  // the file itself — its only loader was src/views/TripMainView.html
+  // (deleted). If a file ever needs a LOW-risk carve-out again, add it here
+  // with a comment explaining why it has no testable behavior.
   return false;
 }
 

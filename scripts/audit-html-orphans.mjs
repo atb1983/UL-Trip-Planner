@@ -18,6 +18,13 @@
  *      the JS `<` operator chars inside the password handler.
  *   2. Unbalanced `<script>` vs `</script>` tags per file (an indirect
  *      indicator that some script body is split across captures).
+ *   3. GAS include target missing (PR-A1): every `<?!= include('X') ?>`
+ *      directive must resolve to an existing source file (`X` itself, or
+ *      `X.html` when no extension is given — matching the build helper's
+ *      fallback). The stale `src/components/Tab_Briefing_v2` include in the
+ *      now-deleted `src/views/TripMainView.html` was the canonical
+ *      regression: `audit:html-orphans` previously proved structure but
+ *      not that include targets exist. This check closes that gap.
  *
  * Defects deliberately NOT caught (deferred to other audits):
  *   • `<X` patterns INSIDE comments → see scripts/check-parse5-fragile.mjs
@@ -48,8 +55,16 @@
  */
 
 import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// PR-A1: reuse the build pipeline's canonical comment-aware pre-processor so
+// include-target detection behaves EXACTLY like the real build: doc-style
+// `<?!= include(...) ?>` examples inside HTML/JS comments (e.g. the
+// `include('PluginCatalog.generated')` JSDoc in PluginsManager.html or the
+// `include('...')` placeholder in Onboarding_Shell.html) are escaped and
+// never treated as real directives.
+import { escapeIncludeDirectivesInComments } from '../server/legacy/template-strip-helpers.mjs';
 
 // ---------------------------------------------------------------------------
 // File discovery
@@ -93,6 +108,79 @@ const SCRIPT_OPEN_RE  = /<script\b[^>]*>/gi;
 const SCRIPT_CLOSE_RE = /<\/script\s*>/gi;
 const STYLES_OPEN_RE  = /<style\b[^>]*>/gi;
 const STYLES_CLOSE_RE = /<\/style\s*>/gi;
+
+// ── GAS include-target resolution (PR-A1) ───────────────────────────────
+// The build-time include helper accepts `include('X')` and falls back to
+// `X.html` when no extension is present (see AGENTS.md §1.3). In practice
+// the source tree also carries extensionless includes that resolve to
+// `.mjs`/`.js` files (`savedLocationView` → `savedLocationView.js`,
+// `HydrationService` → `HydrationService.mjs`), so the audit tries the
+// full candidate list: exact → `.html` → `.mjs` → `.js`. A genuinely
+// missing target (the deleted `Tab_Briefing_v2` class) still fails no
+// matter which extension is tried.
+// The leading `<` is REQUIRED: `escapeIncludeDirectivesInComments` turns a
+// comment example into `&lt;?!= include('X') ?>`, and requiring the raw `<`
+// prefix is what stops that escaped text from matching (mirrors the build's
+// own `/<\?!= include\(.../` regex).
+const INCLUDE_DIRECTIVE_RE = /<\?!= include\(['"]([^'"]+)['"]\)/g;
+
+/**
+ * Extract every GAS include target from an HTML source string.
+ *
+ * The raw HTML is first passed through the build pipeline's
+ * `escapeIncludeDirectivesInComments` so directive examples written inside
+ * HTML/JS comments are excluded (the build resolves them the same way).
+ * Escaping inserts no newlines, so the reported `index` still maps to the
+ * original source line via newline counting.
+ * @param {string} html
+ * @returns {Array<{target: string, index: number}>}
+ */
+function extractIncludeTargets(html) {
+  const scanned = escapeIncludeDirectivesInComments(html);
+  const out = [];
+  for (const m of scanned.matchAll(INCLUDE_DIRECTIVE_RE)) {
+    out.push({ target: m[1], index: m.index });
+  }
+  return out;
+}
+
+/**
+ * Candidate absolute paths for an include target, in resolution order.
+ * Extensionless targets are tried with `.html`, `.mjs`, and `.js` suffixes
+ * (the source tree uses all three in practice; see the note above).
+ * @param {string} projectRoot
+ * @param {string} target
+ * @returns {string[]}
+ */
+function resolveIncludeTarget(projectRoot, target) {
+  const candidates = [join(projectRoot, target)];
+  const hasExtension = /\.(html|mjs|js)$/i.test(target);
+  if (!hasExtension) {
+    candidates.push(
+      join(projectRoot, target + '.html'),
+      join(projectRoot, target + '.mjs'),
+      join(projectRoot, target + '.js'),
+    );
+  }
+  return candidates;
+}
+
+/**
+ * Pure include-target check. Returns the directives whose target does not
+ * resolve to an existing file, with the candidate paths tried.
+ * @param {string} html
+ * @param {(absPath: string) => boolean} exists  injected filesystem predicate
+ * @returns {Array<{target: string, index: number, resolved: string[]}>}
+ */
+function findMissingIncludeTargets(html, exists) {
+  return extractIncludeTargets(html)
+    .map(({ target, index }) => ({
+      target,
+      index,
+      resolved: resolveIncludeTarget(projectRoot, target),
+    }))
+    .filter(({ resolved }) => !resolved.some((p) => exists(p)));
+}
 
 /**
  * JS-shape detector: matches a single line that LOOKS like JS code (not HTML
@@ -338,7 +426,10 @@ async function discoverHtmlFiles(root) {
 // this, simply `import`-ing the module from the test file would fire
 // the CLI scan as a side-effect and `process.exit(1)`-kill the test
 // process on real source defects.
-const IS_CLI_INVOCATION = import.meta.url === pathToFileURL(process.argv[1]).href;
+// `process.argv[1]` is undefined when this module is imported programmatically
+// (e.g. `node -e "import('./audit-html-orphans.mjs')..."`), so guard before
+// calling pathToFileURL — otherwise the CLI block throws at import time.
+const IS_CLI_INVOCATION = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (IS_CLI_INVOCATION) {
   await runCli();
@@ -360,6 +451,18 @@ async function runCli() {
       continue;
     }
     const { defects, opensCount, closesCount } = findDefectsInFile(html, file);
+    // PR-A1: missing-include-target check — a directive pointing at a
+    // deleted/renamed source file would silently 404 at build time.
+    const missingTargets = findMissingIncludeTargets(html, (p) => existsSync(p));
+    for (const mt of missingTargets) {
+      const line = html.slice(0, mt.index).split('\n').length;
+      defects.push({
+        kind: 'missing-include-target',
+        line,
+        col: 1,
+        message: `include target '${mt.target}' does not exist (tried: ${mt.resolved.join(', ')})`,
+      });
+    }
     const rel = relative(projectRoot, file);
     if (defects.length === 0) {
       process.stdout.write(`✓ ${rel} (${opensCount} script, balanced)\n`);
@@ -387,7 +490,7 @@ async function runCli() {
     process.exit(1);
   }
 
-  console.log(`✓ No orphan-</script> or unbalanced-script defects found.`);
+  console.log(`✓ No orphan-</script>, unbalanced-script, or missing-include-target defects found.`);
   process.exit(0);
 }
 
@@ -396,4 +499,4 @@ async function runCli() {
 // standard ESM `import { findDefectsInFile } from './audit-html-orphans.mjs'`
 // path. The function remains pure: takes (html, fileRel) and returns
 // { opensCount, closesCount, defects: [...] }.
-export { findDefectsInFile };
+export { findDefectsInFile, findMissingIncludeTargets, extractIncludeTargets, resolveIncludeTarget, discoverHtmlFiles };

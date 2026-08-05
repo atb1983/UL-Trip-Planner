@@ -38,7 +38,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findDefectsInFile } from './audit-html-orphans.mjs';
+import { existsSync } from 'node:fs';
+import { readFile as readFileP } from 'node:fs/promises';
+import {
+  findDefectsInFile,
+  findMissingIncludeTargets,
+  extractIncludeTargets,
+  resolveIncludeTarget,
+  discoverHtmlFiles,
+} from './audit-html-orphans.mjs';
 
 function countKind(defects, kind) {
   return defects.filter((d) => d.kind === kind).length;
@@ -293,4 +301,82 @@ test('inScript-state: src/controllers/ModalsController.html shape (ESMs + inline
   assert.equal(defects.length, 0, `unexpected: ${JSON.stringify(defects)}`);
   assert.equal(opensCount, 3, 'should be 3 real opens (2 ESMs + 1 inline block)');
   assert.equal(closesCount, 3, 'should be 3 real closes (2 ESMs + 1 inline block)');
+});
+
+// -----------------------------------------------------------------------
+// 15. PR-A1 — include-target extraction (single + double quotes, script wrap)
+// -----------------------------------------------------------------------
+test('include-extract: <?!= include(...) ?> targets extracted with index', () => {
+  const html =
+    '<?!= include(\'src/components/Example\'); ?>\n' +
+    '<script type="module">\n' +
+    '  <?!= include(\'src/utils/Logger.mjs\'); ?>\n' +
+    '</script>\n' +
+    '<?!= include("js/app-cache.mjs") ?>\n';
+  const targets = extractIncludeTargets(html);
+  assert.equal(targets.length, 3, `expected 3 targets, got ${JSON.stringify(targets)}`);
+  assert.deepEqual(targets.map((t) => t.target), [
+    'src/components/Example',
+    'src/utils/Logger.mjs',
+    'js/app-cache.mjs',
+  ]);
+});
+
+// -----------------------------------------------------------------------
+// 16. PR-A1 — resolution contract (extensionless → .html fallback)
+// -----------------------------------------------------------------------
+test('include-resolve: extensionless targets gain .html fallback, explicit extensions do not', () => {
+  const root = '/repo';
+  assert.deepEqual(resolveIncludeTarget(root, 'src/utils/ver'), [
+    '/repo/src/utils/ver',
+    '/repo/src/utils/ver.html',
+    '/repo/src/utils/ver.mjs',
+    '/repo/src/utils/ver.js',
+  ]);
+  assert.deepEqual(resolveIncludeTarget(root, 'src/utils/Logger.mjs'), [
+    '/repo/src/utils/Logger.mjs',
+  ]);
+  assert.deepEqual(resolveIncludeTarget(root, 'src/components/MapView'), [
+    '/repo/src/components/MapView',
+    '/repo/src/components/MapView.html',
+    '/repo/src/components/MapView.mjs',
+    '/repo/src/components/MapView.js',
+  ]);
+});
+
+// -----------------------------------------------------------------------
+// 17. PR-A1 — missing include target is reported (the Tab_Briefing_v2 class)
+// -----------------------------------------------------------------------
+test('include-missing: directive pointing at a nonexistent file is reported', () => {
+  const html =
+    '<?!= include(\'src/utils/ver\'); ?>\n' +
+    '<?!= include(\'src/components/DoesNotExist_v2\'); ?>\n';
+  // Fake resolver: ver.html exists, the v2 component never existed in any
+  // extension. `.mjs`/`.js` candidates must not rescue a truly-missing target.
+  const exists = (p) => p.endsWith('src/utils/ver.html');
+  const missing = findMissingIncludeTargets(html, exists);
+  assert.equal(missing.length, 1, `expected 1 missing, got ${JSON.stringify(missing)}`);
+  assert.equal(missing[0].target, 'src/components/DoesNotExist_v2');
+  assert.equal(missing[0].resolved.length, 4, 'exact + .html/.mjs/.js candidates tried');
+});
+
+// -----------------------------------------------------------------------
+// 18. PR-A1 — real-tree guard: no source include points at a missing file
+// -----------------------------------------------------------------------
+// This is the exit-criterion regression guard from the audit (PR-A1). If it
+// had existed before, the stale `Tab_Briefing_v2` include in the now-deleted
+// TripMainView.html would have failed CI instead of passing silently.
+test('include-real-tree: every include target in every source .html resolves to an existing file', async () => {
+  const files = await discoverHtmlFiles(process.cwd());
+  assert.ok(files.length > 0, 'expected at least one source HTML file to scan');
+  const problems = [];
+  for (const file of files) {
+    const html = await readFileP(file, 'utf-8');
+    const missing = findMissingIncludeTargets(html, (p) => existsSync(p));
+    for (const mt of missing) {
+      const line = html.slice(0, mt.index).split('\n').length;
+      problems.push(`${file}:${line} include('${mt.target}') -> ${mt.resolved.join(' | ')}`);
+    }
+  }
+  assert.equal(problems.length, 0, `missing include target(s):\n${problems.join('\n')}`);
 });

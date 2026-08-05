@@ -53,19 +53,20 @@ The following checks were run during this review on 2026-08-05:
 
 | Check | Result | Current evidence |
 |---|---|---|
-| `npm run audit:gas-style` | Pass | 100 HTML files; 145 GAS includes; 86 classic script blocks; 66 ESM module includes tracked but not gated |
+| `npm run audit:gas-style` | Pass | 92 HTML files; 130 GAS includes; 84 classic script blocks; 66 ESM module includes tracked but not gated |
 | `npm run audit:backup-artifacts` | Pass | 0 backup artifacts found in source tree |
 | `npm run audit:static-surface` | Pass | Public roots, route guards, and fixture allowlist passed |
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
-| `npm run audit:window-namespace` | Pass / informative | 1,103 distinct symbols; 2,878 references; 546 monolithic symbols; 557 drift candidates |
+| `npm run audit:window-namespace` | Pass / informative | 1,097 distinct symbols; 2,870 references; 542 monolithic symbols; 555 drift candidates |
 | `npm run audit:server-routes` | Pass | No unresolved server HTML-page paths |
-| `npm run audit:test-coverage` | Pass / report | 15 of 18 source files covered: 83.3%; 0 high-risk uncovered files |
-| `npm run audit:html-orphans` | Pass | 130 source HTML files balanced; no orphan or unbalanced script defects |
-| `npm run check:html-scripts` | Pass | 144 inline scripts parse |
+| `npm run audit:test-coverage` | Pass / report | 15 of 17 source files covered: 88.2%; 0 high-risk uncovered files |
+| `npm run audit:html-orphans` | Pass | 122 source HTML files balanced; no orphan or unbalanced script defects; PR-A1 added a missing-include-target check |
+| `npm run check:html-scripts` | Pass | 143 inline scripts parse |
+| `npm run audit:console` | Pass / blocking | 0 blocking violations, 0 warnings; wired into `check:all` and `check:gates` (PR-R5.8) |
 | `npm run audit:parse5-fragile` | Pass | No fragile comment regions found |
 | `npm run check:mirror-pairs` | Pass / limited scope | No `.mjs` + `.js` mirror pairs detected by the current checker; this does not prove every source-to-generated mapping is correct |
 
-**Important limitation:** `audit:html-orphans` checks HTML/script structure and orphan-style conditions; it does not prove that every GAS include target exists. The missing `Tab_Briefing_v2` path therefore remains a separate correctness finding despite the passing audit.
+**PR-A1 update (2026-08-05):** the `Tab_Briefing_v2` finding below was resolved. `TripMainView.html` (its only referencer) was classified as dormant and removed together with the full result-view chain it included (`Tab_*`, `MissionResultsStepper`, `MainHeader`, `js/app.init.mjs`). The stale include therefore no longer exists, and `audit:html-orphans` now fails CI on any include target that does not resolve to a source file, so this class of regression is machine-guarded. The only residual build-time include warning is the pre-existing `Include not found: src/services/HydrationService` (the include is extensionless but the file is `HydrationService.mjs`); it predates PR-A1 and is tracked as a follow-up.
 
 The mirror result has the same limitation. The current checker reports only the pair shapes it recognizes. It should not be treated as a complete inventory of `src/` → `public/` or source → fragment mappings.
 
@@ -241,11 +242,11 @@ High-risk areas for focused review include:
 
 The latest audit reports:
 
-- 145 GAS includes;
-- 86 classic script blocks;
+- 130 GAS includes;
+- 84 classic script blocks;
 - 66 ESM module includes tracked separately.
 
-The audit passes because the current counts are within the baseline. This means “no new legacy growth,” not “legacy removed.”
+The audit passes because the current counts are within the baseline. This means “no new legacy growth,” not “legacy removed.” PR-A1 removed the dormant `TripMainView` result-view chain (which accounted for the bulk of the earlier drop from 145 → 130 includes) without touching any live surface.
 
 `src/views/index-shell.html` still acts as a large manually ordered runtime assembly. It includes styles, shell, compatibility services, classic scripts, controllers, onboarding, views, panels, and widgets. That is the central migration hotspot.
 
@@ -253,10 +254,10 @@ The audit passes because the current counts are within the baseline. This means 
 
 The namespace audit reports:
 
-- 1,103 distinct symbols;
-- 2,878 total `window.X` references;
-- 546 symbols declared in one file;
-- 557 symbols declared in more than one file.
+- 1,097 distinct symbols;
+- 2,870 total `window.X` references;
+- 542 symbols declared in one file;
+- 555 symbols declared in more than one file.
 
 The most visible drift candidates include:
 
@@ -311,43 +312,20 @@ Do not remove a file because its name contains `Tab`, `Dialog`, `Legacy`, `Compo
 
 A file should be classified as **active**, **transitional**, **orphan candidate**, or **generated**. “Old-looking” is not a classification.
 
-### 6.2 `Tab_*` files
+### 6.2 `Tab_*` files — RESOLVED by PR-A1
 
-The current source tree contains:
+The previous text flagged a stale `Tab_Briefing_v2` include and an ambiguous `Tab_*` set. PR-A1 classified the parent (`TripMainView.html`) as **dormant** and removed the entire unreachable result-view chain:
 
-- `src/components/Tab_Briefing.html`;
-- `src/components/Tab_Gear.html`;
-- `src/components/Tab_Summary.html`;
-- `src/components/Tab_Journal.html`;
-- `src/components/Tab_Completed.html`.
+- `src/views/TripMainView.html` (the parent — not in the shell include chain since the P1.6 shell decommission, commit `cf0ccc6`; no server route, no build reference);
+- `src/components/Tab_Briefing.html`, `Tab_Gear.html`, `Tab_Summary.html`, `Tab_Journal.html`, `Tab_Completed.html` (included only by `TripMainView.html`);
+- `src/components/MissionResultsStepper.html`, `src/components/MainHeader.html` (same chain);
+- `js/app.init.mjs` (loaded only by `TripMainView.html`; no other consumers).
 
-The legacy-looking `TripMainView.html` includes:
+Evidence for the dormant classification: `ActiveTripView` is the shell-mounted active-trip workspace (`globalMountActiveTripView`, shell registry), the built `public/index.html` contained zero `TripMainView`/`Tab_*`/`view-*-tab` artifacts before deletion, and the journal/share/PDF/calendar behavior the tabs once hosted is already served by `JournalView.html`, `DashboardController`, `ActiveTripView`, and `Global_PDF_Service`.
 
-```html
-<?!= include('src/components/Tab_Briefing_v2'); ?>
-<?!= include('src/components/Tab_Gear'); ?>
-<?!= include('src/components/Tab_Summary'); ?>
-<?!= include('src/components/Tab_Journal'); ?>
-<?!= include('src/components/Tab_Completed'); ?>
-```
+The dead `addAstroEventToCalendar` RPC allowlist entry (whose only client was `TripMainView.html`, status `missing`) was de-allowlisted from `server/rpc/legacy.js` + `server/rpc-schemas.js`. The gas-style and window-namespace baselines were regenerated, and `audit:html-orphans` now fails CI on any include target that does not resolve to a source file (this is what would have caught the stale `Tab_Briefing_v2` include).
 
-But `Tab_Briefing_v2.html` does not exist in the current source tree. This is a concrete stale reference that deserves its own cleanup investigation. It may be in a dormant/legacy view, but it should not remain ambiguous.
-
-The other four existing tabs are not safe to delete yet because:
-
-- they are included by `TripMainView.html`;
-- `NavigationController.html` switches `#view-*-tab` elements;
-- `MissionResultsStepper.html` targets the same tab IDs;
-- other views and cards reference completed/gear/tab behavior;
-- tests and generated output preserve the legacy result-view contract.
-
-**Recommended decision:**
-
-- Do not delete `Tab_Gear`, `Tab_Summary`, `Tab_Journal`, or `Tab_Completed` in a cleanup-only PR.
-- First determine whether `TripMainView.html` is still a reachable production route or only a dormant compatibility surface.
-- If dormant, add a stale-entry PR that removes the entire unreachable result-view chain together: `TripMainView`, its tab includes, tab-specific CSS, related navigation handlers, and path references. Do not delete individual tabs while retaining the parent.
-- If active, migrate the complete result-view surface to the shell/panel architecture and delete the tabs only after parity tests.
-- Resolve or remove the nonexistent `Tab_Briefing_v2` include as part of that same decision.
+Remaining legacy result-view orchestration (`ResultDisplayView.globalDraw`, `NavigationController` tab-switch machinery, `DashboardController.process()`) still carries pre-existing references to the removed `#result-view` / `#view-*-tab` DOM. Those are inert or guarded and belong to the PR-A6 cleanup, not PR-A1.
 
 ### 6.3 `DialogSavedLocation.html`
 
@@ -414,21 +392,22 @@ Do not remove these simply because they look old:
 
 The following PRs are proposed additions/refinements to the existing roadmap. They are intentionally small enough to review as vertical slices.
 
-### PR-A1 — Remove the stale `Tab_Briefing_v2` reference and classify `TripMainView`
+### PR-A1 — Remove the stale `Tab_Briefing_v2` reference and classify `TripMainView` — ✅ DONE
 
 **Priority:** P0 correctness  
 **Risk:** Medium  
 **Scope:** `src/views/TripMainView.html`, related route/navigation/build references, tests
 
-Tasks:
+Landed 2026-08-05. Findings and outcome:
 
-- determine whether `TripMainView.html` is reachable from the current server/shell;
-- if it is active, replace the missing include with the canonical briefing surface and add a build test;
-- if it is dormant, quarantine or remove the entire parent result-view chain, not just individual tabs;
-- remove dead navigation/storage contracts only after caller verification;
-- add a test that no source include points to a missing file.
+- **Classification:** `TripMainView.html` was **dormant**. It had not been in the shell include chain since the P1.6 shell decommission (commit `cf0ccc6`), no server route rendered it, and the built `public/index.html` contained zero artifacts of it or its chain.
+- **Removed as a complete slice:** `TripMainView.html`, the five `Tab_*` components, `MissionResultsStepper.html`, `MainHeader.html`, and `js/app.init.mjs` (its only loader). The modern `ActiveTripView` is the canonical active-trip surface; journal/share/PDF behavior already lives in `JournalView.html` / `DashboardController` / `Global_PDF_Service`.
+- **RPC cleanup:** de-allowlisted `addAstroEventToCalendar` from `server/rpc/legacy.js` and `server/rpc-schemas.js` (client was `TripMainView.html`; status was `missing`).
+- **Guard added (exit criterion):** `audit:html-orphans` now verifies every `<?!= include(...) ?>` target resolves to a source file, using the build pipeline's own comment-aware pre-processor. A regression like the stale `Tab_Briefing_v2` include now fails CI.
+- **Baselines regenerated:** `scripts/gas-style-baseline.json` (145 → 130 includes) and `scripts/window-namespace-repo-baseline.json`.
+- **Pre-existing follow-up surfaced:** the build emits `Include not found: src/services/HydrationService` (extensionless include; file is `.mjs`) — unrelated to this PR, tracked separately.
 
-**Exit criteria:** no missing include path remains; the view is either active with a tested owner or removed as a complete slice.
+**Exit criteria:** met — no missing include path remains; the view was removed as a complete dormant slice with caller/build/route verification.
 
 ### PR-A2 — Make the legacy manifest executable and path-accurate
 
@@ -501,23 +480,22 @@ Tasks:
 - remove both `savedLocationView.js` include sites (inside `DialogSavedLocation.html` and `index-shell.html`) and the extraction only after their caller count is zero;
 - delete the old dialog only after the generated output and direct source-to-generated mapping checks confirm that no stale copy remains.
 
-**Exit criteria:** saved locations work through the modern panel/modal flow with no server request-time template dependency.
-
-### PR-A6 — TripMainView and Tab surface decision
+**Exit criteria:** saved locations work through the modern panel/modal flow with no server request-time template dependency.### PR-A6 — Retire the remaining legacy result-view orchestration
 
 **Priority:** P1 architecture  
-**Risk:** Medium 
-**Scope:** `TripMainView`, `Tab_*`, `NavigationController`, `MissionResultsStepper`, legacy result-view CSS/tests
+**Risk:** Medium  
+**Scope:** `NavigationController`, `ResultDisplayView`, `DashboardController`, legacy result-view CSS/tests  
+**Status:** partially superseded by PR-A1 (2026-08-05) — the `TripMainView`/`Tab_*`/`MissionResultsStepper` chain was removed as a dormant slice.
 
-Tasks:
+Remaining tasks:
 
-- establish whether the result-view is a live route, dormant compatibility page, or dead source;
-- if live, migrate it as one vertical slice to shell/panels;
-- if dormant, remove the complete chain and its stale storage/handlers;
-- do not delete individual tabs while parent and navigation contracts remain;
-- add a route/build guard against reintroduction.
+- `globalDraw` (ResultDisplayView) still performs an unguarded `document.getElementById('result-view').classList.remove('hidden')` — `#result-view` no longer exists in the DOM, so the legacy render path throws to the crash overlay if invoked (the modern flow bypasses it via `TripDesignerView` → `ActiveTripView`). Guard or remove this and sibling `#result-view` references.
+- `NavigationController.globalSwitchMainTab` iterates `.result-tab-content` / `#view-*-tab` / `#mstep-*` elements that no longer exist — it is now a localStorage/header-only no-op. Decide whether to retain it as a compatibility seam or remove the legacy tab machinery.
+- `DashboardController.process()` / `globalRefreshMissionData` call `globalDraw`; decide whether they should remain reachable or be retired in favour of the modern trip flow.
+- Pre-existing follow-up: fix the `Include not found: src/services/HydrationService` build warning (extensionless include → point at `HydrationService.mjs`) or intentionally document the degradation.
+- Keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
-**Exit criteria:** one canonical trip-result architecture exists; the `Tab_*` set is either retired or explicitly owned.
+**Exit criteria:** no live code path throws on the removed `#result-view` DOM; the legacy result-view orchestration is either retired or explicitly owned.
 
 ### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module
 
@@ -638,17 +616,17 @@ Tasks:
 
 ## 8. Recommended order
 
-Do not start by deleting all `Tab_*` or `DialogSavedLocation`. The safest order is:
+Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale include + `TripMainView` classification) is **done** — the dormant result-view chain was removed as a complete slice. The remaining safest order is:
 
 ```text
-1. PR-A1  stale include + TripMainView classification
+1. ✅ PR-A1  stale include + TripMainView classification (done 2026-08-05)
 2. PR-A2  executable legacy manifest
 3. PR-A3  raw API-key provider boundary
 4. PR-A4  remove server currentUser writer
 5. PR-A11 output-boundary/XSS audit
 6. PR-A5  DialogSavedLocation migration
 7. PR-A7  map convergence
-8. PR-A6  TripMainView/Tab surface decision
+8. PR-A6  TripMainView/Tab surface decision (now: retire the remaining legacy result-view orchestration)
 9. PR-A8  legacy RPC burn-down
 10. PR-A9 request-time template evaluator retirement
 11. PR-A10 index-shell/GAS reduction
@@ -671,7 +649,7 @@ The architecture can be called **migration-complete** when all of the following 
 - `index-shell.html` no longer provides accidental runtime dependency ordering;
 - `window.*` globals are limited to a small documented compatibility surface;
 - `DialogSavedLocation`, `MapView`, `AllGearManager`, and old dialogs are either deleted or clearly retained as bounded adapters;
-- `Tab_*` files have one canonical owner or are removed as a complete dormant route;
+- `Tab_*` files have one canonical owner or are removed as a complete dormant route (✅ satisfied by PR-A1);
 - output-boundary security checks are blocking;
 - browser/E2E tests cover auth, storage isolation, CSRF, offline/reconnect, and critical mobile flows;
 - deployment, rollback, signing, and production configuration have been verified.
@@ -680,13 +658,13 @@ The repository is not at that point yet. It is in a healthy but incomplete trans
 
 ## 10. Files changed by this audit
 
-This audit adds only this document. No application source, generated output, user data, or pre-existing work was changed.
+PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainView.html`, the five `src/components/Tab_*` files, `src/components/MissionResultsStepper.html`, `src/components/MainHeader.html`, and `js/app.init.mjs`; de-allowlisted `addAstroEventToCalendar` in `server/rpc/legacy.js` + `server/rpc-schemas.js`; removed the `app.init.mjs` exemption in `scripts/audit-test-coverage.mjs`; extended `scripts/audit-html-orphans.mjs` (missing-include-target check) + its tests; regenerated `scripts/gas-style-baseline.json` and `scripts/window-namespace-repo-baseline.json`; and updated this document. The initial audit itself added only this document.
 
 ## References
 
 - `AGENTS.md`
 - `docs/legacy-manifest.json`
-- `docs/architecture-security-ux-remediation-roadmap.md`
+- `docs/roadmap-status.json5` (the surviving PR-status mirror; the old `docs/architecture-security-ux-remediation-roadmap.md` markdown was retired when its 38-PR backlog was closed or dispositioned)
 - `docs/runbooks/release-blocker-checklist.md`
 - `docs/threat-model.md`
 - `docs/god-file-decomposition-plan.md`
