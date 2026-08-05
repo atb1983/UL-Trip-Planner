@@ -94,7 +94,7 @@
   };
 
   /**
-   * Triggered on app load to cache rules and gear library.
+   * Triggered on app load to cache rules and Gear Closet data.
    */
   window.preFetchGearLogicData = async function () {
     console.log("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
@@ -113,7 +113,7 @@
     // Cache the full Master Gear list for the Tuner search - now handled client-side
     window.cachedMasterGearList = []; // This would be loaded by your new data loading mechanism
 
-    // Advanced Cache: IndexedDB for Rich Gear Library
+    // Advanced Cache: IndexedDB for Rich Gear Closet data
     const localVersion = localStorage.getItem(GEAR_VERSION_KEY);
     // Phase 50 PR-N12.1 — the previous `<?!= getLastUpdatedTimestamp() ?>` scriptlet
 // is a leftover from the Google Apps Script server runtime that used to
@@ -129,7 +129,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
 
     const cached = await GearDB.get();
     if (cached) {
-      console.log(`> [SYSTEM] Loading Rich Gear Library from IndexedDB (Instant: ${cached.length} items)`);
+      console.log(`> [SYSTEM] Loading Gear Closet data from IndexedDB (Instant: ${cached.length} items)`);
       window.cachedRichGearLibrary = cached;
     } else {
       window.cachedRichGearLibrary = [];

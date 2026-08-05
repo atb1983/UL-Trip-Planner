@@ -390,7 +390,7 @@
     category: 'Planning Utilities',
     label: 'Gear Inventory',
     icon: '📦',
-    desc: 'Manage your master gear library, categories, and inventory preferences.',
+    desc: 'Manage your Gear Closet, categories, and inventory preferences.',
     isCard: false,
     location: 'plugin',
     surfaces: {

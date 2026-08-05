@@ -937,10 +937,12 @@ async function runTests() {
       'Phase 13.7: renderPluginCard tracks key-missing state via isKeyMissing (semantic rename)');
     t.assert(!prefSrc.includes('isKeyLocked'),
       'Phase 13.7: the old isKeyLocked guard token is fully removed from src/components/Preferences.html');
-    // The switch-locked math now keys off isProLocked ALONE.
-    t.assert(prefSrc.includes('const switchLocked = isProLocked;') &&
+    // Key-missing plugins remain enableable in Demo Mode; Pro-only and
+    // dependency-blocked plugins remain locked until their prerequisites are
+    // available.
+    t.assert(prefSrc.includes('const switchLocked = isProLocked || isDependencyBlocked;') &&
              !prefSrc.includes('const switchLocked = isProLocked || isKey'),
-      'Phase 13.7: switch is only locked when isProLocked (not when key is missing) — users can enable in Demo Mode');
+      'Phase 13.7: switch locks only Pro/dependency-blocked plugins, while key-missing plugins remain enableable in Demo Mode');
     // Phase 13.7 review fix — pin absence of the OLD `if (keyInfo && userPro)` guard.
     // Without this negative pin, a future "make gate narrower" refactor would
     // pass every positive assertion while silently re-locking basic users out

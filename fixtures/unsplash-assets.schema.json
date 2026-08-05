@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://tripdialed.app/schemas/unsplash-assets.schema.json",
   "title": "unsplash-assets",
   "description": "Canonical SOT for all Unsplash CDN URLs used across the planner (browser-only).",
   "type": "object",

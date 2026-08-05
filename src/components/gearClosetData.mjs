@@ -3,7 +3,7 @@
  *
  * Extracted from src/components/AllGearManager.html to reduce god-file size
  * (was 4,038 lines, 39 globals). These functions handle file selection, CSV
- * parsing, PackWizard sync, default-gear import, and gear library CSV export.
+ * parsing, PackWizard sync, default-gear import, and Gear Closet CSV export.
  *
  * Included in:
  *   - src/components/AllGearManager.html (fragment build)
@@ -42,11 +42,11 @@ export function globalClickSelectFile() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 2. globalImportDefaultGear — fetch and import the sample gear library
+// 2. globalImportDefaultGear — fetch and import the sample Gear Closet
 // ═══════════════════════════════════════════════════════════════════════════
 export async function globalImportDefaultGear() {
   try {
-    if (typeof globalShowToast === 'function') globalShowToast("Fetching sample gear library...", "info");
+    if (typeof globalShowToast === 'function') globalShowToast("Fetching sample Gear Closet...", "info");
     const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
     if (!res.ok) throw new Error("Failed to fetch sample gear CSV file.");
     const masterCsvText = await res.text();
@@ -78,7 +78,7 @@ export async function globalImportDefaultGear() {
     await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
     if (typeof globalShowToast === 'function') {
-      globalShowToast(_seedOk ? "Gear library successfully imported!" : "Gear library saved locally.", _seedOk ? "success" : "warning");
+      globalShowToast(_seedOk ? "Gear Closet successfully imported!" : "Gear Closet saved locally.", _seedOk ? "success" : "warning");
     }
 
     if (typeof window.loadAllGearManager === 'function') {
@@ -219,7 +219,7 @@ export function globalHandlePackWizardFile(input) {
               '⚠️ Duplicates skipped: <b>' + (dbDupCount + fileDupCount) + '</b>' +
               '</div>' : '') +
             '<div style="font-size: 9px; color: #aaa; line-height: 1.3;">' +
-            'Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+            'Ready to import! Click <b>Sync Gear Closet</b> below to write to the database.' +
             '</div>' +
             '</div>';
         }
@@ -256,7 +256,7 @@ export function globalHandlePackWizardFile(input) {
           '✅ Valid entries found: <b>' + count + '</b>' +
           '</div>' +
           '<div style="font-size: 9px; color: #aaa; line-height: 1.3;">' +
-          'Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+          'Ready to import! Click <b>Sync Gear Closet</b> below to write to the database.' +
           '</div>' +
           '</div>';
       }
@@ -292,7 +292,7 @@ export function globalRunPackWizardSync() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 6. globalExportGearLibraryToCsv — export the gear library as CSV download
+// 6. globalExportGearLibraryToCsv — export the Gear Closet as CSV download
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalExportGearLibraryToCsv() {
   const doc = window.globalGetActiveDocument();
@@ -351,7 +351,7 @@ export function globalExportGearLibraryToCsv() {
     })
     .catch(function (err) {
       if (spinner) spinner.classList.add('hidden');
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to retrieve gear library: ' + ((err && err.message) || err), 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to retrieve Gear Closet: ' + ((err && err.message) || err), 'error');
     });
 }
 

@@ -224,7 +224,7 @@
 
     if (s.totalItems === 0) {
       var h = _buildHero(items, s);
-      h += '<div class="gc2-empty"><div class="gc2-empty-ico">📦</div><strong class="gc2-empty-title">Your Gear Closet is empty</strong><p class="gc2-empty-desc">Start building your ultralight gear library. Add items manually, import a CSV, or load pre-populated defaults.</p><div class="gc2-empty-actions"><button type="button" class="gc2-btn gc2-btn--primary gc2-add-item-btn">➕ Add New Item</button><div class="gc2-empty-actions-row"><button type="button" class="gc2-btn gc2-ov-import">📥 Import CSV</button><button type="button" class="gc2-btn gc2-ov-defaults">✨ Load Defaults</button></div></div></div>';
+      h += '<div class="gc2-empty"><div class="gc2-empty-ico">📦</div><strong class="gc2-empty-title">Your Gear Closet is empty</strong><p class="gc2-empty-desc">Start building your ultralight Gear Closet. Add items manually, import a CSV, or load pre-populated defaults.</p><div class="gc2-empty-actions"><button type="button" class="gc2-btn gc2-btn--primary gc2-add-item-btn">➕ Add New Item</button><div class="gc2-empty-actions-row"><button type="button" class="gc2-btn gc2-ov-import">📥 Import CSV</button><button type="button" class="gc2-btn gc2-ov-defaults">✨ Load Defaults</button></div></div></div>';
       return h;
     }
 

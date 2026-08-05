@@ -61,6 +61,24 @@ for (const widget of requiredGalleryWidgets) {
 }
 present(widgetCatalogue, "'savedRoutes': 'Saved Routes'", 'Saved Routes plugin label');
 present(widgetCatalogue, "'nutrition': 'Nutrition & Hydration'", 'Nutrition plugin label');
+// The canonical ESM metadata registry must carry the same Map ownership,
+// Pro gate, and compact-gallery priority as the legacy gallery catalogue.
+present(registryCatalogue, "WR.registerMeta('ElevationProfile'", 'canonical Elevation metadata');
+present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'canonical Elevation Map dependency and gallery priority');
+const elevationCatalogueLine = widgetCatalogue.split('\n').find((line) => line.includes("id: 'slot-elevation'"));
+const elevationRegistryStart = registryCatalogue.indexOf("WR.registerMeta('ElevationProfile'");
+const elevationRegistryBlock = elevationRegistryStart >= 0
+  ? registryCatalogue.slice(elevationRegistryStart, registryCatalogue.indexOf('\n  });', elevationRegistryStart))
+  : '';
+if (!elevationCatalogueLine || !elevationRegistryBlock ||
+    !elevationCatalogueLine.includes("pluginId: 'map'") ||
+    !elevationCatalogueLine.includes("tier: 'pro'") ||
+    !elevationCatalogueLine.includes('galleryFeatured: true') ||
+    !elevationRegistryBlock.includes("pluginId: 'map'") ||
+    !elevationRegistryBlock.includes("tier: 'pro'") ||
+    !elevationRegistryBlock.includes('galleryFeatured: true')) {
+  throw new Error('Elevation metadata parity drifted between the gallery catalogue and WidgetRegistry');
+}
 
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
@@ -78,6 +96,54 @@ present(renderer, 'window.__wg.isLocked', 'widget-renderer gates Pro widgets via
 present(renderer, 'wg-pro-badge', 'widget-renderer renders Pro badge');
 present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state');
 present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconciles the Widgets rail badge on render');
+
+// Runtime regression: the full renderer keeps Elevation discoverable even
+// when Map is unavailable. Load the real catalogue source into the same VM
+// before loading the renderer so this catches catalogue/load-order regressions
+// as well as the renderer's locked-card behavior.
+{
+  const catalogueExecutable = widgetCatalogue
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererExecutable = renderer
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererWindow = {
+    _sharedPanel: { t: (_key, fallback) => fallback },
+    __wg: {
+      loadVis: () => ({ 'slot-elevation': false }),
+      buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
+      sortWidgets: (items) => items.slice(),
+      galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
+      enabledWidgets: () => [],
+      isLocked: () => true,
+      isPluginUnavailable: () => true,
+    },
+    __wgSort: {
+      field: 'name',
+      dir: 'asc',
+      persistedView: '',
+      persistedCategory: '',
+      collapsedGroups: {},
+    },
+  };
+  const rendererSandbox = { window: rendererWindow, console };
+  vm.createContext(rendererSandbox);
+  vm.runInContext(catalogueExecutable, rendererSandbox);
+  const elevation = rendererWindow.__WIDGETS_CATALOGUE.find((item) => item.id === 'slot-elevation');
+  if (!elevation || elevation.pluginId !== 'map' || elevation.tier !== 'pro' || elevation.galleryFeatured !== true) {
+    throw new Error('real widget catalogue does not expose the expected Map-owned Elevation metadata');
+  }
+  vm.runInContext(rendererExecutable, rendererSandbox);
+  const container = { innerHTML: '' };
+  rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
+  if (!container.innerHTML.includes('data-widget-id="slot-elevation"')) {
+    throw new Error('full widget gallery omitted the Map-owned Elevation card');
+  }
+  if (!container.innerHTML.includes('wg-card--locked')) {
+    throw new Error('full widget gallery did not mark unavailable Elevation as locked');
+  }
+}
 
 // Runtime regression: a valid visibility toggle refreshes the sidebar badge,
 // while a locked widget cannot change visibility or trigger a refresh.

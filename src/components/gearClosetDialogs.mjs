@@ -22,7 +22,7 @@ function _getCurrentWeightUnit() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 1. globalShowImportDialog — show the gear library import modal
+// 1. globalShowImportDialog — show the Gear Closet import modal
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, fileDupCount) {
   if (dbDupCount === undefined) dbDupCount = 0;
@@ -62,7 +62,7 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
   overlay.innerHTML = '' +
     '<div class=\"import-modal-card\" style=\"background: rgba(15, 20, 35, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); width: 440px; max-width: 95%; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.65); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; gap: 16px;\">' +
     '  <div style=\"display: flex; justify-content: space-between; align-items: center;\">' +
-    '    <h3 style=\"margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;\">\ud83d\udd04 Import Gear Library</h3>' +
+    '    <h3 style=\"margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;\">\ud83d\udd04 Import Gear Closet</h3>' +
     "    <span style=\"font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;\" onmouseover=\"this.style.color='#fff'\" onmouseout=\"this.style.color='#888'\" onclick=\"window.globalCloseImportDialog()\" aria-label=\"Close import dialog\">&times;</span>" +
     '  </div>' +
     '  <div id=\"agm-import-ready-state\" style=\"display: flex; flex-direction: column; gap: 12px;\">' +
@@ -75,12 +75,12 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
     '      </div>' +
     '      ' + dupBlock +
     '      <div style=\"font-size: 11px; color: #aaa; line-height: 1.4;\">' +
-    '        Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+    '        Ready to import! Click <b>Sync Gear Closet</b> below to write to the database.' +
     '      </div>' +
     '    </div>' +
     '    <div style=\"display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;\">' +
     "      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';\" onmouseout=\"this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';\" onclick=\"window.globalCloseImportDialog()\">Cancel</button>" +
-    "      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#2980b9'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#3498db'; this.style.transform='none';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Library</button>" +
+    "      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#2980b9'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#3498db'; this.style.transform='none';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Closet</button>" +
     '    </div>' +
     '  </div>' +
     '  <div id=\"agm-import-syncing-state\" style=\"display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;\">' +
@@ -333,7 +333,7 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
   if (typeof window.globalShowDeleteConfirmModal === 'function') {
     window.globalShowDeleteConfirmModal({
       title: 'Delete this item?',
-      message: '"' + itemName + '" will be removed from your gear library. This action cannot be undone.',
+      message: '"' + itemName + '" will be removed from your Gear Closet. This action cannot be undone.',
       items: [{ name: itemName, emoji: '\uD83D\uDCE6' }],
       confirmLabel: 'Delete',
       onConfirm: runDelete
@@ -558,7 +558,7 @@ export function globalBulkAction(action) {
       } catch (__e) { /* ignore preview build failure */ }
       window.globalShowDeleteConfirmModal({
         title: 'Delete ' + itemNames.length + ' item(s)?',
-        message: 'These items will be removed from your gear library. This action cannot be undone.',
+        message: 'These items will be removed from your Gear Closet. This action cannot be undone.',
         items: __bulkItemsPreview,
         confirmLabel: 'Delete ' + itemNames.length + ' item(s)',
         onConfirm: function () {

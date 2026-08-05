@@ -1,6 +1,6 @@
 # PR-R4.4 — Terminology & UX Consistency Audit
 
-**Date:** 2026-08-03
+**Date:** 2026-08-05
 **Scope:** Product language, navigation consistency, empty/loading/error states
 
 ---
@@ -9,7 +9,7 @@
 
 | Canonical Term | Definition | I18n Key Pattern | Status |
 |---|---|---|---|
-| **Gear Library** | All owned gear accessible across trips | `panel.gearCloset2.*` / `widget.title.gearCloset` | ⚠️ Inconsistent — see §2 |
+| **Gear Closet** | All owned gear accessible across trips | `panel.gearCloset2.*` / `widget.title.gearCloset` | ✅ Canonical product term |
 | **Trip Pack** | Gear selected for a specific trip | (embedded in gear selection UI) | ✅ Implicit |
 | **Pack Weight** | Total weight of selected trip gear | `widget.title.packWeight` | ✅ Consistent |
 | **Trip History** | Completed trip logs and summaries | `widget.title.tripHistory` / `panel.history.title` | ✅ Consistent |
@@ -21,9 +21,9 @@
 
 ---
 
-## 2. Inconsistency: "Gear Library" vs "Gear Closet"
+## 2. Decision: "Gear Closet" is canonical
 
-**Problem:** The roadmap canonical term is "Gear Library," but the i18n dictionary and UI predominantly use "Gear Closet."
+The product already uses "Gear Closet" in the widget, panel, onboarding, and user-facing actions. We adopt **Gear Closet** as the canonical product term. Internal filenames and API identifiers containing `Library` remain unchanged for compatibility; user-facing copy should use Gear Closet.
 
 | Location | Term Used | Context |
 |---|---|---|
@@ -36,9 +36,7 @@
 | `src/components/gearClosetData.mjs` | File-level naming | Data module |
 | `src/components/gearClosetDialogs.mjs` | File-level naming | Dialog module |
 
-**Recommendation:** The product has already invested in "Gear Closet" branding (widget, panel, onboarding). Either:
-- (A) Adopt "Gear Closet" as the canonical term (rename roadmap reference), or
-- (B) Migrate all references to "Gear Library" (higher effort, risk of user confusion)
+**Decision:** Adopt "Gear Closet". Do not rename implementation files or API identifiers as part of this terminology decision.
 
 ---
 
@@ -46,7 +44,7 @@
 
 | Location | Issue | Recommendation |
 |---|---|---|
-| `panel.map.gpxComing` | "GPX import coming soon" — stub feature | Either implement or remove the UI hint |
+| `panel.map.gpxComing` | Dormant "GPX import coming soon" translation | ✅ Removed; no active UI caller |
 | No other placeholders found in i18n dict | — | Clean slate for non-stub navigation |
 
 ---
@@ -77,7 +75,7 @@ All primary panels are accessible via:
 - Widget cards on the dashboard
 - Direct URL/deep-link (inspector slot)
 
-No unexplained navigation items lead to stubs. The "GPX import coming soon" note is the only visible future-feature hint.
+No unexplained navigation items lead to stubs. The dormant GPX translation was removed because no active UI caller exists.
 
 ---
 
@@ -90,7 +88,7 @@ No unexplained navigation items lead to stubs. The "GPX import coming soon" note
 - [x] Verify dashboard empty states are actionable
 
 ### Follow-up:
-- [ ] Decide canonical term: "Gear Closet" or "Gear Library" — update roadmap accordingly
-- [ ] Either implement GPX import or remove the "coming soon" hint
-- [ ] Update i18n dict if canonical term changes
-- [ ] Rename `GearClosetPanel.mjs` → `GearLibraryPanel.mjs` if adopting "Gear Library"
+- [x] Decide canonical term: **Gear Closet** — documented above and in the remediation roadmap
+- [x] Remove the dormant GPX "coming soon" hint and unused translations
+- [x] Keep implementation filenames/API identifiers unchanged for compatibility
+- [ ] Quick-trip flow remains deferred pending dedicated UX design
