@@ -166,9 +166,9 @@ function buildDashboardTabs(includeHidden) {
   // Deduplicate by id in case a plugin already declares the same tab.
   // Core tabs also resolve sidebar_priority_<id> overrides so the
   // right-click reorder can move them among the dynamic section.
-  // NOTE: 'saved-routes' is deliberately NOT a core tab — the savedRoutes
-  // plugin catalog entry already declares its dashboard sidebar surface,
-  // so the loop above adds the tab only when that plugin is enabled (and
+  // NOTE: 'saved-routes' is deliberately NOT a core tab — the map plugin
+  // catalog entry already declares it as a second dashboard sidebar
+  // surface, so the loop above adds the tab only when Map is enabled (and
   // the user is on the Pro tier it requires). Keeping a CORE_TABS copy
   // here made the tab unconditional, defeating the plugin gate.
   const CORE_TABS = [

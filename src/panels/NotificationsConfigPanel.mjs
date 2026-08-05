@@ -57,7 +57,7 @@ var _PLUGIN_RENDER_ORDER = {
   'celestial':  2,
   'lunar':      3,
   'map':        4,
-  'gearInventory': 5,
+  'gearManager': 5,
   'insights':   6,
   'pitch':      7,
   'nutrition':  8,
@@ -89,7 +89,7 @@ function _getPluginMap() {
     'lunar':         { id: 'lunar',         label: 'Lunar Forecast',        icon: '🌙' },
     'sky':           { id: 'sky',           label: 'Sky Map',               icon: '🌌' },
     'map':           { id: 'map',           label: 'In-App Map',            icon: '🗺️' },
-    'gearInventory': { id: 'gearInventory', label: 'Gear Inventory',        icon: '📦' },
+    'gearManager':  { id: 'gearManager',  label: 'Gear Manager',           icon: '🎒' },
     'insights':      { id: 'insights',      label: 'Trip Insights',         icon: '🛡️' },
     'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '🏕️' },
     'nutrition':     { id: 'nutrition',     label: 'Nutrition & Hydration', icon: '🍎' },
@@ -121,6 +121,14 @@ function _buildGroupedSections() {
     var pid = def.pluginId || 'notifications';
     if (!groups[pid]) groups[pid] = [];
     groups[pid].push(def);
+  }
+  // Sort each plugin group's types alphabetically by label (stable UI order).
+  for (var gPid in groups) {
+    if (groups.hasOwnProperty(gPid)) {
+      groups[gPid].sort(function (a, b) {
+        return String(a.label || '').localeCompare(String(b.label || ''));
+      });
+    }
   }
 
   // Build an ordered list of plugin IDs that have notifications
@@ -230,7 +238,6 @@ function _notificationsConfigBuildBodyHtml() {
     +       '<div class="notif-cfg-head-kicker">Alerts &amp; Reminders</div>'
     +       '<div class="notif-cfg-head-title">Notifications</div>'
     +     '</div>'
-    +     '<button type="button" class="notif-cfg-feed-link" id="notif-cfg-feed-link" aria-label="View the notification feed">📋 Feed</button>'
     +   '</div>'
     +   '<div class="notif-cfg-summary" data-state="' + (!masterOn ? 'paused' : (enabledTypes === 0 ? 'none' : 'ready')) + '" role="status">'
     +     '<span class="notif-cfg-summary-dot" aria-hidden="true"></span>'
@@ -324,18 +331,6 @@ function notificationsConfigPanelMount(slotEl) {
     });
   }
   syncSummaryStrip();
-
-  // Wire the "View Notification Feed" button
-  var feedLink = slotEl.querySelector('#notif-cfg-feed-link');
-  if (feedLink) {
-    feedLink.addEventListener('click', function () {
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('notification-feed');
-        }
-      } catch (_) {}
-    });
-  }
 
   slotEl.querySelectorAll('.notif-cfg-switch').forEach(function (cb) {
     cb.addEventListener('click', function () {

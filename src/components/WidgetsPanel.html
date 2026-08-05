@@ -2502,7 +2502,8 @@
           + '</div></div>';
       },
     };    // ── Bulk bar state ───────────────────────────────────────────────
-    // The gallery bulk bar is always visible. Its primary button is
+    // Hidden entirely at 0 selected (the `show` class is toggled here);
+    // appears once the user picks widgets. Its primary button is
     // state-aware: 0 selected → "Select" (disabled hint), ≥1 selected
     // → "🚫 Hide" (enabled danger). Clear follows the same enablement.
     function _updateBulkBar(container, count) {
@@ -2510,6 +2511,8 @@
       count = Number(count) || 0;
       var hasSel = count > 0;
       var S = window._sharedPanel;
+      var barEl = container.querySelector('#wg-bulk-bar');
+      if (barEl) barEl.classList.toggle('show', hasSel);
       var countEl = container.querySelector('#wg-bulk-count');
       if (countEl) countEl.textContent = String(count);
       var hideBtn = container.querySelector('#wg-bulk-hide');

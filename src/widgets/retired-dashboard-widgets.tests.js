@@ -46,7 +46,7 @@ if (celestialPro.length < 3) {
 // otherwise they can render on the dashboard but cannot be configured.
 const requiredGalleryWidgets = [
   { id: 'slot-hydration', pluginId: 'nutrition', label: 'Hydration & Nutrition' },
-  { id: 'slot-saved-routes', pluginId: 'savedRoutes', label: 'Saved Routes' },
+  { id: 'slot-saved-routes', pluginId: 'map', label: 'Saved Routes' },
   { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
 ];
 for (const widget of requiredGalleryWidgets) {
@@ -59,7 +59,10 @@ for (const widget of requiredGalleryWidgets) {
     throw new Error('widget-catalogue.mjs: missing gallery entry for ' + widget.id + ' (' + widget.pluginId + ')');
   }
 }
-present(widgetCatalogue, "'savedRoutes': 'Saved Routes'", 'Saved Routes plugin label');
+// Saved Routes is a Map sub-feature: its gallery entry is owned by the map
+// plugin (no standalone savedRoutes plugin label).
+present(widgetCatalogue, "id: 'slot-saved-routes'", 'Saved Routes gallery entry');
+present(widgetCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true", 'Saved Routes owned by Map plugin');
 present(widgetCatalogue, "'nutrition': 'Nutrition & Hydration'", 'Nutrition plugin label');
 // The canonical ESM metadata registry must carry the same Map ownership,
 // Pro gate, and compact-gallery priority as the legacy gallery catalogue.
@@ -220,8 +223,11 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
-  if (!container.innerHTML.includes('class="panel-bulk-bar show"')) {
-    throw new Error('bulk bar must be visible (show class) even with 0 selected');
+  if (!container.innerHTML.includes('id="wg-bulk-bar"')) {
+    throw new Error('bulk bar must be rendered');
+  }
+  if (container.innerHTML.includes('class="panel-bulk-bar show"')) {
+    throw new Error('bulk bar must be hidden (no show class) at 0 selected');
   }
   if (!container.innerHTML.includes('id="wg-bulk-hide-label"') ||
       !container.innerHTML.includes('>Select<')) {

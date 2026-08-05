@@ -225,7 +225,7 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
   ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid view toggle)']
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
-checkPresent(component, 'class="pref-plugin-table-row pref-plugin-table-row--in"', 'Basic extension table rows render in the visible animation state');
+checkPresent(component, 'pref-plugin-table-row pref-plugin-table-row--in', 'Basic extension table rows render in the visible animation state (optional pro-locked suffix)');
 checkPresent(component, '.pref-plugin-table-row { opacity: 0;', 'table-row initial animation state remains explicit');
 checkPresent(component, '.pref-plugin-table-row--in { opacity: 1;', 'table-row visible animation state remains explicit');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
@@ -291,7 +291,7 @@ checkPresent(rightConfigCss, '.act-cfg-custom-row {', 'compact Activities form r
 checkPresent(rightConfigCss, 'grid-template-columns: minmax(0, 1fr) minmax(126px, 0.55fr);', 'compact Activities form columns');
 checkPresent(rightConfigCss, '.net-cfg-actions {', 'compact Network action group');
 checkPresent(rightConfigCss, 'grid-template-columns: repeat(2, minmax(0, 1fr));', 'equal Network action buttons');
-checkPresent(rightConfigCss, '.notif-cfg-feed-link', 'compact Notifications feed action');
+checkAbsent(rightConfigCss, '.notif-cfg-feed-link', 'Notifications feed button removed from shared right config CSS');
 checkPresent(rightConfigCss, 'color: var(--accent, #06b6d4);', 'tokenized shared action color');
 checkAbsent(rightConfigCss, '.insp-cfg-row', 'shared CSS does not restyle Inspiration rows');
 checkAbsent(rightConfigCss, '.necfg-row', 'shared CSS does not restyle Near Events rows');

@@ -160,6 +160,13 @@ export class InspectorSlot {
       }
     }
 
+    // P5.19 — Closing the inspector also unmounts the active panel so its
+    // unmount() lifecycle (timers, document listeners, Leaflet teardown)
+    // runs when the sheet is dismissed — not just when another panel
+    // replaces it. Mounting always goes through mountPanel(), which
+    // remounts fresh, so no caller relies on DOM surviving close().
+    this.unmountCurrent();
+
     // Notify close listeners (e.g. the rail) AFTER state cleanup so they
     // read a consistent post-close state. Best-effort — a throwing
     // listener must never break the close path.
@@ -190,6 +197,10 @@ export class InspectorSlot {
 
   /** Toggle open/close based on current isOpen state. */
   toggle() {
+    // NOTE: close() now unmounts the active panel, and open() does NOT
+    // remount — so toggle-to-close then toggle-to-open shows an empty
+    // inspector. No caller uses toggle() today; reopen must go through
+    // mountPanel(). Kept as-is to avoid a surprise footgun.
     if (this.isOpen) this.close();
     else this.open();
   }

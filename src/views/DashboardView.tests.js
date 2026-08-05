@@ -698,7 +698,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
 
     function mountWithWeather(opts) {
-      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+      const sb = buildSandbox({ dateHour: 14, overrides: { i18nDict: i18n } });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       if (opts.lastApiResult) {
         sb.sandbox.window.lastApiResult = opts.lastApiResult;
@@ -710,7 +710,7 @@ async function runTests() {
         if (condition === 'Snow') return '\u2744\ufe0f';
         return isNight ? '\ud83c\udf19' : '\ud83c\udf24\ufe0f';
       };
-      sb.sandbox.window.globalMountDashboardView(sb.canvas, { dateHour: 10 });
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { dateHour: 14 });
       return sb;
     }
 
@@ -781,12 +781,13 @@ async function runTests() {
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
-    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-import"') !== -1,
-      'Import CSV button mounted with stable id (Import-Wizard target)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-resume"') !== -1,
-      'Resume Draft button mounted with stable id (draft-storage target)');
-    t.assert(sb.canvas._innerHTML.indexOf('aria-disabled="true"') !== -1,
-      'mount applies aria-disabled="true" to placeholder buttons');
+    // UX1 consolidated the hero CTAs: the plan-first/resume/import
+    // placeholders became resume-trip (hidden unless active trip) +
+    // plan-new (always present). Assert the current stable ids.
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-resume-trip"') !== -1,
+      'Resume Trip button mounted with stable id (resume-trip target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-plan-new"') !== -1,
+      'Plan New Trip button mounted with stable id (plan-new target)');
   });
 
   // Group 8 — Unmount clears the canvas.
@@ -835,7 +836,7 @@ async function runTests() {
     // Seed WIDGET_FOCUS_MAP (normally generated from plugin-surfaces.json5
     // by build-plugin-catalog.mjs). Profiles will be derived from this.
     sb.sandbox.window.WIDGET_FOCUS_MAP = {
-      'slot-conditions': ['first-time', 'returning', 'active'],
+      'slot-forecast': ['first-time', 'returning', 'active'],
       'slot-trip-prep': ['active'],
       'slot-map': ['first-time', 'returning', 'active'],
       'slot-tips': ['first-time'],
@@ -882,8 +883,8 @@ async function runTests() {
         'at-dashboard-welcome includes Inspiration (focus: first-time)');
 
       // 'returning' widgets mapped to returning profile.
-      t.assert(returning.indexOf('Conditions') !== -1,
-        'at-dashboard-returning includes Conditions (focus: returning)');
+      t.assert(returning.indexOf('Forecast') !== -1,
+        'at-dashboard-returning includes Forecast (focus: returning)');
       t.assert(returning.indexOf('LastAdventure') !== -1,
         'at-dashboard-returning includes LastAdventure (focus: returning)');
 
@@ -1465,17 +1466,19 @@ async function runTests() {
     };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-    // (a) shell-header holds the hero. Use the `_innerHTML` field directly
-    // to mirror the canvas-mock convention (no special getter needed).
-    t.assert(headerMock._innerHTML.indexOf('dashboard-hero-card') !== -1,
-      'shell-header holds the dashboard hero after mount (P2.12 split)');
-    t.assert(headerMock._innerHTML.indexOf('id="dashboard-hero-heading"') !== -1,
-      'shell-header holds the hero h1 element (id=dashboard-hero-heading present)');
-    // (b) canvas does NOT contain the hero (it lives in the header now).
-    t.assert(sb.canvas._innerHTML.indexOf('dashboard-hero-card') === -1,
-      'shell-canvas does NOT hold the hero (P2.12: hero moved out of canvas)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-hero-heading"') === -1,
-      'shell-canvas does NOT have the hero h1 either (P2.12: hero moved out of canvas)');
+    // (a) The hero lives in the CANVAS. The P2.12 hero-to-header split was
+    // reverted: mount() renders the full dashboard template into the canvas
+    // and clears the shell-header slot via globalClearShellHeader(). Use the
+    // `_innerHTML` field directly to mirror the canvas-mock convention.
+    t.assert(sb.canvas._innerHTML.indexOf('dashboard-hero-card') !== -1,
+      'shell-canvas holds the dashboard hero after mount');
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-hero-heading"') !== -1,
+      'shell-canvas holds the hero h1 element (id=dashboard-hero-heading present)');
+    // (b) The shell-header slot is cleared (no hero markup persists there).
+    t.assert(headerMock._innerHTML.indexOf('dashboard-hero-card') === -1,
+      'shell-header does NOT hold the hero (slot cleared after mount)');
+    t.assert(headerMock._innerHTML.indexOf('id="dashboard-hero-heading"') === -1,
+      'shell-header has no hero h1 either (slot cleared after mount)');
     // (c) canvas still holds the widget grid + canvas head.
     t.assert(sb.canvas._innerHTML.indexOf('dashboard-widget-grid') !== -1,
       'shell-canvas still holds the 6 widget slots (dashboard-widget-grid container present)');
@@ -1531,20 +1534,26 @@ async function runTests() {
       return origGetElementById ? origGetElementById(id) : null;
     };
     
-    sb.sandbox.window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType) {
+    sb.sandbox.window.globalRenderScenarioBanners = function (heroRootEl, heroSelector, viewType) {
       const scenario = sb.sandbox.window.localStorage.getItem('mock_scenario');
-      const heroCard = canvasEl.querySelector(heroSelector);
-      if (heroCard) {
-        let bannerId = '';
-        if (scenario === 'no-location') bannerId = 'no-location-banner';
-        else if (scenario === 'missing-key') bannerId = 'apikey-banner';
-        else if (scenario === 'new-user') bannerId = 'new-user-banner';
-        
-        if (bannerId) {
-          const banner = {
-            outerHTML: '<div class="setup-banner" id="' + bannerId + '"></div>'
-          };
-          heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+      if (!heroRootEl || typeof heroRootEl.querySelector !== 'function') return;
+      const heroCard = heroRootEl.querySelector(heroSelector);
+      if (!heroCard) return;
+      let bannerId = '';
+      if (scenario === 'no-location') bannerId = 'no-location-banner';
+      else if (scenario === 'missing-key') bannerId = 'apikey-banner';
+      else if (scenario === 'new-user') bannerId = 'new-user-banner';
+      if (bannerId) {
+        // Mirror the real implementation: the banner is inserted right after
+        // the hero card inside the same container — which is the CANVAS today
+        // (the P2.12 header split was reverted). The canvas mock's hero node
+        // has no parentNode, so append the banner markup after the hero's
+        // fingerprint anchor instead of simulating insertBefore.
+        if (sb.canvas._innerHTML.indexOf(bannerId) === -1) {
+          sb.canvas._innerHTML = sb.canvas._innerHTML.replace(
+            heroCard._fingerprint,
+            heroCard._fingerprint + '<div class="setup-banner" id="' + bannerId + '"></div>'
+          );
         }
       }
     };
@@ -1555,19 +1564,17 @@ async function runTests() {
     headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'no-location');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-    t.assert(headerMock._innerHTML.indexOf('no-location-banner') !== -1, 'No-location banner rendered in no-location scenario');
+    t.assert(sb.canvas._innerHTML.indexOf('no-location-banner') !== -1, 'No-location banner rendered in no-location scenario');
 
     // Case 2: Missing Key Scenario
-    headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'missing-key');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-    t.assert(headerMock._innerHTML.indexOf('apikey-banner') !== -1, 'Missing api key banner rendered in missing-key scenario');
+    t.assert(sb.canvas._innerHTML.indexOf('apikey-banner') !== -1, 'Missing api key banner rendered in missing-key scenario');
 
     // Case 3: New User Scenario
-    headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'new-user');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-    t.assert(headerMock._innerHTML.indexOf('new-user-banner') !== -1, 'New user banner rendered in new-user scenario');
+    t.assert(sb.canvas._innerHTML.indexOf('new-user-banner') !== -1, 'New user banner rendered in new-user scenario');
   });
 
 
@@ -1644,7 +1651,9 @@ async function runTests() {
     try {
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
       // 30a: Focus grid widget slots should exist
-      var focusSlots = ['slot-conditions', 'slot-skyline', 'slot-last-adventure',
+      // (slot-conditions was renamed to slot-forecast in the widget-grid
+      // refactor; the forecast slot is the canonical weather slot now.)
+      var focusSlots = ['slot-forecast', 'slot-skyline', 'slot-last-adventure',
         'slot-stats', 'slot-inspiration'];
       for (var i = 0; i < focusSlots.length; i++) {
         var el = sb.canvas._innerHTML && sb.canvas.querySelector
@@ -1751,6 +1760,40 @@ async function runTests() {
       'es locale: CTA label resolved from dict at creation time');
     t.assert(sbEs.fakeZone.innerHTML.indexOf('No widgets are visible.') === -1,
       'es locale: English fallback NOT leaked into the rendered text');
+  });
+
+  // buildActiveTripHero countdown — DEPARTS IN human formats (days / XH YM /
+  // X MINUTES / MOMENTS). Top-level function declarations in a vm context are
+  // sandbox globals, so buildActiveTripHero is reachable after the source is
+  // evaluated. It only needs draft.startDate in the future — no localStorage
+  // coords are required for the greeting line itself.
+  await tester.group('buildActiveTripHero: DEPARTS IN countdown formats', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const heroFn = sb.sandbox.window.buildActiveTripHero || sb.sandbox.buildActiveTripHero;
+    t.assert(typeof heroFn === 'function', 'buildActiveTripHero is reachable from the vm sandbox');
+    if (typeof heroFn !== 'function') return;
+
+    const now = Date.now();
+    const caseDays = { startDate: new Date(now + (3 * 86400000) + (5 * 3600000)).toISOString(), activity: 'Hike' };
+    const gDays = heroFn(caseDays, 'en');
+    t.assert(/DEPARTS IN 3 DAYS/.test(gDays.greeting), '3+ days out → "DEPARTS IN 3 DAYS" (got: ' + gDays.greeting + ')');
+
+    const caseHrMin = { startDate: new Date(now + (2 * 3600000) + (15 * 60000)).toISOString(), activity: 'Hike' };
+    const gHrMin = heroFn(caseHrMin, 'en');
+    t.assert(/DEPARTS IN 2H 15M/.test(gHrMin.greeting), 'hours+minutes → "DEPARTS IN 2H 15M" (got: ' + gHrMin.greeting + ')');
+
+    const caseMin = { startDate: new Date(now + (3 * 60000)).toISOString(), activity: 'Hike' };
+    const gMin = heroFn(caseMin, 'en');
+    t.assert(/DEPARTS IN 3 MINUTES/.test(gMin.greeting), 'under an hour → "DEPARTS IN 3 MINUTES" (got: ' + gMin.greeting + ')');
+
+    const caseNow = { startDate: new Date(now + (30 * 1000)).toISOString(), activity: 'Hike' };
+    const gNow = heroFn(caseNow, 'en');
+    t.assert(/DEPARTS IN MOMENTS/.test(gNow.greeting), 'under 2 minutes → "DEPARTS IN MOMENTS" (got: ' + gNow.greeting + ')');
+
+    // Spanish variants.
+    const gEs = heroFn(caseMin, 'es');
+    t.assert(/SALE EN 3 MINUTOS/.test(gEs.greeting), 'es: "SALE EN 3 MINUTOS" (got: ' + gEs.greeting + ')');
   });
 
   return tester.report();

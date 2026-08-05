@@ -693,7 +693,7 @@ if (typeof window !== 'undefined') {
     const tier = typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() : 'basic';
     if (showNewUser && tier === 'pro') {
       taskCandidates.push({
-        pluginId: 'gearInventory',
+        pluginId: 'gearManager',
         id: 'gear',
         icon: window.UL_ICONS.camp,
         title: setupT('setup.card.gear.title', 'Set up your Gear Closet', 'Configura tu Armario de equipo'),
@@ -847,7 +847,7 @@ if (typeof window !== 'undefined') {
       if (!ls) return true;
       try { return ls.getItem('plugin_' + id) !== 'false'; } catch (_) { return true; }
     };
-    var hasGear = pluginOn('gearInventory');
+    var hasGear = pluginOn('gearManager');
     var hasCrew = pluginOn('adventureTeam');
 
     var actionsHtml = '';

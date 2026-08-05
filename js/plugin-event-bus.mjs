@@ -39,7 +39,7 @@
     reverseGeocode:      'locations',
     getAstroEventsData:  'celestial',
     getLunarForecastData:'celestial',
-    getGearLibraryFull:  'gearInventory',
+    getGearLibraryFull:  'gearManager',
     getFavoritePlaces:   'locations',
     getIpLocation:       'locations',
   };

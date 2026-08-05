@@ -123,7 +123,18 @@ function buildActiveTripHero(draft, locale) {
     var ms = startMs - now.getTime();
     var days = Math.floor(ms / 86400000);
     var hrs = Math.floor((ms % 86400000) / 3600000);
-    var dep = days > 0 ? (days + (hrs >= 12 ? 1 : 0)) + (locale === 'es' ? ' DÍAS' : ' DAYS') : (hrs + 'H ' + Math.floor((ms % 3600000) / 60000) + 'M');
+    var mins = Math.floor((ms % 3600000) / 60000);
+    // Human-friendly departure countdown: days → hours+minutes → minutes → now.
+    var dep;
+    if (days > 0) {
+      dep = (days + (hrs >= 12 ? 1 : 0)) + (locale === 'es' ? ' DÍAS' : ' DAYS');
+    } else if (hrs > 0) {
+      dep = hrs + 'H ' + mins + 'M';
+    } else if (mins > 1) {
+      dep = mins + (locale === 'es' ? ' MINUTOS' : ' MINUTES');
+    } else {
+      dep = locale === 'es' ? 'AHORA MISMO' : 'MOMENTS'; // under 2 minutes — effectively leaving now
+    }
     out.greeting = (locale === 'es' ? 'SALE EN ' : 'DEPARTS IN ') + dep + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum) && shortTripHours && !isNaN(totalDays)) {
     // Short trip (few hours) — show hours instead of "Day X of Y"
@@ -396,7 +407,7 @@ var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-
 // omitted because they are always-on.
 var WIDGET_PLUGIN_MAP = {
   'slot-forecast': 'weather',
-  'slot-saved-routes': 'savedRoutes',
+  'slot-saved-routes': 'map',
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
@@ -409,8 +420,8 @@ var WIDGET_PLUGIN_MAP = {
   'slot-map': 'map',
   'slot-near-events': 'celestial',
   'slot-pitch': 'pitch',
-  'slot-gear-closet': 'gearInventory',
-  'slot-pack-weight': 'gearInventory',
+  'slot-gear-closet': 'gearManager',
+  'slot-pack-weight': 'gearManager',
   'slot-elevation': null,
   'slot-hydration': null,
 };
@@ -419,7 +430,7 @@ var WIDGET_PLUGIN_MAP = {
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
   'Forecast': 'weather',
-  'SavedRoutes': 'savedRoutes',
+  'SavedRoutes': 'map',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
   'LifetimeStats': 'lifetime',
@@ -433,8 +444,8 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Insights': 'insights',
   'Map': 'map',
   'Pitch': 'pitch',
-  'GearCloset': 'gearInventory',
-  'PackWeightSummary': 'gearInventory',
+  'GearCloset': 'gearManager',
+  'PackWeightSummary': 'gearManager',
   'ElevationProfile': 'map',
   'HydrationTracker': null,
 };

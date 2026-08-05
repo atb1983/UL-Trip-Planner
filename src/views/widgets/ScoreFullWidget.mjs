@@ -47,13 +47,27 @@
     if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
       try { draft = window.atReadTripDraft(); } catch (_) {}
     }
-    if (!draft) return;
+    if (!draft) {
+      setBind(slotEl, 'at-insp-score-value', '--');
+      setBind(slotEl, 'at-insp-score-badge', '--');
+      setBind(slotEl, 'at-insp-score-verdict', 'No active trip');
+      setBind(slotEl, 'at-insp-score-sub', 'Plan a trip to see a readiness score.');
+      setBind(slotEl, 'at-insp-score-dedtotal', '--');
+      return;
+    }
 
     var sc = null;
     if (typeof window !== 'undefined' && window.atComputeWeatherScore) {
       try { sc = window.atComputeWeatherScore(draft); } catch (_) {}
     }
-    if (typeof sc !== 'number' || isNaN(sc)) return;
+    if (typeof sc !== 'number' || isNaN(sc)) {
+      setBind(slotEl, 'at-insp-score-value', '--');
+      setBind(slotEl, 'at-insp-score-badge', '--');
+      setBind(slotEl, 'at-insp-score-verdict', 'No data');
+      setBind(slotEl, 'at-insp-score-sub', 'Add a location to compute a score.');
+      setBind(slotEl, 'at-insp-score-dedtotal', '--');
+      return;
+    }
 
     setBind(slotEl, 'at-insp-score-value', sc);
     setBind(slotEl, 'at-insp-score-badge', sc + '/100');

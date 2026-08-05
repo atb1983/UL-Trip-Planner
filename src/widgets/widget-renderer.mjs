@@ -144,11 +144,13 @@
         + '</div>'
         + '</div>'
         // ── Bulk action bar ──
-        // Always visible; the primary button is state-aware — reads
+        // Hidden at 0 selected (no `show` class → .panel-bulk-bar default
+        // display:none). _updateBulkBar toggles the `show` class on the
+        // first selection; its primary button is state-aware — reads
         // "Select" (disabled hint) at 0 selected, flips to "Hide" once
         // the user picks widgets. Children are aligned via #wg-bulk-bar
         // CSS in WidgetsPanel.html (36px count row matches the buttons).
-        + '<div class="panel-bulk-bar show" id="wg-bulk-bar">'
+        + '<div class="panel-bulk-bar" id="wg-bulk-bar">'
         + '<span class="panel-bulk-count"><span class="n" id="wg-bulk-count">0</span> ' + S.t('widget.gallery.selected', 'selected') + '</span>'
         + '<div class="panel-bulk-actions">'
         + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-hide" type="button" disabled>'

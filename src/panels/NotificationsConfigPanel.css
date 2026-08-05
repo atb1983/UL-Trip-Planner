@@ -81,24 +81,6 @@
   margin-top: 1px;
 }
 
-/* Feed link (shared .notif-cfg-feed-link baseline lives in
-   RightConfigPanel.css; here we size it for the header row). */
-.notif-cfg-head .notif-cfg-feed-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  min-width: 76px;
-  height: var(--notif-control-size);
-  min-height: var(--notif-control-size);
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 999px;
-  font-size: 10px;
-  line-height: 1;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
 
 /* ── Live summary strip ──────────────────────────────────────────── */
 .notif-cfg-summary {
@@ -321,14 +303,9 @@
   .notif-cfg-head {
     grid-template-columns: var(--notif-control-size) minmax(0, 1fr);
   }
-  .notif-cfg-head .notif-cfg-feed-link {
-    grid-column: 2;
-    justify-self: start;
-  }
 }
 
 @media (max-width: 380px) {
   .notif-cfg-head { padding: 12px 10px; }
-  .notif-cfg-head .notif-cfg-feed-link { padding: 6px 10px; }
   .notif-cfg-row { gap: 10px; padding: 10px; }
 }

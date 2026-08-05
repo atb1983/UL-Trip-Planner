@@ -183,8 +183,8 @@
     const history = localStorage.getItem('plugin_history') !== 'false';
     const weather = localStorage.getItem('plugin_weather') !== 'false';
     const geolocation = localStorage.getItem('plugin_geolocation') !== 'false';
-    const logicManager = localStorage.getItem('plugin_logicManager') !== 'false';
-    const gearInventory = localStorage.getItem('plugin_gearInventory') !== 'false';
+    // Gear Inventory + Pack Optimiser share ONE "Gear Manager" plugin toggle.
+    const gearManager = localStorage.getItem('plugin_gearManager') !== 'false';
     const adventureTeam = localStorage.getItem('plugin_adventureTeam') !== 'false';
     const activitiesPlugin = localStorage.getItem('plugin_activities') !== 'false';
     const nutrition = localStorage.getItem('plugin_nutrition') !== 'false';
@@ -237,10 +237,10 @@
       if (locationsBtn) locationsBtn.style.display = locations ? 'flex' : 'none';
 
       const logicBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('logicManager'));
-      if (logicBtn) logicBtn.style.display = (logicManager && userIsPro) ? 'flex' : 'none';
+      if (logicBtn) logicBtn.style.display = (gearManager && userIsPro) ? 'flex' : 'none';
 
       const gearBtn = Array.from(menuList.querySelectorAll('button')).find(btn => btn.getAttribute('onclick')?.includes('allGearManager'));
-      if (gearBtn) gearBtn.style.display = (gearInventory && userIsPro) ? 'flex' : 'none';
+      if (gearBtn) gearBtn.style.display = (gearManager && userIsPro) ? 'flex' : 'none';
 
       // Map menu-item visibility driven by the plugin_map preference toggle.
       // Mirrors the logicManager / allGearManager pattern: hide when the

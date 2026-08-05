@@ -651,8 +651,11 @@
 
   function renderPluginsPanel(tiers, userApiKeys) {
     const userPro = isUserPro();
-    const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
-    if (!catalog.length) {
+    var _catalogAll = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+    // Sub-features of another plugin (e.g. Saved Routes) are folded into
+    // their owning plugin's entry in plugin-surfaces.json5, so there is
+    // nothing to filter here — the catalog IS the toggle list.
+    if (!_catalogAll.length) {
       // Fallback: catalog helper isn't loaded (e.g. very early boot or a
       // partial include). Render an explicit empty state so the user
       // understands why nothing appears here.
@@ -670,13 +673,43 @@
       // subsections read top-to-bottom in name order (per user spec). Within
       // each tier, entries are grouped by the canonical catalog category.
 
-    const withTier = catalog.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
+    const withTier = _catalogAll.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
     const basicEntry = withTier.filter(e => e.tier !== 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
     const proEntry = withTier.filter(e => e.tier === 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
 
-    const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId) => {
+    // Shared table-row builder — one row per plugin with icon, name/desc,
+    // tier badge, live status dot, and a real enable/disable switch (the
+    // grid tiles' switch contract: data-plugin-id + role=switch, handled by
+    // the same button[data-plugin-id] wirePreferenceHandlers listener). The
+    // row is clickable (data-plugin-card-click) → opens the detail subpanel.
+    const renderPluginTableRow = (entry) => {
+      var p = entry.p;
+      var tier = entry.tier || 'basic';
+      var stored = localStorage.getItem('plugin_' + p.id);
+      var dependencyState = getPluginDependencyState(p);
+      var isProLocked = tier === 'pro' && !userPro;
+      var isChecked = (isProLocked || dependencyState.blocked) ? false : (stored !== 'false');
+      var switchLocked = isProLocked || dependencyState.blocked;
+      var statusCls = isChecked ? 'ok' : 'empty';
+      var statusTitle = isProLocked ? 'Pro only' : (dependencyState.blocked ? 'Requires Map' : (isChecked ? 'Enabled' : 'Disabled'));
+      var statusIcon = isChecked ? '✓' : (dependencyState.blocked ? '🔒' : '');
+      return '<div class="pref-plugin-table-row pref-plugin-table-row--in' + (isProLocked ? ' pro-locked' : '') + '" data-plugin-card="' + p.id + '" data-plugin-card-click="' + p.id + '">'
+        + '<div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div>'
+        + '<div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div>'
+        + '<div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div>'
+        + '<div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div>'
+        + '<div class="pref-plugin-table-switch"><button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + '></button></div>'
+        + '</div>';
+    };
+
+    // One subsection per tier (Basic / Pro). Each renders BOTH the grid
+    // cards (grid view) AND its own extension table (table view) — the
+    // two-table split the user asked for, so Basic and Pro stay grouped
+    // and each table defaults to alphabetical name order (the entries
+    // arrive pre-sorted by label above).
+    const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId, tableId) => {
       if (!entries.length) return '';
       var categoryGroups = [];
       entries.forEach(function (entry) {
@@ -704,6 +737,16 @@
               + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
               + '</div></section>';
           }).join('')}
+          <div class="pref-plugin-table" ${tableId ? 'id="' + tableId + '"' : ''}>
+            <div class="pref-plugin-table-header">
+              <div></div>
+              <div>Extension</div>
+              <div class="pref-plugin-table-tier">Tier</div>
+              <div class="pref-plugin-table-status-heading">Status</div>
+              <div class="pref-plugin-table-on-heading">On</div>
+            </div>
+            ${entries.map(renderPluginTableRow).join('')}
+          </div>
         </div>
       `;
     };
@@ -743,28 +786,8 @@
               <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
             </button>
           </div>
-          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid')}
-          <div class="pref-plugin-table" id="ext-table">
-            <div class="pref-plugin-table-header">
-              <div></div>
-              <div>Extension</div>
-              <div class="pref-plugin-table-tier">Tier</div>
-              <div class="pref-plugin-table-status-heading">Status</div>
-            </div>
-            ${basicEntry.concat(proEntry).map(e => {
-              var p = e.p;
-              var tier = e.tier || 'basic';
-              var stored = localStorage.getItem('plugin_' + p.id);
-              var dependencyState = getPluginDependencyState(p);
-              var isProLocked = tier === 'pro' && !userPro;
-              var isChecked = !isProLocked && !dependencyState.blocked && stored !== 'false';
-              var statusCls = isChecked ? 'ok' : 'empty';
-              var statusTitle = isProLocked ? 'Pro only' : (dependencyState.blocked ? 'Requires Map' : (isChecked ? 'Enabled' : 'Disabled'));
-              var statusIcon = isChecked ? '✓' : (dependencyState.blocked ? '🔒' : '');
-              return '<div class="pref-plugin-table-row pref-plugin-table-row--in"><div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div><div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div><div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div><div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div></div>';
-            }).join('')}
-          </div>
-          ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
+          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid', 'ext-table')}
+          ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry, null, 'ext-table-pro')}
         </div>
         </div>
       </div>
@@ -821,7 +844,10 @@
               var proBadge = cardState.pro
                 ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable">👑 Pro</span>'
                 : '';
-              var statusText = configured ? '✓' : '•';
+              // Missing-key state: use a clear '!' warning glyph instead of
+              // an ambiguous bullet — the badge reads as "attention needed"
+              // and the title/aria-label carry the full message.
+              var statusText = configured ? '✓' : '!';
               var statusTitle = configured ? 'API key configured' : 'API key missing';
               var statusCls = configured ? 'is-configured' : 'is-missing';
               if (!cardState.enabled) {
@@ -875,10 +901,16 @@
   //   - Unit Preferences: pref-tile with Metric (C°, km, kg) / Imperial
   //     (F°, miles, lbs) switch pair rendered in the extra slot (moved out
   //     of the API Keys section into Preferences).
-  //   - Trip & Search History is an always-on feature (no user toggle).
+  //   - Trip & Search History: pref-tile with an on/off switch wired to the
+  //     canonical plugin_history flag (data-pref-key="plugin__history").
+  //     When off, the Trip History rail tab, history widget, and recent
+  //     locations all hide — the same gate RecentLocations / PluginsManager
+  //     already read.
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
     const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
+
+    const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
 
     const activitiesHtml = `
       <div class="pref-act-grid${activitiesPluginEnabled ? '' : ' is-disabled'}">
@@ -951,6 +983,12 @@
       title: '<span data-i18n="preferences.colorTint">Color Tint</span>',
       desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
       extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint"><span data-i18n="preferences.colorTint.open">🎨 Choose Color Tint</span></button>'
+    })}
+          ${renderPrefTile({
+      icon: '📜',
+      title: '<span data-i18n="preferences.tripHistory">Trip &amp; Search History</span>',
+      desc: '<span data-i18n="preferences.tripHistory.desc">Show the Trip History rail tab, history widget, and recent locations on the dashboard.</span>',
+      control: '<button type="button" role="switch" data-pref-key="plugin__history" aria-checked="' + (historyEnabled ? 'true' : 'false') + '" class="pref-switch"></button>'
     })}
         </div>
         </div>
@@ -1107,7 +1145,7 @@
         : '';
       var countHtml = '';
       if (item.section === 'sec-preferences') {
-        countHtml = '<span class="pref-sidenav-count">4</span>';
+        countHtml = '<span class="pref-sidenav-count">5</span>';
       } else if (item.section === 'sec-apikeys') {
         countHtml = '<span class="pref-sidenav-count">' + apiKeysCount + '</span>';
       }
@@ -2227,6 +2265,7 @@
           activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
           Storage?.agm?.setWeightUnit?.('g');
           localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true');
+          localStorage.setItem('plugin_history', 'true');
           if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
           window.globalApplyPlugins && window.globalApplyPlugins();
           const content = document.querySelector('[data-pref-content]');
@@ -2244,7 +2283,7 @@
         if (typeof window.globalShowDeleteConfirmModal === 'function') {
           window.globalShowDeleteConfirmModal({
             title: 'Restore Defaults',
-            message: t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.'),
+            message: t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, history visibility, and ultralight toggle will be reset.'),
             confirmLabel: 'Restore',
             onConfirm: _doRestore
           });
@@ -2374,9 +2413,11 @@
       });
     });
 
-    // Ultralight toggle (rendered in the Preferences section). It stays
-    // Basic-locked, so the "locked off" guard applies here alone.
-    ['ultralight'].forEach(id => {
+    // Ultralight + Trip & Search History toggles (rendered in the
+    // Preferences section). Ultralight stays Basic-locked, so the "locked
+    // off" guard applies there alone; History is a basic plugin and is
+    // never locked.
+    ['ultralight', 'history'].forEach(id => {
       const cb = root.querySelector(`button[data-pref-key="plugin__${id}"]`);
       if (!cb) return;
       cb.addEventListener('click', () => {
@@ -3696,7 +3737,7 @@
         .pref-plugin-table-header,
         .pref-plugin-table-row {
           display: grid;
-          grid-template-columns: 32px 1fr 140px 80px;
+          grid-template-columns: 32px minmax(0, 1fr) 100px 72px 48px;
           gap: 10px;
           align-items: center;
           padding: 8px 10px;
@@ -3726,9 +3767,14 @@
         .pref-plugin-table-tier.basic { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
         .pref-plugin-table-tier.pro { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
         .pref-plugin-table-status { display: flex; align-items: center; justify-content: flex-end; }
+        .pref-plugin-table-switch { display: flex; align-items: center; justify-content: flex-end; }
+        .pref-plugin-table-on-heading { text-align: center; }
         @media (max-width: 900px) {
-          .pref-plugin-table-header, .pref-plugin-table-row { grid-template-columns: 28px 1fr 60px; }
-          .pref-plugin-table-desc, .pref-plugin-table-tier { display: none; }
+          .pref-plugin-table-header, .pref-plugin-table-row { grid-template-columns: 28px minmax(0, 1fr) 44px; }
+          .pref-plugin-table-row > :nth-child(3),
+          .pref-plugin-table-row > :nth-child(4),
+          .pref-plugin-table-header > :nth-child(3),
+          .pref-plugin-table-header > :nth-child(4) { display: none; }
         }
         .pref-plugin-table-row { opacity: 0; transform: translateY(6px); }
         .pref-plugin-table-row--in { opacity: 1; transform: translateY(0); transition: opacity 0.22s ease, transform 0.22s ease, background 0.15s, border-color 0.15s; }
@@ -5517,16 +5563,25 @@
         }
         .pref-view-option:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
-        /* Extensions owns the only alternate DOM table. Keep its header and
-           rows on the exact same column template so labels never drift. */
-        .pref-root[data-view-mode="grid"] #ext-table,
-        .pref-root:not([data-view-mode="table"]) #ext-table { display: none !important; }
-        .pref-root[data-view-mode="table"] #ext-grid,
-.pref-root[data-view-mode="table"] .pref-plugin-category > .pref-card-grid { display: none !important; }
-        .pref-root[data-view-mode="table"] #ext-table { display: flex !important; }
+        /* Extensions tables — one per tier subsection (Basic #ext-table, Pro
+           #ext-table-pro). Grid view shows only the category cards; table
+           view swaps in the tables and hides the per-category card grids.
+           The subsection wrapper (#ext-grid) must stay visible in table
+           mode — it now CONTAINS the Basic table. Header + rows share the
+           same 5-column template (icon, name, tier, status, switch) so
+           labels never drift from their values. */
+        .pref-root:not([data-view-mode="table"]) #ext-table,
+        .pref-root:not([data-view-mode="table"]) #ext-table-pro { display: none !important; }
+        /* Table mode: category card sections are fully replaced by the
+           tables — hide the sections (header + cards) entirely so empty
+           category headings don't linger above the table rows. */
+        .pref-root[data-view-mode="table"] .pref-plugin-category { display: none !important; }
+        .pref-root[data-view-mode="table"] #ext-table,
+        .pref-root[data-view-mode="table"] #ext-table-pro { display: flex !important; }
+        .pref-root[data-view-mode="table"] .pref-plugin-subsection > .pref-plugin-table { margin-top: 10px; }
         .pref-root[data-view-mode="table"] .pref-plugin-table-header,
         .pref-root[data-view-mode="table"] .pref-plugin-table-row {
-          grid-template-columns: 32px minmax(0, 1fr) 120px 72px;
+          grid-template-columns: 32px minmax(0, 1fr) 100px 72px 48px;
           column-gap: 10px;
           align-items: center;
         }
