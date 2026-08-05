@@ -55,6 +55,7 @@ The following checks were run during this review on 2026-08-05:
 |---|---|---|
 | `npm run audit:gas-style` | Pass | 92 HTML files; 130 GAS includes; 84 classic script blocks; 66 ESM module includes tracked but not gated |
 | `npm run audit:backup-artifacts` | Pass | 0 backup artifacts found in source tree |
+| `npm run audit:legacy-manifest` | New gate | Validates active/removed paths, declared dispositions, ownership metadata, and migration fields; includes `canonical` disposition coverage |
 | `npm run audit:static-surface` | Pass | Public roots, route guards, and fixture allowlist passed |
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
 | `npm run audit:window-namespace` | Pass / informative | 1,097 distinct symbols; 2,870 references; 542 monolithic symbols; 555 drift candidates |
@@ -409,13 +410,19 @@ Landed 2026-08-05. Findings and outcome:
 
 **Exit criteria:** met — no missing include path remains; the view was removed as a complete dormant slice with caller/build/route verification.
 
-### PR-A2 — Make the legacy manifest executable and path-accurate
+### PR-A2 — Make the legacy manifest executable and path-accurate — 🚧 STARTED
 
 **Priority:** P0 governance  
 **Risk:** Low/Medium  
 **Scope:** `docs/legacy-manifest.json`, audit scripts, CI
 
-Tasks:
+Implemented first slice:
+
+- added `scripts/audit-legacy-manifest.mjs` as an executable validator;
+- added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, and CLI regression coverage;
+- wired `npm run audit:legacy-manifest` into `check:all`, `check:gates`, and the test suite;
+
+Remaining tasks:
 
 - validate every `entries[].path` exists or appears in `removed[]`;
 - validate every listed caller and replacement path where machine-checkable;
@@ -426,7 +433,7 @@ Tasks:
 - fail CI when a removed entry reappears without an explicit migration update;
 - add a direct source-to-generated mapping check for known public mirrors and fragments instead of relying only on the current mirror-pair heuristic.
 
-**Exit criteria:** the manifest is an executable inventory rather than documentation that can drift.
+**Exit criteria:** the manifest is an executable inventory rather than documentation that can drift. The first executable validation slice is now in place; direct source-to-generated mapping checks and stronger metadata policy remain open.
 
 ### PR-A3 — API-key provider boundary: remove raw browser key consumers
 
