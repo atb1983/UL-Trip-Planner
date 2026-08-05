@@ -38,7 +38,7 @@ export async function connectDatabase(uri, dbNameFallback, env, resolveMongoClie
   await nativeClient.db("admin").command({ ping: 1 });
   bootLog('DB', 'MongoDB ping successful — deployment is reachable');
 
-  console.log(`Using database: "${dbName}"`);
+  bootLog('DB', `Using database: "${dbName}"`);
   const db = connection.db;
 
   resolveMongoClient(nativeClient);
@@ -51,7 +51,7 @@ export async function connectDatabase(uri, dbNameFallback, env, resolveMongoClie
   if (indexResult.failed.length > 0) {
     console.error(`[INDEX] ${indexResult.failed.length} index creation(s) failed — see lines above. Resolve before relying on uniqueness constraints.`);
   } else {
-    console.log(`[INDEX] ${indexResult.created.length} indexes ensured at startup.`);
+    bootLog('DB', `[INDEX] ${indexResult.created.length} indexes ensured at startup.`);
   }
 
   return { db, dbName };

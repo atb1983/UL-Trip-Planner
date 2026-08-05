@@ -425,15 +425,15 @@
   <?!= include('src/components/CrewQuickEditor'); ?>
   <?!= include('src/utils/Tooltips'); ?>
   <?!= include('src/components/PluginsManager'); ?>
-  <!-- P7.4 PR-N: userPreferencesStore loads before Preferences.html.
-       Pure store — no DOM, injected refs only. Preferences.html reads
+  <!-- P7.4 PR-N: userPreferencesStore loads before PreferencesPanel.html.
+       Pure store — no DOM, injected refs only. PreferencesPanel.html reads
        the store from window.createUserPreferencesStore(). -->
   <script><?!= include('src/stores/userPreferencesStore.js'); ?></script>
   <!-- data_driven_inversion_plan.md Step 1: shared preload store — favourites preload + getter.
        Loaded BEFORE FavouritesPanel.mjs so window.appDataStore is available when the panel's
        _readPlaces() calls getFavourites(). Pattern mirrors userPreferencesStore above. -->
   <script><?!= include('src/stores/appDataStore.mjs'); ?></script>
-  <?!= include('src/components/Preferences'); ?>
+  <?!= include('src/components/PreferencesPanel'); ?>
   <?!= include('src/components/FetchBadge'); ?>
   <?!= include('src/components/component_stats'); ?>
   <?!= include('src/controllers/ModalsController'); ?>
@@ -1264,6 +1264,7 @@
   <?!= include('src/panels/WidgetPanel.mjs'); ?>
   <?!= include('src/panels/GearOptimizerPanel.mjs'); ?>
   <?!= include('src/panels/StatsPanel.mjs'); ?>
+  <?!= include('src/panels/AchievementsPanel.mjs'); ?>
   <?!= include('src/panels/GearClosetPanel.mjs'); ?>
   <?!= include('src/panels/GearCloset2Panel.mjs'); ?>
   <?!= include('src/components/gearDialogs.mjs'); ?>
@@ -1299,6 +1300,7 @@
         if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
         if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
+        if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
         if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
         if (window.GearCloset2Panel) window.globalRightInspector.registerPanel('gear-closet2', window.GearCloset2Panel);
         if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);

@@ -13,6 +13,10 @@ const configLoader = require('./config-loader.mjs');
 // which deleted the doc comments outright — see the function's JSDoc for
 // the full rationale + the cycle-bug regression it closed.
 const { escapeIncludeDirectivesInComments, stripEsmKeywords } = require('./legacy/template-strip-helpers.mjs');
+// Phase 132 PR-N — unified boot-log helper (same icon/format contract as
+// the browser-side `window.__bootLog`). Build-pipeline progress + errors
+// route through it so no bare `console.*` remains in production source.
+const { bootLog } = require('../src/utils/BootLog.mjs');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const COMPONENTS_DIR = path.join(__dirname, '..');
@@ -32,7 +36,7 @@ function inlineJSON5Config(content, configPath, globalVar, tag) {
   const injection = `\n<script>\nwindow.${globalVar} = {};\n</script>\n`;
 
   if (!fs.existsSync(configPath)) {
-    console.warn(`  ⚠️  ${path.basename(configPath)} not found — injecting empty {}. Consumer will fall back to its built-in defaults.`);
+    bootLog('CONFIG', `  ⚠️  ${path.basename(configPath)} not found — injecting empty {}. Consumer will fall back to its built-in defaults.`, 'warn');
     if (content.includes('</head>'))      return content.replace('</head>', injection + '</head>');
     if (content.includes('</body>'))      return content.replace('</body>', injection + '</body>');
     return injection + content;
@@ -42,7 +46,7 @@ function inlineJSON5Config(content, configPath, globalVar, tag) {
   try {
     ({ parsed } = configLoader.loadJson5Config(configPath));
   } catch (e) {
-    console.error(`  ❌ ${e.message}`);
+    bootLog('CONFIG', `  ❌ ${e.message}`, 'error');
     return content;
   }
 
@@ -50,7 +54,7 @@ function inlineJSON5Config(content, configPath, globalVar, tag) {
   // block (stripped by the loader) doesn't leak into the browser bundle.
   // JSON is a strict subset of JS, so the script tag is valid.
   const script = `\n<script>\nwindow.${globalVar} = ${JSON.stringify(parsed)};\n</script>\n`;
-  console.log(`  ✓ Inlined ${path.basename(configPath)} as window.${globalVar}`);
+  bootLog('CONFIG', `  ✓ Inlined ${path.basename(configPath)} as window.${globalVar}`);
 
   if (content.includes('</head>')) return content.replace('</head>', script + '</head>');
   if (content.includes('</body>')) return content.replace('</body>', script + '</body>');
@@ -531,7 +535,7 @@ function resolveIncludes(content, baseDir) {
           if (fs.existsSync(resolvedPath + '.html')) {
             resolvedPath += '.html';
           } else {
-            console.warn(`Warning: Include file not found: ${filePath}`);
+            bootLog('BUILD', `Warning: Include file not found: ${filePath}`, 'warn');
             return `<!-- Include not found: ${filePath} -->`;
           }
         }
@@ -563,16 +567,16 @@ function resolveIncludes(content, baseDir) {
             includedContent = stripEsmKeywords(includedContent);
           }
         }
-        console.log(`  ✓ Included: ${filePath}`);
+        bootLog('BUILD', `  ✓ Included: ${filePath}`);
         return includedContent;
       } catch (error) {
-        console.error(`Error including ${filePath}:`, error.message);
+        bootLog('BUILD', `Error including ${filePath}: ${error.message}`, 'error');
         return `<!-- Error including ${filePath} -->`;
       }
     });
   }
   if (safetyLimit <= 0) {
-    console.warn(`Warning: resolveIncludes reached safety cap; nested includes may be un-resolved.`);
+    bootLog('BUILD', 'Warning: resolveIncludes reached safety cap; nested includes may be un-resolved.', 'warn');
   }
   return next;
 }
@@ -670,7 +674,7 @@ function resolveBundleFromString(content, opts) {
       if (content.indexOf(directive) !== -1) {
         content = content.split(directive).join(replacement);
         const shown = directive.replace(/^.*include\('/, '').replace(/'\); \?>$/, '');
-        console.log("  ↪ Stripped include('" + shown + "') → " + (replacement || '(empty)'));
+        bootLog('BUILD', "  ↪ Stripped include('" + shown + "') → " + (replacement || '(empty)'));
       }
     }
   }
@@ -711,10 +715,10 @@ function resolveBundleFromString(content, opts) {
  * Vite plugin reuse the same logic via the helper above.
  */
 function buildHtmlBundle(inputPath, outputPath, opts) {
-  console.log(`\nProcessing: ${path.basename(inputPath)}`);
+  bootLog('BUILD', `\nProcessing: ${path.basename(inputPath)}`);
   const content = resolveBundleSync(inputPath, opts);
   fs.writeFileSync(outputPath, content, 'utf8');
-  console.log(`  ✓ Output: ${outputPath}`);
+  bootLog('BUILD', `  ✓ Output: ${outputPath}`);
 }
 
 /**
@@ -728,14 +732,14 @@ function buildFragment(sourceRel, outputRel) {
   const inputPath = path.join(COMPONENTS_DIR, sourceRel);
   const outputPath = path.join(PUBLIC_DIR, outputRel);
   if (!fs.existsSync(inputPath)) {
-    console.warn(`  ⚠️  Fragment source not found: ${sourceRel}`);
+    bootLog('BUILD', `  ⚠️  Fragment source not found: ${sourceRel}`, 'warn');
     return;
   }
   let content = fs.readFileSync(inputPath, 'utf8');
   content = resolveIncludes(content, COMPONENTS_DIR);
   fs.writeFileSync(outputPath, content, 'utf8');
   const sizeKb = (fs.statSync(outputPath).size / 1024).toFixed(1);
-  console.log(`  ✓ Fragment: ${outputRel} (${sizeKb} KB)`);
+  bootLog('BUILD', `  ✓ Fragment: ${outputRel} (${sizeKb} KB)`);
 }
 
 /**
@@ -849,7 +853,7 @@ function findEsmLeakLines(builtHtml) {
  * Main build function
  */
 function build() {
-  console.log('🔨 Building HTML files...\n');
+  bootLog('BUILD', '🔨 Building HTML files...\n');
 
   const bundles = [
     { input: 'src/views/index-shell.html', output: 'index.html' },
@@ -865,7 +869,7 @@ function build() {
     if (fs.existsSync(inputPath)) {
       buildHtmlBundle(inputPath, outputPath, { skipNutritionConfig });
     } else {
-      console.warn(`⚠️  Bundle source not found: ${input}`);
+      bootLog('BUILD', `⚠️  Bundle source not found: ${input}`, 'warn');
     }
   });
 
@@ -873,13 +877,13 @@ function build() {
   // demand so a fresh checkout (no public/ yet) can still build clean.
   const fragmentsDir = path.join(PUBLIC_DIR, 'fragments');
   if (!fs.existsSync(fragmentsDir)) fs.mkdirSync(fragmentsDir, { recursive: true });
-  console.log('\n📦 Emitting lazy-loaded fragments...');
+  bootLog('BUILD', '\n📦 Emitting lazy-loaded fragments...');
   for (const frag of FRAGMENTS) {
     buildFragment(frag.source, frag.output);
   }
 
   // Copy other static assets
-  console.log('\n📦 Copying static assets...');
+  bootLog('BUILD', '\n📦 Copying static assets...');
 
   // Copy all JS files
   const jsDir = path.join(COMPONENTS_DIR, 'js');
@@ -902,7 +906,7 @@ function build() {
         path.join(jsDir, file),
         path.join(publicJsDir, file)
       );
-      console.log(`  ✓ Copied: js/${file}`);
+      bootLog('BUILD', `  ✓ Copied: js/${file}`);
     });
   }
 
@@ -920,7 +924,7 @@ function build() {
     const widgetFiles = fs.readdirSync(widgetsDir).filter(f => f.endsWith('.mjs') && !f.endsWith('.tests.js'));
     widgetFiles.forEach(file => {
       fs.copyFileSync(path.join(widgetsDir, file), path.join(publicWidgetsDir, file));
-      console.log(`  ✓ Copied: js/widgets/${file}`);
+      bootLog('BUILD', `  ✓ Copied: js/widgets/${file}`);
     });
   }
 
@@ -932,14 +936,14 @@ function build() {
     const srcPath = path.join(COMPONENTS_DIR, file);
     if (fs.existsSync(srcPath)) {
       fs.copyFileSync(srcPath, path.join(PUBLIC_DIR, file));
-      console.log(`  ✓ Copied: ${file}`);
+      bootLog('BUILD', `  ✓ Copied: ${file}`);
     }
   });
   const apiKeyManagerSource = path.join(COMPONENTS_DIR, 'src', 'legacy', 'ApiKeyManager.mjs');
   if (fs.existsSync(apiKeyManagerSource)) {
     const classicApiKeyManager = stripEsmKeywords(fs.readFileSync(apiKeyManagerSource, 'utf8'));
     fs.writeFileSync(path.join(PUBLIC_DIR, 'ApiKeyManager.js'), classicApiKeyManager, 'utf8');
-    console.log('  ✓ Generated: ApiKeyManager.js from src/legacy/ApiKeyManager.mjs');
+    bootLog('BUILD', '  ✓ Generated: ApiKeyManager.js from src/legacy/ApiKeyManager.mjs');
   }
 
   // Copy CSS files
@@ -950,7 +954,7 @@ function build() {
         path.join(COMPONENTS_DIR, file),
         path.join(PUBLIC_DIR, file)
       );
-      console.log(`  ✓ Copied: ${file}`);
+      bootLog('BUILD', `  ✓ Copied: ${file}`);
     }
   });
 
@@ -958,7 +962,7 @@ function build() {
   const redirectsPath = path.join(COMPONENTS_DIR, '_redirects');
   if (fs.existsSync(redirectsPath)) {
     fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
-    console.log('  ✓ Copied: _redirects');
+    bootLog('BUILD', '  ✓ Copied: _redirects');
   }
 
   // ── Post-build validation: ESM leak check ──────────────────────
@@ -976,7 +980,7 @@ function build() {
   // evaluated...") also false-positived the old whole-file regex. The
   // scan now inspects ONLY non-module <script> bodies, with HTML
   // comments, <style> blocks, and JS comments masked out.
-  console.log('\n🔍 Post-build validation: checking for ESM leaks...');
+  bootLog('BUILD', '\n🔍 Post-build validation: checking for ESM leaks...');
   const allBuiltHtml = [
     'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
     'fragments/logic-tuner.html', 'fragments/all-gear-manager.html', 'fragments/map-view.html'
@@ -995,20 +999,20 @@ function build() {
     }
   }
   if (totalLeaks > 0) {
-    console.warn(`\n⚠️  ESM keyword check: ${totalLeaks} export/import keyword(s) across ${leakyFiles.length} file(s).`);
+    bootLog('BUILD', `\n⚠️  ESM keyword check: ${totalLeaks} export/import keyword(s) across ${leakyFiles.length} file(s).`, 'warn');
     for (const lf of leakyFiles) {
-      console.warn(`   ${lf.rel}: ${lf.leakCount} mention(s)`);
-      if (lf.exportMatches) lf.exportMatches.slice(0, 3).forEach(l => console.warn(`     export: ${l.trim().substring(0, 80)}`));
-      if (lf.importMatches) lf.importMatches.slice(0, 3).forEach(l => console.warn(`     import: ${l.trim().substring(0, 80)}`));
+      bootLog('BUILD', `   ${lf.rel}: ${lf.leakCount} mention(s)`, 'warn');
+      if (lf.exportMatches) lf.exportMatches.slice(0, 3).forEach(l => bootLog('BUILD', '     export: ' + l.trim().substring(0, 80), 'warn'));
+      if (lf.importMatches) lf.importMatches.slice(0, 3).forEach(l => bootLog('BUILD', '     import: ' + l.trim().substring(0, 80), 'warn'));
     }
-    console.warn('   Some may be legitimate ESM inside <script type="module"> blocks.');
-    console.warn('   Build continues (non-fatal advisory).');
+    bootLog('BUILD', '   Some may be legitimate ESM inside <script type="module"> blocks.', 'warn');
+    bootLog('BUILD', '   Build continues (non-fatal advisory).', 'warn');
   } else {
-    console.log('  ✓ Zero ESM keywords in all built output.');
+    bootLog('BUILD', '  ✓ Zero ESM keywords in all built output.');
   }
 
-  console.log('\n✅ Build complete!');
-  console.log(`📁 Output directory: ${PUBLIC_DIR}`);
+  bootLog('BUILD', '\n✅ Build complete!');
+  bootLog('BUILD', `📁 Output directory: ${PUBLIC_DIR}`);
 }
 
 // Export helpers for downstream consumers (e.g. vite.config.mjs).

@@ -138,7 +138,7 @@ The Styles.html `:root` tokens use **different naming conventions** (`--bg`, `--
 |------|---------------|----------|
 | `SituationReportView.mjs` | 292 | ⭐ High |
 | `GearLogicManagerComponent.mjs` | 190 | ⭐ High |
-| `Preferences.html` | 156 | ⭐ High |
+| `PreferencesPanel.html` | 156 | ⭐ High |
 | `JournalView.html` | 135 | ⭐ High |
 | `ModalsController.html` | 132 | ⭐ High |
 | `Step_Environment.html` | 108 | ⭐ High |

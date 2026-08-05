@@ -16,7 +16,7 @@ if (!window.__componentApiKeyWarningLoaded) {
   }
 
   // Phase 36 PR-N — same-tab re-render helper for the dashboard trip card.
-  // Exposed once on window so src/components/Preferences.html's 5 save handlers
+  // Exposed once on window so src/components/PreferencesPanel.html's 5 save handlers
   // (and the cross-tab storage listener below) can re-render the card
   // without each site duplicating the `typeof + lastApiResult` guard.
   // No-op when updateActiveMissionSummaryCard hasn't loaded yet or
@@ -48,7 +48,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     // re-render only fires on actual state change, not on every no-op
     // call (e.g. initial page load, scroll, or a click that didn't
     // mutate state). Single source of truth — every caller of
-    // globalCheckMissingApiKeys (5 sites in src/components/Preferences.html
+    // globalCheckMissingApiKeys (5 sites in src/components/PreferencesPanel.html
     // + the cross-tab storage listener in this file) gets the re-render
     // for free, with no per-callsite wiring.
     try {
@@ -244,7 +244,7 @@ if (!window.__componentApiKeyWarningLoaded) {
         // PluginKeyAvailability.computeStatus('weather').demo) flips
         // within the same tick. The `storage` event only fires in OTHER
         // tabs (not the writer), so this listener covers cross-tab; the
-        // same-tab case is handled by src/components/Preferences.html calling
+        // same-tab case is handled by src/components/PreferencesPanel.html calling
         // the same helper after its 5 save handlers write to localStorage.
         // Order: PKA.refresh() first so the card re-render reads the
         // freshest demo state.

@@ -175,7 +175,7 @@
       "phase": "R3.4"
     },
     {
-      "path": "src/components/Preferences.html",
+      "path": "src/components/PreferencesPanel.html",
       "disposition": "migrate",
       "owner": "Preferences domain",
       "description": "~5,900-line legacy preferences surface. PreferencesPanel.mjs is the canonical target.",

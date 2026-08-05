@@ -94,7 +94,16 @@ function loadPresenter() {
 }
 
 function loadCatalogFixture() {
-  const txt = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'recommended-gear-catalog.json5'), 'utf8');
+  const raw = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'recommended-gear-catalog.json5'), 'utf8');
+  // JSON5 fixtures may carry apostrophes inside // comments (e.g. the
+  // "renderer's" wording in the header) which desync the naive bracket
+  // scanner below — strip comments + trailing commas first with the
+  // canonical pass (mirror of scripts/check-inline-json5-drift.mjs
+  // `canonToParsable` and scripts/validate-config.mjs `parseJson5`).
+  const txt = raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')         // block comments
+    .replace(/(^|[^:])\/\/.*$/gm, '$1')        // line comments (loose, ok for our fixtures)
+    .replace(/,([\s]*[}\]])/g, '$1');          // trailing commas
   const startIndex = txt.indexOf('items: [');
   if (startIndex === -1) return [];
   const start = startIndex + 'items: ['.length;

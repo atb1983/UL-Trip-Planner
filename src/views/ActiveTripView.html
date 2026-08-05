@@ -2466,6 +2466,50 @@
     gap: 8px;
   }
 
+  /* Score breakdown rows emitted by ScoreWidget.mjs (mirrors
+     .ov-score-ded so every row — widget or active-trip canvas —
+     aligns identically: icon / label / value / track). Without
+     these rules the .sl label and .sv value render as run-on
+     inline text ("Model adjustment-5"). */
+  .ov-score-subrow {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .ov-score-subrow .si {
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .ov-score-subrow .sl {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .ov-score-subrow .sv {
+    font-family: 'Sora';
+    font-weight: 850;
+    font-size: 12px;
+    color: #ff7675;
+  }
+
+  .ov-score-subrow .strack {
+    grid-column: 2 / 3;
+    height: 4px;
+    margin-top: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+  }
+
+  .ov-score-subrow .sfill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f59e0b, #ff7675);
+  }
+
   .ov-score-ded {
     display: grid;
     grid-template-columns: 18px 1fr auto;

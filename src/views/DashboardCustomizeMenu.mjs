@@ -10,6 +10,13 @@
  * globalArrangeDashboardWidgets) and re-applies the dashboard
  * arrangement in place — no full remount needed.
  *
+ * Sorting: drag the ⠿ grip (or Alt+↑/↓ on a focused row) to reorder
+ * widgets within a section. The new order is persisted to the canonical
+ * td_widget_order key (WidgetPersistence.loadOrder/saveOrder, see
+ * src/widgets/ids.mjs) and re-applied by globalArrangeDashboardWidgets
+ * to both grids. Reordering is section-constrained (Focus vs Everything
+ * else) because the section split is profile-driven.
+ *
  * Opened from DashboardView.mjs's globalUpdateCanvasTools customize
  * handler via window.globalOpenDashboardCustomize(anchorEl); returns
  * true when the popover opened, false when the dashboard grids are
@@ -72,8 +79,35 @@
     } catch (_) {}
   }
 
+  // ── Custom order persistence (dashboard widget sorting) ────────
+  // Routed through the canonical WidgetPersistence adapter (PR-R3.1
+  // contract, extended with loadOrder/saveOrder in src/widgets/ids.mjs);
+  // raw-key fallback keeps test sandboxes working. The menu never needs
+  // to READ the order — it builds from the live grid DOM (which already
+  // reflects the persisted order after arrange).
+  function _writeOrder(order) {
+    try {
+      if (typeof window !== 'undefined' && window.WidgetPersistence &&
+          typeof window.WidgetPersistence.saveOrder === 'function') {
+        window.WidgetPersistence.saveOrder(order);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_widget_order', JSON.stringify(order));
+      }
+    } catch (_) {}
+  }
+
   // ── Item builder ─────────────────────────────────────────────
-  function _buildItem(entry, vis) {
+  // opts: { menu, section ('focus'|'secondary'), dragState }
+  // Drag + Alt+↑/↓ reorder mirrors RailContextMenu.mjs (grip handle,
+  // draggable row, menu-level dragover preview). Reordering is
+  // constrained to the item's own section: the Focus vs Everything-else
+  // split is profile-driven, so dragging across sections would fight
+  // globalArrangeDashboardWidgets.
+  function _buildItem(entry, vis, opts) {
     var meta = null;
     try {
       if (typeof window !== 'undefined' && window.WidgetRegistry &&
@@ -92,6 +126,7 @@
     item.setAttribute('aria-checked', isVisible ? 'true' : 'false');
     item.setAttribute('data-widget', entry.name);
     item.setAttribute('data-slot', entry.slotId);
+    item.setAttribute('data-dwc-section', opts.section);
 
     var check = document.createElement('span');
     check.className = 'rail-ctx-check';
@@ -110,8 +145,56 @@
     lbl.textContent = label;
     item.appendChild(lbl);
 
+    // Reorder affordances — drag grip + keyboard Alt+↑/↓ (rail pattern).
+    var grip = document.createElement('span');
+    grip.className = 'rail-ctx-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    grip.textContent = '⠿';
+    item.appendChild(grip);
+
+    item.draggable = true;
+    var _lastDragEnd = 0;
+
+    item.addEventListener('dragstart', function (e) {
+      opts.dragState.id = entry.slotId;
+      item.classList.add('rail-ctx-dragging');
+      try {
+        if (e && e.dataTransfer) {
+          e.dataTransfer.setData('text/plain', entry.slotId);
+          e.dataTransfer.effectAllowed = 'move';
+        }
+      } catch (_) { /* dataTransfer can be unavailable in some browsers */ }
+    });
+
+    item.addEventListener('dragend', function () {
+      item.classList.remove('rail-ctx-dragging');
+      opts.dragState.id = null;
+      _commitReorder(opts.menu);
+      // Suppress the synthetic click some browsers fire after a drag.
+      _lastDragEnd = Date.now();
+    });
+
+    // Keyboard reorder (a11y): Alt+↑ / Alt+↓ moves within the same section.
+    item.addEventListener('keydown', function (e) {
+      if (!e.altKey) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      var rows = Array.prototype.filter.call(
+        opts.menu.querySelectorAll('.rail-ctx-item[data-slot][data-dwc-section="' + opts.section + '"]'),
+        function () { return true; }
+      );
+      var idx = rows.indexOf(item);
+      var nxt = e.key === 'ArrowUp' ? idx - 1 : idx + 1;
+      if (nxt < 0 || nxt >= rows.length) return;
+      if (e.key === 'ArrowUp') opts.menu.insertBefore(item, rows[nxt]);
+      else opts.menu.insertBefore(item, rows[nxt].nextSibling);
+      _commitReorder(opts.menu);
+      try { item.focus(); } catch (_) {}
+    });
+
     item.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (Date.now() - _lastDragEnd < 300) return; // post-drag synthetic click
       _toggle(entry.slotId, item, check);
     });
 
@@ -198,7 +281,7 @@
   }
 
   // ── Section builder — live DOM order = dashboard display order ──
-  function _appendSection(menu, label, grid, vis, isFirstSection, pluginMap) {
+  function _appendSection(menu, label, grid, vis, isFirstSection, pluginMap, sectionKey, dragState) {
     if (!grid || typeof grid.querySelectorAll !== 'function') return 0;
     var slotEls = grid.querySelectorAll('[data-widget]');
     var items = [];
@@ -231,7 +314,11 @@
     head.textContent = label;
     menu.appendChild(head);
     for (var j = 0; j < items.length; j++) {
-      menu.appendChild(_buildItem(items[j], vis));
+      menu.appendChild(_buildItem(items[j], vis, {
+        menu: menu,
+        section: sectionKey,
+        dragState: dragState
+      }));
     }
     return items.length;
   }
@@ -288,11 +375,14 @@
     var focusGrid = document.getElementById('dw-focus-grid');
     var secGrid = document.getElementById('dw-secondary-grid');
     var pluginMap = _resolvePluginMap();
+    // Shared drag state: the item-level dragstart/dragend handlers and the
+    // menu-level dragover preview read/write the same { id } object.
+    var dragState = { id: null };
     var focusCount = _appendSection(
-      menu, _t('dashboard.customize.focus', '🎯 Focus'), focusGrid, vis, true, pluginMap
+      menu, _t('dashboard.customize.focus', '🎯 Focus'), focusGrid, vis, true, pluginMap, 'focus', dragState
     );
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap
+      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap, 'secondary', dragState
     );
     if (!focusCount && !secCount) {
       var empty = document.createElement('div');
@@ -301,7 +391,56 @@
       menu.appendChild(empty);
     }
     _appendFooter(menu);
+    _attachMenuDrag(menu, dragState);
     return menu;
+  }
+
+  // ── Drag-reorder wiring (mirrors RailContextMenu.mjs) ────────────
+  // Live preview while dragging over the popover, constrained to the
+  // dragging row's own section (see _buildItem). Drop is a no-op —
+  // dragend on the source item already commits the reorder.
+  function _attachMenuDrag(menu, dragState) {
+    if (!menu || typeof menu.addEventListener !== 'function') return;
+    menu.addEventListener('dragover', function (e) {
+      if (!dragState.id) return;
+      e.preventDefault();
+      try { if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; } catch (_) {}
+      var target = e.target && e.target.closest ? e.target.closest('.rail-ctx-item') : null;
+      if (!target || target.getAttribute('data-slot') === dragState.id) return;
+      var dragging = menu.querySelector('.rail-ctx-dragging');
+      if (!dragging || dragging === target) return;
+      // Section-constrained: never drag across Focus / Everything else.
+      if (dragging.getAttribute('data-dwc-section') !== target.getAttribute('data-dwc-section')) return;
+      var rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+      var before = rect ? (e.clientY < rect.top + rect.height / 2) : false;
+      if (before) {
+        if (target.previousSibling !== dragging) menu.insertBefore(dragging, target);
+      } else {
+        if (target.nextSibling !== dragging) menu.insertBefore(dragging, target.nextSibling);
+      }
+    });
+    menu.addEventListener('drop', function (e) {
+      e.preventDefault();
+    });
+  }
+
+  // ── Persist the current popover row order + re-arrange dashboard ──
+  // Reads the row order straight from the live menu DOM (which the drag /
+  // keyboard handlers keep in sync) and writes the full flat slot list to
+  // the canonical td_widget_order key, then re-applies the dashboard
+  // arrangement so the grids match the menu.
+  function _commitReorder(menu) {
+    if (!menu || typeof menu.querySelectorAll !== 'function') return;
+    var rows = menu.querySelectorAll('.rail-ctx-item[data-slot]');
+    var order = [];
+    for (var r = 0; r < rows.length; r++) {
+      var slotId = rows[r].getAttribute('data-slot');
+      if (slotId) order.push(slotId);
+    }
+    _writeOrder(order);
+    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+      try { window.globalArrangeDashboardWidgets(); } catch (_) {}
+    }
   }
 
   // ── Position (anchor below, clamped to viewport) — mirrors RailContextMenu ──

@@ -361,7 +361,9 @@
       viewAllBtn.addEventListener('click', function () {
         if (typeof window !== 'undefined' && window.globalRightInspector &&
             typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('stats');
+          // Lifetime Metrics split (2026-08): achievements own a dedicated
+          // inspector panel (AchievementsPanel), not the stats panel.
+          window.globalRightInspector.mountPanel('achievements');
         }
       });
     }

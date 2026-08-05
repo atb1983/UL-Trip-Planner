@@ -12,7 +12,7 @@ const absent = (source, marker, label) => {
   if (source.includes(marker)) throw new Error(label + ' unexpectedly contains ' + marker);
 };
 
-const component = read('src/components/Preferences.html');
+const component = read('src/components/PreferencesPanel.html');
 const shell = read('src/views/index-shell.html');
 const unitsPanel = read('src/panels/UnitsPanel.mjs');
 const unitsCss = read('src/panels/UnitsPanel.css');

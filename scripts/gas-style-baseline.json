@@ -152,7 +152,7 @@
       "classicScripts": 1,
       "esmIncludes": 0
     },
-    "src/components/Preferences.html": {
+    "src/components/PreferencesPanel.html": {
       "gasIncludes": 0,
       "classicScripts": 1,
       "esmIncludes": 0

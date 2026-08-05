@@ -35,7 +35,7 @@ const SOURCE_FILES = [
   'src/components/GearEditDialog.html',
   'src/components/LastAdventure.html',
   'src/components/logicTuner/logicTuner.html',
-  'src/components/Preferences.html',
+  'src/components/PreferencesPanel.html',
   'src/components/GearLogicManagerComponent.mjs',
   'src/views/JournalView.html',
   'src/controllers/DashboardController.html',

@@ -62,8 +62,9 @@ var _PLUGIN_RENDER_ORDER = {
   'pitch':      7,
   'nutrition':  8,
   'lifetime':   9,
-  'network':    10,
-  'notifications': 11
+  'achievements': 10,
+  'network':    11,
+  'notifications': 12
 };
 
 // ── Resolve the notification type map (catalog → fallback) ───────────
@@ -93,7 +94,8 @@ function _getPluginMap() {
     'insights':      { id: 'insights',      label: 'Trip Insights',         icon: '🛡️' },
     'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '🏕️' },
     'nutrition':     { id: 'nutrition',     label: 'Nutrition & Hydration', icon: '🍎' },
-    'lifetime':      { id: 'lifetime',      label: 'Lifetime Metrics',      icon: '📊' },
+    'lifetime':      { id: 'lifetime',      label: 'Lifetime Stats',        icon: '📊' },
+    'achievements':  { id: 'achievements',  label: 'Achievements',          icon: '🏆' },
     'network':       { id: 'network',       label: 'Network Control',       icon: '📡' },
     'notifications': { id: 'notifications', label: 'Notifications',         icon: '🔔' }
   };

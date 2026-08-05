@@ -74,6 +74,10 @@ const { renderTemplate: renderTemplateImpl } = require('./legacy/render-template
 // src/views/index-shell.html <head>. See src/utils/BootLog.mjs JSDoc
 // for the full icon legend + the design rationale.
 const { bootLog } = require('../src/utils/BootLog.mjs');
+// Phase 132 PR-N — structured operational logging seam (redacted JSON).
+// Use for non-security operational failures (external provider errors,
+// cache-fetch failures) so diagnostics are redacted + JSON-structured.
+const { logOperationalEvent } = require('./operational-log.js');
 // Phase 36 PR-N — server-side API-key merge helpers. The /api/auth/api-keys
 // endpoint now returns a pre-merged `effectiveApiKeys` field
 // (devEnvKeys priority, user.apiKeys as floor) so consumers don't have to
@@ -414,8 +418,8 @@ function setupAuthentication() {
     rateLimit: rateLimits.trips,
   }));
 
-  console.log('Authentication routes configured');
-  console.log('Callback URL:', getGoogleCallbackUrl({
+  bootLog('AUTH', 'Authentication routes configured');
+  bootLog('AUTH', 'Callback URL: ' + getGoogleCallbackUrl({
     port,
     appBaseUrl: runtimeConfig.appBaseUrl,
   }));
@@ -432,7 +436,7 @@ async function startServer() {
     // mounted later, after their database-backed dependencies are ready.
     const httpServer = app.listen(port, () => {
       bootLog('BOOT', 'Server listening on port ' + port + ' — health probes available');
-      console.log(`Server is running at http://localhost:${port}`);
+      bootLog('BOOT', `Server is running at http://localhost:${port}`);
     });
 
     const { db: connectedDb, dbName: connectedDbName } = await connectDatabase(
@@ -1719,7 +1723,7 @@ try {
 
         // Cache hit — skip the REST API call for repeat lookups within a session
         if (_wikiCache[wikiTitle]) {
-          console.log('[VALOC-SERVER] Wikipedia cache hit for "' + wikiTitle + '"');
+          bootLog('LOC', '[VALOC-SERVER] Wikipedia cache hit for "' + wikiTitle + '"');
           return _wikiCache[wikiTitle];
         }
 
@@ -1737,17 +1741,21 @@ try {
             var summary = await summaryRes.json();
             if (summary && summary.thumbnail && summary.thumbnail.source) {
               image = summary.thumbnail.source;
-              console.log('[VALOC-SERVER] Wikipedia thumbnail found for "' + cleanName + '":', image.substring(0, 80) + '...');
+              bootLog('LOC', '[VALOC-SERVER] Wikipedia thumbnail found for "' + cleanName + '": ' + image.substring(0, 80) + '...');
             }
             if (summary && typeof summary.extract === 'string' && summary.extract.trim()) {
               description = summary.extract.trim();
-              console.log('[VALOC-SERVER] Wikipedia extract found for "' + cleanName + '":', description.substring(0, 100) + '...');
+              bootLog('LOC', '[VALOC-SERVER] Wikipedia extract found for "' + cleanName + '": ' + description.substring(0, 100) + '...');
             }
           }
         } catch (e) {
           // Non-fatal: thumbnail fetch failed, image stays undefined.
           // Client falls back to SAMPLE_IMAGES rotation in grid/table cards.
-          console.log('[VALOC-SERVER] Wikipedia thumbnail fetch failed for "' + cleanName + '":', e.message);
+          logOperationalEvent({
+            event: 'wikipedia_thumbnail_fetch_failed',
+            code: 'WIKI_THUMB_FAILED',
+            data: { reason: String((e && e.message) || e) },
+          });
         }
         var result = { wikipedia: wikipedia, image: image, description: description };
         _wikiCache[wikiTitle] = result;
@@ -2102,7 +2110,7 @@ try {
             // when there's no data to render. Avoids the dialog firing
             // its `getAstroEventsData` fallback RPC, which has no server-
             // side impl and would 500.
-            console.log(`[Phase 15] showAstroEventsDialog: ${forecast.error ? 'errored' : 'no events'} — serving placeholder`);
+            bootLog('ASTRO', `[Phase 15] showAstroEventsDialog: ${forecast.error ? 'errored' : 'no events'} — serving placeholder`);
             return renderErrorHtml(
               forecast.error
                 ? 'Could not load celestial events: ' + escapeHtml(forecast.message || 'unknown error')
@@ -2288,7 +2296,7 @@ try {
             // always produces 60 entries in the warm path. If the
             // memo cache returns a malformed shape, we degrade to a
             // placeholder so the lazy-modal swap still succeeds.
-            console.log(`[Phase 16] showLunarPhaseDialog: ${forecast.error ? 'errored' : 'no forecast'} — serving placeholder`);
+            bootLog('ASTRO', `[Phase 16] showLunarPhaseDialog: ${forecast.error ? 'errored' : 'no forecast'} — serving placeholder`);
             return renderErrorHtml(
               forecast.error
                 ? 'Could not load lunar forecast: ' + String(forecast.message || 'unknown error')
@@ -2804,7 +2812,7 @@ app.get('/', async (req, res, next) => {
 app.get(/\.csv$/, ensureAuthenticated, (req, res) => {
   const decodedPath = decodeURIComponent(req.path);
   const filePath = path.join(__dirname, '..', decodedPath);
-  console.log(`> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
+  bootLog('CSV', `> [CSV] Request path: "${req.path}" | Decoded: "${decodedPath}" | Filepath: "${filePath}"`);
   if (fs.existsSync(filePath)) {
     res.sendFile(filePath);
   } else {

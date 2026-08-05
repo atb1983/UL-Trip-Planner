@@ -85,6 +85,7 @@
       'activities': '🏃‍♂️',
       'nutrition': '🍎',
       'lifetime': '📊',
+      'achievements': '🏆',
       'lastAdventure': '🏔️',
       'history': '📜',
       'network': '📡',

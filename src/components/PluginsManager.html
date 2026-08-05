@@ -15,10 +15,10 @@
    *   - globalApplyPlugins — visibility toggle for every UI element driven
    *     by plugin_* flags
    *   - globalGetPluginCatalog / globalGetAllPlugins / globalGetPluginKeysMap
-   *     — catalog exposure for Preferences.html + Onboarding_Welcome
+   *     — catalog exposure for PreferencesPanel.html + Onboarding_Welcome
    *
    * The legacy standalone extension modal that used to live here has been
-   * retired — the Preferences hub (src/components/Preferences.html) hosts
+   * retired — the Preferences hub (src/components/PreferencesPanel.html) hosts
    * extensions directly:
    *   - Toggle behaviour lives in renderPluginsPanel / wirePreferenceHandlers.
    *   - Tier enforcement lives in renderPluginCard (isUserPro guard).
@@ -514,7 +514,7 @@
   }
 
   /**
-   * Catalog exposure — read by src/components/Preferences.html via
+   * Catalog exposure — read by src/components/PreferencesPanel.html via
    * window.globalGetPluginCatalog() / window.globalGetPluginKeysMap().
    * `location: 'settings'` entries (Ultralight / History) are filtered out
    * here because they already live in the Preferences section under a

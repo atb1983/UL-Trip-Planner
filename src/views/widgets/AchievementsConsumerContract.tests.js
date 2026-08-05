@@ -17,6 +17,7 @@ const files = {
   compact: read('src/views/widgets/AchievementsWidget.mjs'),
   full: read('src/views/widgets/AchievementsFullWidget.mjs'),
   stats: read('src/panels/StatsPanel.mjs'),
+  achievements: read('src/panels/AchievementsPanel.mjs'),
   rail: read('src/shell/chrome/RailMounts.mjs')
 };
 
@@ -25,7 +26,8 @@ const checks = [
   [files.repository.includes('name: badge.name || badge.id') && !files.repository.includes('var badgeNames ='), 'notification copy uses canonical badge rows'],
   [files.compact.includes('var t = b.threshold;') && !files.compact.includes('THRESHOLDS['), 'compact widget reads row thresholds'],
   [files.full.includes('AchievementRepository.getAll') && !files.full.includes('var BADGE_META'), 'full widget reads repository rows without a local metadata map'],
-  [files.stats.includes('Array.isArray(achievementSnapshot)') && !files.stats.includes('var BADGE_META') && !files.stats.includes('var THRESHOLDS'), 'StatsPanel uses one repository snapshot without local maps'],
+  [files.achievements.includes('Array.isArray(achievementSnapshot)') && !files.achievements.includes('var BADGE_META') && !files.achievements.includes('var THRESHOLDS'), 'AchievementsPanel uses one repository snapshot without local maps'],
+  [files.stats.includes('_readAchievements') === false, 'StatsPanel no longer reads the achievements repository (stats-only after the lifetime split)'],
   [files.rail.includes('AchievementRepository.getAll') && files.rail.includes('getDefinitions'), 'rail uses repository rows with definitions fallback'],
   [files.compact.includes('AchievementsWidget.tests.js'), 'compact widget keeps a dedicated regression test'],
 ];
