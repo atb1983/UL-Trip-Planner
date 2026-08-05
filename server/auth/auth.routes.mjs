@@ -162,6 +162,26 @@ export function createAuthRouter({
   });
 
   // ── API Keys ──────────────────────────────────────────────────────────────────
+  // Status-only seam for UI and provider availability checks. Unlike the
+  // legacy `/api-keys` compatibility route below, this response never
+  // contains raw user or developer credentials.
+  router.get('/api-key-status', requireAuth, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).select('+apiKeys');
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
+      const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
+      const effectiveApiKeys = buildEffectiveApiKeys(plainUserKeys, devEnvKeys);
+      return res.json({ status: buildApiKeyStatusDto(effectiveApiKeys) });
+    } catch (err) {
+      console.error('Get API-key status error:', err);
+      return res.status(500).json({ error: 'Failed to retrieve API-key status.' });
+    }
+  });
+
+  // Legacy compatibility route. New status/availability consumers must use
+  // `/api-key-status`; this route remains temporarily because provider and
+  // preferences callers still need migration before raw fields can be removed.
   router.get('/api-keys', requireAuth, async (req, res) => {
     try {
       const user = await User.findById(req.user.id).select('+apiKeys');
@@ -187,13 +207,15 @@ export function createAuthRouter({
       const { openweather, nasa, ipgeolocation, unsplash, openrouteservice } = req.body;
       const user = await User.findById(req.user.id).select('+apiKeys');
       if (!user) return res.status(404).json({ error: 'User not found' });
-      user.apiKeys = apiKeyCrypto.encryptApiKeys({
-        openweather: openweather || '',
-        nasa: nasa || '',
-        ipgeolocation: ipgeolocation || '',
-        unsplash: unsplash || '',
-        openrouteservice: openrouteservice || ''
-      }, apiKeyEncryptionKey);
+      const existingKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
+      const submittedKeys = { openweather, nasa, ipgeolocation, unsplash, openrouteservice };
+      const mergedKeys = { ...existingKeys };
+      for (const keyName of Object.keys(submittedKeys)) {
+        if (Object.prototype.hasOwnProperty.call(req.body, keyName)) {
+          mergedKeys[keyName] = submittedKeys[keyName] || '';
+        }
+      }
+      user.apiKeys = apiKeyCrypto.encryptApiKeys(mergedKeys, apiKeyEncryptionKey);
       user.markModified('apiKeys');
       await user.save();
       const plainUserKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys, apiKeyEncryptionKey);
@@ -204,7 +226,6 @@ export function createAuthRouter({
       res.json({
         success: true,
         message: 'API keys saved successfully.',
-        effectiveApiKeys,
         status: buildApiKeyStatusDto(effectiveApiKeys)
       });
     } catch (err) {

@@ -1608,8 +1608,8 @@
   // -------- Directions (OpenRouteService foot-hiking) --------
   // Source priority for the ORS API key (centralized through the API
   // key manager — no per-plugin key handling):
-  //   1. window.currentPluginsApiKeys.openrouteservice (the server-
-  //      provided effectiveApiKeys from GET /api/auth/api-keys, which
+  //   1. server-owned routing proxy (the browser receives route data,
+  //      never the OpenRouteService credential);
   //      pre-merges user-saved keys + dev .env keys with the correct
   //      priority + security gate).
   //   2. localStorage entry (legacy per-device fallback for users who
@@ -1625,18 +1625,8 @@
   // convenience respectively.
   const orsKey = () => {
     // 1. Centralized: server-provided effective key (canonical)
-    if (typeof window !== 'undefined' && window.currentPluginsApiKeys) {
-      const effective = (window.currentPluginsApiKeys.openrouteservice || '').trim();
-      if (effective) return effective;
-    }
-    // 2. Legacy: localStorage per-device key
-    const config = getConfig();
-    const local = (localStorage.getItem((config.routing && config.routing.apiKeyStorageKey) || 'openrouteservice_api_key') || '').trim();
-    if (local) return local;
-    // 3. Developer .env fallback
-    if (typeof window !== 'undefined' && window.__developerEnvApiKeys && window.__developerEnvApiKeys.openrouteservice) {
-      return String(window.__developerEnvApiKeys.openrouteservice).trim();
-    }
+    // Raw OpenRouteService keys are no longer available in the browser.
+    // Provider execution remains a follow-up server-proxy migration.
     return '';
   };
   const directionsBtn = document.getElementById('map-directions-btn');

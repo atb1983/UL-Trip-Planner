@@ -16,20 +16,15 @@
  */
 export const ApiKeyManager = {
   showModal: function () {
-    // Snapshot the OpenWeather key truth-source so we can detect when it
-    // transitions from empty (locked) → configured (unlocked) while the
-    // user is editing inside Preferences.
-    const extractOpenWeather = () => {
+    // Snapshot only the masked status state. Raw credentials are never
+    // read from a browser global by this compatibility shim.
+    const hasOpenWeatherKey = () => {
       try {
-        const fromGlobal = (window.currentPluginsApiKeys && window.currentPluginsApiKeys.openweather) || '';
-        if (fromGlobal && fromGlobal.trim().length) return fromGlobal;
-      } catch (_) {}
-      try {
-        return (window.globalGetUserApiKeys && window.globalGetUserApiKeys()) || '';
-      } catch (_) {}
-      return '';
+        return !!(window.__apiKeyStatus && window.__apiKeyStatus.openweather
+          && window.__apiKeyStatus.openweather.configured);
+      } catch (_) { return false; }
     };
-    const hadKeyOnEntry = (extractOpenWeather() || '').trim().length > 0;
+    const hadKeyOnEntry = hasOpenWeatherKey();
 
     if (typeof window.globalCloseTopmostModal === 'function') {
       window.globalCloseTopmostModal();
@@ -43,7 +38,7 @@ export const ApiKeyManager = {
     return new Promise((resolve) => {
       const startedAt = Date.now();
       const ms = setInterval(() => {
-        const nowHasKey = (extractOpenWeather() || '').trim().length > 0;
+        const nowHasKey = hasOpenWeatherKey();
         if (nowHasKey && !hadKeyOnEntry) {
           clearInterval(ms);
           resolve(true);

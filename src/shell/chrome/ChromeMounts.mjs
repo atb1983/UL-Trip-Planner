@@ -253,8 +253,7 @@ function _setFooterNetworkVisibility(networkRoot, enabled) {
 function _hasWeatherApiKey() {
   try {
     if (typeof window === 'undefined') return false;
-    if (window.currentPluginsApiKeys && typeof window.currentPluginsApiKeys.openweather === 'string' && window.currentPluginsApiKeys.openweather.trim()) return true;
-    if (window.__userApiKeys && typeof window.__userApiKeys.openweather === 'string' && window.__userApiKeys.openweather.trim()) return true;
+    if (window.__apiKeyStatus && window.__apiKeyStatus.openweather && window.__apiKeyStatus.openweather.configured) return true;
     if (window.localStorage && window.localStorage.getItem('pref_apikey_openweather')) return true;
   } catch (_) { /* best-effort */ }
   return false;
@@ -580,8 +579,7 @@ if (typeof window !== 'undefined') {
 
   const _hasWeatherKey = function () {
     try {
-      if (window.currentPluginsApiKeys && typeof window.currentPluginsApiKeys.openweather === 'string' && window.currentPluginsApiKeys.openweather.trim()) return true;
-      if (window.__userApiKeys && typeof window.__userApiKeys.openweather === 'string' && window.__userApiKeys.openweather.trim()) return true;
+      if (window.__apiKeyStatus && window.__apiKeyStatus.openweather && window.__apiKeyStatus.openweather.configured) return true;
       return !!(window.localStorage && window.localStorage.getItem('pref_apikey_openweather'));
     } catch (_) { return false; }
   };

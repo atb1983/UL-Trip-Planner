@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import Ajv from 'ajv';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_PATH = path.join(PROJECT_ROOT, 'docs', 'legacy-manifest.json');
@@ -37,10 +38,19 @@ function validateRelativePath(value, label, projectRoot, errors) {
   const normalized = value.replaceAll('\\', '/');
   const resolvedRoot = path.resolve(projectRoot);
   const resolved = path.resolve(resolvedRoot, normalized);
+  const isWindowsAbsolute = /^[A-Za-z]:[\\\\/]/.test(normalized);
   const insideRoot = resolved === resolvedRoot || resolved.startsWith(`${resolvedRoot}${path.sep}`);
-  if (path.isAbsolute(normalized) || normalized.split('/').includes('..') || !insideRoot) {
+  if (path.isAbsolute(normalized) || isWindowsAbsolute || normalized.split('/').includes('..') || !insideRoot) {
     errors.push(`${label}: path must remain inside the repository: ${value}`);
     return null;
+  }
+  if (fs.existsSync(resolved)) {
+    const realRoot = fs.realpathSync(resolvedRoot);
+    const realPath = fs.realpathSync(resolved);
+    if (realPath !== realRoot && !realPath.startsWith(`${realRoot}${path.sep}`)) {
+      errors.push(`${label}: path resolves outside the repository through a symlink: ${value}`);
+      return null;
+    }
   }
   return { normalized, resolved };
 }
@@ -79,12 +89,31 @@ export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
   const errors = [];
   if (!isPlainObject(manifest)) return ['manifest must be an object'];
 
+  let schemaPath = null;
   if (typeof manifest.$schema !== 'string' || manifest.$schema.trim() === '') {
     errors.push('$schema must be a non-empty relative path');
   } else {
-    const schemaPath = validateRelativePath(manifest.$schema, '$schema', projectRoot, errors);
+    // `$schema` is resolved relative to the manifest file (`docs/`), while
+    // entry paths remain repository-relative.
+    schemaPath = validateRelativePath(manifest.$schema, '$schema', path.join(projectRoot, 'docs'), errors);
     if (schemaPath && !fs.existsSync(schemaPath.resolved)) {
       errors.push(`$schema: referenced schema does not exist: ${manifest.$schema}`);
+      schemaPath = null;
+    }
+  }
+
+  if (schemaPath) {
+    try {
+      const schema = JSON.parse(fs.readFileSync(schemaPath.resolved, 'utf8'));
+      const ajv = new Ajv({ allErrors: true, strict: false, meta: false, validateSchema: false });
+      const validator = ajv.compile({ ...schema, $schema: undefined });
+      if (!validator(manifest)) {
+        for (const issue of validator.errors || []) {
+          errors.push(`schema${issue.instancePath || '(root)'} ${issue.message}`);
+        }
+      }
+    } catch (error) {
+      errors.push(`$schema: cannot validate manifest against ${manifest.$schema}: ${error.message}`);
     }
   }
 

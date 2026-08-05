@@ -23,7 +23,8 @@
 //     generates src/components/PluginCatalog.generated.html, which is included
 //     by PluginsManager.html via <?!= include('PluginCatalog.generated') ?>.
 //     This replaces the hand-maintained inline pluginList array.
-//   - Audit scripts: scripts/audit-plugin-surfaces.mjs (TBD).
+//   - Audit scripts: scripts/audit-widget-plugin-mappings.mjs validates that every
+//     gallery widget pluginId exists here and matches the surface-declared owner.
 //   - Future: DashboardView.mjs auto-mount (hide slots when plugin disabled),
 //     RailMounts.mjs tab-visibility sync, Preferences panel "linked surfaces"
 //     tooltip, plugin-to-widget linker.
@@ -619,14 +620,14 @@
     desc: 'Monitor energy requirements, calorie logic, and water targets.',
     isCard: true,
     location: 'plugin',
+    // Nutrition owns calorie/electrolyte logic + notifications. The
+    // Hydration Tracker widget + Hydration surfaces moved to the dedicated
+    // `hydration` plugin (2026-08): one plugin per product surface so
+    // disabling a plugin reliably hides its own widgets/panels.
     surfaces: {
-      sidebar: [
-        { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
-      ],
+      sidebar: [],
       widget: [],
-      active: [
-        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
-      ],
+      active: [],
       designer: [],
       inspector: [],
       badge: [],
@@ -637,6 +638,36 @@
       { type: 'hydrationShort',  label: 'Water shortage risk',   icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
       { type: 'electrolyteRisk', label: 'Electrolyte depletion', icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
     ],
+  },
+
+  {
+    // Dedicated Hydration Tracker plugin (2026-08): owns the dashboard
+    // Hydration & Nutrition widget slot, the deployed Hydration sidebar tab,
+    // and the active-trip Hydration panel. Split from `nutrition` so each
+    // plugin's surfaces are gated by one toggle.
+    id: 'hydration',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Hydration Tracker',
+    icon: '💧',
+    desc: 'Daily water targets, hydration planning, and outing scenario estimates.',
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
+      ],
+      widget: [
+        { slot: 'slot-hydration', span: 1, tint: 'blue', label: 'Hydration Tracker', focus: [] },
+      ],
+      active: [
+        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════

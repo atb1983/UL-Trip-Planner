@@ -1174,7 +1174,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // the rest of the briefing (gear, nutrition, advice, journal) and add
   // the key any time to unlock the forecast.
   if (weatherMode === 'live' && localStorage.getItem('plugin_weather') !== 'false') {
-    fetch('/api/auth/api-keys')
+    fetch('/api/auth/api-key-status')
       .then(r => r.json())
       .then(data => {
         // Phase 36 PR-N — server pre-merges user.apiKeys + devEnvKeys
@@ -1185,7 +1185,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // effectiveApiKeys guaranteed-shaped `{ ..., openweather: '' }`
         // (never undefined) so the trim check below is type-safe even
         // when both sources are empty.
-        const weatherKeySet = !!(data.effectiveApiKeys && typeof data.effectiveApiKeys.openweather === 'string' && data.effectiveApiKeys.openweather.trim());
+        const weatherKeySet = !!(data.status && data.status.openweather && data.status.openweather.configured);
         // Phase 12 — gate with a blocking modal in place of the
         // Phase-10 soft-warn toast. Either of the two sources resolves
         // the key — call doRpcCall() and exit. sessionStorage flag

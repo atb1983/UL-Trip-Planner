@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const PROJECT_ROOT = path.join(__dirname, '..');
+const SURFACES_PATH = path.join(PROJECT_ROOT, 'fixtures', 'plugin-surfaces.json5');
+const CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'widgets', 'widget-catalogue.mjs');
+const CLI_PATH = path.join(PROJECT_ROOT, 'scripts', 'audit-widget-plugin-mappings.mjs');
+
+const read = (p) => fs.readFileSync(p, 'utf8');
+
+/** Write a temp copy of a fixture so a mutation never touches the real file. */
+function tempCopy(sourcePath, mutate) {
+  const tmp = path.join(os.tmpdir(), `audit-widget-plugins-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  fs.mkdirSync(tmp, { recursive: true });
+  const target = path.join(tmp, path.basename(sourcePath));
+  fs.writeFileSync(target, mutate(read(sourcePath)), 'utf8');
+  return target;
+}
+
+(async () => {
+  const { auditWidgetPluginMappings } = await import('./audit-widget-plugin-mappings.mjs');
+
+  // ── Baseline: the real sources must pass cleanly. ──────────────────
+  const baseline = auditWidgetPluginMappings();
+  assert.equal(baseline.errors.length, 0, 'current widget catalogue maps cleanly to the plugin catalog: ' + baseline.errors.join('; '));
+
+  // ── Unknown pluginId → hard error (the Trip Prep bug class). ────────
+  const unknownPlugin = tempCopy(CATALOGUE_PATH, (src) =>
+    src.replace("pluginId: 'system', desc: 'Pre-trip checklist", "pluginId: 'tripPrep', desc: 'Pre-trip checklist"));
+  const unknownResult = auditWidgetPluginMappings({ cataloguePath: unknownPlugin });
+  assert.ok(
+    unknownResult.errors.some((e) => e.includes('slot-trip-prep') && e.includes('unknown plugin')),
+    'unknown pluginId must fail the audit (' + unknownResult.errors.join('; ') + ')'
+  );
+
+  // ── Ownership parity: catalogue must agree with the surface map. ────
+  const wrongOwner = tempCopy(CATALOGUE_PATH, (src) =>
+    src.replace("pluginId: 'sky', tier: 'pro', desc: 'Sunrise/sunset timeline", "pluginId: 'celestial', tier: 'pro', desc: 'Sunrise/sunset timeline"));
+  const wrongOwnerResult = auditWidgetPluginMappings({ cataloguePath: wrongOwner });
+  assert.ok(
+    wrongOwnerResult.errors.some((e) => e.includes('slot-skyline') && e.includes('surface map')),
+    'catalogue pluginId disagreeing with the surface map must fail the audit (' + wrongOwnerResult.errors.join('; ') + ')'
+  );
+
+  // ── Surface coverage: a declared surface slot needs a catalogue entry. ─
+  const missingEntry = tempCopy(CATALOGUE_PATH, (src) =>
+    src.replace(/\s*\{ id: 'slot-pack-weight'[^\n]*\n/, '\n'));
+  const missingEntryResult = auditWidgetPluginMappings({ cataloguePath: missingEntry });
+  assert.ok(
+    missingEntryResult.errors.some((e) => e.includes('slot-pack-weight') && e.includes('has no entry')),
+    'a surface slot missing from the catalogue must fail the audit (' + missingEntryResult.errors.join('; ') + ')'
+  );
+
+  // ── Widget with no pluginId → hard error. ───────────────────────────
+  const noPluginId = tempCopy(CATALOGUE_PATH, (src) =>
+    src.replace("pluginId: 'system', desc: 'Pre-trip checklist", "desc: 'Pre-trip checklist"));
+  const noPluginIdResult = auditWidgetPluginMappings({ cataloguePath: noPluginId });
+  assert.ok(
+    noPluginIdResult.errors.some((e) => e.includes('slot-trip-prep') && e.includes('no pluginId')),
+    'a catalogue widget without pluginId must fail the audit (' + noPluginIdResult.errors.join('; ') + ')'
+  );
+
+  // ── A new unsurfaced slot must be blocked unless allowlisted. ───────
+  const unsurfacedEntry = tempCopy(CATALOGUE_PATH, (src) =>
+    src.replace(
+      "window.__WIDGETS_CATALOGUE = WIDGETS;",
+      "WIDGETS.push({ id: 'slot-mystery', label: 'Mystery', icon: '❓', category: 'planning', type: 'grid', pluginId: 'system', desc: 'Unsurfaced test widget.' });\n    window.__WIDGETS_CATALOGUE = WIDGETS;"
+    )
+  );
+  const unsurfacedResult = auditWidgetPluginMappings({ cataloguePath: unsurfacedEntry });
+  assert.ok(
+    unsurfacedResult.errors.some((e) => e.includes('slot-mystery') && e.includes('no widget-surface declaration')),
+    'an unsurfaced catalogue slot must fail the audit unless allowlisted (' + unsurfacedResult.errors.join('; ') + ')'
+  );
+
+  // ── Allowlisted unsurfaced slots surface as warnings, not failures. ─
+  const baselineWarnings = baseline.warnings.filter((w) => w.includes('slot-elevation'));
+  assert.ok(baselineWarnings.length === 1, 'slot-elevation is the single documented unsurfaced ambiguity');
+
+  // ── CLI exits 0 with the OK banner. ─────────────────────────────────
+  const cli = spawnSync(process.execPath, [CLI_PATH], { cwd: PROJECT_ROOT, encoding: 'utf8' });
+  assert.equal(cli.status, 0, `audit CLI exits 0: ${cli.stderr}`);
+  assert.match(cli.stdout, /\[audit:widget-plugins\] OK/);
+
+  console.log('audit-widget-plugin-mappings.tests.js: all assertions passed');
+})().catch((error) => {
+  console.error('audit-widget-plugin-mappings.tests.js FAILED:', error);
+  process.exit(1);
+});

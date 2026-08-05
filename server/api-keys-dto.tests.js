@@ -35,6 +35,8 @@ assert.equal(dto.openweather.masked, '••••1234', 'masked shows last 4 of
 assert.equal(dto.nasa.configured, false, 'configured=false for an empty key');
 assert.equal(dto.nasa.masked, '', 'masked is empty for an unconfigured key');
 assert.equal(dto.ipgeolocation.masked, '••••abcd', 'masked for ipgeolocation');
+assert.ok(!Object.values(dto).some(entry => Object.prototype.hasOwnProperty.call(entry, 'value')),
+  'status DTO has no raw value field');
 
 // ─── Redaction guarantee ─────────────────────────────────────────────────────
 const serialized = JSON.stringify(dto);

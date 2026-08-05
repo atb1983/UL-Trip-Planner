@@ -44,7 +44,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     // DEMO badge on the dashboard trip card flips within the same tick
     // whenever the user adds/removes an API key in Preferences. The
     // fingerprint covers the inputs PluginKeyAvailability.computeStatus
-    // reads (currentPluginsApiKeys + per-plugin enable flags) so the
+    // reads status-only API-key state + per-plugin enable flags so the
     // re-render only fires on actual state change, not on every no-op
     // call (e.g. initial page load, scroll, or a click that didn't
     // mutate state). Single source of truth — every caller of
@@ -53,7 +53,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     // for free, with no per-callsite wiring.
     try {
       // Fingerprint covers ONLY the inputs computeStatus('weather') reads:
-      //   - currentPluginsApiKeys.openweather (via .keys)
+      //   - status.openweather.configured (via .keys)
       //   - localStorage.plugin_weather (the weather plugin's own enable flag)
       //   - plugin_trends / plugin_pitch (siblings that share the openweather
       //     keyName per src/utils/GlobalCore.html:555-562, so a user toggling one of
@@ -63,7 +63,7 @@ if (!window.__componentApiKeyWarningLoaded) {
       // omitted to keep the fingerprint tight (fewer false-positive
       // re-renders on unrelated plugin toggles).
       const fp = JSON.stringify({
-        keys:    window.currentPluginsApiKeys || {},
+        keys:    window.__apiKeyStatus || {},
         weather: localStorage.getItem('plugin_weather') !== 'false',
         trends:  localStorage.getItem('plugin_trends')  !== 'false',
         pitch:   localStorage.getItem('plugin_pitch')   !== 'false'
@@ -80,7 +80,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     if (!container) return;
     const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
     const keysMap = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
-    const apiKeys = window.currentPluginsApiKeys || {};
+    const apiKeyStatus = window.__apiKeyStatus || {};
     if (!catalog.length) {
       container.style.display = 'none';
       container.innerHTML = '';
@@ -95,7 +95,7 @@ if (!window.__componentApiKeyWarningLoaded) {
       if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
         isAvailable = window.PluginKeyAvailability.computeStatus(p.id).available;
       } else {
-        isAvailable = (apiKeys[keyInfo.keyName] || '').trim().length > 0;
+        isAvailable = !!(apiKeyStatus[keyInfo.keyName] && apiKeyStatus[keyInfo.keyName].configured);
       }
       if (isAvailable) return;
       if (localStorage.getItem('dismissed_api_warning_' + keyInfo.keyName) === 'true') return;
@@ -157,14 +157,14 @@ if (!window.__componentApiKeyWarningLoaded) {
     try {
       if (!keyName || keyName === 'all') {
         const _map = (typeof window.globalGetPluginKeysMap === 'function') ? window.globalGetPluginKeysMap() : {};
-        const _keys = window.currentPluginsApiKeys || {};
+        const _keys = window.__apiKeyStatus || {};
         const _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
         const _toDismiss = new Set();
         _cat.forEach((p) => {
           if (localStorage.getItem('plugin_' + p.id) !== 'true') return;
           const ki = _map[p.id];
           if (!ki) return;
-          if ((_keys[ki.keyName] || '').trim().length > 0) return;
+          if (_keys[ki.keyName] && _keys[ki.keyName].configured) return;
           _toDismiss.add(ki.keyName);
         });
         _toDismiss.forEach((k) => localStorage.setItem('dismissed_api_warning_' + k, 'true'));
@@ -226,7 +226,7 @@ if (!window.__componentApiKeyWarningLoaded) {
     // PluginKeyAvailability so a user adding/removing an API key in
     // Preferences flips the in-card DEMO badge within the same tick,
     // instead of waiting for the next globalApplyPlugins / draw cycle.
-    // Component_Preferences also writes to window.currentPluginsApiKeys
+    // Component_Preferences refreshes the status-only cache after saves.
     // directly, but storage events are the public surface for "key
     // status changed" and other tabs react the same way (rare but
     // useful for second-tab users).
