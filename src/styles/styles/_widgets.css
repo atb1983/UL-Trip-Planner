@@ -201,6 +201,7 @@
     gap: 4px;
     padding: 8px 0 4px;
     margin-top: -4px;
+    min-height: 30px;
     font-size: var(--widget-font-sm);
     font-weight: 600;
     color: var(--text-secondary, #94a3b8);
@@ -218,6 +219,9 @@
 .widget[data-widget-state="mini"] {
     padding: 14px;
     padding-bottom: 12px;
+    /* Uniform collapsed card height: header + one consistent mini row. */
+    min-height: 84px;
+    justify-content: flex-start;
 }
 
 .widget[data-widget-state="mini"] .w-h {

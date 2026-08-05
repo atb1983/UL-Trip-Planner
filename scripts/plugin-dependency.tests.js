@@ -18,9 +18,18 @@ function assert(condition, message) {
 }
 
 assert(/id: 'map',[\s\S]*?category: 'Map'/.test(fixture), 'Map must use the Map category');
-assert(/id: 'savedRoutes',[\s\S]*?category: 'Map',[\s\S]*?requires: \['map'\]/.test(fixture), 'Saved Routes must explicitly require Map');
+// Saved Routes is a Map sub-feature: the map plugin owns its sidebar tab,
+// widget slot, and inspector panel directly. There is NO standalone
+// savedRoutes plugin entry (no exception flag, no requires chain).
+assert(!/id: 'savedRoutes'/.test(fixture), 'Saved Routes must NOT be a standalone plugin entry');
+assert(/id: 'map',[\s\S]*?tab: 'saved-routes'/.test(fixture), 'Map must own the saved-routes sidebar tab');
+assert(/id: 'map',[\s\S]*?slot: 'slot-saved-routes'/.test(fixture), 'Map must own the saved-routes widget slot');
+assert(/id: 'map',[\s\S]*?panelId: 'saved-routes'/.test(fixture), 'Map must own the saved-routes inspector panel');
 assert(/id: "map"[\s\S]*?category: "Map"/.test(generated), 'generated Map category is missing');
-assert(/id: "savedRoutes"[\s\S]*?category: "Map"[\s\S]*?requires: \["map"\]/.test(generated), 'generated Saved Routes dependency is missing');
+// Generated surfaces are compact JSON (no space after colons).
+assert(/id: "map"[\s\S]*?"tab":"saved-routes"/.test(generated), 'generated Map owns the saved-routes sidebar tab');
+assert(/id: "map"[\s\S]*?"panelId":"saved-routes"/.test(generated), 'generated Map owns the saved-routes inspector panel');
+assert(!/id: "savedRoutes"/.test(generated), 'generated catalog must NOT contain a standalone savedRoutes entry');
 assert(preferences.includes("data-plugin-category=\"' + categoryId + '\""), 'Preferences must render plugin categories');
 assert(preferences.includes('pref-plugin-category--map'), 'Preferences must style the Map category');
 assert(preferences.includes('getPluginDependencyState'), 'Preferences must resolve dependency state');
@@ -45,7 +54,7 @@ const gateSource = pluginsManager.slice(gateStart, gateEnd);
 const sandbox = {
   window: {},
   localStorage: {
-    values: { user_tier: 'pro', plugin_map: 'false', plugin_savedRoutes: 'true' },
+    values: { user_tier: 'pro', plugin_map: 'false' },
     getItem(key) { return this.values[key] ?? null; },
     setItem(key, value) { this.values[key] = String(value); }
   }
@@ -55,9 +64,10 @@ sandbox.window.globalGetUserTier = () => 'pro';
 vm.createContext(sandbox);
 vm.runInContext(generated + '\n' + gateSource, sandbox);
 assert(sandbox.window.globalIsPluginEnabled('map') === false, 'Map should be disabled in the fixture state');
-assert(sandbox.window.globalIsPluginEnabled('savedRoutes') === false, 'Saved Routes should be blocked when Map is disabled');
+// savedRoutes is not a plugin id anymore — the effective gate is map itself.
+assert(sandbox.window.globalIsPluginEnabled('savedRoutes') === false, 'Unknown plugin id (savedRoutes) is disabled');
 sandbox.localStorage.values.plugin_map = 'true';
-assert(sandbox.window.globalIsPluginEnabled('savedRoutes') === true, 'Saved Routes should become effective when Map is enabled');
+assert(sandbox.window.globalIsPluginEnabled('map') === true, 'Map should become effective when enabled');
 
 // Behavior check: the InspectorSlot boundary refuses a dependent panel when
 // its owning plugin is effectively disabled, then permits it after Map returns.
@@ -69,7 +79,7 @@ const inspectorContainer = {
 const inspectorSandbox = {
   TripDialed: { register() {} },
   window: {
-    globalGetPluginForPanel: () => ({ id: 'savedRoutes', label: 'Saved Routes' }),
+    globalGetPluginForPanel: () => ({ id: 'map', label: 'In-App Map' }),
     globalIsPluginEnabled: () => false,
     globalShowToast: () => { inspectorSandbox.toastCount++; },
   },
@@ -94,6 +104,9 @@ enabledInspector.registerPanel('saved-routes', {
 });
 assert(enabledInspector.mountPanel('saved-routes') === true, 'Inspector mounts Saved Routes when Map is enabled');
 assert(mounted === true, 'Saved Routes mount lifecycle runs after Map returns');
+// The catalog-derived ownership resolves saved-routes to the map plugin.
+assert(inspectorSandbox.window.globalGetPluginForPanel('saved-routes').id === 'map',
+  'Saved Routes panel ownership resolves to Map');
 // The same close lifecycle used by globalApplyPlugins must clean up an
 // already-mounted dependent panel when its prerequisite is disabled.
 enabledInspector.close();

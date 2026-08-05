@@ -725,7 +725,12 @@ var    TRIPDESIGNER_TEMPLATE =
         WHEN_TEMPLATE +
         DETAILS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
+          '<div class="td-sticky-head">' +
+            '<span class="td-sticky-label" data-i18n="designer.sticky.label">Create your trip</span>' +
+            '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
+          '</div>' +
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
+          '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
@@ -813,6 +818,10 @@ var DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 if (typeof window !== 'undefined') {
   window.__tdDesignerDraftKey = DESIGNER_DRAFT_KEY;
 }
+// Sticky deploy bar pin state — 'true' = pinned to the viewport bottom
+// (default), 'false' = the bar scrolls with the form. Absent = pinned.
+// Namespaced td_* per the localStorage audit contract; app-owned key.
+var TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
 
 // ─── Canonical activity model ──────────────────────────────────────────
 // Single source of truth for the activity picker. Mirrors the app's
@@ -1793,10 +1802,13 @@ function globalMountTripDesignerView(canvasEl, props) {
     var userLoc = tdGetAvailableUserLocation();
     if (userLoc) {
       if (userLoc.lat != null && userLoc.lon != null) {
-        // Set metadata BEFORE tdSetField so listeners see complete data
+        // Set metadata BEFORE tdSetField so listeners see complete data.
+        // Normalize raw full-precision coords to the canonical short form
+        // (e.g. 38.9839, -3.9298) so downstream display sites never echo
+        // 38.98396834577458,-3.929847980203057.
         state.originName = userLoc.name || userLoc.locationName;
         state.originObj = userLoc;
-        tdSetField(canvasEl, 'origin', userLoc.lat + ',' + userLoc.lon);
+        tdSetField(canvasEl, 'origin', userLoc.lat.toFixed(4) + ',' + userLoc.lon.toFixed(4));
       } else if (userLoc.name) {
         state.originName = userLoc.name;
         state.originObj = userLoc;
@@ -1811,7 +1823,7 @@ function globalMountTripDesignerView(canvasEl, props) {
         // Only fill if origin is still empty (user may have typed something)
         if (!curState.origin) {            curState.originName = 'My Location';
             curState.originObj = { lat: lat, lon: lon };
-          tdSetField(canvasEl, 'origin', lat + ',' + lon);
+          tdSetField(canvasEl, 'origin', lat.toFixed(4) + ',' + lon.toFixed(4));
           // Persist coords immediately — the location name will be
           // persisted by tdSetField's reverse geocoding callback
           // once the RPC resolves (no setTimeout needed).
@@ -2076,6 +2088,50 @@ function tdWireHeader(canvasEl) {
   var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
   if (stickyBtn && typeof stickyBtn.addEventListener === 'function') {
     stickyBtn.addEventListener('click', createHandler);
+  }
+  // ── Sticky deploy bar: pin toggle (persisted td_sticky_deploy) ──
+  // Default ON (pinned to the viewport bottom). Unpinning keeps the bar
+  // at the bottom of the form (it scrolls with the page) — CREATE TRIP
+  // always remains reachable, so the toggle changes behavior, not
+  // availability. State is re-applied on every mount.
+  var stickyBar = canvasEl.querySelector('#td-sticky-deploy');
+  var stickyPin = canvasEl.querySelector('#td-sticky-pin');
+  function tdStickyIsPinned() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem(TD_STICKY_DEPLOY_KEY);
+        return raw === null ? true : raw !== 'false';
+      }
+    } catch (_) {}
+    return true;
+  }
+  function tdApplyStickyPinState(bar, pin) {
+    var on = tdStickyIsPinned();
+    if (bar) bar.classList.toggle('td-sticky-off', !on);
+    if (pin) pin.setAttribute('aria-pressed', on ? 'true' : 'false');
+    return on;
+  }
+  tdApplyStickyPinState(stickyBar, stickyPin);
+  if (stickyPin && typeof stickyPin.addEventListener === 'function') {
+    stickyPin.addEventListener('click', function () {
+      var on = !tdStickyIsPinned();
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(TD_STICKY_DEPLOY_KEY, on ? 'true' : 'false');
+        }
+      } catch (_) {}
+      tdApplyStickyPinState(stickyBar, stickyPin);
+      if (typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(
+            on
+              ? tdResolveBadgeText('designer.sticky.toastPin', '📌 Create Trip bar pinned')
+              : tdResolveBadgeText('designer.sticky.toastUnpin', '📌 Create Trip bar unpinned — scrolls with the form'),
+            'info'
+          );
+        } catch (_) {}
+      }
+    });
   }
   // ── P5.0: More-menu items — wired to the same handlers as the old individual buttons ──
   const moreFav = canvasEl.querySelector('#td-more-favourites');
@@ -4573,6 +4629,24 @@ function tdRefreshCompletion(canvasEl, state) {
     if (stickyBtn) {
       if (all) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
       else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
+    }
+    // Sticky-bar progress hint — explains the locked state so the bar
+    // reads as intentional launch chrome (polish: it was invisible while
+    // the button was disabled), then flips to a ready message when the
+    // trip is launchable. Ready-state uses allDone (the same completion
+    // source as the ring + progress bar) so the hint can never disagree
+    // with the visible progress UI.
+    var stickyHint = canvasEl.querySelector('#td-sticky-hint');
+    if (stickyHint) {
+      var hint = allDone
+        ? tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip')
+        : tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
+            .replace('{done}', String(complete))
+            .replace('{total}', String(total));
+      // Idempotent write — avoids pointless live-region churn + DOM
+      // mutations when the refresh runs on every form change.
+      if (stickyHint.textContent !== hint) stickyHint.textContent = hint;
+      stickyHint.classList.toggle('ready', allDone);
     }
   }
   // Auto-generate trip name when empty (activity, duration, location)

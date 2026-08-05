@@ -295,6 +295,7 @@ function _historyPanelBuildBodyHtml(props) {
       + '<div class="hist-full-empty-icon">🥾</div>'
       + '<div class="hist-full-empty-title">No trips yet</div>'
       + '<div class="hist-full-empty-desc">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
+      + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button>'
       + '</div>'
       + '</div>';
   } else {
@@ -421,6 +422,30 @@ function historyPanelMount(slotEl, props) {
   // Update sidebar badge
   if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
     window.globalUpdateSidebarBadge('trip-history', trips.length);
+  }
+
+  // ── Wire "Plan your first trip" CTA (full empty state) ──────────────
+  // Closes the history full panel + right inspector, switches the shell to
+  // designing mode and mounts the Trip Designer — the canonical pattern
+  // used by FavouritesPanel / DiscoveryPanel / CrewPanel.
+  var planFirstBtn = slotEl.querySelector('#hist-plan-first');
+  if (planFirstBtn) {
+    planFirstBtn.addEventListener('click', function () {
+      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+      if (wrapper) wrapper.classList.remove('fullscreen');
+      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+        try { window.globalRightInspector.close(); } catch (_) {}
+      }
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      }
+      setTimeout(function () {
+        var canvas = document.getElementById('shell-canvas');
+        if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+          window.globalMountTripDesignerView(canvas);
+        }
+      }, 50);
+    });
   }
 
   // ── Wire open full button ───────────────────────────────────────────

@@ -192,8 +192,9 @@
       : 'Challenging conditions — review advisories');
     setBind(slotEl, 'ov-scorecard-advice', advice);
 
-    // Breakdown (from weather deductions, or "No deductions" for fallback score)
+    // Breakdown (from weather deductions, model-estimate adjustment, or clean)
     var bdEl = slotEl.querySelector('#ov-score-breakdown');
+    var dedTotalText = '0';
     if (bdEl && typeof bdEl.innerHTML !== 'undefined') {
       var html = '';
       if (deductions.length > 0) {
@@ -201,13 +202,20 @@
           var d = deductions[i];
           html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span><span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
         }
+        dedTotalText = '-' + totalDed;
+      } else if (score != null && score < 100) {
+        // Score came from the route/forecast model (no live weather deductions).
+        // Show the effective adjustment so Base 100 / Deductions agree with the score.
+        var modelDed = 100 - score;
+        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">Model adjustment</span><span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
+        dedTotalText = '-' + modelDed;
       } else {
         html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">✓ No deductions</div>';
       }
       bdEl.innerHTML = html;
     }
 
-    setBind(slotEl, 'ov-score-ded-total', deductions.length > 0 ? '-' + totalDed : '0');
+    setBind(slotEl, 'ov-score-ded-total', dedTotalText);
 
     // Window label
     var intensityLabels = { low: 'Mild conditions', mod: 'Moderate conditions', high: 'Challenging conditions' };

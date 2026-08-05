@@ -22,14 +22,28 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  function _readGearChecklist() {
+    if (typeof window === 'undefined' || !window.localStorage) return { packed: 0, total: 0 };
+    try {
+      var raw = window.localStorage.getItem('td_gear_checklist');
+      if (!raw) return { packed: 0, total: 0 };
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return { packed: 0, total: 0 };
+      return { packed: arr.filter(function (i) { return i && i.packed; }).length, total: arr.length };
+    } catch (_) { return { packed: 0, total: 0 }; }
+  }
+
   function mountTripPrepFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
     slotEl.innerHTML = TEMPLATE;
+    // Real gear-checklist progress (same source as the TripPrep widget's
+    // progress bar) so the "Pack Gear" task reflects actual packed state.
+    var gc = _readGearChecklist();
     var tasks = [
       { icon: '\uD83D\uDCC5', title: 'Plan Route', done: true, detail: 'Route planned with waypoints and campsites' },
       { icon: '\uD83C\uDF2C\uFE0F', title: 'Check Weather', done: true, detail: 'Forecast reviewed for trip window' },
-      { icon: '\uD83C\uDF92', title: 'Pack Gear', done: false, detail: 'Use Gear Checklist to verify all items' },
+      { icon: '\uD83C\uDF92', title: 'Pack Gear', done: gc.total > 0 && gc.packed === gc.total, detail: gc.total > 0 ? (gc.packed + ' of ' + gc.total + ' items packed') : 'Use Gear Checklist to verify all items' },
       { icon: '\uD83D\uDEE1\uFE0F', title: 'Safety Briefing', done: false, detail: 'Review emergency procedures and share plan' },
       { icon: '\uD83D\uDCCB', title: 'Permits & Papers', done: false, detail: 'Check if permits are required for the area' },
       { icon: '\uD83C\uDFD4\uFE0F', title: 'Trail Conditions', done: false, detail: 'Check recent trip reports for trail status' },

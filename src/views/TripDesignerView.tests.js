@@ -450,7 +450,12 @@ async function runTests() {
       'designer.when.title',
       'designer.cond.title',
       'designer.strip.origin',
-
+      'designer.sticky.label',
+      'designer.sticky.pin',
+      'designer.sticky.hint',
+      'designer.sticky.ready',
+      'designer.sticky.toastPin',
+      'designer.sticky.toastUnpin',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -526,6 +531,83 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(c && c.getAttribute('aria-disabled') !== 'true', 'all required set: CREATE TRIP aria-disabled removed');
+  });
+
+  // Group 5b — Sticky deploy bar: pin toggle (persisted td_sticky_deploy)
+  // + progress hint. Covers: markup, default pinned state, unpin/re-pin
+  // persistence + .td-sticky-off class flip, state re-applied on a fresh
+  // mount, and the hint flipping to ready when all required fields are set.
+  await tester.group('sticky deploy bar: pin toggle persists + progress hint updates', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // (a) Markup: label, pin toggle (default pinned), hint slot.
+    const bar = sb.canvas.querySelector('#td-sticky-deploy');
+    const pin = sb.canvas.querySelector('#td-sticky-pin');
+    const hint = sb.canvas.querySelector('#td-sticky-hint');
+    t.assert(bar !== null && pin !== null && hint !== null,
+      'sticky bar renders header label + pin toggle + hint slot');
+    t.assert(pin.getAttribute('aria-pressed') === 'true',
+      'pin starts aria-pressed=true (sticky by default)');
+    t.assert(!bar.classList.contains('td-sticky-off'),
+      'bar starts pinned (no .td-sticky-off class)');
+
+    // (b) Unpin → persists false + bar scrolls with the form.
+    (pin._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.sandbox.window.localStorage.getItem('td_sticky_deploy') === 'false',
+      'unpin writes td_sticky_deploy=false');
+    t.assert(pin.getAttribute('aria-pressed') === 'false',
+      'unpin flips aria-pressed to false');
+    t.assert(bar.classList.contains('td-sticky-off'),
+      'unpin adds .td-sticky-off (bar scrolls with form)');
+
+    // (c) Re-pin → persists true + bar sticks again.
+    (pin._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.sandbox.window.localStorage.getItem('td_sticky_deploy') === 'true',
+      're-pin writes td_sticky_deploy=true');
+    t.assert(pin.getAttribute('aria-pressed') === 'true',
+      're-pin flips aria-pressed back to true');
+    t.assert(!bar.classList.contains('td-sticky-off'),
+      're-pin removes .td-sticky-off');
+
+    // (d) Persisted state is re-applied on a fresh mount.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb2.sandbox.window.localStorage.setItem('td_sticky_deploy', 'false');
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const bar2 = sb2.canvas.querySelector('#td-sticky-deploy');
+    const pin2 = sb2.canvas.querySelector('#td-sticky-pin');
+    t.assert(bar2.classList.contains('td-sticky-off')
+      && pin2.getAttribute('aria-pressed') === 'false',
+      'fresh mount with td_sticky_deploy=false renders the bar unpinned');
+
+    // (e) Progress hint: empty form (refresh is synchronous) shows a
+    // non-ready progress message.
+    t.assert(hint.textContent.length > 0 && !hint.classList.contains('ready'),
+      'incomplete form: hint populated and not in ready state (got: ' + hint.textContent + ')');
+    t.assert(hint.textContent.indexOf('required fields') !== -1,
+      'incomplete form: hint explains required-field progress (got: ' + hint.textContent + ')');
+
+    // (f) Ready state: all required filled → hint flips to ready.
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const st3 = sb3.sandbox.window.__tripDesignerState;
+    st3.origin = 'Lone Pine, CA';
+    st3.activity = 'hike';
+    st3.intensity = 'mod';
+    st3.crew = 'solo';
+    st3.startDate = '2026-08-14T06:00';
+    st3.durationDays = 4;
+    st3.forecastSource = 'live';
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    // Completion refresh runs in the mount's deferred setTimeout — flush.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const hint3 = sb3.canvas.querySelector('#td-sticky-hint');
+    t.assert(hint3.classList.contains('ready') && hint3.textContent.length > 0,
+      'all required set: hint flips to ready state (got: ' + hint3.textContent + ')');
   });
 
   // Group 6 — Activity / crew / forecast click wiring.

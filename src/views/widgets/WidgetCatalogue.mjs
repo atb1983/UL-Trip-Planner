@@ -88,14 +88,14 @@
     label: 'Gear Closet', icon: '🎒', accent: '#a78bfa',
     category: 'gear', type: 'grid',
     desc: 'Your personal gear catalog and pack weight tracker.',
-    pluginId: 'gearInventory'
+    pluginId: 'gearManager'
   });
 
   WR.registerMeta('GearPack', {
     label: 'Gear Pack', icon: '🎒', accent: '#06b6d4',
     category: 'gear', type: 'grid',
     desc: 'Weather-driven gear recommendations with MUST/AUTO badges.',
-    pluginId: 'gearInventory'
+    pluginId: 'gearManager'
   });
 
   WR.registerMeta('GearWeight', {
@@ -162,7 +162,7 @@
     label: 'Pack Weight', icon: '⚖️', accent: '#a78bfa',
     category: 'gear', type: 'grid',
     desc: 'Quick pack weight total and carry/worn/consumable breakdown.',
-    pluginId: 'gearInventory'
+    pluginId: 'gearManager'
   });
 
   WR.registerMeta('ElevationProfile', {
@@ -190,7 +190,7 @@
     label: 'Saved Routes', icon: '📂', accent: '#10b981',
     category: 'activity', type: 'grid',
     desc: 'Quick overview of your saved routes with route count and recent activity.',
-    pluginId: 'savedRoutes', tier: 'pro', galleryFeatured: true
+    pluginId: 'map', tier: 'pro', galleryFeatured: true
   });
 
   // ── Active Trip workspace widgets ──────────────────────────────────
@@ -226,7 +226,7 @@
     label: 'Gear Overview', icon: '🎒', accent: '#a78bfa',
     category: 'gear', type: 'grid',
     desc: 'Pack weight breakdown and worn/carried gear summary.',
-    pluginId: 'gearInventory'
+    pluginId: 'gearManager'
   });
 
   WR.registerMeta('Hydration', {

@@ -129,8 +129,14 @@ async function run() {
   const [readsA, readsB] = await Promise.all([readAll(userA), readAll(userB)]);
   assert.deepEqual(readsA.map((p) => p.id).sort(), ['a-1', 'a-2']);
   assert.deepEqual(readsB.map((p) => p.id).sort(), ['b-1', 'b-2']);
-  for (const row of readsA) assert.equal(row.userId, 'user-a', 'A reads only A rows');
-  for (const row of readsB) assert.equal(row.userId, 'user-b', 'B reads only B rows');
+  // The RPC DTO strips the internal userId (PR-R1.2 safe projection) — rows
+  // must NOT carry it, and the id-list checks above already prove isolation.
+  // Also assert the two callers' result sets are disjoint (no cross-read).
+  for (const row of [...readsA, ...readsB]) {
+    assert.equal(row.userId, undefined, 'userId is stripped from RPC responses (safe DTO)');
+  }
+  const idsA = new Set(readsA.map((p) => p.id));
+  for (const row of readsB) assert.ok(!idsA.has(row.id), 'B never reads A rows');
 
   // Mixed interleave: A saves a new place while B deletes one, then both read
   // again — the shared fake must still keep them fully isolated.

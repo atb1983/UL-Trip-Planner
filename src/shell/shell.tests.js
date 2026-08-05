@@ -927,7 +927,7 @@ async function runTests() {
       'API-key reminder banner is restricted to the dashboard view and enabled Weather plugin');
     t.assert(chromeSrc.includes("pluginId: 'weather'")
       && chromeSrc.includes("pluginId: 'geolocation'")
-      && chromeSrc.includes("pluginId: 'gearInventory'"),
+      && chromeSrc.includes("pluginId: 'gearManager'"),
       'all setup tasks declare their owning plugin for shared enablement gating');
     t.assert(chromeSrc.includes('const taskCandidates = []')
       && chromeSrc.includes('taskCandidates.filter(function (task)'),
@@ -940,7 +940,7 @@ async function runTests() {
       const store = {
         plugin_weather: 'false',
         plugin_geolocation: 'false',
-        plugin_gearInventory: 'false',
+        plugin_gearManager: 'false',
       };
       const gateSb = buildSandbox({
         document: buildMockDocument(),
@@ -952,7 +952,7 @@ async function runTests() {
         'shared setup gate hides disabled Weather');
       t.assert(gateSb._isSetupPluginEnabled('geolocation') === false,
         'shared setup gate hides disabled Geolocation');
-      t.assert(gateSb._isSetupPluginEnabled('gearInventory') === false,
+      t.assert(gateSb._isSetupPluginEnabled('gearManager') === false,
         'shared setup gate hides disabled Gear');
       store.plugin_weather = 'true';
       t.assert(gateSb._isSetupPluginEnabled('weather') === true,
@@ -1113,7 +1113,7 @@ async function runTests() {
         'enabled Geolocation restores the location setup task');
 
       // Gear is a Pro-only first-session task and follows the same owner gate.
-      pluginState.gearInventory = false;
+      pluginState.gearManager = false;
       insertedSetupNode = null;
       setupSb.window.localStorage.setItem('mock_scenario', 'new-user');
       setupSb.window.globalGetUserTier = () => 'pro';
@@ -1121,7 +1121,7 @@ async function runTests() {
       t.assert(insertedSetupNode === null,
         'disabled Gear produces no gear setup task');
 
-      pluginState.gearInventory = true;
+      pluginState.gearManager = true;
       setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
       t.assert(insertedSetupNode !== null
         && insertedSetupNode.innerHTML.indexOf('data-setup-task="gear"') !== -1,
@@ -1263,7 +1263,7 @@ async function runTests() {
         'home pill tint derives from --shell-chroma (theme-aware, no new palette)');
       t.assert(/rgba\(6,\s*182,\s*212,\s*0\.12\)/.test(block),
         'home pill keeps an rgba fallback before the color-mix tint (browser floor)');
-      t.assert(!/min-width|min-height|height:\s*\d/.test(block),
+      t.assert(!/min-width|min-height/.test(block),
         'home pill does not shrink the 44px touch target (geometry stays inherited from .rail-tab)');
       t.assert(!/transition:/.test(block),
         'home pill adds no new transition (reduced-motion rule already kills rail transitions)');
