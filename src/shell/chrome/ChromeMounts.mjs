@@ -588,7 +588,7 @@ if (typeof window !== 'undefined') {
   // Weather task CTA — lands the user on the Preferences full panel's
   // API-keys section and then opens the API-key configuration sub-panel
   // focused on the OpenWeather provider. This mirrors the overview
-  // "Configure" button flow in Preferences.html so the weather key input
+  // "Configure" button flow in PreferencesPanel.html so the weather key input
   // is the very next thing the user sees.
   const _openWeatherApiKeyConfig = function () {
     try {
@@ -1441,7 +1441,7 @@ function globalMountTopbar(container) {
  * auth caches. Returns `{ displayName, initial, avatarUrl, isPro,
  * isDeveloper }`. Any field may be empty/false when no user is loaded.
  *
- * Priority chain (mirrors Preferences.html#globalResolveAvatarUrl +
+ * Priority chain (mirrors PreferencesPanel.html#globalResolveAvatarUrl +
  * src/controllers/ModalsController.html#globalUpdateUserInfo):
  *   1. window.__userIdentity (auth check cache — has avatarUrl,
  *      isDeveloper, isPro, tier)

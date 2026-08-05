@@ -3337,7 +3337,7 @@
           const user = data.user;
           const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase();
           // Cache identity for components that need to render a user chip
-          // (e.g. src/components/Preferences.html's User Identity Header) without
+          // (e.g. src/components/PreferencesPanel.html's User Identity Header) without
           // round-tripping /api/auth/check. Sync displays only, no auth here.
           window.__userIdentity = {
             displayName: user.displayName || user.username || 'User',
@@ -3495,7 +3495,7 @@
     // silently disappeared from the modal even when the user was pro.
     //
     // Gate mirrors src/controllers/ModalsController.html's globalUpdateUserAvatar and
-    // src/components/Preferences.html's isUserPro — every pro-gate in the
+    // src/components/PreferencesPanel.html's isUserPro — every pro-gate in the
     // app sources from window.globalGetUserTier (defined in
     // src/components/PluginsManager.html). A defensive typeof check guards
     // against the helper loading AFTER this modal opens in any future

@@ -46,6 +46,10 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ScoreWidget.mjs'), 'utf8');
+// ScoreWidget's TEMPLATE calls window.BaseWidget.header/container at module
+// evaluation time, so the real BaseWidget must be loaded into the sandbox
+// first (mirrors the app's include order).
+const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -67,6 +71,10 @@ function buildMockSlot() {
         return this._mkNode('#' + id);
       }
       return null;
+    },
+    querySelectorAll(selector) {
+      const single = this.querySelector(selector);
+      return single ? [single] : [];
     },
     _mkNode(fp) {
       const self = this;
@@ -124,26 +132,49 @@ async function runTests() {
 
   await tester.group('mount renders score card markup', (t) => {
     const sb = buildSandbox({});
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-score-card') !== -1, 'renders score card');
+    t.assert(slot._innerHTML.indexOf('class="widget"') !== -1, 'renders widget container');
     t.assert(slot._innerHTML.indexOf('Trip Score') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-score-dial') !== -1, 'renders score dial');
   });
 
   await tester.group('mount computes score from draft', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low","forecastSource":"mock"}' } });
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","forecastSource":"mock"}' } });
+    // No live weather service in the sandbox: the score comes from the
+    // route/forecast model fallback (atComputeWeatherScore), mirroring
+    // how ScoreFullWidget computes it without live weather.
+    sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '105' ||
-             slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '100',
-      'score computed from low intensity draft');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
+      'score computed from model fallback');
+  });
+
+  await tester.group('breakdown rows keep label/value separated (regression)', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' } });
+    // Tier 2 fallback path: no live weather service in the sandbox, so the
+    // score comes from the route/forecast model, which renders the
+    // "Model adjustment" breakdown row. Regression for the run-on
+    // "Model adjustment-5" text (label and value spans glued together).
+    sb.sandbox.window.atComputeWeatherScore = function () { return 95; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
+    t.assert(bd.indexOf('Model adjustment') !== -1, 'renders Model adjustment row');
+    t.assert(bd.indexOf('Model adjustment</span> <span class="sv">') !== -1, 'label and value are separated by a space');
+    t.assert(bd.indexOf('</span><span class="sv">-') === -1, 'no run-on label/value pairs');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);

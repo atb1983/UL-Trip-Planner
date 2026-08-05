@@ -611,7 +611,7 @@
   };
 
   // The 🚀 INSPIRATION SETTINGS stand-alone modal that used to live here
-  // has been merged into the Preferences dialog (see src/components/Preferences.html
+  // has been merged into the Preferences dialog (see src/components/PreferencesPanel.html
   // PREFERENCES_NAV[id=inspiration] + renderInspirationPanel). The settings
   // read/write the same localStorage.insp_<key> namespace the dashboard's
   // picker / generate functions already consult, so no bridge code is needed.

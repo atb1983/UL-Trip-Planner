@@ -416,7 +416,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-history': 'history',
   'slot-support': 'donate',
   'slot-sponsor': 'sponsorslideshow',
-  'slot-achievements': 'lifetime',
+  'slot-achievements': 'achievements',
   'slot-map': 'map',
   'slot-near-events': 'celestial',
   'slot-pitch': 'pitch',
@@ -440,7 +440,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Support': 'donate',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
-  'Achievements': 'lifetime',
+  'Achievements': 'achievements',
   'Insights': 'insights',
   'Map': 'map',
   'Pitch': 'pitch',
@@ -619,6 +619,39 @@ function _slotHasVisibleWidget(el) {
   // toward section totals — their content is hidden.
   if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
   return true;
+}
+
+/**
+ * Reorder a dashboard widget grid's direct [data-widget] slot children to
+ * match the persisted custom order (td_widget_order). Stable: slots not
+ * listed in the order keep their current relative order at the end.
+ *
+ * Exposed on window as _applyWidgetOrderToGrid so the unit test can
+ * exercise it without the full arrange pipeline.
+ * @param {HTMLElement} grid — #dw-focus-grid or #dw-secondary-grid
+ * @param {string[]} order — ordered array of canonical slot IDs
+ */
+function _applyWidgetOrderToGrid(grid, order) {
+  if (!grid || typeof grid.appendChild !== 'function') return;
+  if (!order || !Array.isArray(order) || !order.length) return;
+  var idxMap = {};
+  for (var i = 0; i < order.length; i++) idxMap[order[i]] = i;
+  var slots = [];
+  var kids = grid.children;
+  if (!kids) return;
+  for (var j = 0; j < kids.length; j++) {
+    var kid = kids[j];
+    if (kid && kid.getAttribute && kid.getAttribute('data-widget')) {
+      // Only direct children already in this grid get reordered.
+      if (kid.parentNode === grid) slots.push(kid);
+    }
+  }
+  slots.sort(function (a, b) {
+    var ia = idxMap[a.id] === undefined ? 1e9 : idxMap[a.id];
+    var ib = idxMap[b.id] === undefined ? 1e9 : idxMap[b.id];
+    return ia - ib;
+  });
+  for (var k = 0; k < slots.length; k++) grid.appendChild(slots[k]);
 }
 
 /**
@@ -809,6 +842,28 @@ function globalArrangeDashboardWidgets() {
       window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() });
     }
   } catch (_) { /* best-effort */ }
+
+  // ── Apply the persisted custom display order (td_widget_order) ──
+  // Sort the slots within each grid by the user's order from the
+  // Customize dashboard popover. Best-effort: an absent order (default
+  // catalogue priority), a missing adapter, or a mock DOM without
+  // appendChild are all no-ops.
+  try {
+    var orderList = null;
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.loadOrder === 'function') {
+      orderList = window.WidgetPersistence.loadOrder();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var orderRaw = window.localStorage.getItem('td_widget_order');
+      if (orderRaw) {
+        try { orderList = JSON.parse(orderRaw); } catch (_) { orderList = null; }
+      }
+    }
+    if (Array.isArray(orderList) && orderList.length) {
+      _applyWidgetOrderToGrid(focusGrid, orderList);
+      _applyWidgetOrderToGrid(secGrid, orderList);
+    }
+  } catch (_) { /* best-effort — never block arrange */ }
 
   // Update counts (only count visible slots with a rendered widget card).
   var fCount = 0, sCount = 0;
@@ -1042,6 +1097,7 @@ function globalOpenWidgetFullPanel(widgetName) {
     'Skyline': 'skytime',
     'TripHistory': 'trip-history',
     'LifetimeStats': 'stats',
+    'Achievements': 'achievements',
     'NearEvents': 'celestial',
   };
   var panelId = PANEL_MAP[widgetName];
@@ -1105,6 +1161,8 @@ if (typeof window !== 'undefined') {
   // B12 test hook — empty-state sync is exposed so the test suite can
   // exercise the fCount===0 && sCount===0 branch directly.
   window._syncDashboardEmptyState = _syncDashboardEmptyState;
+  // PR: custom widget order — test hook for the grid reorder helper.
+  window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
 }
 
 // UX7: Canvas title default changed from empty to "Overview" — the hero

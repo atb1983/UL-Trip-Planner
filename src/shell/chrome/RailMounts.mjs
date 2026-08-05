@@ -58,7 +58,8 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
   { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
   { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
-  { id: 'stats',          icon: '🏆', label: 'Stats'           },
+  { id: 'stats',          icon: '📊', label: 'Stats'           },
+  { id: 'achievements',   icon: '🏆', label: 'Achievements'    },
   { id: 'map',            icon: '🗺️', label: 'Map'             },
   { id: 'discovery',      icon: '🧭', label: 'Discovery'       },
   { id: 'skytime',        icon: '🌇', label: 'Skytime'         },
@@ -203,7 +204,8 @@ const _ICON_FOR_TAB = {
   'lunar': '🌙',
   'map': '🗺️',
   'trip-history': '📜',
-  'stats': '🏆',
+  'stats': '📊',
+  'achievements': '🏆',
   'skytime': '🌇',
   'crew': '👥',
   'weather': '🌤️',
@@ -255,7 +257,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -271,7 +273,7 @@ const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
@@ -395,7 +397,7 @@ function globalMountRail(container) {
 
     // Tabs that use gray-only badges (stay gray even when selected).
     // These show informational counts without the cyan selected-state accent.
-    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'gear', 'gear-closet', 'gear-closet2', 'trip-history'];
+    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'achievements', 'gear', 'gear-closet', 'gear-closet2', 'trip-history'];
 
     function _badgeClass(tabId) {
       return _GRAY_BADGE_TABS.indexOf(tabId) !== -1
@@ -913,6 +915,16 @@ const BADGE_SOURCES = {
     return 0;
   },
   'stats': function () {
+    try {
+      if (typeof window !== 'undefined' && window.TripLogsRepository &&
+          typeof window.TripLogsRepository.getAll === 'function') {
+        var all = window.TripLogsRepository.getAll();
+        return Array.isArray(all) ? all.length : 0;
+      }
+    } catch (_) { /* TripLogsRepository may be unavailable */ }
+    return 0;
+  },
+  'achievements': function () {
     try {
       if (typeof window !== 'undefined' && window.AchievementRepository &&
           typeof window.AchievementRepository.getAll === 'function') {

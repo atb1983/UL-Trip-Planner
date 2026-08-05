@@ -200,14 +200,14 @@
       if (deductions.length > 0) {
         for (var i = 0; i < deductions.length; i++) {
           var d = deductions[i];
-          html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span><span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
+          html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span> <span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
         }
         dedTotalText = '-' + totalDed;
       } else if (score != null && score < 100) {
         // Score came from the route/forecast model (no live weather deductions).
         // Show the effective adjustment so Base 100 / Deductions agree with the score.
         var modelDed = 100 - score;
-        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">Model adjustment</span><span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
+        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">Model adjustment</span> <span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
         dedTotalText = '-' + modelDed;
       } else {
         html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">✓ No deductions</div>';

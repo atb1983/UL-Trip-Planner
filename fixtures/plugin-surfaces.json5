@@ -647,9 +647,9 @@
     id: 'lifetime',
     tier: 'pro',
     category: 'Planning Utilities',
-    label: 'Lifetime Metrics',
+    label: 'Lifetime Stats',
     icon: '📊',
-    desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.',
+    desc: 'Cumulative trip stats: total distance, trips, and adventure summary.',
     isCard: false,
     location: 'plugin',
     surfaces: {
@@ -658,7 +658,6 @@
       ],
       widget: [
         { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: [] },
-        { slot: 'slot-achievements', span: 1, tint: 'amber', label: 'Achievements', focus: [] },
       ],
       active: [],
       designer: [],
@@ -667,10 +666,38 @@
       ],
       badge: [],
     },
-    // Lifetime notifications — engagement milestones.
+    // Lifetime notifications — engagement reminders.
+    notifications: [
+      { type: 'streakAlert', label: 'Inactivity reminder',  icon: '📅', desc: 'Hasn\'t logged a trip in >3 months.',  tier: 'pro', defaultOn: false, dedupMs: 2592000000 },
+    ],
+  },
+
+  {
+    id: 'achievements',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Achievements',
+    icon: '🏆',
+    desc: 'Milestones, badges, and adventure goals tracker.',
+    isCard: false,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'achievements', label: 'Achievements' },
+      ],
+      widget: [
+        { slot: 'slot-achievements', span: 1, tint: 'amber', label: 'Achievements', focus: [] },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'achievements', file: 'src/panels/AchievementsPanel.mjs' },
+      ],
+      badge: [],
+    },
+    // Achievement notifications — badge unlocks and milestone crossings.
     notifications: [
       { type: 'milestone',   label: 'Trip milestones',     icon: '🏆', desc: 'Cross a milestone (10 trips, 500 km, 50 nights, etc.).',    tier: 'pro', defaultOn: true, dedupMs: 604800000 },
-      { type: 'streakAlert', label: 'Inactivity reminder',  icon: '📅', desc: 'Hasn\'t logged a trip in >3 months.',                          tier: 'pro', defaultOn: false, dedupMs: 2592000000 },
     ],
   },
 

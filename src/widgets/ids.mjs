@@ -127,6 +127,59 @@
       return !!state[widgetId];
     }
 
+    // ── Custom display order (dashboard widget sorting) ─────────────
+    // New canonical key (PR: Customize dashboard → sort widgets):
+    // `td_widget_order` is an ordered array of canonical slot IDs
+    // representing the user's custom dashboard display order. An absent
+    // (or empty) key means "use the default catalogue priority order".
+    //
+    // Deliberately DISTINCT from the legacy backup-only
+    // `td_widget_placement` key (which is not a supported contract):
+    // order is user-persisted through the canonical adapter only, and
+    // consumers must route through WidgetPersistence.loadOrder/
+    // saveOrder — never read `td_widget_order` directly.
+    //
+    // Consumers: DashboardView.mjs (globalArrangeDashboardWidgets applies
+    // the order to both grids) + DashboardCustomizeMenu.mjs (writes it on
+    // drag / Alt+Arrow reorder).
+    //
+    // Lifecycle: new key (no legacy migration needed — pre-production).
+    // Removal: drop the key + the two consumers above; arrange falls back
+    // to the catalogue/DW_ALL_SLOTS priority order automatically.
+    var ORDER_KEY = 'td_widget_order';
+
+    /**
+     * Load the custom widget display order. Returns an ordered array of
+     * canonical slot IDs (unknown/legacy IDs and duplicates dropped), or
+     * null when no custom order has been persisted.
+     */
+    function loadWidgetOrder() {
+      try {
+        var raw = localStorage.getItem(ORDER_KEY);
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return null;
+        var out = [];
+        for (var i = 0; i < parsed.length; i++) {
+          var id = parsed[i];
+          if (CANONICAL_IDS.indexOf(id) >= 0 && out.indexOf(id) === -1) out.push(id);
+        }
+        return out.length ? out : null;
+      } catch (_) { return null; }
+    }
+
+    /** Persist a custom widget display order (canonical IDs only). */
+    function saveWidgetOrder(order) {
+      var clean = [];
+      if (Array.isArray(order)) {
+        for (var i = 0; i < order.length; i++) {
+          var id = order[i];
+          if (CANONICAL_IDS.indexOf(id) >= 0 && clean.indexOf(id) === -1) clean.push(id);
+        }
+      }
+      try { localStorage.setItem(ORDER_KEY, JSON.stringify(clean)); } catch (_) {}
+    }
+
     // ── Expose to window ──────────────────────────────────────────
 
     window.WidgetIds = {
@@ -134,22 +187,29 @@
       VIS_VERSION_KEY: VIS_VERSION_KEY,
       CURRENT_VERSION: CURRENT_VERSION,
       CANONICAL_IDS: CANONICAL_IDS,
+      ORDER_KEY: ORDER_KEY,
       isCanonicalId: isCanonicalId,
       load: loadWidgetVisibility,
       save: saveWidgetVisibility,
       toggle: toggleWidgetVisibility,
       get: getWidgetVisibility,
+      loadOrder: loadWidgetOrder,
+      saveOrder: saveWidgetOrder,
     };
 
     // Expose as the canonical adapter reference.
     // This is the API surface that all consumers should use instead of
-    // direct localStorage reads/writes to td_widget_visibility.
+    // direct localStorage reads/writes to td_widget_visibility (and the
+    // dashboard order key td_widget_order).
     window.WidgetPersistence = {
       load: loadWidgetVisibility,
       save: saveWidgetVisibility,
       toggle: toggleWidgetVisibility,
       get: getWidgetVisibility,
+      loadOrder: loadWidgetOrder,
+      saveOrder: saveWidgetOrder,
       key: VIS_KEY,
+      orderKey: ORDER_KEY,
       version: CURRENT_VERSION,
     };
 

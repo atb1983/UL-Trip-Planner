@@ -64,6 +64,29 @@ function _mkEl(tag) {
       if (i >= 0) { this._children.splice(i, 1); child.parentNode = null; }
       return child;
     },
+    insertBefore(child, refChild) {
+      if (!child) return child;
+      const i = this._children.indexOf(refChild);
+      if (i === -1) { this.appendChild(child); return child; }
+      // Remove if already present so a re-insert moves the node.
+      const cur = this._children.indexOf(child);
+      if (cur !== -1) this._children.splice(cur, 1);
+      const j = this._children.indexOf(refChild);
+      this._children.splice(j, 0, child);
+      child.parentNode = this;
+      return child;
+    },
+    focus() {},
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode._children.indexOf(this);
+      return (i >= 0 && i + 1 < this.parentNode._children.length) ? this.parentNode._children[i + 1] : null;
+    },
+    get previousSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode._children.indexOf(this);
+      return i > 0 ? this.parentNode._children[i - 1] : null;
+    },
     contains(node) {
       let n = node;
       while (n) { if (n === this) return true; n = n.parentNode; }
@@ -195,6 +218,10 @@ async function runTests() {
     t.assert(/rail-ctx-item/.test(mjsSrc), 'reuses .rail-ctx-* popover chrome');
     t.assert(/dw-focus-grid/.test(mjsSrc) && /dw-secondary-grid/.test(mjsSrc), 'reads both dashboard grids');
     t.assert(/globalArrangeDashboardWidgets/.test(mjsSrc), 're-arranges dashboard after toggle');
+    t.assert(/td_widget_order/.test(mjsSrc), 'uses td_widget_order order persistence key (fallback)');
+    t.assert(/WidgetPersistence\.(loadOrder|saveOrder)/.test(mjsSrc), 'routes order through canonical WidgetPersistence adapter');
+    t.assert(/rail-ctx-grip/.test(mjsSrc), 'renders drag grip affordance (rail pattern)');
+    t.assert(/data-dwc-section/.test(mjsSrc), 'section-constrained reorder attribute present');
   });
 
   await tester.group('opens popover with sections in DOM order', (t) => {
@@ -276,6 +303,55 @@ async function runTests() {
       'disabled-plugin slot is excluded despite non-empty innerHTML');
     t.assert(slots.indexOf('slot-forecast') !== -1 && slots.indexOf('slot-saved-routes') !== -1,
       'plugin-enabled slots still listed');
+  });
+
+  await tester.group('Alt+Arrow reorder persists td_widget_order + re-arranges (section-constrained)', (t) => {
+    // Give the menu a real querySelectorAll that mirrors the live-DOM row
+    // query used by _commitReorder + the Alt+Arrow handler.
+    function wireMenuRows(menu) {
+      menu.querySelectorAll = function (sel) {
+        const sectionMatch = /data-dwc-section="([^"]+)"/.exec(sel);
+        return menu._children.filter(function (c) {
+          if (c.className !== 'rail-ctx-item' || c.className.indexOf('dwc-footer') !== -1) return false;
+          if (!c.getAttribute('data-slot')) return false;
+          if (sectionMatch && c.getAttribute('data-dwc-section') !== sectionMatch[1]) return false;
+          return true;
+        });
+      };
+    }
+
+    const { sandbox, doc, storage, arrangeCalls } = buildSandbox({});
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    const menu = doc.body._children[doc.body._children.length - 1];
+    wireMenuRows(menu);
+    const itemFor = function (slot) {
+      return menu._children.find(c =>
+        c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer') &&
+        c.getAttribute('data-slot') === slot);
+    };
+    const forecast = itemFor('slot-forecast');
+    const savedRoutes = itemFor('slot-saved-routes');
+    const skyline = itemFor('slot-skyline');
+
+    // Move the last secondary widget (skyline) UP within its section.
+    skyline._listeners.keydown[0]({ altKey: true, key: 'ArrowUp', preventDefault: function () {} });
+    t.assert((JSON.parse(storage['td_widget_order'] || '[]') || []).join(',') ===
+      'slot-forecast,slot-skyline,slot-saved-routes',
+      'order persisted: skyline moved above saved-routes in td_widget_order');
+    t.assert(arrangeCalls.count === 1, 'globalArrangeDashboardWidgets called once after reorder');
+    const after = menu._children.filter(c =>
+      c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    t.assert(after.indexOf(skyline) < after.indexOf(savedRoutes), 'menu DOM row moved above its neighbor');
+
+    // Section boundary: the first focus widget cannot move up out of focus.
+    const arrangeBefore = arrangeCalls.count;
+    forecast._listeners.keydown[0]({ altKey: true, key: 'ArrowUp', preventDefault: function () {} });
+    t.assert(arrangeCalls.count === arrangeBefore, 'focus first row ArrowUp is a no-op (section boundary)');
+
+    // Non-Alt arrows must not reorder.
+    skyline._listeners.keydown[0]({ altKey: false, key: 'ArrowDown', preventDefault: function () {} });
+    t.assert(arrangeCalls.count === arrangeBefore, 'plain ArrowDown (no Alt) does not reorder');
   });
 
   await tester.group('Escape dismisses; footer opens Widgets gallery', (t) => {

@@ -836,7 +836,7 @@ async function runTests() {
   //      re-implementing it.
   //   B. The CSS in plugin-demo-badge-styles uses cursor:pointer
   //      (was cursor:help) so the badge announces its click affordance.
-  //   C. src/components/Preferences.html renderPluginCard renamed the
+  //   C. src/components/PreferencesPanel.html renderPluginCard renamed the
   //      isKeyLocked variable to isKeyMissing, and the new contract
   //      REMOVES the switch-locked behaviour for key-missing plugins
   //      (only isProLocked still locks the switch).
@@ -870,7 +870,7 @@ async function runTests() {
     const fs = require('fs');
     const path = require('path');
     const commSrc = fs.readFileSync(path.join(__dirname, '..', 'src/utils/GlobalCore.html'), 'utf8');
-    const prefSrc = fs.readFileSync(path.join(__dirname, '..', 'src/components/Preferences.html'), 'utf8');
+    const prefSrc = fs.readFileSync(path.join(__dirname, '..', 'src/components/PreferencesPanel.html'), 'utf8');
     const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'src/presenters/PluginsPresenter.js'), 'utf8');
 
     // A. PluginKeyAvailability exposes getBadgeClickHandler.
@@ -931,12 +931,12 @@ async function runTests() {
     t.assert(refreshIdx !== -1 && refreshSrc.includes('data-plugin-card'),
       'Phase 13.7: refresh() walks [data-plugin-card] elements (Preferences tiles) — so key toggles repaint in both the dashboard and the open dialog');
 
-    // D. src/components/Preferences.html — the hard-lock is removed and the
+    // D. src/components/PreferencesPanel.html — the hard-lock is removed and the
     // rename token chain (`isKeyMissing`) is present.
     t.assert(prefSrc.includes('isKeyMissing'),
       'Phase 13.7: renderPluginCard tracks key-missing state via isKeyMissing (semantic rename)');
     t.assert(!prefSrc.includes('isKeyLocked'),
-      'Phase 13.7: the old isKeyLocked guard token is fully removed from src/components/Preferences.html');
+      'Phase 13.7: the old isKeyLocked guard token is fully removed from src/components/PreferencesPanel.html');
     // Key-missing plugins remain enableable in Demo Mode; Pro-only and
     // dependency-blocked plugins remain locked until their prerequisites are
     // available.

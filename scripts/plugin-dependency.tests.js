@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const fixture = read('fixtures/plugin-surfaces.json5');
 const generated = read('src/components/PluginCatalog.generated.html');
-const preferences = read('src/components/Preferences.html');
+const preferences = read('src/components/PreferencesPanel.html');
 const pluginsManager = read('src/components/PluginsManager.html');
 const rail = read('src/shell/chrome/RailMounts.mjs');
 const widgetPersistence = read('src/widgets/widget-persistence.mjs');

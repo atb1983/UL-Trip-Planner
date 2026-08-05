@@ -34,7 +34,7 @@ const path = require('path');
 const vm = require('vm');
 const notificationsCss = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
 const rightConfigCss = fs.readFileSync(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
-const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'Preferences.html'), 'utf8');
+const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
 
 // ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
 
@@ -201,6 +201,7 @@ async function runTests() {
       { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: null },
       { file: 'HistoryPanel.mjs',         global: 'HistoryPanel',         ctaId: null },
       { file: 'StatsPanel.mjs',           global: 'StatsPanel',           ctaId: null },
+      { file: 'AchievementsPanel.mjs',    global: 'AchievementsPanel',    ctaId: 'achievements-panel-open-full' },
       { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: null },
       { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
       { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null },
@@ -225,7 +226,7 @@ async function runTests() {
 
     // Mock window.getMarkup for PreferencesPanel so its delegation path
     // returns non-empty HTML. The real getMarkup is defined in
-    // src/components/Preferences.html and is outside this test scope.
+    // src/components/PreferencesPanel.html and is outside this test scope.
     const preferencesMockMarkup = '<div class="preferences-mock"><h2>Preferences (mocked for test)</h2><p>stub content</p></div>';
 
     for (const p of panels) {
@@ -492,9 +493,11 @@ async function runTests() {
   // live summary strip (role=status with a state dot), grouped toggle cards
   // with right-side switches, per-group count chips, and a locked empty
   // state when the Notifications plugin is disabled. All legacy wiring
-  // hooks (data-notif-key switches, #notif-cfg-feed-link, cfg-save-badge,
-  // .notif-cfg-sub is-disabled) must survive — the shell mounts the panel
-  // by reading those selectors directly.
+  // hooks (data-notif-key switches, cfg-save-badge, .notif-cfg-sub
+  // is-disabled) must survive — the shell mounts the panel by reading those
+  // selectors directly. The old #notif-cfg-feed-link feed opener was
+  // deliberately removed (the feed lives in its own panel now) and must
+  // NOT come back.
   await tester.group('NotificationsConfigPanel reskin: markup + wiring hooks (regression)', (t) => {
     const win = loadPanel('NotificationsConfigPanel.mjs', {
       globalGetNotificationPrefs: () => ({
@@ -542,9 +545,10 @@ async function runTests() {
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-count') !== -1,
       'reskin: plugin headers include the per-group count chip');
 
-    // Legacy wiring hooks that the shell mount path depends on.
-    t.assert(typeof html === 'string' && html.indexOf('id="notif-cfg-feed-link"') !== -1,
-      'wiring: keeps #notif-cfg-feed-link for the feed opener');
+    // Legacy wiring hooks that the shell mount path depends on. The old
+    // #notif-cfg-feed-link feed opener is removed — assert it stays gone.
+    t.assert(typeof html === 'string' && html.indexOf('id="notif-cfg-feed-link"') === -1,
+      'wiring: #notif-cfg-feed-link feed opener removed (feed has its own panel)');
     t.assert(typeof html === 'string' && html.indexOf('data-cfg-save-badge') !== -1,
       'wiring: keeps [data-cfg-save-badge] for the flash-save indicator');
     t.assert(typeof html === 'string' && html.indexOf('data-notif-key="notificationsEnabled"') !== -1,
@@ -567,8 +571,8 @@ async function runTests() {
       'alignment: toggle rows use icon / body / switch columns');
     t.assert(notificationsCss.indexOf('height: var(--notif-control-size);') !== -1,
       'alignment: feed action and switch use the shared control height');
-    t.assert(rightConfigCss.indexOf('.notif-cfg-feed-link:focus-visible') !== -1 && rightConfigCss.indexOf('outline: 2px solid var(--accent') !== -1,
-      'a11y: feed action uses the shared visible focus-ring contract');
+    t.assert(rightConfigCss.indexOf('.notif-cfg-feed-link:focus-visible') === -1,
+      'a11y: no orphaned .notif-cfg-feed-link focus-ring rule survives the removal');
     t.assert(preferencesHtml.indexOf('.pref-switch {') !== -1 && preferencesHtml.indexOf('width: 44px; height: 44px;') !== -1,
       'alignment: notification switches use the canonical 44px pref-switch target');
     t.assert(notificationsCss.indexOf('@media (max-width: 520px)') !== -1,

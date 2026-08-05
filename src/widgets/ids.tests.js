@@ -169,4 +169,53 @@ function makeSandbox(store, catalogue) {
   );
 }
 
+// ── 8. Order: absent key → null; save → load round-trip ───────────
+{
+  const store = makeStore();
+  const win = makeSandbox(store, []);
+  assert(win.WidgetPersistence.loadOrder() === null, 'no custom order saved → loadOrder() is null');
+  assert(win.WidgetPersistence.orderKey === 'td_widget_order', 'adapter exposes the canonical order key');
+  assert(win.WidgetIds.ORDER_KEY === 'td_widget_order', 'WidgetIds exposes the order key');
+
+  win.WidgetPersistence.saveOrder(['slot-stats', 'slot-forecast']);
+  assert(
+    store.getItem('td_widget_order') === '["slot-stats","slot-forecast"]',
+    'saveOrder persists the flat slot list to td_widget_order'
+  );
+  const loaded = win.WidgetPersistence.loadOrder();
+  assert(Array.isArray(loaded) && loaded[0] === 'slot-stats' && loaded[1] === 'slot-forecast',
+    'loadOrder round-trips the persisted order');
+}
+
+// ── 9. Order: unknown IDs and duplicates are dropped; malformed → null ──
+{
+  const store = makeStore({
+    td_widget_order: JSON.stringify([
+      'slot-forecast', 'w-forecast', 'junk-slot', 'slot-forecast', 'slot-stats'
+    ]),
+  });
+  const win = makeSandbox(store, []);
+  const loaded = win.WidgetPersistence.loadOrder();
+  assert(loaded.length === 2, 'unknown/legacy IDs and duplicates dropped (' + loaded.length + ' kept)');
+  assert(loaded[0] === 'slot-forecast' && loaded[1] === 'slot-stats',
+    'canonical order preserved in first-seen sequence');
+
+  for (const malformed of ['{not json', '"hello"', '42', '{}']) {
+    const badStore = makeStore({ td_widget_order: malformed });
+    const badWin = makeSandbox(badStore, []);
+    assert(badWin.WidgetPersistence.loadOrder() === null,
+      'malformed order (' + malformed + ') → loadOrder() is null');
+  }
+}
+
+// ── 10. saveOrder persists canonical IDs only (never raw input) ───
+{
+  const store = makeStore();
+  const win = makeSandbox(store, []);
+  win.WidgetPersistence.saveOrder(['slot-stats', 'not-a-slot', 'slot-forecast', 'slot-stats']);
+  const saved = JSON.parse(store.getItem('td_widget_order'));
+  assert(saved.length === 2, 'saveOrder drops unknown IDs + duplicates');
+  assert(saved[0] === 'slot-stats' && saved[1] === 'slot-forecast', 'canonical order kept in sequence');
+}
+
 console.log('ids.tests.js: canonical WidgetPersistence adapter contracts passed');

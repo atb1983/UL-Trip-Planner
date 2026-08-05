@@ -1774,26 +1774,97 @@ async function runTests() {
     t.assert(typeof heroFn === 'function', 'buildActiveTripHero is reachable from the vm sandbox');
     if (typeof heroFn !== 'function') return;
 
-    const now = Date.now();
-    const caseDays = { startDate: new Date(now + (3 * 86400000) + (5 * 3600000)).toISOString(), activity: 'Hike' };
+    // Align the reference clock to the minute boundary and add 59s of slack
+    // to each delta: buildActiveTripHero floors (startMs - Date.now()) to the
+    // minute, and Date.now() at call time carries a sub-minute second offset.
+    // With slack, floor() cannot be pulled down by that offset, so the
+    // assertions are deterministic regardless of wall-clock seconds.
+    const nowMs = Date.now();
+    const now = nowMs - (nowMs % 60000); // minute-aligned reference
+    const SLACK = 59000; // keep every delta safely inside its minute bucket
+    const caseDays = { startDate: new Date(now + (3 * 86400000) + (5 * 3600000) + SLACK).toISOString(), activity: 'Hike' };
     const gDays = heroFn(caseDays, 'en');
     t.assert(/DEPARTS IN 3 DAYS/.test(gDays.greeting), '3+ days out → "DEPARTS IN 3 DAYS" (got: ' + gDays.greeting + ')');
 
-    const caseHrMin = { startDate: new Date(now + (2 * 3600000) + (15 * 60000)).toISOString(), activity: 'Hike' };
+    const caseHrMin = { startDate: new Date(now + (2 * 3600000) + (15 * 60000) + SLACK).toISOString(), activity: 'Hike' };
     const gHrMin = heroFn(caseHrMin, 'en');
     t.assert(/DEPARTS IN 2H 15M/.test(gHrMin.greeting), 'hours+minutes → "DEPARTS IN 2H 15M" (got: ' + gHrMin.greeting + ')');
 
-    const caseMin = { startDate: new Date(now + (3 * 60000)).toISOString(), activity: 'Hike' };
+    const caseMin = { startDate: new Date(now + (3 * 60000) + SLACK).toISOString(), activity: 'Hike' };
     const gMin = heroFn(caseMin, 'en');
     t.assert(/DEPARTS IN 3 MINUTES/.test(gMin.greeting), 'under an hour → "DEPARTS IN 3 MINUTES" (got: ' + gMin.greeting + ')');
 
-    const caseNow = { startDate: new Date(now + (30 * 1000)).toISOString(), activity: 'Hike' };
+    const caseNow = { startDate: new Date(now + (30 * 1000) + SLACK).toISOString(), activity: 'Hike' };
     const gNow = heroFn(caseNow, 'en');
     t.assert(/DEPARTS IN MOMENTS/.test(gNow.greeting), 'under 2 minutes → "DEPARTS IN MOMENTS" (got: ' + gNow.greeting + ')');
 
     // Spanish variants.
     const gEs = heroFn(caseMin, 'es');
     t.assert(/SALE EN 3 MINUTOS/.test(gEs.greeting), 'es: "SALE EN 3 MINUTOS" (got: ' + gEs.greeting + ')');
+  });
+
+  await tester.group('_applyWidgetOrderToGrid reorders slot children by persisted order', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const fn = sb.sandbox.window._applyWidgetOrderToGrid;
+    t.assert(typeof fn === 'function', '_applyWidgetOrderToGrid exposed on window');
+
+    // Plain array-backed grid mock (mirrors the reorder contract: direct
+    // [data-widget] children re-appended in order).
+    let grid;
+    function mkSlot(id) {
+      return {
+        id: id,
+        _attrs: { 'data-widget': 'W-' + id },
+        parentNode: grid,
+        getAttribute: function (n) { return this._attrs[n] || null; },
+      };
+    }
+    grid = {
+      children: [],
+      // Real-DOM semantics: appendChild MOVES an already-present child.
+      appendChild: function (el) {
+        var i = this.children.indexOf(el);
+        if (i !== -1) this.children.splice(i, 1);
+        el.parentNode = this;
+        this.children.push(el);
+      },
+    };
+    const a = mkSlot('slot-a');
+    const b = mkSlot('slot-b');
+    const c = mkSlot('slot-c');
+    grid.children.push(a, b, c);
+
+    fn(grid, ['slot-c', 'slot-a']);
+    t.assert(grid.children[0] === c && grid.children[1] === a && grid.children[2] === b,
+      'listed slots reordered; unlisted slot keeps relative position at the end');
+
+    fn(grid, null);
+    t.assert(grid.children[0] === c, 'null order is a no-op (default priority kept)');
+    fn(grid, []);
+    t.assert(grid.children[0] === c, 'empty order is a no-op');
+    // Grid without appendChild (mock DOM surfaces) must be a safe no-op.
+    fn({ children: [a, b, c] }, ['slot-b', 'slot-a']);
+    t.assert(true, 'grid without appendChild is a safe no-op');
+    // Only direct children (parentNode === grid) are reordered.
+    const g2 = {
+      children: [],
+      appendChild: function (el) {
+        var i = this.children.indexOf(el);
+        if (i !== -1) this.children.splice(i, 1);
+        el.parentNode = this;
+        this.children.push(el);
+      },
+    };
+    const a2 = mkSlot('slot-a');
+    g2.appendChild(a2);
+    const map2 = mkSlot('slot-map');
+    g2.appendChild(map2);
+    const b2 = mkSlot('slot-b');
+    g2.appendChild(b2);
+    fn(g2, ['slot-map', 'slot-b', 'slot-a']);
+    t.assert(g2.children[0] === map2 && g2.children[1] === b2 && g2.children[2] === a2,
+      'all three are direct children → fully reordered by order list');
   });
 
   return tester.report();

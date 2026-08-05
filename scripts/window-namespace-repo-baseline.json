@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-05T08:06:03.222Z",
+  "updated": "2026-08-05T16:31:17.832Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -405,7 +405,14 @@
       "globalSetUserTierPersist",
       "globalSyncUserPreferences"
     ],
-    "src/components/Preferences.html": [
+    "src/components/PreferencesCondensed.tests.js": [
+      "UnitsPanel",
+      "__preferencesApiKeys",
+      "getMarkup",
+      "globalRefreshApiKeyOverview",
+      "wireExtensionsViewToggle"
+    ],
+    "src/components/PreferencesPanel.html": [
       "__phase141DoUpsell",
       "__phase141UpsellBound",
       "__phase141UpsellInit",
@@ -433,13 +440,6 @@
       "wireExtensionsViewToggle",
       "wirePreferenceHandlers",
       "wirePreferencesViewToggle"
-    ],
-    "src/components/PreferencesCondensed.tests.js": [
-      "UnitsPanel",
-      "__preferencesApiKeys",
-      "getMarkup",
-      "globalRefreshApiKeyOverview",
-      "wireExtensionsViewToggle"
     ],
     "src/components/RecentLocations.html": [
       "globalDeleteRecentLocation",
@@ -653,6 +653,9 @@
     ],
     "src/panels/_shared-panel.mjs": [
       "_sharedPanel"
+    ],
+    "src/panels/AchievementsPanel.mjs": [
+      "AchievementsPanel"
     ],
     "src/panels/ActivitiesConfigPanel.mjs": [
       "ActivitiesConfigPanel"
@@ -1050,6 +1053,7 @@
     "src/views/DashboardView.mjs": [
       "__dashboardImportWarnEmitted",
       "__tripDesignerState",
+      "_applyWidgetOrderToGrid",
       "_globalRefreshDashboardViewImmediate",
       "_syncDashboardEmptyState",
       "determineDashboardProfile",
@@ -1478,6 +1482,9 @@
     "src/views/widgets/ScoreWidget.mjs": [
       "mountScoreWidget",
       "unmountScoreWidget"
+    ],
+    "src/views/widgets/ScoreWidget.tests.js": [
+      "atComputeWeatherScore"
     ],
     "src/views/widgets/SkylineFullWidget.mjs": [
       "SkylineFullTemplate",

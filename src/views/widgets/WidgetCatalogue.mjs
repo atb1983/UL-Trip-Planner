@@ -147,7 +147,8 @@
   WR.registerMeta('Achievements', {
     label: 'Achievements', icon: '🏆', accent: '#f59e0b',
     category: 'gear', type: 'grid',
-    desc: 'Milestones, badges, and adventure goals tracker.'
+    desc: 'Milestones, badges, and adventure goals tracker.',
+    pluginId: 'achievements'
   });
 
   WR.registerMeta('Skyline', {

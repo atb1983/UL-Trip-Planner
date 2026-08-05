@@ -212,7 +212,7 @@ These are active source files treated as migration boundaries: no new feature lo
 |---|---:|---|
 | `src/styles/Styles.html` | 9,257 | Keep as the generated/style entrypoint; edit partials under `src/styles/styles/` and continue `sync:styles`/`rebuild-styles` extraction. |
 | `src/views/TripDesignerView.mjs` | 6,059 | Split state, calculations, renderers, and event wiring; preserve the public view/mount contract. |
-| `src/components/Preferences.html` | 5,906 | Move settings state/API calls into a store/service while `PreferencesPanel.mjs` becomes canonical. |
+| `src/components/PreferencesPanel.html` | 5,906 | Move settings state/API calls into a store/service while `PreferencesPanel.mjs` becomes canonical. |
 | `src/views/ActiveTripView.html` + `src/views/ActiveTripView.mjs` | 5,105 + 2,876 | Treat the pair as one migration surface; extract panels/services; remove duplicate HTML/JS only after parity tests. |
 | `src/views/TripDesignerView.html` | 4,991 | Keep as the include/template boundary while orchestration moves into the ESM view. |
 | `server/server.js` | ~4,400 | Decomposition by bootstrap/auth/API/RPC is well underway (R2); retain a thin compatibility entrypoint. |
@@ -420,11 +420,11 @@ Follow-up (deferred):
 #### PR-R3.1 — Canonical widget registry and persistence adapter (consolidation)
 
 **Priority:** P1  \
-**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; the named consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) route through the adapter, with raw-key reads remaining only as boot/test fallbacks. `src/widgets/widget-persistence.mjs` is the deliberate documented exception — it owns plugin-gated default seeding for the gallery and reads/writes the key directly; migrating it would change gallery behavior and should be revisited only alongside the dual-catalogue consolidation. The dead `td_widget_placement` key has zero source consumers and is documented legacy-only. Storage-migration tests (`src/widgets/ids.tests.js`) cover the adapter. The `w-*` → `slot-*` ID remapping is **not applicable** pre-production: no legacy `w-*` persisted state exists (`td_widget_visibility` is slot-keyed; the only `w-*` occurrences are test fixtures). (PR-R3.1 done)
+**Status:** Canonical `src/widgets/ids.mjs` + `WidgetPersistence` adapter landed; the named consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `PreferencesPanel.html`) route through the adapter, with raw-key reads remaining only as boot/test fallbacks. `src/widgets/widget-persistence.mjs` is the deliberate documented exception — it owns plugin-gated default seeding for the gallery and reads/writes the key directly; migrating it would change gallery behavior and should be revisited only alongside the dual-catalogue consolidation. The dead `td_widget_placement` key has zero source consumers and is documented legacy-only. Storage-migration tests (`src/widgets/ids.tests.js`) cover the adapter. The `w-*` → `slot-*` ID remapping is **not applicable** pre-production: no legacy `w-*` persisted state exists (`td_widget_visibility` is slot-keyed; the only `w-*` occurrences are test fixtures). (PR-R3.1 done)
 
 Remaining work:
 
-- [x] Migrate direct `td_widget_visibility` consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `Preferences.html`) to `WidgetPersistence`. All consumers now prefer the canonical adapter with a documented raw-key fallback for early boot and test sandboxes.
+- [x] Migrate direct `td_widget_visibility` consumers (`WidgetActionMenu.mjs`, `WidgetPanel.mjs`, `DashboardCustomizeMenu.mjs`, `DashboardView.mjs`, `RailMounts.mjs`, `PreferencesPanel.html`) to `WidgetPersistence`. All consumers now prefer the canonical adapter with a documented raw-key fallback for early boot and test sandboxes.
 - [x] Add a versioned migration for old `w-*` → `slot-*` IDs once the dual-catalogue consolidation lands — not applicable pre-production: the application has no legacy users or `w-*` persisted state, so there is nothing to remap. The dual-catalogue consolidation remains an optional architecture program, not a data-migration obligation.
 - [x] Decide whether placement is a real feature; if not, remove the dead `td_widget_placement` setting. Decision: removal — `td_widget_placement` has zero source consumers and is documented legacy/backup-only (AGENTS.md §4.3/§8); no code removes or reintroduces it.
 - [x] Add storage-migration tests for old and new key shapes (`src/widgets/ids.tests.js`).
@@ -459,7 +459,7 @@ Acceptance criteria:
 1. `FavouritesPanel.mjs`
 2. `DiscoveryPanel.mjs`
 3. `GearOptimizerPanel.mjs`
-4. `Preferences.html`
+4. `PreferencesPanel.html`
 5. `ModalsController.html`
 6. `Styles.html`, only through the existing stylesheet source pipeline
 

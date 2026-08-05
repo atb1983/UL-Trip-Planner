@@ -1,0 +1,417 @@
+/**
+ * AchievementsPanel — inspector-slot adapter for Achievements.
+ * =========================================================================
+ * Extracted from StatsPanel (2026-08) when the Lifetime Metrics plugin was
+ * split into two plugins: `lifetime` (Stats) and `achievements` (badges).
+ *
+ * AchievementRepository is the sole source for badge metadata, thresholds,
+ * definitions, and earned state. AchievementsPanel consumes enriched
+ * repository rows — no local badge catalogues or threshold tables.
+ *
+ * Reuses the shared stats-* CSS classes from StatsPanel.css (already
+ * included globally in index-shell.html) so the two sibling panels render
+ * with the same visual language.
+ *
+ * NO import statements — GAS include-pipeline gotcha.
+ */
+
+(function () {
+  'use strict';
+
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+  function _t(key, fallback) {
+    if (typeof S.t === 'function') return S.t(key, fallback || key);
+    return fallback || key;
+  }
+
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _emptyBadges() {
+    if (typeof window !== 'undefined' && window.AchievementRepository &&
+        typeof window.AchievementRepository.getDefinitions === 'function') {
+      return window.AchievementRepository.getDefinitions();
+    }
+    return [];
+  }
+
+  function _readAchievements() {
+    if (typeof window === 'undefined' || !window.AchievementRepository) return [];
+    try {
+      if (typeof window.AchievementRepository.getAll === 'function') {
+        var badges = window.AchievementRepository.getAll();
+        if (Array.isArray(badges) && badges.length > 0) {
+          return badges.filter(function (b) {
+            return b && typeof b === 'object';
+          });
+        }
+      }
+    } catch (_) {}
+    return _emptyBadges();
+  }
+
+  function _readStats() {
+    var tripsCount = 0, totalDistance = 0;
+    if (typeof window !== 'undefined' && window.UserStatsRepository) {
+      try {
+        var data = window.UserStatsRepository.get();
+        if (data && typeof data === 'object') {
+          tripsCount = data.tripsCount || 0;
+          totalDistance = data.totalDistance || data.totalKm || 0;
+        }
+      } catch (_) {}
+    }
+    return { tripsCount: tripsCount, totalDistance: totalDistance };
+  }
+
+  function _findNearestUnlock(badges, stats) {
+    if (!badges || !stats) return null;
+    var best = null, bestProgress = -1;
+    for (var i = 0; i < badges.length; i++) {
+      var b = badges[i];
+      if (b.earned) continue;
+      var t = b.threshold;
+      if (!t) continue;
+      var progress = 0;
+      if (t.type === 'trips' && stats.tripsCount < t.target) progress = stats.tripsCount / t.target;
+      else if (t.type === 'km' && stats.totalDistance < t.target) progress = stats.totalDistance / t.target;
+      if (progress > bestProgress) {
+        bestProgress = progress;
+        best = { badge: b, progress: progress, threshold: t };
+      }
+    }
+    return best;
+  }
+
+  function _openBadgeDetailSubpanel(badgeObj) {
+    if (!badgeObj) return;
+    var title = badgeObj.name || badgeObj.id;
+    var emoji = badgeObj.emoji || '\u{1F3C5}';
+    var statusText = badgeObj.earned ? _t('panel.stats.unlockedOn', 'Unlocked on') + ' ' + (badgeObj.date || badgeObj.earnedAt || '\u2014') : _t('panel.stats.notUnlocked', 'Not yet unlocked');
+    var statusCls = badgeObj.earned ? 'earned' : 'locked';
+    var statusLabel = badgeObj.earned ? _t('panel.stats.earned', 'Earned') : (badgeObj.progress || _t('panel.stats.locked', 'Locked'));
+    var catLabel = badgeObj.cat || 'milestone';
+    var dateStr = badgeObj.earned ? (badgeObj.date || badgeObj.earnedAt || '\u2014') : '\u2014';
+
+    var detailHtml = '<div class="sp-detail-wrap">'
+      + '<div class="sp-detail-hero">'
+      +   '<div class="sp-detail-ico">' + emoji + '</div>'
+      +   '<div>'
+      +     '<div class="sp-detail-name">' + _esc(title) + '</div>'
+      +     '<div class="sp-detail-status sp-detail-status-' + statusCls + '">' + statusText + '</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="sp-detail-rows">'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.status', 'Status') + '</span><span class="sp-detail-val sp-detail-val-' + statusCls + '">' + statusLabel + '</span></div>'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.category', 'Category') + '</span><span class="sp-detail-val">' + _esc(catLabel) + '</span></div>'
+      +   '<div class="sp-detail-row"><span class="sp-detail-key">' + _t('panel.stats.date', 'Date') + '</span><span class="sp-detail-val">' + dateStr + '</span></div>'
+      + '</div>'
+      + '<div class="sp-detail-desc">'
+      +   '<div class="sp-detail-desc-label">' + _t('panel.stats.criteria', 'Criteria') + '</div>'
+      +   '<div class="sp-detail-desc-text">' + _esc(badgeObj.desc || _t('panel.stats.noDesc', 'Complete trail achievements to unlock.')) + '</div>'
+      + '</div>'
+      + '<div class="sp-detail-actions">'
+      +   '<button class="stats-btn stats-btn-primary" id="achievements-inspector-share-btn" type="button"><span aria-hidden="true">\u{1F4E4}</span> ' + _t('panel.stats.share', 'Share') + '</button>'
+      + '</div>'
+      + '</div>';
+
+    if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('badge-detail', { title: title, icon: emoji, props: { html: detailHtml, badge: badgeObj } });
+
+      setTimeout(function () {
+        var shareBtn = document.getElementById('achievements-inspector-share-btn');
+        if (shareBtn) {
+          shareBtn.addEventListener('click', function () {
+            if (typeof navigator.share === 'function') {
+              var shareTemplate = _t('panel.stats.shareText', 'I earned the {name} badge on UL Trip Planner!').replace('{name}', title);
+              navigator.share({ title: title, text: shareTemplate }).catch(function () {});
+            } else if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('\u{1F4E4} ' + _t('panel.stats.shareHint', 'Copy your badge URL or take a screenshot to share!'), 'info');
+            }
+          });
+        }
+      }, 60);
+    }
+  }
+
+  function _buildCatMeta(badges) {
+    var catCounts = {};
+    for (var i = 0; i < badges.length; i++) {
+      var cat = badges[i].cat || 'milestone';
+      catCounts[cat] = (catCounts[cat] || 0) + 1;
+    }
+    var catMap = {
+      milestone: { emoji: '\u{1F3C6}', label: _t('panel.stats.cat.milestone', 'Milestone') },
+      distance:  { emoji: '\u{1F4CF}', label: _t('panel.stats.cat.distance', 'Distance') },
+      elevation: { emoji: '\u26F0', label: _t('panel.stats.cat.elevation', 'Elevation') },
+      gear:      { emoji: '\u{1F392}', label: _t('panel.stats.cat.gear', 'Gear') },
+      weather:   { emoji: '\u26C8', label: _t('panel.stats.cat.weather', 'Weather') },
+      social:    { emoji: '\u{1F465}', label: _t('panel.stats.cat.social', 'Social') },
+      time:      { emoji: '\u{1F319}', label: _t('panel.stats.cat.time', 'Time') }
+    };
+    var result = [];
+    for (var key in catCounts) {
+      if (catCounts.hasOwnProperty(key)) {
+        result.push({ id: key, emoji: (catMap[key] || {}).emoji || '\u{1F3C6}', label: (catMap[key] || {}).label || key, count: catCounts[key] });
+      }
+    }
+    result.sort(function (a, b) { return b.count - a.count; });
+    return { counts: catCounts, list: result, total: badges.length };
+  }
+
+  function _buildHtml(props, achievementSnapshot) {
+    var badges = Array.isArray(achievementSnapshot) ? achievementSnapshot : _readAchievements();
+    var stats = _readStats();
+    var earnedCount = 0;
+    for (var i = 0; i < badges.length; i++) {
+      if (badges[i].earned) earnedCount++;
+    }
+    var totalCount = badges.length || 12;
+    var percent = totalCount > 0 ? Math.round((earnedCount / totalCount) * 100) : 0;
+    var level = stats.level || 'Trailblazer';
+    var nearest = _findNearestUnlock(badges, stats);
+    var catMeta = _buildCatMeta(badges);
+
+    // ── Condensed view ──
+    var html = '<div class="sheet-condensed stats-container">';
+
+    html += '<div class="stats-condensed-hero">'
+      + '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
+      + '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
+      + '<div class="stats-condensed-sub">' + _esc(level) + ' \u00B7 ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked') + '</div>'
+      + '</div>';
+
+    // Progress donut
+    html += '<div class="stats-condensed-donut">'
+      + '<div class="stats-cd-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
+      +   '<div class="stats-cd-inner"><div class="stats-cd-pct">' + percent + '%</div></div>'
+      + '</div>'
+      + '<div class="stats-cd-info">'
+      +   '<div class="stats-cd-tier">' + _esc(level) + ' ' + _t('panel.stats.tier', 'Tier') + '</div>'
+      +   '<div class="stats-cd-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievements', 'achievements') + '</div>'
+      + '</div>'
+      + '</div>';
+
+    // Next unlock
+    if (nearest && earnedCount < totalCount) {
+      var b = nearest.badge;
+      var t = nearest.threshold;
+      var remaining = t.type === 'trips' ? Math.max(0, t.target - stats.tripsCount) : Math.max(0, t.target - stats.totalDistance);
+      var pct = Math.min(99, Math.round(nearest.progress * 100));
+      html += '<div class="stats-next-badge">'
+        + '<div class="stats-next-label">' + _t('panel.stats.next', 'NEXT') + '</div>'
+        + '<div class="stats-next-name">' + _esc(b.name || b.id) + '</div>'
+        + '<div class="stats-next-track"><div class="stats-next-fill" style="width:' + pct + '%;"></div></div>'
+        + '</div>';
+    }
+
+    // Empty state
+    if (earnedCount === 0 && totalCount <= 0) {
+      html += '<div class="stats-empty">'
+        + '<div class="stats-empty-icon">\u{1F5FA}</div>'
+        + '<div class="stats-empty-title">' + _t('stats.panel.no.achievements', 'No achievements yet') + '</div>'
+        + '<div class="stats-empty-desc">' + _t('panel.stats.noTripsDesc', 'Log your first trip to unlock achievements and see lifetime stats.') + '</div>'
+        + '</div>';
+    }
+
+    // CTA
+    html += '<div class="stats-cta-row">'
+      + '<button type="button" class="panel-open-full-btn" id="achievements-panel-open-full">'
+      + '<span aria-hidden="true">\u{1F3C6}</span> ' + _t('panel.stats.openFullAch', 'Open Achievements') + ''
+      + '</button></div>'
+      + '</div>'; // end condensed
+
+    // ── Full-only view ──
+    html += '<div class="sheet-full-only"><div class="stats-manager">';
+    html += '<div class="stats-main stats-main-content">';
+
+    // Header
+    var heroHtml = (typeof S.buildHeroBanner === 'function') ? S.buildHeroBanner({
+      classPrefix: 'stats',
+      icon: '\u{1F3C6}',
+      title: _esc(level) + ' ' + _t('panel.stats.level', 'Level'),
+      stats: [
+        { icon: '\u{1F3C6}', value: earnedCount, label: _t('panel.stats.achievements', 'achievements') },
+        { icon: '\u{1F4CF}', value: totalCount, label: _t('panel.stats.total', 'Total'), accent: true }
+      ]
+    }) : '';
+    html += '<div class="stats-header">'
+      + '<div>'
+      +   '<div class="stats-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
+      +   '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + ' \u00B7 ' + _esc(level) + '</div>'
+      + '</div>'
+      + '<div class="header-aside">'
+      +   heroHtml
+      + '</div>'
+      + '</div>';
+
+    // Toolbar
+    html += '<div class="stats-toolbar">'
+      + '<div class="stats-search-wrap">'
+      +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
+      +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
+      + '</div>'
+      + '<button class="stats-btn stats-btn-ghost" id="achievements-refresh-btn" type="button" title="' + _t('panel.stats.refresh', 'Refresh achievements') + '" aria-label="' + _t('panel.stats.refresh', 'Refresh achievements') + '">\u{1F504}</button>'
+      + '</div>';
+
+    // Category chips
+    html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="Badge category filter">'
+      + '<button class="stats-cat-chip active" data-cat="all" type="button">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
+    for (var ci = 0; ci < catMeta.list.length; ci++) {
+      var cat = catMeta.list[ci];
+      html += '<button class="stats-cat-chip" data-cat="' + cat.id + '" type="button">' + cat.emoji + ' ' + cat.label + ' <span class="stats-cat-count">(' + cat.count + ')</span></button>';
+    }
+    html += '</div>';
+
+    // Progress card
+    html += '<div class="stats-progress-card">'
+      + '<div class="stats-progress-row">'
+      +   '<div class="stats-progress-ring" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
+      +     '<div class="stats-progress-inner"><div class="stats-progress-pct">' + percent + '%</div></div>'
+      +   '</div>'
+      +   '<div class="stats-progress-info">'
+      +     '<div class="stats-progress-tier">' + _esc(level) + ' ' + _t('panel.stats.tier', 'Tier') + '</div>'
+      +     '<div class="stats-progress-sub">' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.achievementsUnlocked', 'achievements unlocked') + '</div>'
+      +   '</div>'
+      + '</div>';
+    if (nearest && earnedCount < totalCount) {
+      var nb = nearest.badge;
+      var nt = nearest.threshold;
+      var nRemaining = nt.type === 'trips' ? Math.max(0, nt.target - stats.tripsCount) : Math.max(0, nt.target - stats.totalDistance);
+      var nLabel = nRemaining + ' ' + (nt.type === 'trips' ? _t('panel.stats.moreTrips', 'more trip(s)') : _t('panel.stats.moreKm', 'more km')) + ' ' + _t('panel.stats.toUnlock', 'to unlock') + ' ' + (nb.name || nb.id);
+      var nPct = Math.min(99, Math.round(nearest.progress * 100));
+      html += '<div class="stats-next-badge">'
+        + '<div class="stats-next-label">\u{1F51C} ' + _t('panel.stats.nextAchievement', 'Next Achievement') + '</div>'
+        + '<div class="stats-next-name">' + _esc(nLabel) + '</div>'
+        + '<div class="stats-next-track"><div class="stats-next-fill" style="width:' + nPct + '%;"></div></div>'
+        + '</div>';
+    }
+    html += '</div>'; // end progress card
+
+    // ── BADGE GRID VIEW ──
+    html += '<div id="achievements-grid-view">';
+    html += '<div class="stats-badge-grid">';
+    for (var bi = 0; bi < badges.length; bi++) {
+      var bd = badges[bi];
+      var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
+      var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
+      var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
+      html += '<div class="' + cardCls + '" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
+        + '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
+        + '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
+        + '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
+        + '<div class="' + statusCls + '">' + statusText + '</div>'
+        + '</div>';
+    }
+    html += '</div></div>'; // end badge grid
+
+    html += '</div>'; // end stats-main
+    html += '</div></div>'; // end stats-manager / sheet-full-only
+    return html;
+  }
+
+  function mount(slotEl, props) {
+    if (!slotEl) return;
+    var badges = _readAchievements();
+    slotEl.innerHTML = _buildHtml(props, badges);
+
+    // Open full btn
+    var cta = slotEl.querySelector('#achievements-panel-open-full');
+    if (cta && typeof S.wireOpenFullBtn === 'function') {
+      S.wireOpenFullBtn(slotEl, 'achievements-panel-open-full');
+    } else if (cta) {
+      cta.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+
+    // Refresh button
+    var refreshBtn = slotEl.querySelector('#achievements-refresh-btn');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        mount(slotEl, props);
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Achievements refreshed'), 'info');
+        }
+      });
+    }
+
+    // Search
+    var searchInput = slotEl.querySelector('#achievements-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        var q = searchInput.value.toLowerCase().trim();
+        var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
+        for (var si = 0; si < badgeCards.length; si++) {
+          var txt = badgeCards[si].textContent.toLowerCase();
+          badgeCards[si].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
+        }
+      });
+    }
+
+    // Category chips
+    var catChips = slotEl.querySelectorAll('#achievements-cat-chips .stats-cat-chip');
+    for (var cc = 0; cc < catChips.length; cc++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          catChips.forEach(function (c) { c.classList.remove('active'); });
+          chip.classList.add('active');
+          var cat = chip.getAttribute('data-cat');
+          var items = slotEl.querySelectorAll('.stats-badge-card');
+          for (var ii = 0; ii < items.length; ii++) {
+            items[ii].style.display = (cat === 'all' || items[ii].getAttribute('data-cat') === cat) ? '' : 'none';
+          }
+        });
+      })(catChips[cc]);
+    }
+
+    // Badge card click → side panel update
+    var badgeCards = slotEl.querySelectorAll('.stats-badge-card');
+    for (var bc = 0; bc < badgeCards.length; bc++) {
+      (function (card) {
+        card.addEventListener('click', function () {
+          var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
+          if (!isNaN(idx) && badges[idx]) {
+            _openBadgeDetailSubpanel(badges[idx]);
+            if (typeof window.globalShowToast === 'function') {
+              var name = badges[idx].name || badges[idx].id;
+              var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+              window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
+            }
+          }
+        });
+        card.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            var idx = parseInt(card.getAttribute('data-badge-idx'), 10);
+            if (!isNaN(idx) && badges[idx]) {
+              _openBadgeDetailSubpanel(badges[idx]);
+              if (typeof window.globalShowToast === 'function') {
+                var name = badges[idx].name || badges[idx].id;
+                var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace('{name}', name);
+                window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
+              }
+            }
+          }
+        });
+      })(badgeCards[bc]);
+    }
+  }
+
+  function unmount() {}
+  function refresh(slotEl, props) { mount(slotEl, props); }
+
+  var AchievementsPanel = {
+    mount: mount,
+    unmount: unmount,
+    refresh: refresh,
+    getContent: function (props) { return _buildHtml(props); }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.AchievementsPanel = AchievementsPanel;
+  }
+})();

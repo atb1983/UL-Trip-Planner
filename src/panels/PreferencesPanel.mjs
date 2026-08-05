@@ -3,7 +3,7 @@
  * ======================================================================
  *
  * Thin wrapper that calls the existing rendering functions from
- * src/components/Preferences.html (which are global-scope after the
+ * src/components/PreferencesPanel.html (which are global-scope after the
  * GAS include pipeline inlines them). The adapter contract:
  *
  *   mount(slotEl, props)  — renders full Preferences UI into the slot
@@ -39,7 +39,7 @@ function _preferencesPanelBuildBodyHtml(props) {
   //   - .sheet-full-only → the complete hub via window.getMarkup()
   //     (side-nav + tabs + every section). The .pref-root--fullscreen
   //     class is stamped on so its heights fill the fullscreen sheet.
-  // Both functions are defined in src/components/Preferences.html and are
+  // Both functions are defined in src/components/PreferencesPanel.html and are
   // global-scope after the GAS include pipeline inlines them.
   var markup = '';
   var condensed = '';
@@ -56,7 +56,7 @@ function _preferencesPanelBuildBodyHtml(props) {
     }
   } else if (typeof window !== 'undefined' && console && console.warn) {
     console.warn('[PreferencesPanel] window.getMarkup is not a function — '
-      + 'is src/components/Preferences.html included before PreferencesPanel.mjs?');
+      + 'is src/components/PreferencesPanel.html included before PreferencesPanel.mjs?');
   }
 
   if (typeof window !== 'undefined' && typeof window.getCondensedMarkup === 'function') {
@@ -114,7 +114,7 @@ function preferencesPanelMount(slotEl, props) {
   slotEl.innerHTML = html;
 
   // Wire event handlers — the global wirePreferenceHandlers(root, initialSection)
-  // function is defined in Preferences.html and handles all toggle/save/CTA logic.
+  // function is defined in PreferencesPanel.html and handles all toggle/save/CTA logic.
   var initialSection = (props && props.section) || 'sec-preferences';
 
   // The full panel (.sheet-full-only .pref-root) renders with a "Loading
