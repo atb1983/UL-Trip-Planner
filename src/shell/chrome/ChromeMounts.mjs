@@ -111,7 +111,30 @@ function _computeSunTimes(lat, lon, optDate) {
  * Returns true when the weather plugin is enabled (default).
  */
 function _isWeatherPluginEnabled() {
-  try { return localStorage.getItem('plugin_weather') !== 'false'; } catch (_) { return true; }
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      try { return !!window.globalIsPluginEnabled('weather'); } catch (_) { /* use storage fallback */ }
+    }
+    return localStorage.getItem('plugin_weather') !== 'false';
+  } catch (_) { return true; }
+}
+
+/**
+ * Resolve whether a progressive-setup task's owning plugin is available.
+ * All setup tasks declare their pluginId and pass through this one gate so
+ * disabled extensions never produce reminders, regardless of whether the
+ * task is a missing-key prompt, location prompt, or future setup flow.
+ * Dependency-aware globalIsPluginEnabled is preferred; localStorage is the
+ * same fail-open fallback used by the shell's existing plugin checks.
+ */
+function _isSetupPluginEnabled(pluginId) {
+  if (!pluginId) return true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      try { return !!window.globalIsPluginEnabled(pluginId); } catch (_) { /* use storage fallback */ }
+    }
+    return window.localStorage.getItem('plugin_' + pluginId) !== 'false';
+  } catch (_) { return true; }
 }
 
 /**
@@ -122,6 +145,52 @@ function _isWeatherPluginEnabled() {
  */
 function _isGeolocationPluginEnabled() {
   try { return localStorage.getItem('plugin_geolocation') !== 'false'; } catch (_) { return true; }
+}
+
+/**
+ * The topbar notification badge belongs to the Notifications plugin. Keep
+ * the state check at the shell boundary so every caller (mount, preference
+ * toggle, and cross-tab update) applies the same visual + accessibility
+ * behavior. A missing preference means enabled, matching plugin defaults.
+ */
+function _isNotificationsPluginEnabled() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return !!window.globalIsPluginEnabled('notifications');
+    }
+    return localStorage.getItem('plugin_notifications') !== 'false';
+  } catch (_) { return true; }
+}
+
+/**
+ * The footer network badge belongs to the Network Control plugin. Use the
+ * catalog's effective gate when available so tier and dependencies are
+ * respected; the stored flag remains the compatibility fallback for early
+ * boot and test contexts. Missing state defaults to enabled, matching the
+ * catalog's normal plugin behavior.
+ */
+function _isNetworkPluginEnabled() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      try { return !!window.globalIsPluginEnabled('network'); } catch (_) { /* use storage fallback */ }
+    }
+    return localStorage.getItem('plugin_network') !== 'false';
+  } catch (_) { return true; }
+}
+
+function _setTopbarNotificationVisibility(notificationBadge, enabled) {
+  if (!notificationBadge) return;
+  if (!enabled) {
+    notificationBadge.hidden = true;
+    notificationBadge.style.display = 'none';
+    notificationBadge.setAttribute('aria-hidden', 'true');
+    notificationBadge.setAttribute('tabindex', '-1');
+    return;
+  }
+  notificationBadge.hidden = false;
+  notificationBadge.style.display = '';
+  notificationBadge.removeAttribute('aria-hidden');
+  notificationBadge.removeAttribute('tabindex');
 }
 
 function _setTopbarLocationVisibility(locationBadge, enabled) {
@@ -137,6 +206,34 @@ function _setTopbarLocationVisibility(locationBadge, enabled) {
   locationBadge.hidden = false;
   locationBadge.removeAttribute('aria-hidden');
   locationBadge.removeAttribute('tabindex');
+}
+
+function _setFooterNetworkVisibility(networkRoot, enabled) {
+  if (!networkRoot) return;
+  var dot = typeof networkRoot.querySelector === 'function'
+    ? networkRoot.querySelector('#footer-status-dot')
+    : null;
+  if (!enabled) {
+    networkRoot.classList.add('network-plugin-disabled');
+    networkRoot.hidden = true;
+    networkRoot.style.display = 'none';
+    networkRoot.setAttribute('aria-hidden', 'true');
+    if (dot) {
+      dot.hidden = true;
+      dot.setAttribute('aria-hidden', 'true');
+      dot.setAttribute('tabindex', '-1');
+    }
+    return;
+  }
+  networkRoot.classList.remove('network-plugin-disabled');
+  networkRoot.hidden = false;
+  networkRoot.style.display = '';
+  networkRoot.removeAttribute('aria-hidden');
+  if (dot) {
+    dot.hidden = false;
+    dot.removeAttribute('aria-hidden');
+    dot.removeAttribute('tabindex');
+  }
 }
 
 /**
@@ -508,6 +605,12 @@ if (typeof window !== 'undefined') {
     showNewUser = (mockScenario === 'new-user');
   }
 
+  // Keep both the progressive card and its standalone fallbacks behind the
+  // same dependency gate. A missing key is actionable only when the owning
+  // extension is enabled; otherwise the user intentionally opted out.
+  const showNoLocationTask = showNoLocation && _isSetupPluginEnabled('geolocation');
+  const showApiKeyTask = showApiKey && _isSetupPluginEnabled('weather');
+
   let locale = 'en';
   if (typeof window !== 'undefined') {
     locale = window.__tripDesignerLocale || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale()) || 'en';
@@ -533,7 +636,7 @@ if (typeof window !== 'undefined') {
   // Existing panel CTAs remain the source of truth for each task.
   const setupCardDismissed = _isSetupBannerDismissed('setup-card');
   const showSetupCard = viewType === 'dashboard'
-    && (showNewUser || showNoLocation || showApiKey)
+    && (showNewUser || showNoLocationTask || showApiKeyTask)
     && !setupCardDismissed;
   if (showSetupCard) {
     const escapeSetupText = function (value) {
@@ -553,9 +656,10 @@ if (typeof window !== 'undefined') {
         || 'en';
       return locale === 'es' ? esValue : enValue;
     };
-    const tasks = [];
-    if (showNoLocation) {
-      tasks.push({
+    const taskCandidates = [];
+    if (showNoLocationTask) {
+      taskCandidates.push({
+        pluginId: 'geolocation',
         id: 'location',
         icon: window.UL_ICONS.pin,
         title: setupT('setup.card.location.title', 'Set your home base', 'Define tu base de operaciones'),
@@ -564,8 +668,9 @@ if (typeof window !== 'undefined') {
         action: setupT('setup.card.location.action', 'Set location', 'Definir ubicación')
       });
     }
-    if (showApiKey) {
-      tasks.push({
+    if (showApiKeyTask) {
+      taskCandidates.push({
+        pluginId: 'weather',
         id: 'weather',
         icon: window.UL_ICONS.key,
         title: setupT('setup.card.weather.title', 'Enable live weather', 'Activar el tiempo en directo'),
@@ -575,9 +680,9 @@ if (typeof window !== 'undefined') {
       });
     }
     const tier = typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() : 'basic';
-    const gearPluginEnabled = !window.localStorage || window.localStorage.getItem('plugin_gearInventory') !== 'false';
-    if (showNewUser && tier === 'pro' && gearPluginEnabled) {
-      tasks.push({
+    if (showNewUser && tier === 'pro') {
+      taskCandidates.push({
+        pluginId: 'gearInventory',
         id: 'gear',
         icon: window.UL_ICONS.camp,
         title: setupT('setup.card.gear.title', 'Set up your gear library', 'Configura tu biblioteca de equipo'),
@@ -586,6 +691,11 @@ if (typeof window !== 'undefined') {
         action: setupT('setup.card.gear.action', 'Open gear library', 'Abrir biblioteca de equipo')
       });
     }
+    // Keep this filter as the final safety net: future setup tasks can be
+    // added to taskCandidates with an owner without duplicating gate logic.
+    const tasks = taskCandidates.filter(function (task) {
+      return _isSetupPluginEnabled(task.pluginId);
+    });
     if (tasks.length > 0) {
       const title = setupT('setup.card.title', 'Finish setting up your workspace', 'Termina de configurar tu espacio de trabajo');
       const subtitle = setupT('setup.card.subtitle', 'You can do these whenever you’re ready. Your dashboard works without completing them.', 'Puedes hacerlo cuando quieras. Tu panel funciona aunque no completes estos pasos.');
@@ -646,7 +756,7 @@ if (typeof window !== 'undefined') {
     return;
   }
 
-  if (showNoLocation && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-location')) {
+  if (showNoLocationTask && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-location')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--loc';
     banner.id = 'no-location-banner';
@@ -687,7 +797,7 @@ if (typeof window !== 'undefined') {
 
   // The dashboard owns the weather/API-key reminder. Other views (including
   // Trip Designer) must not repeat a banner already shown in the dashboard.
-  if (viewType === 'dashboard' && showApiKey && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
+  if (viewType === 'dashboard' && showApiKeyTask && !showSetupCard && !setupCardDismissed && !_isSetupBannerDismissed('no-api-key')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';
@@ -977,6 +1087,16 @@ function globalMountTopbar(container) {
       </div>
     </div>
   `;
+
+  // The markup starts hidden to avoid a flash before plugin state is known.
+  // Resolve it immediately after mount so an enabled plugin is not left
+  // invisible when the observer evaluated before the topbar existed.
+  try {
+    _setTopbarNotificationVisibility(
+      container.querySelector('#topbar-notifications'),
+      _isNotificationsPluginEnabled()
+    );
+  } catch (_) { /* best-effort */ }
 
   // Set initial body tier class based on current state
   if (typeof window.globalApplyTierClasses === 'function') {
@@ -1540,7 +1660,13 @@ function globalMountFooter(container) {
       const pop = document.getElementById('footer-net-popover');
       if (pop) {
         pop.setAttribute('hidden', '');
-        if (pop.parentNode && pop.parentNode !== container) pop.parentNode.removeChild(pop);
+        // Keep the freshly rendered popover in the footer. Only move a
+        // popover back when it was deliberately moved to body while open;
+        // otherwise the first render must not delete its own trigger target.
+        if (pop.parentNode === document.body) {
+          if (container && typeof container.appendChild === 'function') container.appendChild(pop);
+          else pop.parentNode.removeChild(pop);
+        }
       }
       const dot = container ? container.querySelector('#footer-status-dot') : null;
       if (dot) dot.setAttribute('aria-expanded', 'false');
@@ -1548,6 +1674,7 @@ function globalMountFooter(container) {
   };
   const _openNetPopover = function (dot) {
     try {
+      if (!_isNetworkPluginEnabled()) return;
       if (typeof document === 'undefined' || !document.body || !dot) return;
       let pop = document.getElementById('footer-net-popover');
       if (!pop) {
@@ -1644,7 +1771,7 @@ function globalMountFooter(container) {
         </span>
         <span class="footer-net" id="footer-net">
           <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="online"
-            aria-haspopup="true" aria-expanded="false" aria-label="${safeNetAria}"
+            aria-haspopup="true" aria-expanded="false" aria-controls="footer-net-popover" aria-label="${safeNetAria}"
             data-i18n-aria-label="shell.network.aria">
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
             <span class="topbar-status-dot-label">${safeNetLabel}</span>
@@ -1699,6 +1826,8 @@ function globalMountFooter(container) {
     // pattern as rail-ctx-menu) — a child of the footer would be clipped.
     try {
       _closeNetPopover(); // clean any popover orphaned in body by a prior open
+      const netRoot = container.querySelector('#footer-net');
+      _setFooterNetworkVisibility(netRoot, _isNetworkPluginEnabled());
       const netDot = container.querySelector('#footer-status-dot');
       if (netDot && netDot.getAttribute('data-td-net-wired') !== 'true') {
         netDot.addEventListener('click', function (ev) {
@@ -1719,6 +1848,18 @@ function globalMountFooter(container) {
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(render);
   }
+  // Expose a narrow refresh seam for the plugin manager. Preference toggles
+  // update local state synchronously, so the footer must react in the same
+  // tick instead of waiting for a full shell remount.
+  try {
+    TripDialed.register('globalRefreshFooterNetworkState', function () {
+      const netRoot = container.querySelector('#footer-net');
+      const enabled = _isNetworkPluginEnabled();
+      _setFooterNetworkVisibility(netRoot, enabled);
+      if (!enabled) _closeNetPopover();
+    });
+  } catch (_) { /* best-effort */ }
+
   // Live network state — refresh the dot LED + label + popover values from
   // ConnectionMonitor on every snapshot change (subscribe once per mount;
   // the callbacks re-query the current DOM nodes so re-renders stay in sync).
@@ -1892,27 +2033,16 @@ function globalMountKeyboardShortcuts() {
 })();
 
 // ── Notification bell visibility (plugin toggle) ───────────────────────
-// Hide by default when the notifications plugin is disabled. Show when
-// enabled via the plugin toggle or on initial mount.
+// The topbar owns the badge, while Preferences owns the persisted toggle.
+// React to the canonical same-tab event and the browser storage event for
+// other tabs; the mount path above also resolves the initial state.
 (function globalMountNotificationsPluginObserver() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  var _cachedNotifOn = null;
-  var _initializedNotif = false;
   function _refreshNotifBadgeVisibility() {
     try {
-      var notifOn = localStorage.getItem('plugin_notifications') !== 'false';
       var notifBell = document.getElementById('topbar-notifications');
       if (!notifBell) return;
-      if (!_initializedNotif) {
-        _cachedNotifOn = notifOn;
-        _initializedNotif = true;
-        if (notifOn) notifBell.style.display = '';
-        return;
-      }
-      if (notifOn !== _cachedNotifOn) {
-        _cachedNotifOn = notifOn;
-        notifBell.style.display = notifOn ? '' : 'none';
-      }
+      _setTopbarNotificationVisibility(notifBell, _isNotificationsPluginEnabled());
     } catch (_) { /* best-effort */ }
   }
   try {
@@ -1920,8 +2050,17 @@ function globalMountKeyboardShortcuts() {
       if (e.key === 'plugin_notifications') _refreshNotifBadgeVisibility();
     });
   } catch (_) { /* best-effort */ }
+  try {
+    if (window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+      window.globalAppEventBus.on('plugin:toggled', function (payload) {
+        var ids = payload && Array.isArray(payload.pluginIds)
+          ? payload.pluginIds
+          : [payload && (payload.pluginId || payload.id)];
+        if (ids.indexOf('notifications') !== -1) _refreshNotifBadgeVisibility();
+      });
+    }
+  } catch (_) { /* best-effort */ }
   _refreshNotifBadgeVisibility();
-  setInterval(_refreshNotifBadgeVisibility, 2000);
 })();
 
 // Auto-register with the shell registry when this module evaluates.

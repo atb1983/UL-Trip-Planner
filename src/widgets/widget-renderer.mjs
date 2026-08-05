@@ -57,12 +57,13 @@
       var activeCat = opts.category || persistedCategory || 'all';
       var groupBy = opts.groupBy || window._wgGroupBy || 'category';
       window._wgGroupBy = groupBy;
-      var categories = _buildCategories(groupBy);
+      var categories = _buildCategories(groupBy, true);
 
-      // P165 gallery gate — only show widgets whose owning plugin is
-      // enabled (mirrors the condensed panel's _getEnabledCatalogue).
-      var available = (typeof window.__wg.enabledWidgets === 'function')
-        ? window.__wg.enabledWidgets() : WIDGETS;
+      // The gallery is a discovery surface: retain plugin-unavailable
+      // widgets so users can see locked features and their owning dependency.
+      // Dashboard mounting still uses enabledWidgets().
+      var available = (typeof window.__wg.galleryWidgets === 'function')
+        ? window.__wg.galleryWidgets() : WIDGETS;
 
       // Filter — matching field depends on group-by mode
       var filtered = available.filter(function (w) {
@@ -97,7 +98,11 @@
         itemsHtml = _buildGridView(filtered, visState, activeCat, groupBy);
       }
 
-      var visibleCount = available.filter(function (w) { return !!visState[w.id]; }).length;
+      // Visibility is still persisted only for enabled widgets. A stale
+      // visibility entry must not make a disabled dependency look enabled.
+      var enabled = (typeof window.__wg.enabledWidgets === 'function')
+        ? window.__wg.enabledWidgets() : available;
+      var visibleCount = enabled.filter(function (w) { return !!visState[w.id]; }).length;
 
       container.innerHTML =
         '<div class="wg-gallery">'
@@ -159,7 +164,7 @@
       + '</div>'
       // ── Footer ──
         + '<div class="wg-footer">'
-        + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + available.length + ' ' + S.t('widget.gallery.visible', 'visible') + '</span>'
+        + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + enabled.length + ' ' + S.t('widget.gallery.visible', 'visible') + '</span>'
         + '<span class="wg-save-badge" id="wg-save-badge">\u2713 ' + S.t('widget.gallery.saved', 'Saved') + '</span>'
         + '</div>'
          + '</div>';
@@ -168,6 +173,16 @@
       if (typeof window.__wgRender_postRender === 'function') {
         window.__wgRender_postRender(container, opts);
       }
+      // Reconcile the Widgets rail badge whenever the gallery is opened or
+      // re-rendered. This covers stale counts from visibility changes made
+      // before the rail mounted, in addition to the toggle-time refresh in
+      // widget-persistence.mjs.
+      try {
+        if (typeof window !== 'undefined' &&
+            typeof window.globalRefreshSidebarBadges === 'function') {
+          window.globalRefreshSidebarBadges();
+        }
+      } catch (_) { /* rail may not be mounted yet */ }
     }
 
     // ── Grid view builder (grouped by category) ────────────────────
@@ -230,13 +245,19 @@
         var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
         // Pro-tier widgets are locked (badge + disabled toggle) for
         // Basic users — shown, not hidden, so the gate is discoverable.
-        var locked = (typeof window.__wg.isLocked === 'function')
+        var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
+        var dependencyLocked = (typeof window.__wg.isPluginUnavailable === 'function')
+          ? window.__wg.isPluginUnavailable(w) : false;
+        var locked = tierLocked || dependencyLocked;
+        var lockHint = dependencyLocked
+          ? ((PLUGIN_LABELS[w.pluginId] || w.pluginId || 'Required plugin') + ' plugin required')
+          : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
         var proBadge = locked
-          ? '<span class="wg-pro-badge" title="' + S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') + '">\ud83d\udc51 ' + S.t('widget.gallery.pro', 'Pro') + '</span>'
+          ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
           + '<div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div>'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
@@ -329,10 +350,16 @@
       var showPluginCol = !isGrouped;
       return widgets.map(function (w) {
         var on = !!visState[w.id];
-        var locked = (typeof window.__wg.isLocked === 'function')
+        var tierLocked = (typeof window.__wg.isLocked === 'function')
           ? window.__wg.isLocked(w) : false;
+        var dependencyLocked = (typeof window.__wg.isPluginUnavailable === 'function')
+          ? window.__wg.isPluginUnavailable(w) : false;
+        var locked = tierLocked || dependencyLocked;
+        var lockHint = dependencyLocked
+          ? ((PLUGIN_LABELS[w.pluginId] || w.pluginId || 'Required plugin') + ' plugin required')
+          : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
         var proBadge = locked
-          ? '<span class="wg-pro-badge" title="' + S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable') + '">\ud83d\udc51 ' + S.t('widget.gallery.pro', 'Pro') + '</span>'
+          ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
         return '<td class="wg-td-chk"><div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div></td>'
           + '<td class="wg-td-icon">' + w.icon + '</td>'

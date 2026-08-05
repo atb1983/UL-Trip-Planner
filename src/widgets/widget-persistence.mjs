@@ -57,6 +57,20 @@
       return WIDGETS.filter(function (w) { return _pluginEnabled(w.pluginId); });
     }
 
+    /**
+     * The full catalogue for discovery surfaces such as the Widget Gallery.
+     * Unlike dashboard availability, the gallery must retain disabled or
+     * tier-gated widgets so users can discover the feature and its dependency.
+     */
+    function _galleryWidgets() {
+      return WIDGETS.slice();
+    }
+
+    /** True when a widget's owning plugin is unavailable to this user. */
+    function _isPluginUnavailable(w) {
+      return !!(w && w.pluginId && !_pluginEnabled(w.pluginId));
+    }
+
     // ── Sorting state ──────────────────────────────────────────────
 
     var VIEW_KEY = 'td_widget_view';
@@ -122,8 +136,8 @@
     /** Toggle a single widget on/off — DOM mutation + save + dashboard sync. */
     function _softToggle(container, widgetId) {
       var w = WIDGETS.find(function (d) { return d.id === widgetId; });
-      // Defense-in-depth: never toggle a Pro-locked widget for a Basic user.
-      if (_isLocked(w)) return;
+      // Defense-in-depth: never toggle a Pro-locked or unavailable widget.
+      if (_isLocked(w) || _isPluginUnavailable(w)) return;
       var vis = _loadVis();
       vis[widgetId] = !vis[widgetId];
       _saveVis(vis);
@@ -147,6 +161,15 @@
       // Sync dashboard grid for grid-type widgets only (floating widgets
       // aren't in the dashboard grid, so the arrange call is wasted work).
       if (_isGridWidget(widgetId)) _syncDashboard();
+      // Keep the Widgets rail badge in sync with the same visibility change.
+      // The bridge is optional during early boot; the next sidebar refresh
+      // will reconcile the count once the rail has mounted.
+      try {
+        if (typeof window !== 'undefined' &&
+            typeof window.globalRefreshSidebarBadges === 'function') {
+          window.globalRefreshSidebarBadges();
+        }
+      } catch (_) { /* sidebar may not be mounted yet */ }
     }
 
     /** Check if a widget ID belongs to a dashboard grid slot. */
@@ -202,14 +225,15 @@
       });
     }
 
-    /** Build dynamic category/plugin list from the enabled widgets, respecting
-     *  the active group-by mode. When groupBy is 'plugin', chips show plugin
-     *  IDs/labels instead of widget categories. When 'none', only 'All'
-     *  is shown. Defaults to 'category'. Widgets whose owning plugin is
-     *  disabled are excluded so chips and counts reflect what's available. */
-    function _buildCategories(groupBy) {
+    /** Build dynamic category/plugin list, respecting the active group-by mode.
+     *  Dashboard callers use the plugin-gated list by default; the gallery
+     *  passes includeUnavailable so locked dependency widgets are filterable. */
+    function _buildCategories(groupBy, includeUnavailable) {
       groupBy = groupBy || 'category';
-      var enabled = _enabledWidgets();
+      // Gallery chips may include locked dependency widgets so a disabled
+      // plugin remains discoverable. Dashboard consumers keep the default
+      // plugin-gated list.
+      var enabled = includeUnavailable ? _galleryWidgets() : _enabledWidgets();
       // Group-by Off — only 'All' chip
       if (groupBy === 'none') {
         return [{ id: 'all', label: 'All', count: enabled.length }];
@@ -287,6 +311,8 @@
       // Plugin enablement + tier gates (shared with the renderer)
       pluginEnabled: _pluginEnabled,
       enabledWidgets: _enabledWidgets,
+      galleryWidgets: _galleryWidgets,
+      isPluginUnavailable: _isPluginUnavailable,
       isProUser: _isProUser,
       isLocked: _isLocked,
 

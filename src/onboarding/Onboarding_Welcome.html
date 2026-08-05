@@ -1431,10 +1431,18 @@
     });
     const masterData = window.GearDataImporter.parseCSV(masterCsvText);
     const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+    const prepareDefaultGearRows = window.globalPrepareDefaultGearRows;
+    const safeMasterData = typeof prepareDefaultGearRows === 'function'
+      ? prepareDefaultGearRows(masterData)
+      : null;
+    const seedRows = typeof prepareDefaultGearRows === 'function'
+      ? prepareDefaultGearRows(master2D)
+      : null;
+    if (!safeMasterData || !seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
 
     reportProgress(60, "Caching Master Gear Pack...");
-    await window.GearDataImporter.cacheData('Master Gear', masterData);
-    await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+    await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
+    await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
     window.API.rpc('importGearItemsBulk', masterData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 

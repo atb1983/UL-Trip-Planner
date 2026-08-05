@@ -395,6 +395,82 @@
     _inspirationInitLongPressHandlers();
   }
 
+  // Optional inspiration data is capability-driven. Keep this listener on the
+  // canonical app bus so enabling/disabling a dependency in Preferences
+  // refreshes the plan immediately without making the cache layer poll.
+  function _inspirationInvalidatePluginCaches(pluginIds) {
+    const ids = Array.isArray(pluginIds) ? pluginIds : [pluginIds];
+    const keys = [];
+    if (ids.indexOf('locations') !== -1) {
+      keys.push(
+        'insp_cache_favorites',
+        'insp_cache_favorites_timestamp',
+        'insp_cache_nearby',
+        'insp_cache_nearby_lat',
+        'insp_cache_nearby_lon'
+      );
+    }
+    if (ids.indexOf('celestial') !== -1) {
+      keys.push('insp_cache_astro_v3', 'insp_cache_astro_v3_timestamp');
+    }
+    keys.forEach(function (key) {
+      try { localStorage.removeItem(key); } catch (_e) { /* best-effort */ }
+    });
+  }
+
+  let _inspirationPluginRefreshBound = false;
+  function _inspirationInitPluginRefreshListener() {
+    if (_inspirationPluginRefreshBound) return;
+    const bus = window.globalAppEventBus;
+    if (!bus || typeof bus.on !== 'function') return;
+    _inspirationPluginRefreshBound = true;
+    bus.on('plugin:toggled', function (payload) {
+      const ids = payload && Array.isArray(payload.pluginIds)
+        ? payload.pluginIds
+        : [payload && (payload.pluginId || payload.id)];
+      const hasRelevantPlugin = ids.some(function (id) {
+        return id === 'celestial' || id === 'locations' || id === 'inspiration';
+      });
+      if (!hasRelevantPlugin) return;
+      // Enabling a source must fetch fresh data rather than treating data
+      // collected under the previous capability set as current. This also
+      // prevents stale favourites/nearby data from leaking after a toggle.
+      _inspirationInvalidatePluginCaches(ids);
+      if (typeof window.globalRefreshInspiration === 'function' &&
+          _inspirationIsPluginEnabled('inspiration')) {
+        window.globalRefreshInspiration();
+      }
+    });
+  }
+  _inspirationInitPluginRefreshListener();
+
+  function _inspirationIsPluginEnabled(pluginId) {
+    if (typeof window.globalIsPluginEnabled === 'function') {
+      try { return !!window.globalIsPluginEnabled(pluginId); } catch (_e) { return false; }
+    }
+    return localStorage.getItem('plugin_' + pluginId) !== 'false';
+  }
+
+  function _inspirationDataCapabilities(userCoords) {
+    // Both favourites and nearby discovery are owned by Location Services.
+    // The dependency-aware global check also handles tier and catalog rules.
+    const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
+    const locationsEnabled = _inspirationIsPluginEnabled('locations');
+    return {
+      favorites: locationsEnabled,
+      // Nearby discovery cannot produce useful results without coordinates,
+      // even when the Location Services plugin itself is enabled.
+      nearby: locationsEnabled && hasCoords,
+      astro: _inspirationIsPluginEnabled('celestial')
+    };
+  }
+
+  // The bus is included before this legacy script in the shell, but retry once
+  // after DOM ready for partial/embedded surfaces that load it later.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _inspirationInitPluginRefreshListener);
+  }
+
   function _renderInspirationCardHtml(choice) {
     if (!choice) return '';
     // Phase 39 PR-N (closing pass): escape user-facing fields to prevent
@@ -581,12 +657,14 @@
       // Fallback: if somehow none are visible, enable all
       const enabledActivities = visibleActivities.length > 0 ? visibleActivities : Object.keys(ACTIVITY_PROPS);
 
+    const dataCapabilities = _inspirationDataCapabilities(userCoords);
     const inspSettings = {
-      celestial: localStorage.getItem('insp_celestial') !== 'false',
+      // User category preferences cannot re-enable a disabled dependency.
+      celestial: localStorage.getItem('insp_celestial') !== 'false' && dataCapabilities.astro,
       moon: localStorage.getItem('insp_moon') !== 'false',
       activities: localStorage.getItem('insp_activities') !== 'false',
-      favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false',
+      favorites: localStorage.getItem('insp_favorites') !== 'false' && dataCapabilities.favorites,
+      discovery: localStorage.getItem('insp_discovery') !== 'false' && dataCapabilities.nearby,
       savedRoutes: localStorage.getItem('insp_savedRoutes') !== 'false'
       // Phase 155b PR-N — 'tips' removed from inspSettings. Mission tips
       // now live in the dedicated FloatingMissionTips widget which checks
@@ -1049,16 +1127,26 @@
       isNearbyFresh = true;
     }
 
-    if (isFavsFresh && isAstroFresh && isNearbyFresh) {
+    const hasOptionalDataSource = dataCapabilities.favorites || dataCapabilities.astro || dataCapabilities.nearby;
+    const dataReady = (!dataCapabilities.favorites || !!isFavsFresh)
+      && (!dataCapabilities.astro || !!isAstroFresh)
+      && (!dataCapabilities.nearby || !!isNearbyFresh);
+
+    if (!hasOptionalDataSource) {
+      // All optional providers are unavailable. Generate from local inputs
+      // only; do not report a misleading cache hit or make an empty RPC.
+      handleAllData([], [], {}, true);
+    } else if (dataReady) {
       console.log("> [INSPIRATION] Client-side cache hit. Rendering from cache.");
-      const favs = JSON.parse(cachedFavs);
-      const astro = JSON.parse(cachedAstro);
+      const favs = JSON.parse(cachedFavs || '[]');
+      const astro = JSON.parse(cachedAstro || '{}');
       const nearby = JSON.parse(cachedNearby || '[]');
       handleAllData(favs, nearby, astro, true);
     } else {
-      const fetchFavs = !isFavsFresh;
-      const fetchAstro = !isAstroFresh;
-      const fetchNearby = !isNearbyFresh;
+      // Never ask the RPC for a source whose owning plugin is unavailable.
+      const fetchFavs = dataCapabilities.favorites && !isFavsFresh;
+      const fetchAstro = dataCapabilities.astro && !isAstroFresh;
+      const fetchNearby = dataCapabilities.nearby && !isNearbyFresh;
 
       console.log(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
 
@@ -1075,15 +1163,15 @@
         .then(data => {
           clearTimeout(loadTimeout);
           // Store fresh data in client-side cache
-          if (data.favoritePlaces) {
+          if (fetchFavs && data.favoritePlaces) {
             localStorage.setItem('insp_cache_favorites', JSON.stringify(data.favoritePlaces));
             localStorage.setItem('insp_cache_favorites_timestamp', Date.now().toString());
           }
-          if (data.astroEventsData) {
+          if (fetchAstro && data.astroEventsData) {
             localStorage.setItem('insp_cache_astro_v3', JSON.stringify(data.astroEventsData));
             localStorage.setItem('insp_cache_astro_v3_timestamp', Date.now().toString());
           }
-          if (data.discoveryPlaces) {
+          if (fetchNearby && data.discoveryPlaces) {
             localStorage.setItem('insp_cache_nearby', JSON.stringify(data.discoveryPlaces));
             localStorage.setItem('insp_cache_nearby_lat', userCoords?.lat || '');
             localStorage.setItem('insp_cache_nearby_lon', userCoords?.lon || '');

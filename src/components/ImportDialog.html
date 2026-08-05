@@ -544,7 +544,11 @@
             const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
             const text = await res.text();
             const parsed2D = parseSimpleCSV(text);
-            await window.API.rpc('seedCategoryServer', 'Master Gear', parsed2D);
+            const seedRows = typeof window.globalPrepareDefaultGearRows === 'function'
+              ? window.globalPrepareDefaultGearRows(parsed2D)
+              : null;
+            if (!seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
+            await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
             if (typeof window.GearDataImporter !== 'undefined') {
               const parsedData = window.GearDataImporter.parseCSV(text);
               await window.GearDataImporter.cacheData('Master Gear', parsedData);

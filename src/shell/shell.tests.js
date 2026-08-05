@@ -104,7 +104,12 @@ const combined =
   ';globalThis.globalRightInspector = globalRightInspector;\n' +
   ';globalThis.globalMountShell = globalMountShell;\n' +
   ';globalThis._renderTopbarWeatherState = _renderTopbarWeatherState;\n' +
-  ';globalThis._setTopbarLocationVisibility = _setTopbarLocationVisibility;\n';
+  ';globalThis._setTopbarLocationVisibility = _setTopbarLocationVisibility;\n' +
+  ';globalThis._isNotificationsPluginEnabled = _isNotificationsPluginEnabled;\n' +
+  ';globalThis._setTopbarNotificationVisibility = _setTopbarNotificationVisibility;\n' +
+  ';globalThis._isNetworkPluginEnabled = _isNetworkPluginEnabled;\n' +
+  ';globalThis._setFooterNetworkVisibility = _setFooterNetworkVisibility;\n' +
+  ';globalThis._isSetupPluginEnabled = _isSetupPluginEnabled;\n';
 
 // ─── Mock DOM + Window for sandbox ──────────────────────────────────────────
 //
@@ -918,8 +923,53 @@ async function runTests() {
       'setup card has one persistent dismiss path');
     t.assert(chromeSrc.includes('setup-card-footer-dismiss'),
       'footer "Dismiss all" is the single dismiss affordance');
-    t.assert(/if \(viewType === 'dashboard' && showApiKey && !showSetupCard/.test(chromeSrc),
-      'API-key reminder banner is restricted to the dashboard view');
+    t.assert(/if \(viewType === 'dashboard' && showApiKeyTask && !showSetupCard/.test(chromeSrc),
+      'API-key reminder banner is restricted to the dashboard view and enabled Weather plugin');
+    t.assert(chromeSrc.includes("pluginId: 'weather'")
+      && chromeSrc.includes("pluginId: 'geolocation'")
+      && chromeSrc.includes("pluginId: 'gearInventory'"),
+      'all setup tasks declare their owning plugin for shared enablement gating');
+    t.assert(chromeSrc.includes('const taskCandidates = []')
+      && chromeSrc.includes('taskCandidates.filter(function (task)'),
+      'setup tasks pass through one final dependency filter');
+
+    // Runtime regression for the shared gate: disabled extensions suppress
+    // every owned setup task, while enabled extensions keep actionable
+    // missing-key/location reminders available.
+    {
+      const store = {
+        plugin_weather: 'false',
+        plugin_geolocation: 'false',
+        plugin_gearInventory: 'false',
+      };
+      const gateSb = buildSandbox({
+        document: buildMockDocument(),
+        window: buildMockWindow({ localStorageState: store }),
+      });
+      gateSb.localStorage = gateSb.window.localStorage;
+      vm.runInContext(combined, gateSb);
+      t.assert(gateSb._isSetupPluginEnabled('weather') === false,
+        'shared setup gate hides disabled Weather');
+      t.assert(gateSb._isSetupPluginEnabled('geolocation') === false,
+        'shared setup gate hides disabled Geolocation');
+      t.assert(gateSb._isSetupPluginEnabled('gearInventory') === false,
+        'shared setup gate hides disabled Gear');
+      store.plugin_weather = 'true';
+      t.assert(gateSb._isSetupPluginEnabled('weather') === true,
+        'shared setup gate keeps enabled Weather actionable');
+      t.assert(gateSb._isSetupPluginEnabled('future-plugin') === true,
+        'missing plugin preference fails open for future setup tasks');
+
+      // A failing global helper must still honor an explicit disabled
+      // preference instead of falling through to a visible reminder.
+      const throwingWindow = buildMockWindow({ localStorageState: { plugin_weather: 'false' } });
+      throwingWindow.globalIsPluginEnabled = () => { throw new Error('plugin registry not ready'); };
+      const throwingSb = buildSandbox({ window: throwingWindow });
+      throwingSb.localStorage = throwingSb.window.localStorage;
+      vm.runInContext(combined, throwingSb);
+      t.assert(throwingSb._isSetupPluginEnabled('weather') === false,
+        'setup gate honors disabled storage when the global plugin helper throws');
+    }
 
     // Weather plugin disabled state must beat the pill's inline-flex !important
     // geometry rule and must remove the control from the accessibility tree.
@@ -999,6 +1049,85 @@ async function runTests() {
     runtimeSb.window.globalRenderScenarioBanners(runtimeCanvas, '.trip-designer-hero', 'designing');
     t.assert(inserted === false,
       'Trip Designer view does not insert the dashboard API-key banner at runtime');
+
+    // Runtime regression for the actual setup-card renderer: a disabled
+    // Weather plugin must produce no setup card or standalone key banner;
+    // re-enabling it must restore the actionable weather task. This checks
+    // the full render path rather than only the shared predicate.
+    {
+      const pluginState = { weather: false };
+      const setupDocument = {
+        createElement() {
+          return {
+            className: '',
+            id: '',
+            innerHTML: '',
+            classList: { add() {}, remove() {} },
+            setAttribute() {},
+            querySelectorAll() { return []; },
+            querySelector() { return null; },
+          };
+        },
+      };
+      const setupCanvas = {
+        querySelector(selector) { return selector === '.trip-designer-hero' ? setupHero : null; },
+        querySelectorAll() { return []; },
+      };
+      let insertedSetupNode = null;
+      const setupHero = { parentNode: { insertBefore(node) { insertedSetupNode = node; } } };
+      const setupWindow = buildMockWindow({
+        localStorageState: { mock_scenario: 'missing-key' },
+      });
+      setupWindow.globalIsPluginEnabled = (pluginId) => pluginState[pluginId] !== false;
+      setupWindow.UserStatsRepository = { get: () => ({ tripsCount: 1 }) };
+      const setupSb = buildSandbox({
+        document: setupDocument,
+        window: setupWindow,
+      });
+      setupSb.localStorage = setupSb.window.localStorage;
+      vm.runInContext(combined, setupSb);
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode === null,
+        'disabled Weather produces no setup card or standalone API-key reminder');
+
+      pluginState.weather = true;
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode !== null
+        && insertedSetupNode.innerHTML.indexOf('data-setup-task="weather"') !== -1
+        && insertedSetupNode.innerHTML.indexOf('Enable live weather') !== -1,
+        'enabled Weather restores the missing-key setup task');
+
+      // The same contract applies to the location task.
+      pluginState.weather = false;
+      pluginState.geolocation = false;
+      insertedSetupNode = null;
+      setupSb.window.localStorage.setItem('mock_scenario', 'no-location');
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode === null,
+        'disabled Geolocation produces no location setup task');
+
+      pluginState.geolocation = true;
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode !== null
+        && insertedSetupNode.innerHTML.indexOf('data-setup-task="location"') !== -1,
+        'enabled Geolocation restores the location setup task');
+
+      // Gear is a Pro-only first-session task and follows the same owner gate.
+      pluginState.gearInventory = false;
+      insertedSetupNode = null;
+      setupSb.window.localStorage.setItem('mock_scenario', 'new-user');
+      setupSb.window.globalGetUserTier = () => 'pro';
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode === null,
+        'disabled Gear produces no gear setup task');
+
+      pluginState.gearInventory = true;
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode !== null
+        && insertedSetupNode.innerHTML.indexOf('data-setup-task="gear"') !== -1,
+        'enabled Gear restores the gear setup task');
+    }
+
     const sharedUiSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_shared-ui.css'), 'utf8');
     t.assert(/\.setup-card-task\.completed\s*\{\s*display:\s*none;\s*\}/.test(sharedUiSrc),
       'completed setup task rows are omitted instead of remaining as dimmed reminders');
@@ -1124,6 +1253,19 @@ async function runTests() {
       'status dot is a button with aria-haspopup (popover trigger)');
     t.assert(/id="footer-net-popover"/.test(chromeSrc),
       'footer renders the network popover container');
+    t.assert(/aria-controls="footer-net-popover"/.test(chromeSrc),
+      'status dot identifies the popover it controls');
+    t.assert(/netDot\.addEventListener\('click',[\s\S]*?_openNetPopover\(netDot\)/.test(chromeSrc),
+      'status dot click toggles the network popover open');
+    t.assert(/netDot\.addEventListener\('click',[\s\S]*?_closeNetPopover\(\)/.test(chromeSrc),
+      'status dot click toggles the network popover closed');
+    t.assert(/pop\.parentNode === document\.body/.test(chromeSrc),
+      'closing only removes a popover that was moved to document.body');
+    t.assert(/function _isNetworkPluginEnabled\s*\(/.test(chromeSrc)
+      && /function _setFooterNetworkVisibility\s*\(/.test(chromeSrc),
+      'footer network visibility uses dedicated plugin-gate helpers');
+    t.assert(/\.footer-net\.network-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(footerCssSrc),
+      'Footer CSS overrides the normal inline-flex rule for disabled Network');
     t.assert(/data-net-speed/.test(chromeSrc) && /data-net-save/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
       'popover has speed / data-saver / last-error value slots');
     // Live wiring: reads ConnectionMonitor.getSnapshot() + subscribes to onChange.
@@ -1163,6 +1305,51 @@ async function runTests() {
         'humanizer returns empty for missing values');
       t.assert(h('5g') === '5g', 'unknown effectiveType falls through unchanged');
     }
+    // Runtime helper regression: explicit Network disable removes the
+    // complete badge from the visual and accessibility trees, then restores
+    // it when the plugin is enabled again.
+    {
+      const attrs = {};
+      const classes = new Set();
+      const dotAttrs = {};
+      const dot = {
+        hidden: false,
+        setAttribute(name, value) { dotAttrs[name] = String(value); },
+        removeAttribute(name) { delete dotAttrs[name]; },
+      };
+      const root = {
+        hidden: false,
+        style: { display: '' },
+        classList: {
+          add(name) { classes.add(name); },
+          remove(name) { classes.delete(name); },
+        },
+        setAttribute(name, value) { attrs[name] = String(value); },
+        removeAttribute(name) { delete attrs[name]; },
+        querySelector(selector) { return selector === '#footer-status-dot' ? dot : null; },
+      };
+      const sb3 = buildSandbox({
+        window: buildMockWindow({ localStorageState: { plugin_network: 'false' } }),
+      });
+      sb3.localStorage = sb3.window.localStorage;
+      vm.runInContext(combined, sb3);
+      t.assert(sb3._isNetworkPluginEnabled() === false,
+        'Network plugin gate recognizes an explicit disabled preference');
+      sb3._setFooterNetworkVisibility(root, false);
+      t.assert(root.hidden === true && root.style.display === 'none'
+        && classes.has('network-plugin-disabled') && attrs['aria-hidden'] === 'true'
+        && dot.hidden === true && dotAttrs['aria-hidden'] === 'true' && dotAttrs.tabindex === '-1',
+        'disabled Network hides the complete footer badge and removes it from tab order');
+      sb3.window.localStorage.setItem('plugin_network', 'true');
+      t.assert(sb3._isNetworkPluginEnabled() === true,
+        'Network plugin gate recognizes re-enabled preference');
+      sb3._setFooterNetworkVisibility(root, true);
+      t.assert(root.hidden === false && root.style.display === ''
+        && !classes.has('network-plugin-disabled') && !('aria-hidden' in attrs)
+        && dot.hidden === false && !('aria-hidden' in dotAttrs) && !('tabindex' in dotAttrs),
+        're-enabled Network restores the footer badge and accessibility state');
+    }
+
     // data-status drives the LED color (online/degraded/offline).
     t.assert(/data-status="degraded"/.test(footerCssSrc) && /data-status="offline"/.test(footerCssSrc),
       'Footer.html colors the LED by data-status (degraded amber / offline red)');
@@ -1555,11 +1742,10 @@ async function runTests() {
     t.assert(/window\.__wg\.enabledWidgets/.test(railMountsSrc),
       'rail widgets badge counts __wg.enabledWidgets() (plugin-gated, gallery parity)');
     t.assert(/window\.__wg\.loadVis/.test(railMountsSrc),
-      'rail widgets badge reads visibility via __wg.loadVis() (gallery parity)');
-    // Parity: the gallery computes visibleCount the same way — enabled widgets
-    // whose visState entry is truthy.
-    t.assert(/available\.filter\(function \(w\) \{ return !!visState\[w\.id\]; \}\)/.test(rendererSrc),
-      'gallery shown counter = enabled widgets with truthy visibility (parity source)');
+      'rail widgets badge reads visibility via __wg.loadVis() (gallery parity)');        // Parity: the gallery computes visibleCount the same way — enabled widgets
+        // whose visState entry is truthy.
+        t.assert(/(?:enabled|available)\.filter\(function \(w\) \{ return !!visState\[w\.id\]; \}\)/.test(rendererSrc),
+          'gallery shown counter = enabled widgets with truthy visibility (parity source)');
     // Fallback path (module not loaded yet) still applies the plugin gate so
     // disabled-plugin widgets never inflate the badge.
     t.assert(/window\.__wg\.pluginEnabled/.test(railMountsSrc),
@@ -2291,6 +2477,39 @@ async function runTests() {
       'gear tab button is rendered in the dashboard rail');
     t.assert(typeof sb.window.globalRightInspector.mountPanel === 'function',
       'globalRightInspector.mountPanel stub is callable (would fire on click)');
+  });
+
+  // ─── 24d. Notification badge follows the Notifications plugin state ───
+  await tester.group('notification badge visibility follows plugin state', (t) => {
+    const store = { plugin_notifications: 'false' };
+    const sb = buildSandbox({
+      window: buildMockWindow({ localStorageState: store }),
+    });
+    sb.localStorage = sb.window.localStorage;
+    vm.runInContext(combined, sb);
+
+    const attrs = {};
+    const badge = {
+      hidden: false,
+      style: { display: '' },
+      setAttribute(name, value) { attrs[name] = String(value); },
+      removeAttribute(name) { delete attrs[name]; },
+    };
+
+    t.assert(sb._isNotificationsPluginEnabled() === false,
+      'disabled notification preference resolves to false');
+    sb._setTopbarNotificationVisibility(badge, false);
+    t.assert(badge.hidden === true && badge.style.display === 'none'
+      && attrs['aria-hidden'] === 'true' && attrs.tabindex === '-1',
+      'disabled notification badge is hidden and removed from the accessibility tree');
+
+    store.plugin_notifications = 'true';
+    t.assert(sb._isNotificationsPluginEnabled() === true,
+      'enabled notification preference resolves to true');
+    sb._setTopbarNotificationVisibility(badge, true);
+    t.assert(badge.hidden === false && badge.style.display === ''
+      && !('aria-hidden' in attrs) && !('tabindex' in attrs),
+      're-enabled notification badge is visible and restored to the tab order');
   });
 
   return tester.report();

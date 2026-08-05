@@ -53,10 +53,18 @@ export async function globalImportDefaultGear() {
 
     const masterData = window.GearDataImporter.parseCSV(masterCsvText);
     const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+    const prepareDefaultGearRows = window.globalPrepareDefaultGearRows;
+    const safeMasterData = typeof prepareDefaultGearRows === 'function'
+      ? prepareDefaultGearRows(masterData)
+      : null;
+    const seedRows = typeof prepareDefaultGearRows === 'function'
+      ? prepareDefaultGearRows(master2D)
+      : null;
+    if (!safeMasterData || !seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
 
     if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
     try {
-      await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+      await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
       var _seedOk = true;
     } catch (e) {
       console.error('Failed to sync gear items to server:', (e && e.message) || e);
@@ -67,7 +75,7 @@ export async function globalImportDefaultGear() {
     }
 
     if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
-    await window.GearDataImporter.cacheData('Master Gear', masterData);
+    await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
     if (typeof globalShowToast === 'function') {
       globalShowToast(_seedOk ? "Gear library successfully imported!" : "Gear library saved locally.", _seedOk ? "success" : "warning");

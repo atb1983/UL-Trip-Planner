@@ -45,6 +45,32 @@
 
   // ── Default gear import ─────────────────────────────────────────────
 
+  // Built-in sample CSVs contain a few embedded base64 image data URIs.
+  // They are useful locally but too large for the bounded RPC cell contract
+  // and would unnecessarily bloat the user's server-side gear records. Only
+  // oversized image data URIs are removed; ordinary long text remains intact
+  // and user-uploaded CSVs still go through the strict RPC validation path.
+  function _prepareDefaultGearCell(cell) {
+    if (typeof cell !== 'string' || cell.length <= 5000) return cell;
+    return /^data:image\/[a-z0-9.+-]+(?:;[^;,\s=]+(?:=[^;,]*)?)*;base64,/i.test(cell.trim()) ? '' : cell;
+  }
+
+  function prepareDefaultGearRows(rows) {
+    if (!Array.isArray(rows)) return rows;
+    return rows.map(function (row) {
+      if (Array.isArray(row)) return row.map(_prepareDefaultGearCell);
+      if (row && typeof row === 'object') {
+        var copy = {};
+        Object.keys(row).forEach(function (key) {
+          copy[key] = _prepareDefaultGearCell(row[key]);
+        });
+        return copy;
+      }
+      return row;
+    });
+  }
+  window.globalPrepareDefaultGearRows = window.globalPrepareDefaultGearRows || prepareDefaultGearRows;
+
   if (typeof window.globalImportDefaultGear !== 'function') {
     window.globalImportDefaultGear = async function () {
       try {
@@ -55,12 +81,14 @@
 
         var masterData = window.GearDataImporter.parseCSV(masterCsvText);
         var master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+        var safeMasterData = window.globalPrepareDefaultGearRows(masterData);
+        var seedRows = window.globalPrepareDefaultGearRows(master2D);
 
         if (typeof globalShowToast === 'function') globalShowToast('Importing gear items to server...', 'info');
-        await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+        await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
 
         if (typeof globalShowToast === 'function') globalShowToast('Caching gear items locally...', 'info');
-        await window.GearDataImporter.cacheData('Master Gear', masterData);
+        await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
 
         if (typeof globalShowToast === 'function') globalShowToast('Gear library successfully imported!', 'success');
 

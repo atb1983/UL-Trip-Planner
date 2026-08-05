@@ -493,6 +493,14 @@
     if (typeof window.updateNotificationBadge === 'function') {
       window.updateNotificationBadge();
     }
+
+    // Shell chrome owns the Network Control badge. Refresh it immediately
+    // after a preference toggle so disabling Network removes the footer
+    // control (and re-enabling it restores the interactive affordance)
+    // without requiring a full shell remount.
+    if (typeof window.globalRefreshFooterNetworkState === 'function') {
+      window.globalRefreshFooterNetworkState();
+    }
   }
   window.globalApplyPlugins = globalApplyPlugins;
   // Phase 13.5 — re-evaluate plugin demo state after visibility toggles.
