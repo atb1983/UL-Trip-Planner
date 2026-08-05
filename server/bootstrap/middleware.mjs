@@ -36,7 +36,6 @@ export function setupRateLimits() {
     factoryReset: createRateLimiter({ name: 'auth:factory-reset', windowMs: 60 * 60 * 1000, max: 3, keyFn: keyByUser }),
     feedback: createRateLimiter({ name: 'feedback', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
     rpc: createRateLimiter({ name: 'rpc', windowMs: 60 * 1000, max: 300, keyFn: keyByUser }),
-    networkTotals: createRateLimiter({ name: 'network-totals', windowMs: 60 * 1000, max: 120, keyFn: keyByUser }),
     trips: createRateLimiter({ name: 'trips', windowMs: 60 * 60 * 1000, max: 120, keyFn: keyByUser }),
   };
 }

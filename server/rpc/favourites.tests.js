@@ -94,7 +94,10 @@ async function run() {
   await handler.execute('saveFavouritePlace', [{ id: 'place-1', name: 'Other User Place' }], 'user-b');
   const userAPlaces = await handler.execute('getFavouritePlaces', [], 'user-a');
   assert.deepEqual(userAPlaces.map((place) => place.id), ['place-2', 'place-1']);
-  assert.equal(userAPlaces.every((place) => place.userId === 'user-a'), true);
+  assert.equal(userAPlaces.every((place) => place.userId === undefined), true, 'DTO never leaks userId');
+  assert.equal(userAPlaces.every((place) => place.createdAt === undefined && place.updatedAt === undefined), true, 'DTO never leaks timestamps');
+  assert.equal(userAPlaces.every((place) => place._id === undefined), true, 'DTO never leaks raw _id');
+  assert.equal(userAPlaces[0].name, 'Ridge Camp', 'DTO keeps client-facing fields');
 
   const otherUserDelete = await handler.execute('deleteFavouritePlace', ['place-1'], 'user-b');
   assert.deepEqual(otherUserDelete, { success: true, persisted: true, id: 'place-1' });

@@ -26,6 +26,11 @@ function createFavouritesHandler({ getDb, now = () => new Date(), logger = conso
   if (typeof getDb !== 'function') throw new Error('createFavouritesHandler requires getDb().');
   if (typeof now !== 'function') throw new Error('createFavouritesHandler requires now().');
 
+  // PR-R1.2: the favourite-place surface is a deliberate DENYLIST, not a
+  // strict allowlist — clients send arbitrary place fields (note, lat,
+  // lon, …) that must round-trip unchanged, so we strip only the reserved
+  // DB-internal keys ($-prefixed, dotted, _id/userId/timestamps). This is
+  // the same projection used on write, so read and write stay symmetric.
   function sanitizePlace(place) {
     return Object.fromEntries(
       Object.entries(place || {}).filter(([key]) => (
@@ -54,7 +59,11 @@ function createFavouritesHandler({ getDb, now = () => new Date(), logger = conso
       const collection = db.collection('favourite_places');
 
       if (method === 'getFavouritePlaces') {
-        return collection.find({ userId }).sort({ createdAt: -1 }).limit(1000).toArray();
+        const docs = await collection.find({ userId }).sort({ createdAt: -1 }).limit(1000).toArray();
+        // PR-R1.2: project through the same allowlist used on write —
+        // `_id`/`userId`/`createdAt`/`updatedAt` and unsafe keys never
+        // leave the server.
+        return (Array.isArray(docs) ? docs : []).map(sanitizePlace);
       }
 
       if (method === 'saveFavouritePlace') {

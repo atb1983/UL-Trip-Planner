@@ -214,10 +214,9 @@ var WIDGET_PANEL_ID = 'widgets';
   function _buildCondensedHtml(props) {
     var catalogue = _buildCatalogue();
     var enabledCat = _getEnabledCatalogue(catalogue);
-    // The condensed panel is also a discovery surface: keep locked widgets
-    // in the catalogue so Nutrition/Elevation are visible even when their
-    // Pro plugin is unavailable. Active counts remain plugin-gated.
-    var discoverableCat = catalogue;
+    // Widgets from disabled plugins are hidden from the gallery entirely.
+    // Pro-tier widgets whose plugin IS enabled still render (locked) below.
+    var discoverableCat = enabledCat;
     var activeCount = enabledCat.filter(function(w){ return w.active; }).length;
     var totalCount = discoverableCat.length;
 
@@ -244,6 +243,8 @@ var WIDGET_PANEL_ID = 'widgets';
     var priorityItems = discoverableCat.filter(function (item) {
       return item.galleryFeatured === true && featured.indexOf(item) === -1;
     });
+    // Locked items are now Pro-tier widgets with an ENABLED plugin
+    // (disabled-plugin widgets were filtered out above).
     var lockedItems = discoverableCat.filter(function (item) {
       return _isLockedWidget(item) && featured.indexOf(item) === -1 && priorityItems.indexOf(item) === -1;
     });

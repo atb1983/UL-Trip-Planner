@@ -57,6 +57,27 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
     };
   }
 
+  /**
+   * PR-R1.2 — explicit gear-item DTO for the `getGearItems` result surface.
+   *
+   * Allowlist projection: only fields the UI reads are copied (the same
+   * normalizeItemFields shape used for writes, plus `name`/`item`/`weightType`
+   * and a string `id`). Internal persistence fields (`_id`, `userId`,
+   * `createdAt`, `updatedAt`) never leave the server, so a response leak or
+   * future schema change cannot expose ownership or timestamps.
+   */
+  function toGearItemDto(doc) {
+    if (!doc || typeof doc !== 'object') return null;
+    const id = doc._id != null ? String(doc._id) : '';
+    return {
+      id,
+      name: doc.name || '',
+      item: doc.item || doc.name || '',
+      weightType: doc.weightType || '',
+      ...normalizeItemFields(doc),
+    };
+  }
+
   return {
     canHandle(method) {
       return GEAR_METHODS.has(method);
@@ -75,7 +96,8 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       const collection = db.collection('gear_items');
 
       if (method === 'getGearItems') {
-        return collection.find({ userId }).limit(5000).toArray();
+        const docs = await collection.find({ userId }).limit(5000).toArray();
+        return (Array.isArray(docs) ? docs : []).map(toGearItemDto).filter(Boolean);
       }
 
       if (method === 'importGearItemsBulk') {

@@ -1242,6 +1242,38 @@ async function runTests() {
       'generated Styles.html contains tint-derived surfaces (sync:styles ran)');
   });
 
+  // ─── Home (Dashboard) rail tab: chroma-tinted anchor pill (pure CSS) ──
+  // The home button is the app's primary destination. Its pill must be
+  // pure CSS keyed on [data-tab="overview"] (no markup change, so the
+  // renderer's `class="rail-tab"` contract and tab-count tests stay
+  // stable), must derive its tint from --shell-chroma (no new palette)
+  // with an rgba fallback per the rail's established pattern, must not
+  // shrink the inherited 44px touch target, and must add no transitions
+  // of its own (the base reduced-motion rule already kills rail
+  // transitions).
+  await tester.group('home rail tab: chroma-tinted anchor pill (pure CSS, tokens + fallbacks)', (t) => {
+    const railCss = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+    const pill = /#shell-rail\s+\.rail-tab\[data-tab="overview"\]\s*\{([^}]+)\}/.exec(railCss);
+    t.assert(!!pill, 'Rail.html defines a [data-tab="overview"] home-pill rule');
+    if (pill) {
+      const block = pill[1];
+      t.assert(/border-radius:\s*12px/.test(block),
+        'home pill is rounded (12px)');
+      t.assert(/color-mix\(in srgb, var\(--shell-chroma/.test(block),
+        'home pill tint derives from --shell-chroma (theme-aware, no new palette)');
+      t.assert(/rgba\(6,\s*182,\s*212,\s*0\.12\)/.test(block),
+        'home pill keeps an rgba fallback before the color-mix tint (browser floor)');
+      t.assert(!/min-width|min-height|height:\s*\d/.test(block),
+        'home pill does not shrink the 44px touch target (geometry stays inherited from .rail-tab)');
+      t.assert(!/transition:/.test(block),
+        'home pill adds no new transition (reduced-motion rule already kills rail transitions)');
+    }
+    t.assert(/\[data-tab="overview"\]\[aria-selected="true"\]/.test(railCss),
+      'selected home pill overrides the generic selected accent (1,2,0 specificity)');
+    t.assert(/@media \(hover: hover\)[\s\S]*\[data-tab="overview"\]:hover/.test(railCss),
+      'home pill hover is hover-capable only (matches rail convention)');
+  });
+
   // ─── Footer network status dot + popover (ChromeMounts.mjs) — the dot is a
   // real button (popover trigger) that reads the live ConnectionMonitor
   // snapshot; labels resolve through globalT with the shell.network.* keys. ──

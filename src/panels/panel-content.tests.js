@@ -352,7 +352,7 @@ async function runTests() {
   });
 
   // ─── Widget Gallery discovery keeps unavailable Hydration visible ────
-  await tester.group('WidgetPanel: unavailable Nutrition widgets stay discoverable', (t) => {
+  await tester.group('WidgetPanel: disabled-plugin widgets are hidden from the gallery', (t) => {
     const nutritionCatalogue = [
       {
         id: 'slot-hydration', icon: '💧', label: 'Hydration & Nutrition',
@@ -373,21 +373,41 @@ async function runTests() {
       },
     });
     const html = win.WidgetPanel.getContent({});
-    t.assert(html.indexOf('Hydration &amp; Nutrition') !== -1,
-      'Nutrition-disabled Hydration remains visible in the condensed gallery');
-    t.assert(html.indexOf('is-pro-locked') !== -1 && html.indexOf('🔒 Nutrition &amp; Hydration') !== -1,
-      'unavailable Hydration is marked locked with its dependency');
+    t.assert(html.indexOf('Hydration &amp; Nutrition') === -1,
+      'Nutrition-disabled Hydration is hidden from the condensed gallery');
+    t.assert(html.indexOf('0 active · 0 total widgets') !== -1,
+      'disabled-plugin widgets are excluded from the condensed totals');
 
     const earlyBootWin = loadPanel('WidgetPanel.mjs', {
       __WIDGETS_CATALOGUE: nutritionCatalogue,
       __WIDGET_CAT_LABELS: { activity: 'Activity' },
       __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      __wg: {
+        loadVis: () => ({ 'slot-hydration': false }),
+        pluginEnabled: () => true,
+        isLocked: () => true,
+        isPluginUnavailable: () => false,
+        softToggle: () => { throw new Error('locked widget must not toggle'); },
+      },
     });
     const earlyBootHtml = earlyBootWin.WidgetPanel.getContent({});
     t.assert(earlyBootHtml.indexOf('is-pro-locked') !== -1,
-      'Pro Hydration remains locked before the shared widget persistence module loads');
-    t.assert(html.indexOf('0 active · 1 total widgets') !== -1,
-      'active count stays plugin-gated while discoverable total includes Hydration');
+      'Pro Hydration with an ENABLED plugin remains visible but locked');
+
+    // Fallback path: no __wg (early boot) → localStorage plugin flag is
+    // the authority; a missing flag means enabled, so the widget shows.
+    const noWgWin = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: nutritionCatalogue,
+      __WIDGET_CAT_LABELS: { activity: 'Activity' },
+      __WIDGET_PLUGIN_LABELS: { nutrition: 'Nutrition & Hydration' },
+      localStorage: {
+        getItem: (key) => (key === 'plugin_nutrition' ? 'false' : null),
+        setItem: () => {}, removeItem: () => {},
+      },
+    });
+    const noWgHtml = noWgWin.WidgetPanel.getContent({});
+    t.assert(noWgHtml.indexOf('Hydration &amp; Nutrition') === -1,
+      'localStorage plugin_nutrition=false hides Hydration before __wg loads');
 
     // Map-owned Elevation must remain discoverable in the compact preview
     // even when it is enabled but appears later in the catalogue than the
@@ -412,9 +432,25 @@ async function runTests() {
     });
     const elevationHtml = elevationWin.WidgetPanel.getContent({});
     t.assert(elevationHtml.indexOf('Elevation Profile') !== -1,
-      'Map-owned Elevation remains visible in the condensed gallery highlights');
+      'Map-owned Elevation (Map enabled) remains visible in the condensed gallery highlights');
     t.assert(elevationHtml.indexOf('data-wg-idx="2"') !== -1,
       'Elevation highlight keeps its canonical catalogue index for detail inspection');
+
+    // Map DISABLED → Elevation (pluginId map) must be hidden entirely.
+    const mapDisabledWin = loadPanel('WidgetPanel.mjs', {
+      __WIDGETS_CATALOGUE: elevationCatalogue,
+      __WIDGET_CAT_LABELS: { weather: 'Weather', planning: 'Planning', activity: 'Activity', gear: 'Gear' },
+      __WIDGET_PLUGIN_LABELS: { map: 'Map' },
+      __wg: {
+        loadVis: () => ({}),
+        pluginEnabled: (id) => id !== 'map',
+        isLocked: (w) => w && w.pluginId === 'map',
+        isPluginUnavailable: (w) => w && w.pluginId === 'map',
+      },
+    });
+    const mapDisabledHtml = mapDisabledWin.WidgetPanel.getContent({});
+    t.assert(mapDisabledHtml.indexOf('Elevation Profile') === -1,
+      'Map-disabled Elevation is hidden from the condensed gallery');
 
     // The condensed panel intentionally shows a five-item preview. Keep the
     // preview count and catalogue/category totals explicit so users do not

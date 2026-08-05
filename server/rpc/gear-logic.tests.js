@@ -107,6 +107,13 @@ async function run() {
   assert.equal(all.clothing.length, 2);
   assert.equal(all.sleep.length, 1, 'imported default sleep rule remains user-scoped');
   assert.equal((await handler.execute('getUserLogicRules', [], 'user-b')).clothing.length, 1);
+  // PR-R1.2: rule DTOs never leak persistence fields.
+  assert.equal(all.clothing.every((r) => r.userId === undefined), true, 'rule DTO never leaks userId');
+  assert.equal(all.clothing.every((r) => r.createdAt === undefined && r.updatedAt === undefined), true, 'rule DTO never leaks timestamps');
+  assert.equal(all.clothing.every((r) => r._id === undefined && typeof r.id === 'string'), true, 'rule DTO exposes string id, never raw _id');
+  const coldRule = all.clothing.find((r) => r.key === 'cold');
+  assert.equal(coldRule.active, '-', 'rule DTO reflects the reset state, rule fields preserved');
+  assert.equal(coldRule.section, 'clothing', 'rule DTO keeps section');
 
   const csv = await handler.execute('exportLogicRules', ['clothing'], 'user-a');
   assert.equal(csv[0][0], 'section');

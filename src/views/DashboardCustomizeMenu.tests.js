@@ -1,13 +1,16 @@
 /**
  * DashboardCustomizeMenu.tests.js — dashboard widget-visibility popover tests.
  *
- * Coverage (6 groups):
+ * Coverage (7 groups):
  *   1. Static source check — no ESM, window-global contract, persistence key.
  *   2. Opens popover listing widget slots in DOM (grid) order with sections.
  *   3. Toggling a widget persists td_widget_visibility + re-arranges dashboard.
  *   4. WidgetRegistry meta (label/icon) is resolved for display.
  *   5. Missing grids → returns false (caller falls back to Widgets panel).
  *   6. Escape dismisses the popover; footer opens the full Widgets gallery.
+ *   7. Widgets whose owning plugin is disabled are hidden from the list
+ *      even when their slot still carries innerHTML content (mountSlots
+ *      re-populates disabled slots after the arrange loop empties them).
  *
  * Run:    node src/views/DashboardCustomizeMenu.tests.js
  */
@@ -247,6 +250,32 @@ async function runTests() {
     vm.runInContext(mjsSrc, sandbox);
     const opened = sandbox.window.globalOpenDashboardCustomize();
     t.assert(opened === false, 'returns false when dashboard grids absent');
+  });
+
+  await tester.group('plugin-disabled widgets are hidden even with stale content', (t) => {
+    const { sandbox, doc } = buildSandbox({});
+    // Map slot-skyline → 'map' plugin and disable that plugin in storage.
+    sandbox.window.pluginList = [{
+      id: 'map',
+      surfaces: { widget: [{ slot: 'slot-skyline', dataWidget: 'Skyline' }] }
+    }];
+    sandbox.window.localStorage.setItem('plugin_map', 'false');
+    // Give the disabled slot innerHTML content — the exact case where the
+    // old hasContent-only guard leaked it back into the menu.
+    const secGrid = doc._byId['dw-secondary-grid'];
+    const sky = secGrid._slots.find(s => s.id === 'slot-skyline');
+    if (sky) sky._html = '<span>stale mounted content</span>';
+
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    const menu = doc.body._children[doc.body._children.length - 1];
+    const items = (menu ? menu._children : [])
+      .filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    const slots = items.map(i => i.getAttribute('data-slot'));
+    t.assert(slots.indexOf('slot-skyline') === -1,
+      'disabled-plugin slot is excluded despite non-empty innerHTML');
+    t.assert(slots.indexOf('slot-forecast') !== -1 && slots.indexOf('slot-saved-routes') !== -1,
+      'plugin-enabled slots still listed');
   });
 
   await tester.group('Escape dismisses; footer opens Widgets gallery', (t) => {

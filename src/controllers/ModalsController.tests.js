@@ -1,0 +1,322 @@
+'use strict';
+
+/**
+ * src/controllers/ModalsController.tests.js
+ * ─────────────────────────────────────────────────────────────────────
+ * PR-R4.2 — dialog lifecycle tests for globalShowConfirmDialogV2
+ * (src/controllers/ModalsController.html).
+ *
+ * The dialog is embedded in a large classic <script> block, so the test
+ * extracts the real function source and executes it in a VM sandbox with
+ * a hand-rolled DOM mock (same pattern as retired-dashboard-widgets.tests.js
+ * and shared-modal core tests — jsdom-free).
+ *
+ * Covered contracts:
+ *   - Focus: opening the dialog moves focus to the cancel button (rAF).
+ *   - Escape: closes from both the document and the overlay; no onConfirm.
+ *   - Cancellation: cancel button, backdrop click, and the returned close()
+ *     handle all dismiss without firing onConfirm.
+ *   - Confirm: confirm button + returned confirm() handle fire onConfirm
+ *     exactly once (double-fire guarded); string callbacks resolve via
+ *     window[name].
+ *   - Singleton: reopening replaces the previous dialog in the doc scope.
+ *   - Restore: focus is returned to the previously-focused element on
+ *     close; the document keydown listener is removed (no dangling handler).
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
+
+function assert(cond, label) {
+  if (!cond) throw new Error('ModalsController.tests.js: ' + label);
+}
+
+// ── Minimal DOM mock ──────────────────────────────────────────────
+function findById(el, id) {
+  if (el.id === id) return el;
+  for (const child of el.children) {
+    const hit = findById(child, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function makeEl(tag, doc) {
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    id: '',
+    className: '',
+    children: [],
+    parentNode: null,
+    _doc: doc,
+    tabIndex: 0,
+    style: { _props: {}, setProperty(k, v) { this._props[k] = String(v); }, borderColor: '' },
+    classList: {
+      add(c) { el.className = (el.className.split(/\s+/).filter(Boolean).concat([c])).join(' '); },
+      remove(c) { el.className = el.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+      contains(c) { return el.className.split(/\s+/).indexOf(c) >= 0; },
+    },
+    _attrs: {},
+    _listeners: {},
+    setAttribute(name, value) { el._attrs[name] = String(value); },
+    getAttribute(name) { return (name in el._attrs) ? el._attrs[name] : null; },
+    appendChild(child) {
+      if (child.parentNode) child.parentNode.removeChild(child);
+      child.parentNode = el;
+      el.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const i = el.children.indexOf(child);
+      if (i >= 0) el.children.splice(i, 1);
+      child.parentNode = null;
+      return child;
+    },
+    remove() { if (el.parentNode) el.parentNode.removeChild(el); },
+    addEventListener(type, fn) { (el._listeners[type] = el._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      const a = el._listeners[type] || [];
+      const i = a.indexOf(fn);
+      if (i >= 0) a.splice(i, 1);
+    },
+    dispatch(type, ev) { (el._listeners[type] || []).slice().forEach((fn) => fn(ev || {})); },
+    focus() { if (el._doc) el._doc.activeElement = el; },
+    querySelector(sel) {
+      const m = /^#([\w-]+)$/.exec(sel);
+      return m ? findById(el, m[1]) : null;
+    },
+  };
+  // innerHTML setter: store the raw string and materialize id-bearing
+  // children so querySelector('#id') resolves (no HTML parser in Node).
+  Object.defineProperty(el, 'innerHTML', {
+    configurable: true,
+    get() { return el._innerHTML || ''; },
+    set(html) {
+      el._innerHTML = String(html);
+      el.children = el.children.filter((c) => !c._fromHtml);
+      const re = /<\s*([a-z0-9-]+)\b[^>]*\bid="([^"]+)"[^>]*>/g;
+      let m;
+      while ((m = re.exec(el._innerHTML)) !== null) {
+        const child = makeEl(m[1], el._doc);
+        child.id = m[2];
+        child._fromHtml = true;
+        // Capture button label text for assertions.
+        const btnRe = new RegExp('<\\s*' + m[1] + '\\b[^>]*id="' + m[2] + '"[^>]*>([\\s\\S]*?)</' + m[1] + '>');
+        const bm = btnRe.exec(el._innerHTML);
+        if (bm) child._label = bm[1];
+        child.parentNode = el;
+        el.children.push(child);
+      }
+    },
+  });
+  return el;
+}
+
+function makeDoc() {
+  const body = makeEl('body', null);
+  const doc = {
+    body,
+    activeElement: null,
+    _listeners: {},
+    getElementById(id) { return findById(body, id) || null; },
+    createElement(tag) { return makeEl(tag, doc); },
+    addEventListener(type, fn) { (doc._listeners[type] = doc._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) {
+      const a = doc._listeners[type] || [];
+      const i = a.indexOf(fn);
+      if (i >= 0) a.splice(i, 1);
+    },
+    dispatch(type, ev) { (doc._listeners[type] || []).slice().forEach((fn) => fn(ev || {})); },
+  };
+  body._doc = doc;
+  return doc;
+}
+
+// ── Extract the real dialog source and run it in a sandbox ────────
+const controllerSource = read('src/controllers/ModalsController.html');
+const fnMatch = controllerSource.match(/function globalShowConfirmDialogV2[\s\S]*?\n    \}\n(?=    window\.globalShowConfirmDialogV2)/);
+assert(!!fnMatch, 'could not extract globalShowConfirmDialogV2 source');
+const dialogExecutable = fnMatch[0] + '\nwindow.globalShowConfirmDialogV2 = globalShowConfirmDialogV2;';
+
+function makeHarness() {
+  const doc = makeDoc();
+  const rafQueue = [];
+  const win = {};
+  const sandbox = {
+    window: win,
+    document: doc,
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); },
+    console,
+  };
+  sandbox.ensureGconfirmStyles = () => {};
+  vm.createContext(sandbox);
+  vm.runInContext(dialogExecutable, sandbox);
+  const flushRaf = () => { const q = rafQueue.slice(); rafQueue.length = 0; q.forEach((fn) => fn()); };
+  return { doc, win, flushRaf };
+}
+
+function keyEvent(key, extra) {
+  return Object.assign({ key, keyCode: key === 'Enter' ? 13 : 27, preventDefault() {}, target: null }, extra || {});
+}
+function clickEvent(target) {
+  return { target, preventDefault() {} };
+}
+
+// ── 1. Open + focus behavior ──────────────────────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  const trigger = makeEl('button', doc);
+  doc.activeElement = trigger;
+  const handle = win.globalShowConfirmDialogV2({
+    title: 'Delete?', message: 'Really?',
+    confirmLabel: 'Delete', cancelLabel: 'Cancel',
+  });
+
+  assert(handle && typeof handle.close === 'function' && typeof handle.confirm === 'function',
+    'returns { close, confirm } programmatic handle');
+  assert(doc.getElementById('gconfirm-overlay') !== null, 'overlay appended to doc.body');
+  const overlay = doc.getElementById('gconfirm-overlay');
+  assert(overlay.getAttribute('role') === 'presentation', 'overlay role set');
+
+  // Focus moves into the dialog (cancel button) after the open rAF.
+  flushRaf();
+  const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
+  const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
+  assert(cancelBtn !== null && confirmBtn !== null, 'buttons materialized from innerHTML');
+  assert(cancelBtn._label === 'Cancel', 'cancel button renders its label');
+  assert(confirmBtn._label === 'Delete', 'confirm button renders its label');
+  assert(doc.activeElement === cancelBtn, 'open focuses the cancel button');
+  assert(overlay.classList.contains('open'), 'overlay reaches open state after rAF');
+}
+
+// ── 2. Singleton replacement ──────────────────────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({ title: 'First', message: 'one' });
+  win.globalShowConfirmDialogV2({ title: 'Second', message: 'two' });
+  flushRaf();
+  const overlays = doc.body.children.filter((c) => c.id === 'gconfirm-overlay');
+  assert(overlays.length === 1, 'reopening replaces the prior dialog (singleton)');
+}
+
+// ── 3. Escape closes without firing onConfirm ─────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  let confirmed = 0;
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'M', onConfirm: () => { confirmed++; } });
+  flushRaf();
+
+  doc.dispatch('keydown', keyEvent('Escape'));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'Escape on document closes the dialog');
+  assert(confirmed === 0, 'Escape does not fire onConfirm');
+
+  // Overlay-level Escape also closes.
+  win.globalShowConfirmDialogV2({ title: 'T2', message: 'M2', onConfirm: () => { confirmed++; } });
+  flushRaf();
+  const overlay2 = doc.getElementById('gconfirm-overlay');
+  overlay2.dispatch('keydown', keyEvent('Escape'));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'Escape on overlay closes the dialog');
+  assert(confirmed === 0, 'overlay Escape does not fire onConfirm');
+}
+
+// ── 4. Cancellation paths ─────────────────────────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  let confirmed = 0;
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'M', onConfirm: () => { confirmed++; } });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+
+  // Cancel button click.
+  const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
+  cancelBtn.dispatch('click', clickEvent(cancelBtn));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'cancel button closes the dialog');
+  assert(confirmed === 0, 'cancel does not fire onConfirm');
+
+  // Backdrop click (target === overlay).
+  win.globalShowConfirmDialogV2({ title: 'T2', message: 'M2', onConfirm: () => { confirmed++; } });
+  flushRaf();
+  const overlay2 = doc.getElementById('gconfirm-overlay');
+  overlay2.dispatch('click', clickEvent(overlay2));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'backdrop click closes the dialog');
+  assert(confirmed === 0, 'backdrop click does not fire onConfirm');
+
+  // Programmatic close() handle.
+  const handle = win.globalShowConfirmDialogV2({ title: 'T3', message: 'M3', onConfirm: () => { confirmed++; } });
+  handle.close();
+  assert(doc.getElementById('gconfirm-overlay') === null, 'close() handle dismisses the dialog');
+  assert(confirmed === 0, 'close() does not fire onConfirm');
+  handle.close(); // idempotent — must not throw
+}
+
+// ── 5. Confirm paths ──────────────────────────────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  let confirmed = 0;
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'M', onConfirm: () => { confirmed++; } });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+
+  const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
+  confirmBtn.dispatch('click', clickEvent(confirmBtn));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'confirm button closes the dialog');
+  assert(confirmed === 1, 'confirm fires onConfirm once');
+
+  // Double-fire guard: a second click after close is a no-op.
+  confirmBtn.dispatch('click', clickEvent(confirmBtn));
+  assert(confirmed === 1, 'repeated confirm clicks do not re-fire onConfirm');
+
+  // Programmatic confirm() handle.
+  const handle = win.globalShowConfirmDialogV2({ title: 'T2', message: 'M2', onConfirm: () => { confirmed++; } });
+  handle.confirm();
+  assert(confirmed === 2, 'confirm() handle fires onConfirm');
+
+  // String callback resolves via window[name] (legacy v1 contract).
+  let stringFired = 0;
+  win.globalNamedConfirm = () => { stringFired++; };
+  win.globalShowConfirmDialogV2({ title: 'T3', message: 'M3', onConfirm: 'globalNamedConfirm' });
+  flushRaf();
+  const overlay3 = doc.getElementById('gconfirm-overlay');
+  overlay3.querySelector('#gconfirm-confirm-btn').dispatch('click', clickEvent(overlay3.querySelector('#gconfirm-confirm-btn')));
+  assert(stringFired === 1, 'string onConfirm resolves window[name] and fires');
+}
+
+// ── 6. Focus restore + listener cleanup ───────────────────────────
+{
+  const { doc, win, flushRaf } = makeHarness();
+  const trigger = makeEl('button', doc);
+  doc.activeElement = trigger;
+
+  // Escape close restores focus to the trigger.
+  win.globalShowConfirmDialogV2({ title: 'T', message: 'M' });
+  flushRaf();
+  assert(doc.activeElement !== trigger, 'dialog has focus while open');
+  doc.dispatch('keydown', keyEvent('Escape'));
+  assert(doc.activeElement === trigger, 'Escape close restores focus to the previously-focused element');
+
+  // Cancel close restores focus too.
+  win.globalShowConfirmDialogV2({ title: 'T2', message: 'M2' });
+  flushRaf();
+  doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-cancel-btn')
+    .dispatch('click', clickEvent(doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-cancel-btn')));
+  assert(doc.activeElement === trigger, 'cancel close restores focus to the previously-focused element');
+
+  // Confirm close restores focus.
+  win.globalShowConfirmDialogV2({ title: 'T3', message: 'M3' });
+  flushRaf();
+  doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-confirm-btn')
+    .dispatch('click', clickEvent(doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-confirm-btn')));
+  assert(doc.activeElement === trigger, 'confirm close restores focus to the previously-focused element');
+
+  // Listener cleanup: after close, a stray Escape on the document is a no-op.
+  const docKeydownCount = (doc._listeners.keydown || []).length;
+  doc.dispatch('keydown', keyEvent('Escape'));
+  assert(doc.getElementById('gconfirm-overlay') === null, 'post-close Escape leaves nothing mounted');
+  assert(docKeydownCount === 0, 'document keydown listener removed on close');
+}
+
+console.log('ModalsController.tests.js: confirm-dialog lifecycle contracts passed');

@@ -57,11 +57,9 @@
       return WIDGETS.filter(function (w) { return _pluginEnabled(w.pluginId); });
     }
 
-    /**
-     * The full catalogue for discovery surfaces such as the Widget Gallery.
-     * Unlike dashboard availability, the gallery must retain disabled or
-     * tier-gated widgets so users can discover the feature and its dependency.
-     */
+    /** The full catalogue, ignoring plugin enablement. The gallery itself is
+     *  plugin-gated (enabledWidgets); this stays as the opt-in escape hatch
+     *  for non-gallery surfaces that still need every catalogue entry. */
     function _galleryWidgets() {
       return WIDGETS.slice();
     }
@@ -226,13 +224,10 @@
     }
 
     /** Build dynamic category/plugin list, respecting the active group-by mode.
-     *  Dashboard callers use the plugin-gated list by default; the gallery
-     *  passes includeUnavailable so locked dependency widgets are filterable. */
+     *  Always plugin-gated by default; callers may pass includeUnavailable to
+     *  also count widgets owned by disabled plugins (non-gallery surfaces). */
     function _buildCategories(groupBy, includeUnavailable) {
       groupBy = groupBy || 'category';
-      // Gallery chips may include locked dependency widgets so a disabled
-      // plugin remains discoverable. Dashboard consumers keep the default
-      // plugin-gated list.
       var enabled = includeUnavailable ? _galleryWidgets() : _enabledWidgets();
       // Group-by Off — only 'All' chip
       if (groupBy === 'none') {

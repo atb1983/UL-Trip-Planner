@@ -1,10 +1,10 @@
 # ADR-001 — Telemetry, privacy, and release-policy decisions
 
-- **Status:** Proposed — pending owner ratification. This document records the decision that must be confirmed before release gating. It does **not** silently make unresolved proposals release requirements (see roadmap §8 and PR-R5.7 acceptance criteria).
-- **Owner:** Repository/product owner (to be confirmed by a named individual before release).
-- **Decision deadline:** before the next release gating milestone. A concrete date must be set by the owner; until then this ADR is a proposal, not a ratified contract.
+- **Status:** Ratified — decisions confirmed by the product owner on 2026-08-05. This document is the binding policy for the next release milestone.
+- **Owner:** Product owner (ratification decision made 2026-08-05; the owner retains the authority to amend this ADR later).
+- **Decision deadline:** ratified 2026-08-05; effective immediately.
 - **Decisions covered:** telemetry/privacy policy (network totals), browser-support matrix, performance budgets, and mobile offline UX contract.
-- **Date:** 2026-08-03
+- **Date:** 2026-08-03 (original proposal) / 2026-08-05 (ratified)
 - **Reference:** `docs/architecture-security-ux-remediation-roadmap.md` (PR-R5.7, §8, §9), `docs/threat-model.md`, `docs/browser-support-matrix.md`, `docs/performance-budgets.md`.
 
 ## Context
@@ -13,17 +13,19 @@ The application ships a user-facing network-statistics surface (`WindowNetworkMo
 
 The same PR requires that the browser-support matrix, performance budgets, and mobile offline UX contract be ratified before they become release gates.
 
-## Decision (proposed, pending ratification)
+## Decision (ratified)
 
 ### 1. Telemetry/privacy policy for network totals
 
-1. **Classification:** network totals are **optional, user-linked telemetry**. They are not essential to the core product (trip/gear planning works without them).
-2. **Default posture:** the feature ships **opt-out** (on by default but clearly disclosed and easily disabled) rather than silent collection. Rationale: byte accounting provides genuine user value (data-usage visibility, WiFi-gating), but the stored totals are personal data and must not be collected invisibly.
-3. **What is collected:** aggregate counts only — `downBytes`, `upBytes`, `requestCount`, and `lastUpdatedAt`. **No** URLs, hostnames, request bodies, location, or per-request metadata are collected. The client monitor tracks byte sizes only.
-4. **Retention:** totals persist as long as the account exists and are deleted with the account via the account-deletion manifest (`server/account-deletion.js`). No separate retention window is introduced.
-5. **Disable/delete path:** a settings toggle must be able to stop flushing to the server and clear locally stored totals; account deletion removes the server record. A "network-totals" reset action should be available to the user.
-6. **Rate limiting:** the existing `networkTotals` limiter (120/min/user) stays.
-7. **Privacy notice:** the user-facing privacy notice and the network-stats UI must state that totals are per-account, what they contain, and how to disable/delete them.
+**The product ships with NO telemetry.** The owner decision (2026-08-05) is that the application collects **no network-telemetry data at all** — no server-side accumulation, no opt-in/opt-out toggle surface, no retention policy to maintain. The `POST /api/user/network-totals` accumulation surface is **discontinued as a shipped feature**; the per-user `networkTotals` accumulation must not be enabled in the release configuration, and the feature is dropped from the privacy surface entirely.
+
+Consequences:
+
+1. **No collection:** nothing is accumulated, stored, or transmitted to the server for analytics/statistics. The browser's local connection-status monitor (a user-facing, non-persisted indicator) is not telemetry and is unaffected.
+2. **No consent UI:** the privacy notice states that the app collects no telemetry/analytics; no settings toggle is needed.
+3. **No retention/deletion work:** the earlier retention proposal (account-lifetime + delete-on-request) is moot — there is nothing to retain or delete. The account-deletion manifest needs no `networkTotals` handling for release.
+4. **Rate limiting:** no network-totals limiter is required for release (the `networkTotals` limiter was removed with the surface).
+5. **Cleanup status (2026-08-05):** the server accumulation surface is removed — the `networkTotals` schema field and rate limiter are gone, and the client flush (`WindowNetworkMonitorService._doFlush`/`fetchAlltimeFromServer`) is local-only with no server transmission. The local-only network-status UI (snapshot/broadcast/WiFi gate) is unchanged.
 
 ### 2. Browser-support matrix
 
@@ -40,12 +42,12 @@ The same PR requires that the browser-support matrix, performance budgets, and m
 
 ## Consequences
 
-- The network-stats feature gets an explicit settings toggle, privacy-notice copy, and a per-user reset/delete path before release.
-- Browser matrix and performance budgets become release gates only after the owner sets a deadline and baselines exist.
-- New feature checklists (§6 of the roadmap) reference this ADR for telemetry classification.
-- This ADR must be updated (or a follow-up ADR created) if the owner changes any proposed default (e.g., making telemetry opt-in instead of opt-out).
+- The application ships with **no telemetry**: the privacy notice states this, and no settings toggle, retention, or deletion path is required.
+- The server-side network-totals accumulation surface is removed from the release path (follow-up cleanup task).
+- Browser matrix and performance budgets become release gates only after measured baselines exist (per the measure → warn → enforce sequence).
+- New feature checklists (§6 of the roadmap) reference this ADR: any future feature that would collect user data requires a new ADR before it ships.
+- The offline UX contract (section 4) is ratified as the required behavior for network-backed panels; implementation remains tracked under PR-R1.10.
 
 ## Non-goals
 
-- This ADR does not approve third-party analytics, error tracking vendors, or any expansion of collected fields.
-- It does not implement the settings UI or privacy-notice copy; that is a follow-up task tracked in PR-R5.7.
+- This ADR does not approve third-party analytics, error tracking vendors, or any expansion of collected fields — and the ratified posture (no telemetry) forbids them without a new ADR.

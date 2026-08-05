@@ -270,20 +270,6 @@ const userSchema = new mongoose.Schema({
   passwordResetToken: { type: String, select: false },
   passwordResetExpires: { type: Date, select: false },
   preferences: { type: mongoose.Schema.Types.Mixed, default: {} },
-  // Phase 65: Network bandwidth tracking totals (per-user cumulative).
-  // Declared on the schema so Mongoose's default `strict: true` mode does
-  // not strip the nested-path $inc from /api/user/network-totals POST.
-  // Without this declaration Mongoose silently drops the `networkTotals.*`
-  // paths and the user's all-time totals never grow past zero. The
-  // default of 0 + null mirrors the localStorage seed values so the
-  // GET endpoint returns the same shape regardless of whether the user
-  // has any history.
-  networkTotals: {
-    downBytes: { type: Number, default: 0 },
-    upBytes: { type: Number, default: 0 },
-    requestCount: { type: Number, default: 0 },
-    lastUpdatedAt: { type: Date, default: null },
-  },
   isDeveloper: { type: Boolean, default: false },
   // Secret provider credentials are excluded from normal User queries. Any
   // server-side provider path must explicitly opt in with `.select('+apiKeys')`.

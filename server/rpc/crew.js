@@ -18,6 +18,32 @@ function createCrewHandler({ getDb, now = () => new Date() }) {
   if (typeof getDb !== 'function') throw new Error('createCrewHandler requires getDb().');
   if (typeof now !== 'function') throw new Error('createCrewHandler requires now().');
 
+  /**
+   * PR-R1.2 — explicit crew-member DTO for the `getCrewMembers` result
+   * surface. Allowlist projection: client-facing member fields only;
+   * `_id`/`userId`/`createdAt`/`updatedAt` never leave the server.
+   */
+  function toCrewMemberDto(doc) {
+    if (!doc || typeof doc !== 'object') return null;
+    const id = doc._id != null ? String(doc._id) : '';
+    return {
+      id,
+      memberId: doc.memberId != null ? String(doc.memberId) : '',
+      name: doc.name || '',
+      type: doc.type || 'explorer',
+      role: doc.role || '',
+      emoji: doc.emoji || '',
+      icon: doc.icon || '',
+      species: doc.species || '',
+      imageUrl: doc.imageUrl || '',
+      weight: doc.weight != null ? doc.weight : '',
+      isActive: doc.isActive != null ? Boolean(doc.isActive) : true,
+      isLead: doc.isLead != null ? Boolean(doc.isLead) : false,
+      sortOrder: doc.sortOrder != null ? doc.sortOrder : 0,
+      notes: doc.notes || '',
+    };
+  }
+
   return {
     canHandle(method) {
       return CREW_METHODS.has(method);
@@ -36,7 +62,8 @@ function createCrewHandler({ getDb, now = () => new Date() }) {
       const collection = db.collection('crew_members');
 
       if (method === 'getCrewMembers') {
-        return collection.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
+        const docs = await collection.find({ userId }).sort({ sortOrder: 1 }).limit(500).toArray();
+        return (Array.isArray(docs) ? docs : []).map(toCrewMemberDto).filter(Boolean);
       }
 
       if (method === 'saveCrewMember') {

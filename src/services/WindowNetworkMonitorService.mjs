@@ -14,13 +14,13 @@
  *      a {downKbps, upKbps, sessionDownBytes, sessionUpBytes,
  *      requestCount, alltimeDown, alltimeUp, alltimeCount} snapshot
  *      every 1 second.
- *   4. PERSISTS — every 5 seconds (and on visibilityhidden + pagehide),
- *      a batched POST to /api/user/network-totals flushes the in-memory
- *      pending accumulator to Mongo via atomic $inc. sendBeacon handles
- *      the pagehide path so the unload-flush survives even when fetch
- *      would be cancelled.
- *   5. STORES — mode + last-known server snapshot live in localStorage
- *      via the Storage.mjs `network` namespace (registered by this PR).
+ *   4. PERSISTS LOCALLY — every 5 seconds (and on visibilityhidden +
+ *      pagehide), the in-memory pending accumulator is folded into a
+ *      local all-time cache in localStorage. ADR-001 (ratified
+ *      2026-08-05) is a NO-telemetry policy: nothing is ever transmitted
+ *      to a server, so there is no POST/sendBeacon path.
+ *   5. STORES — mode + local all-time totals live in localStorage via the
+ *      Storage.mjs `network` namespace.
  *
  * Design decisions:
  *   • Async clone.arrayBuffer() — does NOT await before returning the
@@ -35,10 +35,10 @@
  *     gate falls open naturally; the UI shows a banner explaining
  *     the trade-off so the user knows why the gate is a hint, not
  *     a hard wall.
- *   • Race-safe pending-flush — the in-memory _alltimePending is
- *     read-and-clear on flush. If POST fails (network down, 5xx),
- *     the delta is restored so no byte accounting is lost (the user's
- *     totals stay accurate even during transient outages).
+ *   • Race-safe local fold — the in-memory _alltimePending is
+ *     read-and-clear on each local flush and folded into the local
+ *     all-time cache, so no byte accounting is lost even during
+ *     transient outages.
  *
  * The singleton boots automatically on DOMContentLoaded. The dialog
  * (smc-network-stats) and the Preferences tile read from getSnapshot()
@@ -67,10 +67,11 @@ const _session = {
   _lastSampleAt: 0,
 };
 
-// Pending bytes to flush to server (NOT yet on server).
+// Local all-time byte accounting (ADR-001: no telemetry — nothing is
+// transmitted to a server; the flush folds pending into this local cache).
 const _alltimePending = { downBytes: 0, upBytes: 0, requestCount: 0 };
 
-// Last server snapshot, populated on dialog open + after each successful flush.
+// Last local snapshot of all-time totals (no server round-trip).
 const _alltimeServer = { downBytes: 0, upBytes: 0, requestCount: 0, lastServerSyncAt: 0 };
 
 let _mode = { ...DEFAULT_MODE };
@@ -214,52 +215,27 @@ function _accumulateIsEmpty() {
   return _alltimePending.downBytes === 0 && _alltimePending.upBytes === 0 && _alltimePending.requestCount === 0;
 }
 
-function _restoreAccumulator(delta) {
-  _alltimePending.downBytes += delta.downBytes;
-  _alltimePending.upBytes += delta.upBytes;
-  _alltimePending.requestCount += delta.requestCount;
-}
-
-async function _doFlush({ viaBeacon }) {
+// ADR-001 (ratified 2026-08-05): the product collects NO telemetry.
+// The server accumulation surface (/api/user/network-totals) is
+// discontinued — there is no server to flush to. The local-only
+// connection-status monitor (snapshot/broadcast/WiFi gate) remains
+// untouched; this function keeps the same call surface so timers and
+// lifecycle hooks stay wired, but performs no network transmission.
+async function _doFlush() {
+  // Local-only accounting: fold pending bytes into the local all-time
+  // cache so the user-facing popover still shows session + local totals
+  // without ever transmitting them. (ADR-001 no-telemetry policy.)
+  // The { viaBeacon } parameter was dropped — there is no beacon path.
   if (_accumulateIsEmpty()) return;
   const delta = { downBytes: _alltimePending.downBytes, upBytes: _alltimePending.upBytes, requestCount: _alltimePending.requestCount };
   _alltimePending.downBytes = 0;
   _alltimePending.upBytes = 0;
   _alltimePending.requestCount = 0;
-  const body = JSON.stringify(delta);
-  if (viaBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-    // sendBeacon accepts Blob with arbitrary type — Chrome/Firefox deliver the type as-is; Safari sends text/plain.
-    try {
-      const blob = new Blob([body], { type: 'application/json' });
-      // sendBeacon is fire-and-forget — we cannot read the response to restore on failure.
-      // Worst-case: a failed beacon-flush loses this delta; the next 5s flush handles it.
-      const queued = navigator.sendBeacon('/api/user/network-totals', blob);
-      if (!queued) _restoreAccumulator(delta);
-    } catch (_) {
-      _restoreAccumulator(delta);
-    }
-    return;
-  }
-  try {
-    if (typeof fetch !== 'function') { _restoreAccumulator(delta); return; }
-    const res = await fetch('/api/user/network-totals', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    });
-    if (res.ok) {
-      _alltimeServer.downBytes += delta.downBytes;
-      _alltimeServer.upBytes += delta.upBytes;
-      _alltimeServer.requestCount += delta.requestCount;
-      _alltimeServer.lastServerSyncAt = Date.now();
-      _saveAlltimeServerCache();
-    } else {
-      _restoreAccumulator(delta);
-    }
-  } catch (_) {
-    _restoreAccumulator(delta);
-  }
+  _alltimeServer.downBytes += delta.downBytes;
+  _alltimeServer.upBytes += delta.upBytes;
+  _alltimeServer.requestCount += delta.requestCount;
+  _alltimeServer.lastServerSyncAt = Date.now();
+  _saveAlltimeServerCache();
 }
 
 function _installFetchHook() {
@@ -307,10 +283,10 @@ function _installLifecycleHooks() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   try {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') _doFlush({ viaBeacon: true });
+      if (document.visibilityState === 'hidden') _doFlush();
     });
-    window.addEventListener('pagehide', () => _doFlush({ viaBeacon: true }));
-    window.addEventListener('beforeunload', () => _doFlush({ viaBeacon: true }));
+    window.addEventListener('pagehide', () => _doFlush());
+    window.addEventListener('beforeunload', () => _doFlush());
   } catch (_) {}
 }
 
@@ -327,15 +303,15 @@ function start() {
   _session._windowUpBytes = 0;
   if (_flushTimer) { clearInterval(_flushTimer); _flushTimer = null; }
   if (_sampleTimer) { clearInterval(_sampleTimer); _sampleTimer = null; }
-  _flushTimer = setInterval(() => _doFlush({ viaBeacon: false }), FLUSH_INTERVAL_MS);
+  _flushTimer = setInterval(() => _doFlush(), FLUSH_INTERVAL_MS);
   _sampleTimer = setInterval(_broadcast, SAMPLE_INTERVAL_MS);
 }
 
 function stop() {
   if (!_started) return;
   _started = false;
-  // Try to flush pending before stopping so any in-flight accumulation reaches the server.
-  try { _doFlush({ viaBeacon: true }); } catch (_) {}
+  // Fold any pending local accounting into the local all-time cache.
+  try { _doFlush(); } catch (_) {}
   if (_flushTimer) { clearInterval(_flushTimer); _flushTimer = null; }
   if (_sampleTimer) { clearInterval(_sampleTimer); _sampleTimer = null; }
   _uninstallFetchHook();
@@ -366,21 +342,11 @@ function onUpdate(fn) {
   return () => { _subscribers.delete(fn); };
 }
 
+// ADR-001 (ratified 2026-08-05): no telemetry — there is no server
+// snapshot to fetch. Returns the local cached totals so callers (the
+// network-stats dialog) keep a stable contract without network I/O.
+// Kept on the public API for caller compatibility; performs no GET.
 async function fetchAlltimeFromServer() {
-  if (typeof fetch !== 'function') return { ..._alltimeServer };
-  try {
-    const res = await fetch('/api/user/network-totals', { method: 'GET' });
-    if (!res.ok) return { ..._alltimeServer };
-    const data = await res.json().catch(() => ({}));
-    const merged = {
-      downBytes: Number(data && data.downBytes) || 0,
-      upBytes: Number(data && data.upBytes) || 0,
-      requestCount: Number(data && data.requestCount) || 0,
-      lastServerSyncAt: Date.now(),
-    };
-    _alltimeServer = { ..._alltimeServer, ...merged };
-    _saveAlltimeServerCache();
-  } catch (_) { /* fall through to cached value */ }
   return { ..._alltimeServer };
 }
 

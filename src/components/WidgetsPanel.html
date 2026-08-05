@@ -1799,6 +1799,51 @@
     color: var(--text-tertiary, #64748b);
   }
 
+  /* ── Gallery bulk bar: vertical alignment + state-aware button ── */
+  /* Per AGENTS.md §4/§5 margin resets — browser default margins on
+     inline text and buttons cause vertical drift in flex rows. The
+     count row gets an explicit 36px height to match the .panel-btn-sm
+     buttons so count, Hide/Select, and Clear all center on one line. */
+  #wg-bulk-bar {
+    align-items: center;
+  }
+  #wg-bulk-bar > * {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  #wg-bulk-bar .panel-bulk-count {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    line-height: 1;
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  #wg-bulk-bar .panel-bulk-count .n {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--accent, #06b6d4);
+    margin-right: 5px;
+  }
+  #wg-bulk-bar .panel-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+  #wg-bulk-bar .panel-bulk-actions button {
+    margin: 0;
+  }
+  #wg-bulk-bar .panel-btn-sm {
+    height: 36px;
+  }
+  #wg-bulk-bar .panel-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
 </style>
 
 <script>
@@ -2456,10 +2501,36 @@
           + '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
           + '</div></div>';
       },
-    };
+    };    // ── Bulk bar state ───────────────────────────────────────────────
+    // The gallery bulk bar is always visible. Its primary button is
+    // state-aware: 0 selected → "Select" (disabled hint), ≥1 selected
+    // → "🚫 Hide" (enabled danger). Clear follows the same enablement.
+    function _updateBulkBar(container, count) {
+      if (!container) return;
+      count = Number(count) || 0;
+      var hasSel = count > 0;
+      var S = window._sharedPanel;
+      var countEl = container.querySelector('#wg-bulk-count');
+      if (countEl) countEl.textContent = String(count);
+      var hideBtn = container.querySelector('#wg-bulk-hide');
+      if (hideBtn) {
+        hideBtn.disabled = !hasSel;
+        hideBtn.classList.toggle('panel-btn-danger', hasSel);
+        hideBtn.classList.toggle('panel-btn-ghost', !hasSel);
+        var icoEl = container.querySelector('#wg-bulk-hide-ico');
+        if (icoEl) icoEl.textContent = hasSel ? '\ud83d\udeab' : '\u2705';
+        var labelEl = container.querySelector('#wg-bulk-hide-label');
+        if (labelEl) {
+          labelEl.textContent = hasSel
+            ? (S && S.t ? S.t('widget.gallery.hide', 'Hide') : 'Hide')
+            : (S && S.t ? S.t('widget.gallery.select', 'Select') : 'Select');
+        }
+      }
+      var clearBtn = container.querySelector('#wg-bulk-clear');
+      if (clearBtn) clearBtn.disabled = !hasSel;
+    }
 
     // ── Event binding ───────────────────────────────────────────────
-
     function _bindEvents(container, opts) {
       // Search
       var searchEl = container.querySelector('#wg-search');
@@ -2635,10 +2706,7 @@
       // ── Selection: select-all checkbox (canonical via sharedPanel) ──
       var S = window._sharedPanel;
       S.wireSelectAll(container, 'wg-select-all-cb', 'panel-card-chk', null, function (count) {
-        var bulkBar = container.querySelector('#wg-bulk-bar');
-        var countEl = container.querySelector('#wg-bulk-count');
-        if (bulkBar) bulkBar.classList.toggle('show', count > 0);
-        if (countEl) countEl.textContent = String(count);
+        _updateBulkBar(container, count);
       });
 
       // ── Bulk actions ──────────────────────────────────────────
@@ -2667,12 +2735,9 @@
           container.querySelectorAll('.panel-card-chk.checked').forEach(function (chk) {
             chk.classList.remove('checked');
           });
-          var bulkBar = container.querySelector('#wg-bulk-bar');
-          if (bulkBar) bulkBar.classList.remove('show');
           var selectAllCb = container.querySelector('#wg-select-all-cb');
           if (selectAllCb) selectAllCb.checked = false;
-          var countEl = container.querySelector('#wg-bulk-count');
-          if (countEl) countEl.textContent = '0';
+          _updateBulkBar(container, 0);
         });
       }
 

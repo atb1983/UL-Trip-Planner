@@ -22,7 +22,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectShellWrites, runGate, walkShellFiles } from './audit-window-namespace.mjs';
+import { collectShellWrites, runGate, walkShellFiles, walkRepoFiles, runRepoGate } from './audit-window-namespace.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REAL_SHELL_DIR = join(__dirname, '..', 'src', 'shell');
@@ -113,6 +113,67 @@ test('walkShellFiles: collects only .mjs and .html, recurses', () => {
     assert.ok(!files.some((f) => f.endsWith('c.js')), 'c.js should be excluded');
     assert.ok(!files.some((f) => f.endsWith('d.txt')), 'd.txt should be excluded');
     assert.ok(!files.some((f) => f.includes('node_modules')), 'node_modules should be skipped');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// -----------------------------------------------------------------------
+// 5. PR-R3.2 — repo-wide gate: baseline growth gate over src/js/server/Utils
+// -----------------------------------------------------------------------
+test('walkRepoFiles: includes .js too (unlike walkShellFiles)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t5-'));
+  try {
+    writeFileSync(join(dir, 'a.mjs'), 'x');
+    writeFileSync(join(dir, 'b.js'), 'x');
+    writeFileSync(join(dir, 'c.html'), 'x');
+    writeFileSync(join(dir, 'd.txt'), 'x');
+    const files = walkRepoFiles(dir).map((f) => f.replace(dir, ''));
+    assert.ok(files.some((f) => f.endsWith('a.mjs')), 'missing a.mjs');
+    assert.ok(files.some((f) => f.endsWith('b.js')), 'missing b.js');
+    assert.ok(files.some((f) => f.endsWith('c.html')), 'missing c.html');
+    assert.ok(!files.some((f) => f.endsWith('d.txt')), 'd.txt should be excluded');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('repo gate: baseline passes, new global fails, shrink reported', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wns-t6-'));
+  try {
+    const srcDir = join(dir, 'src');
+    mkdirSync(join(srcDir, 'views'), { recursive: true });
+    writeFileSync(join(srcDir, 'views', 'Keep.mjs'), 'window.keptGlobal = 1;\n');
+
+    // Baseline generated from the current tree (2 symbols in 1 file).
+    const baseline = {
+      version: 1,
+      updated: new Date().toISOString(),
+      files: { 'src/views/Keep.mjs': ['keptGlobal'] },
+    };
+    const baselinePath = join(dir, 'baseline.json');
+    writeFileSync(baselinePath, JSON.stringify(baseline, null, 2));
+
+    const ok = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.equal(ok.violations.length, 0, `baseline tree should pass: ${JSON.stringify(ok.violations)}`);
+
+    // Existing file adds a NEW undocumented global → violation.
+    writeFileSync(join(srcDir, 'views', 'Keep.mjs'), 'window.keptGlobal = 1;\nwindow.sneakyNewGlobal = 2;\n');
+    const grew = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.equal(grew.violations.length, 1, 'new global in an existing file must be flagged');
+    assert.ok(grew.violations[0].includes('sneakyNewGlobal'), `violation should name the new symbol: ${grew.violations[0]}`);
+
+    // Brand-new file introducing writes → violation.
+    writeFileSync(join(srcDir, 'views', 'Fresh.mjs'), 'window.freshGlobal = 1;\n');
+    const fresh = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.ok(fresh.violations.some((v) => v.includes('Fresh.mjs')), 'new file with writes must be flagged');
+
+    // Shrinking an existing file is reported as a reduction (not a violation).
+    writeFileSync(join(srcDir, 'views', 'Keep.mjs'), '');
+    writeFileSync(join(srcDir, 'views', 'Fresh.mjs'), '');
+    const shrank = await runRepoGate({ root: dir, baselinePath, roots: ['src'] });
+    assert.equal(shrank.violations.length, 0, 'removing globals is not a violation');
+    assert.ok(shrank.shrunk.includes('src/views/Keep.mjs'), 'shrunk file should be reported for --update-repo');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

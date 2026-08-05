@@ -2865,6 +2865,12 @@
       // Pick doc context — fall through to globalGetActiveDocument helper if it exists,
       // otherwise stay on the page's main document. (Same ladder as DeleteConfirmModal.)
       const doc = o.doc || (typeof window.globalGetActiveDocument === 'function' ? window.globalGetActiveDocument() : document);
+      // PR-R4.2: capture the element that had focus before the dialog opened so
+      // close() can restore it after dismissal (a11y focus restoration —
+      // AGENTS.md §5.2). When opened from a click/keyboard trigger,
+      // doc.activeElement is the trigger element; falling back to null makes
+      // the restore a safe no-op.
+      const prevFocus = doc.activeElement || null;
 
       // Singleton enforcement — drop any prior v2 dialog in this doc scope.
       const overlayId = 'gconfirm-overlay';
@@ -2949,6 +2955,13 @@
       const close = function () {
         try { doc.removeEventListener('keydown', onKey); } catch (_) {}
         try { overlay.remove(); } catch (_) { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
+        // PR-R4.2: restore focus to the previously-focused element (a11y).
+        // Guarded: never focus the removed overlay or the bare <body>.
+        try {
+          if (prevFocus && typeof prevFocus.focus === 'function' && prevFocus !== doc.body && prevFocus !== overlay) {
+            prevFocus.focus({ preventScroll: true });
+          }
+        } catch (_) {}
       };
       const fireConfirm = function () {
         if (confirmedFired) return;

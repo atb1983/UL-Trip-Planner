@@ -82,7 +82,10 @@ async function run() {
   await handler.execute('saveCrewMember', [{ memberId: 'other-1', name: 'Other', type: 'explorer' }], 'user-b');
   const members = await handler.execute('getCrewMembers', [], 'user-a');
   assert.deepEqual(members.map((member) => member.memberId), ['explorer-2', 'explorer-1']);
-  assert.equal(members.every((member) => member.userId === 'user-a'), true);
+  assert.equal(members.every((member) => member.type === 'explorer'), true, 'DTO keeps client-facing type field');
+  assert.equal(members.every((member) => member.userId === undefined), true, 'DTO never leaks userId');
+  assert.equal(members.every((member) => member.createdAt === undefined && member.updatedAt === undefined), true, 'DTO never leaks timestamps');
+  assert.equal(members.every((member) => member._id === undefined && typeof member.id === 'string'), true, 'DTO exposes string id, never raw _id');
 
   const reordered = await handler.execute('reorderCrewMembers', [['explorer-1', 'explorer-2']], 'user-a');
   assert.deepEqual(reordered, { success: true, persisted: true, count: 2 });

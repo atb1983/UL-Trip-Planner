@@ -88,8 +88,8 @@ present(persistence, 'isPluginUnavailable: _isPluginUnavailable,', 'widget-persi
 present(persistence, 'if (_isLocked(w) || _isPluginUnavailable(w)) return;', 'widget-persistence blocks unavailable widget toggles');
 present(persistence, 'window.globalRefreshSidebarBadges', 'widget-persistence refreshes the Widgets rail badge after toggles');
 present(persistence, 'isLocked: _isLocked,', 'widget-persistence exposes isLocked');
-present(renderer, 'window.__wg.galleryWidgets', 'widget-renderer keeps unavailable widgets discoverable');
-present(renderer, 'window.__wg.isPluginUnavailable', 'widget-renderer marks unavailable plugin widgets as locked');
+present(renderer, 'window.__wg.enabledWidgets', 'widget-renderer filters the gallery to enabled-plugin widgets');
+present(renderer, 'window.__wg.isPluginUnavailable', 'widget-renderer still gates unavailable-plugin widgets defensively');
 present(renderer, 'var lockHint = dependencyLocked', 'widget-renderer labels unavailable widgets with their dependency');
 present(renderer, "(dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro'))", 'widget-renderer renders dependency lock badge');
 present(renderer, 'window.__wg.isLocked', 'widget-renderer gates Pro widgets via isLocked');
@@ -97,10 +97,10 @@ present(renderer, 'wg-pro-badge', 'widget-renderer renders Pro badge');
 present(renderer, 'wg-card--locked', 'widget-renderer renders locked card state');
 present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconciles the Widgets rail badge on render');
 
-// Runtime regression: the full renderer keeps Elevation discoverable even
-// when Map is unavailable. Load the real catalogue source into the same VM
-// before loading the renderer so this catches catalogue/load-order regressions
-// as well as the renderer's locked-card behavior.
+// Runtime regression: the full renderer HIDES widgets whose owning plugin
+// is disabled (Map disabled → Elevation card is absent). Load the real
+// catalogue source into the same VM before loading the renderer so this
+// catches catalogue/load-order regressions as well as the filter behavior.
 {
   const catalogueExecutable = widgetCatalogue
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -115,9 +115,10 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
       buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
       sortWidgets: (items) => items.slice(),
       galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
-      enabledWidgets: () => [],
+      // Map is DISABLED → Elevation must be filtered out by the gallery.
+      enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.filter((item) => item.pluginId !== 'map'),
       isLocked: () => true,
-      isPluginUnavailable: () => true,
+      isPluginUnavailable: (w) => !!w && w.pluginId === 'map',
     },
     __wgSort: {
       field: 'name',
@@ -137,11 +138,98 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
+  if (container.innerHTML.includes('data-widget-id="slot-elevation"')) {
+    throw new Error('full widget gallery still shows the Map-disabled Elevation card');
+  }
+}
+
+// Runtime regression: with Map ENABLED the Elevation card renders (Pro-tier
+// cards stay visible for basic users, marked locked rather than omitted).
+{
+  const catalogueExecutable = widgetCatalogue
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererExecutable = renderer
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererWindow = {
+    _sharedPanel: { t: (_key, fallback) => fallback },
+    __wg: {
+      loadVis: () => ({ 'slot-elevation': false }),
+      buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
+      sortWidgets: (items) => items.slice(),
+      galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
+      enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
+      isLocked: (w) => !!w && w.tier === 'pro',
+      isPluginUnavailable: () => false,
+    },
+    __wgSort: {
+      field: 'name',
+      dir: 'asc',
+      persistedView: '',
+      persistedCategory: '',
+      collapsedGroups: {},
+    },
+  };
+  const rendererSandbox = { window: rendererWindow, console };
+  vm.createContext(rendererSandbox);
+  vm.runInContext(catalogueExecutable, rendererSandbox);
+  vm.runInContext(rendererExecutable, rendererSandbox);
+  const container = { innerHTML: '' };
+  rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
   if (!container.innerHTML.includes('data-widget-id="slot-elevation"')) {
-    throw new Error('full widget gallery omitted the Map-owned Elevation card');
+    throw new Error('full widget gallery omitted the Map-enabled Elevation card');
   }
   if (!container.innerHTML.includes('wg-card--locked')) {
-    throw new Error('full widget gallery did not mark unavailable Elevation as locked');
+    throw new Error('full widget gallery did not mark Pro-locked Elevation as locked');
+  }
+}
+
+// Runtime regression: the gallery bulk bar is always visible and its
+// primary button starts in the "Select" (idle) state — 0 selected, ghost
+// styling, disabled — rather than advertising "Hide" before any selection.
+{
+  const catalogueExecutable = widgetCatalogue
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererExecutable = renderer
+    .replace(/^<!--[\s\S]*?-->/, '')
+    .replace(/<script>|<\/script>/g, '');
+  const rendererWindow = {
+    _sharedPanel: { t: (_key, fallback) => fallback },
+    __wg: {
+      loadVis: () => ({}),
+      buildCategories: () => [{ id: 'all', label: 'All', count: 1 }],
+      sortWidgets: (items) => items.slice(),
+      galleryWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
+      enabledWidgets: () => rendererWindow.__WIDGETS_CATALOGUE.slice(),
+      isLocked: () => false,
+      isPluginUnavailable: () => false,
+    },
+    __wgSort: {
+      field: 'name',
+      dir: 'asc',
+      persistedView: '',
+      persistedCategory: '',
+      collapsedGroups: {},
+    },
+  };
+  const rendererSandbox = { window: rendererWindow, console };
+  vm.createContext(rendererSandbox);
+  vm.runInContext(catalogueExecutable, rendererSandbox);
+  vm.runInContext(rendererExecutable, rendererSandbox);
+  const container = { innerHTML: '' };
+  rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
+  if (!container.innerHTML.includes('class="panel-bulk-bar show"')) {
+    throw new Error('bulk bar must be visible (show class) even with 0 selected');
+  }
+  if (!container.innerHTML.includes('id="wg-bulk-hide-label"') ||
+      !container.innerHTML.includes('>Select<')) {
+    throw new Error('bulk primary button must read "Select" when nothing is selected');
+  }
+  if (!container.innerHTML.includes('id="wg-bulk-hide-ico"') ||
+      !container.innerHTML.includes('id="wg-bulk-clear"')) {
+    throw new Error('bulk bar must expose swappable icon/label + clear button');
   }
 }
 
