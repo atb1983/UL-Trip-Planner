@@ -116,7 +116,7 @@ function globalProcessPackingAction(scope, triggerEl, targetId = null, customEle
   });
 
   if (itemsToToggleNames.length === 0) {
-    console.log("No items to toggle.");
+    globalThis._Logger?.info("No items to toggle.");
     return;
   }
 

@@ -673,7 +673,7 @@
     };
 
     const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
-      console.log(`> [INSPIRATION] handleAllData called. Data source: ${isCached ? 'Client Cache' : 'Server'}`);
+      globalThis._Logger?.info(`> [INSPIRATION] handleAllData called. Data source: ${isCached ? 'Client Cache' : 'Server'}`);
       // Merge unique places, prioritizing 'saved' status but tracking 'discovery' origin
       const uniqueSaved = inspSettings.favorites ? (saved || []).filter(p => !!p.name) : [];
       const uniqueDisc = inspSettings.discovery ? (discoveryPlaces || []).filter(p => !!p.name) : [];
@@ -1137,7 +1137,7 @@
       // only; do not report a misleading cache hit or make an empty RPC.
       handleAllData([], [], {}, true);
     } else if (dataReady) {
-      console.log("> [INSPIRATION] Client-side cache hit. Rendering from cache.");
+      globalThis._Logger?.info("> [INSPIRATION] Client-side cache hit. Rendering from cache.");
       const favs = JSON.parse(cachedFavs || '[]');
       const astro = JSON.parse(cachedAstro || '{}');
       const nearby = JSON.parse(cachedNearby || '[]');
@@ -1148,7 +1148,7 @@
       const fetchAstro = dataCapabilities.astro && !isAstroFresh;
       const fetchNearby = dataCapabilities.nearby && !isNearbyFresh;
 
-      console.log(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
+      globalThis._Logger?.info(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
 
       // Placeholder UI while loading — with a safety timeout to prevent permanent stuck state
       if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;

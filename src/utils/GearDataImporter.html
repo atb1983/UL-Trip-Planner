@@ -12,7 +12,7 @@ const GearDataImporter = {
    * @returns {Promise<Object>} - A promise that resolves with the imported data.
    */
   async importGearDataFromCSV(filePath, dataType) {
-    console.log(`> [IMPORTER] Starting import for ${dataType} from ${filePath}`);
+    globalThis._Logger?.info(`> [IMPORTER] Starting import for ${dataType} from ${filePath}`);
 
     try {
       const response = await fetch(filePath);
@@ -21,10 +21,10 @@ const GearDataImporter = {
       }
 
       const csvData = await response.text();
-      console.log(`> [IMPORTER] Successfully fetched ${dataType} data.`);
+      globalThis._Logger?.info(`> [IMPORTER] Successfully fetched ${dataType} data.`);
 
       const parsedData = this.parseCSV(csvData);
-      console.log(`> [IMPORTER] Successfully parsed ${dataType} data. Found ${parsedData.length} records.`);
+      globalThis._Logger?.info(`> [IMPORTER] Successfully parsed ${dataType} data. Found ${parsedData.length} records.`);
 
       return parsedData;
     } catch (error) {
@@ -192,12 +192,12 @@ const GearDataImporter = {
    * @returns {Promise<Object>} - A promise that resolves with the loaded data.
    */
   async loadGearData(dataType, csvFilePath) {
-    console.log(`> [IMPORTER] Attempting to load ${dataType} data.`);
+    globalThis._Logger?.info(`> [IMPORTER] Attempting to load ${dataType} data.`);
 
     try {
       const cachedData = await this.getCachedData(dataType);
       if (cachedData) {
-        console.log(`> [IMPORTER] Loaded ${dataType} data from IndexedDB.`);
+        globalThis._Logger?.info(`> [IMPORTER] Loaded ${dataType} data from IndexedDB.`);
         return cachedData;
       }
 
@@ -229,7 +229,7 @@ const GearDataImporter = {
           try {
             const serverData = await window.API.rpc(rpcMethod);
             if (Array.isArray(serverData) && serverData.length > 0) {
-              console.log(`> [IMPORTER] Loaded ${dataType} data from server source-of-truth (${serverData.length} items). Mirroring into IndexedDB cache.`);
+              globalThis._Logger?.info(`> [IMPORTER] Loaded ${dataType} data from server source-of-truth (${serverData.length} items). Mirroring into IndexedDB cache.`);
               try { await this.cacheData(dataType, serverData); } catch (_) { /* best-effort mirror; not fatal */ }
               // Ensure server-side gear cache is coherent after load
               if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
@@ -244,11 +244,11 @@ const GearDataImporter = {
       }
 
       if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
-        console.log(`> [IMPORTER] Welcome dialog not completed yet. Skipping auto-import of CSV for ${dataType}.`);
+        globalThis._Logger?.info(`> [IMPORTER] Welcome dialog not completed yet. Skipping auto-import of CSV for ${dataType}.`);
         return [];
       }
 
-      console.log(`> [IMPORTER] ${dataType} data not found in IndexedDB or server. Skipping CSV import fallback.`);
+      globalThis._Logger?.info(`> [IMPORTER] ${dataType} data not found in IndexedDB or server. Skipping CSV import fallback.`);
       return [];
     } catch (error) {
       console.error(`> [IMPORTER] Error loading ${dataType} data:`, error);
@@ -351,7 +351,7 @@ const GearDataImporter = {
       return new Promise((resolve, reject) => {
         const req = indexedDB.deleteDatabase('GearDataDB');
         req.onsuccess = () => {
-          console.log("> [IMPORTER] IndexedDB GearDataDB cleared.");
+          globalThis._Logger?.info("> [IMPORTER] IndexedDB GearDataDB cleared.");
           resolve();
         };
         req.onerror = () => reject(req.error);

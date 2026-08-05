@@ -1414,11 +1414,11 @@
         const isSaved = tabId === 'saved';
 
         if (isSaved) {
-          console.log("> [BUCKET] Navigating to Saved Collection.");
+          globalThis._Logger?.info("> [BUCKET] Navigating to Saved Collection.");
           document.getElementById('view-saved').classList.remove('hidden');
           document.getElementById('view-discovery').classList.add('hidden');
         } else {
-          console.log("> [BUCKET] Navigating to Landmark Discovery.");
+          globalThis._Logger?.info("> [BUCKET] Navigating to Landmark Discovery.");
           document.getElementById('view-saved').classList.add('hidden');
           document.getElementById('view-discovery').classList.remove('hidden');
 
@@ -1427,7 +1427,7 @@
             const cached = localStorage.getItem('nearby_discovery_cache');
             if (cached && cached !== "null") {
               try {
-                console.log("> [BUCKET] Landmarks: Restoring previous scan results from local cache.");
+                globalThis._Logger?.info("> [BUCKET] Landmarks: Restoring previous scan results from local cache.");
                 this.state.rawDiscoveryResult = JSON.parse(cached);
                 this.globalFilterDiscoveryResults();
               } catch (e) { console.warn("Discovery cache recovery failed:", e); }
@@ -1536,7 +1536,7 @@
       },
 
       globalInit(newItemName = null, isUpdate = false) {
-        console.log("> [PLACES] Establishing Data Link...");
+        globalThis._Logger?.info("> [PLACES] Establishing Data Link...");
         if (this.state.isBusy) return;
 
         try {
@@ -1625,9 +1625,9 @@
           : (typeof window.parent.globalGetLocationInputHtml === 'function'
             ? window.parent.globalGetLocationInputHtml
             : null);
-        console.log(`> [PLACES] Location input init: locSlot=${!!locSlot}, _locInputHtml=${!!_locInputHtml}, globalGetLocationInputHtml=${typeof globalGetLocationInputHtml === 'function'}`);
+        globalThis._Logger?.info(`> [PLACES] Location input init: locSlot=${!!locSlot}, _locInputHtml=${!!_locInputHtml}, globalGetLocationInputHtml=${typeof globalGetLocationInputHtml === 'function'}`);
         if (locSlot && _locInputHtml) {
-          console.log(`> [PLACES] Rendering location input with prefix=modalRef`);
+          globalThis._Logger?.info(`> [PLACES] Rendering location input with prefix=modalRef`);
           locSlot.innerHTML = _locInputHtml({ prefix: 'modalRef', height: '48px' });
 
           globalInitLocationComponent('modalRef', (res) => {
@@ -1698,7 +1698,7 @@
         let loc = forceCoords;
         if (!loc) {
           // 2. Resolve Telemetry
-          console.log("> [BUCKET-V2] Landmarks: Requesting reference point...");
+          globalThis._Logger?.info("> [BUCKET-V2] Landmarks: Requesting reference point...");
           loc = await this.globalGetPos();
         }
 
@@ -1709,13 +1709,13 @@
           return;
         }
 
-        console.log(`> [BUCKET-V2] Landmarks: Reference resolved at ${loc.lat}, ${loc.lon}`);
+        globalThis._Logger?.info(`> [BUCKET-V2] Landmarks: Reference resolved at ${loc.lat}, ${loc.lon}`);
         this.state.coords = loc;
 
         const referenceCoords = loc;
 
         // 3. Multi-Source Landmarks Dispatch
-        console.log(`> [BUCKET-V2] Landmarks: Dispatching RPC to Server (Radius: ${radius}m) at ${referenceCoords.lat}, ${referenceCoords.lon}`);
+        globalThis._Logger?.info(`> [BUCKET-V2] Landmarks: Dispatching RPC to Server (Radius: ${radius}m) at ${referenceCoords.lat}, ${referenceCoords.lon}`);
 
         // Explicitly cast to Number to ensure serializability for the GAS proxy
         const cleanLat = Number(referenceCoords.lat);
@@ -1726,8 +1726,8 @@
         // server-side instead of being dead UI. Legacy 4-arg callers
         // default to 'all' on the server (see server/overpass-discovery.mjs).
         srv.rpc('fetchNearbyLocations', cleanLat, cleanLon, false, radius, category).then(nearby => {
-          console.log(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
-          console.log("OSM scan found " + (nearby?.length || 0) + " landmarks.");
+          globalThis._Logger?.info(`> [BUCKET-V2] Landmarks: Received ${nearby?.length || 0} candidates.`);
+          globalThis._Logger?.info("OSM scan found " + (nearby?.length || 0) + " landmarks.");
 
           if (nearby && Array.isArray(nearby) && nearby.length > 0) {
             this.state.rawDiscoveryResult = nearby;
@@ -1740,7 +1740,7 @@
             // Apply current filter selection (including category picked in advance)
             this.globalFilterDiscoveryResults();
           } else {
-            console.log("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
+            globalThis._Logger?.info("> [BUCKET-V2] Landmarks: No new regional highlights identified.");
             if (listContainer) listContainer.innerHTML = `<div style="padding: 60px 40px; text-align: center; color: #666; font-size: 12px;">No unarchived highlights identified within ${radius / 1000}km.</div>`;
           }
           if (btn) { btn.disabled = false; btn.innerHTML = `📡 Search Area`; }
@@ -1803,7 +1803,7 @@
         } else if (this.state.resolvedLocations[refInput]) {
           // 1.5. Cached Geocoding Match
           targetCoords = this.state.resolvedLocations[refInput];
-          console.log("> [BUCKET] Landmarks: Using cached resolution for", refInput);
+          globalThis._Logger?.info("> [BUCKET] Landmarks: Using cached resolution for", refInput);
         } else if (refInput && refInput.length > 1) {
           // 2. Named Location Geocoding
           const currentCoords = this.state.coords;
@@ -2127,14 +2127,14 @@
        * Integrates discovery items into the current list, avoiding duplicates.
        */
       mergeDiscovery(nearby) {
-        console.log(`> [BUCKET-V2] mergeDiscovery: Processing ${nearby.length} raw candidates.`);
-        console.log(`> [BUCKET-V2] state.items (saved favorites) size: ${this.state.items.length}`);
+        globalThis._Logger?.info(`> [BUCKET-V2] mergeDiscovery: Processing ${nearby.length} raw candidates.`);
+        globalThis._Logger?.info(`> [BUCKET-V2] state.items (saved favorites) size: ${this.state.items.length}`);
 
         const favNames = new Set(this.state.items.map(f => (f.name || "").toLowerCase().trim()));
         const discovery = nearby.filter(n => {
           const key = (n.name || "").toLowerCase().trim();
           const isFav = favNames.has(key);
-          if (isFav) console.log(`> [BUCKET-V2] Filtering out "${n.name}" (Duplicate of saved favorite)`);
+          if (isFav) globalThis._Logger?.info(`> [BUCKET-V2] Filtering out "${n.name}" (Duplicate of saved favorite)`);
           return n.name && !isFav;
         });
 
@@ -2147,11 +2147,11 @@
         const uniqueNew = discovery.filter(d => {
           const key = (d.name || "").toLowerCase().trim();
           const exists = currentNames.has(key);
-          if (exists) console.log(`> [BUCKET-V2] Filtering out "${d.name}" (Already in display list)`);
+          if (exists) globalThis._Logger?.info(`> [BUCKET-V2] Filtering out "${d.name}" (Already in display list)`);
           return !exists;
         });
 
-        console.log(`> [BUCKET-V2] Unique filter results: ${uniqueNew.length} new items to add.`);
+        globalThis._Logger?.info(`> [BUCKET-V2] Unique filter results: ${uniqueNew.length} new items to add.`);
         if (uniqueNew.length > 0) {
           this.state.items = [...this.state.items, ...uniqueNew];
           this.globalRender();
@@ -2768,12 +2768,12 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
       /* Utils */
       globalGetPos() {
         return new Promise(resolve => {
-          console.log("> [BUCKET-V2] Requesting precise geolocation data...");
+          globalThis._Logger?.info("> [BUCKET-V2] Requesting precise geolocation data...");
           // Try GPS (No change here)
           navigator.geolocation.getCurrentPosition(
             p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
             () => {
-              console.log("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
+              globalThis._Logger?.info("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
               window.cachedRpc('getIpLocation', null, { ttl: 21600 })
                 .then(res => {
                   if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });

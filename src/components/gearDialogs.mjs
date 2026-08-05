@@ -42,7 +42,7 @@ export function globalOpenSwapDialog(logicKey, logicType, currentItem, fullRuleO
       window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
     }
     // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
-    console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
+    globalThis._Logger?.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
   }
 }
 
@@ -85,7 +85,7 @@ export function globalAddGearItemToCellPrompt(key, layerKey, isSleep, fullRuleOb
     if (window.globalShowToast) {
       window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
     }
-    console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
+    globalThis._Logger?.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
   }
 }
 
@@ -333,7 +333,7 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
     initialActivity = null;
   }
   if (onComplete !== undefined && typeof onComplete !== 'function') onComplete = null;
-  console.log("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section:", section, "| initialActivity:", initialActivity, "| hasOnComplete:", !!onComplete);
+  globalThis._Logger?.info("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section: " + section + " | initialActivity: " + initialActivity + " | hasOnComplete: " + !!onComplete);
   let doc = document;
   const iframe = document.querySelector('#modal-body iframe');
   if (iframe && iframe.contentDocument) {
@@ -393,18 +393,18 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
           return;
         }
 
-        console.log("[LOGIC TUNER] ========== onSave CALLED ==========");
-        console.log("[LOGIC TUNER] onSave called. Gear:", JSON.stringify(newGear), "Activity:", newAct, "Temp:", newTemp, "Loadout:", newLoadout, "isSleep:", savedIsSleep);
+        globalThis._Logger?.info("[LOGIC TUNER] ========== onSave CALLED ==========");
+        globalThis._Logger?.info("[LOGIC TUNER] onSave called. Gear: " + JSON.stringify(newGear) + " Activity: " + newAct + " Temp: " + newTemp + " Loadout: " + newLoadout + " isSleep: " + savedIsSleep);
         const ruleSection = checkSleep ? 'sleep' : 'clothing';
-        console.log("[LOGIC TUNER] Saving rule to section:", ruleSection);
+        globalThis._Logger?.info("[LOGIC TUNER] Saving rule to section: " + ruleSection);
         const spinner = doc.getElementById('glm-loading-spinner');
-        console.log("[LOGIC TUNER] Spinner found:", !!spinner, "| doc is main document?", doc === document);
+        globalThis._Logger?.info("[LOGIC TUNER] Spinner found: " + !!spinner + " | doc is main document? " + (doc === document));
         if (spinner) spinner.classList.remove('hidden');
 
         const rpcPayload = { activity: newAct, temp: newTemp, loadout: newLoadout };
         // Merge newGear properties
         for (var gk in newGear) { if (newGear.hasOwnProperty(gk)) rpcPayload[gk] = newGear[gk]; }
-        console.log("[LOGIC TUNER] Calling window.API.rpc('addLogicRule') with payload:", JSON.stringify(rpcPayload));
+        globalThis._Logger?.info("[LOGIC TUNER] Calling window.API.rpc('addLogicRule') with payload: " + JSON.stringify(rpcPayload));
 
         // Show the nice modal loading overlay (mirrors the bulk-delete UX).
         if (typeof window.globalShowGlmActionOverlay === 'function') {
@@ -413,7 +413,7 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
 
         window.API.rpc('addLogicRule', ruleSection, rpcPayload)
           .then(function() {
-            console.log("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
+            globalThis._Logger?.info("[LOGIC TUNER] ========== addLogicRule RPC SUCCESS ==========");
             if (spinner) spinner.classList.add('hidden');
             if (typeof window.globalHideGlmActionOverlay === 'function') {
               window.globalHideGlmActionOverlay('glm-add-rule-loading-overlay');
@@ -478,11 +478,11 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
             try {
               const processMissionFn = (window.parent && typeof window.parent.globalProcessMission === 'function') ? window.parent.globalProcessMission : (typeof window.globalProcessMission === 'function' ? window.globalProcessMission : null);
               if (processMissionFn) {
-                console.log("[LOGIC TUNER] Calling globalProcessMission()");
+                globalThis._Logger?.info("[LOGIC TUNER] Calling globalProcessMission()");
                 const activeTab = (window.parent ? window.parent.localStorage.getItem('last_active_tab') : null) || localStorage.getItem('last_active_tab') || 'gear';
                 processMissionFn(activeTab, true);
               } else {
-                console.log("[LOGIC TUNER] globalProcessMission is not available");
+                globalThis._Logger?.info("[LOGIC TUNER] globalProcessMission is not available");
               }
             } catch (e) {
               console.warn("[LOGIC TUNER] Error calling processMissionFn:", e);
@@ -490,15 +490,15 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
             try {
               const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
               if (softUpdateFn) {
-                console.log("[LOGIC TUNER] Calling softUpdateFn()");
+                globalThis._Logger?.info("[LOGIC TUNER] Calling softUpdateFn()");
                 softUpdateFn();
               } else {
-                console.log("[LOGIC TUNER] softUpdateFn not found");
+                globalThis._Logger?.info("[LOGIC TUNER] softUpdateFn not found");
               }
             } catch (e) {
               console.warn("[LOGIC TUNER] Error calling softUpdateFn:", e);
             }
-            console.log("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
+            globalThis._Logger?.info("[LOGIC TUNER] ========== onSave flow COMPLETE ==========");
           })
           .catch(function(err) {
             console.error("[LOGIC TUNER] ========== addLogicRule RPC FAILED ==========");

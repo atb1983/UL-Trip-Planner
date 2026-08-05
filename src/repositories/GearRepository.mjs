@@ -169,7 +169,7 @@ export default class GearRepository {
   async fetchClothingGear(searchAct, searchTmp, loadoutMode = SLEEP_MODE_COMFORT, overrideKey, clientOverrides = {}) {
     const override = clientOverrides[overrideKey];
     if (override) {
-      console.log(`> [GEAR_REPO] Applying Client Logic Override for ${overrideKey}`);
+      globalThis._Logger?.info(`> [GEAR_REPO] Applying Client Logic Override for ${overrideKey}`);
       return {
         clothing: override,
         dogActive: override.dogActive || '-',
@@ -213,7 +213,7 @@ export default class GearRepository {
   async fetchSleepGear(mode, searchTmp, overrideKey, clientOverrides = {}) {
     const override = clientOverrides[overrideKey];
     if (override) {
-      console.log(`> [GEAR_REPO] Applying Client Sleep Override: ${overrideKey}`);
+      globalThis._Logger?.info(`> [GEAR_REPO] Applying Client Sleep Override: ${overrideKey}`);
       return {
         sleep: override,
         dogSleep: override.dogSleep || '-',
@@ -441,7 +441,7 @@ export default class GearRepository {
   async editGearItem(originalItemName, updatedItem) {
     let rows = await this.getMasterGearValues();
     if (!rows || rows.length < 1) {
-      console.log(`> [GEAR_REPO] Master Gear empty. Adding item "${updatedItem.item}" instead of editing.`);
+      globalThis._Logger?.info(`> [GEAR_REPO] Master Gear empty. Adding item "${updatedItem.item}" instead of editing.`);
       return this.addGearItem(updatedItem);
     }
     const headers = rows[0].map(h => h.toString().toLowerCase().trim());
@@ -499,7 +499,7 @@ export default class GearRepository {
       }
     }
     if (!found) {
-      console.log(`> [GEAR_REPO] Item "${originalItemName}" not found for editing. Adding as new item.`);
+      globalThis._Logger?.info(`> [GEAR_REPO] Item "${originalItemName}" not found for editing. Adding as new item.`);
       return this.addGearItem(updatedItem);
     }
     await this.seedCategory(SHEETS.MASTER_GEAR, rows);

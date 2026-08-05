@@ -114,7 +114,7 @@
   // injections), so calling it re-initialises the new content correctly.
   function _injectHtmlWithScripts(container, html) {
     if (!container || html == null) return;
-    console.log(`> [INJECT] Injecting HTML into container #${container.id}, length=${String(html).length}`);
+    globalThis._Logger?.info(`> [INJECT] Injecting HTML into container #${container.id}, length=${String(html).length}`);
 
     const range = document.createRange();
     range.selectNodeContents(container);
@@ -152,7 +152,7 @@
           // Already declared from a previous injection — non-fatal.
           // The init function (window.onload) from the first injection
           // is still on window and will be called below.
-          console.debug('[injectHtmlWithScripts] skipped redeclaration:', msg.slice(0, 100));
+          globalThis._Logger?.debug('[injectHtmlWithScripts] skipped redeclaration:', msg.slice(0, 100));
         } else {
           console.warn('[injectHtmlWithScripts] script error:', msg);
         }
@@ -2059,13 +2059,13 @@
       bodyHtml: '<div style="min-height:320px;display:flex;align-items:center;justify-content:center;gap:14px;flex-direction:column;"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div><p style="color:#888;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0;">📂 Loading favourite locations…</p></div>'
     });
     try {
-      console.log('> [BUCKET] globalOpenBucketListModal — fetching HTML via RPC');
+      globalThis._Logger?.info('> [BUCKET] globalOpenBucketListModal — fetching HTML via RPC');
       const html = await window.API.rpc('globalOpenBucketListModal');
-      console.log(`> [BUCKET] globalOpenBucketListModal — RPC returned ${String(html).length} chars`);
+      globalThis._Logger?.info(`> [BUCKET] globalOpenBucketListModal — RPC returned ${String(html).length} chars`);
       const container = document.getElementById('saved-routes-inline-container');
       if (container) {
         // Same pattern as astro — see _injectHtmlWithScripts above.
-        console.log(`> [BUCKET] globalOpenBucketListModal — injecting into #${container.id}`);
+        globalThis._Logger?.info(`> [BUCKET] globalOpenBucketListModal — injecting into #${container.id}`);
         _injectHtmlWithScripts(container, html);
       } else {
         console.warn('> [BUCKET] globalOpenBucketListModal — container #saved-routes-inline-container not found');
@@ -2418,7 +2418,7 @@
             collision = true;
             if (!window.__flRedeclarationSkippedLogged) {
               window.__flRedeclarationSkippedLogged = true;
-              console.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
+              globalThis._Logger?.debug('[FragmentLoader] PR-N3: skipped script block whose top-level binding (const|let|class|function|var|non-configurable global) redeclares an existing global (likely already bound by Dialog.html include OR an earlier FragmentLoader run):', msg);
             }
           } else {
             // Semantic errors propagate so the caller
@@ -2518,7 +2518,7 @@
             }
             if (!window.__phase33TunerStubLogged) {
               window.__phase33TunerStubLogged = true;
-              console.debug('[Phase 33 PR-N] openLogicTunerModal stub fired — modal not loaded in current context');
+              globalThis._Logger?.debug('[Phase 33 PR-N] openLogicTunerModal stub fired — modal not loaded in current context');
             }
             try {
               if (typeof window.globalShowToast === 'function') {
@@ -2686,7 +2686,7 @@
     // already guard with `typeof globalShowSharedModal !== 'function'`
     // so missing globals are handled gracefully.
     if (missing.length > 0) {
-      console.info(
+      globalThis._Logger?.info(
         '[shared-modal/core] module not yet loaded — ' + missing.length + ' of 7 keys pending: ' + missing.join(', ') +
         '. Call sites that lack typeof guards will throw on click. ' +
         'Affected dialogs: Configurator, Gear Editor (both flavours), User Profile, Preferences, ' +

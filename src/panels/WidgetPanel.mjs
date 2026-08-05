@@ -296,7 +296,7 @@ var WIDGET_PANEL_ID = 'widgets';
 
   function mount(slotEl, props) {
     if (typeof console !== 'undefined' && window.__tdDiagPanel === true) {
-      console.info('[WidgetPanel.mount] called', {
+      globalThis._Logger?.info('[WidgetPanel.mount] called', {
         slotElExists: !!slotEl,
         slotElTag: slotEl && slotEl.tagName,
         slotElId: slotEl && slotEl.id,

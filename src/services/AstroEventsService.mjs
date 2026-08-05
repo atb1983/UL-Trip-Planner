@@ -321,7 +321,7 @@ export const AstroEventsService = {
     const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
 
     const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
-    console.log(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
+    globalThis._Logger?.info(`> [ASTRO] Service initiated for ${searchSource} (${weatherMode})`);
 
     // Differentiate cache by mode and location to prevent stale data
     // leaking across modes/locations.
@@ -339,7 +339,7 @@ export const AstroEventsService = {
 
     // Return cached data if not forcing refresh
     if (!forceRefresh && cachedEvents) {
-      console.log(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
+      globalThis._Logger?.info(`> [ASTRO] Cache Hit: ${specificCacheKey}`);
       const cachedData = JSON.parse(cachedEvents);
       // Handle legacy cache format (was just an array) and ensure new format is always returned
       if (Array.isArray(cachedData)) {
@@ -367,7 +367,7 @@ export const AstroEventsService = {
 
     let apiEvents = [];
     try {
-      console.log(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
+      globalThis._Logger?.info(`> [ASTRO] FETCHING NASA NeoWs: ${startStr} to ${endStr}`);
       const response = fetchSyncUrl(apiUrl, {
         muteHttpExceptions: true,
         timeout: 15000, // 15s limit to prevent infinite hangs
@@ -410,7 +410,7 @@ export const AstroEventsService = {
             }
           });
         }
-        console.log(`> [ASTRO] NASA Success: Found ${count} objects.`);
+        globalThis._Logger?.info(`> [ASTRO] NASA Success: Found ${count} objects.`);
       }
     } catch (e) {
       console.error("NASA API Fetch Failed:", e);
@@ -421,7 +421,7 @@ export const AstroEventsService = {
     if (ipgKey) {
       try {
         const ipgUrl = `https://api.ipgeolocation.io/astronomy?apiKey=${ipgKey}&location=${encodeURIComponent(searchSource)}&date=${startStr}`;
-        console.log(`> [ASTRO] Requesting IPGeolocation for ${searchSource} on ${startStr}`);
+        globalThis._Logger?.info(`> [ASTRO] Requesting IPGeolocation for ${searchSource} on ${startStr}`);
         const ipgRes = fetchSyncUrl(ipgUrl, { muteHttpExceptions: true });
         if (ipgRes.getResponseCode() === 200) {
           const ipgData = JSON.parse(ipgRes.getContentText());
@@ -437,7 +437,7 @@ export const AstroEventsService = {
       }
     }
 
-    console.log(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);
+    globalThis._Logger?.info(`> [ASTRO] API Operations Complete. Real API events only (mock calendar events disabled).`);
 
     // Real API events + REAL computed upcoming events. Fabricated calendar
     // entries (the old _getMockEvents Conjunction/Supermoon/scheduled-shower
@@ -476,7 +476,7 @@ export const AstroEventsService = {
       })
       .slice(0, 50);
 
-    console.log(`> [ASTRO] Saving ${combined.length} events to cache...`);
+    globalThis._Logger?.info(`> [ASTRO] Saving ${combined.length} events to cache...`);
     // Phase 7 — cache only `events` + `lastUpdated`. The `keyMissing`
     // flag is intentionally NOT cached: it reflects the user's CURRENT
     // apiKeys (which can change at any time via POST /api/auth/api-keys),

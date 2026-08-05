@@ -2480,7 +2480,7 @@ if (typeof window !== 'undefined') {
     } catch (e) {
       // Slot already registered (e.g. test re-load). Per the Option C loud-
       // failure contract, surface to console without overwriting.
-      // eslint-disable-next-line no-console
+      // (console.warn is a sanctioned operational channel — see PR-R5.8.)
       console.warn('[DashboardView] canvas slot already registered, skipping', e && e.message);
     }
   }

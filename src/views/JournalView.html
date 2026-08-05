@@ -571,7 +571,7 @@
     const existing = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     // Persistent draft check: If we have an existing draft for this specific mission result, don't overwrite it.
     if (existing.missionTimestamp === r.timestamp) {
-      console.log("> [JOURNAL] Active draft found for this mission. Resuming session.");
+      globalThis._Logger?.info("> [JOURNAL] Active draft found for this mission. Resuming session.");
       return existing;
     }
 
@@ -617,7 +617,7 @@
     else { newDraft.dist = 10; newDraft.dur = 2; }
 
     localStorage.setItem('journal_draft', JSON.stringify(newDraft));
-    console.log(`> [JOURNAL] Intelligence Layer: Pre-filled ${activityName} metrics.`);
+    globalThis._Logger?.info(`> [JOURNAL] Intelligence Layer: Pre-filled ${activityName} metrics.`);
     return newDraft;
   }
   window.globalInitializeJournalDraft = globalInitializeJournalDraft;
@@ -626,7 +626,7 @@
    * Main entry point to render the journal interface.
    */
   function globalRenderTripNotesPanel(missionResult, logEntry = null) {
-    console.log("> [JOURNAL-UI] globalRenderTripNotesPanel initiated. Mode:", logEntry ? 'Past Log' : 'Live Draft');
+    globalThis._Logger?.info("> [JOURNAL-UI] globalRenderTripNotesPanel initiated. Mode:", logEntry ? 'Past Log' : 'Live Draft');
     const panel = document.getElementById('trip-notes-panel');
     if (!panel) {
       console.error("> [JOURNAL-UI] CRITICAL: trip-notes-panel DOM element NOT found.");
@@ -656,7 +656,7 @@
       activePhases: activePhases
     };
 
-    console.log("> [JOURNAL-UI] Config resolved. Mission data available:", !!missionResult);
+    globalThis._Logger?.info("> [JOURNAL-UI] Config resolved. Mission data available:", !!missionResult);
 
     // Handle missing data state
     if (!missionResult || Object.keys(missionResult).length === 0) { // No change here
@@ -690,12 +690,12 @@
       const getLunarDisplay = (p) => p !== undefined ? `Phase: ${Math.round(p * 100)}% cycle` : 'N/A';
 
       let draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
-      console.log("> [JOURNAL-UI] Draft state retrieved. Mission Sync:", draft.missionTimestamp === r.timestamp);
+      globalThis._Logger?.info("> [JOURNAL-UI] Draft state retrieved. Mission Sync:", draft.missionTimestamp === r.timestamp);
 
       // Anchor: If the draft belongs to a different mission iteration, clear it to start fresh
       // This allows the journal to survive a 'Finish' but reset when a 'New Trip' is planned.
       if (draft.missionTimestamp && r.timestamp && draft.missionTimestamp !== r.timestamp) {
-        console.log("> [JOURNAL] New mission detected (ID mismatch). Clearing stale draft.");
+        globalThis._Logger?.info("> [JOURNAL] New mission detected (ID mismatch). Clearing stale draft.");
         draft = {};
       }
 
@@ -709,7 +709,7 @@
       // Ensure the summary card picks up the activity link from the current draft
       r.activityLink = draft.activityLink || "";
 
-      console.log("> [JOURNAL-UI] Rendering header with photo:", draft.photoUrl);
+      globalThis._Logger?.info("> [JOURNAL-UI] Rendering header with photo:", draft.photoUrl);
       panel.innerHTML = `
       <div class="log-editor-card" style="padding: 0; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
         <div class="journal-summary-header-sticky">
@@ -1160,7 +1160,7 @@
       globalRenderTagSuggestions(); // Initialize tag suggestions on render
       globalUpdateJournalWizardUI();
       globalUpdateJournalSectionVisuals(); // Update completion glow and status icons
-      console.log("> [JOURNAL-UI] Journal rendering logic complete.");
+      globalThis._Logger?.info("> [JOURNAL-UI] Journal rendering logic complete.");
 
     } catch (err) {
       console.error("> [JOURNAL-UI] CRITICAL RENDER ERROR:", err);
@@ -1592,7 +1592,7 @@
 
   function globalSaveCurrentTripLog(event) {
     if (!lastApiResult) { if (typeof window.globalShowToast === 'function') window.globalShowToast('No trip data to save.', 'warning'); return; }
-    console.log('> [TRIP] Saving completed trip to local storage...', { activity: lastApiResult.activity, location: lastApiResult.locationName });
+    globalThis._Logger?.info('> [TRIP] Saving completed trip to local storage...', { activity: lastApiResult.activity, location: lastApiResult.locationName });
 
     const btn = (event && event.target) || document.getElementById('btn-journal-next');
     const originalText = btn ? btn.innerText : '🏁 Complete & Save';
@@ -2186,10 +2186,10 @@
     // mirrors the SYSTEM-DEL logs in src/controllers/DashboardController.html so the
     // DevTools output reads consistently.
     const _logTs = (ts) => (ts ? new Date(ts).toISOString() : '(none)');
-    console.log('> [JOURNAL-DEL]', 'Deleting journal log index=' + index + '. isActiveTrip=' + isActiveTrip);
-    if (logToDelete) console.log('> [JOURNAL-DEL]', '  log missionParams.timestamp=' + _logTs(logToDelete.missionParams && logToDelete.missionParams.timestamp));
-    console.log('> [JOURNAL-DEL]', '  cachedResult.timestamp=' + _logTs(cachedResult && cachedResult.timestamp));
-    console.log('> [JOURNAL-DEL]', '  lastApiResult lexical present=' + (typeof lastApiResult !== 'undefined' && !!lastApiResult));
+    globalThis._Logger?.info('> [JOURNAL-DEL]', 'Deleting journal log index=' + index + '. isActiveTrip=' + isActiveTrip);
+    if (logToDelete) globalThis._Logger?.info('> [JOURNAL-DEL]', '  log missionParams.timestamp=' + _logTs(logToDelete.missionParams && logToDelete.missionParams.timestamp));
+    globalThis._Logger?.info('> [JOURNAL-DEL]', '  cachedResult.timestamp=' + _logTs(cachedResult && cachedResult.timestamp));
+    globalThis._Logger?.info('> [JOURNAL-DEL]', '  lastApiResult lexical present=' + (typeof lastApiResult !== 'undefined' && !!lastApiResult));
 
 
     const logCardElement = document.querySelector(`[data-original-index="${index}"]`);

@@ -194,6 +194,41 @@ export default [
     },
   },
 
+  // 4c. Browser ESM source (src/**/*.mjs) — canonical app modules.
+  //     PR-R5.8: ban bare console.log/debug/info calls. Browser logging must
+  //     go through src/utils/Logger.mjs (redaction + env-aware levels) via
+  //     `globalThis._Logger?.info/debug(...)`; console.warn/error remain the
+  //     sanctioned operational channels (matching scripts/audit-console.mjs
+  //     semantics). The HTML-hybrid include sources that open with `<!--`
+  //     cannot be parsed by espree and are ignored above; they are covered
+  //     by scripts/audit-console.mjs instead (including the `// console-seam`
+  //     line-marker exception for the index-shell boot-log mirror).
+  {
+    files: ['src/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      globals: { ...globals.browser, ...projectGlobals },
+    },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.object.name='console'][callee.property.name=/^(log|debug|info)$/]",
+          message: 'Use globalThis._Logger?.info/debug(...) (src/utils/Logger.mjs) instead of bare console.log/debug/info. The Logger redacts sensitive values and suppresses debug/info in production. (Add an eslint-disable-next-line comment with justification if you must.)',
+        },
+      ],
+    },
+  },
+
+  // 4d. The sanctioned logging seams themselves are allowed to call console.
+  {
+    files: ['src/utils/Logger.mjs', 'src/utils/BootLog.mjs'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
+
   // 4b. ESLint cannot parse HTML, but inline `<script>` blocks in *.html
   //     still need the no-restricted-globals rule. We borrow the rule
   //     via a Vite plugin parser hook (out of scope for this PR) OR

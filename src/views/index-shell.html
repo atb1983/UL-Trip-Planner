@@ -18,7 +18,7 @@
         var line = PREFIX + ' [' + stageToken + '] ' + (msg == null ? '' : String(msg));
         if (level === 'error') console.error(line);
         else if (level === 'warn') console.warn(line);
-        else console.log(line);
+        else console.log(line); // console-seam: boot-log mirror runs before Logger.mjs loads (BootLog contract)
       }
       window.__bootLog = bootLog;
     })();
@@ -741,7 +741,7 @@
       // Trigger server-side import
       window.API.rpc('importFromExcelFallback')
         .then(res => {
-          console.log('Import started on server:', res);
+          globalThis._Logger?.info('Import started on server:', res);
         })
         .catch(err => {
           const m = overlay.querySelector('#import-progress-message');
@@ -840,7 +840,7 @@
      * It updates the main destination input and navigates to the trip profile wizard.
      */
     function globalSelectLocation(name, lat, lon, activity = null, time = null, skipAutoPlan = false) {
-      console.log(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
+      globalThis._Logger?.info(`> [CLIENT] globalSelectLocation called:`, { name, lat, lon, activity, time });
 
       // Store coordinates if provided
       if (lat && lon) {

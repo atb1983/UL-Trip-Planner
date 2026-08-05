@@ -119,30 +119,30 @@ async function handleFirstRun() {
 
   if (hasServerData) {
     // (a) has data → onboarded → preserve preferences, skip welcome.
-    console.log("> [FIRST_RUN] MongoDB has gear data, preserving preferences.");
+    globalThis._Logger?.info("> [FIRST_RUN] MongoDB has gear data, preserving preferences.");
     hideLoaderOnce();
   } else if (hasCompletedWelcome) {
     // (b) completed welcome previously → never re-show (Phase 110 PR-N
     // smoking-gun fix — see the docblock above for the full rationale).
-    console.log("> [FIRST_RUN] User has previously completed welcome, skipping dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] User has previously completed welcome, skipping dialog.");
     hideLoaderOnce();
   } else if (!signedInOnce) {
     // (c) defensive: no sign-in record → don't show welcome (shouldn't
     // normally happen since the dashboard is auth-gated, but the
     // explicit check makes the auth→welcome contract auditable).
-    console.log("> [FIRST_RUN] No sign-in record found, skipping welcome dialog.");
+    globalThis._Logger?.info("> [FIRST_RUN] No sign-in record found, skipping welcome dialog.");
     hideLoaderOnce();
   } else {
     // Guard: if the dashboard already raised the inline welcome during its
     // mount, skip the modal fallback to avoid double-showing.
     if (window.isWelcomeActive) {
-      console.log("> [FIRST_RUN] Welcome already active (inline on dashboard), skipping modal.");
+      globalThis._Logger?.info("> [FIRST_RUN] Welcome already active (inline on dashboard), skipping modal.");
       hideLoaderOnce();
     } else {
     // First sign-in (or refreshed mid-onboarding) → show the 4-step
     // wizard. Completion is recorded only by the wizard's final action,
     // never before the user has seen or accepted it.
-    console.log("> [FIRST_RUN] Showing welcome dialog (fresh sign-in).");
+    globalThis._Logger?.info("> [FIRST_RUN] Showing welcome dialog (fresh sign-in).");
     localStorage.removeItem('sampleDataImported');
     try {
       if (typeof window.GearDataImporter !== 'undefined') {

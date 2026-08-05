@@ -1364,7 +1364,7 @@ function tdSaveDraft(state, keyChanged, valChanged) {
   var serialized;
   try { serialized = JSON.stringify(state); } catch (_) { return; }
   if (keyChanged) {
-    console.log('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
+    globalThis._Logger?.info('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
   }
   if (_tdDraftSaveTimer) clearTimeout(_tdDraftSaveTimer);
   _tdDraftSaveTimer = setTimeout(function () {

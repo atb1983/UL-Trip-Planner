@@ -78,6 +78,48 @@ const WARNING_PATTERNS = [
   { regex: /\bconsole\.info\s*\(/g, name: 'console.info' },
 ];
 
+// Lines containing this marker are documented legacy seams that legitimately
+// need bare console output before the Logger module is available (e.g. the
+// index-shell boot-log mirror that defines window.__bootLog in the <head>
+// before Logger.mjs loads). They are exempt from the blocking/warning scan.
+// The exemption is line-based and intended SOLELY for pre-Logger boot seams:
+// do not use it to excuse application logging — migrate to Logger.* instead.
+// NOTE (pre-existing audit gap): the patterns below do not match
+// `window.console.log(...)`; the ESLint `no-restricted-syntax` rule in
+// eslint.config.mjs covers the `src/**/*.mjs` subset, and `window.console.warn`
+// is a sanctioned channel anyway.
+const LINE_ALLOW_MARKER = '// console-seam';
+
+function countMatches(content, regex) {
+  let count = 0;
+  for (const line of content.split('\n')) {
+    if (line.includes(LINE_ALLOW_MARKER)) continue;
+    const matches = line.match(regex);
+    if (matches) count += matches.length;
+  }
+  return count;
+}
+
+function scanBlocking(rel, content) {
+  for (const { regex, name } of BLOCKING_PATTERNS) {
+    const n = countMatches(content, regex);
+    for (let i = 0; i < n; i++) {
+      console.error(`[BLOCK] ${rel}: ${name}() — replace with Logger.* or remove`);
+      violations++;
+    }
+  }
+}
+
+function scanWarnings(rel, content) {
+  for (const { regex, name } of WARNING_PATTERNS) {
+    const n = countMatches(content, regex);
+    for (let i = 0; i < n; i++) {
+      console.warn(`[WARN] ${rel}: ${name}() — consider Logger.info() instead`);
+      warnings++;
+    }
+  }
+}
+
 walk(join(ROOT, 'src'), (filePath) => {
   const rel = filePath.replace(ROOT + '/', '');
   if (shouldSkipPath(rel)) return;
@@ -86,25 +128,8 @@ walk(join(ROOT, 'src'), (filePath) => {
   let content;
   try { content = readFileSync(filePath, 'utf-8'); } catch (_) { return; }
 
-  for (const { regex, name } of BLOCKING_PATTERNS) {
-    const matches = content.match(regex);
-    if (matches) {
-      for (const _match of matches) {
-        console.error(`[BLOCK] ${rel}: ${name}() — replace with Logger.* or remove`);
-        violations++;
-      }
-    }
-  }
-
-  for (const { regex, name } of WARNING_PATTERNS) {
-    const matches = content.match(regex);
-    if (matches) {
-      for (const _match of matches) {
-        console.warn(`[WARN] ${rel}: ${name}() — consider Logger.info() instead`);
-        warnings++;
-      }
-    }
-  }
+  scanBlocking(rel, content);
+  scanWarnings(rel, content);
 });
 
 // Also scan server/
@@ -116,12 +141,10 @@ walk(join(ROOT, 'server'), (filePath) => {
   try { content = readFileSync(filePath, 'utf-8'); } catch (_) { return; }
 
   for (const { regex, name } of BLOCKING_PATTERNS) {
-    const matches = content.match(regex);
-    if (matches) {
-      for (const _match of matches) {
-        console.error(`[BLOCK] ${rel}: ${name}() — replace with structured logging`);
-        violations++;
-      }
+    const n = countMatches(content, regex);
+    for (let i = 0; i < n; i++) {
+      console.error(`[BLOCK] ${rel}: ${name}() — replace with structured logging`);
+      violations++;
     }
   }
 });

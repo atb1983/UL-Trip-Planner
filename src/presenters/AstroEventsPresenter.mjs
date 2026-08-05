@@ -70,7 +70,7 @@ export const AstroEventsPresenter = {
       const lat = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lat ?? null) : null;
       const lon = (typeof locationInfo === 'object' && locationInfo !== null) ? (locationInfo.lon ?? null) : null;
 
-      console.log(`> [ASTRO-PRESENTER] Fetching events for ${name || 'Session Loc'}`);
+      globalThis._Logger?.info(`> [ASTRO-PRESENTER] Fetching events for ${name || 'Session Loc'}`);
 
       const config = this.getDialogConfig(name, mode);
       const effectiveLat = lat ?? config.coords.lat;

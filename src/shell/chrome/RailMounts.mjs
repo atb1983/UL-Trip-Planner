@@ -565,7 +565,7 @@ function globalMountRail(container) {
             // from "mountPanel succeeded but CSS hid the result".
             if (typeof window !== 'undefined' && window.__tdDiagPanel === true) {
               var _insp = window.globalRightInspector;
-              console.info('[Sidebar] PANEL_TAB-CLICK routing', {
+              globalThis._Logger?.info('[Sidebar] PANEL_TAB-CLICK routing', {
                 tabId: tab.id,
                 globalRightInspectorExists: !!_insp,
                 mountPanelIsFn: typeof (_insp && _insp.mountPanel),

@@ -370,7 +370,7 @@ export function globalSetGearWeightType(itemName, weightType, btnEl, event) {
 
   window.API.rpc('setGearWeightTypeServer', itemName, weightType)
     .then(function () {
-      console.log('Weight type updated for ' + itemName + ' to ' + weightType);
+      globalThis._Logger?.info('Weight type updated for ' + itemName + ' to ' + weightType);
       if (controlEl) {
         controlEl.setAttribute('data-original-val', weightType);
         const row = controlEl.closest('.agm-gear-row');
@@ -408,7 +408,7 @@ export function globalSetGearWeightTypeInline(itemName, selectEl, event) {
 
   window.API.rpc('setGearWeightTypeServer', itemName, weightType)
     .then(function () {
-      console.log('Weight type updated for ' + itemName + ' to ' + weightType);
+      globalThis._Logger?.info('Weight type updated for ' + itemName + ' to ' + weightType);
       selectEl.setAttribute('data-original-val', weightType);
       const row = selectEl.closest('.agm-gear-row');
       if (row) {

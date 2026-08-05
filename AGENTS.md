@@ -391,7 +391,7 @@ Panels own domain content and interaction, not duplicated shell chrome. Do not i
 
 ### 4.5 Logging and observability contract
 
-Logging is standardized into explicit seams with redaction. Bare `console.*` calls in production source are migration debt tracked by `npm run audit:console` (currently non-blocking, 210 findings at the 2026-08-03 snapshot).
+Logging is standardized into explicit seams with redaction. Bare `console.log`/`console.debug`/`console.info` calls in production source are banned: `npm run audit:console` is a **blocking gate** (wired into `check:all` and `check:gates`) and ESLint enforces the same ban on `src/**/*.mjs` via `no-restricted-syntax`. The only exceptions are the sanctioned seams (`src/utils/Logger.mjs`, `src/utils/BootLog.mjs`), a documented `// console-seam` line marker for code that must log before Logger loads (the index-shell boot-log mirror), and `console.warn`/`console.error`, which remain the accepted operational channels. Browser modules log via `globalThis._Logger?.info/debug(...)`.
 
 - Server security events (rate-limit rejections, CSRF failures) → `logSecurityEvent` in `server/request-context.js`; each request carries a UUID exposed as `X-Request-Id`.
 - Server operational errors → `logOperationalEvent` in `server/operational-log.js` (structured `[OPERATIONAL]` JSON, injectable sinks, redaction).
@@ -632,7 +632,7 @@ These are concise current contracts. If source code disagrees, verify the source
 - **Current widget persistence contract:** visibility is stored under `td_widget_visibility` as a JSON object shaped like `{ [slotId]: boolean }`, keyed by the existing slot/widget IDs. `td_widget_placement` is legacy/backup-only and is not a supported current contract. The sanctioned boundary is `WidgetPersistence` from `src/widgets/ids.mjs` (write/read/toggle through it; do not add new direct `td_widget_visibility` consumers). Do not introduce another visibility or placement key, ID scheme, or a second adapter.
 - **Per-request user identity uses AsyncLocalStorage.** `server/user-context.js` (`runWithUser`/`getCurrentUser`) is authoritative for server request paths; `Utils/UserContext.mjs` is the browser-safe accessor. The legacy `globalThis.currentUser` mirror is compatibility-only for unmigrated classic-script readers and must not gain new readers.
 - **RPC domain handlers are the migration target.** New or migrated RPC methods belong in a `server/rpc/*.js` domain handler with an explicit `userId`/database boundary, not in the legacy VM-context bridge (`server/rpc/legacy.js` inventory).
-- **Logging goes through the approved seams** (`logSecurityEvent`, `logOperationalEvent`, `Logger.mjs`, `BootLog.mjs`) with redaction; `npm run audit:console` tracks the remaining bare-console migration debt.
+- **Logging goes through the approved seams** (`logSecurityEvent`, `logOperationalEvent`, `Logger.mjs`, `BootLog.mjs`) with redaction; `npm run audit:console` is a blocking gate and ESLint bans bare `console.log`/`debug`/`info` in `src/**/*.mjs`.
 - The legacy template/include runtime is temporary compatibility infrastructure; do not expand its security or global-state surface.
 
 ---

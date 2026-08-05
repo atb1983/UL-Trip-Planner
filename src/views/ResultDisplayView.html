@@ -41,14 +41,14 @@ window.globalApplyWeatherStyles = globalApplyWeatherStyles;
  * UI Rendering Orchestrator (SOLID: SRP)
  */
 function globalDraw(r, targetTab = 'briefing') { // Global function
-  console.log(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
+  globalThis._Logger?.info(`> [DRAW] Initiating UI render. tab=${targetTab}, locked=${window.isMissionLocked}`);
 
   // Enhanced Client-Side Debug Logs for Mission Window
   if (r && r.missionWindow) {
     console.group('%c📡 CLIENT: MISSION TELEMETRY RECEIVED', 'color: #3498db; font-weight: bold; font-size: 10px;');
-    console.log(`Start Date: %c${new Date(r.missionWindow.start * 1000).toLocaleString()}`, 'color: #fff; font-weight: bold;');
-    console.log(`Duration:   %c${r.missionWindow.durationHours} hours`, 'color: #fff; font-weight: bold;');
-    console.log(`Is Custom:  %c${r.missionWindow.isCustom}`, r.missionWindow.isCustom ? 'color: #f1c40f; font-weight: bold;' : 'color: #eee;');
+    globalThis._Logger?.info(`Start Date: ${new Date(r.missionWindow.start * 1000).toLocaleString()}`);
+    globalThis._Logger?.info(`Duration:   ${r.missionWindow.durationHours} hours`);
+    globalThis._Logger?.info(`Is Custom:  ${r.missionWindow.isCustom}`);
     console.groupEnd();
   }
 
@@ -269,14 +269,14 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
       globalUpdateTrendsCard(r);
       globalUpdateWeatherCard(r);
       if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
-      console.log("> [PERF] SIT-REP Grid Hydrated (Deferred)");
+      globalThis._Logger?.info("> [PERF] SIT-REP Grid Hydrated (Deferred)");
     }, 80);
 
-    console.log("> [JOURNAL-UI] draw() - Checking window.globalRenderTripNotesPanel availability.");
+    globalThis._Logger?.info("> [JOURNAL-UI] draw() - Checking window.globalRenderTripNotesPanel availability.");
 
     if (window.globalRenderTripNotesPanel) {
       try {
-        console.log("> [JOURNAL-UI] draw() - Invoking window.globalRenderTripNotesPanel.");
+        globalThis._Logger?.info("> [JOURNAL-UI] draw() - Invoking window.globalRenderTripNotesPanel.");
         window.globalRenderTripNotesPanel(r);
       } catch (je) {
         console.error("> [JOURNAL-UI] draw() - Error during globalRenderTripNotesPanel invocation:", je);
@@ -290,7 +290,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     if (typeof window.globalUpdateProgressBar === 'function') window.globalUpdateProgressBar(true);
 
     globalInitializePackAllIcons(); // Initialize the state of Pack All icons
-    console.log("> [DRAW] Rendering complete.");
+    globalThis._Logger?.info("> [DRAW] Rendering complete.");
   } catch (err) {
     const rv = document.getElementById('result-view');
     if (rv) rv.classList.remove('view-blur-transition');
@@ -319,7 +319,7 @@ function globalStowSitRepCards() {
   // Target only the actual component elements by class
   const cards = grid.querySelectorAll('.sit-rep-details');
   cards.forEach(card => hiddenContainer.appendChild(card));
-  if (cards.length > 0) console.log(`> [UI] SIT-REP cards safely stowed (${cards.length})`);
+  if (cards.length > 0) globalThis._Logger?.info(`> [UI] SIT-REP cards safely stowed (${cards.length})`);
 }
 window.globalStowSitRepCards = globalStowSitRepCards;
 
@@ -429,7 +429,7 @@ window.globalHydrateBriefingGrid = globalHydrateBriefingGrid;
  * Populates the detailed weather forecast card.
  */
 function globalUpdateWeatherCard(r) {
-  console.log("> [CLIENT] globalUpdateWeatherCard called.");
+  globalThis._Logger?.info("> [CLIENT] globalUpdateWeatherCard called.");
 
   // Phase 12 (reviewer fix) — clear the "API key missing" degradation
   // state on every successful render so the card recovers normally
@@ -471,7 +471,7 @@ function globalUpdateWeatherCard(r) {
   const pGrid = document.getElementById('weather-briefing-grid-injection');
   const pTable = document.getElementById('weather-forecast-table-container');
 
-  console.log(`> [CLIENT] DOM targets found - Solar:`, !!pSolar, 'Grid:', !!pGrid, 'Table:', !!pTable);
+  globalThis._Logger?.info(`> [CLIENT] DOM targets found - Solar:`, !!pSolar, 'Grid:', !!pGrid, 'Table:', !!pTable);
   if (pSolar) pSolar.innerHTML = r.solarRibbonHtml || "";
   if (pGrid) pGrid.innerHTML = weatherBriefingHtml || "";
   if (pTable) pTable.innerHTML = forecastContentHtml || "";
