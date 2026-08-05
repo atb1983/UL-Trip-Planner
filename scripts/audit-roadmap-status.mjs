@@ -6,12 +6,14 @@
  *   1. JSON5 shape: parses, `prs` is an array, every entry has id/title/status/owners/evidence.
  *   2. Status enum: only `done | partial | open`.
  *   3. Owner classes: only `S | D | P | B`.
- *   4. Cross-reference (forward): every `#### PR-` heading in the remediation
- *      roadmap has a matching entry in the status file (no roadmap PR can be
- *      added without a status entry).
- *   5. Cross-reference (reverse): every PR id in the status file appears
- *      somewhere in the roadmap text, so a removed/renamed PR cannot leave a
- *      stale status entry behind.
+ *   4. Cross-reference (forward): when the remediation roadmap markdown is
+ *      present, every `#### PR-` heading in it has a matching entry in the
+ *      status file. The markdown roadmap was retired (commit d888853);
+ *      docs/roadmap-status.json5 is now the source of truth, so its absence
+ *      is not an error — only the status file is required.
+ *   5. Cross-reference (reverse): when the roadmap is present, every PR id in
+ *      the status file appears somewhere in its text, so a removed/renamed PR
+ *      cannot leave a stale status entry behind.
  *   6. Evidence existence: every evidence path listed for `done` or
  *      `partial` PRs must exist on disk (an `open` PR may leave evidence
  *      empty — it is not yet implemented).
@@ -76,15 +78,12 @@ function extractRoadmapAllPrIds(roadmapSrc) {
 function main() {
   const violations = [];
 
-  // 0. Files exist
+  // 0. Status file is required; the markdown roadmap is optional (retired).
   if (!existsSync(STATUS_FILE)) {
     console.error('[FAIL] Missing docs/roadmap-status.json5');
     process.exit(1);
   }
-  if (!existsSync(ROADMAP_FILE)) {
-    console.error('[FAIL] Missing docs/architecture-security-ux-remediation-roadmap.md');
-    process.exit(1);
-  }
+  const roadmapPresent = existsSync(ROADMAP_FILE);
 
   // 1. Parse
   let data;
@@ -158,20 +157,23 @@ function main() {
     byId.set(id, pr);
   }
 
-  // 4. Cross-reference roadmap headings → status entries
-  const roadmapSrc = readFileSync(ROADMAP_FILE, 'utf8');
-  const roadmapHeadings = extractRoadmapPrHeadings(roadmapSrc);
-  for (const h of [...roadmapHeadings].sort()) {
-    if (!byId.has(h)) {
-      violations.push(`Roadmap heading ${h} has no entry in docs/roadmap-status.json5`);
+  // 4-5. Cross-reference checks run only when the retired roadmap is present.
+  let roadmapHeadings = new Set();
+  if (roadmapPresent) {
+    const roadmapSrc = readFileSync(ROADMAP_FILE, 'utf8');
+    roadmapHeadings = extractRoadmapPrHeadings(roadmapSrc);
+    for (const h of [...roadmapHeadings].sort()) {
+      if (!byId.has(h)) {
+        violations.push(`Roadmap heading ${h} has no entry in docs/roadmap-status.json5`);
+      }
     }
-  }
 
-  // 5. Reverse cross-reference: status entries must still be referenced in the roadmap
-  const roadmapAllIds = extractRoadmapAllPrIds(roadmapSrc);
-  for (const id of [...byId.keys()].sort()) {
-    if (!roadmapAllIds.has(id)) {
-      violations.push(`Status entry ${id} is not referenced anywhere in the roadmap — remove it or re-add the PR`);
+    // Reverse cross-reference: status entries must still be referenced in the roadmap.
+    const roadmapAllIds = extractRoadmapAllPrIds(roadmapSrc);
+    for (const id of [...byId.keys()].sort()) {
+      if (!roadmapAllIds.has(id)) {
+        violations.push(`Status entry ${id} is not referenced anywhere in the roadmap — remove it or re-add the PR`);
+      }
     }
   }
 
@@ -183,7 +185,10 @@ function main() {
     process.exit(1);
   }
 
-  console.log(`audit:roadmap-status — OK (${data.prs.length} PRs, ${roadmapHeadings.size} roadmap headings, all cross-referenced both ways, evidence verified)`);
+  const crossRef = roadmapPresent
+    ? `, ${roadmapHeadings.size} roadmap headings, all cross-referenced both ways`
+    : ', markdown roadmap retired — cross-reference checks skipped';
+  console.log(`audit:roadmap-status — OK (${data.prs.length} PRs${crossRef}, evidence verified)`);
   process.exit(0);
 }
 
