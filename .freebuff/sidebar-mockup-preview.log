@@ -8,3 +8,5 @@
 127.0.0.1 - - [06/Aug/2026 10:12:42] "GET /proposal/sidebar_next_level_mockup.html HTTP/1.1" 200 -
 127.0.0.1 - - [06/Aug/2026 10:13:21] "GET /proposal/sidebar_next_level_mockup.html HTTP/1.1" 304 -
 127.0.0.1 - - [06/Aug/2026 10:17:01] "GET /proposal/sidebar_next_level_mockup.html HTTP/1.1" 200 -
+127.0.0.1 - - [06/Aug/2026 14:49:17] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [06/Aug/2026 14:49:35] "GET / HTTP/1.1" 200 -

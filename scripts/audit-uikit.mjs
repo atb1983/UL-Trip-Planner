@@ -50,8 +50,16 @@
  *     This check FAILS if any panel .mjs file defines CSS for a
  *     panel-prefixed view-toggle/view-chip class.
  *
+ *   CHECK 6 — UL_ICONS escape ↔ comment glyph parity (failure)
+ *     Every `name: '\uXXXX…', // <emoji>` entry in UiKit.html is decoded
+ *     and compared against the emoji documented in its trailing comment.
+ *     The mirrored UL_ICON_GLYPHS set only blesses whatever the map says,
+ *     so a wrong-but-valid escape (e.g. '\uD83D\uDEA7' = 🚧 written for the
+ *     map icon, which is 🗺️) used to pass silently. This check catches
+ *     that typo class directly.
+ *
  * Run standalone:  node scripts/audit-uikit.mjs
- * Exits 0 on pass, 1 on any defect (CHECK 1, 2, or 5). Checks 3 and 4
+ * Exits 0 on pass, 1 on any defect (CHECK 1, 2, 5, or 6). Checks 3 and 4
  * are advisory (always exit 0 for those, just print warnings).
  */
 
@@ -78,10 +86,10 @@ const TARGET_FILES = [
 // Sanctioned glyphs that MUST go through UL_ICONS. Keep in sync with
 // src/utils/UiKit.html. (Mirrored, not imported, to stay dependency-free.)
 const UL_ICON_GLYPHS = new Set([
-  '\uD83D\uDE80', '\uD83D\uDEA7', '\uD83C\uDFC1', '\u2708\uFE0F',
-  '\uD83D\uDCC5', '\u231B', '\uD83C\uDF05',
-  '\uD83E\uDD3B', '\uD83D\uDEB2', '\u26FA',
-  '\uD83E\uDDD1', '\uD83E\uDDC0', '\uD83D\uDD25',
+  '\uD83D\uDE80', '\uD83D\uDDFA', '\uD83C\uDFC1', '\u2708\uFE0F',
+  '\uD83D\uDCC5', '\u23F3', '\uD83C\uDF05',
+  '\uD83E\uDD7E', '\uD83D\uDEB2', '\u26FA',
+  '\uD83E\uDDCD', '\uD83D\uDC65', '\uD83D\uDD25',
   '\uD83D\uDCCD', '\uD83C\uDFE0', '\uD83D\uDD11',
   '\u2705', '\u26A0\uFE0F', '\u2716\uFE0F',
   '\u2699\uFE0F', '\u2B50', '\u2764\uFE0F', '\u26A1',
@@ -105,6 +113,88 @@ function extractRawGlyphs(line) {
 // copy, not component chrome, and are intentionally out of scope.
 function isDictValueLine(line) {
   return /\{\s*en\s*:/.test(line) || /\bes\s*:/.test(line) || /i18nDict/.test(line);
+}
+
+// Decode a pure `\uXXXX…` escape string into scalar code points, pairing
+// high+low surrogate halves correctly. Returns null for any malformed
+// input (non-escape text, lone/trailing surrogates, bad hex).
+function decodeEscapes(str) {
+  const out = [];
+  for (let i = 0; i < str.length; i++) {
+    if (!(str[i] === '\\' && str[i + 1] === 'u')) return null;
+    const hex = str.slice(i + 2, i + 6);
+    if (!/^[0-9A-Fa-f]{4}$/.test(hex)) return null;
+    const u = parseInt(hex, 16);
+    if (u >= 0xD800 && u <= 0xDBFF) {
+      // High surrogate — must be immediately followed by a low surrogate.
+      if (!(str[i + 6] === '\\' && str[i + 7] === 'u')) return null;
+      const hex2 = str.slice(i + 8, i + 12);
+      if (!/^[0-9A-Fa-f]{4}$/.test(hex2)) return null;
+      const l = parseInt(hex2, 16);
+      if (!(l >= 0xDC00 && l <= 0xDFFF)) return null;
+      out.push(0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00));
+      i += 11;
+    } else if (u >= 0xDC00 && u <= 0xDFFF) {
+      return null; // lone low surrogate
+    } else {
+      out.push(u);
+      i += 5;
+    }
+  }
+  return out;
+}
+
+// All emoji code points in a string (surrogate pairs collapsed to scalars).
+function emojiCodePoints(text) {
+  const re = new RegExp(EMOJI_RE.source, 'gu');
+  const out = [];
+  let m;
+  while ((m = re.exec(text)) !== null) out.push(m[0].codePointAt(0));
+  return out;
+}
+
+// CHECK 6 — decode every `name: '\uXXXX…', // <emoji>` entry in UiKit.html
+// and assert the escape's code points match the documented comment emoji
+// (U+FE0F variation selectors ignored on both sides). Catches the
+// wrong-but-valid-escape typo class that the mirrored UL_ICON_GLYPHS set
+// silently blesses. Entries missing a comment are flagged too, so the guard
+// cannot be silently bypassed by an un-commented icon.
+function findIconEscapeMismatches() {
+  const content = readFileSync(UIKIT_DEFINITION, 'utf8');
+  const issues = [];
+  // Entry with an optional trailing `// <emoji> description` comment.
+  const re = /^[ \t]*([a-z][a-z0-9]*):[ \t]*'((?:\\u[0-9A-Fa-f]{4})+)'[ \t]*,?[ \t]*(?:\/\/[ \t]*([^\n]*))?$/gm;
+  let m;
+  while ((m = re.exec(content)) !== null) {
+    const name = m[1];
+    const escaped = m[2];
+    const comment = (m[3] || '').trim();
+    const decoded = decodeEscapes(escaped);
+    if (!decoded) {
+      issues.push({ name, reason: `malformed escape '${escaped}' (bad hex or lone surrogate)` });
+      continue;
+    }
+    if (!comment) {
+      issues.push({ name, reason: `missing documented glyph comment — add '// <emoji> description' so CHECK 6 can validate it` });
+      continue;
+    }
+    // First emoji in the comment is the documented glyph (convention:
+    // `// <emoji> description`). Comparing only it avoids false positives
+    // when the description prose happens to mention another emoji.
+    const firstCps = emojiCodePoints(comment)[0];
+    if (firstCps === undefined) {
+      issues.push({ name, reason: `comment '${comment}' has no emoji to validate against` });
+      continue;
+    }
+    const escapedCps = decoded.filter(cp => cp !== 0xFE0F);
+    if (!escapedCps.includes(firstCps)) {
+      issues.push({
+        name,
+        reason: `escape '${escaped}' does not match documented glyph in comment '${comment}'`,
+      });
+    }
+  }
+  return issues;
 }
 
 function findRawInlineIcons(lines, relPath) {
@@ -270,6 +360,19 @@ async function runCli() {
     console.log('    (advisory — use var(--token, #fallback) instead)');
   }
 
+  // CHECK 6 (failure: UL_ICONS escape ↔ comment glyph parity).
+  console.log('  CHECK 6: UL_ICONS escapes match their documented comment glyph');
+  const iconEscapeIssues = findIconEscapeMismatches();
+  if (iconEscapeIssues.length === 0) {
+    console.log('    ✅ all UL_ICONS escapes match their documented glyph');
+  } else {
+    failures++;
+    console.error('    ❌ UL_ICONS escape/glyph mismatches (fix the escape OR the comment):');
+    for (const i of iconEscapeIssues) {
+      console.error(`        ${i.name}: ${i.reason}`);
+    }
+  }
+
   // CHECK 5 (advisory: duplicated view-toggle CSS in panel .mjs files).
   // Will become a failure once all panels are migrated to use .panel-view-toggle.
   console.log('  CHECK 5: no panel-specific view-toggle CSS (use .panel-view-toggle)');
@@ -316,4 +419,4 @@ async function runCli() {
   process.exit(0);
 }
 
-export { findRawInlineIcons, findDuplicatedBadgeCss, extractRawGlyphs };
+export { findRawInlineIcons, findDuplicatedBadgeCss, extractRawGlyphs, findIconEscapeMismatches };

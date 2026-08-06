@@ -299,7 +299,7 @@ const DEFAULT_ACTIVE_TAB = 'briefing';
 // for the contract; td_shell_v2 was removed in Phase 105).
 const ACTIVE_TAB_KEY = 'td_rail_active';
 
-// Legacy localStorage key — ResultDisplayView wrote `last_active_tab`
+// Legacy localStorage key — the retired result flow wrote `last_active_tab`
 // when users switched tabs pre-P1.3. Reading it preserves the user's
 // last visited tab on first load after migrating to the shell.
 const LEGACY_TAB_KEY = 'last_active_tab';

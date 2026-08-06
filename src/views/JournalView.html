@@ -57,13 +57,13 @@
 
   // Phase 50 PR-N12.1 defensive pre-init — the bare
   // `globalUpdateActiveMissionBadgeVisibility()` call in
-  // src/views/ResultDisplayView.html:281 was throwing ReferenceError in a
+  // the retired result renderer was throwing ReferenceError in a
   // cascade (caught by globalHandleGlobalError, which fires the
   // defensive stub warning). Same Vite-IIFE-closure-scoping root
   // cause as the globalDisplayMissionCompletedStatus preinit above:
   // the function is defined in src/controllers/SystemController.html:454 + assigned to
   // `window.globalUpdateActiveMissionBadgeVisibility` at line 464,
-  // but the bare-name reference at src/views/ResultDisplayView.html:281
+  // but the bare-name reference in the retired renderer
   // runs in a different IIFE closure and can't see the function
   // declaration. The preinit's bare-name delegate no-ops if the
   // canonical hasn't loaded yet and passes through once
@@ -144,7 +144,7 @@
     },
     {
       // Phase 34 hardening — defensive `.toLowerCase()` coercion. Mirror of
-      // `_getGearSectionsConfig` in src/views/ResultDisplayView.html line 731.
+      // the retired result renderer's gear-section configuration.
       // `(r.duration || "")` only handles FALSY values; a TRUTHY non-string
       // server response (number, object, boolean) bypasses the `||` fallback
       // and throws TypeError mid-render in `globalRenderTripNotesPanel` →
@@ -672,8 +672,8 @@
 
     try {
       const r = missionResult;
-      // Phase 34 hardening — defensive `.toLowerCase()` coercion. Mirror of
-      // `_getGearSectionsConfig` in src/views/ResultDisplayView.html line 731 (and
+      // Phase 34 hardening — defensive `.toLowerCase()` coercion. Mirror of          // the retired result renderer's gear-section configuration (and
+
       // the `overnight-experience-section` conditional above). Survives
       // truthy non-string `r.duration` (number, object, boolean) instead of
       // throwing inside the surrounding try/catch.

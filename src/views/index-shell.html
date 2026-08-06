@@ -601,18 +601,16 @@
             return;
           }
 
-          // Render via globalDraw (the same renderer used by process() and the
-          // window.load restore path). The previous call site referenced
-          // `globalHandleMissionResult`, which is not defined anywhere in the
-          // codebase — that left the loader stuck on every refresh, regardless
-          // of whether the result was an error or valid data.
+          // Refresh the active trip through the modern shell seam. The
+          // previous call site used the retired globalDraw renderer, while
+          // another historical path referenced undefined globalHandleMissionResult.
           //
           // If the user is on the dashboard (step 0), avoid yanking them to
           // the briefing tab — just refresh the cached result and the summary
           // card so the dashboard countdowns and metrics update in place.
           // The loader is hidden here because `updateActiveMissionSummaryCard`
           // and `globalRefreshDashboardExtras` don't tear it down on their
-          // own (unlike `globalDraw` in the non-dashboard path). The 450ms
+          // own. The 450ms
           // anti-flash minimum is bypassed since the user already saw the
           // "Refreshing context" overlay for the duration of the RPC.
           const step0 = document.getElementById('dashboard'); // Phase 90: id="step-0" → id="dashboard" rename

@@ -206,6 +206,10 @@ function buildPanelSandbox(mockWindow) {
       t: (key, fallback) => fallback || '',
       buildHeroBanner: (opts) => '<div class="shared-hero">' + ((opts && opts.title) || 'hero') + '</div>',
       buildEmptyState: (opts) => '<div class="shared-empty">' + ((opts && opts.title) || 'empty') + '</div>',
+      // Mirrors src/panels/_shared-panel.mjs buildOpenFullBtn (StatsPanel +
+      // AchievementsPanel render their open-full CTA through the shared
+      // builder). Kept in sync so the sandbox matches the real helper.
+      buildOpenFullBtn: (btnId, label, icon) => '<button type="button" class="panel-open-full-btn" id="' + btnId + '"><span aria-hidden="true">' + (icon || '\u26F6') + '</span> ' + (label || '') + '</button>',
     },
   };
   return {

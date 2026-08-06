@@ -722,7 +722,7 @@ if (typeof window !== 'undefined') {
       card.className = 'setup-banner setup-card';
       card.id = 'progressive-setup-card';
       card.setAttribute('aria-labelledby', 'progressive-setup-title');
-      card.innerHTML = '<div class="setup-card-header"><div class="setup-card-icon" aria-hidden="true">' + (window.UL_ICONS ? window.UL_ICONS.wave : '👋') + '</div>' +
+      card.innerHTML = '<div class="setup-card-header"><div class="setup-card-icon" aria-hidden="true">' + (window.UL_ICONS ? window.UL_ICONS.wave : '') + '</div>' +
         '<div class="setup-card-header-body"><div class="setup-card-title-row"><h2 class="setup-card-title" id="progressive-setup-title">' + escapeSetupText(title) + '</h2>' +
         '<span class="setup-card-progress-badge">0 / ' + totalTasks + '</span></div>' +
         '<p class="setup-card-subtitle">' + escapeSetupText(subtitle) + '</p></div></div>' +

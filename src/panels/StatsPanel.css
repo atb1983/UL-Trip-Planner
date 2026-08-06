@@ -277,8 +277,6 @@
 .stats-cm-val-cyan { color: var(--accent, #06b6d4); }
 .stats-cm-val-green { color: var(--success, #10b981); }
 .stats-cm-val-amber { color: var(--warning, #f59e0b); }
-.stats-cta-row { padding: 8px 16px 16px; }
-.stats-cta-row .panel-open-full-btn span { font-size: 15px; }
 .stats-chart-section { margin-top: 18px; }
 
 .stats-condensed-donut { display: flex; align-items: center; gap: 12px; padding: 0 16px 10px; }

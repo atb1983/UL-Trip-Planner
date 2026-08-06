@@ -44,7 +44,7 @@
     { "id": "PR-R4.3", "title": "Legacy visual-system migration", "status": "partial", "owners": ["S", "B"], "evidence": ["docs/legacy-visual-system-audit.md"] },
     { "id": "PR-R4.4", "title": "UX consistency and terminology pass", "status": "done", "owners": ["S", "P"], "evidence": ["docs/terminology-ux-consistency-audit.md", "js/i18n-dict.mjs"] },
     { "id": "PR-R4.5", "title": "Retire the GAS-style include pipeline (phased)", "status": "partial", "owners": ["S"], "evidence": ["scripts/audit-gas-style.mjs", "scripts/gas-style-baseline.json", "src/views/widgets/WidgetCatalogue.mjs", "src/views/index-shell.html"] },
-    { "id": "PR-R4.6", "title": "Retire legacy result-view orchestration safely", "status": "partial", "owners": ["S"], "evidence": ["src/views/ResultDisplayView.html", "src/controllers/NavigationController.html", "src/controllers/DashboardController.html", "src/shell/shell.tests.js"] },
+    { "id": "PR-R4.6", "title": "Retire legacy result-view orchestration safely", "status": "partial", "owners": ["S"], "evidence": ["src/controllers/NavigationController.html", "src/controllers/DashboardController.html", "src/views/index-shell.html", "src/utils/UiRenderers.html", "src/shell/shell.tests.js"] },
     { "id": "PR-R5.1", "title": "Restore a green test baseline", "status": "done", "owners": ["S"], "evidence": ["package.json"] },
     { "id": "PR-R5.2", "title": "Risk-based coverage expansion", "status": "partial", "owners": ["S"], "evidence": ["Utils/Cache.tests.js", "Utils/Date.tests.js", "Utils/EnvKey.tests.js", "Utils/Net.tests.js", "server/auth/auth.service.tests.js"] },
     { "id": "PR-R5.3", "title": "Convert critical audits into blocking gates", "status": "done", "owners": ["S"], "evidence": ["package.json"] },

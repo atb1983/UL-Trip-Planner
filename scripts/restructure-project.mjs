@@ -31,7 +31,6 @@ const FILE_MAP = {
   'src/views/EnvironmentView.html': 'src/views/EnvironmentView.html',
   'src/views/JournalView.html': 'src/views/JournalView.html',
   'src/views/PackingView.html': 'src/views/PackingView.html',
-  'src/views/ResultDisplayView.html': 'src/views/ResultDisplayView.html',
   'src/views/SituationReportView.mjs': 'src/views/SituationReportView.mjs',
   'src/views/SkyTimelineUI.mjs': 'src/views/SkyTimelineUI.mjs',
 
