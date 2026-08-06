@@ -548,8 +548,36 @@ async function runTests() {
       && /fav-v2-full \.panel-bulk-bar \.panel-bulk-actions\{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto/.test(favCss)
       && !/fav-v2-root \.panel-bulk-bar/.test(favCss),
       'bulk bar is ALWAYS one horizontal row in the full layout (count left, actions right; select shrinks, actions scroll as last resort; no stale .fav-v2-root mirror)');
+    // Vertical-centering + fit-to-content contract: browser default margins
+    // on form controls would push the select/buttons off the flex center
+    // line, and nothing may stretch the buttons — count + buttons fit their
+    // content (flex:0 0 auto; width:auto) while only the select flexes.
+    t.assert(/fav-v2-full \.panel-bulk-bar \.panel-btn\{flex:0 0 auto;flex-shrink:0;width:auto;align-self:center/.test(favCss)
+      && /fav-v2-full \.panel-bulk-bar \.panel-bulk-actions > \*\{margin-top:0;margin-bottom:0/.test(favCss)
+      && /fav-v2-full \.panel-bulk-bar \.panel-field-select\{[^}]*align-self:center/.test(favCss),
+      'bulk bar rows are vertically centered (margin resets + align-self) and buttons fit content (flex:0 0 auto; width:auto)');
+    // Bulk category select: fits its content (was flex:1 1 auto / max-width:55%
+    // which stretched it too wide) and vertically centers its inner text via
+    // line-height matching the 34px height (the base _overrides.css select rule
+    // sets line-height:48px, which pushed the text off-center against 34px).
+    t.assert(/fav-v2-full \.panel-bulk-bar \.panel-field-select\{flex:0 0 auto;width:auto;[^}]*line-height:34px/.test(favCss)
+      && !/fav-v2-full \.panel-bulk-bar \.panel-field-select\{[^}]*flex:1 1 auto/.test(favCss),
+      'bulk category select fits content (flex:0 0 auto; width:auto) and centers inner text (line-height:34px)');
     t.assert(/fav-v2-edit-form \.panel-loc-preview\{height:180px;min-height:180px;flex-shrink:0/.test(favCss),
       'loc preview has min-height + flex-shrink:0 so it never gets squeezed in the scroll view');
+    t.assert(/fav-v2-detail-map-preview\{min-height:200px;flex-shrink:0/.test(favCss),
+      'detail map preview has min-height:200px + flex-shrink:0 so it never collapses in the detail scroll view');
+    // Detail view (fav-detail subpanel) — surfaces lifted to match the
+    // Add/Edit form treatment: ambient glow, card header, brighter stat
+    // tiles, notes card, description block.
+    t.assert(/fav-v2-detail\{background:[^}]*radial-gradient/.test(favCss)
+      && /fav-v2-detail-header\{[^}]*background:linear-gradient/.test(favCss)
+      && /fav-v2-detail-notes\{[^}]*background:rgba\(255,255,255,0.05/.test(favCss)
+      && /fav-v2-detail-stat\{[^}]*background:linear-gradient\(160deg,rgba\(255,255,255,0.08/.test(favCss),
+      'detail view is reskinned light: ambient bg, card header, brighter stat tiles + notes card');
+    const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
+    t.assert(/background:' \+ catGrad \+ ';height:160px/.test(favSrc),
+      'detail no-image preview banner matches the image-variant height (160px)');
 
     const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
     t.assert(statsSrc.indexOf('stats-summary-strip') !== -1
@@ -578,6 +606,39 @@ async function runTests() {
       'StatsPanel.getContent({}) still returns HTML after the reskin');
   });
 
+  // ─── Discovery location-detail reskin regression (2026-08) ─────────
+  // The Discovery location detail subpanel gets the same lighter treatment
+  // as the Favourites detail: ambient glow, card header, brighter stat
+  // tiles, notes/description cards, glowing icon — while the map canvases
+  // stay dark.
+  await tester.group('DiscoveryPanel: location detail reskin surfaces', (t) => {
+    const discCss = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.css'), 'utf8');
+    const reskinIdx = discCss.indexOf('DEEPER RESKIN');
+    t.assert(reskinIdx !== -1, 'DiscoveryPanel.css contains the DEEPER RESKIN block');
+    const reskin = reskinIdx === -1 ? '' : discCss.slice(reskinIdx);
+    t.assert(/radial-gradient\(560px 300px at 90% -8%,rgba\(6,182,212,0.12\)/.test(reskin),
+      'detail subpanel has an ambient cyan radial glow');
+    t.assert(/\.disc-detail\{background:/.test(reskin) && /rgba\(167,139,250,0.10\)/.test(reskin),
+      '.disc-detail background uses the ambient multi-glow gradient');
+    t.assert(/\.disc-detail-header\{[^}]*background:linear-gradient\(135deg,rgba\(255,255,255,0.07\)/.test(reskin),
+      'detail header is a lifted card surface');
+    t.assert(/\.disc-detail-stat\{[^}]*background:linear-gradient\(160deg,rgba\(255,255,255,0.08\)/.test(reskin),
+      'detail stat tiles get brighter gradient surfaces');
+    t.assert(/\.disc-detail-notes\{[^}]*background:rgba\(255,255,255,0.05\)/.test(reskin)
+      && /\.disc-detail-notes strong\{[^}]*color:var\(--accent,#06b6d4\)/.test(reskin),
+      'notes card is lifted with an accent label');
+    t.assert(/\.disc-detail-ico\{[^}]*background:linear-gradient\(135deg,rgba\(6,182,212,0.34\)/.test(reskin),
+      'detail icon gets the stronger gradient + glow');
+    // Description thumbnail: when the place has an image, the description
+    // block shows a 56px rounded thumbnail beside the text (grid-card look).
+    t.assert(/\.disc-detail-desc-thumb\{[^}]*width:56px;height:56px/.test(reskin),
+      'description thumbnail rule exists (56px rounded, image-backed)');
+    const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    t.assert(/disc-detail-description' \+ \(hasImg \? ' disc-detail-description--thumb'/.test(discSrc)
+      && /disc-detail-desc-thumb/.test(discSrc),
+      'detail builder renders the description thumbnail only when an image is available');
+  });
+
   // ─── Set Location map-plugin gate regression ────────────────────────
   await tester.group('SetLocationPanel map control follows plugin enablement', (t) => {
     const enabledWin = loadPanel('SetLocationPanel.mjs');
@@ -594,6 +655,16 @@ async function runTests() {
     const disabledHtml = disabledWin.SetLocationPanel.getContent({});
     t.assert(disabledHtml.indexOf('id="setloc-map"') === -1,
       'map control is omitted when the map plugin is disabled');
+
+    // The legacy unscoped `_forms.css` rule applies `margin-top: 10px` to
+    // every button, which pushes the status edit glyph off the flex center
+    // line. The panel must reset it (AGENTS.md §5.2 flex-row alignment).
+    const setLocCss = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.css'), 'utf8');
+    t.assert(/\.sl-status-edit \{[\s\S]*?margin: 0 0 0 auto;/.test(setLocCss)
+      && /\.sl-status-edit \{[\s\S]*?display: inline-flex; align-items: center; justify-content: center;/.test(setLocCss),
+      'status edit button is vertically centered (legacy margin-top leak reset + inline-flex)');
+    t.assert(/\.sl-chip \{[\s\S]*?margin: 0;/.test(setLocCss),
+      'suggestion chips also reset the legacy button margin-top leak');
   });
 
   // ─── Set Location status-coords dedup regression ────────────────────

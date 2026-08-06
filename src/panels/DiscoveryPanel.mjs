@@ -782,8 +782,11 @@
           '<span class="disc-detail-map-preview-coords">' + (place.lat != null ? place.lat.toFixed(4) : '—') + ', ' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</span>' +
         '</div>' +
       '</a>' +
-      // ── Description ──
-      (place.desc || place.description ? '<div class="disc-detail-description">' + _esc(place.desc || place.description || '') + '</div>' : '') +
+      // ── Description (with image thumbnail when available, like grid cards) ──
+      (place.desc || place.description ? '<div class="disc-detail-description' + (hasImg ? ' disc-detail-description--thumb' : '') + '">'
+        + (hasImg ? '<span class="disc-detail-desc-thumb" style="background-image:url(\'' + _escUrl(imgSrc) + '\')" aria-hidden="true"></span>' : '')
+        + '<p>' + _esc(place.desc || place.description || '') + '</p>'
+        + '</div>' : '') +
       // ── Notes + meta ──
       '<div class="disc-detail-notes">' +
         '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +

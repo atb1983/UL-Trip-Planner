@@ -1671,7 +1671,8 @@
         '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
       '</div>';
     } else {
-      previewHtml = '<div class="panel-loc-preview" style="background:' + catGrad + ';height:120px;margin-bottom:16px">' +
+      // Match the Add/Edit form banner scale (the image variant uses 160px).
+      previewHtml = '<div class="panel-loc-preview" style="background:' + catGrad + ';height:160px;margin-bottom:16px">' +
         '<span>' + ico + '</span>' +
         '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
       '</div>';

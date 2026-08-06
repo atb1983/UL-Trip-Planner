@@ -120,15 +120,16 @@
      mode, but preserve Leaflet zoom, locate/fit/measure/reset controls,
      compass, and context actions for the editable .mp-map surface.
 
-     Compact previews are explicitly marked .mp-cond-map or .map-readonly;
-     those are the only surfaces that receive the chrome-hiding rules. */
+     Compact thumbnails (.mp-cond-map, the 180px preview) hide ALL chrome.
+     The read-only full map (.map-readonly — Favourites view-only) keeps the
+     navigation kit — zoom +/−, the scale rule, and the north compass — and
+     hides only the editing chrome (.map-actions-ctrl locate/fit/measure/
+     reset + the right-click context popover). */
   #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
   #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
   #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
   #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-  #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
   #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
-  #map-inline-container.map-readonly #map-view-modal .map-compass-rose,
   #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
     display: none !important;
   }

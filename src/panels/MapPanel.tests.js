@@ -136,10 +136,28 @@ async function runTests() {
     'MapPanel does not hide zoom controls for every inline map');
   t.assert(mapViewCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom') !== -1,
     'MapView hides zoom controls in condensed previews');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom') !== -1,
+    'MapPanel hides zoom controls in condensed previews');
+  t.assert(mapViewCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
+    'MapView hides the compass in condensed previews');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
+    'MapPanel hides the compass in condensed previews');
   t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') !== -1,
     'MapView hides action controls in read-only previews');
-  t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
-    'MapPanel hides the compass only in condensed previews');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-actions-ctrl') !== -1,
+    'MapPanel hides action controls in read-only previews');
+  // The read-only full map keeps the navigation kit: zoom +/−, the scale
+  // rule, and the north compass stay visible — only editing chrome is
+  // suppressed (map-actions-ctrl locate/fit/measure/reset + context menu).
+  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom') === -1,
+    'read-only full map keeps zoom in/out controls (no zoom hiding rule)');
+  t.assert(mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-compass-rose') === -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .map-compass-rose') === -1,
+    'read-only full map keeps the north compass (no compass hiding rule)');
+  t.assert(mapViewCss.indexOf('.leaflet-control-scale') === -1
+    && mapPanelCss.indexOf('.leaflet-control-scale') === -1,
+    'the scale rule is never hidden in MapView or MapPanel CSS');
 
   // getContent() returns HTML with the backward-compat CTA id
   var html = win1.MapPanel.getContent({ lat: 40.0, lon: -3.0, name: 'Test' });

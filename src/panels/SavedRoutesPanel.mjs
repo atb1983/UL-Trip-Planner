@@ -568,8 +568,7 @@
       html += '</div>';
     }
 
-    html += '<button type="button" class="sr-new-course-btn" id="sr-new-course-btn"><span aria-hidden="true">＋</span> ' + _t('panel.savedRoutes.createNew', 'Create New Route') + '</button>' +
-      '</div></div>'; // .sr-sidebar-content / .sr-sidebar
+    html += '</div></div>'; // .sr-sidebar-content / .sr-sidebar
 
     // Main area
     html += '<div class="sr-main">';
@@ -670,14 +669,6 @@
     var emptyCreate = slotEl.querySelector('#sr-empty-create');
     if (emptyCreate) {
       emptyCreate.addEventListener('click', function () {
-        _enterDrawMode();
-      });
-    }
-
-    // ── Create New Route button (sidebar bottom) ──
-    var newCourseBtn = slotEl.querySelector('#sr-new-course-btn');
-    if (newCourseBtn) {
-      newCourseBtn.addEventListener('click', function () {
         _enterDrawMode();
       });
     }
