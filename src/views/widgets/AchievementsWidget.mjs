@@ -261,13 +261,10 @@
     + '.aw-next-pct{font-family:Outfit,sans-serif;font-size:11px;font-weight:900;color:var(--warning,#fbbf24);font-variant-numeric:tabular-nums;}'
     + '.aw-next--empty{grid-template-columns:30px minmax(0,1fr);border-color:rgba(6,182,212,.18);background:rgba(6,182,212,.05);}'
     + '.aw-next--empty .aw-next-label{color:var(--accent,#06b6d4);}'
-    + '.aw-open{display:inline-flex;align-items:center;justify-content:center;align-self:center;min-height:40px;width:auto;margin:0;padding:7px 12px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:800 9px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease,transform .15s ease;}'
-    + '.aw-open:hover{color:var(--text-primary,#f8fafc);background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);transform:translateY(-1px);}'
-    + '.aw-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '@keyframes awRingIn{from{opacity:0;transform:scale(.72) rotate(-35deg)}to{opacity:1;transform:scale(1) rotate(0)}}'
     + '@keyframes awFillIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
-    + '@media (max-width:360px){.aw-hero{grid-template-columns:72px minmax(0,1fr);gap:9px}.aw-ring{width:70px;height:70px}.aw-ring-percent{font-size:17px}.aw-next{grid-template-columns:28px minmax(0,1fr) auto}.aw-next-icon{width:28px;height:28px;font-size:15px}.aw-open{width:100%;}}'
-    + '@media (prefers-reduced-motion:reduce){.aw-ring,.aw-next-fill,.aw-open{animation:none!important;transition:none!important}.aw-ring{transform:none!important}.aw-next-fill{transform:none;}}';
+    + '@media (max-width:360px){.aw-hero{grid-template-columns:72px minmax(0,1fr);gap:9px}.aw-ring{width:70px;height:70px}.aw-ring-percent{font-size:17px}.aw-next{grid-template-columns:28px minmax(0,1fr) auto}.aw-next-icon{width:28px;height:28px;font-size:15px}}'
+    + '@media (prefers-reduced-motion:reduce){.aw-ring,.aw-next-fill{animation:none!important;transition:none!important}.aw-ring{transform:none!important}.aw-next-fill{transform:none;}}';
 
   function buildHtml(data) {
     data = data || {};
@@ -307,7 +304,6 @@
     var bodyHtml = '<div class="aw-compact">' +
       '<div class="aw-hero"><div class="aw-ring" style="--aw-progress:' + percent + '%" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('stats.panel.progress.earnedAria', '{percent}% achievements earned').replace('{percent}', percent)) + '"><div class="aw-ring-content"><span class="aw-ring-percent">' + percent + '%</span><span class="aw-ring-fraction">' + earnedCount + ' / ' + totalCount + '</span></div></div><div class="aw-hero-copy"><div class="aw-kicker">' + _esc(_t('stats.panel.overall.progress', 'Trail progress')) + '</div><div class="aw-tier">' + _esc(tier) + '</div><div class="aw-sub">' + earnedCount + ' ' + _esc(_t('stats.panel.badges.earned', 'achievements earned')) + '</div></div></div>' +
       nextHtml +
-      '<button type="button" class="aw-open sp-view-all-btn">' + _esc(_t('stats.panel.view.all', 'View all achievements')) + ' <span aria-hidden="true">↗</span></button>' +
       '</div>';
     return '<style>' + ACHIEVEMENTS_CSS + '</style>' + window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'achievements-widget', { labelledBy: 'achievements-widget-title' });
   }
@@ -354,19 +350,6 @@
 
     var html = buildHtml(data);
     slotEl.innerHTML = html;
-
-    // Wire "View all achievements" button
-    var viewAllBtn = slotEl.querySelector('.sp-view-all-btn');
-    if (viewAllBtn) {
-      viewAllBtn.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.mountPanel === 'function') {
-          // Lifetime Metrics split (2026-08): achievements own a dedicated
-          // inspector panel (AchievementsPanel), not the stats panel.
-          window.globalRightInspector.mountPanel('achievements');
-        }
-      });
-    }
   }
 
   function unmountAchievementsWidget(slotEl) {

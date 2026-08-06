@@ -55,9 +55,6 @@ function buildMockSlot() {
     set innerHTML(v) { this._innerHTML = String(v); this._nodes = {}; },
     querySelector: function (selector) {
       if (selector === '#aw-styles') return null;
-      if (selector === '.sp-view-all-btn' && this._innerHTML.indexOf('sp-view-all-btn') !== -1) {
-        return this._nodes[selector] || (this._nodes[selector] = { addEventListener: function () {} });
-      }
       return null;
     },
     addEventListener: function () {},
@@ -215,8 +212,9 @@ async function runTests() {
       'visual animation includes a reduced-motion fallback');
     t.assert(slot._innerHTML.indexOf('aw-badge-slot') === -1,
       'compact widget omits the detailed badge grid');
-    t.assert(slot._innerHTML.indexOf('sp-view-all-btn') !== -1,
-      'provides a route to the full achievements view');
+    t.assert(slot._innerHTML.indexOf('sp-view-all-btn') === -1
+      && slot._innerHTML.indexOf('View all achievements') === -1,
+      'compact widget no longer renders the "View all achievements" button');
   });
 
   await tester.group('mount with no data (empty fallback) shows empty state', function (t) {
