@@ -26,6 +26,7 @@ assert.deepEqual(Object.keys(rateLimits).sort(), [
   'oauth',
   'verifyEmail',
   'preferences',
+  'providers',
   'changePassword',
   'deleteAccount',
   'factoryReset',

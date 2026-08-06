@@ -94,6 +94,7 @@ const { createFeedbackRouter } = require('./api/feedback.routes.mjs');
 const { createHealthRouter } = require('./api/health.routes.mjs');
 const { createTripsRouter } = require('./api/trips.routes.mjs');
 const { createTripsService } = require('./api/trips.service.mjs');
+const { createProvidersRouter } = require('./api/providers.routes.mjs');
 
 
 // PR-R1.1 — user API keys are encrypted at rest with an application key
@@ -416,6 +417,21 @@ function setupAuthentication() {
     tripsService,
     ensureAuthenticated,
     rateLimit: rateLimits.trips,
+  }));
+
+  const ensureApiAuthenticated = (req, res, next) => {
+    if (req.isAuthenticated()) return next();
+    return res.status(401).json({ error: 'Authentication required.', code: 'AUTHENTICATION_REQUIRED' });
+  };
+  app.use('/api/providers', createProvidersRouter({
+    ensureAuthenticated: ensureApiAuthenticated,
+    rateLimit: rateLimits.providers,
+    getUser: (userId) => User.findById(userId).select('+apiKeys'),
+    apiKeyCrypto,
+    apiKeyEncryptionKey,
+    getDevEnvKeys,
+    buildEffectiveApiKeys,
+    externalFetch,
   }));
 
   bootLog('AUTH', 'Authentication routes configured');
