@@ -1360,13 +1360,13 @@ function globalMountTopbar(container) {
         }
       } catch (_) { /* best-effort */ }
       // UX polish — make the user pill a click target that opens the
-      // existing `globalOpenProfileModal` so the user can set their
+      // ProfilePanel in the right inspector so the user can set their
       // displayName / initial instead of being stuck on "Guest" until
-      // they discover the Profile dialog manually. Mirrors the
-      // MainHeader.html + Onboarding_Home.html patterns that already
-      // attach `globalOpenProfileModal()` to the legacy user pill.
-      // Defensive: typeof guard so a missing opener (test sandbox) doesn't
-      // throw — silently not-clickable is preferable to a hard error.
+      // they discover the profile panel manually. The legacy
+      // `globalOpenProfileModal` shared modal was REMOVED (the new
+      // ProfilePanel is the canonical user-profile surface), so there is
+      // no fallback — if the inspector is unavailable the pill is a
+      // silent no-op rather than showing the old modal.
       try {
         var alreadyWired = userPillEl.getAttribute('data-td-profile-wired') === 'true';
         if (!alreadyWired) {
@@ -1374,21 +1374,13 @@ function globalMountTopbar(container) {
           userPillEl.setAttribute('tabindex', '0');
           userPillEl.setAttribute('title', 'Open profile');
           // Open the profile in the right inspector panel (consistent with
-          // the location badge → set-location panel). This is the primary
-          // action; the legacy shared modal is only a fallback for contexts
-          // where the inspector slot isn't available (e.g. non-shell views).
+          // the location badge → set-location panel).
           const _openProfile = function () {
             try {
               if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
                 window.globalRightInspector.mountPanel('profile');
-                return;
               }
-            } catch (_) { /* fall through to legacy modal */ }
-            try {
-              if (typeof window !== 'undefined' && typeof window.globalOpenProfileModal === 'function') {
-                window.globalOpenProfileModal();
-              }
-            } catch (_) { /* best-effort */ }
+            } catch (_) { /* best-effort: don't break pill click */ }
           };
           userPillEl.addEventListener('click', _openProfile);
           userPillEl.addEventListener('keydown', function (ev) {

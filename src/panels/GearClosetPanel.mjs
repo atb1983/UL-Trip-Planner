@@ -478,7 +478,13 @@
 
     // Import
     _onAll('.gc-ov-import', function () {
-      if (typeof window.globalOpenOnboardingImportDialog === 'function') window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+      // The "Remove existing data first" checkbox applies to CSV import too:
+      // pass it through so ImportDialog replaces the category instead of
+      // merging with existing rows (mirrors the Load Defaults path below).
+      var clearFirst = slotEl.querySelector('.gc-ov-clear');
+      var importOpts = { expectedType: 'gear' };
+      if (clearFirst && clearFirst.checked) importOpts.clearFirst = true;
+      if (typeof window.globalOpenOnboardingImportDialog === 'function') window.globalOpenOnboardingImportDialog(importOpts);
       else if (typeof window.globalShowImportDialog === 'function') window.globalShowImportDialog();
       else if (typeof window.globalClickSelectFile === 'function') window.globalClickSelectFile();
     });

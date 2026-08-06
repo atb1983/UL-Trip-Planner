@@ -606,6 +606,92 @@ async function runTests() {
     }
   });
 
+  // ─── ProfilePanel condensed simplification (PR-N) ───────────────────
+  // The condensed sheet is a read-only identity card: Edit / Sign out are
+  // full-view actions, and dummy placeholder data (default level 'Explorer',
+  // default activity 'Hiking') is no longer rendered. The open-full CTA
+  // must survive as the single action on the small sheet.
+  await tester.group('ProfilePanel: condensed view drops edit/sign-out buttons + dummy data', (t) => {
+    const profileWin = loadPanel('ProfilePanel.mjs', {
+      __userIdentity: {
+        displayName: 'Alex Hikes', email: 'alex@example.com', tier: 'pro',
+      },
+    });
+    const html = profileWin.ProfilePanel.getContent({});
+    // No Edit / Sign out buttons anywhere in the condensed sheet.
+    t.assert(html.indexOf('profile-cond-edit') === -1 && html.indexOf('profile-cond-signout') === -1,
+      'condensed sheet has NO edit or sign-out buttons');
+    t.assert(html.indexOf('prof-condensed-actions') === -1,
+      'condensed actions row is removed entirely');
+    // No dummy level/activity placeholders in the condensed sub.
+    t.assert(!/Explorer ·/.test(html),
+      'dummy default level (Explorer) is not rendered in the condensed sub');
+    t.assert(!/Activity: Hiking/.test(html),
+      'dummy default activity (Hiking) is not rendered in the condensed avatar row');
+    // The single condensed action is the open-full CTA.
+    t.assert(html.indexOf('profile-panel-open-full') !== -1,
+      'open-full CTA survives as the condensed sheet action');
+    // Full view keeps its edit + sign-out buttons (full-only actions).
+    t.assert(html.indexOf('profile-edit-btn') !== -1 && html.indexOf('profile-signout-btn') !== -1,
+      'full view keeps Edit + Sign out buttons');
+    // Mockup parity: the handle line can carry the home location chip.
+    t.assert(/prof-handle/.test(html), 'full-view handle line is rendered');
+  });
+
+  // ─── ProfilePanel legacy-surface removal (PR-N) ────────────────────
+  // Per user request: (1) the Set-Home CTA is gone from the full panel
+  // (the handle still shows 📍 home read-only); (2) the Account section
+  // no longer has a Manage action — it opened the REMOVED legacy
+  // smc-user-profile shared modal (globalOpenProfileModal); (3) "+ Browse
+  // plugins" now routes to Preferences at the Extensions section instead
+  // of the never-defined globalOpenPluginManager (silent no-op before).
+  await tester.group('ProfilePanel: Set-Home CTA + old profile modal triggers removed; Browse plugins → Preferences', (t) => {
+    const profileWin = loadPanel('ProfilePanel.mjs', {
+      __userIdentity: { displayName: 'Alex Hikes', email: 'alex@example.com', tier: 'pro' },
+    });
+    const html = profileWin.ProfilePanel.getContent({});
+    const src = fs.readFileSync(path.join(__dirname, 'ProfilePanel.mjs'), 'utf8');
+
+    // (1) No Set-Home CTA in the full panel.
+    t.assert(html.indexOf('prof-location-cta') === -1,
+      'Set-Home CTA block is removed from the full panel');
+    t.assert(html.indexOf('Set home') === -1 && html.indexOf('Home Base') === -1,
+      'no "Set home →" / "Home Base" CTA copy remains');
+
+    // (2) No Manage action (old-modal trigger) in the Account section.
+    t.assert(html.indexOf('profile-manage-account') === -1,
+      'Account section no longer renders a Manage action');
+    t.assert(src.indexOf('globalOpenProfileModal') === -1,
+      'ProfilePanel no longer calls the removed legacy globalOpenProfileModal');
+
+    // (3) Browse plugins survives and targets Preferences → Extensions.
+    t.assert(html.indexOf('profile-browse-plugins') !== -1,
+      '+ Browse plugins action still rendered');
+    t.assert(src.indexOf('globalOpenPluginManager') === -1,
+      'no reference to the never-defined globalOpenPluginManager');
+    t.assert(src.indexOf("globalOpenPreferencesModal('plugins')") !== -1,
+      'Browse plugins routes through globalOpenPreferencesModal(plugins)');
+  });
+
+  // ─── Preferences bulk actions toast keys (PR-N) ─────────────────────
+  // The Enable All / Disable All bulk actions show a confirmation toast
+  // (parity with the per-widget hide toast). The i18n keys must exist in
+  // the canonical dict with BOTH locales so the toast is never English-only.
+  await tester.group('Preferences: Enable All / Disable All toast i18n keys exist (en + es)', (t) => {
+    const canonDictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    for (const key of ['preferences.plugins.enableAll.toast', 'preferences.plugins.enableAll.toast.desc',
+      'preferences.plugins.disableAll.toast', 'preferences.plugins.disableAll.toast.desc']) {
+      const occurrences = (canonDictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "'", 'g')) || []).length;
+      t.assert(occurrences >= 2,
+        'canonical js/i18n-dict.mjs defines `' + key + '` in both en and es (found ' + occurrences + ')');
+    }
+    // The bulk handler actually fires the toast through the shared helper.
+    t.assert(preferencesHtml.indexOf('globalShowToast') !== -1,
+      'PreferencesPanel bulk handler references globalShowToast');
+    t.assert(/enableAll\.toast/.test(preferencesHtml),
+      'PreferencesPanel bulk handler references the enableAll.toast key');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T07:15:24.288Z",
+  "updated": "2026-08-06T08:14:20.063Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -278,6 +278,7 @@
       "_fileDupCount",
       "_successCount",
       "_uniqueRowsToImport",
+      "cachedGearItems",
       "globalBackToUpload",
       "globalCloseOnboardingImportDialog",
       "globalFinishImportFlow",
@@ -544,7 +545,6 @@
       "globalOpenGearConfigurationDirect",
       "globalOpenLunarForecastInline",
       "globalOpenMapView",
-      "globalOpenProfileModal",
       "globalRefreshDeveloperStatus",
       "globalResendVerificationEmail",
       "globalRestoreLocationFromStorageV2",

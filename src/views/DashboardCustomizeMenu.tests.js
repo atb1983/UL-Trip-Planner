@@ -354,7 +354,7 @@ async function runTests() {
     t.assert(arrangeCalls.count === arrangeBefore, 'plain ArrowDown (no Alt) does not reorder');
   });
 
-  await tester.group('Sidebar switch + Preferences footer (dashboard recovery path)', (t) => {
+  await tester.group('Customize popover hides sidebar options; Preferences footer stays', (t) => {
     const sidebarCalls = [];
     const prefCalls = [];
     const sb = buildSandbox({});
@@ -365,19 +365,16 @@ async function runTests() {
     sb.sandbox.window.globalOpenDashboardCustomize();
     const menu = sb.doc.body._children[sb.doc.body._children.length - 1];
 
-    // Show sidebar switch: a .rail-ctx-item--setting row with role=switch
-    // that reflects globalIsSidebarEnabled and routes through
-    // globalSetSidebarEnabled on toggle.
+    // Sidebar options are intentionally absent from the ⚙️ Customize
+    // popover: sidebar config lives in the rail ⋯ menu and Preferences →
+    // Sidebar (reachable from the popover's Preferences footer).
     const settingRow = menu._children.filter(c => c.className === 'rail-ctx-item rail-ctx-item--setting')[0];
-    t.assert(!!settingRow, 'sidebar settings row rendered in the customize popover');
-    const sw = settingRow._children.filter(c => c.className === 'rail-ctx-switch')[0];
-    t.assert(!!sw, 'switch button rendered inside the sidebar row');
-    t.assert(sw.getAttribute('role') === 'switch', 'switch has role=switch');
-    t.assert(sw.getAttribute('aria-checked') === 'false', 'switch reflects hidden sidebar (globalIsSidebarEnabled=false)');
-    sw._listeners.click[0]({ stopPropagation: function () {} });
-    t.assert(sidebarCalls.length === 1 && sidebarCalls[0] === true,
-      'toggling the switch calls globalSetSidebarEnabled(true)');
-    t.assert(sw.getAttribute('aria-checked') === 'true', 'switch aria-checked flips to true after toggle');
+    t.assert(!settingRow, 'no sidebar settings row rendered in the customize popover');
+    const titles = menu._children
+      .filter(c => c.className === 'rail-ctx-title')
+      .map(c => c.textContent);
+    t.assert(titles.indexOf('Sidebar') === -1, 'no Sidebar section title in the customize popover');
+    t.assert(sidebarCalls.length === 0, 'no sidebar toggle calls happen on open');
 
     // Preferences footer: second .dwc-footer item opens Preferences through
     // the canonical modal seam and dismisses the popover (no DOM leak).
