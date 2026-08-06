@@ -168,8 +168,8 @@
     // Mini Stats (real repository data — trips / distance / elevation)
     html += '<div class="prof-mini-stats"><div class="prof-mini-grid">'
       + '<div class="prof-mini-stat"><div class="prof-mini-val">' + p.tripsCount + '</div><div class="prof-mini-lbl">' + _t('panel.profile.trips', 'Trips') + '</div></div>'
-      + '<div class="prof-mini-stat"><div class="prof-mini-val prof-mini-val--accent">' + p.totalKm + '</div><div class="prof-mini-lbl">' + _t('panel.profile.km', 'Total km') + '</div></div>'
-      + '<div class="prof-mini-stat"><div class="prof-mini-val prof-mini-val--green">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="prof-mini-lbl">' + _t('panel.profile.elev', 'Elev m') + '</div></div>'
+      + '<div class="prof-mini-stat prof-mini-stat--accent"><div class="prof-mini-val prof-mini-val--accent">' + p.totalKm + '</div><div class="prof-mini-lbl">' + _t('panel.profile.km', 'Total km') + '</div></div>'
+      + '<div class="prof-mini-stat prof-mini-stat--green"><div class="prof-mini-val prof-mini-val--green">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="prof-mini-lbl">' + _t('panel.profile.elev', 'Elev m') + '</div></div>'
       + '</div></div>';
 
     // Bio
@@ -225,19 +225,19 @@
     html += '<div class="prof-grid">';
 
     // ── Account Section ──
-    html += '<div class="prof-section">'
+    html += '<div class="prof-section prof-section--account">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title">🔑 ' + _t('panel.profile.account', 'Account') + '</div>'
+      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔑</span>' + _t('panel.profile.account', 'Account') + '</div>'
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
-      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
+      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.level', 'Level') + '</span><span class="prof-field-value">' + _esc(p.level) + '</span></div>'
       + '</div>';
 
     // ── Extensions Section (real plugin data from pluginList) ──
-    html += '<div class="prof-section">'
+    html += '<div class="prof-section prof-section--extensions">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title">🔌 ' + _t('panel.profile.plugins', 'Extensions') + '</div>'
+      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔌</span>' + _t('panel.profile.plugins', 'Extensions') + '</div>'
       +   '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
       + '</div>'
       + '<div class="prof-plugins-grid">';
@@ -286,18 +286,29 @@
     // ── Danger Zone ──
     html += '<div class="prof-section prof-danger">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title">⚠️ ' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
+      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">⚠️</span>' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
       + '</div>'
       + '<div class="prof-link-row">'
-      +   '<div class="prof-link-icon" aria-hidden="true">📤</div>'
+      +   '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">📤</div>'
       +   '<div class="prof-link-info">'
       +     '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
       +     '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
       +   '</div>'
       +   '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
       + '</div>'
+      // Send Feedback — restores the entry point that lived in the removed
+      // legacy user-profile modal; opens the FEEDBACK & BUG REPORTS dialog
+      // (globalOpenAccountFeedbackModal, ModalsController.html).
       + '<div class="prof-link-row">'
-      +   '<div class="prof-link-icon" aria-hidden="true">🗑️</div>'
+      +   '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">💬</div>'
+      +   '<div class="prof-link-info">'
+      +     '<div class="prof-link-name">' + _t('panel.profile.feedback', 'Send Feedback') + '</div>'
+      +     '<div class="prof-link-desc">' + _t('panel.profile.feedbackDesc', 'Share your thoughts, report a bug, or suggest a new feature.') + '</div>'
+      +   '</div>'
+      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-feedback-btn" type="button">💬 ' + _t('panel.profile.feedback', 'Send Feedback') + '</button>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      +   '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">🗑️</div>'
       +   '<div class="prof-link-info">'
       +     '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
       +     '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
@@ -513,6 +524,19 @@
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('⚠️ ' + _t('panel.profile.exportFailed', 'Export failed'), 'error');
           }
+        }
+      });
+    }
+
+    // Send feedback — opens the shared FEEDBACK & BUG REPORTS dialog
+    // (globalOpenAccountFeedbackModal, ModalsController.html).
+    var feedbackBtn = slotEl.querySelector('#profile-feedback-btn');
+    if (feedbackBtn) {
+      feedbackBtn.addEventListener('click', function () {
+        if (typeof window.globalOpenAccountFeedbackModal === 'function') {
+          window.globalOpenAccountFeedbackModal();
+        } else if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.profile.feedbackUnavailable', 'Feedback dialog unavailable'), 'error');
         }
       });
     }

@@ -2201,6 +2201,18 @@ async function runTests() {
       'peek tab click handler does NOT pin the sidebar (click-to-pin removed)');
     t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
       'Rail.html shows icon labels when .sidebar-labels is active');
+    t.assert(railHtml.includes('.rail-section-label')
+      && railHtml.includes('rail-section-label-short'),
+      'Rail.html styles expanded section labels and compact section markers');
+    t.assert(railMountsSrc.includes('rail-section-label-full')
+      && railMountsSrc.includes("sectionLabelHtml('command', 'Command center'")
+      && railMountsSrc.includes("sectionLabelHtml('plan', 'Plan & prepare'")
+      && railMountsSrc.includes("sectionLabelHtml('explore', 'Explore & review'"),
+      'RailMounts renders named dashboard sections instead of empty grouping gaps');
+    t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
+      && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
+      && railHtml.includes('position: static !important'),
+      'labels mode places badges in flow after the icon while compact mode anchors them to the icon wrapper');
     // The rail surface must remain readable over the canvas in auto-hide
     // mode: keep its token-aware gradient strongly opaque instead of the
     // old 60% → 20% wash that made the sidebar look transparent.

@@ -671,6 +671,14 @@ async function runTests() {
       'no reference to the never-defined globalOpenPluginManager');
     t.assert(src.indexOf("globalOpenPreferencesModal('plugins')") !== -1,
       'Browse plugins routes through globalOpenPreferencesModal(plugins)');
+
+    // (4) Send Feedback action lives in the Danger Zone and re-opens the
+    // shared FEEDBACK & BUG REPORTS dialog that used to live in the removed
+    // legacy user-profile modal.
+    t.assert(html.indexOf('profile-feedback-btn') !== -1,
+      'Send Feedback action rendered in the Danger Zone');
+    t.assert(src.indexOf('globalOpenAccountFeedbackModal') !== -1,
+      'Feedback button routes through globalOpenAccountFeedbackModal');
   });
 
   // ─── Preferences bulk actions toast keys (PR-N) ─────────────────────

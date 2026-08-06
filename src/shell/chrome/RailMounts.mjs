@@ -47,6 +47,17 @@ const PINNED_TOP = [
 const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
 ];
+const DASHBOARD_SECTION_BY_TAB = {
+  'trip-designer': 'plan',
+  'gear': 'plan',
+  'gear-optimizer': 'plan',
+  'crew': 'plan',
+};
+
+function dashboardSectionForTab(tabId) {
+  return DASHBOARD_SECTION_BY_TAB[tabId] || 'explore';
+}
+
 const FALLBACK_DASHBOARD_TABS = [
   { id: 'trip-designer', icon: '✏️', label: 'Trip Designer'   },
   { id: 'crew',           icon: '👥', label: 'Crew'            },
@@ -107,6 +118,7 @@ function buildDashboardTabs(includeHidden) {
       const pinned = t.id === 'overview' || t.id === 'preferences';
       return Object.assign({}, t, {
         pinned: pinned,
+        section: pinned ? (t.id === 'overview' ? 'command' : 'system') : dashboardSectionForTab(t.id),
         hidden: pinned ? false : resolveHidden(t.id, t.hidden === true),
       });
     });
@@ -405,7 +417,13 @@ function globalMountRail(container) {
         : 'rail-badge';
     }
 
-    const tabsHtml = tabList.map((tab) => {
+    const sectionLabelHtml = (label, shortLabel) => `
+    <div class="rail-section-label" role="heading" aria-level="2" aria-label="${label}">
+      <span class="rail-section-label-full" aria-hidden="true">${label}</span>
+      <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
+    </div>`;
+
+    const tabHtmlFor = (tab) => {
       // Visual divider rendered BEFORE tabs marked with separator:true.
       // role="separator" + aria-hidden (decorative — the tablist's own
       // group label already conveys the visual grouping).
@@ -423,50 +441,55 @@ function globalMountRail(container) {
         tabindex="${tab.id === defaultTab ? '0' : '-1'}"
         title="${tab.label}"
       >
-        <span aria-hidden="true">${tab.icon}</span>
+        <span class="rail-icon-wrap">
+          <span aria-hidden="true">${tab.icon}</span>
+          <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
+        </span>
         <span class="rail-tab-label">${tab.label}</span>
-        <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
       </button>
     </li>
   `;
-    }).join('');
+    };
+
+    const tabsHtml = tabList.map(tabHtmlFor).join('');
 
     // For dashboard mode, split into 3 sections:
     //   1. rail-pinned-top:   Dashboard button + its separator (always visible)
     //   2. rail-tablist-scroll: dynamic plugin tabs (scrollable)
     //   3. rail-bottom-pinned: separator + Preferences (always visible)
     let pinnedTopHtml = '';
+    let scrollLabelHtml = '';
     let scrollHtml = '';
     let bottomHtml = '';
     if (isDashboard) {
       const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
-      const lastSepIdx = tabsHtml.lastIndexOf(sepMarker);
-      // Split off the bottom section (Preferences separator + Preferences button)
-      let middleHtml = tabsHtml;
-      if (lastSepIdx >= 0) {
-        middleHtml = tabsHtml.slice(0, lastSepIdx);
-        bottomHtml = tabsHtml.slice(lastSepIdx);
-      }
-      // Inject separator after the first tab (Dashboard)
-      const firstLiEnd = middleHtml.indexOf('</li>');
-      if (firstLiEnd >= 0) {
-        middleHtml = middleHtml.slice(0, firstLiEnd + 5) + sepMarker + middleHtml.slice(firstLiEnd + 5);
-      }
-      // Split pinned top (Dashboard + its separator) from scrollable middle
-      const firstSepIdx = middleHtml.indexOf(sepMarker);
-      if (firstSepIdx >= 0) {
-        pinnedTopHtml = middleHtml.slice(0, firstSepIdx + sepMarker.length);
-        scrollHtml = middleHtml.slice(firstSepIdx + sepMarker.length);
-      } else {
-        pinnedTopHtml = middleHtml;
-      }
+      const dashboardTab = tabList.find(function (tab) { return tab.id === 'overview'; });
+      const preferencesTab = tabList.find(function (tab) { return tab.id === 'preferences'; });
+      const middleTabs = tabList.filter(function (tab) {
+        return tab.id !== 'overview' && tab.id !== 'preferences';
+      });
+      const planTabs = middleTabs.filter(function (tab) { return tab.section === 'plan'; });
+      const exploreTabs = middleTabs.filter(function (tab) { return tab.section !== 'plan'; });
+
+      pinnedTopHtml = sectionLabelHtml('command', 'Command center', 'CC')
+        + (dashboardTab ? tabHtmlFor(dashboardTab) : '');
+      scrollLabelHtml = sectionLabelHtml('Plan & prepare', 'PP')
+        + sectionLabelHtml('Explore & review', 'ER');
+      scrollHtml = sectionLabelHtml('Plan & prepare', 'PP')
+        + planTabs.map(tabHtmlFor).join('')
+        + sectionLabelHtml('Explore & review', 'ER')
+        + exploreTabs.map(tabHtmlFor).join('');
+      bottomHtml = sepMarker
+        + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
         // Build pinned top (Trip Designer)
         pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
           return `<li role="presentation">
             <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
-              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">${tab.icon}</span>
+              </span>
               <span class="rail-tab-label">${tab.label}</span>
             </button>
           </li>`;
@@ -479,9 +502,11 @@ function globalMountRail(container) {
           }
           return `<li role="presentation">
             <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${tab.label}">
-              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">${tab.icon}</span>
+                <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
+              </span>
               <span class="rail-tab-label">${tab.label}</span>
-              <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
             </button>
           </li>`;
         }).join('');
@@ -489,7 +514,9 @@ function globalMountRail(container) {
         bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li role="presentation">
             <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
-              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-icon-wrap">
+                <span aria-hidden="true">${tab.icon}</span>
+              </span>
               <span class="rail-tab-label">${tab.label}</span>
             </button>
           </li>`;        }).join('');
@@ -500,13 +527,14 @@ function globalMountRail(container) {
       ${isDashboard ? `
       <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
       <div class="rail-pinned-top">
+        ${sectionLabelHtml('Command center', 'CC')}
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
-          ${pinnedTopHtml}
+          ${dashboardTab ? tabHtmlFor(dashboardTab) : ''}
         </ul>
       </div>
-      <ul class="rail-tablist rail-tablist-scroll" role="presentation">
+      <div class="rail-tablist-scroll" role="group" aria-label="Dashboard navigation">
         ${scrollHtml}
-      </ul>` : isDeployed ? `
+      </div>` : isDeployed ? `
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Trip workspace">
           ${pinnedTopHtml}
