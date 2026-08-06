@@ -74,6 +74,16 @@
 }
 .sr-sidebar.collapsed .sr-sidebar-content { display: none; }
 
+/* Sidebar content — the sidebar's own gap only applies to its direct
+   children (the single content wrapper), so the main components inside
+   (search → sort row → course list) get their own vertical separation. */
+.sr-sidebar-content {
+  display: flex; flex-direction: column; gap: 12px;
+  flex: 1; min-height: 0;
+}
+.sr-sidebar-content > * { flex-shrink: 0; }
+.sr-sidebar-content .sr-course-list { flex-shrink: 1; }
+
 /* ── Grip-bar toggle ───────────────────────────────────────────────── */
 .sr-sidebar-toggle {
   position: absolute; top: 6px; bottom: 6px; left: 0;

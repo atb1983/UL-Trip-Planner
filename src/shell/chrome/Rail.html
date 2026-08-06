@@ -77,10 +77,11 @@
     min-height: 0 !important;
   }
 
-  /* Mockup parity: the options control is a compact top row, followed by
-     the branded workspace mark. Keeping these as explicit rows gives the
-     real rail the same hierarchy as the approved mockup without changing
-     the tab renderer's navigation contract. */
+  /* Mockup parity: the options control is a compact top row hosting the
+     ⋯ customize trigger. The branded workspace mark was removed from the
+     rail (the topbar carries the TRIP DIALED brand); this row keeps the
+     trigger neatly anchored at the top without affecting the tab
+     renderer's navigation contract. */
   #shell-rail .rail-options-row {
     position: relative;
     z-index: 1000;
@@ -92,48 +93,6 @@
     margin: 0;
     padding: 0 10px;
   }
-  #shell-rail .rail-brand-row {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    width: 100%;
-    min-height: 52px;
-    padding: 2px 12px 12px;
-    box-sizing: border-box;
-  }
-  #shell-rail .rail-brand-mark {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    flex: 0 0 38px;
-    border: 1px solid rgba(85, 224, 177, .35);
-    border-radius: 13px;
-    background: linear-gradient(145deg, rgba(85, 224, 177, .24), rgba(56, 189, 248, .12));
-    box-shadow: 0 8px 22px rgba(85, 224, 177, .13), inset 0 1px rgba(255,255,255,.12);
-    font-size: 19px;
-  }
-  #shell-rail .rail-brand-copy {
-    min-width: 0;
-  }
-  #shell-rail .rail-brand-name {
-    display: block;
-    color: var(--palette-fg, #f8fafc);
-    font-size: 13px;
-    font-weight: 850;
-    letter-spacing: .3px;
-    line-height: 1.1;
-  }
-  #shell-rail .rail-brand-sub {
-    display: block;
-    margin-top: 3px;
-    color: var(--text-tertiary, #5e708a);
-    font-size: 9px;
-    font-weight: 750;
-    letter-spacing: 1.2px;
-    line-height: 1.1;
-    text-transform: uppercase;
-  }
   #shell.sidebar-labels #shell-rail .rail-options-row {
     padding-inline: 12px;
   }
@@ -141,49 +100,85 @@
     justify-content: center;
     padding-inline: 0;
   }
-  #shell:not(.sidebar-labels) #shell-rail .rail-brand-row {
-    justify-content: center;
-    padding-inline: 0;
-  }
-  #shell:not(.sidebar-labels) #shell-rail .rail-brand-copy {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-  #shell:not(.sidebar-labels) #shell-rail .rail-brand-mark {
-    width: 38px;
-    height: 38px;
-    flex-basis: 38px;
-  }
-  #shell.sidebar-labels #shell-rail .rail-brand-row {
-    min-height: 58px;
-  }
-  #shell.sidebar-labels #shell-rail .rail-brand-mark {
-    width: 38px;
-    height: 38px;
-    flex-basis: 38px;
-  }
-  #shell.sidebar-labels #shell-rail .rail-brand-copy {
-    display: block;
-  }
 
+  /* ⋯ customize trigger — the canonical "more" affordance for the
+     sidebar. The raw ⋯ glyph renders inconsistently across platforms and
+     cannot be animated, so the trigger carries three real <span> dots
+     (.rail-ctx-dots) that follow the rail's icon-tile design language:
+     a hairline glass tile that gains a chroma accent on hover/expanded,
+     with a staggered dot "pop" micro-interaction (middle dot first). */
   #shell-rail .rail-ctx-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 34px;
     min-height: 34px;
     height: 34px;
-    border: 1px solid transparent;
+    padding: 0;
+    border: 1px solid rgba(148, 163, 184, .14);
     border-radius: 11px;
-    font-size: 20px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .12s ease;
   }
-  #shell-rail .rail-ctx-trigger:hover,
-  #shell-rail .rail-ctx-trigger:focus-visible,
+  #shell-rail .rail-ctx-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  #shell-rail .rail-ctx-dots > span {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(248, 250, 252, .55);
+    transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span,
+  #shell-rail .rail-ctx-trigger[aria-expanded="true"] .rail-ctx-dots > span {
+    background: #dff5ff;
+    box-shadow: 0 0 6px rgba(56, 189, 248, .55);
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-ctx-trigger:hover {
+      border-color: rgba(56, 189, 248, .4);
+      border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 40%, transparent);
+      background: linear-gradient(145deg, rgba(56, 189, 248, .16), rgba(6, 182, 212, .07));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 4px 14px rgba(56, 189, 248, .12);
+    }
+    /* Staggered dot pop — each dot lifts and settles, middle first. */
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(1) { animation: rail-ctx-pop .34s ease .02s; }
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(2) { animation: rail-ctx-pop .34s ease 0s; }
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(3) { animation: rail-ctx-pop .34s ease .04s; }
+  }
+  #shell-rail .rail-ctx-trigger:active {
+    transform: scale(.94);
+  }
+  #shell-rail .rail-ctx-trigger:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+  }
+  /* Persistent accent while the visibility menu is open. */
   #shell-rail .rail-ctx-trigger[aria-expanded="true"] {
-    border-color: rgba(148, 163, 184, .16);
-    background: rgba(255, 255, 255, .07);
+    border-color: rgba(56, 189, 248, .5);
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent);
+    background: linear-gradient(145deg, rgba(56, 189, 248, .2), rgba(6, 182, 212, .09));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 0 16px rgba(56, 189, 248, .18);
+  }
+  @keyframes rail-ctx-pop {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-3px) scale(1.25); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #shell-rail .rail-ctx-trigger { transition: none; }
+    #shell-rail .rail-ctx-trigger .rail-ctx-dots > span,
+    #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span,
+    #shell-rail .rail-ctx-trigger[aria-expanded="true"] .rail-ctx-dots > span {
+      animation: none !important;
+      transition: none !important;
+    }
+    #shell-rail .rail-ctx-trigger:active { transform: none; }
   }
   #shell.sidebar-labels #shell-rail .rail-ctx-trigger {
     width: 34px;
@@ -275,6 +270,13 @@
     min-height: 44px !important;
     width: 100% !important;
     height: 100% !important;
+    /* Neutralize the legacy unscoped `input, select, button { width: 100%;
+       margin-top: 25px }` rule in Styles.html. Without this, every rail
+       tab in the scrollable middle inherits a 25px top margin that pushes
+       the button (and its hover background/tappable area) down inside its
+       fixed 48/52px track — the "hover is not vertically centered" bug.
+       Same neutralization pattern as the .sr-root and footer resets. */
+    margin: 0 !important;
     padding: 0 4px !important;
     border: none !important;
     border-left: 3px solid transparent !important;
@@ -343,6 +345,18 @@
     border-radius: 4px !important;
   }
 
+  /* Descendant decoration must never create a competing hit-test surface.
+     The button owns the complete interactive row; badges and icon tiles are
+     visual content only, so pointer movement across them remains inside the
+     same stable button target. */
+  #shell-rail .rail-tab .rail-icon-wrap,
+  #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"],
+  #shell-rail .rail-tab .rail-tab-copy,
+  #shell-rail .rail-tab .rail-home-copy,
+  #shell-rail .rail-tab .rail-home-chevron {
+    pointer-events: none;
+  }
+
   /* Active tab — chroma-tinted left bar + brighter icon color. The
      aria-selected="true" attribute is the SR-accessible truth source. */
   #shell-rail .rail-tab[aria-selected="true"] {
@@ -376,7 +390,11 @@
       border-color: rgba(85, 224, 177, .35);
       background: linear-gradient(145deg, rgba(85, 224, 177, .16), rgba(56, 189, 248, .08));
       box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .16);
-      transform: translateY(-1px);
+      /* Keep the visual tile in the same hit-test position as its parent
+         button. Translating the child on hover can make the pointer cross
+         from the button into a moved descendant and back again, producing
+         an intermittent first-click miss near icon edges. */
+      transform: none;
     }
   }
   #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap {
@@ -501,6 +519,16 @@
     border-color: rgba(85, 224, 177, .28);
     border-radius: 11px;
     background: rgba(4, 18, 30, .3);
+  }
+  /* Icon-only mode: the base rule pins justify-content: flex-start for
+     labels mode's icon → copy → chevron card, but with the copy/chevron
+     hidden the pill's icon hugs the left padding. Center it like every
+     other rail tab so the Dashboard reads as a horizontally centered
+     pill. (box-sizing is self-documented here so the calc(100% - 10px)
+     width contract stays a symmetric 5px gutter regardless of resets.) */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab[data-tab="overview"] {
+    justify-content: center !important;
+    box-sizing: border-box !important;
   }
   #shell-rail .rail-tab[data-tab="overview"] .rail-tab-label {
     font-weight: 800;
@@ -683,6 +711,11 @@
     min-height: 52px !important;
     flex: 0 0 52px !important;
     align-self: center !important;
+    /* The two-line row is a top-aligned composition: centering the
+       direct children (made direct by display:contents) leaves the icon,
+       badge, and copy visibly pushed down inside the fixed track. Keep the
+       content anchored to the same 3px inset as the row padding. */
+    align-items: flex-start !important;
     box-sizing: border-box !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:hover {
@@ -774,13 +807,21 @@
   #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
     /* The badge is authored inside .rail-icon-wrap, but the wrapper is
        display: contents in labels mode. Explicit ordering moves the badge
-       after the label/subtext instead of leaving it beside the icon. */
+       after the label/subtext instead of leaving it beside the icon.
+       Align it to the same top edge as the icon and copy; otherwise the
+       button's center alignment makes the whole composition look pushed
+       down in a 52px two-line track. */
     position: static !important;
     right: auto !important;
     bottom: auto !important;
     order: 3 !important;
+    align-self: flex-start !important;
     margin: 0 0 0 auto !important;
     flex: 0 0 auto !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+    align-self: flex-start !important;
+    margin-top: 0 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
     order: 1 !important;
@@ -800,6 +841,7 @@
     align-items: flex-start !important;
     justify-content: flex-start !important;
     align-self: flex-start !important;
+    margin-block-start: 0 !important;
     gap: 1px !important;
     margin-top: 0 !important;
     padding-top: 0 !important;

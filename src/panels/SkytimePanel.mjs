@@ -86,6 +86,12 @@
     return h.lat != null && h.lon != null;
   }
 
+  /** Current time of day as a percentage across 24h (for the NOW marker). */
+  function _nowPctOfDay() {
+    var d = new Date();
+    return ((d.getHours() + d.getMinutes() / 60) / 24) * 100;
+  }
+
   function _readSkyData() {
     var out = {
       sunrise: '—',
@@ -440,7 +446,7 @@
     return svg;
   }
 
-  function _buildPhaseBar(sky) {
+  function _buildPhaseBar(sky, nowPct) {
     var riseH = _parseTimeToHours(sky.sunrise) || 7.23;
     var setH = _parseTimeToHours(sky.sunset) || 21.53;
     var moonriseH = _parseTimeToHours(sky.moonrise) || 20.37;
@@ -463,6 +469,12 @@
     var moonPct = moonEnd - moonStart;
     if (moonPct < 0) moonPct = 0;
     var seg = function (w, c) { return '<span style="height:100%;width:' + w.toFixed(1) + '%;background:' + c + ';"></span>'; };
+    // A glowing hairline marks "right now" on today's bar so the day's
+    // progress (daylight remaining, moon already up, etc.) is readable at
+    // a glance. Only rendered by callers showing today (dayOffset 0).
+    var nowMarker = (typeof nowPct === 'number' && !isNaN(nowPct))
+      ? '<span class="sky-now-marker" data-sky-now title="' + S.t('panel.sky.now', 'Now') + '" style="left:' + Math.max(0, Math.min(100, nowPct)).toFixed(1) + '%;"></span>'
+      : '';
     return '<div class="sky-phase-bar" title="' + S.t('panel.sky.periodTitle', 'Night · twilight · golden · day · moonlit') + '">'
       + seg(nightBefore, 'var(--sky-night, #1e293b)')
       + seg(twAM, 'var(--sky-twilight, #6366f1)')
@@ -472,6 +484,7 @@
       + seg(twPM, 'var(--sky-twilight, #6366f1)')
       + seg(nightAfter, 'var(--sky-night, #1e293b)')
       + '<span data-sky-type="moon" style="position:absolute;left:' + moonStart.toFixed(1) + '%;top:0;bottom:0;width:' + moonPct.toFixed(1) + '%;background:rgba(167,139,250,0.35);"></span>'
+      + nowMarker
       + '</div>';
   }
 
@@ -939,30 +952,25 @@
     var sky = _readSkyData();
 
     // ── Condensed view ──
-    var home = _readHomeLocation();
-    var hasHome = home.lat != null && home.lon != null;
+    var hasHome = _hasHomeLocation();
     var html = '<div class="sheet-condensed sky-condensed-simple">'
       + '<div class="sky-condensed-section">'
-      + '<div class="sky-condensed-badge">🌅 Skyline</div>'
+      + '<div class="sky-condensed-badge">🌅 ' + S.t('panel.sky.title', 'Skyline') + '</div>'
       + '<div class="panel-condensed-emoji" aria-hidden="true">🌅</div>'
-      + '<div class="panel-condensed-title">Skyline</div>'
-      + '<div class="panel-condensed-sub">' + _buildDayLabel(dayOffset, true) + ' · Solar & lunar outlook</div>'
+      + '<div class="panel-condensed-title">' + S.t('panel.sky.title', 'Skyline') + '</div>'
+      + '<div class="panel-condensed-sub">' + _buildDayLabel(dayOffset, true) + ' · ' + S.t('panel.sky.condensedSub', 'Solar & lunar outlook') + '</div>'
       + '</div>'
       + (hasHome ? '' : '<div class="sky-loc-warning" role="status" aria-live="polite">⚠️ Set home location for accurate times</div>')
       + '<div class="sky-condensed-simple-content">'
       + '<div class="sky-condensed-metrics" aria-label="Sky times">'
-      + '<div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">Sunrise</div></div>'
-      + '<div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Sunset</div></div>'
-      + '<div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l">Moon</div></div>'
+      + '<div class="sky-stat sky-stat--sunrise"><div class="sky-stat-ico" aria-hidden="true">🌅</div><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div>'
+      + '<div class="sky-stat sky-stat--sunset"><div class="sky-stat-ico" aria-hidden="true">🌇</div><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">' + S.t('panel.sky.sunset', 'Sunset') + '</div></div>'
+      + '<div class="sky-stat sky-stat--moon"><div class="sky-stat-ico" aria-hidden="true">' + (sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : '🌙') + '</div><div class="v v--moon-phase">' + _esc(sky.moonPhase || '—') + '</div><div class="l">' + S.t('panel.sky.moon', 'Moon') + (sky.moonIllum ? ' · ' + sky.moonIllum + '% ' + S.t('panel.sky.illuminated', 'illuminated') : '') + '</div></div>'
       + '</div>'
       + '<div class="sky-condensed-phase">'
-      + '<div class="sky-section-label">Daylight</div>'
-      + _buildPhaseBar(sky)
-      + '<div class="sky-condensed-daylight">' + _esc(sky.daylightHrs) + ' · ' + _esc(sky.goldenHour) + ' golden hour</div>'
-      + '</div>'
-      + '<div class="sky-hero-home' + (hasHome ? '' : ' sky-hero-home-unset') + '" id="sky-hero-home-condensed" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.sky.homeBase', 'Home base') + ': ' + (home.name || '') : S.t('panel.sky.setHomeBase', 'Set home base')) + '">'
-      + '<div class="sky-hero-home-label">' + S.t('panel.sky.homeBase', 'Home Base') + '</div>'
-      + '<b class="sky-hero-home-val">' + (hasHome ? _esc(home.name || home.lat.toFixed(2) + ', ' + home.lon.toFixed(2)) : S.t('panel.sky.setHome', 'Set home →')) + '</b>'
+      + '<div class="sky-section-label">' + S.t('panel.sky.daylight', 'Daylight') + '</div>'
+      + _buildPhaseBar(sky, (dayOffset === 0 ? _nowPctOfDay() : null))
+      + '<div class="sky-condensed-daylight"><b>' + _esc(sky.daylightHrs) + '</b> ' + S.t('panel.sky.daylightInline', 'daylight') + ' · ✨ ' + S.t('panel.sky.goldenHour', 'Golden hour') + ' <b>' + _esc(sky.goldenHour) + '</b></div>'
       + '</div>'
       + '</div>'
       + '<button type="button" class="panel-open-full-btn" id="skytime-panel-open-full">' + S.t('panel.sky.openFull', '⛶ Open Full Skyline') + '</button>'
@@ -1173,8 +1181,8 @@
       });
     }
 
-    // ── Home base CTA → open set-location panel ────────────────────
-    var homeCtas = slotEl.querySelectorAll('#sky-hero-home, #sky-hero-home-condensed');
+    // ── Home base CTA → open set-location panel (full hero only) ────
+    var homeCtas = slotEl.querySelectorAll('#sky-hero-home');
     for (var h = 0; h < homeCtas.length; h++) {
       (function (homeEl) {
         homeEl.addEventListener('click', function (ev) {

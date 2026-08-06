@@ -61,8 +61,11 @@
 /* ═══════════════════════════════════════════════════════════════════
    PHASE BAR
    ═══════════════════════════════════════════════════════════════════ */
-.sky-phase-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;position:relative}
+.sky-phase-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 4px;position:relative;box-shadow:inset 0 1px 2px rgba(0,0,0,.4),0 1px 0 rgba(255,255,255,.05)}
 .sky-phase-bar span{height:100%;transition:width 0.4s}
+/* Glowing hairline showing the current time on today's phase bar */
+.sky-phase-bar .sky-now-marker{position:absolute;top:2px;bottom:2px;left:0;width:2px;height:auto;border-radius:2px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.9);z-index:2;pointer-events:none}
+.sky-phase-bar .sky-now-marker::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.95)}
 
 /* ═══════════════════════════════════════════════════════════════════
    EVENT CARDS
@@ -124,8 +127,22 @@
 .sky-pad-12{padding:0 12px}
 .sky-pad-12-8{padding:0 12px 8px}
 .sky-condensed-simple-content{padding:0 12px 10px;box-sizing:border-box}
-.sky-condensed-daylight{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:6px;font-weight:600;text-align:center;letter-spacing:0.2px}
-.sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-weight:800}
+
+/* ── Metrics row — three tinted stat pills (sunrise / sunset / moon) ── */
+.sky-condensed-metrics{display:flex;gap:6px;justify-content:center}
+/* Scoped to the condensed view: the shared .sky-stat class is also used by
+   the full view's .sky-stat-row pills, which must keep block layout. */
+.sky-condensed-metrics .sky-stat{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sky-condensed-metrics .sky-stat .v{max-width:100%}
+.sky-stat-ico{font-size:14px;line-height:1;margin-bottom:1px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.sky-stat--sunrise{background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.02));border-color:rgba(251,191,36,.22)}
+.sky-stat--sunset{background:linear-gradient(180deg,rgba(245,158,11,.11),rgba(255,255,255,.02));border-color:rgba(245,158,11,.25)}
+.sky-stat--moon{background:linear-gradient(180deg,rgba(167,139,250,.12),rgba(255,255,255,.02));border-color:rgba(167,139,250,.26)}
+.sky-condensed-metrics .sky-stat .v--moon-phase{white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+
+/* ── Daylight summary line — duration + golden-hour chips ── */
+.sky-condensed-daylight{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:8px;font-weight:600;text-align:center;letter-spacing:0.2px}
+.sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-weight:800;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:6px;padding:1px 7px;white-space:nowrap}
 
 /* ═══════════════════════════════════════════════════════════════════
    HERO CARD
@@ -209,6 +226,10 @@
 .sky-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.40);color:var(--warning,#f59e0b)}
 .sky-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.60)}
 .sky-hero-home-unset .sky-hero-home-val{color:var(--warning,#f59e0b)}
+
+@media (prefers-reduced-motion: reduce){
+  .sky-sun,.sky-moon,.sky-ev,.sky-hero-glyph{animation:none!important}
+}
 
 /* ═══════════════════════════════════════════════════════════════════
    DETAIL SUBPANEL — ENHANCED (images, links, buttons)

@@ -105,6 +105,21 @@ async function runTests() {
       'header New Route pill + empty-state CTA remain as draw-mode entry points');
   });
 
+  await tester.group('SavedRoutesPanel.css: sidebar component separation', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const contentBlock = /\/\([\s\S]*?sidebar-content\{[\s\S]*?\}/.exec(cssSrc);
+    // The main sidebar components (search → sort row → course list) sit
+    // inside .sr-sidebar-content, which must carry its own vertical gap
+    // (the sidebar's gap only applies to direct children — the wrapper).
+    t.assert(/\.sr-sidebar-content \{[\s\S]*?gap: 12px;/.test(cssSrc),
+      '.sr-sidebar-content provides 12px vertical separation between components');
+    t.assert(/\.sr-sidebar-content \{[\s\S]*?flex: 1; min-height: 0;/.test(cssSrc),
+      '.sr-sidebar-content flexes to fill the sidebar and can scroll');
+    t.assert(/\.sr-sidebar-content > \* \{ flex-shrink: 0; \}/.test(cssSrc)
+      && /\.sr-sidebar-content \.sr-course-list \{ flex-shrink: 1; \}/.test(cssSrc),
+      'search + sort keep their size while the course list flexes/shrinks');
+  });
+
   await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const reskinIdx = cssSrc.indexOf('DEEPER RESKIN');

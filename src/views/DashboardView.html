@@ -601,8 +601,9 @@
   }
 
 .pill {
-    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.06));
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     /* Shared 36px geometry keeps every filter control aligned with
        Customize; horizontal padding remains content-driven. */
     height: var(--canvas-control-height, 36px);
@@ -615,24 +616,13 @@
     font-weight: 800;
     letter-spacing: 0.6px;
     text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--text-secondary, #e2e8f0);
     cursor: pointer;
     transition: all 0.15s ease;
     font-family: inherit;
     display: inline-flex;
     align-items: center;
     width: fit-content;
-    /* P5.14 — fix the "icon and title stack vertically" symptom: the
-       invisible space between 🧭 and "Discovery" is normal whitespace,
-       so without this rule the anonymous text-node flex item is allowed
-       to break at that space and present the emoji + word on separate
-       visual lines. white-space:nowrap keeps the run on a single line.
-       overflow:hidden + text-overflow:ellipsis are the graceful fallback
-       for narrow viewports where ALL labels would otherwise overflow the
-       right-aligned .canvas-filters bar — they truncate to "Disc…" instead
-       of breaking the layout. (Earlier draft also added flex-direction:row
-       + flex-wrap:nowrap, but those are W3C flex defaults — they don't
-       override any cascade and were removed in the reviewer pass.) */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -643,8 +633,9 @@
   }
 
   .pill:hover {
+    background: rgba(15, 23, 42, 0.90);
     color: var(--text-primary, #f8fafc);
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
   }
 
   .pill:focus-visible {
@@ -653,15 +644,15 @@
   }
 
   .pill.on {
-    background: rgba(6, 182, 212, 0.20);
+    background: rgba(6, 182, 212, 0.45);
     border-color: var(--accent, #06b6d4);
-    color: #67e8f9;
-    box-shadow: 0 0 16px rgba(6, 182, 212, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   }
 
   .pill.on .cat-count {
-    background: rgba(0, 0, 0, 0.15);
-    color: #67e8f9;
+    background: rgba(0, 0, 0, 0.35);
+    color: #ffffff;
   }
 
   .cat-count {

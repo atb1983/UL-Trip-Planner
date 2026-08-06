@@ -451,48 +451,15 @@ function globalMountRail(container) {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-    // Render category text only when labels mode is active. In compact mode
-    // the category marker is a genuinely text-free separator in the DOM,
-    // rather than text that CSS must clip. This prevents a late cascade,
-    // browser zoom, or stale stylesheet from ever painting "Astronomy" over
-    // an icon.
-    const labelsMode = (typeof window.globalGetSidebarLabels === 'function')
-      ? window.globalGetSidebarLabels()
-      : (typeof document !== 'undefined' && document.getElementById('shell')
-        && document.getElementById('shell').classList
-        && document.getElementById('shell').classList.contains('sidebar-labels'));
-
-    const sectionLabelHtml = (label) => {
-      const safeLabel = escapeRailText(label);
-      if (!labelsMode) {
-        return `
-    <li class="rail-section-label" role="presentation" aria-hidden="true" aria-label="${safeLabel}" data-category="${safeLabel}">
-      <span class="rail-section-divider" aria-hidden="true"></span>
-    </li>`;
-      }
-      const shortLabel = String(label || '').split(/[^a-z0-9]+/i)
-        .filter(Boolean)
-        .slice(0, 3)
-        .map(function (word) { return word.charAt(0).toUpperCase(); })
-        .join('') || '•';
-      return `
-    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${safeLabel}" data-category="${safeLabel}">
-      <span class="rail-section-divider" aria-hidden="true"></span>
-      <span class="rail-section-label-full" aria-hidden="true">${safeLabel}</span>
-      <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
-    </li>`;
-    };
-
-    const sectionHeadingHtml = (label) => {
-      const safeLabel = escapeRailText(label);
-      return `<div class="rail-section-label rail-section-heading" role="heading" aria-level="2">${safeLabel}</div>`;
-    };
-
     // Group dynamic dashboard tabs by the category declared by their owning
     // plugin. Group order follows the first tab's effective priority, while
     // tab order inside each group remains priority-based. This keeps sidebar
     // reordering useful without allowing one category to be split into
     // repeated sections when a user moves a button.
+    //
+    // Section headings/divider tracks are currently disabled (2026-08): the
+    // category grouping survives only as ordering, so the sidebar renders a
+    // flat button list with no section label elements between plugins.
     const categoryGroupsHtml = (tabs) => {
       const groups = [];
       const groupsByCategory = new Map();
@@ -509,12 +476,8 @@ function globalMountRail(container) {
           typeof tab.priority === 'number' ? tab.priority : Number.POSITIVE_INFINITY);
       });
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
-      // The category heading owns the separator track: compact mode renders
-      // its horizontal rule, while labels mode renders the readable heading.
-      // Keeping one element per category avoids duplicate lines and gives
-      // both modes the same plugin-catalogue grouping contract.
       return groups.map(function (group) {
-        return sectionLabelHtml(group.category) + group.tabs.map(tabHtmlFor).join('');
+        return group.tabs.map(tabHtmlFor).join('');
       }).join('');
     };
 
@@ -651,14 +614,11 @@ function globalMountRail(container) {
     <div class="rail-inner">
       ${isDashboard ? `
       <div class="rail-options-row">
-        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
-      </div>
-      <div class="rail-brand-row" aria-label="Trip Dialed workspace">
-        <span class="rail-brand-mark" aria-hidden="true">🧭</span>
-        <span class="rail-brand-copy"><span class="rail-brand-name">TRIP DIALED</span><span class="rail-brand-sub">Ultralight workspace</span></span>
+        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">
+          <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
       </div>
       <div class="rail-pinned-top">
-        ${isDashboard ? sectionHeadingHtml('Command center') : ''}
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard home">
           ${pinnedTopHtml}
         </ul>
