@@ -281,12 +281,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   html += '<div class="lunar-table-wrap" id="lunar-view-table-container">'
     + '<table class="lunar-table">'
     + '<thead>'
-    + '<tr><th style="padding:10px;width:36px;"></th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="date"  aria-sort="none">Date ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="phase"  aria-sort="none">Phase Name ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="illum"  aria-sort="none">Illumination ⇅</th>'
-    + '<th class="lunar-sort-th pp-pad10" data-sort="vis"  aria-sort="none">Visibility ⇅</th>'
-    + '<th style="padding:10px;text-align:right;">Action</th></tr>'
+    + '<tr><th class="lunar-th-icon"></th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="date" aria-sort="none">Date ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="phase" aria-sort="none">Phase Name ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="illum" aria-sort="none">Illumination ⇅</th>'
+    + '<th class="lunar-sort-th pp-pad10" data-sort="vis" aria-sort="none">Visibility ⇅</th>'
+    + '<th class="lunar-th-action">Action</th></tr>'
     + '</thead><tbody>';
   for (var k = pageOffset; k < pageOffset + lunarDays; k++) {
     var td = new Date(now + k * 86400000);
@@ -297,12 +297,12 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var trat = til <= 20 ? '🌌 Ideal Stargazing' : (til >= 70 ? '🌕 Bright Moonlight' : '🌓 Moderate Sky');
     var epochMs = td.getTime();
     html += '<tr class="lunar-night-clickable lunar-table-row ' + L.lunarCellClass(tf) + '" data-night-idx="' + k + '" data-phase="' + L.lunarCellClass(tf) + '">'
-      + '<td style="padding:10px;font-size:18px;">' + tgl + '</td>'
-      + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-epoch-ms="' + epochMs + '">' + L.lunarDateLabel(td) + '</td>'
-      + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + tpname + '</td>'
-      + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;">' + til + '%</td>'
-      + '<td style="padding:10px;color:' + (til <= 20 ? 'var(--success,#10b981)' : 'var(--text-secondary,#94a3b8)') + ';font-weight:600;">' + trat + '</td>'
-      + '<td style="padding:10px;text-align:right;"><button type="button" class="lunar-inspect-btn">Inspect</button></td>'
+      + '<td class="lunar-td-icon">' + tgl + '</td>'
+      + '<td class="lunar-td-date" data-epoch-ms="' + epochMs + '">' + L.lunarDateLabel(td) + '</td>'
+      + '<td class="lunar-td-phase">' + tpname + '</td>'
+      + '<td class="lunar-td-illum">' + til + '%</td>'
+      + '<td class="lunar-td-vis ' + (til <= 20 ? 'lunar-td-vis-ideal' : '') + '">' + trat + '</td>'
+      + '<td class="lunar-td-action"><button type="button" class="lunar-inspect-btn">Inspect</button></td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
