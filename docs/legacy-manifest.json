@@ -391,6 +391,71 @@
       "phase": "N/A"
     }
   ],
+  "generatedMappings": [
+    {
+      "source": "src/views/index-shell.html",
+      "output": "public/index.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/views/Landing.html",
+      "output": "public/landing.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/controllers/ModalsController.html",
+      "output": "public/modals.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/views/EnvironmentView.html",
+      "output": "public/environment.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/components/ImportDialog.html",
+      "output": "public/import-dialog.html",
+      "kind": "bundle",
+      "owner": "Build system",
+      "verification": "Vite HTML bundle entry; output filename is fixed by vite.config.mjs and server/build-legacy-pipeline.js."
+    },
+    {
+      "source": "src/components/logicTuner/logicTuner.html",
+      "output": "public/fragments/logic-tuner.html",
+      "kind": "fragment",
+      "owner": "Build system",
+      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
+    },
+    {
+      "source": "src/components/AllGearManager.html",
+      "output": "public/fragments/all-gear-manager.html",
+      "kind": "fragment",
+      "owner": "Build system",
+      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
+    },
+    {
+      "source": "src/components/MapView.html",
+      "output": "public/fragments/map-view.html",
+      "kind": "fragment",
+      "owner": "Build system",
+      "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
+    },
+    {
+      "source": "src/styles/Styles.html",
+      "output": "public/Styles.html",
+      "kind": "style",
+      "owner": "Design system",
+      "verification": "Static source copy emitted by the Vite build pipeline."
+    }
+  ],
   "patterns": [
     {
       "id": "window-bridge",

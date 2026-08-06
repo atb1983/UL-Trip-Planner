@@ -927,6 +927,8 @@ async function runTests() {
       'weather task opens the API-key sub-panel focused on the OpenWeather provider');
     t.assert(chromeSrc.includes("mountPanel('gear-closet')"),
       'Pro gear task reuses the existing gear closet panel');
+    t.assert(chromeSrc.includes('_hasGearClosetItems'),
+      'setup card consults existing gear before offering the gear setup task');
     t.assert(chromeSrc.includes("_dismissSetupBanner(card, 'setup-card')"),
       'setup card has one persistent dismiss path');
     t.assert(chromeSrc.includes('setup-card-footer-dismiss'),
@@ -1138,6 +1140,23 @@ async function runTests() {
       t.assert(insertedSetupNode !== null
         && insertedSetupNode.innerHTML.indexOf('data-setup-task="gear"') !== -1,
         'enabled Gear restores the gear setup task');
+
+      // A Pro new-user who ALREADY owns gear must not be offered the gear
+      // setup task — the closet is done, so the setup card should not appear.
+      insertedSetupNode = null;
+      setupSb.window.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack', weight: 1200 }]));
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode === null,
+        'existing gear in td_gear_closet suppresses the gear setup task');
+      setupSb.window.localStorage.removeItem('td_gear_closet');
+
+      // Same contract through the canonical repository surface.
+      insertedSetupNode = null;
+      setupSb.window.GearRepository = { getAll: function () { return [{ name: 'Tent', weight: 2000 }]; } };
+      setupSb.window.globalRenderScenarioBanners(setupCanvas, '.trip-designer-hero', 'dashboard');
+      t.assert(insertedSetupNode === null,
+        'GearRepository items suppress the gear setup task');
+      delete setupSb.window.GearRepository;
     }
 
     const sharedUiSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_shared-ui.css'), 'utf8');
@@ -2275,16 +2294,14 @@ async function runTests() {
       && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
       'labels mode keeps normal two-line rows at a centered 52px track while compact mode retains its original sizing contract');
-    // Compact rows ABSORB the scroll list's spare height (flex: 1 1 0,
-    // 34→40px cap) so leftover rail space cannot collect as a dead gap
-    // between the last tab and the bottom-pinned Preferences separator
-    // (the "gap pushing the next item down" complaint). Bottom-pinned rows
-    // must stay fixed — the footer never stretches. Mirrors the labels-mode
-    // 52px pins above so a future sidebar batch cannot silently regress.
-    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 1 1 0 !important[\s\S]*min-height: 34px !important[\s\S]*max-height: 40px !important/.test(railHtml)
+    // Compact rows and separators use deterministic fixed tracks. Spare
+    // height belongs to the scroll container, never to a row; this prevents
+    // flex growth/margins from placing the next button over a category line.
+    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 34px !important[\s\S]*height: 34px !important[\s\S]*max-height: 34px !important/.test(railHtml)
       && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 34px !important/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 100% !important[\s\S]*min-height: 34px !important/.test(railHtml),
-      'compact scroll rows absorb leftover rail height (flex: 1 1 0, 34→40px cap) while bottom-pinned rows stay fixed 34px — no dead gap above the Preferences separator');
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 100% !important[\s\S]*min-height: 34px !important/.test(railHtml)
+      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\) \{\s*flex: 0 0 auto !important/.test(railHtml),
+      'compact buttons and separators use fixed, non-overlapping tracks instead of flex-grown rows');
     t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
       'labels mode uses a tighter icon/badge row without shrinking the button target');
@@ -2302,21 +2319,24 @@ async function runTests() {
       && railMountsSrc.includes('rail-tab-subtext'),
       'labels mode provides a compact top-aligned plugin-catalogue subtext line');
     t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
-      && railHtml.includes('height: 4px;')
-      && railHtml.includes('max-height: 4px;')
+      && railHtml.includes('height: 1px;')
+      && railHtml.includes('max-height: 1px;')
       && railHtml.includes('width: 100%;')
-      && railHtml.includes('margin: 4px 0;')
+      && railHtml.includes('margin: 0;')
       && railHtml.includes('gap: 0;')
       && railHtml.includes('rail-section-divider')
       && /sidebar-labels #shell-rail \.rail-section-divider\s*\{\s*display: none/.test(railHtml)
       && railHtml.includes('rail-tablist-scroll > .rail-section-label')
       && railHtml.includes('margin-bottom: 0')
-      && railHtml.includes('gap: 1px !important;'),
+      && railHtml.includes('gap: 0 !important;'),
       'Rail.html uses a full-width compact category divider with tight following spacing');
     t.assert(railHtml.includes('height: 1px;')
       && railHtml.includes('max-height: 1px;')
-      && railHtml.includes('margin: 3px 12px;')
+      && railHtml.includes('margin: 0 12px !important;')
+      && /rail-separator \+ li\s*\{\s*margin-top: 0 !important/.test(railHtml)
       && railHtml.includes('flex: 0 0 1px !important;')
+      && railHtml.includes('box-sizing: border-box !important;')
+      && railHtml.includes('Deterministic rail geometry')
       && /rail-section-divider[\s\S]*position: absolute[\s\S]*inset: 1px 0 auto/.test(railHtml)
       && !/rail-category-separator\s*\{/.test(railHtml),
       'icon-only mode uses an explicit full-width separator track without negative spacing');

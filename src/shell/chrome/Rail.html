@@ -754,56 +754,51 @@
   #shell-rail .rail-tablist-scroll {
     gap: 6px !important;
   }
-  /* Labels mode follows the mockup's denser navigation rhythm. Compact
-     mode uses a tight 1px rhythm, while labels mode removes the
-     inter-button gap entirely. */
+  /* Labels mode follows the mockup's denser navigation rhythm. Both modes
+     remove list-level gaps so a separator is immediately followed by the
+     next button track; spacing belongs only to the separator/heading itself. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll {
     gap: 0 !important;
   }
   /* Icon-only mode has no visible category title, only the horizontal rule.
-     Keep that rule close to its neighboring buttons so a category change
-     never reads as a large empty block. */
+     The rule owns a single 1px track with no vertical margin, so the first
+     button in the category starts immediately after the line. */
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll {
-    gap: 1px !important;
+    gap: 0 !important;
     justify-content: flex-start !important;
     align-content: flex-start !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label {
     width: 100%;
-    height: 4px;
-    min-height: 4px;
-    max-height: 4px;
-    flex: 0 0 4px !important;
-    margin: 4px 0;
-    gap: 0;
-  }
-  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label + li {
-    margin-top: 0;
-  }
-  #shell:not(.sidebar-labels) #shell-rail .rail-separator {
     height: 1px;
     min-height: 1px;
     max-height: 1px;
-    margin: 3px 12px;
+    flex: 0 0 1px !important;
+    margin: 0;
+    gap: 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label + li {
+    margin-top: 0 !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-separator {
+    height: 1px !important;
+    min-height: 1px !important;
+    max-height: 1px !important;
+    margin: 0 12px !important;
     flex: 0 0 1px !important;
   }
-  /* Section headings sit closer to the first destination than ordinary
-     tabs: the flex gap is reduced at this seam without changing the
-     comfortable rhythm between navigation buttons. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-separator + li {
+    margin-top: 0 !important;
+  }
+  /* Section headings sit directly against the first destination. There is
+     no list gap or following-row margin to create a phantom button-sized
+     space after a category separator. */
   #shell-rail .rail-tablist-scroll > .rail-section-label {
     margin-bottom: 0;
   }
-  /* Keep category headings outside the preceding two-line row's paint area.
-     The old negative margins were attractive for one-line labels, but with
-     plugin subtext they let the next heading sit on the last text baseline
-     (most visible at the Widgets → Astronomy transition). The pinned
-     8px/4px margin contract stays; the fixed 18px track + overflow guard
-     additionally pin the 9px heading and its trailing divider inside a
-     deterministic box so a taller fallback line box can never paint into
-     the 52px two-line row above or the row below.
-     No max-height here: the base `li.rail-section-label { max-height: none
-     !important }` already beats any non-important cap, so height+min-height
-     are what pin the track. */
+  /* Keep labels-mode category headings outside the preceding two-line row's
+     paint area. The heading retains a readable 8px lead-in and 4px trailing
+     clearance; the following row has no extra margin or list gap. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > .rail-section-label {
     margin-top: 8px;
     margin-bottom: 4px;
@@ -813,17 +808,20 @@
     overflow: hidden;
   }
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li.rail-section-label + li {
-    margin-top: 0;
+    margin-top: 0 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-separator {
     flex: 0 0 1px !important;
     height: 1px !important;
     min-height: 1px !important;
     max-height: 1px !important;
-    margin: 6px 14px !important;
+    margin: 0 14px !important;
     padding: 0 !important;
     border: none !important;
     background: linear-gradient(90deg, transparent, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-separator + li {
+    margin-top: 0 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tooltip,
   #shell.sidebar-labels #shell-rail .custom-tooltip,
@@ -838,21 +836,15 @@
     max-height: none !important;
   }
 
-  /* Compact/icon-only rows keep a tight 34px floor, but they ABSORB the
-     scroll list's spare height (capped at 40px) instead of leaving it as a
-     dead gap between the last tab and the bottom-pinned Preferences row.
-     With rows pinned to a fixed 34px, a rail that is a few px taller than
-     the tab stack collects that leftover as an empty band under the last
-     tab (the "gap pushing the next item down" complaint). Growing the rows
-     distributes the leftover invisibly across the stack; the 40px cap stops
-     a short list from spreading icons into the large gaps the old
-     `flex: 1 1 0` distribution produced. Bottom-pinned rows stay fixed —
-     the footer must not stretch. */
+  /* Compact/icon-only rows use fixed 34px tracks. Spare height belongs to
+     the scroll list, not to individual buttons or separators; this prevents
+     a category divider's margin from being absorbed by flex growth and
+     placing the following button over the line. */
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
-    flex: 1 1 0 !important;
-    height: auto !important;
+    flex: 0 0 34px !important;
+    height: 34px !important;
     min-height: 34px !important;
-    max-height: 40px !important;
+    max-height: 34px !important;
     align-self: stretch !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
@@ -863,11 +855,8 @@
     align-self: stretch !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) {
-    /* Fill the grown row (height: 100%) so the icon stays centered when the
-       row absorbs leftover space; min-height keeps the 34px compact floor.
-       NOTE: no flex declaration on purpose — the button is a block child of
-       the <li>, so its flex properties are inert; the row's growth comes
-       from the li rule above. */
+    /* Fill the fixed row so the icon stays centered without allowing the
+       button to establish a second, competing height. */
     height: 100% !important;
     min-height: 34px !important;
     max-height: 40px !important;
@@ -926,6 +915,41 @@
       width: 28px !important;
       height: 28px !important;
     }
+  }
+
+  /* Deterministic rail geometry — every rendered row owns its track.
+     Do not let the scroll list distribute spare height through its children:
+     that makes a separator's margins participate in the same flex calculation
+     as a button and can place the next button on top of the divider (or let a
+     two-line label paint into the following category). The list itself owns
+     the spare space and scrolls when content is taller than the available
+     band; rows and separators stay independent, non-overlapping tracks. */
+  #shell-rail .rail-tablist-scroll > li {
+    box-sizing: border-box !important;
+    position: relative !important;
+  }
+  #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 auto !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) .rail-tab {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    box-sizing: border-box !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) .rail-tab {
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    box-sizing: border-box !important;
+  }
+  #shell-rail .rail-tablist-scroll > .rail-section-label,
+  #shell-rail .rail-tablist-scroll > .rail-separator {
+    box-sizing: border-box !important;
+    position: relative !important;
+    flex: 0 0 auto !important;
   }
 
   /* Bottom-pinned group (Preferences + separator) — stays at the rail

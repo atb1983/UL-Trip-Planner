@@ -138,6 +138,33 @@ function _isSetupPluginEnabled(pluginId) {
 }
 
 /**
+ * Whether the user already owns gear closet items. Mirrors the read cascade
+ * used by GearClosetPanel/GearClosetWidget (cachedGearItems → td_gear_closet
+ * → legacy trip_dialed_master_gear_cache → GearRepository.getAll()) so the
+ * setup card never offers the "Set up your Gear Closet" task to someone who
+ * already has gear. Returns false (treated as "no gear") when nothing is
+ * readable — a setup prompt is the safe default for a genuinely empty closet.
+ */
+function _hasGearClosetItems() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (Array.isArray(window.cachedGearItems) && window.cachedGearItems.length > 0) return true;
+    var raw = window.localStorage
+      && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return true;
+    }
+    var repo = window.GearRepository;
+    if (repo && typeof repo.getAll === 'function') {
+      var all = repo.getAll();
+      if (Array.isArray(all) && all.length > 0) return true;
+    }
+  } catch (_) { /* best-effort — unreadable state treated as no gear */ }
+  return false;
+}
+
+/**
  * The topbar location badge is owned by the IP Geolocation plugin. Keep this
  * check separate from `plugin_locations`: that flag controls saved-location
  * surfaces, while this badge is the entry point for geolocation/home-base
@@ -687,7 +714,7 @@ if (typeof window !== 'undefined') {
       });
     }
     const tier = typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() : 'basic';
-    if (showNewUser && tier === 'pro') {
+    if (showNewUser && tier === 'pro' && !_hasGearClosetItems()) {
       taskCandidates.push({
         pluginId: 'gearManager',
         id: 'gear',

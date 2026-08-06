@@ -45,7 +45,7 @@
     .demo-shell { position: relative; display: grid; grid-template-columns: var(--sidebar-width) 1fr; min-height: 100vh; transition: grid-template-columns .34s cubic-bezier(.2,.8,.2,1); }
     .demo-shell.compact { --sidebar-width: 82px; }
     .demo-shell.autohide { grid-template-columns: 0 1fr; }
-    .demo-shell.autohide .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); z-index: 20; transform: translateX(-100%); opacity: .92; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+    .demo-shell.autohide .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); z-index: 100; transform: translateX(-100%); opacity: 1; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
     .demo-shell.autohide .sidebar:hover,
     .demo-shell.autohide .sidebar:focus-within,
     .demo-shell.autohide:has(.edge-peek:hover) .sidebar,
@@ -60,9 +60,12 @@
       flex-direction: column;
       min-height: 100vh;
       padding: 18px 12px 14px;
-      overflow: hidden;
+      /* Keep the options popover free to escape the rail in compact mode;
+         the scroll region owns its own overflow instead. */
+      overflow: visible;
+      isolation: isolate;
       background:
-        linear-gradient(180deg, rgba(22, 34, 54, .98), rgba(10, 16, 29, .99)),
+        linear-gradient(180deg, rgba(22, 34, 54, 1), rgba(10, 16, 29, 1)),
         var(--surface);
       border-right: 1px solid rgba(148, 163, 184, .18);
       box-shadow: 20px 0 70px rgba(0, 0, 0, .18);
@@ -76,6 +79,14 @@
       background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 68%);
     }
     .sidebar > * { position: relative; z-index: 1; }
+    .sidebar .options-row { z-index: 1000; }
+    .options-menu {
+      /* Opaque, elevated surface: never let the rail/canvas show through the
+         controls, even while the entrance animation is running. */
+      z-index: 2000;
+      opacity: 1;
+      isolation: isolate;
+    }
 
     .options-row { display: flex; justify-content: flex-end; min-height: 34px; margin: -6px 0 4px; }
     .brand-row { display: flex; align-items: center; gap: 11px; padding: 2px 8px 12px; }
@@ -88,8 +99,8 @@
     .sidebar-options:hover, .sidebar-options[aria-expanded="true"] { color: var(--text); border-color: var(--line); background: rgba(255,255,255,.07); }
     .options-row { position: relative; }
     .options-menu {
-      position: absolute; top: 38px; right: 0; z-index: 30; width: 250px; padding: 8px;
-      border: 1px solid rgba(148,163,184,.22); border-radius: 15px; background: rgba(17,26,42,.98);
+      position: absolute; top: 38px; right: 0; width: 250px; padding: 8px;
+      border: 1px solid rgba(148,163,184,.3); border-radius: 15px; background: #111a2a;
       box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px rgba(255,255,255,.08);
       backdrop-filter: blur(16px); animation: menu-in .16s ease-out;
     }
@@ -109,7 +120,13 @@
     .sort-status { margin: 3px 9px 2px; color: var(--accent); font-size: 9px; font-weight: 750; }
     .compact .options-row { justify-content: center; margin-bottom: 7px; }
     .compact .sidebar-options { width: 34px; }
-    .compact .options-menu { right: 8px; }
+    .compact .options-menu {
+      /* In compact mode the rail is only 82px wide. Place the popover beside
+         it rather than anchoring it to a negative left offset, where the
+         sidebar's stacking layer could visually cover it. */
+      left: calc(100% + 10px);
+      right: auto;
+    }
 
     .brand-mark {
       display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px;
