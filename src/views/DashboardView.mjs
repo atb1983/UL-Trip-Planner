@@ -1999,7 +1999,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (newuserChip) newuserChip.hidden = false;
     if (lastTripChip) lastTripChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
-    // New-user greeting: different sub-quote
+    // New-user greeting: different sub-quote + welcome animation
     if (subEl) {
       try {
         const dict = window.i18nDict;
@@ -2010,6 +2010,14 @@ function globalMountDashboardView(canvasEl, props) {
           if (i18nValue) subEl.textContent = i18nValue;
         }
       } catch (_) { /* best-effort */ }
+    }
+    // Add a one-time welcome animation to the hero card.
+    var heroCard = heroRoot.querySelector('.dashboard-hero-card');
+    if (heroCard) {
+      heroCard.classList.add('dashboard-hero-welcome');
+      heroCard.addEventListener('animationend', function () {
+        heroCard.classList.remove('dashboard-hero-welcome');
+      }, { once: true });
     }
   } else if (hasHistory) {
     if (lastTripChip) lastTripChip.hidden = false;

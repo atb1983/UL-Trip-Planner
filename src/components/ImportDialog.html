@@ -266,6 +266,10 @@
   }
 
   function verifyAndRenderPreview(dbRows) {
+    // "Remove existing data first" (replace mode): the category will be
+    // replaced by the uploaded file, so rows that match current DB entries
+    // are NOT duplicates — only inside-file duplicates are skipped.
+    if (activeOptions && activeOptions.clearFirst) dbRows = [];
     const rawRows = currentParsed2D.slice(1);
     const headers = currentParsed2D[0].map(h => h.trim().toLowerCase());
 
@@ -426,8 +430,13 @@
       const uniqueNewRows = window._uniqueRowsToImport;
       let finalImportRows;
 
+      // "Remove existing data first" (Gear Closet overflow menu checkbox):
+      // skip the merge and replace the category entirely with the uploaded
+      // rows. Mirrors the Load Defaults path, which also wipes first.
+      const clearFirst = !!(activeOptions && activeOptions.clearFirst);
+
       // If there is existing data in the database, merge it with the new unique rows.
-      if (currentDbRows && currentDbRows.length > 1) {
+      if (!clearFirst && currentDbRows && currentDbRows.length > 1) {
         const dbHeaders = currentDbRows[0];
         const existingRows = currentDbRows.slice(1);
 
@@ -453,6 +462,15 @@
 
       // Send to server
       await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
+
+      // Replace mode: the category was just replaced server-side, so drop the
+      // stale local gear closet cache (cachedGearItems + td_gear_closet) to
+      // force a refetch. Only done AFTER the seed succeeds — a failed import
+      // leaves the existing cache intact.
+      if (clearFirst && currentCategory === 'Master Gear') {
+        window.cachedGearItems = undefined;
+        try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
+      }
 
       // Local storage cache updates
       if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
@@ -480,10 +498,13 @@
         // already routes through globalCloseOnboardingImportDialog via globalFinishImportFlow.
         const cancelBtn = document.getElementById('onboarding-import-close-btn');
         if (cancelBtn) cancelBtn.style.display = 'none';
-        document.getElementById('onboarding-results-text').innerHTML = `
-          Successfully processed <b>${window._successCount}</b> new entries.<br>
-          Skipped <b>${window._dbDupCount}</b> existing database duplicates and <b>${window._fileDupCount}</b> inside-file duplicates.
-        `;
+        const replaceMode = !!(activeOptions && activeOptions.clearFirst);
+        document.getElementById('onboarding-results-text').innerHTML = replaceMode
+          ? `Successfully replaced the category with <b>${window._successCount}</b> entries from the file.`
+          : `
+            Successfully processed <b>${window._successCount}</b> new entries.<br>
+            Skipped <b>${window._dbDupCount}</b> existing database duplicates and <b>${window._fileDupCount}</b> inside-file duplicates.
+          `;
       }, 800);
 
     } catch (err) {

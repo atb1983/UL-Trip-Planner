@@ -1336,6 +1336,12 @@
       if (typeof window.globalUpdateUserInfo === 'function') {
         window.globalUpdateUserInfo();
       }
+      // Special welcome toast for first-time users.
+      if (typeof window.globalShowToast === 'function') {
+        setTimeout(function () {
+          window.globalShowToast('Welcome to Trip Dialed, Scout! Your gear systems are loaded and ready. 🎒', 'success', 5000);
+        }, 600);
+      }
       // If the user picked "Import from Pack Wizard / CSV" on the gear
       // closet step, open the onboarding import dialog so they can
       // immediately drop in their CSV. The dialog is best-effort — if the

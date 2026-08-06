@@ -1762,6 +1762,46 @@ async function runTests() {
       'es locale: English fallback NOT leaked into the rendered text');
   });
 
+  // ─── B13: plugin re-enable restores dashboard widgets automatically ──
+  // Regression pin for "if a plugin is now enabled (after being disabled),
+  // the widget should become visible automatically, without an app restart."
+  //
+  // Contract (source-level, mirrors the runtime flow):
+  //   1. globalArrangeDashboardWidgets gates widgets by plugin state via
+  //      _isWidgetPluginEnabled — a disabled plugin's widget is hidden with
+  //      display:none but is NOT written into td_widget_visibility as false
+  //      (so the user's explicit hide state is never clobbered by a plugin
+  //      toggle, and re-enabling the plugin naturally brings the widget back).
+  //   2. PluginsManager.globalApplyPlugins calls globalArrangeDashboardWidgets
+  //      after every plugin apply, so a re-enabled plugin re-arranges the
+  //      grid immediately — no restart needed.
+  await tester.group('B13: plugin re-enable restores widget visibility automatically (no restart)', (t) => {
+    // (1) The plugin gate exists and hides WITHOUT persisting false.
+    t.assert(/function _isWidgetPluginEnabled\(slotId\)/.test(mjsSrc),
+      'arrange exposes a plugin-gate helper _isWidgetPluginEnabled(slotId)');
+    t.assert(/plugin_\' \+ pluginId\).*=== 'false'/.test(mjsSrc) || /getItem\('plugin_' \+ pluginId\) === 'false'/.test(mjsSrc),
+      'plugin gate checks the plugin_<id> flag');
+    // The hidden branch must NOT write a visibility override (no
+    // WidgetPersistence.save / localStorage.setItem inside the plugin-disabled
+    // branch). Hidden-by-plugin is a runtime display state, not a persisted one.
+    const pluginDisableBlock = /if \(!_isWidgetPluginEnabled\(id\)\) \{([\s\S]*?)\} else if \(visOverride\[id\] === false\)/.exec(mjsSrc);
+    t.assert(pluginDisableBlock !== null,
+      'plugin-disabled branch block is delimited by the visOverride else-if');
+    if (pluginDisableBlock) {
+      const branch = pluginDisableBlock[1];
+      t.assert(branch.indexOf('WidgetPersistence.save') === -1 && branch.indexOf('WidgetPersistence.toggle') === -1 && branch.indexOf('setItem(') === -1,
+        'plugin-disabled branch hides in-memory only — never persists false to td_widget_visibility');
+    }
+    t.assert(/\.innerHTML = ''/.test(pluginDisableBlock ? pluginDisableBlock[1] : ''),
+      'plugin-disabled branch clears widget content so a stale render cannot linger');
+
+    // (2) PluginsManager re-runs arrange after every plugin apply.
+    const pluginsManagerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'PluginsManager.html'), 'utf8');
+    t.assert(pluginsManagerSrc.indexOf("typeof window.globalArrangeDashboardWidgets === 'function'") !== -1 &&
+      pluginsManagerSrc.indexOf('window.globalArrangeDashboardWidgets()') !== -1,
+      'PluginsManager.globalApplyPlugins re-runs globalArrangeDashboardWidgets on every plugin apply');
+  });
+
   // buildActiveTripHero countdown — DEPARTS IN human formats (days / XH YM /
   // X MINUTES / MOMENTS). Top-level function declarations in a vm context are
   // sandbox globals, so buildActiveTripHero is reachable after the source is

@@ -42,8 +42,16 @@
     button { font: inherit; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-    .demo-shell { display: grid; grid-template-columns: var(--sidebar-width) 1fr; min-height: 100vh; transition: grid-template-columns .34s cubic-bezier(.2,.8,.2,1); }
+    .demo-shell { position: relative; display: grid; grid-template-columns: var(--sidebar-width) 1fr; min-height: 100vh; transition: grid-template-columns .34s cubic-bezier(.2,.8,.2,1); }
     .demo-shell.compact { --sidebar-width: 82px; }
+    .demo-shell.autohide { grid-template-columns: 0 1fr; }
+    .demo-shell.autohide .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); z-index: 20; transform: translateX(-100%); opacity: .92; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+    .demo-shell.autohide .sidebar:hover,
+    .demo-shell.autohide .sidebar:focus-within,
+    .demo-shell.autohide:has(.edge-peek:hover) .sidebar,
+    .demo-shell.autohide:has(.edge-peek:focus) .sidebar { transform: translateX(0); opacity: 1; }
+    .edge-peek { display: none; position: fixed; inset: 50% auto auto 0; z-index: 21; width: 24px; height: 88px; transform: translateY(-50%); align-items: center; justify-content: center; padding: 0; color: var(--accent); border: 1px solid rgba(85,224,177,.4); border-left: 0; border-radius: 0 13px 13px 0; background: rgba(17,26,42,.98); box-shadow: 8px 0 22px rgba(0,0,0,.28); cursor: pointer; font-size: 19px; }
+    .demo-shell.autohide .edge-peek { display: flex; }
 
     /* Sidebar */
     .sidebar {
@@ -69,7 +77,40 @@
     }
     .sidebar > * { position: relative; z-index: 1; }
 
-    .brand-row { display: flex; align-items: center; gap: 11px; padding: 2px 8px 18px; }
+    .options-row { display: flex; justify-content: flex-end; min-height: 34px; margin: -6px 0 4px; }
+    .brand-row { display: flex; align-items: center; gap: 11px; padding: 2px 8px 12px; }
+    .brand-actions { display: none; }
+    .sidebar-options {
+      display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--muted);
+      border: 1px solid transparent; border-radius: 11px; background: transparent; cursor: pointer;
+      font-size: 20px; letter-spacing: 2px; transition: color .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .sidebar-options:hover, .sidebar-options[aria-expanded="true"] { color: var(--text); border-color: var(--line); background: rgba(255,255,255,.07); }
+    .options-row { position: relative; }
+    .options-menu {
+      position: absolute; top: 38px; right: 0; z-index: 30; width: 250px; padding: 8px;
+      border: 1px solid rgba(148,163,184,.22); border-radius: 15px; background: rgba(17,26,42,.98);
+      box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px rgba(255,255,255,.08);
+      backdrop-filter: blur(16px); animation: menu-in .16s ease-out;
+    }
+    @keyframes menu-in { from { opacity: 0; transform: translateY(-5px) scale(.98); } to { opacity: 1; transform: none; } }
+    .options-menu[hidden] { display: none; }
+    .menu-heading { padding: 5px 9px 8px; color: var(--faint); font-size: 9px; font-weight: 850; letter-spacing: 1.1px; text-transform: uppercase; }
+    .menu-divider { height: 1px; margin: 7px 3px; background: var(--line-soft); }
+    .menu-row, .menu-action { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 0 9px; color: var(--muted); border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; font-size: 11px; font-weight: 700; }
+    .menu-row:hover, .menu-action:hover { color: var(--text); background: rgba(255,255,255,.07); }
+    .menu-icon { width: 20px; text-align: center; font-size: 14px; }
+    .menu-copy { flex: 1; min-width: 0; }
+    .menu-sub { display: block; margin-top: 2px; color: var(--faint); font-size: 9px; font-weight: 600; }
+    .menu-switch { position: relative; width: 32px; height: 18px; flex: 0 0 32px; border: 0; border-radius: 999px; background: rgba(148,163,184,.25); cursor: pointer; }
+    .menu-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: white; transition: left .16s ease; }
+    .menu-switch[aria-checked="true"] { background: var(--accent); }
+    .menu-switch[aria-checked="true"]::after { left: 17px; }
+    .sort-status { margin: 3px 9px 2px; color: var(--accent); font-size: 9px; font-weight: 750; }
+    .compact .options-row { justify-content: center; margin-bottom: 7px; }
+    .compact .sidebar-options { width: 34px; }
+    .compact .options-menu { right: 8px; }
+
     .brand-mark {
       display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px;
       border: 1px solid rgba(85, 224, 177, .35); border-radius: 13px;
@@ -83,10 +124,11 @@
     .compact .brand-copy { display: none; }
     .compact .brand-row { justify-content: center; padding-inline: 0; }
 
-    .section-label { display: flex; align-items: center; gap: 8px; margin: 8px 10px 7px; color: var(--faint); font-size: 9px; font-weight: 850; letter-spacing: 1.35px; text-transform: uppercase; white-space: nowrap; }
-    .section-label::after { content: ""; height: 1px; flex: 1; background: var(--line-soft); }
-    .compact .section-label { justify-content: center; margin-inline: 0; font-size: 0; }
-    .compact .section-label::before { content: "•"; color: var(--accent); font-size: 13px; }
+    .section-label { display: flex; align-items: center; gap: 8px; margin: 8px 10px 7px; color: var(--muted); font-size: 9px; font-weight: 850; letter-spacing: 1.35px; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+    .section-label::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, var(--line-soft), transparent); }
+    /* Keep a useful group marker in icon-only mode instead of leaving an empty gap. */
+    .compact .section-label { justify-content: center; margin-inline: 0; color: var(--accent); font-size: 0; }
+    .compact .section-label::before { content: attr(data-short); display: inline-grid; place-items: center; width: 24px; height: 18px; color: var(--accent); font-size: 8px; font-weight: 900; letter-spacing: .5px; border: 1px solid rgba(85,224,177,.26); border-radius: 6px; background: rgba(85,224,177,.08); }
     .compact .section-label::after { display: none; }
 
     .home-card {
@@ -117,16 +159,22 @@
     .nav-item:hover { color: var(--text); background: rgba(255,255,255,.055); border-color: var(--line-soft); transform: translateX(2px); }
     .nav-item.active { color: var(--text); border-color: rgba(56,189,248,.25); background: linear-gradient(90deg, rgba(56,189,248,.16), rgba(56,189,248,.045)); }
     .nav-item.active::before { content: ""; position: absolute; left: -3px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 4px 4px 0; background: linear-gradient(180deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px rgba(85,224,177,.55); }
-    .nav-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; background: rgba(255,255,255,.045); font-size: 16px; }
+    /* In label mode the wrapper is transparent to the row layout, keeping the badge inline at the far right. In compact mode it becomes the badge's local positioning context. */
+    .nav-icon-wrap { display: contents; }
+    .nav-icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; background: rgba(255,255,255,.045); font-size: 16px; }
     .active .nav-icon { background: rgba(56,189,248,.15); }
-    .nav-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+    .nav-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
     .nav-name { font-size: 11px; font-weight: 750; white-space: nowrap; }
     .nav-hint { color: var(--faint); font-size: 9px; font-weight: 600; white-space: nowrap; }
-    .nav-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; color: #dffcf4; font-size: 9px; font-weight: 900; line-height: 1; border: 1px solid rgba(85,224,177,.28); border-radius: 999px; background: rgba(85,224,177,.14); }
+    /* Labels mode: icon → badge → label. Do not use margin-left:auto here; it would push the badge to the far edge. */
+    .nav-badge { display: inline-grid; place-items: center; min-width: 22px; height: 20px; flex: 0 0 auto; margin-left: 0; padding: 0 6px; color: #dffcf4; font-size: 9px; font-weight: 900; line-height: 1; border: 1px solid rgba(85,224,177,.28); border-radius: 999px; background: rgba(85,224,177,.14); }
     .nav-badge.amber { color: #fff5d1; border-color: rgba(251,191,36,.28); background: rgba(251,191,36,.14); }
     .nav-badge.purple { color: #eee7ff; border-color: rgba(167,139,250,.3); background: rgba(167,139,250,.14); }
     .compact .nav-item { justify-content: center; min-height: 48px; padding: 8px; }
-    .compact .nav-copy, .compact .nav-badge { display: none; }
+    .compact .nav-copy { display: none; }
+    .compact .nav-icon-wrap { position: relative; display: block; width: 28px; height: 28px; flex: 0 0 28px; overflow: visible; }
+    .compact .nav-icon-wrap .nav-icon { width: 28px; height: 28px; }
+    .compact .nav-icon-wrap .nav-badge { position: absolute; right: -6px; bottom: -5px; display: inline-grid; min-width: 13px; width: 13px; height: 13px; padding: 0; font-size: 7px; border-width: 1px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.42); }
     .compact .nav-item.active::before { left: -2px; }
 
     .separator { height: 1px; margin: 14px 10px; background: linear-gradient(90deg, transparent, rgba(148,163,184,.25), transparent); }
@@ -146,13 +194,6 @@
     .pref-item { color: var(--muted); }
     .pref-item .nav-icon { background: rgba(255,255,255,.06); }
     .pref-item:hover { color: var(--text); }
-    .profile-row { display: flex; align-items: center; gap: 9px; margin: 9px 6px 0; padding-top: 10px; border-top: 1px solid var(--line-soft); }
-    .avatar { display: grid; place-items: center; width: 27px; height: 27px; flex: 0 0 27px; border: 1px solid rgba(56,189,248,.35); border-radius: 50%; background: linear-gradient(135deg, rgba(56,189,248,.25), rgba(167,139,250,.2)); font-size: 11px; font-weight: 850; }
-    .profile-copy { min-width: 0; }
-    .profile-name { font-size: 10px; font-weight: 800; }
-    .profile-status { margin-top: 2px; color: var(--accent); font-size: 8px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
-    .compact .profile-row { justify-content: center; margin-inline: 0; }
-    .compact .profile-copy { display: none; }
 
     /* Canvas used to compare the rail treatment in context. */
     .canvas { min-width: 0; padding: 34px clamp(28px, 6vw, 90px); background: radial-gradient(circle at 80% 20%, rgba(56,189,248,.07), transparent 24rem); }
@@ -177,12 +218,24 @@
 <body>
   <div class="demo-shell" id="demo-shell">
     <aside class="sidebar" aria-label="Trip Dialed sidebar">
+      <div class="options-row">
+        <button class="sidebar-options" id="sidebar-options" type="button" aria-label="Sidebar options" aria-haspopup="true" aria-expanded="false" title="Sidebar options">⋯</button>
+        <div class="options-menu" id="options-menu" role="menu" aria-label="Sidebar options" hidden>
+          <div class="menu-heading">Sidebar controls</div>
+          <div class="menu-row" role="none"><span class="menu-icon" aria-hidden="true">🔤</span><span class="menu-copy">Show labels<span class="menu-sub">Display names beside icons</span></span><button class="menu-switch" id="labels-switch" type="button" role="switch" aria-checked="true" aria-label="Show sidebar labels"></button></div>
+          <div class="menu-row" role="none"><span class="menu-icon" aria-hidden="true">👁</span><span class="menu-copy">Show sidebar<span class="menu-sub">Keep the rail visible</span></span><button class="menu-switch" id="sidebar-switch" type="button" role="switch" aria-checked="true" aria-label="Show sidebar"></button></div>
+          <div class="menu-row" role="none"><span class="menu-icon" aria-hidden="true">↔</span><span class="menu-copy">Auto-hide sidebar<span class="menu-sub" id="autohide-sub">Reveal it when you move to the edge</span></span><button class="menu-switch" id="autohide-switch" type="button" role="switch" aria-checked="false" aria-label="Auto-hide sidebar"></button></div>
+          <div class="menu-divider"></div>
+          <button class="menu-action" id="sort-action" type="button" role="menuitem"><span class="menu-icon" aria-hidden="true">↕</span><span class="menu-copy">Sort sidebar<span class="menu-sub">Choose the order of navigation</span></span><span aria-hidden="true">›</span></button>
+          <div class="sort-status" id="sort-status" aria-live="polite">Current order: custom</div>
+        </div>
+      </div>
       <div class="brand-row">
         <div class="brand-mark" aria-hidden="true">🧭</div>
         <div class="brand-copy"><div class="brand-name">TRIP DIALED</div><div class="brand-sub">Ultralight workspace</div></div>
       </div>
 
-      <div class="section-label">Command center</div>
+      <div class="section-label" role="heading" aria-level="2" data-short="CC">Command center</div>
       <button class="home-card" type="button" aria-current="page" title="Dashboard">
         <span class="home-icon" aria-hidden="true">⌂</span>
         <span class="home-copy"><span class="home-title">Dashboard</span><span class="home-meta">Your expedition overview</span></span>
@@ -190,21 +243,21 @@
       </button>
 
       <div class="nav-scroll">
-        <div class="section-label">Plan &amp; prepare</div>
+        <div class="section-label" role="heading" aria-level="2" data-short="PP">Plan &amp; prepare</div>
         <nav class="nav-group" aria-label="Plan and prepare">
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">✏️</span><span class="nav-copy"><span class="nav-name">Trip Designer</span><span class="nav-hint">Build your next route</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🎒</span><span class="nav-copy"><span class="nav-name">Gear</span><span class="nav-hint">Pack lighter</span><span class="nav-badge" aria-label="12 gear items">12</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">⚖️</span><span class="nav-copy"><span class="nav-name">Pack Optimizer</span><span class="nav-hint">Logic tuned for you</span><span class="nav-badge amber" aria-label="3 recommendations">3</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">👥</span><span class="nav-copy"><span class="nav-name">Crew</span><span class="nav-hint">Coordinate together</span></span></button>
+          <button class="nav-item" type="button" aria-label="Trip Designer"><span class="nav-icon" aria-hidden="true">✏️</span><span class="nav-copy"><span class="nav-name">Trip Designer</span><span class="nav-hint">Build your next route</span></span></button>
+          <button class="nav-item" type="button" aria-label="Gear"><span class="nav-icon-wrap"><span class="nav-icon" aria-hidden="true">🎒</span><span class="nav-badge" aria-label="12 gear items">12</span></span><span class="nav-copy"><span class="nav-name">Gear</span><span class="nav-hint">Pack lighter</span></span></button>
+          <button class="nav-item" type="button" aria-label="Pack Optimizer"><span class="nav-icon-wrap"><span class="nav-icon" aria-hidden="true">⚖️</span><span class="nav-badge amber" aria-label="3 recommendations">3</span></span><span class="nav-copy"><span class="nav-name">Pack Optimizer</span><span class="nav-hint">Logic tuned for you</span></span></button>
+          <button class="nav-item" type="button" aria-label="Crew"><span class="nav-icon" aria-hidden="true">👥</span><span class="nav-copy"><span class="nav-name">Crew</span><span class="nav-hint">Coordinate together</span></span></button>
         </nav>
 
         <div class="separator" role="separator"></div>
-        <div class="section-label">Explore &amp; review</div>
+        <div class="section-label" role="heading" aria-level="2" data-short="ER">Explore &amp; review</div>
         <nav class="nav-group" aria-label="Explore and review">
-          <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-copy"><span class="nav-name">Map</span><span class="nav-hint">Routes and places</span><span class="nav-badge purple" aria-label="2 saved routes">2</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">📋</span><span class="nav-copy"><span class="nav-name">Trip History</span><span class="nav-hint">Your trail record</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🌙</span><span class="nav-copy"><span class="nav-name">Skytime</span><span class="nav-hint">Sun, moon, stars</span></span></button>
-          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🧩</span><span class="nav-copy"><span class="nav-name">Widgets</span><span class="nav-hint">Shape your dashboard</span></span></button>
+          <button class="nav-item active" type="button" aria-label="Map" aria-current="page"><span class="nav-icon-wrap"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-badge purple" aria-label="2 saved routes">2</span></span><span class="nav-copy"><span class="nav-name">Map</span><span class="nav-hint">Routes and places</span></span></button>
+          <button class="nav-item" type="button" aria-label="Trip History"><span class="nav-icon" aria-hidden="true">📋</span><span class="nav-copy"><span class="nav-name">Trip History</span><span class="nav-hint">Your trail record</span></span></button>
+          <button class="nav-item" type="button" aria-label="Skytime"><span class="nav-icon" aria-hidden="true">🌙</span><span class="nav-copy"><span class="nav-name">Skytime</span><span class="nav-hint">Sun, moon, stars</span></span></button>
+          <button class="nav-item" type="button" aria-label="Widgets"><span class="nav-icon" aria-hidden="true">🧩</span><span class="nav-copy"><span class="nav-name">Widgets</span><span class="nav-hint">Shape your dashboard</span></span></button>
         </nav>
 
         <div class="separator" role="separator"></div>
@@ -215,10 +268,10 @@
       </div>
 
       <footer class="sidebar-footer">
-        <button class="nav-item pref-item" type="button"><span class="nav-icon" aria-hidden="true">⚙️</span><span class="nav-copy"><span class="nav-name">Preferences</span><span class="nav-hint">Workspace settings</span></span></button>
-        <div class="profile-row"><div class="avatar" aria-hidden="true">AS</div><div class="profile-copy"><div class="profile-name">Alex's workspace</div><div class="profile-status">● Synced just now</div></div></div>
+        <button class="nav-item pref-item" type="button" aria-label="Preferences"><span class="nav-icon" aria-hidden="true">⚙️</span><span class="nav-copy"><span class="nav-name">Preferences</span><span class="nav-hint">Workspace settings</span></span></button>
       </footer>
     </aside>
+    <button class="edge-peek" id="edge-peek" type="button" aria-label="Show sidebar on hover" title="Show sidebar on hover">›</button>
 
     <main class="canvas">
       <div class="canvas-top"><div><div class="eyebrow">Sidebar concept · 02</div><h1>A calmer rail for serious planning.</h1><p class="intro">This direction gives the sidebar a stronger information hierarchy: Home is an unmistakable command center, content is grouped by intent, separators create rhythm, and Preferences stays anchored to the bottom where users expect it.</p></div><div class="toolbar"><button id="compact-toggle" type="button" aria-pressed="false">Collapse rail</button></div></div>
@@ -233,10 +286,84 @@
   <script>
     const shell = document.getElementById('demo-shell');
     const toggle = document.getElementById('compact-toggle');
+    const options = document.getElementById('sidebar-options');
+    const menu = document.getElementById('options-menu');
+    const labelsSwitch = document.getElementById('labels-switch');
+    const sidebarSwitch = document.getElementById('sidebar-switch');
+    const edgePeek = document.getElementById('edge-peek');
+    const autohideSwitch = document.getElementById('autohide-switch');
+    const autohideSub = document.getElementById('autohide-sub');
+    const sortAction = document.getElementById('sort-action');
+    const sortStatus = document.getElementById('sort-status');
+
     toggle.addEventListener('click', () => {
       const compact = shell.classList.toggle('compact');
       toggle.textContent = compact ? 'Expand rail' : 'Collapse rail';
       toggle.setAttribute('aria-pressed', String(compact));
+      labelsSwitch.setAttribute('aria-checked', String(!compact));
+    });
+
+    options.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const isOpen = options.getAttribute('aria-expanded') === 'true';
+      options.setAttribute('aria-expanded', String(!isOpen));
+      menu.hidden = isOpen;
+      if (!isOpen) labelsSwitch.focus();
+    });
+
+    labelsSwitch.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const next = labelsSwitch.getAttribute('aria-checked') !== 'true';
+      labelsSwitch.setAttribute('aria-checked', String(next));
+      shell.classList.toggle('compact', !next);
+      toggle.textContent = next ? 'Collapse rail' : 'Expand rail';
+      toggle.setAttribute('aria-pressed', String(!next));
+    });
+
+    autohideSwitch.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const next = autohideSwitch.getAttribute('aria-checked') !== 'true';
+      autohideSwitch.setAttribute('aria-checked', String(next));
+      shell.classList.toggle('autohide', next);
+      autohideSub.textContent = next ? 'Reveal on edge hover · currently enabled' : 'Reveal it when you move to the edge';
+      edgePeek.setAttribute('aria-label', next ? 'Show sidebar on hover' : 'Sidebar edge trigger');
+    });
+
+    sidebarSwitch.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const next = sidebarSwitch.getAttribute('aria-checked') !== 'true';
+      sidebarSwitch.setAttribute('aria-checked', String(next));
+      document.querySelector('.sidebar').style.display = next ? '' : 'none';
+      document.querySelector('.demo-shell').style.gridTemplateColumns = next ? '' : '1fr';
+      sidebarSwitch.setAttribute('aria-label', next ? 'Hide sidebar' : 'Show sidebar');
+    });
+
+    sortAction.addEventListener('click', () => {
+      const alphabetical = sortStatus.textContent.includes('custom');
+      sortStatus.textContent = alphabetical ? 'Current order: alphabetical' : 'Current order: custom';
+    });
+
+    edgePeek.addEventListener('click', () => {
+      if (shell.classList.contains('autohide')) {
+        // The edge trigger opens the rail for keyboard users without changing
+        // the selected auto-hide preference into a fixed sidebar.
+        document.querySelector('.sidebar .home-card').focus({ preventScroll: true });
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        menu.hidden = true;
+        options.setAttribute('aria-expanded', 'false');
+        options.focus();
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!menu.hidden && !menu.contains(event.target) && event.target !== options) {
+        menu.hidden = true;
+        options.setAttribute('aria-expanded', 'false');
+      }
     });
   </script>
 </body>

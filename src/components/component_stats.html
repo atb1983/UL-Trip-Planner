@@ -3,9 +3,12 @@
   ────────────────────────────────────
   Phase 133 PR-N: Centralized profile-stats component. Replaces the duplicated
   `_renderProfileStats` definition + `globalToggleStats` helper + the
-  verbose stats-fetch chain embedded inside BOTH `globalOpenProfileModal`
+  verbose stats-fetch chain embedded inside the two `globalOpenProfileModal`
   callers (src/controllers/ModalsController.html — canonical floating modal,
   and src/components/UserProfile.html — Phase 108 PR-N inline panel).
+  (2026-08: both legacy `globalOpenProfileModal` copies are now REMOVED — the
+  canonical user-profile surface is the ProfilePanel right-inspector panel,
+  which reads stats via UserStatsRepository.)
 
   Before (Phase 132 PR-N3, dual definitions):
     • src/controllers/ModalsController.html (~64 lines): owns the canonical
@@ -356,10 +359,9 @@
   // ── Back-compat delegates ────────────────────────────────────────────
   // These mirror the prior window-scoped names so server-rendered HTML
   // (modal.checks etc.) keeps working unchanged through Phase 133.
-  // The dual `globalOpenProfileModal` definitions in ModalsController.html
-  // + UserProfile.html still CALL these names directly; once we've
-  // confirmed zero regression we can drop the dual inline copies in
-  // a follow-up PR (Phase 133 PR-N2).
+  // The dual `globalOpenProfileModal` definitions were removed (Phase 133
+  // PR-N2, 2026-08) — the delegates remain for any legacy fragment that
+  // still reads them directly.
   window._renderProfileStats = function (stats) {
     return window.ComponentStats ? window.ComponentStats.render(stats) : undefined;
   };

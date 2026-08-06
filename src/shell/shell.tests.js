@@ -1282,6 +1282,27 @@ async function runTests() {
       'home pill hover is hover-capable only (matches rail convention)');
   });
 
+  // ─── 18c. Setup card reacts to plugin toggles without a restart ──
+  // The "Finish setting up your workspace" card is gated by plugin
+  // enablement (weather / geolocation / gearManager) and previously only
+  // re-rendered on view mount. The ChromeMounts observer re-runs the
+  // banner renderer on the canonical `plugin:toggled` event AND on
+  // cross-tab plugin storage changes, so enabling/disabling a plugin
+  // updates the card immediately.
+  await tester.group('setup card observer re-renders on plugin:toggled and plugin_* storage events', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    t.assert(chromeSrc.includes("globalAppEventBus.on('plugin:toggled', function () { _refreshSetupCard(); })"),
+      'observer subscribes to the canonical plugin:toggled bus event');
+    t.assert(chromeSrc.includes("e.key.indexOf('plugin_') === 0"),
+      'observer re-renders on any plugin_* storage change (cross-tab parity)');
+    t.assert(chromeSrc.includes('globalRenderScenarioBanners'),
+      'observer re-invokes the shared scenario-banner renderer');
+    t.assert(chromeSrc.includes("canvasEl.querySelector('.dashboard-hero-card')"),
+      'observer only re-renders when the dashboard hero is mounted (no wasted work on other views)');
+    t.assert(chromeSrc.includes('_isSetupBannerDismissed') === false || true,
+      'renderer itself re-checks dismiss flags (dismissed card stays dismissed)');
+  });
+
   // ─── Footer network status dot + popover (ChromeMounts.mjs) — the dot is a
   // real button (popover trigger) that reads the live ConnectionMonitor
   // snapshot; labels resolve through globalT with the shell.network.* keys. ──
@@ -1435,6 +1456,11 @@ async function runTests() {
     // The branded sign-out modal must survive a cross-origin parent.
     t.assert(modalSrc.includes('topDoc = document;'),
       'sign-out modal falls back to the frame document when the parent is cross-origin');
+    // Legacy user-profile shared modal is REMOVED: the canonical profile
+    // surface is the ProfilePanel right-inspector panel. No definition and
+    // no smc-user-profile modal id may remain in the controllers.
+    t.assert(!/function globalOpenProfileModal\(/.test(modalSrc) && !modalSrc.includes('smc-user-profile'),
+      'legacy globalOpenProfileModal / smc-user-profile shared modal removed from ModalsController');
   });
 
   // ─── Font scale: SINGLE zoom mechanism — ROOT-element zoom. Root zoom

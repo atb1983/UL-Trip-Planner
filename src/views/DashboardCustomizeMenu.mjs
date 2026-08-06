@@ -379,48 +379,6 @@
     } catch (_) { /* best-effort */ }
   }
 
-  // ── Sidebar settings block — mirrors the rail ⋯ menu ──────────────
-  // The dashboard Customize popover carries the same "Show sidebar" switch
-  // as the ⋯ rail menu, so a basic user (whose sidebar is now hidden by
-  // default) can restore it right from the dashboard without hunting for
-  // the floating ☰ reopen tab. Routes through the same globalSetSidebarEnabled
-  // seam so every surface stays in sync.
-  function _appendSidebarBlock(menu) {
-    var title = document.createElement('div');
-    title.className = 'rail-ctx-title';
-    title.textContent = _t('dashboard.customize.sidebarTitle', 'Sidebar');
-    menu.appendChild(title);
-
-    var isEnabled = (typeof window !== 'undefined' && typeof window.globalIsSidebarEnabled === 'function')
-      ? window.globalIsSidebarEnabled() : true;
-
-    var item = document.createElement('div');
-    item.className = 'rail-ctx-item rail-ctx-item--setting';
-
-    var labelEl = document.createElement('span');
-    labelEl.className = 'rail-ctx-label';
-    labelEl.textContent = _t('dashboard.customize.sidebar', 'Show sidebar');
-
-    var sw = document.createElement('button');
-    sw.type = 'button';
-    sw.className = 'rail-ctx-switch';
-    sw.setAttribute('role', 'switch');
-    sw.setAttribute('aria-checked', isEnabled ? 'true' : 'false');
-    sw.setAttribute('aria-label', labelEl.textContent);
-    sw.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var next = sw.getAttribute('aria-checked') !== 'true';
-      sw.setAttribute('aria-checked', next ? 'true' : 'false');
-      if (typeof window !== 'undefined' && typeof window.globalSetSidebarEnabled === 'function') {
-        window.globalSetSidebarEnabled(next);
-      }
-    });
-
-    item.appendChild(labelEl);
-    item.appendChild(sw);
-    menu.appendChild(item);
-  }
-
   // Same resolution chain as the ⚙️ pill's pre-popover fallback.
   function _openWidgetsPanel() {
     var opened = false;
@@ -450,9 +408,9 @@
     title.textContent = _t('dashboard.customize.title', 'Customize dashboard');
     menu.appendChild(title);
 
-    // Sidebar settings block (Show sidebar switch) — the dashboard
-    // recovery path for a hidden sidebar (basic users default to hidden).
-    _appendSidebarBlock(menu);
+    // NOTE: the dashboard Customize popover intentionally carries NO sidebar
+    // options — sidebar config lives in the rail ⋯ menu and Preferences →
+    // Sidebar (Preferences is reachable from this popover's footer).
 
     var focusGrid = document.getElementById('dw-focus-grid');
     var secGrid = document.getElementById('dw-secondary-grid');

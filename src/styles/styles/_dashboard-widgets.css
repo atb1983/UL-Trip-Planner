@@ -315,6 +315,15 @@
     transform-origin: center top;
   }
 
+  @keyframes dbHeroWelcomeAnim {
+    0%   { opacity: 0; transform: translateY(8px) scale(0.98); }
+    60%  { opacity: 1; transform: translateY(-2px) scale(1.01); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .dashboard-hero-welcome {
+    animation: dbHeroWelcomeAnim 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
   .loader-content {
     text-align: center;
     color: #fff;

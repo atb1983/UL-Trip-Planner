@@ -217,14 +217,9 @@
       + '</div>'
       + '</div>';
 
-    // Home base CTA below hero (canonical pattern — matches LunarForecastPanel)
-    html += '<div class="prof-location-cta' + (hasHome ? '' : ' prof-location-cta--unset') + '" id="prof-location-cta" role="button" tabindex="0" aria-label="' + (hasHome ? _t('panel.profile.changeLoc', 'Change home location') : _t('panel.profile.setLoc', 'Set home location')) + '">'
-      + '<div class="prof-location-cta-icon" aria-hidden="true">📍</div>'
-      + '<div class="prof-location-cta-body">'
-      +   '<div class="prof-location-cta-label">' + _t('panel.profile.homeBase', 'Home Base') + '</div>'
-      +   '<b class="prof-location-cta-value">' + (hasHome ? _esc(home.name || home.lat.toFixed(4) + ', ' + home.lon.toFixed(4)) : _t('panel.profile.setHome', 'Set home →')) + '</b>'
-      + '</div>'
-      + '</div>';
+    // NOTE: the home-location CTA was removed (2026-08, user request) — the
+    // handle line above still shows 📍 home.name read-only, and the home
+    // location is managed from the location badge → set-location panel.
 
     // Sections
     html += '<div class="prof-grid">';
@@ -233,7 +228,6 @@
     html += '<div class="prof-section">'
       + '<div class="prof-section-h">'
       +   '<div class="prof-section-title">🔑 ' + _t('panel.profile.account', 'Account') + '</div>'
-      +   '<span class="prof-section-action" id="profile-manage-account" role="button" tabindex="0">' + _t('panel.profile.manage', 'Manage') + '</span>'
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
@@ -348,19 +342,6 @@
     // Sign out only live in the full view / topbar, so the condensed
     // identity card stays simple.
 
-    // Home location CTA (canonical pattern)
-    var homeCta = slotEl.querySelector('#prof-location-cta');
-    if (homeCta) {
-      homeCta.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-          window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-        }
-      });
-      homeCta.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); homeCta.click(); }
-      });
-    }
-
     // Shared: open edit subpanel
     function _openEditPanel() {
       var p = _readProfile();
@@ -458,27 +439,29 @@
     var signoutBtn = slotEl.querySelector('#profile-signout-btn');
     if (signoutBtn) signoutBtn.addEventListener('click', _signOut);
 
-    // Manage account
-    var manageBtn = slotEl.querySelector('#profile-manage-account');
-    if (manageBtn) {
-      function _onManage() {
-        if (typeof window.globalOpenProfileModal === 'function') {
-          window.globalOpenProfileModal();
-        }
-      }
-      manageBtn.addEventListener('click', _onManage);
-      manageBtn.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _onManage(); }
-      });
-    }
-
-    // Browse plugins
+    // Browse plugins → opens Preferences at the Extensions section (the
+    // canonical plugin-manager surface). The old plugin-manager seam never
+    // existed — this action was a silent no-op before.
+    // The legacy profile shared modal is also REMOVED, so the Account
+    // section has no Manage action anymore (the fields are inline and the
+    // canonical profile surface is this panel).
     var browsePlugins = slotEl.querySelector('#profile-browse-plugins');
     if (browsePlugins) {
       function _onBrowse() {
-        if (typeof window.globalOpenPluginManager === 'function') {
-          window.globalOpenPluginManager();
-        }
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('plugins');
+            return;
+          }
+          if (typeof window !== 'undefined' && window.globalRightInspector &&
+              typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
+            return;
+          }
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('preferences');
+          }
+        } catch (_) { /* best-effort */ }
       }
       browsePlugins.addEventListener('click', _onBrowse);
       browsePlugins.addEventListener('keydown', function (ev) {
