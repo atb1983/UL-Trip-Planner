@@ -443,7 +443,8 @@ function globalMountRail(container) {
         .map(function (word) { return word.charAt(0).toUpperCase(); })
         .join('') || '•';
       return `
-    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${safeLabel}">
+    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${safeLabel}" data-category="${safeLabel}">
+      <span class="rail-section-divider" aria-hidden="true"></span>
       <span class="rail-section-label-full" aria-hidden="true">${safeLabel}</span>
       <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
     </li>`;
@@ -470,6 +471,10 @@ function globalMountRail(container) {
           typeof tab.priority === 'number' ? tab.priority : Number.POSITIVE_INFINITY);
       });
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
+      // The category heading owns the separator track: compact mode renders
+      // its horizontal rule, while labels mode renders the readable heading.
+      // Keeping one element per category avoids duplicate lines and gives
+      // both modes the same plugin-catalogue grouping contract.
       return groups.map(function (group) {
         return sectionLabelHtml(group.category) + group.tabs.map(tabHtmlFor).join('');
       }).join('');

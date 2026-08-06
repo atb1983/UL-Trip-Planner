@@ -632,13 +632,11 @@ if (typeof window !== 'undefined') {
     return enVal;
   };
 
-  // Auto-clear dismiss flags when the underlying condition has resolved,
-  // so a banner reappears if the condition later re-occurs (e.g. user
-  // dismisses the no-key nudge, then later removes their key). The
-  // welcome banner is exempt — once dismissed it stays dismissed (it's a
-  // one-time greeting, not a recurring condition nudge).
-  if (!showNoLocation) _clearSetupBannerDismissed('no-location');
-  if (!showApiKey) _clearSetupBannerDismissed('no-api-key');
+  // Dismissals are PERMANENT per account (user decision): a dismissed
+  // reminder must never resurface, even when the underlying condition
+  // temporarily "resolves" — e.g. the user disables and re-enables the
+  // Weather plugin while the API key is still missing. There is
+  // deliberately no auto-clear here; see the helpers below.
 
   // Progressive first-session setup: keep the dashboard calm by showing one
   // card with the unresolved tasks instead of stacking separate banners.
@@ -926,17 +924,21 @@ if (typeof window !== 'undefined') {
 /**
  * Persistent-dismissal helpers for setup banners (hoisted to module scope
  * so they're defined once, not re-closed on every globalRenderScenarioBanners
- * call). Stores a per-condition flag in localStorage so a dismissed banner
- * doesn't resurface on the next page load.
+ * call). Stores a per-condition flag in localStorage keyed by account, so a
+ * dismissed reminder stays dismissed permanently for that account.
  *
- * AUTO-CLEAR contract: when the underlying condition resolves (e.g. the
- * user adds an API key, or sets a home location), the corresponding flag
- * is cleared here so the banner reappears if the condition later
- * re-occurs (e.g. the key is removed). This keeps the dismiss action
- * scoped to "I've seen this nudge for THIS occurrence" rather than a
- * permanent silence.
+ * There is deliberately NO auto-clear: toggling a plugin off/on (or any
+ * transient condition change) while the underlying task is still unmet must
+ * never resurrect a dismissed reminder.
+ *
+ * When the account identity isn't resolved yet (e.g. a pre-auth render), the
+ * flag can't be persisted per-account — an in-session fallback still honors
+ * the dismissal for the rest of the current page session.
  */
 const SETUP_BANNER_DISMISS_KEY = 'td_setup_banner_dismissed';
+// In-session fallback — see comment above. Module-scoped Set survives every
+// globalRenderScenarioBanners() call within the same page.
+const _sessionDismissedFlags = new Set();
 /**
  * Resolve the authenticated user's stable identifier for setup persistence.
  * There is deliberately no browser-global fallback: a pre-auth render must
@@ -959,6 +961,9 @@ function _setupBannerDismissStorageKey() {
   return userId ? SETUP_BANNER_DISMISS_KEY + ':' + userId : null;
 }
 function _isSetupBannerDismissed(flag) {
+  // Session fallback first — a dismissal made before identity resolved
+  // must still stick for the rest of this page session.
+  if (_sessionDismissedFlags.has(flag)) return true;
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     var storageKey = _setupBannerDismissStorageKey();
@@ -970,6 +975,7 @@ function _isSetupBannerDismissed(flag) {
   } catch (_) { return false; }
 }
 function _setSetupBannerDismissed(flag) {
+  _sessionDismissedFlags.add(flag);
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
     var storageKey = _setupBannerDismissStorageKey();
@@ -979,20 +985,6 @@ function _setSetupBannerDismissed(flag) {
     if (!map || typeof map !== 'object') map = {};
     map[flag] = Date.now();
     window.localStorage.setItem(storageKey, JSON.stringify(map));
-  } catch (_) { /* best-effort */ }
-}
-function _clearSetupBannerDismissed(flag) {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    var storageKey = _setupBannerDismissStorageKey();
-    if (!storageKey) return;
-    var raw = window.localStorage.getItem(storageKey);
-    if (!raw) return;
-    var map = JSON.parse(raw);
-    if (map && typeof map === 'object' && map[flag]) {
-      delete map[flag];
-      window.localStorage.setItem(storageKey, JSON.stringify(map));
-    }
   } catch (_) { /* best-effort */ }
 }
 // Animate-out + remove. The CSS `.dismissing` class fades opacity → 0
@@ -1014,10 +1006,10 @@ function _dismissSetupBanner(banner, flag) {
  * from ConnectionMonitor (window.ConnectionMonitor — singleton attached by
  * src/services/ConnectionMonitor.mjs). Fails open to a healthy ONLINE shape
  * so the chrome never errors when the monitor hasn't booted (test sandbox,
- * pre-DOM). Returns { status, label, effectiveType, saveData, lastError }.
+ * pre-DOM). Returns { status, label, effectiveType, lastError }.
  */
 function _netSnapshot() {
-  var fallback = { status: 'online', label: 'Online', effectiveType: '', saveData: false, appDataSaver: false, lastError: null };
+  var fallback = { status: 'online', label: 'Online', effectiveType: '', lastError: null };
   try {
     if (typeof window === 'undefined' || !window.ConnectionMonitor || typeof window.ConnectionMonitor.getSnapshot !== 'function') {
       return fallback;
@@ -1026,19 +1018,10 @@ function _netSnapshot() {
     if (!snap || typeof snap !== 'object') return fallback;
     var status = snap.status === 'offline' ? 'offline' : (snap.status === 'degraded' ? 'degraded' : 'online');
     var label = status === 'offline' ? 'Offline' : (status === 'degraded' ? 'Degraded' : 'Online');
-    var appDataSaver = false;
-    try {
-      var networkMonitor = window.NetworkMonitor;
-      var networkMode = networkMonitor && typeof networkMonitor.getMode === 'function'
-        ? networkMonitor.getMode() : null;
-      appDataSaver = !!(networkMode && networkMode.allowMobileData === false);
-    } catch (_) { /* optional app-level network monitor */ }
     return {
       status: status,
       label: label,
       effectiveType: typeof snap.effectiveType === 'string' && snap.effectiveType ? snap.effectiveType : '',
-      saveData: snap.saveData === true,
-      appDataSaver: appDataSaver,
       lastError: (snap.lastError && typeof snap.lastError === 'object' && typeof snap.lastError.message === 'string' && snap.lastError.message) ? snap.lastError : null
     };
   } catch (_) { /* best-effort */ }
@@ -1634,6 +1617,51 @@ function globalMountFooter(container) {
   // Defined ABOVE render() so render can safely call them synchronously
   // (no TDZ on first mount) and can clean any stale popover left in
   // document.body from a previous open when the footer re-renders.
+  //
+  // DB status: read once per 15s from the public GET /api/health probe
+  // (read-only; no CSRF/credentials needed) and cached in the closure so
+  // the popover paints without hammering the endpoint on every update.
+  let _netDbText = '—';
+  let _netDbCheckedAt = 0;
+  const _paintNetDb = function (pop) {
+    const dbEl = pop ? pop.querySelector('[data-net-db]') : null;
+    if (dbEl) dbEl.textContent = _netDbText;
+  };
+  const _checkNetDb = function (force) {
+    const now = Date.now();
+    if (!force && now - _netDbCheckedAt < 15000) return;
+    _netDbCheckedAt = now;
+    if (typeof fetch !== 'function') { _netDbText = '—'; return; }
+    try {
+      fetch('/api/health', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (body) {
+          _netDbText = (body && body.db === true) ? 'Connected' : 'Unavailable';
+          const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
+          _paintNetDb(p);
+        })
+        .catch(function () {
+          _netDbText = 'Unavailable';
+          const p = (typeof document !== 'undefined') ? document.getElementById('footer-net-popover') : null;
+          _paintNetDb(p);
+        });
+    } catch (_) { /* best-effort */ }
+  };
+  const _paintNetMode = function (pop) {
+    if (!pop) return;
+    let mode = { allowMobileData: true };
+    try {
+      if (window.NetworkMonitor && typeof window.NetworkMonitor.getMode === 'function') {
+        mode = window.NetworkMonitor.getMode() || mode;
+      }
+    } catch (_) { /* best-effort */ }
+    pop.querySelectorAll('[data-net-mode]').forEach(function (btn) {
+      const isAll = btn.getAttribute('data-net-mode') === 'all';
+      const active = (isAll && mode.allowMobileData) || (!isAll && !mode.allowMobileData);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.classList.toggle('is-active', active);
+    });
+  };
   const _updateNet = function () {
     try {
       if (!container || !container.parentNode) return;
@@ -1655,15 +1683,14 @@ function globalMountFooter(container) {
       }
       const speedEl = pop.querySelector('[data-net-speed]');
       if (speedEl) speedEl.textContent = _humanizeEffectiveType(snap.effectiveType) || '—';
-      const saveEl = pop.querySelector('[data-net-save]');
-      if (saveEl) saveEl.textContent = snap.saveData ? 'ON' : 'OFF';
-      const appSaveEl = pop.querySelector('[data-net-app-save]');
-      if (appSaveEl) appSaveEl.textContent = snap.appDataSaver ? 'ON' : 'OFF';
       const errEl = pop.querySelector('[data-net-error]');
       if (errEl) {
         errEl.textContent = snap.lastError ? snap.lastError.message : '—';
         errEl.classList.toggle('net-error', !!snap.lastError);
       }
+      _paintNetDb(pop);
+      _paintNetMode(pop);
+      _checkNetDb(false);
     } catch (_) { /* best-effort */ }
   };
   const _closeNetPopover = function () {
@@ -1707,6 +1734,7 @@ function globalMountFooter(container) {
       pop.style.right = Math.max(8, (window.innerWidth - rect.right)) + 'px';
       dot.setAttribute('aria-expanded', 'true');
       _updateNet();
+      _checkNetDb(true); // fresh DB probe each time the popover opens
     } catch (_) { /* best-effort */ }
   };
 
@@ -1761,17 +1789,20 @@ function globalMountFooter(container) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetSpeedLabel = String(netT('shell.network.speed', 'Connection speed'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetSaveLabel = String(netT('shell.network.saveData', 'Data saver'))
+    const safeNetDbLabel = String(netT('shell.network.db', 'Database'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetErrorLabel = String(netT('shell.network.lastError', 'Last error'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetAppSaveLabel = String(netT('shell.network.appSaveData', 'App data saver'))
+    const safeNetModeLabel = String(netT('shell.network.mode', 'Network mode'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeNetConfigureLabel = String(netT('shell.network.configure', 'Configure data saver'))
+    const safeNetModeAllLabel = String(netT('shell.network.modeAll', 'WiFi + Data'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetModeWifiLabel = String(netT('shell.network.modeWifi', 'WiFi only'))
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeNetConfigureLabel = String(netT('shell.network.configure', 'Configure network'))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const safeNetSpeedValue = _humanizeEffectiveType(net.effectiveType) || '—';
-    const safeNetSaveValue = net.saveData ? 'ON' : 'OFF';
-    const safeNetAppSaveValue = net.appDataSaver ? 'ON' : 'OFF';
+    const safeNetDbValue = _netDbText;
     const safeNetErrorValue = String(net.lastError ? net.lastError.message : '—')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1806,13 +1837,24 @@ function globalMountFooter(container) {
             <dl class="footer-net-pop-grid">
               <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
               <dd data-net-speed="">${safeNetSpeedValue}</dd>
-              <dt data-i18n="shell.network.saveData">${safeNetSaveLabel}</dt>
-              <dd data-net-save="">${safeNetSaveValue}</dd>
-              <dt data-i18n="shell.network.appSaveData">${safeNetAppSaveLabel}</dt>
-              <dd data-net-app-save="">${safeNetAppSaveValue}</dd>
+              <dt data-i18n="shell.network.db">${safeNetDbLabel}</dt>
+              <dd data-net-db="">${safeNetDbValue}</dd>
               <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
               <dd data-net-error="">${safeNetErrorValue}</dd>
             </dl>
+            <div class="footer-net-mode">
+              <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
+              <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
+                <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
+                  <span aria-hidden="true">📶+📱</span>
+                  <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
+                </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
+                  <span aria-hidden="true">📶</span>
+                  <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
+                </button>
+              </div>
+            </div>
             <button type="button" class="footer-net-config" data-net-config="true"
               aria-label="${safeNetConfigureLabel}"
               data-i18n-aria-label="shell.network.configure">
@@ -1846,7 +1888,7 @@ function globalMountFooter(container) {
         });
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
-    // Data-saver configuration opens the existing Network config panel, so
+    // Network configuration opens the existing Network config panel, so
     // the footer does not duplicate the app's canonical setting control.
     try {
       const configBtn = container.querySelector('[data-net-config]');
@@ -1861,6 +1903,24 @@ function globalMountFooter(container) {
           } catch (_) { /* best-effort */ }
         });
       }
+    } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // WiFi-only / WiFi+Data quick toggle — same NetworkMonitor.setMode
+    // singleton the Network config panel and Live Tracker read, so the
+    // popover toggle stays in sync with both surfaces.
+    try {
+      const modeButtons = container.querySelectorAll('[data-net-mode]');
+      modeButtons.forEach(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          const allowAll = btn.getAttribute('data-net-mode') === 'all';
+          try {
+            if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
+              window.NetworkMonitor.setMode({ allowMobileData: allowAll });
+            }
+          } catch (_) { /* best-effort */ }
+          _updateNet();
+        });
+      });
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // Network status dot → popover toggle. Each render replaces the nodes,
     // so a fresh listener here is safe (no accumulation). Clicking the dot

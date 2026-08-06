@@ -931,6 +931,10 @@ async function runTests() {
       'setup card has one persistent dismiss path');
     t.assert(chromeSrc.includes('setup-card-footer-dismiss'),
       'footer "Dismiss all" is the single dismiss affordance');
+    t.assert(!/_clearSetupBannerDismissed\(/.test(chromeSrc),
+      'no auto-clear of dismissals — reminders stay dismissed per account even if a plugin is toggled off/on while the key/location is still missing');
+    t.assert(chromeSrc.includes('_sessionDismissedFlags'),
+      'dismissals keep an in-session fallback for pre-auth renders');
     t.assert(/if \(viewType === 'dashboard' && showApiKeyTask && !showSetupCard/.test(chromeSrc),
       'API-key reminder banner is restricted to the dashboard view and enabled Weather plugin');
     t.assert(chromeSrc.includes("pluginId: 'weather'")
@@ -1327,8 +1331,12 @@ async function runTests() {
       'footer network visibility uses dedicated plugin-gate helpers');
     t.assert(/\.footer-net\.network-plugin-disabled\s*\{[\s\S]*display:\s*none\s*!important;/.test(footerCssSrc),
       'Footer CSS overrides the normal inline-flex rule for disabled Network');
-    t.assert(/data-net-speed/.test(chromeSrc) && /data-net-save/.test(chromeSrc) && /data-net-app-save/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
-      'popover has browser data-saver / app data-saver / last-error value slots');
+    t.assert(/data-net-speed/.test(chromeSrc) && /data-net-db/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
+      'popover has connection-speed / database / last-error value slots');
+    t.assert(/data-net-save/.test(chromeSrc) === false && /data-net-app-save/.test(chromeSrc) === false,
+      'popover no longer shows the redundant browser/app data-saver rows');
+    t.assert(/data-net-mode/.test(chromeSrc) && /NetworkMonitor\.setMode/.test(chromeSrc),
+      'popover has a WiFi-only / WiFi+Data quick toggle wired to NetworkMonitor');
     t.assert(/data-net-config/.test(chromeSrc) && /mountPanel\('network-config'\)/.test(chromeSrc),
       'popover exposes a configuration action that opens the existing Network config panel');
     t.assert(/_closeNetPopover\(\)[\s\S]*?mountPanel\('network-config'\)/.test(chromeSrc),
@@ -1355,10 +1363,10 @@ async function runTests() {
       'humanizer maps 4g → "4G"');
     t.assert(/textContent = _humanizeEffectiveType\(snap\.effectiveType\)/.test(chromeSrc),
       'popover speed slot renders the humanized effectiveType');
-    t.assert(/appDataSaver/.test(chromeSrc) && /allowMobileData === false/.test(chromeSrc),
-      'popover exposes the canonical app-level data-saver mode');
+    t.assert(/NetworkMonitor\.getMode/.test(chromeSrc) && /allowMobileData/.test(chromeSrc),
+      'popover reads the canonical NetworkMonitor mode for the WiFi-only / WiFi+Data toggle');
     t.assert(/window\.NetworkMonitor\.onUpdate\(_updateNet\)/.test(chromeSrc),
-      'popover refreshes app-level data-saver state when NetworkMonitor changes');
+      'popover refreshes the network-mode toggle state when NetworkMonitor changes');
     // Behavioral pin: evaluate the helper in a sandbox and verify the map.
     {
       const sb2 = buildSandbox();
@@ -1429,7 +1437,7 @@ async function runTests() {
       'Footer.html colors the LED by data-status (degraded amber / offline red)');
     // i18n keys for the popover labels exist in the shared dict.
     const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.saveData', 'shell.network.appSaveData', 'shell.network.configure', 'shell.network.lastError']) {
+    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.db', 'shell.network.mode', 'shell.network.modeAll', 'shell.network.modeWifi', 'shell.network.configure', 'shell.network.lastError']) {
       t.assert(i18nSrc.includes("'" + key + "'"), 'i18n dict defines ' + key);
     }
   });
@@ -2182,6 +2190,9 @@ async function runTests() {
     t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') !== -1
       && categoryHtml.indexOf('aria-label="Beta Group"') !== -1,
       'dashboard rail headings come from plugin.category values');
+    t.assert(railMountsSrc.includes('const categoryGroupsHtml = (tabs) =>')
+      && railMountsSrc.includes('sectionLabelHtml(group.category) + group.tabs.map(tabHtmlFor).join(\'\')'),
+      'dashboard rail uses one separator-owned category heading per plugin group');
     t.assert(categoryHtml.indexOf('aria-label="Beta Group"') < categoryHtml.indexOf('data-tab="beta-tab"'),
       'category heading precedes its plugin tab');
     t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
@@ -2252,15 +2263,18 @@ async function runTests() {
       'peek tab click handler does NOT pin the sidebar (click-to-pin removed)');
     t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
       'Rail.html shows icon labels when .sidebar-labels is active');
-    t.assert(/sidebar-labels #shell-rail \.rail-section-label[\s\S]*width: calc\(100% - 28px\)[\s\S]*margin: 7px 14px 3px/.test(railHtml),
-      'labels mode renders full-width readable category headings with tighter mockup spacing');
+    t.assert(/sidebar-labels #shell-rail \.rail-section-label[\s\S]*width: calc\(100% - 28px\)[\s\S]*margin: 8px 14px 4px/.test(railHtml),
+      'labels mode renders readable category headings with separation from two-line rows');
+    t.assert(/sidebar-labels #shell-rail \.rail-tablist-scroll > \.rail-section-label[\s\S]*margin-top: 8px[\s\S]*margin-bottom: 4px/.test(railHtml)
+      && /sidebar-labels #shell-rail \.rail-tablist-scroll > li\.rail-section-label \+ li\s*\{\s*margin-top: 0/.test(railHtml),
+      'labels mode avoids negative heading margins that collide with plugin subtext');
     t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
-      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 44px !important[\s\S]*flex: 0 0 44px !important/.test(railHtml)
-      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 44px !important/.test(railHtml)
+      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important/.test(railHtml)
+      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /rail-bottom-pinned \.rail-tablist\s*\{[\s\S]*flex: 0 0 auto !important[\s\S]*height: auto !important/.test(railHtml)
-      && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 44px !important/.test(railHtml)
+      && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
-      'labels mode keeps normal two-line rows at a centered 44px track while compact mode retains its original sizing contract');
+      'labels mode keeps normal two-line rows at a centered 52px track while compact mode retains its original sizing contract');
     t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
       'labels mode uses a tighter icon/badge row without shrinking the button target');
@@ -2277,19 +2291,25 @@ async function runTests() {
       && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: flex-start !important[\s\S]*margin-top: 0 !important/.test(railHtml)
       && railMountsSrc.includes('rail-tab-subtext'),
       'labels mode provides a compact top-aligned plugin-catalogue subtext line');
-    t.assert(railHtml.includes('.rail-section-label')
-      && railHtml.includes('rail-section-label-short')
-      && railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
-      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label::before[\s\S]*width: 100%[\s\S]*height: 1px[\s\S]*flex: 0 0 100%/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label::after[\s\S]*display: none/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label\s*\{[\s\S]*margin: 2px 8px 0/.test(railHtml)
+    t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
+      && railHtml.includes('height: 4px;')
+      && railHtml.includes('max-height: 4px;')
+      && railHtml.includes('width: 100%;')
+      && railHtml.includes('margin: 4px 0;')
+      && railHtml.includes('gap: 0;')
+      && railHtml.includes('rail-section-divider')
+      && /sidebar-labels #shell-rail \.rail-section-divider\s*\{\s*display: none/.test(railHtml)
       && railHtml.includes('rail-tablist-scroll > .rail-section-label')
-      && railHtml.includes('margin-bottom: -2px')
-      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll\s*\{[\s\S]*gap: 1px/.test(railHtml),
-      'Rail.html uses a subtle compact horizontal divider with tight following spacing');
-    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*min-height: 4px[\s\S]*margin: 2px 8px 0/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-separator\s*\{[\s\S]*margin: 2px 12px/.test(railHtml),
-      'icon-only mode keeps category rules and separators close to adjacent buttons');
+      && railHtml.includes('margin-bottom: 0')
+      && railHtml.includes('gap: 1px !important;'),
+      'Rail.html uses a full-width compact category divider with tight following spacing');
+    t.assert(railHtml.includes('height: 1px;')
+      && railHtml.includes('max-height: 1px;')
+      && railHtml.includes('margin: 3px 12px;')
+      && railHtml.includes('flex: 0 0 1px !important;')
+      && /rail-section-divider[\s\S]*position: absolute[\s\S]*inset: 1px 0 auto/.test(railHtml)
+      && !/rail-category-separator\s*\{/.test(railHtml),
+      'icon-only mode uses an explicit full-width separator track without negative spacing');
     t.assert(railMountsSrc.includes('rail-section-label-full')
       && railMountsSrc.includes('categoryGroupsHtml')
       && railMountsSrc.includes('tab.category')
@@ -2306,7 +2326,8 @@ async function runTests() {
       && /rail-icon-wrap[\s\S]*rail-tab-label/.test(railMountsSrc),
       'labels mode places badges in flow after the icon while compact mode anchors them to the icon wrapper');
     t.assert(/\.rail-badge[\s\S]*right:\s*-4px[\s\S]*bottom:\s*-3px/.test(railHtml)
-      && /sidebar-labels #shell-rail[\s\S]*\.rail-badge[\s\S]*position: static/.test(railHtml),
+      && /sidebar-labels #shell-rail[\s\S]*\.rail-badge[\s\S]*position: static/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-badge[\s\S]*left: calc\(100% - 1px\) !important[\s\S]*right: auto !important/.test(railHtml),
       'badge CSS pins compact badges to the icon corner and resets them into label-mode flow');
     // The rail surface must remain readable over the canvas in auto-hide
     // mode: keep its token-aware gradient strongly opaque instead of the

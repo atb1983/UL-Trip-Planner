@@ -443,7 +443,7 @@
     display: flex;
     width: calc(100% - 28px);
     min-height: 18px;
-    margin: 7px 14px 3px;
+    margin: 8px 14px 4px;
     gap: 9px;
     color: var(--text-secondary, #90a2bc);
     font-size: 9px;
@@ -451,6 +451,9 @@
   }
   #shell.sidebar-labels #shell-rail .rail-section-label::after {
     background: linear-gradient(90deg, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent);
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-divider {
+    display: none;
   }
   #shell.sidebar-labels #shell-rail .rail-section-label-full {
     display: inline;
@@ -462,24 +465,35 @@
      technology through the heading's aria-label. */
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
     display: flex;
+    align-items: center;
     justify-content: center;
-    width: calc(100% - 16px);
+    /* The category heading is a real list track. Removing the inset here
+       makes its divider span the entire rail instead of ending inside the
+       8px heading margin (which made the line look like a stray short rule
+       in compact mode). */
+    width: 100%;
+    height: 4px;
     min-height: 4px;
-    margin: 2px 8px 0;
+    max-height: 4px;
+    position: relative;
+    margin: 4px 0;
+    gap: 0;
     color: transparent;
     font-size: 0;
+    overflow: visible;
   }
-  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before {
-    content: "";
-    width: 100%;
-    height: 1px;
-    flex: 0 0 100%;
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-divider {
+    display: block;
+    position: absolute;
+    inset: 1px 0 auto;
+    height: 2px;
     border-radius: 999px;
-    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .3), rgba(56, 189, 248, .16), transparent);
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent), color-mix(in srgb, #38bdf8 16%, transparent), transparent);
-    opacity: .72;
-    box-shadow: 0 0 8px color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent);
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .9), rgba(56, 189, 248, .72), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 90%, transparent), color-mix(in srgb, #38bdf8 72%, transparent), transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--shell-chroma, #06b6d4) 48%, transparent);
   }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before,
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
     display: none;
   }
@@ -512,16 +526,19 @@
      sizing; only the Dashboard card stays intentionally taller. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
   #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
-    flex: 0 0 44px !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    max-height: 44px !important;
+    /* A label + catalogue subtext is a two-line row. Give the outer track
+       the same height as the button so the next category cannot paint into
+       the subtext area. */
+    flex: 0 0 52px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
     align-self: stretch !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
-    height: 44px !important;
-    min-height: 44px !important;
-    flex: 0 0 44px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    flex: 0 0 52px !important;
     align-self: center !important;
     box-sizing: border-box !important;
   }
@@ -732,32 +749,92 @@
      never reads as a large empty block. */
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll {
     gap: 1px !important;
+    justify-content: flex-start !important;
+    align-content: flex-start !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label {
+    width: 100%;
+    height: 4px;
     min-height: 4px;
-    margin: 2px 8px 0;
+    max-height: 4px;
+    margin: 4px 0;
+    gap: 0;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label + li {
-    margin-top: -1px;
+    margin-top: 0;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-separator {
-    margin: 2px 12px;
+    height: 1px;
+    min-height: 1px;
+    max-height: 1px;
+    margin: 3px 12px;
+    flex: 0 0 1px !important;
   }
   /* Section headings sit closer to the first destination than ordinary
      tabs: the flex gap is reduced at this seam without changing the
      comfortable rhythm between navigation buttons. */
   #shell-rail .rail-tablist-scroll > .rail-section-label {
-    margin-bottom: -2px;
+    margin-bottom: 0;
   }
+  /* Keep category headings outside the preceding two-line row's paint area.
+     The old negative margins were attractive for one-line labels, but with
+     plugin subtext they let the next heading sit on the last text baseline
+     (most visible at the Widgets → Astronomy transition). */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > .rail-section-label {
-    margin-bottom: -1px;
+    margin-top: 8px;
+    margin-bottom: 4px;
   }
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li.rail-section-label + li {
-    margin-top: -1px;
+    margin-top: 0;
   }
   #shell-rail .rail-tablist-scroll > li {
     flex: 0 0 auto !important;
     max-height: none !important;
+  }
+
+  /* Compact/icon-only mode has a fixed row contract. The generic rail
+     fallback still carries `flex: 1 1 0` and `.rail-tab { height: 100% }`;
+     depending on the available rail height that combination distributes
+     spare space into large gaps between icons. Only the scroll list grows;
+     its compact rows do not. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell:not(.sidebar-labels) #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    align-self: stretch !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) {
+    flex: 0 0 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 4px !important;
+    box-sizing: border-box !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab .rail-icon-wrap {
+    width: 28px !important;
+    height: 28px !important;
+    flex-basis: 28px !important;
+  }
+  /* Compact badges remain corner-attached without covering the emoji when
+     the count is two or three characters. Smaller compact metrics plus a
+     rightward offset keep the full pill inside the narrow rail. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-badge {
+    /* Keep the counter at the icon's lower-right corner without painting
+       across the emoji. `right:-9px` placed a 24/99+ pill several pixels
+       inside the icon; the near-edge anchor keeps the counter beside the
+       wrapper while the fixed 14px width keeps it inside the 56px rail. */
+    left: calc(100% - 1px) !important;
+    right: auto !important;
+    bottom: -4px !important;
+    width: 14px !important;
+    min-width: 14px !important;
+    max-width: 14px !important;
+    height: 14px !important;
+    padding: 0 !important;
+    font-size: 8px !important;
   }
 
   /* Icon wrapper is the local anchor for compact-mode badges. It becomes
@@ -807,10 +884,10 @@
     max-height: none !important;
   }
   #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-separator):not(.rail-section-label) {
-    flex: 0 0 44px !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    max-height: 44px !important;
+    flex: 0 0 52px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
   }
 
   /* Keep the expanded rail a bounded grid item. Without an explicit

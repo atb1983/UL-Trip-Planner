@@ -1,24 +1,37 @@
-- Location active
-(no-server-geocoder) 38.9839, -3.9305 · 38.9839, -3.9305. shows duplicated
-- Recent & Suggested pills they have too much gap and should be shown horizontally if it´s possible. also add real suggested locations based on favourites, discovery or recently used. instead of fake ones . also limit to 5.
-- map preview (no-server-geocoder) 38.9839, -3.9305 . but we still should be able to see the map. we don´t need geocoder for that
--prefereces condensed versin can we improve the size and gap between the Jump to a section elements? perhaps double the height and leave little gap would be better
-- <div class="pref-surface-row"><span class="pref-surface-type-icon">🧩</span><div class="pref-surface-content"><div class="pref-surface-title">Widgets <span class="pref-surface-count">1</span></div><div class="pref-surface-chips"><button type="button" class="pref-surface-chip is-toggle" data-surface-vis="widget:slot-stats" data-surface-label="Stats" aria-pressed="true" title="Visible — click to hide Stats"><span class="pref-surface-eye" aria-hidden="true">👁</span><span class="pref-surface-item-icon">📊</span>Stats</button></div></div></div> can we improve this ? the pills´ height should be doubled and the gap between them reduced. and teh visible and invisible icon should be better
+# ✅ Completed (2026-08-06)
 
-- add a configure button to all the extensions as all of them have one 
-- ErrorNetwork monitor unavailable. Reload the page. and Connection speed
-    —
-Browser data saver
-    OFF
-App data saver
-    OFF
-Last error
-    — can we improve this? , remove the browser data saver and app data saver . and let´s have a connection to DB status, and a WIFI only or WIFI+DATA options
+- [x] **Set Location — duplicated coords** — When the reverse geocoder fails, the stored name *is* the coord pair, so the status line showed "38.9839, -3.9305 · 38.9839, -3.9305". Added coord-like-name detection; coords now render once.
+- [x] **Set Location — Recent & Suggested chips** — Replaced the 4 hardcoded fake destinations with real data (saved favourites `td_favourite_places`, discovery `td_discovery_places`, recent `setloc_history`), deduped, excludes the current location, capped at 5, horizontal scroll strip with tighter gap + edge fade.
+- [x] **Set Location — map preview** — The preview is now a real Leaflet map (`mapLeaflet.bootInlineMap` → `#map-inline-container`, `map-readonly`), no geocoder needed. Rescued on re-render/unmount, re-centered on validation, re-shown after the map picker closes.
+- [x] **Preferences condensed — Jump to section** — Rows bumped to 44px touch targets with a tighter 4px gutter.
+- [x] **Preferences — surface pills** — Height roughly doubled, gap reduced 4→2px, eye icon is now a green-tinted badge with a red slash when hidden (not color-only).
+- [x] **Preferences — Configure button on every extension** — Every non-Pro-locked tile + table row gets ⚙️ Configure: dedicated config panels (inspiration/activities/notifications/network), key-requiring plugins open the API-keys sub-panel focused on their provider (weather→openweather, celestial→nasa, map→openrouteservice, geolocation→ipgeolocation), the rest open the detail sub-panel.
+- [x] **Network popover** — Removed "Browser data saver" / "App data saver" rows; added Database status row (polled from `GET /api/health`, 15s throttle) and a WiFi+Data / WiFi-only segmented toggle (44px buttons) wired to `NetworkMonitor.setMode`. Updated en/es i18n + shell tests.
+- [x] **Setup reminders stay dismissed permanently per account** — Removed the auto-clear that deleted dismissals when a condition temporarily resolved (e.g. plugin disabled → re-enabled with key still missing). Dismissals persist under `td_setup_banner_dismissed:<userId>` and are never cleared; added an in-session fallback when the account identity isn't resolved yet.
 
+# Remaining
 
-- celestial out look,  Group by Type is the default  for new users
-- <div class="lunar-page-nav"><button class="lunar-page-btn lunar-page-btn--disabled" id="lunar-page-prev" type="button" disabled=""><span aria-hidden="true">◀</span> Prev</button><span class="lunar-page-label"><span aria-hidden="true">📅</span> Current Period</span><button class="lunar-page-btn lunar-page-btn--right" id="lunar-page-next" type="button">Next <span aria-hidden="true">▶</span></button></div> the css for this seems broken, those buttons take too much width, teh colors are wrong, it is shown vertically instead of horizontally ..
+## Celestial panel
 
-- 
+- celestial out look, Group by Type is the default for new users
+- `<div class="lunar-page-nav">…` the css for this seems broken, those buttons take too much width, the colors are wrong, it is shown vertically instead of horizontally
 
+## Skyline panel
 
+- Skyline condensed version also seems a bit broken — `<div class="sky-condensed-daylight">14h 08m · 6:04 PM golden hour</div>` doesn't have any style
+- skyline full panel `<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="sky-overflow-btn">…` not vertically aligned (see agents.md); show it at the right of `<div class="sky-hero-ring-val">…` for consistency
+- view options aren't highlighted — e.g. when we are seeing full width, the "View → full width" option should be highlighted
+- view options SHOW — Both / Moon / Day aren't working anymore, and Moon needs an icon
+- card view is great but it needs some extra table or info at the bottom of the cards
+- table view lacks CSS and style
+- we display double icons in the details — ✨✨ Golden Hour
+- we are not able to fetch images of simple things such as a golden hour
+- the Plan trip / Add to Google Calendar buttons aren't consistent with what we show in the lunar full panel → details
+
+## Favourites panel
+
+- it needs a reskin and make it not so dark; some animations and extra effects would be nice
+- the `<div class="panel-loc-preview fav-v2-loc-preview-has-img">…` height is not great — we need a min-height otherwise it gets squeezed in the scroll view
+- the `<div class="panel-bulk-bar show" id="fav-bulk-bar">…` has vertical alignment issues; the categories shouldn't be hardcoded — show the available ones with icons; make sure all the elements have the same height, are vertically centered, and in a row if possible
+- the `<div class="panel-field">… Category` select — we should have a shared list of categories, a single source of truth, shared with the discovery feature as well
+- Add Location option shows a way to add locations but it is not our canon. Our canon is the Set Home right panel — the Add Location option in the favourites panel should match it, for consistency

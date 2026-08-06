@@ -135,22 +135,122 @@
     });
   }
 
-  var SUGGESTIONS = [
-    'Yosemite Valley, CA, USA',
-    'Lake Tahoe, CA/NV, USA',
-    'Zion Canyon, UT, USA',
-    'Great Smoky Mountains, TN/NC, USA'
-  ];
+  /** True when a name is already a coordinate pair ("38.9839, -3.9305") —
+   *  the reverse geocoder falls back to this when a lookup fails, and the
+   *  status card must not then repeat the same coords as a separate label. */
+  function _isCoordLikeName(name) {
+    var s = String(name || '').trim();
+    if (!s) return false;
+    return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
+  }
 
-  var SUGGESTION_COORDS = {
-    'Yosemite Valley, CA, USA': { lat: 37.7456, lon: -119.5336 },
-    'Lake Tahoe, CA/NV, USA': { lat: 39.0968, lon: -120.0324 },
-    'Zion Canyon, UT, USA': { lat: 37.2982, lon: -113.0263 },
-    'Great Smoky Mountains, TN/NC, USA': { lat: 35.6118, lon: -83.4895 }
-  };
+  /** Read a cached places array (favourites / discovery) from localStorage. */
+  function _readPlacesByKey(key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  /**
+   * Real Recent & Suggested chips. Sources (all user-owned data):
+   *   • suggested → saved favourites (td_favourite_places) + discovery
+   *     browse history (td_discovery_places) — replaces the old hardcoded
+   *     fake destinations.
+   *   • recent    → this panel's own recent-history list (setloc_history).
+   * Recent entries come first, suggestions fill the remaining slots; the
+   * combined row is capped at MAX_CHIPS so it never scrolls forever.
+   */
+  var MAX_CHIPS = 5;
+
+  function _buildChipData(excludeName) {
+    var recent = [];
+    var suggested = [];
+    var seen = {};
+    var exclude = String(excludeName || '').toLowerCase().trim();
+    function push(list, item) {
+      var label = item && item.name ? String(item.name).trim() : '';
+      if (!label) return;
+      var key = label.toLowerCase();
+      if (seen[key]) return;
+      if (exclude && key === exclude) return;
+      seen[key] = true;
+      list.push({ name: label, lat: item.lat, lon: item.lon, kind: item.kind });
+    }
+    _loadHistory().forEach(function (h) {
+      push(recent, { name: h.name, lat: h.lat, lon: h.lon, kind: 'recent' });
+    });
+    _readPlacesByKey('td_favourite_places').forEach(function (p) {
+      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+    });
+    _readPlacesByKey('td_discovery_places').forEach(function (p) {
+      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+    });
+    var out = recent.slice(0, MAX_CHIPS);
+    suggested.forEach(function (s) { if (out.length < MAX_CHIPS) out.push(s); });
+    return out;
+  }
+
+  /** Status line: "Name · lat, lon", but never the duplicated coord pair. */
+  function _statusLine(name, lat, lon) {
+    var label = name && String(name).trim() ? String(name).trim() : 'Home';
+    if (lat == null || lon == null) return _esc(label);
+    if (_isCoordLikeName(label)) return _esc(label);
+    return _esc(label) + ' &middot; ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
+  }
 
   var _unsub = function() {};
   var _mapOnClose = null;
+  // Preview-map boot state (per mount). The shared inline Leaflet map
+  // (#map-inline-container → globalOpenMapView) must be booted at most once
+  // per render and rescued before innerHTML is cleared, mirroring MapPanel.
+  var _previewMapTimer = null;
+  var _previewMapBooted = false;
+
+  function _rescuePreviewMap(slotEl) {
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      try { window.mapLeaflet.rescueMapModal(slotEl); } catch (_) {}
+    }
+  }
+
+  function _bootPreviewMap(name, lat, lon) {
+    if (typeof window === 'undefined' || !window.mapLeaflet
+      || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
+    if (!_isMapPluginEnabled()) return;
+    if (_previewMapBooted) return;
+    var container = document.getElementById('map-inline-container');
+    if (!container || !container.isConnected) return;
+    _previewMapBooted = true;
+    var targetLat = lat, targetLon = lon, targetName = name || 'Home';
+    clearTimeout(_previewMapTimer);
+    _previewMapTimer = setTimeout(function () {
+      try {
+        window.mapLeaflet.bootInlineMap({
+          home: { lat: targetLat, lon: targetLon, name: targetName },
+          onReady: function () {
+            // Swap the gradient placeholder for the live map; keep the
+            // label + coords overlays on top of it.
+            var inner = document.getElementById('map-preview-inner');
+            if (inner) inner.style.display = 'none';
+            var modal = document.getElementById('map-view-modal');
+            if (modal && modal.classList) modal.classList.remove('hidden');
+            _centerPreviewMap(targetLat, targetLon);
+          }
+        });
+      } catch (_) {}
+    }, 50);
+  }
+
+  function _centerPreviewMap(lat, lon) {
+    try {
+      var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+      if (mi && typeof mi.setView === 'function') {
+        mi.setView([lat, lon], 13);
+      }
+    } catch (_) {}
+  }
 
   // Keep the panel in sync with the canonical map-plugin gate used by the
   // shared location input and MapView. The localStorage fallback keeps this
@@ -171,6 +271,7 @@
   }
 
   function _getContentHtml(hasLocation, home) {
+    var mapEnabled = _isMapPluginEnabled();
     var html = '<div class="sl-root">'
       + '<div class="sl-root-inner">'
 
@@ -186,7 +287,7 @@
         + '<div class="sl-status-dot"></div>'
         + '<div style="flex:1;min-width:0">'
         + '<div class="sl-status-text">Location active</div>'
-        + '<div class="sl-status-coords">' + _esc(home.name || 'Home') + ' &middot; ' + (home.lat != null ? home.lat.toFixed(4) : '?') + ', ' + (home.lon != null ? home.lon.toFixed(4) : '?') + '</div>'
+        + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
         + '</div>'
         + '<button class="sl-status-edit" id="edit-location-btn" type="button" aria-label="Edit location">✏️</button>'
         + '</div>';
@@ -227,13 +328,18 @@
       + '<div class="sl-history"></div>'
       + '</div>';
 
-    // Map preview
+    // Map preview — real Leaflet map when the In-App Map plugin is on
+    // (rendered into #map-inline-container, same inline-mode contract as
+    // MapPanel's condensed view), placeholder gradient otherwise. Showing
+    // the map needs only the coordinates, so a failed reverse geocoder
+    // never blocks the preview.
     html += '<div class="sl-map-preview" id="map-preview">'
-      + '<div class="sl-map-preview-inner">'
+      + '<div class="sl-map-preview-inner" id="map-preview-inner">'
       + '<div class="sl-map-preview-pin">📍</div>'
+      + '</div>'
       + '<div class="sl-map-preview-label" id="map-label">&mdash;</div>'
       + '<div class="sl-map-preview-coords" id="map-coords">&mdash;</div>'
-      + '</div>'
+      + (mapEnabled ? '<div class="sl-map-leaflet map-readonly" id="map-inline-container"></div>' : '')
       + '</div>';
 
     // Footer
@@ -254,6 +360,9 @@
     if (_mapOnClose) {
       _mapOnClose = null;
     }
+    _rescuePreviewMap(slotEl);
+    clearTimeout(_previewMapTimer);
+    _previewMapBooted = false;
 
     var home = _readHome();
     var hasLocation = home.lat !== null;
@@ -379,7 +488,8 @@
       }
       updateIcon();
       updateClearBtn();
-      updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', label);
+      // The name IS the coordinate pair — don't echo the coords again.
+      updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(label, lat, lon);
@@ -413,6 +523,14 @@
         mapPreview.classList.add('visible');
         if (mapLabel) mapLabel.textContent = name;
         if (mapCoordsEl) mapCoordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        _bootPreviewMap(name, lat, lon);
+        _centerPreviewMap(lat, lon);
+        // Re-show the preview map after a map-picker session closes (the
+        // picker shares the same #map-view-modal and hides it on close).
+        if (_previewMapBooted && typeof document !== 'undefined') {
+          var mm = document.getElementById('map-view-modal');
+          if (mm && mm.classList) mm.classList.remove('hidden');
+        }
       } else {
         mapPreview.classList.remove('visible');
       }
@@ -540,38 +658,36 @@
 
     function renderChips() {
       if (!chipsContainer) return;
-      var history = _loadHistory();
+      var items = _buildChipData(state.name || '');
       var html = '';
 
-      history.forEach(function(item) {
-        html += '<button class="sl-chip history" type="button">' + _esc(item.name) + '</button>';
-      });
-
-      SUGGESTIONS.forEach(function(name) {
-        html += '<button class="sl-chip" type="button">' + _esc(name) + '</button>';
+      items.forEach(function(item) {
+        var cls = item.kind === 'recent' ? 'sl-chip history' : 'sl-chip';
+        var title = item.kind === 'suggested' ? 'Suggested from your favourites & discovery' : 'Recently used';
+        html += '<button class="' + cls + '" type="button" title="' + title + '">' + _esc(item.name) + '</button>';
       });
 
       chipsContainer.innerHTML = html;
 
-      var showChips = html.length > 0 && state.inEditMode;
+      var showChips = items.length > 0 && state.inEditMode;
       if (chipsSection) chipsSection.style.display = showChips ? 'block' : 'none';
 
       var allChips = chipsContainer.querySelectorAll('.sl-chip');
       allChips.forEach(function(chip) {
         chip.addEventListener('click', function() {
           var name = chip.textContent.trim();
-          var historyItem = history.find(function(item) { return item.name === name; });
-          var suggestionCoord = SUGGESTION_COORDS[name];
-          if (historyItem) {
-            setValid(historyItem.name, historyItem.lat, historyItem.lon);
-          } else if (suggestionCoord) {
+          var item = items.find(function(i) { return i.name === name; });
+          if (!item) return;
+          if (input) input.value = name;
+          if (typeof item.lat === 'number' && typeof item.lon === 'number') {
+            setValid(item.name, item.lat, item.lon);
+          } else {
             _validateLocation(name).then(function(res) {
               setValid(res.name, res.lat, res.lon);
             }).catch(function() {
-              setCoordMode(suggestionCoord.lat, suggestionCoord.lon);
+              setInvalid('Could not resolve that place');
             });
           }
-          if (input) input.value = name;
         });
       });
     }
@@ -672,9 +788,14 @@
     updateClearBtn();
     renderChips();
     if (hasLocation) {
-      updateValidationRow('✅', 'Verified', 'success', (home.lat != null ? home.lat.toFixed(4) : '?') + ', ' + (home.lon != null ? home.lon.toFixed(4) : '?'));
+      var homeLabel = home.name || 'Home';
+      // Avoid duplicating the coordinate pair when the stored name already
+      // is one (reverse-geocoder fallback "no-server-geocoder").
+      var initCoords = _isCoordLikeName(homeLabel) ? ''
+        : (home.lat != null ? home.lat.toFixed(4) : '?') + ', ' + (home.lon != null ? home.lon.toFixed(4) : '?');
+      updateValidationRow('✅', 'Verified', 'success', initCoords);
       if (applyBtn) applyBtn.disabled = false;
-      updateMapPreview(home.name || 'Home', home.lat, home.lon);
+      updateMapPreview(homeLabel, home.lat, home.lon);
     }
   }
 
@@ -682,6 +803,13 @@
     _unsub();
     if (_mapOnClose) {
       _mapOnClose = null;
+    }
+    clearTimeout(_previewMapTimer);
+    _previewMapTimer = null;
+    _previewMapBooted = false;
+    if (typeof window !== 'undefined' && window.mapLeaflet
+      && typeof window.mapLeaflet.rescueMapModal === 'function') {
+      try { window.mapLeaflet.rescueMapModal(document.getElementById('shell-inspector')); } catch (_) {}
     }
   }
 
