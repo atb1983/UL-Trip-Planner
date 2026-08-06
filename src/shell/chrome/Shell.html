@@ -75,7 +75,13 @@
   #shell.active-new-shell {
     display: grid !important;
     grid-template-rows: 34px auto 1fr 28px;
-    grid-template-columns: 56px 1fr auto;
+    /* Rail column width is a single source of truth so the sidebar
+       configuration (labels mode, auto-hide, disabled) can widen or
+       collapse it without touching the other tracks. Default 56px
+       (icon-only). .sidebar-labels widens to ~180px; auto-hide and
+       disabled collapse to 0 so the canvas reclaims the space. */
+    --shell-rail-w: 56px;
+    grid-template-columns: var(--shell-rail-w) 1fr auto;
     grid-template-areas:
       "topbar topbar topbar"
       "header  header  header"
@@ -509,6 +515,125 @@
      2 classes > 1 ID + 1 class), avoiding source-order fragility. */
   #shell.shell-mode-designing.active-new-shell {
     grid-template-columns: 0 1fr auto;
+  }
+
+  /* ── Configurable sidebar (RailMounts globalApplySidebarState) ─────
+     Three independent persisted preferences map onto shell classes:
+       .sidebar-labels  → widen the rail column so icon + text fit
+                          (td_sidebar_labels = true)
+       .sidebar-auto-hide → collapse the column and turn the rail into a
+                          sliding overlay revealed on hover/focus
+                          (td_sidebar_behavior = 'auto-hide')
+       .sidebar-disabled → collapse the column and hide the rail entirely
+                          (td_sidebar_enabled = false)
+     Labels + auto-hide can be active together (wide overlay); disabled
+     wins over everything (a rail that is off cannot auto-hide). */
+  #shell.sidebar-labels.active-new-shell {
+    --shell-rail-w: 180px;
+  }
+
+  #shell.sidebar-auto-hide.active-new-shell,
+  #shell.sidebar-disabled.active-new-shell {
+    --shell-rail-w: 0px;
+  }
+
+  /* Auto-hide: the rail leaves the grid (column collapsed to 0) and
+     becomes a fixed overlay that slides in from the left edge. Top/bottom
+     are set by RailMounts (--rail-top / --rail-bottom, computed from the
+     topbar/header/footer chrome heights) so it matches where the grid
+     row used to be. visibility:hidden while collapsed keeps the rail's
+     tab buttons out of the tab order — keyboard users reveal it via the
+     focusable peek tab instead. Revealed on :hover / :focus-within
+     (mouse enters the rail or a rail button is focused). */
+  #shell.sidebar-auto-hide #shell-rail {
+    position: fixed !important;
+    left: 0;
+    top: var(--rail-top, 34px);
+    bottom: var(--rail-bottom, 28px);
+    width: var(--shell-rail-w, 56px);
+    z-index: 5000;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.24s ease, visibility 0s linear 0.24s;
+    box-shadow: 18px 0 42px rgba(0, 0, 0, 0.35);
+  }
+  #shell.sidebar-auto-hide #shell-rail:hover,
+  #shell.sidebar-auto-hide #shell-rail:focus-within,
+  /* Hovering or focusing the peek tab reveals the rail (the pointer then
+     lands on the rail itself as it slides over the tab, which keeps it
+     open via :hover). */
+  #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover) #shell-rail,
+  #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) #shell-rail {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.24s ease, visibility 0s 0s;
+  }
+
+  /* Disabled: the rail is gone entirely (no overlay, no slide). */
+  #shell.sidebar-disabled #shell-rail {
+    display: none !important;
+  }
+
+  /* ── Floating edge affordances (RailMounts injects the elements) ──
+     .sidebar-edge-tab is a slim vertical tab pinned to the left edge,
+     vertically centered. Two roles share the chrome:
+       - peek (auto-hide): hovering it reveals the sliding rail; shown
+         only while the rail is hidden.
+       - reopen (disabled): opens the rail ⋯ menu (which contains the
+         "Show sidebar" switch) so a disabled sidebar is never a trap.
+     z-index sits BELOW the rail overlay (5000) so the revealed rail
+     slides over the peek and the pointer naturally lands on the rail
+     (keeping it open via :hover) instead of being blocked by the tab. */
+  .sidebar-edge-tab {
+    position: fixed !important;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4990;
+    width: 22px;
+    height: 92px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0 12px 12px 0;
+    background: rgba(15, 23, 42, 0.85); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 6px 0 18px rgba(0, 0, 0, 0.3);
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .sidebar-edge-tab:hover,
+  .sidebar-edge-tab:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(15, 23, 42, 0.95); /* pre-color-mix fallback */
+    background: color-mix(in srgb, var(--bg, #0b0f19) 95%, transparent);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  .sidebar-edge-tab:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: -2px;
+  }
+  /* Peek tab visible only while auto-hide is on AND the rail is hidden. */
+  #shell.sidebar-auto-hide .sidebar-edge-tab--peek {
+    display: flex;
+  }
+  #shell.sidebar-auto-hide:has(#shell-rail:hover) .sidebar-edge-tab--peek,
+  #shell.sidebar-auto-hide:has(#shell-rail:focus-within) .sidebar-edge-tab--peek {
+    display: none;
+  }
+  /* Reopen tab visible only while the sidebar is disabled. */
+  #shell.sidebar-disabled .sidebar-edge-tab--reopen {
+    display: flex;
   }
 
   #shell.shell-mode-deployed {

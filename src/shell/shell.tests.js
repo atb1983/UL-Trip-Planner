@@ -139,6 +139,14 @@ function buildMockContainer(id) {
         add: (...names) => names.forEach(n => set.add(n)),
         remove: (...names) => names.forEach(n => set.delete(n)),
         contains: (name) => set.has(name),
+        // Configurable sidebar (RailMounts applySidebarState) uses the
+        // two-arg force form of classList.toggle(name, force).
+        toggle: (name, force) => {
+          const has = set.has(name);
+          const want = typeof force === 'boolean' ? force : !has;
+          if (want) set.add(name); else set.delete(name);
+          return want;
+        },
       };
     },
     get innerHTML() { return this._innerHTML; },
@@ -2110,6 +2118,164 @@ async function runTests() {
       'sidebar_priority_map=5 reorders map before trip-designer in the fallback path');
     t.assert(reordered[0].id === 'overview' && reordered[reordered.length - 1].id === 'preferences',
       'pinned tabs (overview / preferences) stay at the edges after priority reorder');
+  });
+
+  // ─── 24d. Configurable sidebar: state keys, classes, edge affordances ──
+  await tester.group('Configurable sidebar: td_sidebar_* state + shell classes + ⋯ menu settings', (t) => {
+    const sidebarStateSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'SidebarState.mjs'), 'utf8');
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const ctxMenuSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailContextMenu.mjs'), 'utf8');
+    const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    const railHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+    const prefsHtml = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'PreferencesPanel.html'), 'utf8');
+    const idxHtml = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+
+    // (a) Static: persistence keys + global API surface live in SidebarState.
+    for (const key of ['td_sidebar_enabled', 'td_sidebar_behavior', 'td_sidebar_labels']) {
+      t.assert(sidebarStateSrc.includes(key), `SidebarState.mjs defines ${key}`);
+    }
+    for (const api of ['globalIsSidebarEnabled', 'globalGetSidebarBehavior', 'globalGetSidebarLabels',
+      'globalSetSidebarEnabled', 'globalSetSidebarBehavior', 'globalSetSidebarLabels',
+      'globalApplySidebarState']) {
+      t.assert(sidebarStateSrc.includes(api), `SidebarState.mjs exposes ${api}`);
+    }
+    t.assert(sidebarStateSrc.includes('classList.toggle'),
+      'SidebarState applySidebarState toggles shell classes (sidebar-disabled / auto-hide / labels)');
+    t.assert(sidebarStateSrc.includes('sidebar-edge-tab--peek') && sidebarStateSrc.includes('sidebar-edge-tab--reopen'),
+      'SidebarState injects the peek + reopen edge affordances');
+    t.assert(/user_tier|globalGetUserTier/.test(sidebarStateSrc),
+      'SidebarState default is tier-aware (basic users get the sidebar hidden by default)');
+    t.assert(railMountsSrc.includes('globalApplySidebarState'),
+      'RailMounts.mjs re-applies sidebar state on mount / refresh / mode change');
+    t.assert(idxHtml.indexOf('SidebarState.mjs') < idxHtml.indexOf('RailMounts.mjs'),
+      'index-shell.html includes SidebarState.mjs before RailMounts.mjs');
+    t.assert(shellHtml.includes('--shell-rail-w'),
+      'Shell.html uses the --shell-rail-w rail-width single source of truth');
+    for (const cls of ['sidebar-labels', 'sidebar-auto-hide', 'sidebar-disabled']) {
+      t.assert(shellHtml.includes('.' + cls), `Shell.html has the .${cls} sidebar-configuration rule`);
+    }
+    t.assert(shellHtml.includes('.sidebar-edge-tab'), 'Shell.html styles the floating edge affordance');
+    t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
+      'Rail.html shows icon labels when .sidebar-labels is active');
+    t.assert(railHtml.includes('.rail-ctx-switch'), 'Rail.html styles the ⋯ menu setting switches');
+    t.assert(ctxMenuSrc.includes('_appendSidebarSettings') && ctxMenuSrc.includes('rail-ctx-switch'),
+      'RailContextMenu appends the sidebar settings block to the ⋯ menu');
+    t.assert(prefsHtml.includes('data-sidebar-pref') && prefsHtml.includes('data-sidebar-open-config'),
+      'PreferencesPanel.html renders the Sidebar tile + config switches');
+    t.assert(prefsHtml.includes('renderSidebarConfigSubpanel') && prefsHtml.includes('sidebar-config'),
+      'PreferencesPanel.html builds the sidebar config sub-panel');
+
+    // (b) Runtime: defaults + setters persist and re-apply shell classes.
+    // Seed a pro tier: the sidebar-enabled default is tier-aware, so an
+    // empty store (no user_tier) would resolve to 'basic' and the sidebar
+    // would default to HIDDEN. The basic-user default is asserted below.
+    const store = { user_tier: 'pro' };
+    const containers = { 'shell': buildMockContainer('shell') };
+    const doc = buildMockDocument(containers);
+    // SidebarState creates the peek/reopen buttons via
+    // document.createElement — give this group's doc a minimal element stub
+    // WITHOUT touching the shared buildMockDocument (InspectorSlot's
+    // _ensureSheetChrome guards on createElement being absent and its mock
+    // querySelectorAll nodes have no addEventListener).
+    doc.createElement = function () {
+      return {
+        type: '', id: '', className: '', textContent: '',
+        _attrs: {},
+        setAttribute(n, v) { this._attrs[n] = String(v); },
+        addEventListener() {},
+        parentNode: null,
+      };
+    };
+    // The edge tabs are appended to #shell and removed via parentNode —
+    // teach the mock container the append/remove lifecycle and let
+    // getElementById find appended children so the tests can assert the
+    // peek/reopen tabs exist and disappear.
+    containers.shell.appendChild = function (node) {
+      this._children.push(node);
+      if (node) node.parentNode = this;
+      return node;
+    };
+    containers.shell.removeChild = function (node) {
+      const i = this._children.indexOf(node);
+      if (i >= 0) this._children.splice(i, 1);
+      if (node) node.parentNode = null;
+      return node;
+    };
+    const baseGetElementById = doc.getElementById.bind(doc);
+    doc.getElementById = function (id) {
+      const direct = baseGetElementById(id);
+      if (direct) return direct;
+      for (const key of Object.keys(containers)) {
+        const found = (containers[key]._children || []).find(function (ch) { return ch && ch.id === id; });
+        if (found) return found;
+      }
+      return null;
+    };
+    const sb = buildSandbox({
+      document: doc,
+      window: buildMockWindow({ search: '', localStorageState: store }),
+    });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(sidebarStateSrc) +
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+
+    t.assert(sb.window.globalIsSidebarEnabled() === true, 'sidebar enabled by default');
+    t.assert(sb.window.globalGetSidebarBehavior() === 'fixed', 'sidebar behavior defaults to fixed');
+    t.assert(sb.window.globalGetSidebarLabels() === false, 'sidebar labels default to off');
+    t.assert(!containers.shell._classes.has('sidebar-disabled')
+      && !containers.shell._classes.has('sidebar-auto-hide')
+      && !containers.shell._classes.has('sidebar-labels'),
+      'default state applies no sidebar-configuration classes');
+
+    // Show labels → class + persisted key.
+    sb.window.globalSetSidebarLabels(true);
+    t.assert(store['td_sidebar_labels'] === 'true', 'globalSetSidebarLabels(true) persists td_sidebar_labels=true');
+    t.assert(sb.window.globalGetSidebarLabels() === true, 'globalGetSidebarLabels reflects the persisted state');
+    t.assert(containers.shell._classes.has('sidebar-labels'), 'applySidebarState adds .sidebar-labels to #shell');
+    sb.window.globalSetSidebarLabels(false);
+    t.assert(!containers.shell._classes.has('sidebar-labels'), 'turning labels off removes .sidebar-labels');
+
+    // Auto-hide → class + persisted key + peek tab created.
+    sb.window.globalSetSidebarBehavior('auto-hide');
+    t.assert(store['td_sidebar_behavior'] === 'auto-hide', 'globalSetSidebarBehavior(auto-hide) persists');
+    t.assert(containers.shell._classes.has('sidebar-auto-hide'), 'applySidebarState adds .sidebar-auto-hide');
+    t.assert(!!doc.getElementById('sidebar-peek-tab'), 'auto-hide creates the peek tab edge affordance');
+    sb.window.globalSetSidebarBehavior('fixed');
+    t.assert(!containers.shell._classes.has('sidebar-auto-hide'), 'fixed behavior removes .sidebar-auto-hide');
+    t.assert(doc.getElementById('sidebar-peek-tab') === null, 'fixed behavior removes the peek tab');
+
+    // Disabled → class + persisted key + reopen tab created.
+    sb.window.globalSetSidebarEnabled(false);
+    t.assert(store['td_sidebar_enabled'] === 'false', 'globalSetSidebarEnabled(false) persists');
+    t.assert(sb.window.globalIsSidebarEnabled() === false, 'globalIsSidebarEnabled reflects disabled');
+    t.assert(containers.shell._classes.has('sidebar-disabled'), 'applySidebarState adds .sidebar-disabled');
+    t.assert(!!doc.getElementById('sidebar-reopen-tab'), 'disabled sidebar creates the reopen tab edge affordance');
+    sb.window.globalSetSidebarEnabled(true);
+    t.assert(!containers.shell._classes.has('sidebar-disabled'), 're-enabling removes .sidebar-disabled');
+    t.assert(doc.getElementById('sidebar-reopen-tab') === null, 're-enabling removes the reopen tab');
+
+    // Basic users (no stored td_sidebar_enabled key) default to disabled:
+    // the canvas-first layout hides the rail and creates the ☰ reopen tab.
+    delete store['td_sidebar_enabled'];
+    store['user_tier'] = 'basic';
+    sb.window.globalApplySidebarState();
+    t.assert(sb.window.globalIsSidebarEnabled() === false,
+      'basic user with no explicit key: sidebar disabled by default');
+    t.assert(containers.shell._classes.has('sidebar-disabled'),
+      'basic default applies .sidebar-disabled to #shell');
+    t.assert(!!doc.getElementById('sidebar-reopen-tab'),
+      'basic default creates the ☰ reopen tab (sidebar is never a dead end)');
+    // Explicit preference still wins for a basic user: toggling Show
+    // sidebar ON persists the key and re-enables the rail.
+    sb.window.globalSetSidebarEnabled(true);
+    t.assert(sb.window.globalIsSidebarEnabled() === true,
+      'basic user explicit toggle re-enables the sidebar');
+    t.assert(!containers.shell._classes.has('sidebar-disabled'),
+      'basic user explicit toggle removes .sidebar-disabled');
   });
 
   // ─── 25. P1.3 closeout — shell-tests.js size + green light for Sprint 1 ────────

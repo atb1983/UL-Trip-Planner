@@ -81,6 +81,43 @@
   .pref-tile-footer--dependency {
     color: var(--text-secondary, #94a3b8);
   }
+
+  /* ── Sidebar settings (configurable sidebar) ──────────────────────
+     Rows inside the Sidebar config sub-panel: label + desc on the left,
+     the canonical .pref-switch on the right. The surface chips below
+     reuse the existing .pref-surface-* chrome from the plugin-detail
+     sub-panel so the sidebar buttons list reads consistently. */
+  .pref-sidebar-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border-mockup, rgba(148, 163, 184, 0.18));
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .pref-sidebar-setting-copy {
+    min-width: 0;
+  }
+  .pref-sidebar-setting-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+  .pref-sidebar-setting-desc {
+    font-size: 10.5px;
+    line-height: 1.45;
+    margin-top: 2px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .pref-sidebar-config .pref-surface-row {
+    margin-top: 14px;
+  }
+  .pref-sidebar-config .pref-surface-row:first-of-type {
+    margin-top: 8px;
+  }
 </style>
 
 <script>
@@ -456,6 +493,143 @@
     document.addEventListener('DOMContentLoaded', window.__prefSurfaceVisInit);
   } else {
     window.__prefSurfaceVisInit();
+  }
+
+  /* ── Sidebar settings (configurable sidebar) ──────────────────────
+     The Preferences → Sidebar tile + its right-panel config sub-panel
+     drive the same persisted state as the rail ⋯ menu. Switches carry
+     data-sidebar-pref="enabled | auto-hide | labels" and route through
+     the globalSetSidebar* seam (RailMounts.mjs) so the rail re-applies
+     immediately; a delegated listener also flashes the auto-save chip.
+     The sub-panel's sidebar-buttons chips reuse the surface-vis contract
+     (data-surface-vis="sidebar:<tab>") already handled above. */
+  window.renderSidebarConfigSubpanel = function () {
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    var enabled = (typeof window.globalIsSidebarEnabled === 'function')
+      ? window.globalIsSidebarEnabled() : true;
+    var behavior = (typeof window.globalGetSidebarBehavior === 'function')
+      ? window.globalGetSidebarBehavior() : 'fixed';
+    var labels = (typeof window.globalGetSidebarLabels === 'function')
+      ? window.globalGetSidebarLabels() : false;
+
+    // Escape user-derived values before interpolation (AGENTS.md §3.6
+    // output boundary — labels come from the plugin catalog).
+    function _esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Full sidebar tab list (including hidden ones) from the same source
+    // of truth as the rail ⋯ menu — buildDashboardTabs(true) marks hidden
+    // tabs and pinned structural tabs (Dashboard / Preferences).
+    var tabs = (typeof window.buildDashboardTabs === 'function')
+      ? (window.buildDashboardTabs(true) || []) : [];
+    var chips = tabs.map(function (tab) {
+      var visible = !tab.hidden;
+      var eye = visible ? '\ud83d\udc41' : '\ud83d\ude48'; // 👁 / 🙈
+      var stateCls = visible ? '' : ' is-hidden';
+      var label = _esc(tab.label || tab.id);
+      if (tab.pinned) {
+        return '<span class="pref-surface-chip" title="' + label + '">'
+          + '<span class="pref-surface-item-icon">' + _esc(tab.icon || '📌') + '</span>'
+          + label + '</span>';
+      }
+      var tip = ((visible ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + label).replace(/"/g, '&quot;');
+      return '<button type="button" class="pref-surface-chip is-toggle' + stateCls + '"'
+        + ' data-surface-vis="sidebar:' + _esc(tab.id) + '"'
+        + ' data-surface-label="' + label + '"'
+        + ' aria-pressed="' + (visible ? 'true' : 'false') + '"'
+        + ' title="' + tip + '">'
+        + '<span class="pref-surface-eye" aria-hidden="true">' + eye + '</span>'
+        + '<span class="pref-surface-item-icon">' + _esc(tab.icon || '📌') + '</span>'
+        + label + '</button>';
+    }).join(' ');
+
+    function _settingRow(key, title, desc, checked) {
+      return '<div class="pref-sidebar-setting">'
+        + '<div class="pref-sidebar-setting-copy">'
+        + '<div class="pref-sidebar-setting-title">' + title + '</div>'
+        + '<div class="pref-sidebar-setting-desc">' + desc + '</div>'
+        + '</div>'
+        + '<button type="button" role="switch" data-sidebar-pref="' + key + '"'
+        + ' aria-checked="' + (checked ? 'true' : 'false') + '" class="pref-switch"></button>'
+        + '</div>';
+    }
+
+    return '<div class="pref-sidebar-config">'
+      + _settingRow('enabled', _t('preferences.sidebar.enabled', 'Show sidebar'),
+        _t('preferences.sidebar.enabled.desc', 'Show or hide the left sidebar. Hiding it gives the canvas more space.'), enabled)
+      + _settingRow('auto-hide', _t('preferences.sidebar.autoHide', 'Auto-hide sidebar'),
+        _t('preferences.sidebar.autoHide.desc', 'Hide the sidebar and reveal it when you hover the left edge.'), behavior === 'auto-hide')
+      + _settingRow('labels', _t('preferences.sidebar.labels', 'Show labels'),
+        _t('preferences.sidebar.labels.desc', 'Show icon labels — widens the sidebar.'), labels)
+      + '<div class="pref-surface-row">'
+      + '<span class="pref-surface-type-icon">📌</span>'
+      + '<div class="pref-surface-content">'
+      + '<div class="pref-surface-title">' + _t('preferences.sidebar.buttons', 'Sidebar buttons') + ' <span class="pref-surface-count">' + tabs.length + '</span></div>'
+      + '<div class="pref-surface-chips">' + chips + '</div>'
+      + '</div>'
+      + '</div>'
+      + '</div>';
+  };
+
+  window.__prefSidebarInit = function () {
+    if (window.__prefSidebarBound) return;
+    window.__prefSidebarBound = true;
+
+    // Sidebar preference switches (tile + sub-panel).
+    document.addEventListener('click', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('[data-sidebar-pref]') : null;
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var key = el.getAttribute('data-sidebar-pref'); // 'enabled' | 'auto-hide' | 'labels'
+      var next = el.getAttribute('aria-checked') !== 'true';
+      if (key === 'enabled') {
+        if (typeof window.globalSetSidebarEnabled === 'function') window.globalSetSidebarEnabled(next);
+      } else if (key === 'auto-hide') {
+        if (typeof window.globalSetSidebarBehavior === 'function') {
+          window.globalSetSidebarBehavior(next ? 'auto-hide' : 'fixed');
+        }
+      } else if (key === 'labels') {
+        if (typeof window.globalSetSidebarLabels === 'function') window.globalSetSidebarLabels(next);
+      }
+      el.setAttribute('aria-checked', next ? 'true' : 'false');
+      var status = document.querySelector('[data-autosave-status]');
+      if (status) {
+        status.removeAttribute('hidden');
+        clearTimeout(window.__prefSidebarFlashT);
+        window.__prefSidebarFlashT = setTimeout(function () { status.setAttribute('hidden', ''); }, 1500);
+      }
+    });
+
+    // "Configure Sidebar" button → open the config sub-panel in the right
+    // panel (same chrome as the plugin-detail sub-panels).
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-sidebar-open-config]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+      if (typeof window.globalRightInspector !== 'undefined' &&
+          typeof window.globalRightInspector.openSubPanel === 'function') {
+        var html = (typeof window.renderSidebarConfigSubpanel === 'function')
+          ? window.renderSidebarConfigSubpanel() : '';
+        window.globalRightInspector.openSubPanel('sidebar-config', {
+          title: _t('preferences.sidebar.title', 'Sidebar'),
+          icon: '📌',
+          props: { html: html }
+        });
+      } else if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
+      }
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefSidebarInit);
+  } else {
+    window.__prefSidebarInit();
   }
 
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
@@ -908,6 +1082,13 @@
     const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
 
     const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
+    // Configurable sidebar (same td_sidebar_* contract as the rail ⋯ menu).
+    // Read through globalIsSidebarEnabled() so the tile reflects the
+    // tier-aware default (basic users start with the sidebar hidden) —
+    // the raw key alone would show 'on' for a basic user with no key set.
+    const sidebarEnabled = (typeof window.globalIsSidebarEnabled === 'function')
+      ? window.globalIsSidebarEnabled()
+      : localStorage.getItem('td_sidebar_enabled') !== 'false';
 
     const activitiesHtml = `
       <div class="pref-act-grid${activitiesPluginEnabled ? '' : ' is-disabled'}">
@@ -986,6 +1167,13 @@
       title: '<span data-i18n="preferences.tripHistory">Trip &amp; Search History</span>',
       desc: '<span data-i18n="preferences.tripHistory.desc">Show the Trip History rail tab, history widget, and recent locations on the dashboard.</span>',
       control: '<button type="button" role="switch" data-pref-key="plugin__history" aria-checked="' + (historyEnabled ? 'true' : 'false') + '" class="pref-switch"></button>'
+    })}
+          ${renderPrefTile({
+      icon: '📌',
+      title: '<span data-i18n="preferences.sidebar.title">Sidebar</span>',
+      desc: '<span data-i18n="preferences.sidebar.desc">Control the left sidebar: visibility, auto-hide, and icon labels. Open the right-panel configuration for the same options as the sidebar ⋯ menu.</span>',
+      control: '<button type="button" role="switch" data-sidebar-pref="enabled" aria-checked="' + (sidebarEnabled ? 'true' : 'false') + '" class="pref-switch"></button>',
+      extra: '<button type="button" class="pref-tile-open-btn" data-sidebar-open-config="1"><span data-i18n="preferences.sidebar.open">📌 Configure Sidebar</span></button>'
     })}
         </div>
         </div>
@@ -2640,7 +2828,8 @@
     const SUBPANEL_ICONS = {
       'inspiration-config': '💡', 'activities-config': '🥾',
       'notifications-config': '🔔', 'network-config': '📡',
-      'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨', 'units': '⚖️', 'api-keys': '🔑'
+      'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨', 'units': '⚖️', 'api-keys': '🔑',
+      'sidebar-config': '📌'
     };
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {

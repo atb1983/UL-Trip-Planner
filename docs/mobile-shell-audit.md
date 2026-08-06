@@ -31,7 +31,15 @@ The `.rail-sheet-panel` slides in from the right with `transform: translateX(100
 
 ### 1.3 Rail (left navigation)
 
-The rail is always 56px wide except in designing mode (where it collapses to 0). There is no bottom-navigation fallback for mobile.
+The rail is 56px wide (icon-only) by default except in designing mode (where it collapses to 0). There is no bottom-navigation fallback for mobile.
+
+Since 2026-08 the rail is user-configurable (RailMounts + SidebarState, `td_sidebar_*` keys):
+
+- **Show labels** (`td_sidebar_labels`) — widens the rail to 180px and renders icon + text per tab.
+- **Auto-hide** (`td_sidebar_behavior = 'auto-hide'`) — the rail collapses to a slide-over overlay revealed on hover/focus via a slim peek tab at the left edge.
+- **Show sidebar on/off** (`td_sidebar_enabled`) — collapses the rail column entirely; a floating ☰ reopen tab opens the rail ⋯ menu so the sidebar is never a dead end. The default is **tier-aware**: when no explicit key is stored, basic users get the sidebar hidden (canvas-first) while pro/developer users keep it visible. A working "Show sidebar" switch also lives in the dashboard ⚙️ Customize popover (the dashboard recovery path).
+
+The same configuration is available from the rail ⋯ menu and from Preferences → Sidebar (right-panel sub-panel with the sidebar-buttons visibility list).
 
 ### 1.4 What already works
 
@@ -51,7 +59,7 @@ The rail is always 56px wide except in designing mode (where it collapses to 0).
 |---|---|
 | Mobile breakpoints (320, 375, 768px) | ❌ No `@media (max-width: ...)` rules exist |
 | Bottom navigation for mobile | ❌ Rail is always on the left |
-| Collapsible rail for tablet | ❌ Rail only collapses in designing mode |
+| Collapsible rail for tablet | ✅ Auto-hide mode (hover reveal) — see §1.3 |
 | Inspector doesn't overflow horizontally | ⚠️ `92vw` clamp helps, but no explicit `overflow-x: hidden` guard |
 | Touch-target minimum (44×44px) | ❌ Close/back/fullscreen buttons are 30px |
 | Focus restoration on close | ⚠️ Inspector closes but doesn't explicitly restore focus |
