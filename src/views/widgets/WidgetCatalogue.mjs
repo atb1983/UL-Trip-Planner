@@ -65,7 +65,7 @@
   });
 
   WR.registerMeta('TripPrep', {
-    label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
+    label: 'Trip Prep', icon: '🌍', accent: '#6366f1',
     category: 'activity', type: 'grid',
     desc: 'Pre-trip checklist, packing summary, and route overview.',
     pluginId: 'system'
@@ -239,7 +239,7 @@
   });
 
   WR.registerMeta('Map', {
-    label: 'Active Trip Map', icon: '🗺️', accent: '#10b981',
+    label: 'Active Trip Map', icon: '🌍', accent: '#10b981',
     category: 'activity', type: 'grid',
     desc: 'Topographic map with planned route, waypoints, and GPX overlay.',
     pluginId: 'map'

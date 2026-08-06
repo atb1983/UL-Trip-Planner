@@ -173,7 +173,7 @@
     var subData = [
       { icon: '🌤️', label: 'Weather', key: 'weather' },
       { icon: '🎒', label: 'Gear', key: 'gear' },
-      { icon: '🗺️', label: 'Route', key: 'route' },
+      { icon: '🌍', label: 'Route', key: 'route' },
       { icon: '🛡️', label: 'Safety', key: 'safety' },
       { icon: '💧', label: 'Hydration', key: 'hydration' }
     ];

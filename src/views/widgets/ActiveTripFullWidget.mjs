@@ -222,7 +222,7 @@
               (state === 'active' ? 'On trail · Day 2' : state === 'complete' ? 'Completed' : 'Ready') +
             '</span>' +
           '</div>' +
-          '<button type="button" class="atp-ic atp-ic-corr" id="atp-full-map-btn">🗺 Full map</button>' +
+          '<button type="button" class="atp-ic atp-ic-corr" id="atp-full-map-btn">🌍 Full map</button>' +
         '</div>' +
 
         // Stats grid

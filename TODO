@@ -5,20 +5,12 @@
 - [x] **Preferences — Configure button on every extension** — Every non-Pro-locked tile + table row gets ⚙️ Configure: dedicated config panels (inspiration/activities/notifications/network), key-requiring plugins open the API-keys sub-panel focused on their provider (weather→openweather, celestial→nasa, map→openrouteservice, geolocation→ipgeolocation), the rest open the detail sub-panel.
 - [x] **Network popover** — Removed "Browser data saver" / "App data saver" rows; added Database status row (polled from `GET /api/health`, 15s throttle) and a WiFi+Data / WiFi-only segmented toggle (44px buttons) wired to `NetworkMonitor.setMode`. Updated en/es i18n + shell tests.
 - [x] **Setup reminders stay dismissed permanently per account** — Removed the auto-clear that deleted dismissals when a condition temporarily resolved (e.g. plugin disabled → re-enabled with key still missing). Dismissals persist under `td_setup_banner_dismissed:<userId>` and are never cleared; added an in-session fallback when the account identity isn't resolved yet.
+- [x] **Sidebar section/button misalignments** — Separators pinned to a 1px flex-basis so the generic tablist `flex: 1 1 0` can't stretch them into gaps or repaint rows; compact badges moved inside the 34px row (`bottom: -2px`); labels-mode section headings given a deterministic 18px track + overflow guard (kept the pinned 8px/4px margin contract); de-escalated `!important` specificity inversions that shrank the Dashboard home pill; compact category divider glow softened to a clean hairline.
+- [x] **Sidebar map icon missing (app-wide)** — The 🗺️ world-map emoji (U+1F5FA) renders as garbage tofu on some systems (LastResort fallback). Replaced every usage — raw glyph and escaped forms (`\uD83D\uDDFA`, `\u{1F5FA}`) — with the universally-rendered 🌍 globe across 49 source files (rail, MapPanel/QuickMap, favourites/discovery, stats/achievements, widgets, i18n en/es, plugin catalog) + test pins; regenerated the plugin catalog. Zero U+1F5FA bytes remain in source or any `public/` output.
 
 # Remaining
 
-## Celestial panel
 
-
-## Skyline panel
-
-- view options SHOW — Both / Moon / Day aren't working anymore, and Moon needs an icon
-- card view is great but it needs some extra table or info at the bottom of the cards
-- table view lacks CSS and style
-- we display double icons in the details — ✨✨ Golden Hour
-- we are not able to fetch images of simple things such as a golden hour
-- the Plan trip / Add to Google Calendar buttons aren't consistent with what we show in the lunar full panel → details
 
 ## Favourites panel
 
@@ -28,7 +20,4 @@
 - the `<div class="panel-field">… Category` select — we should have a shared list of categories, a single source of truth, shared with the discovery feature as well
 - Add Location option shows a way to add locations but it is not our canon. Our canon is the Set Home right panel — the Add Location option in the favourites panel should match it, for consistency
 
-- fix the misalginments  of the sidebar between teh sections and the sidebar buttons . see agents .md 
-
-- sidebar map icon is missing
 - Lifetime Stats needs to be redo and reskin with useful info, charts etc. including the hero panel as we do with

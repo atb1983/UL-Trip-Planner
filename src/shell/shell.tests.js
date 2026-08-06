@@ -325,7 +325,7 @@ function buildMockWindow({ search = '', localStorageState = {} } = {}) {
       rocket: '🚀',
       key: '🔑',
       wave: '👋',
-      map: '🗺️',
+      map: '🌍',
       close: '✕',
     },
   };

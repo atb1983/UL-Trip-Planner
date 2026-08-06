@@ -334,6 +334,10 @@
 }
 .lunar-page-btn--right { justify-content: center; }
 .lunar-page-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;

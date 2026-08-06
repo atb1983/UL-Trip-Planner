@@ -17,7 +17,7 @@
     var html =
       '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
-          '<span style="font-size:20px;">🗺️</span>' +
+          '<span style="font-size:20px;">🌍</span>' +
           '<div style="flex:1;min-width:0;">' +
             '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Route Map</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="at-insp-map-badge">--</div>' +

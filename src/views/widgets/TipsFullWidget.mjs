@@ -6,7 +6,7 @@
   'use strict';
 
   var TIPS = [
-    { icon: '🗺️', title: 'Check Trail Conditions', desc: 'Verify trail status, snow levels, and recent reports before heading out.' },
+    { icon: '🌍', title: 'Check Trail Conditions', desc: 'Verify trail status, snow levels, and recent reports before heading out.' },
     { icon: '⛈️', title: 'Weather Briefing', desc: 'Check forecast for duration of trip, especially high-elevation conditions.' },
     { icon: '📱', title: 'Share Itinerary', desc: 'Leave your trip plan with someone who can raise the alarm if you\'re overdue.' },
     { icon: '🛡️', title: 'Pack Safety Gear', desc: 'First aid kit, emergency shelter, fire starter, and personal locator beacon.' },

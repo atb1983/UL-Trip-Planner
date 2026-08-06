@@ -6,7 +6,7 @@
   'use strict';
 
   var TIPS = [
-    { icon: '🗺️', title: 'Route Navigation', desc: 'Download offline maps and GPX tracks before you lose signal. Mark waypoints for water sources and camp spots.' },
+    { icon: '🌍', title: 'Route Navigation', desc: 'Download offline maps and GPX tracks before you lose signal. Mark waypoints for water sources and camp spots.' },
     { icon: '⛈️', title: 'Weather Windows', desc: 'Plan high-exposure sections for morning hours when winds are typically calmer. Afternoon thunderstorms are common in alpine terrain.' },
     { icon: '💧', title: 'Water Management', desc: 'Identify water sources on your route. Carry capacity for at least one full day between refills. Treat all natural water.' },
     { icon: '🎒', title: 'Gear Redundancy', desc: 'Carry backup light source, extra fire starter, and a repair kit for critical gear. Duct tape wraps on trekking poles save trips.' },

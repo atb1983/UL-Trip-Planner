@@ -322,7 +322,7 @@
       + '</div>'
       + '<button class="sl-gps-btn" id="setloc-gps" type="button" aria-label="Use my current location">📍</button>'
       + (_isMapPluginEnabled()
-        ? '<button class="sl-map-btn" id="setloc-map" type="button" aria-label="Pick on map">🗺️</button>'
+        ? '<button class="sl-map-btn" id="setloc-map" type="button" aria-label="Pick on map">🌍</button>'
         : '')
       + '</div>'
       + '<div class="sl-validation-row" id="setloc-status" role="status" aria-live="polite">'

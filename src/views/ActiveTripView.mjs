@@ -2662,7 +2662,7 @@ function globalUpdateTripUI(canvas) {
 // #at-canvas-inspector as the content area.
 var AT_SIDE_ICONS = {
   briefing: '📋', weather: '⛅', gear: '🎒', journal: '📝',
-  map: '🗺️', celestial: '🌌', today: '☀️', score: '🎯',
+  map: '🌍', celestial: '🌌', today: '☀️', score: '🎯',
   timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
   pitch: '⛺', advisory: '🚩', 'trip-history': '📜',
   'gear-checklist': '🎒',

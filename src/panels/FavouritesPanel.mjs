@@ -862,7 +862,7 @@
             '</div></div>' : '');
     var headerActionsHtml = '<div class="fav-v2-header-actions">' +
         (hasHome ? '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' : '') +
-        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
+        (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
         overflowHtml +
       '</div>';
 
@@ -1720,7 +1720,7 @@
         // Row 1: Plan trip (full) + icon-only actions
         '<div class="fav-v2-detail-actions-primary">' +
           '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm fav-plan-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-id="' + (placeObj.id || '') + '" data-name="' + _esc(placeObj.name) + '">📍 Plan trip</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Open on map">🗺️</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Open on map">🌍</button>' +
           '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '" aria-label="Share">🔗</button>' +
           '<button type="button" class="panel-btn panel-btn-ghost fav-icon-btn fav-set-home-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" aria-label="Set as home">🏠</button>' +
         '</div>' +
@@ -1763,7 +1763,7 @@
             })) {
               return;
             } else if (typeof globalShowToast === 'function') {
-            globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
+            globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
           }
         });
       }
@@ -2407,7 +2407,7 @@
           })) {
             return;
           } else if (typeof globalShowToast === 'function') {
-          globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
+          globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
         }
       });
     });

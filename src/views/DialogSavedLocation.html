@@ -1061,7 +1061,7 @@
       <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)"
         aria-label="View all favorites on map" data-bk-action="view-all-saved"
         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;">
-        <span style="font-size: 14px;">🗺️</span>
+        <span style="font-size: 14px;">🌍</span>
         <span>View All on Map</span>
       </button>
     </div>
@@ -1123,7 +1123,7 @@
       </div>
       <button type="button" id="btnViewAllDiscovery" data-bk-action="view-all-discovery"
         style="height: 38px; padding: 0 14px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.22) 0%, rgba(142, 68, 173, 0.14) 100%); color: #fff; border: 1px solid rgba(155, 89, 182, 0.4); border-radius: 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;"
-        title="View all discovered spots on the in-app map (Pro)">🗺️ View All on Map</button>
+        title="View all discovered spots on the in-app map (Pro)">🌍 View All on Map</button>
     </div>
 
     <!-- Result list container. The JS populates this with skeleton
@@ -1240,7 +1240,7 @@
         ? window.parent.globalIsProUser()
         : true;
       if (!isProUser) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
         return;
       }
       const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
@@ -2087,7 +2087,7 @@
           ? window.parent.globalIsProUser()
           : true;
         if (!isProUser) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
           return;
         }
         const pending = (this.state && this.state.pendingDiscovery) || [];
@@ -2673,7 +2673,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
         // time that callback fired, the iframe's DOM had been
         // torn down and modern browsers would drop the deferred
         // call, leaving the user staring at nothing. A direct
-        // synchronous call matches the proven per-card 🗺️ button
+        // synchronous call matches the proven per-card 🌍 button
         // pattern (src/components/MapView.html expects this same call).
         if (window.parent && typeof window.parent.globalOpenMapView === 'function') {
           window.parent.globalOpenMapView(lat, lon, name);

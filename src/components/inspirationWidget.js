@@ -186,7 +186,7 @@
         } catch (_e) {}
         return false;
       } },
-    { key: 'routes', label: 'Saved Routes', icon: '🗺️',
+    { key: 'routes', label: 'Saved Routes', icon: '🌍',
       badges: ['SAVED ROUTE'],
       isEnabled: function () { return localStorage.getItem('insp_savedRoutes') !== 'false'; } },
     // Phase 155b PR-N — 'wisdom' category removed from the picker.
@@ -701,7 +701,7 @@
         if (!hasLastAdventure && !hasRealBasecamp) {
           if (inspSlot) inspSlot.innerHTML = `
             <div class="insp-cta-card" onclick="window.globalSendToBasecampSetup && window.globalSendToBasecampSetup()">
-              <div class="insp-cta-icon">🗺️</div>
+              <div class="insp-cta-icon">🌍</div>
               <div class="insp-cta-title">Set your basecamp</div>
               <div class="insp-cta-text">Pick the spot you head out from so we can suggest regional hikes, dark-sky walks, and moonlit adventures near you.</div>
               <button class="insp-cta-button" type="button">📍 SET BASECAMP</button>
@@ -825,7 +825,7 @@
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
 
         selectionPool.push({
-          badge: '🚀 NEW FRONTIER', icon: '🗺️', time: '1', activity: actType,
+          badge: '🚀 NEW FRONTIER', icon: '🌍', time: '1', activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
           text: `Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">${randomDist}km</span> run near <span class="insp-highlight-loc">${target.name.split(',')[0]}</span>?`,
           place: target, weight: frontierWeight, requiresGeo: true
@@ -999,7 +999,7 @@
               lon: hasCoords ? wp0.lon : userLon
             };
             selectionPool.push({
-              badge: '🗺️ SAVED ROUTE', icon: '🗺️',
+              badge: '🌍 SAVED ROUTE', icon: '🌍',
               time: String(srDays),
               activity: actKey,
               img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],

@@ -149,11 +149,11 @@ async function runTests() {
     const { sandbox } = buildSandbox({ noGenerator: true });
     const slot = buildSlot();
     sandbox.window.mountInspirationWidget(slot, {
-      data: { tag: 'Saved', title: 'Known place', sub: 'Use the saved idea.', emoji: '🗺️' }
+      data: { tag: 'Saved', title: 'Known place', sub: 'Use the saved idea.', emoji: '🌍' }
     });
 
     t.assert(slot._innerHTML.includes('Known place'), 'explicit data still renders');
-    t.assert(slot._innerHTML.includes('🗺️'), 'explicit fallback uses its supplied emoji');
+    t.assert(slot._innerHTML.includes('🌍'), 'explicit fallback uses its supplied emoji');
     t.assert(!slot._innerHTML.includes('background-image:url'), 'explicit fallback does not choose a random image');
   });
 

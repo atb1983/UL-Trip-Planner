@@ -272,7 +272,7 @@
   //      a no-op for extraction but still does the right thing (clears
   //      the container, appends the fragment).
   //   5. Post-mount rAF wires V2 init + recent-locations chips + the
-  //      read-card plan-trip-destination button. The 🗺️ map affordance
+  //      read-card plan-trip-destination button. The 🌍 map affordance
   //      uses V2's default click handler (Phase 152 PR-N2: prior
   //      inline-popover override was removed), routing to the
   //      full-screen globalOpenMapView.
@@ -351,7 +351,7 @@
       // (a) Initialize V2 component for prefix='home-v2'. Wires input
       //     + GPS + clear button + the live status widget below the
       //     field. Note: V2's globalInitLocationComponentV2 sets a
-      //     default `.onclick` on the 🗺️ button that opens the legacy
+      //     default `.onclick` on the 🌍 button that opens the legacy
       //     full-screen MapView — we override it in (c) below.
       try {
         if (typeof globalInitLocationComponentV2 === 'function') {
@@ -655,7 +655,7 @@
             '<button id="' + prefix + '-gps" type="button" class="loc-v2-icon-btn loc-v2-gps" ' +
               'title="Use device GPS" aria-label="Use device GPS">🛰️</button>' +
             '<button id="' + prefix + '-map" type="button" class="loc-v2-icon-btn" ' +
-              'title="Pick on map" aria-label="Pick on map">🗺️</button>' +
+              'title="Pick on map" aria-label="Pick on map">🌍</button>' +
             '<button id="' + prefix + '-clear" type="button" class="loc-v2-icon-btn loc-v2-icon-clear" ' +
               'title="Clear input" aria-label="Clear input" hidden>✕</button>' +
           '</div>' +
@@ -864,7 +864,7 @@
         var name = input.dataset.resolvedName || input.value;
         if (isNaN(lat) || isNaN(lon)) {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+            window.globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
           }
           return;
         }
@@ -1047,7 +1047,7 @@
   // PHASE 151 PR-N — Current Location panel (.clp-*) — body renderer +
   // lazy CSS inject. The inline map-picker popover (Phase 151/152) was
   // removed in Phase 152 PR-N2 teardown. Map affordance now routes
-  // through V2's default 🗺️ → globalOpenMapView (full-screen map view).
+  // through V2's default 🌍 → globalOpenMapView (full-screen map view).
   // ═══════════════════════════════════════════════════════════════════════════
   //
   // Two-section compact layout (single screen, no scroll) per user request
@@ -1060,13 +1060,13 @@
   //                                  widget for prefix='home' so the
   //                                  familiar 🛰️ GPS / ✕ Clear / VALIDATE
   //                                  affordances work out-of-the-box.
-  //                                  The 🗺️ map button keeps V2's default
+  //                                  The 🌍 map button keeps V2's default
   //                                  click handler ("open full-screen map
   //                                  view" — see globalInitLocationComponentV2
   //                                  mapBtn.onclick fallback). Phase 152
   //                                  PR-N2 removed the inline popover
   //                                  override; users get full-screen
-  //                                  globalOpenMapView on 🗺️ click.
+  //                                  globalOpenMapView on 🌍 click.
   //                                  Below the input: recent-locations
   //                                  chips via RecentLocations.html.
   // CSS scope: `.clp-*` namespace — no global stylesheet bleed. Tokens
@@ -1911,7 +1911,7 @@
   // .clp-popover* CSS rules, the .clp-edit-map-link chip CSS +
   // meta-row renderer, the dead grid col-span rule, and post-mount
   // wiring steps (c)/(e)/(f) in globalOpenCurrentLocationInline. Map
-  // affordance now routes through V2's default 🗺️ click handler in
+  // affordance now routes through V2's default 🌍 click handler in
   // globalInitLocationComponentV2, which calls globalOpenMapView
   // (the existing full-screen map view) AFTER VALIDATE first — UX
   // semantic changed: "validate-required → full-screen map" replaces
@@ -2245,7 +2245,7 @@
       // Fragment not loaded yet — show a one-shot toast so the user
       // sees why their click didn't open the modal.
       if (typeof globalShowToast === 'function') {
-        globalShowToast('🗺️ Loading map…', 'info');
+        globalShowToast('🌍 Loading map…', 'info');
       }
       try {
         await ensureMapFragmentReady();
@@ -3249,7 +3249,7 @@
   // promise resolves once; later callers receive the same cached value.
   //
   // Fired at module load (further down in this file) so the cache is
-  // warm before any user can click 🗺️. If unauthenticated at boot the
+  // warm before any user can click 🌍. If unauthenticated at boot the
   // request 302-redirects to /login.html and the catch populates the
   // cache with `{}` — the authed call from `globalUpdateUserInfo`'s
   // success handler below then refills it.

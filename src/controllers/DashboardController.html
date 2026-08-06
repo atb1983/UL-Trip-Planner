@@ -1482,7 +1482,7 @@ function globalRefreshDashboardExtras() {
       html += sectionHeader('Records');
       if (s.bestScore > 0) html += statRow('Best Score', `${s.bestScore}/100`, '🏅');
       if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
-      if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km`, '🗺️');
+      if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km`, '🌍');
       if (s.topLocation) html += statRow('Most Visited', `${s.topLocation[0]} (${s.topLocation[1]}×)`, '📍');
 
       // Activities section

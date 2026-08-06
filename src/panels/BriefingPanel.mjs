@@ -305,7 +305,7 @@ function _brBuildOverview(draft) {
     // 1) Route Map
     + '<div class="br-card">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">🗺️ Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title">🌍 Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
     +     '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
     +   '</div>'
     +   '<div class="br-route-mini">'

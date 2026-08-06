@@ -169,7 +169,7 @@ export const JournalService = {
     };
     if (j.gearRating) tech.push(gearMap[j.gearRating]);
 
-    if (tech.length > 0) parts.push(`On the technical side, ${tech.join(', while ')} 🗺️.`);
+    if (tech.length > 0) parts.push(`On the technical side, ${tech.join(', while ')} 🌍.`);
 
     // 4. Resource & Pack Management
     const resourceMap = {

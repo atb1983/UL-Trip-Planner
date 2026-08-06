@@ -56,7 +56,7 @@ var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span id="td-draft-pill-text" data-i18n="designer.header.draftSaved">Draft saved</span></span>
   <div class="row1">
-    <div class="peak" aria-hidden="true">🗺️</div>
+    <div class="peak" aria-hidden="true">🌍</div>
     <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
@@ -419,7 +419,7 @@ var MAP_PREVIEW_TEMPLATE = `
 <div class="td-insp-card">
   <div class="td-insp-head">
     <div class="h">
-      <span class="emoji" aria-hidden="true">🗺️</span>
+      <span class="emoji" aria-hidden="true">🌍</span>
       <span class="title" data-i18n="designer.insp.map.title">Map Preview</span>
     </div>
     <span class="ic" data-bind="insp-map-pill">📍 Pending</span>
