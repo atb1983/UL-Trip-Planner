@@ -1025,18 +1025,10 @@
 /* Hide MapView's own chrome in compact/read-only previews only.
    The full .mp-map is an editable surface and must retain Leaflet zoom,
    locate/fit/measure/reset controls, compass, and context actions. */
-#map-inline-container.mp-cond-map #map-view-modal .map-header,
-#map-inline-container.mp-cond-map #map-view-modal .map-footer,
-#map-inline-container.mp-cond-map #map-view-modal .map-elevation-profile,
-#map-inline-container.mp-cond-map #map-view-modal .map-toolbar,
 #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
 #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
 #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
 #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-#map-inline-container.map-readonly #map-view-modal .map-header,
-#map-inline-container.map-readonly #map-view-modal .map-footer,
-#map-inline-container.map-readonly #map-view-modal .map-elevation-profile,
-#map-inline-container.map-readonly #map-view-modal .map-toolbar,
 #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
 #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
 #map-inline-container.map-readonly #map-view-modal .map-compass-rose,
