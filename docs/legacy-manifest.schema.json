@@ -4,7 +4,7 @@
   "title": "Trip Dialed legacy migration manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "generated", "description", "dispositions", "entries", "patterns", "removed"],
+  "required": ["$schema", "generated", "description", "dispositions", "entries", "patterns", "generatedMappings", "removed"],
   "properties": {
     "$schema": { "type": "string", "minLength": 1 },
     "generated": { "type": "string", "minLength": 1 },
@@ -16,6 +16,7 @@
     },
     "entries": { "type": "array", "items": { "$ref": "#/$defs/activeEntry" } },
     "patterns": { "type": "array", "items": { "$ref": "#/$defs/pattern" } },
+    "generatedMappings": { "type": "array", "items": { "$ref": "#/$defs/generatedMapping" } },
     "removed": { "type": "array", "items": { "$ref": "#/$defs/removedEntry" } }
   },
   "$defs": {
@@ -54,6 +55,18 @@
         "risk": { "$ref": "#/$defs/risk" },
         "removalCondition": { "type": "string", "minLength": 1 },
         "phase": { "type": "string", "minLength": 1 }
+      }
+    },
+    "generatedMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "output", "kind", "owner", "verification"],
+      "properties": {
+        "source": { "$ref": "#/$defs/path" },
+        "output": { "$ref": "#/$defs/path" },
+        "kind": { "enum": ["bundle", "fragment", "style"] },
+        "owner": { "type": "string", "minLength": 1 },
+        "verification": { "type": "string", "minLength": 1 }
       }
     },
     "removedEntry": {

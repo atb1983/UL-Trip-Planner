@@ -12,7 +12,9 @@
  *   - paths stay inside the repository and are not duplicated;
  *   - entries have ownership, callers, replacement, risk, and removal data;
  *   - patterns have ownership, replacement, risk, and removal data;
- *   - every disposition used by an entry is declared (including canonical).
+ *   - every disposition used by an entry is declared (including canonical);
+ *   - declared source-to-generated mappings point to existing files, stay
+ *     inside the repository, and do not reuse a source or output path.
  *
  * Usage: node scripts/audit-legacy-manifest.mjs
  */
@@ -79,6 +81,34 @@ function validateRisk(value, label, errors) {
   }
 }
 
+function canonicalRepoPath(value, projectRoot) {
+  const resolvedRoot = path.resolve(projectRoot);
+  return path.relative(resolvedRoot, path.resolve(resolvedRoot, value)).replaceAll('\\', '/');
+}
+
+/**
+ * Read the build declarations rather than trusting the manifest to describe
+ * them correctly. The two build pipelines intentionally share these source /
+ * output contracts, so a mapping that points at another existing file must
+ * still fail the audit.
+ */
+function readConfiguredMappings(projectRoot) {
+  const configured = new Map();
+  const viteConfig = fs.readFileSync(path.join(projectRoot, 'vite.config.mjs'), 'utf8');
+  const legacyPipeline = fs.readFileSync(path.join(projectRoot, 'server', 'build-legacy-pipeline.js'), 'utf8');
+  const bundleBlock = viteConfig.match(/const HTML_BUNDLES = \[([\s\S]*?)\n\];/);
+  const bundlePattern = /input:\s*'([^']+)'\s*,\s*output:\s*'([^']+)'/g;
+  for (const match of (bundleBlock ? bundleBlock[1].matchAll(bundlePattern) : [])) {
+    configured.set(`bundle:${match[1]}`, `public/${match[2]}`);
+  }
+  const fragmentBlock = legacyPipeline.match(/const FRAGMENTS = \[([\s\S]*?)\n\];/);
+  const fragmentPattern = /source:\s*'([^']+)'\s*,\s*output:\s*'([^']+)'/g;
+  for (const match of (fragmentBlock ? fragmentBlock[1].matchAll(fragmentPattern) : [])) {
+    configured.set(`fragment:${match[1]}`, `public/${match[2]}`);
+  }
+  return configured;
+}
+
 /**
  * Validate a parsed legacy manifest.
  * @param {unknown} manifest
@@ -128,6 +158,58 @@ export function validateManifest(manifest, projectRoot = PROJECT_ROOT) {
     }
   }
   const knownDispositions = new Set(Object.keys(dispositions));
+
+  if (!Array.isArray(manifest.generatedMappings)) {
+    errors.push('generatedMappings must be an array');
+  }
+  const generatedMappings = Array.isArray(manifest.generatedMappings) ? manifest.generatedMappings : [];
+  const mappingSources = new Set();
+  const mappingOutputs = new Set();
+  const allowedMappingKinds = new Set(['bundle', 'fragment', 'style']);
+  const configuredMappings = readConfiguredMappings(projectRoot);
+  for (const [index, mapping] of generatedMappings.entries()) {
+    const label = `generatedMappings[${index}]`;
+    if (!isPlainObject(mapping)) {
+      errors.push(`${label} must be an object`);
+      continue;
+    }
+    const sourceInfo = validateRelativePath(mapping.source, `${label}.source`, projectRoot, errors);
+    const outputInfo = validateRelativePath(mapping.output, `${label}.output`, projectRoot, errors);
+    const canonicalSource = sourceInfo ? canonicalRepoPath(mapping.source, projectRoot) : null;
+    const canonicalOutput = outputInfo ? canonicalRepoPath(mapping.output, projectRoot) : null;
+    if (sourceInfo) {
+      if (mappingSources.has(canonicalSource)) errors.push(`${label}: duplicate source path: ${mapping.source}`);
+      mappingSources.add(canonicalSource);
+      if (!fs.existsSync(sourceInfo.resolved)) errors.push(`${label}: source path does not exist: ${mapping.source}`);
+      else if (!fs.statSync(sourceInfo.resolved).isFile()) errors.push(`${label}: source path is not a file: ${mapping.source}`);
+    }
+    if (outputInfo) {
+      if (mappingOutputs.has(canonicalOutput)) errors.push(`${label}: duplicate output path: ${mapping.output}`);
+      mappingOutputs.add(canonicalOutput);
+      if (!fs.existsSync(outputInfo.resolved)) errors.push(`${label}: generated output does not exist: ${mapping.output}`);
+      else if (!fs.statSync(outputInfo.resolved).isFile()) errors.push(`${label}: generated output is not a file: ${mapping.output}`);
+    }
+    if (mapping.source === mapping.output) errors.push(`${label}: source and output must be different paths`);
+    if (mapping.kind === 'bundle' || mapping.kind === 'fragment') {
+      const expectedOutput = configuredMappings.get(`${mapping.kind}:${canonicalRepoPath(mapping.source, projectRoot)}`);
+      if (!expectedOutput) {
+        errors.push(`${label}: source is not declared by the ${mapping.kind} build configuration: ${mapping.source}`);
+      } else if (canonicalRepoPath(mapping.output, projectRoot) !== expectedOutput) {
+        errors.push(`${label}: output does not match the ${mapping.kind} build configuration: expected ${expectedOutput}, got ${mapping.output}`);
+      }
+    } else if (mapping.kind === 'style') {
+      const styleSource = canonicalRepoPath(mapping.source, projectRoot);
+      const styleOutput = canonicalRepoPath(mapping.output, projectRoot);
+      if (styleSource !== 'src/styles/Styles.html' || styleOutput !== 'public/Styles.html') {
+        errors.push(`${label}: Styles mapping must be src/styles/Styles.html → public/Styles.html`);
+      }
+    }
+    if (!allowedMappingKinds.has(mapping.kind)) {
+      errors.push(`${label}: kind must be one of ${[...allowedMappingKinds].join(', ')}`);
+    }
+    requireString(mapping, 'owner', label, errors);
+    requireString(mapping, 'verification', label, errors);
+  }
 
   for (const collection of ['entries', 'patterns', 'removed']) {
     if (!Array.isArray(manifest[collection])) {
@@ -224,6 +306,7 @@ function main() {
 
   console.log(`[audit:legacy-manifest] OK — ${manifest.entries.length} active entries, `
     + `${manifest.patterns.length} patterns, ${manifest.removed.length} removed paths, `
+    + `${manifest.generatedMappings.length} generated mappings, `
     + `${Object.keys(manifest.dispositions).length} dispositions`);
 }
 

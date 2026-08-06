@@ -22,6 +22,8 @@ async function loadValidator() {
   assert.deepEqual(validateManifest(manifest), [], 'current legacy manifest is valid');
   assert.equal(manifest.entries.find(entry => entry.path === 'fixtures/loader-tips-content.mjs').disposition,
     'canonical', 'canonical disposition remains explicitly supported');
+  assert.ok(manifest.generatedMappings.some(mapping => mapping.source === 'src/views/index-shell.html'
+    && mapping.output === 'public/index.html'), 'canonical index bundle mapping is declared');
 
   const staleRemovedPath = cloneManifest(manifest);
   staleRemovedPath.removed[0].path = manifest.entries[0].path;
@@ -41,11 +43,47 @@ async function loadValidator() {
   assert.ok(outsideErrors.some(error => error.includes('must remain inside the repository')),
     'manifest paths must remain inside the repository');
 
+  const duplicateMapping = cloneManifest(manifest);
+  duplicateMapping.generatedMappings[1].output = duplicateMapping.generatedMappings[0].output;
+  const duplicateMappingErrors = validateManifest(duplicateMapping);
+  assert.ok(duplicateMappingErrors.some(error => error.includes('duplicate output path')),
+    'generated output paths must be unique');
+
+  const missingMappingOutput = cloneManifest(manifest);
+  missingMappingOutput.generatedMappings[0].output = 'public/not-generated.html';
+  const missingMappingErrors = validateManifest(missingMappingOutput);
+  assert.ok(missingMappingErrors.some(error => error.includes('generated output does not exist')),
+    'generated mapping outputs must exist');
+
+  const wrongExistingMappingOutput = cloneManifest(manifest);
+  wrongExistingMappingOutput.generatedMappings[0].output = 'public/landing.html';
+  const wrongExistingMappingErrors = validateManifest(wrongExistingMappingOutput);
+  assert.ok(wrongExistingMappingErrors.some(error => error.includes('output does not match the bundle build configuration')),
+    'existing but incorrect outputs must fail against build configuration');
+
+  const wrongExistingFragmentOutput = cloneManifest(manifest);
+  wrongExistingFragmentOutput.generatedMappings.find(mapping => mapping.kind === 'fragment').output = 'public/fragments/map-view.html';
+  const wrongExistingFragmentErrors = validateManifest(wrongExistingFragmentOutput);
+  assert.ok(wrongExistingFragmentErrors.some(error => error.includes('output does not match the fragment build configuration')),
+    'existing but incorrect fragment outputs must fail against build configuration');
+
+  const equivalentPathDuplicate = cloneManifest(manifest);
+  equivalentPathDuplicate.generatedMappings[1].output = 'public/./index.html';
+  const equivalentPathErrors = validateManifest(equivalentPathDuplicate);
+  assert.ok(equivalentPathErrors.some(error => error.includes('duplicate output path')),
+    'equivalent output path spellings must be treated as duplicates');
+
   const duplicatePattern = cloneManifest(manifest);
   duplicatePattern.patterns[1].id = duplicatePattern.patterns[0].id;
   const duplicatePatternErrors = validateManifest(duplicatePattern);
   assert.ok(duplicatePatternErrors.some(error => error.includes('duplicate pattern id')),
     'pattern identifiers must be unique');
+
+  const mappingSchemaInvalid = cloneManifest(manifest);
+  delete mappingSchemaInvalid.generatedMappings[0].verification;
+  const mappingSchemaErrors = validateManifest(mappingSchemaInvalid);
+  assert.ok(mappingSchemaErrors.some(error => error.includes('schema/generatedMappings/0 must have required property')),
+    'generated mappings must satisfy the manifest schema');
 
   const schemaInvalid = cloneManifest(manifest);
   delete schemaInvalid.description;

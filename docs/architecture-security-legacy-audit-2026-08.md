@@ -420,7 +420,7 @@ Landed 2026-08-05. Findings and outcome:
 Implemented first slice:
 
 - added `scripts/audit-legacy-manifest.mjs` as an executable validator;
-- added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, duplicate-pattern, and CLI regression coverage;
+- added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, duplicate-pattern, generated-mapping, and CLI regression coverage;
 - added the previously missing `docs/legacy-manifest.schema.json` referenced by the manifest;
 - wired `npm run audit:legacy-manifest` into `check:all`, `check:gates`, and the test suite;
 - changed the live `HydrationService` include to the explicit canonical `src/services/HydrationService.mjs` path;
@@ -437,7 +437,7 @@ Remaining tasks:
 - fail CI when a removed entry reappears without an explicit migration update;
 - add a direct source-to-generated mapping check for known public mirrors and fragments instead of relying only on the current mirror-pair heuristic.
 
-**Status:** partial. The manifest is now an executable inventory with path/disposition/metadata validation, and the known extensionless HydrationService source mapping is explicit and build-verified. Direct source-to-generated mapping checks, stronger metadata policy, caller/replacement validation, and removed-entry reappearance checks remain open; the HydrationService change is a narrow build-integrity slice, not closure of the whole PR-A2 scope.
+**Status:** partial. The manifest is now an executable inventory with path/disposition/metadata validation and explicit source-to-generated mappings for the five HTML bundles, three lazy fragments, and generated Styles entrypoint. The validator now checks mapping path safety, source/output existence, uniqueness, kind, and verification metadata. Caller/replacement validation, stronger metadata policy, and removed-entry reappearance checks remain open; this slice closes the direct mapping portion of PR-A2 but not the full governance scope.
 
 ### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 IN PROGRESS
 
@@ -712,7 +712,7 @@ The repository is not at that point yet. It is in a healthy but incomplete trans
 
 PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainView.html`, the five `src/components/Tab_*` files, `src/components/MissionResultsStepper.html`, `src/components/MainHeader.html`, and `js/app.init.mjs`; de-allowlisted `addAstroEventToCalendar` in `server/rpc/legacy.js` + `server/rpc-schemas.js`; removed the `app.init.mjs` exemption in `scripts/audit-test-coverage.mjs`; extended `scripts/audit-html-orphans.mjs` (missing-include-target check) + its tests; regenerated `scripts/gas-style-baseline.json` and `scripts/window-namespace-repo-baseline.json`; and updated this document. The initial audit itself added only this document.
 
-The 2026-08-06 PR-A2 follow-up changed `src/views/index-shell.html` to name `src/services/HydrationService.mjs` explicitly and added a focused include regression in `scripts/audit-html-orphans.tests.js`. It does not claim the broader PR-A2 source-to-generated mapping work is complete.
+The 2026-08-06 PR-A2 follow-up changed `src/views/index-shell.html` to name `src/services/HydrationService.mjs` explicitly and added a focused include regression in `scripts/audit-html-orphans.tests.js`. The subsequent mapping slice added manifest-backed checks for the HTML bundle, fragment, and Styles source-to-generated relationships; caller/replacement validation and removed-entry reappearance checks remain open.
 
 The 2026-08-06 PR-A6 continuation removed `src/views/ResultDisplayView.html` from the application, migrated DashboardController/index-shell refresh and resume callers to `globalEnterTripMode()`, moved the surviving weather-style helpers into `src/utils/UiRenderers.html`, and added shell assertions preventing the renderer from returning. The follow-up caller slice migrated active-trip Journal, Situation Report, and rail navigation callers to `globalEnterTripMode()`; Environment navigation intentionally remains on the mode-neutral compatibility adapter because it is also reachable from dashboard contexts. The next cleanup removed the last active `#result-view` DOM/style guards from NavigationController and DashboardController, leaving only the compatibility adapter itself. `TripCommonCard.html` remains an active shared mission-card module.
 

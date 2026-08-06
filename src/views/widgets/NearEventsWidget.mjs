@@ -650,6 +650,11 @@
       _recent = persisted;
     }
     var fresh = _snapshotFresh(_recent, fetchLocKey);
+    // Diagnostic (dev only): makes the guard's engagement visible in the
+    // console so it's easy to confirm a remount is NOT re-firing RPCs.
+    if (fresh && typeof window !== 'undefined' && window.__bootLog) {
+      try { window.__bootLog('NE-GUARD', 'served from snapshot/cache (0 RPCs) @' + fetchLocKey); } catch (_) {}
+    }
 
     var weatherPromise, astroPromise;
     if (fresh) {
