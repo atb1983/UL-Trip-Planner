@@ -2538,6 +2538,27 @@
         }
         window.globalApplyPlugins && window.globalApplyPlugins();
         emitPluginToggled(catalog.map(function (p) { return p.id; }));
+        // Bulk-action confirmation toast (PR-N parity with the per-widget
+        // hide toast in WidgetActionMenu). The Enable All / Disable All
+        // buttons change a LOT of surfaces at once, so a toast makes the
+        // outcome explicit instead of leaving the user to notice the
+        // dashboard/rail/widgets change silently.
+        if (typeof window.globalShowToast === 'function') {
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+          if (enabling) {
+            window.globalShowToast(
+              t('preferences.plugins.enableAll.toast', '✓ All extensions enabled'),
+              t('preferences.plugins.enableAll.toast.desc', 'You can disable any of them individually anytime.'),
+              { variant: 'success', duration: 4000 }
+            );
+          } else {
+            window.globalShowToast(
+              t('preferences.plugins.disableAll.toast', '✕ All extensions disabled'),
+              t('preferences.plugins.disableAll.toast.desc', 'Re-enable any of them from this panel anytime.'),
+              { variant: 'warning', duration: 4000 }
+            );
+          }
+        }
         const content = document.querySelector('[data-pref-content]');
         if (content) {
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {

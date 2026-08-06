@@ -545,6 +545,20 @@
     grid-template-columns: 0 1fr auto;
   }
 
+  /* When auto-hide reveals the rail, give the canvas its real left track
+     back instead of leaving dashboard-canvas-zone underneath the sliding
+     sidebar. The rail remains a fixed overlay for the animation, but the
+     canvas reflows to the right while the rail is visible; collapsing the
+     rail restores the full-width canvas. Include the peek/focus states so
+     the reflow starts with the reveal rather than after the pointer reaches
+     the rail. */
+  #shell.sidebar-auto-hide.active-new-shell:has(#shell-rail:hover),
+  #shell.sidebar-auto-hide.active-new-shell:has(#shell-rail:focus-within),
+  #shell.sidebar-auto-hide.active-new-shell:has(.sidebar-edge-tab--peek:hover),
+  #shell.sidebar-auto-hide.active-new-shell:has(.sidebar-edge-tab--peek:focus) {
+    grid-template-columns: var(--shell-rail-w) 1fr auto;
+  }
+
   /* Auto-hide: the rail leaves the grid (column collapsed to 0 via
      grid-template-columns) and becomes a fixed overlay that slides in
      from the left edge. Width inherits the rail's real width

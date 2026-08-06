@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trip Dialed — Next-level Sidebar Mockup</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c16;
+      --bg-soft: #0c1220;
+      --surface: #111a2a;
+      --surface-2: #152238;
+      --surface-3: #1b2a42;
+      --line: rgba(148, 163, 184, .16);
+      --line-soft: rgba(148, 163, 184, .09);
+      --text: #f8fafc;
+      --muted: #90a2bc;
+      --faint: #5e708a;
+      --accent: #55e0b1;
+      --accent-2: #38bdf8;
+      --purple: #a78bfa;
+      --amber: #fbbf24;
+      --danger: #fb7185;
+      --sidebar-width: 284px;
+      --radius: 18px;
+      --shadow: 0 24px 80px rgba(0, 0, 0, .38);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 980px;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 72% 8%, rgba(56, 189, 248, .11), transparent 28rem),
+        radial-gradient(circle at 45% 100%, rgba(85, 224, 177, .08), transparent 28rem),
+        var(--bg);
+    }
+    button { font: inherit; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .demo-shell { display: grid; grid-template-columns: var(--sidebar-width) 1fr; min-height: 100vh; transition: grid-template-columns .34s cubic-bezier(.2,.8,.2,1); }
+    .demo-shell.compact { --sidebar-width: 82px; }
+
+    /* Sidebar */
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 18px 12px 14px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(22, 34, 54, .98), rgba(10, 16, 29, .99)),
+        var(--surface);
+      border-right: 1px solid rgba(148, 163, 184, .18);
+      box-shadow: 20px 0 70px rgba(0, 0, 0, .18);
+    }
+    .sidebar::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 180px;
+      pointer-events: none;
+      background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 68%);
+    }
+    .sidebar > * { position: relative; z-index: 1; }
+
+    .brand-row { display: flex; align-items: center; gap: 11px; padding: 2px 8px 18px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px;
+      border: 1px solid rgba(85, 224, 177, .35); border-radius: 13px;
+      background: linear-gradient(145deg, rgba(85,224,177,.24), rgba(56,189,248,.12));
+      box-shadow: 0 8px 22px rgba(85, 224, 177, .13), inset 0 1px rgba(255,255,255,.12);
+      font-size: 19px;
+    }
+    .brand-copy { min-width: 0; }
+    .brand-name { font-size: 13px; font-weight: 850; letter-spacing: .3px; }
+    .brand-sub { margin-top: 3px; color: var(--faint); font-size: 9px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; }
+    .compact .brand-copy { display: none; }
+    .compact .brand-row { justify-content: center; padding-inline: 0; }
+
+    .section-label { display: flex; align-items: center; gap: 8px; margin: 8px 10px 7px; color: var(--faint); font-size: 9px; font-weight: 850; letter-spacing: 1.35px; text-transform: uppercase; white-space: nowrap; }
+    .section-label::after { content: ""; height: 1px; flex: 1; background: var(--line-soft); }
+    .compact .section-label { justify-content: center; margin-inline: 0; font-size: 0; }
+    .compact .section-label::before { content: "•"; color: var(--accent); font-size: 13px; }
+    .compact .section-label::after { display: none; }
+
+    .home-card {
+      position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 62px;
+      padding: 10px 12px; color: var(--text); text-align: left; cursor: pointer;
+      border: 1px solid rgba(85, 224, 177, .4); border-radius: 16px;
+      background: linear-gradient(135deg, rgba(85,224,177,.18), rgba(56,189,248,.09) 70%, rgba(255,255,255,.03));
+      box-shadow: 0 12px 28px rgba(30, 190, 148, .11), inset 0 1px rgba(255,255,255,.1);
+      transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .home-card:hover { transform: translateY(-1px); border-color: rgba(85,224,177,.7); background: linear-gradient(135deg, rgba(85,224,177,.25), rgba(56,189,248,.12)); }
+    .home-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; background: rgba(4, 18, 30, .36); font-size: 20px; }
+    .home-copy { min-width: 0; }
+    .home-title { display: block; font-size: 12px; font-weight: 850; letter-spacing: .15px; }
+    .home-meta { display: block; margin-top: 4px; color: rgba(216, 255, 242, .67); font-size: 10px; font-weight: 650; }
+    .home-chevron { margin-left: auto; color: var(--accent); font-size: 18px; opacity: .85; }
+    .compact .home-card { justify-content: center; min-height: 56px; padding: 8px; }
+    .compact .home-copy, .compact .home-chevron { display: none; }
+
+    .nav-scroll { flex: 1; min-height: 0; margin-top: 6px; padding: 0 2px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.2) transparent; }
+    .nav-group { display: grid; gap: 4px; }
+    .nav-item {
+      position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 7px 10px;
+      color: var(--muted); text-decoration: none; text-align: left; cursor: pointer;
+      border: 1px solid transparent; border-radius: 13px; background: transparent;
+      transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+    }
+    .nav-item:hover { color: var(--text); background: rgba(255,255,255,.055); border-color: var(--line-soft); transform: translateX(2px); }
+    .nav-item.active { color: var(--text); border-color: rgba(56,189,248,.25); background: linear-gradient(90deg, rgba(56,189,248,.16), rgba(56,189,248,.045)); }
+    .nav-item.active::before { content: ""; position: absolute; left: -3px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 4px 4px 0; background: linear-gradient(180deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px rgba(85,224,177,.55); }
+    .nav-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; background: rgba(255,255,255,.045); font-size: 16px; }
+    .active .nav-icon { background: rgba(56,189,248,.15); }
+    .nav-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+    .nav-name { font-size: 11px; font-weight: 750; white-space: nowrap; }
+    .nav-hint { color: var(--faint); font-size: 9px; font-weight: 600; white-space: nowrap; }
+    .nav-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; color: #dffcf4; font-size: 9px; font-weight: 900; line-height: 1; border: 1px solid rgba(85,224,177,.28); border-radius: 999px; background: rgba(85,224,177,.14); }
+    .nav-badge.amber { color: #fff5d1; border-color: rgba(251,191,36,.28); background: rgba(251,191,36,.14); }
+    .nav-badge.purple { color: #eee7ff; border-color: rgba(167,139,250,.3); background: rgba(167,139,250,.14); }
+    .compact .nav-item { justify-content: center; min-height: 48px; padding: 8px; }
+    .compact .nav-copy, .compact .nav-badge { display: none; }
+    .compact .nav-item.active::before { left: -2px; }
+
+    .separator { height: 1px; margin: 14px 10px; background: linear-gradient(90deg, transparent, rgba(148,163,184,.25), transparent); }
+    .compact .separator { margin-inline: 5px; }
+
+    .mission-card { display: flex; align-items: center; gap: 10px; margin: 0 2px 12px; padding: 10px; border: 1px solid var(--line-soft); border-radius: 14px; background: rgba(255,255,255,.035); }
+    .mission-orb { display: grid; place-items: center; width: 31px; height: 31px; flex: 0 0 31px; border-radius: 10px; background: rgba(167,139,250,.14); font-size: 15px; }
+    .mission-copy { min-width: 0; }
+    .mission-kicker { color: var(--purple); font-size: 8px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+    .mission-title { margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
+    .mission-progress { width: 100%; height: 3px; margin-top: 6px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.08); }
+    .mission-progress i { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--purple), var(--accent-2)); }
+    .compact .mission-card { justify-content: center; padding: 8px; }
+    .compact .mission-copy { display: none; }
+
+    .sidebar-footer { margin-top: auto; padding-top: 11px; border-top: 1px solid var(--line); }
+    .pref-item { color: var(--muted); }
+    .pref-item .nav-icon { background: rgba(255,255,255,.06); }
+    .pref-item:hover { color: var(--text); }
+    .profile-row { display: flex; align-items: center; gap: 9px; margin: 9px 6px 0; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+    .avatar { display: grid; place-items: center; width: 27px; height: 27px; flex: 0 0 27px; border: 1px solid rgba(56,189,248,.35); border-radius: 50%; background: linear-gradient(135deg, rgba(56,189,248,.25), rgba(167,139,250,.2)); font-size: 11px; font-weight: 850; }
+    .profile-copy { min-width: 0; }
+    .profile-name { font-size: 10px; font-weight: 800; }
+    .profile-status { margin-top: 2px; color: var(--accent); font-size: 8px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
+    .compact .profile-row { justify-content: center; margin-inline: 0; }
+    .compact .profile-copy { display: none; }
+
+    /* Canvas used to compare the rail treatment in context. */
+    .canvas { min-width: 0; padding: 34px clamp(28px, 6vw, 90px); background: radial-gradient(circle at 80% 20%, rgba(56,189,248,.07), transparent 24rem); }
+    .canvas-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+    .eyebrow { color: var(--accent); font-size: 10px; font-weight: 900; letter-spacing: 1.6px; text-transform: uppercase; }
+    h1 { max-width: 680px; margin: 10px 0 12px; font-size: clamp(34px, 5vw, 64px); line-height: .98; letter-spacing: -2.8px; }
+    .intro { max-width: 620px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .toolbar { display: flex; gap: 8px; }
+    .toolbar button { padding: 9px 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.04); cursor: pointer; }
+    .toolbar button:hover { color: var(--text); border-color: rgba(85,224,177,.4); }
+    .showcase { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; max-width: 900px; margin-top: 54px; }
+    .card { min-height: 165px; padding: 18px; border: 1px solid var(--line-soft); border-radius: 18px; background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); box-shadow: var(--shadow); }
+    .card-icon { font-size: 23px; }
+    .card h2 { margin: 26px 0 7px; font-size: 14px; }
+    .card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; max-width: 900px; margin-top: 36px; }
+    .legend span { padding: 6px 9px; color: var(--muted); font-size: 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="demo-shell" id="demo-shell">
+    <aside class="sidebar" aria-label="Trip Dialed sidebar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">🧭</div>
+        <div class="brand-copy"><div class="brand-name">TRIP DIALED</div><div class="brand-sub">Ultralight workspace</div></div>
+      </div>
+
+      <div class="section-label">Command center</div>
+      <button class="home-card" type="button" aria-current="page" title="Dashboard">
+        <span class="home-icon" aria-hidden="true">⌂</span>
+        <span class="home-copy"><span class="home-title">Dashboard</span><span class="home-meta">Your expedition overview</span></span>
+        <span class="home-chevron" aria-hidden="true">›</span>
+      </button>
+
+      <div class="nav-scroll">
+        <div class="section-label">Plan &amp; prepare</div>
+        <nav class="nav-group" aria-label="Plan and prepare">
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">✏️</span><span class="nav-copy"><span class="nav-name">Trip Designer</span><span class="nav-hint">Build your next route</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🎒</span><span class="nav-copy"><span class="nav-name">Gear</span><span class="nav-hint">Pack lighter</span><span class="nav-badge" aria-label="12 gear items">12</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">⚖️</span><span class="nav-copy"><span class="nav-name">Pack Optimizer</span><span class="nav-hint">Logic tuned for you</span><span class="nav-badge amber" aria-label="3 recommendations">3</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">👥</span><span class="nav-copy"><span class="nav-name">Crew</span><span class="nav-hint">Coordinate together</span></span></button>
+        </nav>
+
+        <div class="separator" role="separator"></div>
+        <div class="section-label">Explore &amp; review</div>
+        <nav class="nav-group" aria-label="Explore and review">
+          <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-copy"><span class="nav-name">Map</span><span class="nav-hint">Routes and places</span><span class="nav-badge purple" aria-label="2 saved routes">2</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">📋</span><span class="nav-copy"><span class="nav-name">Trip History</span><span class="nav-hint">Your trail record</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🌙</span><span class="nav-copy"><span class="nav-name">Skytime</span><span class="nav-hint">Sun, moon, stars</span></span></button>
+          <button class="nav-item" type="button"><span class="nav-icon" aria-hidden="true">🧩</span><span class="nav-copy"><span class="nav-name">Widgets</span><span class="nav-hint">Shape your dashboard</span></span></button>
+        </nav>
+
+        <div class="separator" role="separator"></div>
+        <div class="mission-card" aria-label="Trip progress: 68 percent">
+          <div class="mission-orb" aria-hidden="true">⛰️</div>
+          <div class="mission-copy"><div class="mission-kicker">Next milestone</div><div class="mission-title">Dial in your summer kit</div><div class="mission-progress"><i></i></div></div>
+        </div>
+      </div>
+
+      <footer class="sidebar-footer">
+        <button class="nav-item pref-item" type="button"><span class="nav-icon" aria-hidden="true">⚙️</span><span class="nav-copy"><span class="nav-name">Preferences</span><span class="nav-hint">Workspace settings</span></span></button>
+        <div class="profile-row"><div class="avatar" aria-hidden="true">AS</div><div class="profile-copy"><div class="profile-name">Alex's workspace</div><div class="profile-status">● Synced just now</div></div></div>
+      </footer>
+    </aside>
+
+    <main class="canvas">
+      <div class="canvas-top"><div><div class="eyebrow">Sidebar concept · 02</div><h1>A calmer rail for serious planning.</h1><p class="intro">This direction gives the sidebar a stronger information hierarchy: Home is an unmistakable command center, content is grouped by intent, separators create rhythm, and Preferences stays anchored to the bottom where users expect it.</p></div><div class="toolbar"><button id="compact-toggle" type="button" aria-pressed="false">Collapse rail</button></div></div>
+      <section class="showcase" aria-label="Sidebar design principles">
+        <article class="card"><div class="card-icon">⌂</div><h2>Home has a destination feel</h2><p>A larger, persistent home card creates a clear return point without competing with the working navigation.</p></article>
+        <article class="card"><div class="card-icon">✦</div><h2>Separators carry meaning</h2><p>Intent-based groups reduce scanning load while subtle rules preserve the compact, professional feel.</p></article>
+        <article class="card"><div class="card-icon">⚙️</div><h2>Preferences stays grounded</h2><p>The settings anchor is visually separated and bottom-pinned, away from high-frequency navigation.</p></article>
+      </section>
+      <div class="legend" aria-label="Design details"><span>✓ 44px touch targets</span><span>✓ keyboard focus states</span><span>✓ compact mode preserved</span><span>✓ badges remain secondary</span><span>✓ reduced-motion ready</span></div>
+    </main>
+  </div>
+  <script>
+    const shell = document.getElementById('demo-shell');
+    const toggle = document.getElementById('compact-toggle');
+    toggle.addEventListener('click', () => {
+      const compact = shell.classList.toggle('compact');
+      toggle.textContent = compact ? 'Expand rail' : 'Collapse rail';
+      toggle.setAttribute('aria-pressed', String(compact));
+    });
+  </script>
+</body>
+</html>

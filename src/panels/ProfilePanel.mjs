@@ -142,11 +142,15 @@
     var tierCls = p.isPro ? 'prof-tier-badge--pro' : (p.isDeveloper ? 'prof-tier-badge--dev' : '');
 
     // ── Condensed view ──
+    // PR-N simplification: the condensed sheet is a read-only identity card.
+    // Edit / Sign out are full-view actions (they were duplicated here and
+    // made the small sheet cluttered); dummy placeholder data (default
+    // level 'Explorer', default activity 'Hiking') is no longer rendered.
     var html = '<div class="sheet-condensed">'
       + '<div class="prof-condensed-hero">'
       + '<span class="prof-condensed-icon" aria-hidden="true">👤</span>'
       + '<div class="prof-condensed-title">' + _t('panel.profile.title', 'User Profile') + '</div>'
-      + '<div class="prof-condensed-sub">' + _esc(p.level) + ' · ' + tierLabel + ' ' + _t('panel.profile.member', 'Member') + '</div>'
+      + '<div class="prof-condensed-sub">' + tierLabel + ' ' + _t('panel.profile.member', 'Member') + '</div>'
       + '</div>';
 
     // Condensed avatar row — show photo or initial
@@ -158,11 +162,10 @@
       + '<div class="prof-condensed-info">'
       +   '<div class="prof-condensed-name">' + _esc(p.displayName) + '</div>'
       +   '<div class="prof-condensed-email">' + _esc(p.email || _t('panel.profile.noEmail', 'No email linked')) + '</div>'
-      +   '<div class="prof-condensed-activity">📍 ' + _t('panel.profile.activity', 'Activity') + ': ' + _esc(p.activity) + '</div>'
       + '</div>'
       + '</div>';
 
-    // Mini Stats
+    // Mini Stats (real repository data — trips / distance / elevation)
     html += '<div class="prof-mini-stats"><div class="prof-mini-grid">'
       + '<div class="prof-mini-stat"><div class="prof-mini-val">' + p.tripsCount + '</div><div class="prof-mini-lbl">' + _t('panel.profile.trips', 'Trips') + '</div></div>'
       + '<div class="prof-mini-stat"><div class="prof-mini-val prof-mini-val--accent">' + p.totalKm + '</div><div class="prof-mini-lbl">' + _t('panel.profile.km', 'Total km') + '</div></div>'
@@ -177,17 +180,19 @@
         + '</div>';
     }
 
-    // Quick action buttons in condensed view
-    html += '<div class="prof-condensed-actions">'
-      + '<button type="button" class="prof-form-btn prof-form-btn--ghost prof-cond-btn" id="profile-cond-edit">✏️ ' + _t('panel.common.edit', 'Edit') + '</button>'
-      + '<button type="button" class="prof-form-btn prof-form-btn--ghost prof-cond-btn" id="profile-cond-signout">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
-      + '</div>'
-      + '<button type="button" class="panel-open-full-btn" id="profile-panel-open-full">'
+    // Open full profile — the ONLY action on the condensed sheet (Edit and
+    // Sign out live in the full view / topbar instead).
+    html += '<button type="button" class="panel-open-full-btn" id="profile-panel-open-full">'
       + '<span aria-hidden="true">⛶</span> ' + _t('panel.profile.openFull', 'Edit Profile & Settings') + '</button>'
       + '</div>';
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only prof-full">';
+
+    // Home location is read once up front so the handle (mockup parity:
+    // `@handle · email · 📍 Lone Pine, CA`) and the CTA below share it.
+    var home = _readHomeLocation();
+    var hasHome = _hasHomeLocation();
 
     // Profile Header Card (mockup hero) — show photo or initial
     html += '<div class="prof-header-card">'
@@ -197,7 +202,9 @@
       + '</div>'
       + '<div class="prof-meta">'
       +   '<div class="prof-name">' + _esc(p.displayName) + '</div>'
-      +   (p.displayName ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + '</div>' : '<div class="prof-handle">' + _esc(p.email) + '</div>')
+      +   (p.displayName
+          ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
+          : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>')
       +   '<div class="prof-stats-row">'
       +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
       +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
@@ -211,8 +218,6 @@
       + '</div>';
 
     // Home base CTA below hero (canonical pattern — matches LunarForecastPanel)
-    var home = _readHomeLocation();
-    var hasHome = _hasHomeLocation();
     html += '<div class="prof-location-cta' + (hasHome ? '' : ' prof-location-cta--unset') + '" id="prof-location-cta" role="button" tabindex="0" aria-label="' + (hasHome ? _t('panel.profile.changeLoc', 'Change home location') : _t('panel.profile.setLoc', 'Set home location')) + '">'
       + '<div class="prof-location-cta-icon" aria-hidden="true">📍</div>'
       + '<div class="prof-location-cta-body">'
@@ -339,15 +344,9 @@
       });
     }
 
-    // Condensed quick actions
-    var condEdit = slotEl.querySelector('#profile-cond-edit');
-    if (condEdit) {
-      condEdit.addEventListener('click', function () { _openEditPanel(); });
-    }
-    var condSignout = slotEl.querySelector('#profile-cond-signout');
-    if (condSignout) {
-      condSignout.addEventListener('click', function () { _signOut(); });
-    }
+    // Condensed sheet is intentionally action-free (PR-N): Edit and
+    // Sign out only live in the full view / topbar, so the condensed
+    // identity card stays simple.
 
     // Home location CTA (canonical pattern)
     var homeCta = slotEl.querySelector('#prof-location-cta');

@@ -2216,6 +2216,13 @@ async function runTests() {
       'auto-hide collapses the GRID column (grid-template-columns: 0 1fr auto) so the canvas reclaims the space');
     t.assert(/sidebar-auto-hide #shell-rail\s*\{[^}]*width:\s*var\(--shell-rail-w,\s*56px\)/.test(shellHtml),
       'auto-hide overlay width keeps var(--shell-rail-w, 56px) so the revealed rail stays visible');
+    // When the fixed rail is revealed, restore its real grid track so the
+    // dashboard canvas reflows beside it instead of painting underneath it.
+    // The collapsed 0px track remains the default while the rail is hidden.
+    t.assert(/sidebar-auto-hide\.active-new-shell:has\(#shell-rail:hover\)[\s\S]*?grid-template-columns:\s*var\(--shell-rail-w\)\s+1fr\s+auto/.test(shellHtml),
+      'revealed auto-hide rail restores the real rail grid track so dashboard-canvas-zone stays beside the sidebar');
+    t.assert(/sidebar-auto-hide\.active-new-shell:has\(\.sidebar-edge-tab--peek:hover\)[\s\S]*?grid-template-columns:\s*var\(--shell-rail-w\)\s+1fr\s+auto/.test(shellHtml),
+      'hovering the full-height peek strip reflows the canvas before the rail covers it');
 
     // (b) Runtime: defaults + setters persist and re-apply shell classes.
     // Seed a pro tier: the sidebar-enabled default is tier-aware, so an
