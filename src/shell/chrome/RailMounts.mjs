@@ -4,19 +4,17 @@
  *
  * Registers the left-rail chrome with the shell registry. Per the §7
  * spec: "Rail icons route to the existing modals (no behavior change
- * yet)" — the 4 tab buttons activate the existing tab/modal system via
- * `window.globalSwitchMainTab(tabId)` which already lives in the
- * legacy tab handlers. Canvas re-mount per tab (the real shell-rail
- * affordance) is deferred to P2.1 / P3.1 / P4.1.
+ * yet)" — the 4 tab buttons enter the active-trip workspace through
+ * `window.globalEnterTripMode(tabId)`, the compatibility seam that
+ * delegates to the modern shell panels. Canvas re-mount per tab (the
+ * real shell-rail affordance) is deferred to P2.1 / P3.1 / P4.1.
  *
  * Mount function flow:
  *   1. Set the slot's innerHTML to the rail markup (string template —
  *      greppable + testable).
- *   2. Wire each button's onClick → `globalSwitchMainTab(tabId)`. The
- *      legacy function was the canonical entry point for tab switching
- *      pre-P1.3 — using it here means the rail activates the EXACT
- *      same flow the legacy 5-tab result view used, so behavior is
- *      unchanged.
+ *   2. Wire each button's onClick → `globalEnterTripMode(tabId)`. The
+ *      compatibility seam resolves legacy tab names to the modern panel
+ *      registry, so the rail does not depend on the retired result view.
  *   3. Subscribe to `globalShellMode.onChange()` so the rail updates
  *      its selected-tab indicator if mode flips (defer — only matters
  *      when P4.1 wires the canvas swap; for P1.3 we leave the
@@ -639,9 +637,9 @@ function globalMountRail(container) {
 
     // Wire click handlers — different per mode.
     if (isDashboard) {
-      // Dashboard tabs: route through the legacy globalChangeStep which
-      // drives the existing modal/panel system (same contract as the
-      // legacy db-sidebar-nav-overview items).
+      // Dashboard tabs use the shell's current panel/mode seams. The
+      // compatibility globalChangeStep path remains only for the inline
+      // dashboard/setup controls that have no panel adapter yet.
       // stepMap: legacy fallback for non-panel tabs. After P5.x panel
       // extraction + the gear fix (this PR), only 'overview' + 'trips'
       // remain reachable. crew/favourites/gear/trip-history all have

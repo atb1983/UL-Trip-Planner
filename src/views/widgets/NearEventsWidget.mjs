@@ -509,8 +509,59 @@
   //    log — the invocation itself was still doubled).
   var _recent = { locKey: null, weather: null, astro: null, fetchedAt: 0 };
   var _inflight = null;
+  // FRESH_WINDOW_MS is the FALLBACK freshness window for snapshots written
+  // before the TTL-aligned guard (legacy sessionStorage blobs without ttl
+  // metadata). New snapshots store the cache TTLs they were fetched under and
+  // are considered fresh for as long as the AppCache entry they mirror would
+  // still be served. This is what actually stopped the redundant cachedRpc
+  // invocations: the 5-minute window expired between dashboard re-mounts
+  // (mode flips, plugin toggles, config toggles), so every remount re-fired
+  // BOTH RPCs even though AppCache had valid data.
   var FRESH_WINDOW_MS = 5 * 60 * 1000;
   var SNAPSHOT_KEY = 'td_ne_recent_snapshot';
+
+  // Cache TTLs come from the cachedRpc policy registry when available (the
+  // single source of truth in js/cached-rpc.mjs) — the hardcoded fallbacks
+  // mirror METHOD_POLICIES only when the registry is absent (test sandbox).
+  var _policyTtls = { weather: 21600, astro: 43200 };
+  try {
+    if (typeof window !== 'undefined' && window.cachedRpc &&
+        typeof window.cachedRpc.getCachePolicies === 'function') {
+      var pol = window.cachedRpc.getCachePolicies();
+      if (pol && pol.getCurrentWeather && typeof pol.getCurrentWeather.ttl === 'number') {
+        _policyTtls.weather = pol.getCurrentWeather.ttl;
+      }
+      if (pol && pol.getAstroEventsData && typeof pol.getAstroEventsData.ttl === 'number') {
+        _policyTtls.astro = pol.getAstroEventsData.ttl;
+      }
+    }
+  } catch (_) { /* sandbox/registry-less environments keep the fallbacks */ }
+  var WEATHER_TTL_S = _policyTtls.weather;
+  var ASTRO_TTL_S = _policyTtls.astro;
+
+  function _readCacheSnapshot(fetchLoc, fetchLocKey) {
+    // AppCache is the canonical freshness authority for weather/astro data.
+    // When both payloads are still cached (unexpired), a mount can render
+    // straight from the cache without touching cachedRpc at all. Returns the
+    // snapshot-shaped object, or null when either payload is missing/expired.
+    // NOTE: the cache-derived snapshot is fresh BY DEFINITION (fetchedAt is
+    // set to now) — the AppCache TTL check happens inside AppCache.get, so a
+    // returned payload is always within its TTL window.
+    try {
+      if (typeof window === 'undefined' || !window.AppCache ||
+          typeof window.AppCache.get !== 'function') return null;
+      fetchLoc = fetchLoc || getLocation();
+      var params = { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' };
+      var weather = window.AppCache.get('getCurrentWeather', params);
+      if (!weather || typeof weather !== 'object') return null;
+      var astro = window.AppCache.get('getAstroEventsData', params);
+      if (!astro || typeof astro !== 'object') return null;
+      return {
+        locKey: fetchLocKey || _locationKey(fetchLoc),
+        weather: weather, astro: astro, fetchedAt: Date.now()
+      };
+    } catch (_) { return null; }
+  }
 
   function _locationKey(loc) {
     loc = loc || {};
@@ -540,9 +591,14 @@
   }
 
   function _snapshotFresh(snap, locKey) {
-    return !!(snap && snap.locKey === locKey
-      && snap.weather && snap.astro
-      && (Date.now() - snap.fetchedAt) < FRESH_WINDOW_MS);
+    if (!snap || snap.locKey !== locKey || !snap.weather || !snap.astro) return false;
+    var age = Date.now() - snap.fetchedAt;
+    // Snapshots written by the TTL-aligned guard carry the AppCache TTLs;
+    // they stay fresh exactly as long as the mirrored cache entries would
+    // be served. Legacy snapshots fall back to the short 5-minute window.
+    var weatherTtl = (typeof snap.weatherTtl === 'number') ? snap.weatherTtl : FRESH_WINDOW_MS / 1000;
+    var astroTtl = (typeof snap.astroTtl === 'number') ? snap.astroTtl : FRESH_WINDOW_MS / 1000;
+    return age < (weatherTtl * 1000) && age < (astroTtl * 1000);
   }
 
   function mountNearEventsWidget(slotEl, props) {
@@ -580,9 +636,17 @@
     var fetchLocKey = _locationKey(fetchLoc);
 
     // Hydrate module state from the persisted snapshot on a reload — the
-    // module-level _recent starts empty after every page load.
+    // module-level _recent starts empty after every page load. When AppCache
+    // still holds BOTH payloads, that is the freshest source of truth — it
+    // mirrors the 6h/12h TTLs, so a mount within the cache window renders
+    // from the cache instead of re-invoking cachedRpc (the dev-log pattern
+    // this guard eliminates: repeated MISS cachedRpc lines for data that was
+    // still valid in AppCache).
+    var cacheSnap = _readCacheSnapshot(fetchLoc, fetchLocKey);
     var persisted = _readSnapshot();
-    if (!_snapshotFresh(_recent, fetchLocKey) && persisted) {
+    if (cacheSnap) {
+      _recent = cacheSnap;
+    } else if (!_snapshotFresh(_recent, fetchLocKey) && persisted) {
       _recent = persisted;
     }
     var fresh = _snapshotFresh(_recent, fetchLocKey);
@@ -628,9 +692,13 @@
       // data) so the next rapid re-mount renders from memory AND survives
       // a reload via sessionStorage. A null payload keeps the snapshot
       // non-fresh, so a failed provider call retries on the next mount
-      // instead of being served stale-empty.
+      // instead of being served stale-empty. The TTLs mirror AppCache's
+      // policy so freshness stays aligned with the shared cache.
       if (!fresh) {
-        _recent = { locKey: fetchLocKey, weather: weather, astro: astro, fetchedAt: Date.now() };
+        _recent = {
+          locKey: fetchLocKey, weather: weather, astro: astro, fetchedAt: Date.now(),
+          weatherTtl: WEATHER_TTL_S, astroTtl: ASTRO_TTL_S
+        };
         _writeSnapshot(_recent);
         if (_inflight && _inflight.locKey === fetchLocKey) _inflight = null;
       }

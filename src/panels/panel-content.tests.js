@@ -540,9 +540,14 @@ async function runTests() {
       'Favourites root has an ambient color-glow background (not flat dark)');
     t.assert(/favHeroGlow/.test(favCss) && /prefers-reduced-motion: reduce/.test(favCss),
       'Favourites hero glow animation exists and is killed under reduced motion');
-    t.assert(/fav-v2-root \.panel-bulk-bar\{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap/.test(favCss)
-      && /fav-v2-root \.panel-bulk-bar \.panel-bulk-actions\{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto/.test(favCss),
-      'bulk bar is always ONE horizontal row (count left, actions right; select shrinks, actions scroll as last resort)');
+    // The single-row contract lives on the `.fav-v2-full` rules — the bar
+    // renders inside .fav-v2-full, so those rules win the cascade (a
+    // lower-specificity/earlier `.fav-v2-root` mirror was removed as dead
+    // weight). The bar must NEVER fall back to flex-wrap:wrap.
+    t.assert(/fav-v2-full \.panel-bulk-bar\{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap/.test(favCss)
+      && /fav-v2-full \.panel-bulk-bar \.panel-bulk-actions\{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto/.test(favCss)
+      && !/fav-v2-root \.panel-bulk-bar/.test(favCss),
+      'bulk bar is ALWAYS one horizontal row in the full layout (count left, actions right; select shrinks, actions scroll as last resort; no stale .fav-v2-root mirror)');
     t.assert(/fav-v2-edit-form \.panel-loc-preview\{height:180px;min-height:180px;flex-shrink:0/.test(favCss),
       'loc preview has min-height + flex-shrink:0 so it never gets squeezed in the scroll view');
 

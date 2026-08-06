@@ -3041,13 +3041,28 @@ async function runTests() {
   await tester.group('PR-A6: retired result-view renderer is removed', (t) => {
     const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
     const dashboardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    const navigationSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'NavigationController.html'), 'utf8');
     const uiRenderersSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'utils', 'UiRenderers.html'), 'utf8');
     const tripCardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'TripCommonCard.html'), 'utf8');
+    const environmentSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'EnvironmentView.html'), 'utf8');
+    const journalSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'JournalView.html'), 'utf8');
+    const situationReportSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'SituationReportView.mjs'), 'utf8');
 
     t.assert(!shellSrc.includes("include('src/views/ResultDisplayView')"),
       'index shell no longer includes the retired ResultDisplayView renderer');
+    t.assert(!journalSrc.includes('globalSwitchMainTab(') &&
+      !situationReportSrc.includes('globalSwitchMainTab(') &&
+      /globalEnterTripMode\('completed'\)/.test(journalSrc) &&
+      /globalEnterTripMode\('gear'\)/.test(situationReportSrc),
+      'active-trip view callers use globalEnterTripMode instead of the retired tab adapter');
+    t.assert(environmentSrc.includes('globalSwitchMainTab('),
+      'environment view retains its mode-neutral compatibility navigation from dashboard contexts');
     t.assert(!/\bglobalDraw\s*\(/.test(dashboardSrc),
       'DashboardController no longer calls the retired globalDraw renderer');
+    t.assert(!/getElementById\(['"]result-view['"]\)/.test(dashboardSrc) &&
+      !/getElementById\(['"]result-view['"]\)/.test(navigationSrc) &&
+      !/\#result-view\s*\{/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'Styles.html'), 'utf8')),
+      'retired result-view DOM and styling are no longer referenced by active controllers');
     t.assert(/window\.globalColorUtils\s*=/.test(uiRenderersSrc) &&
       /window\.globalApplyWeatherStyles\s*=/.test(uiRenderersSrc),
       'weather presentation helpers live in the surviving UiRenderers utility');

@@ -5,7 +5,7 @@
  */
 
 function globalJumpToForecastTable(dateLabel) {
-  globalSwitchMainTab('briefing');
+  if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
   const weatherCard = document.getElementById('weather-card-id');
   if (weatherCard) {
     weatherCard.open = true;

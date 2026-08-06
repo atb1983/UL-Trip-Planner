@@ -145,13 +145,22 @@ async function runTests() {
 
   // Regression (2026-08): every widget re-mount (dashboard render/arrange,
   // config toggles) used to re-fire getCurrentWeather + getAstroEventsData.
-  // A short module-level fresh-window guard now renders rapid re-mounts from
-  // the last REAL fetch instead of re-firing the RPCs.
-  assert(/FRESH_WINDOW_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/.test(mjsSrc), 'fresh-window guard suppresses re-fetch on rapid re-mounts (5 min)');
+  // A module-level fresh-window guard now renders rapid re-mounts from the
+  // last REAL fetch instead of re-firing the RPCs. The window is aligned to
+  // the AppCache TTLs (6h weather / 12h astro) so a remount serves the cache
+  // exactly as long as the shared cache would — the original 5-minute window
+  // expired between dashboard re-mounts and re-fired both RPCs (the exact
+  // dev-log pattern: repeated MISS cachedRpc lines for AppCache-valid data).
+  assert(/FRESH_WINDOW_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/.test(mjsSrc), 'fresh-window guard has a 5-min legacy fallback window');
+  assert(/WEATHER_TTL_S\s*=\s*_policyTtls\.weather/.test(mjsSrc) && /ASTRO_TTL_S\s*=\s*_policyTtls\.astro/.test(mjsSrc),
+    'fresh window TTLs derive from the cachedRpc policy registry (single source of truth)');
+  assert(/getCachePolicies/.test(mjsSrc), 'widget reads the cachedRpc policy registry for TTLs');
+  assert(/function _readCacheSnapshot/.test(mjsSrc) && /window\.AppCache\.get\(/.test(mjsSrc),
+    'mount consults AppCache directly so warm-cache remounts render without invoking cachedRpc');
   assert(/function _locationKey/.test(mjsSrc), 'fresh-window guard keys the snapshot by lat/lon');
   assert(/_recent = \{ locKey: null, weather: null, astro: null, fetchedAt: 0 \}/.test(mjsSrc), 'module-level snapshot starts empty');
   assert(/if \(!fresh\)/.test(mjsSrc), 'weather/astro RPCs only fire when the snapshot is not fresh');
-  assert(/locKey: fetchLocKey, weather: weather, astro: astro, fetchedAt: Date\.now\(\)/.test(mjsSrc), 'snapshot updates only after a real fetch');
+  assert(/weatherTtl: WEATHER_TTL_S, astroTtl: ASTRO_TTL_S/.test(mjsSrc), 'snapshot stores the TTLs it was fetched under');
   assert(/SNAPSHOT_KEY/.test(mjsSrc) && /sessionStorage/.test(mjsSrc),
     'snapshot persists to sessionStorage so a reload within the window does not re-fire');
   assert(/var _inflight = null/.test(mjsSrc) && /_inflight\.locKey === fetchLocKey/.test(mjsSrc),
@@ -175,6 +184,12 @@ async function runTests() {
         return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
       }
       return Promise.resolve({ events: [] });
+    };
+    sb.sandbox.window.cachedRpc.getCachePolicies = function () {
+      return {
+        getCurrentWeather: { ttl: 21600 },
+        getAstroEventsData: { ttl: 43200 }
+      };
     };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
@@ -226,6 +241,12 @@ async function runTests() {
         }
         return Promise.resolve({ events: [] });
       };
+      sb.sandbox.window.cachedRpc.getCachePolicies = function () {
+        return {
+          getCurrentWeather: { ttl: 21600 },
+          getAstroEventsData: { ttl: 43200 }
+        };
+      };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       return sb.sandbox.window;
     }
@@ -245,6 +266,52 @@ async function runTests() {
     await tick();
     assert(rpcCalls === 2,
       'reload within the fresh window re-renders from the sessionStorage snapshot (still ' + rpcCalls + ' calls)');
+  }
+
+  // Behavioral regression (2026-08): even with NO sessionStorage snapshot
+  // and NO module state (fresh page, first mount), a WARM AppCache (both
+  // payloads still within TTL) must render without invoking cachedRpc at
+  // all — this is the dev-log pattern the TTL-aligned guard eliminates
+  // (repeated MISS cachedRpc lines for data that AppCache was still serving).
+  {
+    let rpcCalls = 0;
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.appDataStore = {
+      getHomeLocation: function () { return { lat: 40.41, lon: -3.70, name: 'Madrid' }; }
+    };
+    sb.sandbox.window.AppCache = {
+      get: function (method) {
+        if (method === 'getCurrentWeather') {
+          return { sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' };
+        }
+        return { events: [] };
+      }
+    };
+    sb.sandbox.window.API = { rpc: function () {} };
+    sb.sandbox.window.cachedRpc = function () {
+      rpcCalls++;
+      return Promise.resolve(null);
+    };
+    sb.sandbox.window.cachedRpc.getCachePolicies = function () {
+      return {
+        getCurrentWeather: { ttl: 21600 },
+        getAstroEventsData: { ttl: 43200 }
+      };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
+
+    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 0,
+      'warm AppCache renders from cache with zero cachedRpc invocations (got ' + rpcCalls + ' calls)');
+
+    // Second mount, same session — still zero (cache path holds).
+    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 0,
+      'repeated mounts with a warm AppCache stay at zero RPC invocations (got ' + rpcCalls + ' calls)');
   }
 
   // Mount renders widget markup

@@ -2401,19 +2401,17 @@ function globalMountActiveTripView(canvasEl, props) {
  * D.3 PR-N — Sync the legacy mission-lock state machine when the shell
  * mode flips to/from 'deployed'. Sets `window.isMissionLocked` +
  * `mission_deployed_at` + `lastApiResult.deployedAt` so every downstream
- * consumer (e.g. the legacy tab-change gate at NavigationController.html:73-90,
- * the dashboard active-trip banner, GlobalCore.html's `isLocked`
+ * consumer (e.g. the compatibility navigation seam in NavigationController,
+ * the dashboard active-trip banner, and GlobalCore.html's `isLocked`
  * derivation) sees the correct state without manual coupling per call site.
  *
  * Why not reuse the legacy `globalExecuteMissionReady()` directly? That
  * function has UI side effects that the silent shell-mode flip should NOT
- * trigger: it fires `globalFireMissionCommitSequence()` confetti, calls
- * `globalSwitchMainTab('summary')` (which targets the legacy result-view
- * hidden since Phase 105), sends a `NotificationCenter.tripReady()` toast,
- * and writes via `API.rpc('setMissionLockState')`. Mirroring only the pure
+ * trigger: it fires `globalFireMissionCommitSequence()` confetti, opens a
+ * deployment modal, sends a `NotificationCenter.tripReady()` toast, and
+ * writes via `API.rpc('setMissionLockState')`. Mirroring only the pure
  * state-mutation lines here keeps the new shell path side-effect-free;
- * the legacy deploy path stays the canonical entry for the legacy 5-tab
- * result view.
+ * the modern shell remains the canonical active-trip owner.
  *
  * Idempotent: returns early when the state already matches the target
  * mode so re-renders / mode re-broadcasts don't churn localStorage.
