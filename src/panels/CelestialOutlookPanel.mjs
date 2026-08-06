@@ -582,11 +582,12 @@ function _celestialPanelBuildBodyHtml(props) {
   // ── Condensed view ──
   var html = '<div class="sheet-condensed"><div class="panel-condensed">';
 
-  // Canonical header: emoji + title + subtitle
+  // Canonical header: emoji + title. The numeric summary line was removed
+  // because the mini-stats row right below already shows the same three
+  // figures (Events / Days to next / Showers) — the text sub was a repeat.
   html += '<div class="panel-condensed-header">'
     + '<div class="panel-condensed-emoji">🔭</div>'
     + '<div class="panel-condensed-title">' + S.t('panel.celestial.title', 'Celestial Outlook') + '</div>'
-    + '<div class="panel-condensed-sub">' + events.length + ' ' + S.t('panel.celestial.events', 'Events') + ' &middot; ' + daysToNext + ' ' + S.t('panel.celestial.daysToNext', 'Days to next') + ' &middot; ' + meteorCount + ' ' + S.t('panel.celestial.showers', 'Showers') + '</div>'
     + '</div>';
 
   // Mini stats (3 columns)

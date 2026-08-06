@@ -309,7 +309,9 @@ window.addEventListener('load', function() {
     lastApiResult = cachedResult;
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
-      globalDraw(cachedResult, target);
+      if (typeof window.globalEnterTripMode === 'function') {
+        window.globalEnterTripMode(target);
+      }
     }    // closes inner `if (window.isMissionLocked)`
   }      // closes outer `if (cachedResult)`
 
@@ -564,7 +566,9 @@ window.addEventListener('load', function() {
               globalUpdateDashboardDynamicGreeting();
               globalRevealAfterLoader(document.getElementById('setup-view'));
             } else {
-              globalDraw(lastApiResult, initialTargetTab); // Use the determined initialTargetTab
+              if (typeof window.globalEnterTripMode === 'function') {
+                window.globalEnterTripMode(initialTargetTab);
+              }
             }
           }
           else if (!showDashboard && (ageMs > 2000 || r.startDate === undefined)) {
@@ -796,7 +800,9 @@ window.globalResumeActiveTrip = function() {
     if (typeof window.globalEnterTripMode === 'function') {
       window.globalEnterTripMode(window.isMissionLocked ? target : false);
     }
-    window.globalDraw(lastApiResult, window.isMissionLocked ? target : 'briefing');
+    if (typeof window.globalEnterTripMode === 'function') {
+      window.globalEnterTripMode(window.isMissionLocked ? target : false);
+    }
     updateActiveMissionSummaryCard(lastApiResult);
     globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
     globalUpdateActiveMissionBadgeVisibility();
@@ -964,7 +970,8 @@ window.globalConfirmStartFreshTrip = function() {
     window.globalEnterTripMode(true);
   } else {
     // Optimistic UI transition: ensure setup screens are visible and jump to step 1
-    document.getElementById('result-view').classList.add('hidden');
+    const resultView = document.getElementById('result-view');
+    if (resultView) resultView.classList.add('hidden');
     const setupView = document.getElementById('setup-view');
     if (setupView) setupView.classList.remove('hidden');
     globalChangeStep(1);
@@ -993,11 +1000,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     const resultView = document.getElementById('result-view');
 
     // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
-    if (typeof window.globalStowSitRepCards === 'function') {
-      window.globalStowSitRepCards();
-    }
 
-    // Immediate transition to shell
+    // Immediate transition to shell. The modern shell owns the canvas;
+    // legacy result-view visibility is optional compatibility state.
     const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
     if (hasNewDashboard) {
       // Centralised trip-mode entry (Phase 157 PR-N) — shows the result
@@ -1007,8 +1012,8 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         window.globalEnterTripMode('briefing');
       }
     } else {
-      setupView.classList.add('hidden');
-      resultView.classList.remove('hidden');
+      if (setupView) setupView.classList.add('hidden');
+      if (resultView) resultView.classList.remove('hidden');
     }
 
     // Locally draw skeletons while RPC is in flight
@@ -1130,12 +1135,17 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       .then(r => {
         isProcessing = false;
         if (progressInterval) clearInterval(progressInterval); // No change here
-        // Hand off to globalDraw for the final 100% stage ("Drawing dashboard")
-        // and the actual overlay hide. Keeping a single source of truth for the
-        // draw transition avoids redundant progress churn.
+        // The modern shell owns trip rendering; enter the deployed mode once
+        // the RPC result is available, then let ActiveTripView hydrate its
+        // canvas and inspector through the shell registry.
 
         globalThis._Logger?.info(`> [TRIP] Trip plan calculated successfully. activity=${activity}, location=${location}, duration=${duration}`);
-        globalDraw(r, targetTab); // No change here
+        if (typeof window.globalEnterTripMode === 'function') {
+          window.globalEnterTripMode(targetTab);
+        }
+        if (typeof window.globalHideLoader === 'function') {
+          window.globalHideLoader({ skipMinDelay: true });
+        }
         if (callback) callback();
 
         fetch('/api/trips', {

@@ -237,6 +237,41 @@
 
 
 
+/* ═════════════════════════════════════════════════════════════════════
+   POLISH — lighter surfaces, motion, and layout alignment
+   ═════════════════════════════════════════════════════════════════════ */
+
+/* Soften the near-black panel chrome with a subtle top-light gradient */
+.fav-v2-root{background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent 240px)}
+
+/* Card entrance + hover lift */
+.fav-v2-card{animation:favV2In .3s ease-out backwards;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.fav-v2-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(6,182,212,0.14)}
+.fav-v2-card:active{transform:scale(.985)}
+@keyframes favV2In{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Location preview — min-height so images never get squeezed in the scroll view */
+.fav-v2-loc-preview-has-img{min-height:160px}
+.fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px}
+
+/* Bulk bar — uniform heights, vertical centering, single row */
+.fav-v2-full .panel-bulk-bar{flex-wrap:wrap;align-items:center;gap:10px}
+.fav-v2-full .panel-bulk-bar .panel-bulk-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fav-v2-full .panel-bulk-bar .panel-field-select{height:34px;min-height:34px;padding:0 10px;border-radius:8px}
+.fav-v2-full .panel-bulk-bar .panel-btn{height:34px;min-height:34px;display:inline-flex;align-items:center;gap:5px;padding:0 12px}
+.fav-v2-full .panel-bulk-bar .panel-bulk-count{display:inline-flex;align-items:center;gap:6px;min-height:34px}
+
+/* Lighter detail surfaces */
+.fav-v2-detail-stat{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.10)}
+.fav-v2-detail-ico{background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.05))}
+
+@media (prefers-reduced-motion: reduce){
+  .fav-v2-card{animation:none;transition:none}
+  .fav-v2-card:hover{transform:none;box-shadow:none}
+}
+
+
+
 
 .fav-v2-layout-condensed .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}
 .fav-v2-layout-condensed .fav-v2-hero{min-width:0;width:100%}

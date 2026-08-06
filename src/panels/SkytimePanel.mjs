@@ -794,8 +794,12 @@
       // Strip decorative emoji from the title so the Wikipedia lookup and
       // Unsplash search receive clean text (e.g. "Golden Hour", not
       // "✨ Golden Hour"), then fall back to a type-specific term so simple
-      // events still resolve a photo.
-      var cleanTitle = String(evtTitle || '').replace(/[\ud83c\udf00-\ud83e\udfff\u2600-\u27bf\ufe0f]/g, '').trim();
+      // events still resolve a photo. Astral-plane emoji are removed as
+      // surrogate pairs; BMP symbol/dingbat ranges are removed separately.
+      var cleanTitle = String(evtTitle || '')
+        .replace(/[\ud800-\udbff][\udc00-\udfff]/g, '')
+        .replace(/[\u2600-\u27bf\ufe0f\u2b50\u2190-\u21ff\u2300-\u23ff\u25a0-\u25ff]/g, '')
+        .trim();
       var typeTerm = evtType === 'sunrise' ? 'sunrise'
         : evtType === 'sunset' ? 'sunset'
         : evtType === 'golden' ? 'golden hour sunset'

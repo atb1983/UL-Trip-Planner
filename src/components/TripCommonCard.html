@@ -416,8 +416,10 @@ function globalShuffleAdventurePhoto(isDashboard = true) {
     if (el) el.style.backgroundImage = (id === 'trip-ready-indicator') ? `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.9)), url('${newPhotoUrl}')` : darkBg;
   });
 
-  const completedCard = document.querySelector('#view-completed-tab .card');
-  if (completedCard) completedCard.style.backgroundImage = darkBg;
+  // The legacy completed-result card was removed with the result-view chain.
+  // Modern ActiveTrip debrief cards own their own presentation.
+  const debriefPanel = document.querySelector('[data-panel-name="debrief"]');
+  if (debriefPanel) debriefPanel.style.backgroundImage = darkBg;
 
   globalShowToast("Photo shuffled! 📸");
 }

@@ -28,12 +28,17 @@
   // Constants
   // ═════════════════════════════════════════════════════════════════════
 
-  var CAT_EMOJI = {
+  // Location categories — single source of truth lives in
+  // _shared-panel.mjs (window._sharedPanel.categories), shared with the
+  // Favourites panel. The local fallbacks keep this panel working in
+  // partial shells / tests that stub _sharedPanel.
+  var _CATS = (window._sharedPanel && window._sharedPanel.categories) || null;
+  var CAT_EMOJI = (_CATS && _CATS.CAT_EMOJI) || {
     'Peak': '⛰️', 'Lake': '🌊', 'Camp': '⛺', 'Trail': '🥾',
     'Beach': '🏖️', 'Viewpoint': '🔭', 'Desert': '🏜️', 'Other': '📍'
   };
 
-  var CAT_HERO = {
+  var CAT_HERO = (_CATS && _CATS.CAT_HERO) || {
     'Peak':      'linear-gradient(135deg, rgba(139,92,246,0.25) 0%, rgba(59,130,246,0.10) 100%)',
     'Lake':      'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(16,185,129,0.10) 100%)',
     'Camp':      'linear-gradient(135deg, rgba(16,185,129,0.25) 0%, rgba(5,150,105,0.10) 100%)',
@@ -44,12 +49,12 @@
     'Other':     'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
   };
 
-  var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
+  var SORTED_CATS = (_CATS && _CATS.SORTED_CATS) || ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
 
   // Curated Unsplash photo URLs per category — used as fallback when no
   // explicit image is set. Each category gets 3–4 landscape photos at
   // 600×400 with crop, served from images.unsplash.com (no API key needed).
-  var CAT_IMAGES = {
+  var CAT_IMAGES = (_CATS && _CATS.CAT_IMAGES) || {
     Peak: [
       'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
       'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=600&h=400&fit=crop',

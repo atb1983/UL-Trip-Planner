@@ -839,13 +839,22 @@
     const wrapStateAttr = isProLocked
       ? ' data-pref-card-state="pro-locked"'
       : (isDependencyBlocked ? ' data-pref-card-state="dependency-blocked"' : (isKeyMissing ? ' data-pref-card-state="key-missing"' : ''));
+    // Bottom action row: status text (when present) + Configure button,
+    // wrapped so it pins to the tile bottom. `.pref-tile-top` flexes to
+    // fill the remaining height, which keeps the Configure button at the
+    // same position across every tile in a grid row regardless of how
+    // much body content each tile has.
+    const actionsHtml = '<div class="pref-tile-actions">'
+      + (footerHtml || '')
+      + configureHtml
+      + '</div>';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       title: p.label,
       badgeHtml: badgeHtml,
       desc: p.desc,
       control: controlHtml,
-      footer: (footerHtml ? footerHtml + ' ' : '') + configureHtml,
+      footer: actionsHtml,
       extra: combinedExtra,
       wrapAttrs: `data-plugin-card="${p.id}"${wrapStateAttr} ${cardClickAttr}`
     });
@@ -894,20 +903,22 @@
       var isProLocked = tier === 'pro' && !userPro;
       var isChecked = (isProLocked || dependencyState.blocked) ? false : (stored !== 'false');
       var switchLocked = isProLocked || dependencyState.blocked;
-      var statusCls = isChecked ? 'ok' : 'empty';
-      var statusTitle = isProLocked ? 'Pro only' : (dependencyState.blocked ? 'Requires Map' : (isChecked ? 'Enabled' : 'Disabled'));
-      var statusIcon = isChecked ? '✓' : (dependencyState.blocked ? '🔒' : '');
       // Same all-extensions Configure contract as the grid tiles.
       var tTarget = prefConfigureTarget(p);
       var tNeedsId = (tTarget === 'plugin-detail' || tTarget === 'api-keys');
       var tConfigBtn = isProLocked ? ''
         : '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + tTarget + '"' + (tNeedsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure">⚙️</button>';
+      // With the Status column gone, locked switches carry their own
+      // accessible reason (the disabled switch no longer has a dot to
+      // explain why).
+      var lockTitle = isProLocked ? 'Pro only — upgrade to enable'
+        : (dependencyState.blocked ? 'Requires Map — enable the Map extension first' : '');
+      var safeDesc = String(p.desc || '').replace(/"/g, '&quot;');
       return '<div class="pref-plugin-table-row pref-plugin-table-row--in' + (isProLocked ? ' pro-locked' : '') + '" data-plugin-card="' + p.id + '" data-plugin-card-click="' + p.id + '">'
         + '<div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div>'
-        + '<div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div>'
+        + '<div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc" title="' + safeDesc + '">' + (p.desc || '') + '</div></div>'
         + '<div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div>'
-        + '<div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div>'
-        + '<div class="pref-plugin-table-switch"><button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + '></button>' + tConfigBtn + '</div>'
+        + '<div class="pref-plugin-table-switch"><button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + (switchLocked && lockTitle ? ' title="' + lockTitle + '" aria-label="' + lockTitle + '"' : '') + '></button>' + tConfigBtn + '</div>'
         + '</div>';
     };
 
@@ -949,7 +960,6 @@
               <div></div>
               <div>Extension</div>
               <div class="pref-plugin-table-tier">Tier</div>
-              <div class="pref-plugin-table-status-heading">Status</div>
               <div class="pref-plugin-table-on-heading">On</div>
             </div>
             ${entries.map(renderPluginTableRow).join('')}
@@ -3724,7 +3734,7 @@
         .pref-toolbar-btn:active {
           transform: translateY(0);
         }
-        .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; }
+        .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }
         .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
         .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -3732,6 +3742,23 @@
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
         .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
+        /* Bottom action row (status text + Configure) — pinned to the tile
+           bottom so the Configure button aligns across a grid row. */
+        .pref-tile-actions {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: auto;
+          min-height: 26px;
+        }
+        .pref-tile-actions .pref-tile-footer { margin-top: 0; }
+        /* Grid mode only: in table mode the wrapper is display:contents and
+           the button is a grid item placed by the table-mode rules. */
+        .pref-root:not([data-view-mode="table"]) .pref-tile-actions .pref-plugin-configure {
+          margin-left: auto;
+          align-self: center;
+        }
         .pref-tile-switch { flex-shrink: 0; margin-left: auto; align-self: flex-start; z-index: 2; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
 
@@ -3991,10 +4018,10 @@
         .pref-plugin-table-header,
         .pref-plugin-table-row {
           display: grid;
-          grid-template-columns: 32px minmax(0, 1fr) 100px 72px 48px;
+          grid-template-columns: 32px minmax(0, 1fr) 96px auto;
           gap: 10px;
           align-items: center;
-          padding: 8px 10px;
+          padding: 6px 10px;
           border-radius: var(--radius-sm, 8px);
         }
         .pref-plugin-table-header {
@@ -4016,19 +4043,19 @@
         .pref-plugin-table-row.pro-locked:hover { background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.08); }
         .pref-plugin-table-icon { font-size: 18px; text-align: center; }
         .pref-plugin-table-title { font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-        .pref-plugin-table-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.35; margin-top: 1px; }
+        .pref-plugin-table-desc {
+          font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.35; margin-top: 1px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
         .pref-plugin-table-tier { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; width: fit-content; }
         .pref-plugin-table-tier.basic { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
         .pref-plugin-table-tier.pro { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
-        .pref-plugin-table-status { display: flex; align-items: center; justify-content: flex-end; }
-        .pref-plugin-table-switch { display: flex; align-items: center; justify-content: flex-end; }
-        .pref-plugin-table-on-heading { text-align: center; }
+        .pref-plugin-table-switch { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+        .pref-plugin-table-on-heading { text-align: right; }
         @media (max-width: 900px) {
-          .pref-plugin-table-header, .pref-plugin-table-row { grid-template-columns: 28px minmax(0, 1fr) 44px; }
+          .pref-plugin-table-header, .pref-plugin-table-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
           .pref-plugin-table-row > :nth-child(3),
-          .pref-plugin-table-row > :nth-child(4),
-          .pref-plugin-table-header > :nth-child(3),
-          .pref-plugin-table-header > :nth-child(4) { display: none; }
+          .pref-plugin-table-header > :nth-child(3) { display: none; }
         }
         .pref-plugin-table-row { opacity: 0; transform: translateY(6px); }
         .pref-plugin-table-row--in { opacity: 1; transform: translateY(0); transition: opacity 0.22s ease, transform 0.22s ease, background 0.15s, border-color 0.15s; }
@@ -4147,8 +4174,10 @@
            inspector-drawer digest renders correctly outside that context. */
         .pref-condensed .pref-quick-jump { margin: 0; }
         /* Jump-to-a-section chips: comfortable 44px touch rows with a
-           tight 4px gutter so the condensed drawer stays scannable. */
-        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 0; }
+           tight 4px column gutter so the condensed drawer stays
+           scannable; wrapped rows get an 8px gap so stacked chips don't
+           collide. */
+        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; row-gap: 8px; padding: 0; }
         .pref-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
         .pref-chip:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: #67e8f9; transform: translateY(-1px); }
         .pref-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
@@ -4500,7 +4529,7 @@
           border-radius: var(--radius, 12px);
           background: rgba(255,255,255,0.025);
         }
-        .pref-condensed .pref-quick-jump-track { gap: 4px; }
+        .pref-condensed .pref-quick-jump-track { column-gap: 4px; row-gap: 8px; }
         .pref-condensed-api-card {
           display: flex;
           align-items: center;
@@ -5496,8 +5525,6 @@
           font-size: 11px;
           line-height: 1.4;
         }
-        .pref-plugin-table-status-heading { text-align: right; }
-        .pref-api-status--compact { width: 16px; height: 16px; font-size: 9px; }
         .pref-act-grid.is-disabled { pointer-events: none; opacity: 0.5; }
         .pref-developer-badge {
           padding: 2px 5px;
@@ -5870,7 +5897,7 @@
         .pref-root[data-view-mode="table"] .pref-plugin-subsection > .pref-plugin-table { margin-top: 10px; }
         .pref-root[data-view-mode="table"] .pref-plugin-table-header,
         .pref-root[data-view-mode="table"] .pref-plugin-table-row {
-          grid-template-columns: 32px minmax(0, 1fr) 100px 72px 48px;
+          grid-template-columns: 32px minmax(0, 1fr) 96px auto;
           column-gap: 10px;
           align-items: center;
         }
@@ -5993,12 +6020,15 @@
         .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top {
           display: contents;
         }
-        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-footer {
+        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-actions {
+          display: contents;
+        }
+        .pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-tile-footer {
           grid-column: 2;
           margin: 0;
           min-width: 0;
         }
-        .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-plugin-configure {
+        .pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-plugin-configure {
           grid-column: 3;
           grid-row: 2;
           justify-self: end;
@@ -6058,7 +6088,7 @@
             grid-template-columns: 36px minmax(0, 1fr);
             align-items: start;
           }
-          .pref-root[data-view-mode="table"] [data-plugin-card] > .pref-plugin-configure {
+          .pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-plugin-configure {
             grid-column: 2;
             grid-row: auto;
             justify-self: start;

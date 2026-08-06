@@ -12,7 +12,7 @@
   // Status enum: done | partial | open
   // Owners: S = source work, D = deployment/ops, P = product/privacy decision,
   //         B = browser/E2E evidence
-  "updated": "2026-08-05",
+  "updated": "2026-08-06",
   "prs": [
     { "id": "PR-R0.1", "title": "Secret hygiene and environment contract", "status": "done", "owners": ["S", "D"], "evidence": ["server/env-contract.js", "scripts/audit-secrets.mjs", ".github/workflows/security.yml"] },
     { "id": "PR-R0.2", "title": "Session, cookie, and security-header baseline", "status": "done", "owners": ["S", "D"], "evidence": ["server/security-baseline.js", "scripts/audit-static-surface.mjs"] },
@@ -43,7 +43,8 @@
     { "id": "PR-R4.2", "title": "Replace native dialogs and inline event handlers", "status": "done", "owners": ["S"], "evidence": ["src/controllers/ModalsController.html", "src/controllers/ModalsController.tests.js", "src/components/AllGearManager.html", "src/views/DialogSavedLocation.html", "src/shell/shell.tests.js"] },
     { "id": "PR-R4.3", "title": "Legacy visual-system migration", "status": "partial", "owners": ["S", "B"], "evidence": ["docs/legacy-visual-system-audit.md"] },
     { "id": "PR-R4.4", "title": "UX consistency and terminology pass", "status": "done", "owners": ["S", "P"], "evidence": ["docs/terminology-ux-consistency-audit.md", "js/i18n-dict.mjs"] },
-    { "id": "PR-R4.5", "title": "Retire the GAS-style include pipeline (phased)", "status": "partial", "owners": ["S"], "evidence": ["scripts/audit-gas-style.mjs", "scripts/gas-style-baseline.json", "src/views/widgets/WidgetCatalogue.mjs"] },
+    { "id": "PR-R4.5", "title": "Retire the GAS-style include pipeline (phased)", "status": "partial", "owners": ["S"], "evidence": ["scripts/audit-gas-style.mjs", "scripts/gas-style-baseline.json", "src/views/widgets/WidgetCatalogue.mjs", "src/views/index-shell.html"] },
+    { "id": "PR-R4.6", "title": "Retire legacy result-view orchestration safely", "status": "partial", "owners": ["S"], "evidence": ["src/views/ResultDisplayView.html", "src/controllers/NavigationController.html", "src/controllers/DashboardController.html", "src/shell/shell.tests.js"] },
     { "id": "PR-R5.1", "title": "Restore a green test baseline", "status": "done", "owners": ["S"], "evidence": ["package.json"] },
     { "id": "PR-R5.2", "title": "Risk-based coverage expansion", "status": "partial", "owners": ["S"], "evidence": ["Utils/Cache.tests.js", "Utils/Date.tests.js", "Utils/EnvKey.tests.js", "Utils/Net.tests.js", "server/auth/auth.service.tests.js"] },
     { "id": "PR-R5.3", "title": "Convert critical audits into blocking gates", "status": "done", "owners": ["S"], "evidence": ["package.json"] },

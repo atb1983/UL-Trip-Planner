@@ -168,6 +168,14 @@ if (tileTopStart < 0 || controlSlot < tileTopStart || tileTopClose < controlSlot
 }
 checks += 1;
 checkPresent(tileRenderer, "${footer || ''}", 'plugin tile footer owned by tile renderer');
+const pluginCardStart = component.indexOf('function renderPluginCard(');
+const pluginCardEnd = component.indexOf('\n  function renderPluginsPanel(', pluginCardStart);
+if (pluginCardStart < 0 || pluginCardEnd < 0) throw new Error('Could not isolate renderPluginCard()');
+const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
+checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
+checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');
+checkPresent(component, '.pref-tile-actions .pref-plugin-configure {', 'Configure button aligns to the right inside the actions row');
+checkPresent(component, '.pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }', 'tile top flexes to fill so the actions row pins to the bottom');
 const keyStatusStart = component.indexOf('keyBadgeHtml = `');
 const keyStatusEnd = component.indexOf('    const badgeText', keyStatusStart);
 if (keyStatusStart < 0 || keyStatusEnd < 0) throw new Error('Could not isolate plugin key-status markup');
@@ -228,6 +236,15 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
 checkPresent(component, 'pref-plugin-table-row pref-plugin-table-row--in', 'Basic extension table rows render in the visible animation state (optional pro-locked suffix)');
 checkPresent(component, '.pref-plugin-table-row { opacity: 0;', 'table-row initial animation state remains explicit');
 checkPresent(component, '.pref-plugin-table-row--in { opacity: 1;', 'table-row visible animation state remains explicit');
+
+// Table view revision: the Status column duplicated the on/off switch, so
+// it was dropped. Rows now use a compact 4-column template (icon, name,
+// tier, On) and single-line descriptions for uniform row height.
+checkAbsent(component, 'pref-plugin-table-status', 'extension table rows no longer ship the duplicate Status column');
+checkAbsent(component, 'pref-plugin-table-status-heading', 'table header no longer ships a Status heading');
+checkPresent(component, 'grid-template-columns: 32px minmax(0, 1fr) 96px auto;', 'extension table uses the compact 4-column layout');
+checkPresent(component, 'padding: 6px 10px;', 'extension table rows use tighter vertical padding');
+checkPresent(component, 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;', 'extension table descriptions stay single-line with ellipsis');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
@@ -318,7 +335,8 @@ checkAbsent(apiOverviewRenderer, 'data-copy-key=', 'inline API copy controls rem
   '.pref-root[data-view-mode="table"] .pref-api-overview-card',
   '.pref-root[data-view-mode="table"] [data-plugin-card]',
   '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top',
-  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-footer'
+  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-actions',
+  '.pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-tile-footer'
 ].forEach((marker) => checkPresent(component, marker, 'global Table mode section layout'));
 
 const supportRendererStart = component.indexOf('function renderSupportPanel()');
