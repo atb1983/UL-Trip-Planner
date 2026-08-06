@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T08:26:11.097Z",
+  "updated": "2026-08-06T10:06:01.391Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -690,13 +690,14 @@
     "src/panels/FontSizePanel.mjs": [
       "FontSizePanel"
     ],
-    "src/panels/GearCloset2Panel.mjs": [
-      "GearCloset2Panel",
-      "cachedGearItems"
-    ],
     "src/panels/GearClosetPanel.mjs": [
       "GearClosetPanel",
-      "cachedGearItems"
+      "cachedGearItems",
+      "globalAddGearToTripFromDetail",
+      "globalDeleteGearItemFromDetail",
+      "globalDuplicateGearFromDetail",
+      "globalEditGearItemFromDetail",
+      "globalViewGearInOptimizerFromDetail"
     ],
     "src/panels/GearOptimizerPanel.mjs": [
       "GearOptimizerPanel",
@@ -839,7 +840,9 @@
     ],
     "src/shell/shell.tests.js": [
       "document",
+      "globalGetAllPlugins",
       "globalGetUserTier",
+      "globalIsPluginEnabled",
       "globalRightInspector",
       "globalShowPanel"
     ],
@@ -847,7 +850,8 @@
       "TripDialed"
     ],
     "src/stores/appDataStore.mjs": [
-      "appDataStore"
+      "appDataStore",
+      "cachedGearItems"
     ],
     "src/utils/AnimationEffects.html": [
       "globalFireCompletionSequence",

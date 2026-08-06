@@ -15,17 +15,28 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /* ── Data helpers ─────────────────────────────────────────────── */
   function _readItems() {
     if (typeof window === 'undefined') return [];
-    if (window.cachedGearItems && Array.isArray(window.cachedGearItems) && window.cachedGearItems.length > 0) return window.cachedGearItems;
-    try {
-      var repo = window.GearRepository;
-      if (repo && typeof repo.getAll === 'function') { var all = repo.getAll(); if (Array.isArray(all) && all.length > 0) return all; }
-    } catch (_) { /* fall through */ }
+    if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
     try {
       var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
-      if (raw) { var p = JSON.parse(raw); if (Array.isArray(p) && p.length > 0) return p; }
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) {
+          window.cachedGearItems = p;
+          return p;
+        }
+      }
+    } catch (_) { }
+    try {
+      var repo = window.GearRepository;
+      if (repo && typeof repo.getAll === 'function') {
+        var all = repo.getAll();
+        if (Array.isArray(all)) {
+          window.cachedGearItems = all;
+          return all;
+        }
+      }
     } catch (_) { }
     return [];
   }
@@ -254,15 +265,6 @@
       + '</div>';
 
     if (totalItems > 0) {
-      // Bulk bar (hidden until items selected)
-      html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
-        + '<span>Bulk Action · </span>'
-        + '<span class="bulk-count" id="gc-bulk-count">0</span> selected'
-        + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
-        + '<button type="button" class="btn-can gc-bulk-delete" style="margin-left:8px;">🗑 Delete</button>'
-        + '<button type="button" class="btn-can gc-bulk-export" style="margin-left:4px;">📤 Export Selected</button>'
-        + '</div>';
-
       // Stat tiles
       html += '<div class="gc-stat-tiles">'
         + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">🎒</div><div class="gc-stat-tile-label">Total Items</div><div class="gc-stat-tile-val">' + totalItems + '</div></div>'
@@ -319,6 +321,16 @@
       }
       html += '</div></div>';
 
+      // Bulk bar (hidden until items selected) - positioned above the grid/table views
+      html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
+        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> Select All</label>'
+        + '<span class="gc-bulk-bar-divider">·</span>'
+        + '<span class="bulk-count" id="gc-bulk-count">0</span> selected'
+        + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
+        + '<button type="button" class="btn-can gc-bulk-delete">🗑 Delete</button>'
+        + '<button type="button" class="btn-can gc-bulk-export">📤 Export Selected</button>'
+        + '</div>';
+
       // Grid cards
       html += '<div id="gc-view-grid" class="gc-grid">';
       for (var g = 0; g < items.length; g++) {
@@ -326,14 +338,15 @@
         var giw = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
         var gisW = git.isWorn === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 1);
         var gisC = git.isConsumable === true || (typeof git.markedAsWeightType === 'number' && git.markedAsWeightType === 2);
-        var gtype = gisW ? 'Worn' : (gisC ? 'Consumable' : 'Base Pack');
+        var gtype = gisW ? 'Worn' : (gisC ? 'Cons.' : 'Base');
         var gtypeCls = gisW ? 'worn' : (gisC ? 'cons' : 'base');
+        var brandCat = (git.brand || 'Gear') + ' · ' + _catLabel(git.category || 'Other');
         html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
           + '<div class="gc-card-top">'
           +   '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
           +   '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
           +   '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          +     '<div class="gc-card-brand">' + _esc(git.brand || _catLabel(git.category) || 'Gear') + '</div>'
+          +     '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
           +   '</div>'
           + '</div>'
           + '<div class="gc-card-footer">'
@@ -351,14 +364,14 @@
       html += '<div id="gc-view-table" style="display:none;overflow-x:auto;">'
         + '<table class="gc-table"><thead><tr>'
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
-        + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th>Actions</th>'
+        + '<th>Item / Model</th><th>Brand</th><th>Category</th><th>Weight</th><th>Type</th><th></th>'
         + '</tr></thead><tbody>';
       for (var m = 0; m < items.length; m++) {
         var mit = items[m];
         var miw = (typeof mit.weight === 'number' && isFinite(mit.weight)) ? mit.weight : 0;
         var misW = mit.isWorn === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 1);
         var misC = mit.isConsumable === true || (typeof mit.markedAsWeightType === 'number' && mit.markedAsWeightType === 2);
-        var mtype = misW ? 'Worn' : (misC ? 'Consumable' : 'Base Pack');
+        var mtype = misW ? 'Worn' : (misC ? 'Cons.' : 'Base');
         var mtypeCls = misW ? 'gc-type-worn' : (misC ? 'gc-type-cons' : 'gc-type-base');
         html += '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(mit.category || 'Other')) + '" data-type="' + mtype + '" data-name="' + _esc(mit.name || mit.displayName || '') + '" data-weight="' + miw + '">'
           + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
@@ -367,7 +380,7 @@
           + '<td class="gc-td-cat">' + _esc(_catLabel(mit.category || 'Other')) + '</td>'
           + '<td class="gc-td-wt">' + _fmtWeight(miw) + '</td>'
           + '<td><span class="gc-table-type-badge ' + mtypeCls + '">' + mtype + '</span></td>'
-          + '<td><button type="button" class="gc-table-edit-btn gc-edit-item-btn" data-idx="' + m + '">✏️ Edit</button></td>'
+          + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + m + '">✏️</button></td>'
           + '</tr>';
       }
       html += '</tbody></table></div>';
@@ -599,47 +612,155 @@
     var bulkBar = slotEl.querySelector('#gc-bulk-bar');
     var bulkCountEl = slotEl.querySelector('#gc-bulk-count');
     var bulkWtEl = slotEl.querySelector('#gc-bulk-wt');
+    var bulkSelectAll = slotEl.querySelector('#gc-bulk-select-all');
     function updateCount() {
-      var n = 0, tw = 0;
+      var items = _readItems();
+      var selectedMap = {};
+      var tw = 0;
+
       for (var c = 0; c < checkboxes.length; c++) {
-        if (checkboxes[c].checked) {
-          n++;
-          var idx = parseInt(checkboxes[c].getAttribute('data-idx'), 10);
-          var items = _readItems();
-          if (items[idx]) tw += (typeof items[idx].weight === 'number' && isFinite(items[idx].weight)) ? items[idx].weight : 0;
+        var cb = checkboxes[c];
+        var idxAttr = cb.getAttribute('data-idx');
+        var card = cb.closest('.gc-card');
+        var tr = cb.closest('tr');
+
+        if (cb.checked) {
+          if (card) card.classList.add('selected');
+          if (tr) tr.classList.add('selected');
+          if (idxAttr !== null && !selectedMap[idxAttr]) {
+            selectedMap[idxAttr] = true;
+            var idx = parseInt(idxAttr, 10);
+            if (items[idx]) tw += (typeof items[idx].weight === 'number' && isFinite(items[idx].weight)) ? items[idx].weight : 0;
+          }
+        } else {
+          if (card) card.classList.remove('selected');
+          if (tr) tr.classList.remove('selected');
         }
       }
-      if (selCountEl) selCountEl.textContent = n;
-      if (bulkBar) bulkBar.hidden = n === 0;
-      if (bulkCountEl) bulkCountEl.textContent = n;
-      if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
-    }
-    if (selectAll) {
-      selectAll.addEventListener('change', function () {
-        var chk = selectAll.checked;
-        for (var c = 0; c < checkboxes.length; c++) checkboxes[c].checked = chk;
-        updateCount();
-      });
-    }
-    for (var c = 0; c < checkboxes.length; c++) { checkboxes[c].addEventListener('change', updateCount); }
 
-    // ── Bulk delete ────────────────────────────────────────────
+      var selectedKeys = Object.keys(selectedMap);
+      var selectedCount = selectedKeys.length;
+      var totalItemsCount = items.length;
+
+      if (selCountEl) selCountEl.textContent = selectedCount;
+      if (bulkBar) bulkBar.hidden = selectedCount === 0;
+      if (bulkCountEl) bulkCountEl.textContent = selectedCount;
+      if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
+
+      var isAllSelected = (totalItemsCount > 0 && selectedCount === totalItemsCount);
+      var isSomeSelected = (selectedCount > 0 && selectedCount < totalItemsCount);
+
+      if (bulkSelectAll) {
+        bulkSelectAll.checked = isAllSelected;
+        bulkSelectAll.indeterminate = isSomeSelected;
+      }
+      if (selectAll) {
+        selectAll.checked = isAllSelected;
+        selectAll.indeterminate = isSomeSelected;
+      }
+    }
+
+    function syncCheckboxGroup(targetCb) {
+      var idxAttr = targetCb.getAttribute('data-idx');
+      if (idxAttr !== null) {
+        for (var c = 0; c < checkboxes.length; c++) {
+          if (checkboxes[c].getAttribute('data-idx') === idxAttr) {
+            checkboxes[c].checked = targetCb.checked;
+          }
+        }
+      }
+      updateCount();
+    }
+
+    function toggleAll(chk) {
+      for (var c = 0; c < checkboxes.length; c++) checkboxes[c].checked = chk;
+      updateCount();
+    }
+
+    if (selectAll) selectAll.addEventListener('change', function () { toggleAll(selectAll.checked); });
+    if (bulkSelectAll) bulkSelectAll.addEventListener('change', function () { toggleAll(bulkSelectAll.checked); });
+    for (var c = 0; c < checkboxes.length; c++) {
+      checkboxes[c].addEventListener('click', function (e) { e.stopPropagation(); });
+      checkboxes[c].addEventListener('change', function () { syncCheckboxGroup(this); });
+    }
+
+    // ── Bulk delete & export ────────────────────────────────────
+    function _getSelectedIndices() {
+      var map = {};
+      for (var c = 0; c < checkboxes.length; c++) {
+        if (checkboxes[c].checked) {
+          var idxAttr = checkboxes[c].getAttribute('data-idx');
+          if (idxAttr !== null && !isNaN(idxAttr)) map[idxAttr] = true;
+        }
+      }
+      return Object.keys(map).map(function (k) { return parseInt(k, 10); });
+    }
+
     var bulkDel = slotEl.querySelector('.gc-bulk-delete');
     if (bulkDel) {
       bulkDel.addEventListener('click', function () {
         var items = _readItems();
-        var toDelete = [];
-        for (var c = 0; c < checkboxes.length; c++) {
-          if (checkboxes[c].checked) toDelete.push(parseInt(checkboxes[c].getAttribute('data-idx'), 10));
-        }
-        if (toDelete.length && typeof window.globalShowConfirmDialog === 'function') {
-          window.globalShowConfirmDialog('Delete ' + toDelete.length + ' items?', 'This cannot be undone.', 'Delete', 'Cancel', function (confirmed) {
-            if (confirmed && typeof window.globalDeleteGearItems === 'function') {
-              window.globalDeleteGearItems(toDelete.map(function (i) { return items[i]; })).then(function () {
-                slotEl._gearFetched = false; mount(slotEl);
-              });
+        var toDeleteIndices = _getSelectedIndices();
+        if (!toDeleteIndices.length) return;
+
+        var targetItems = toDeleteIndices.map(function (idx) { return items[idx]; }).filter(Boolean);
+        var executeDelete = function () {
+          // 1. Remove from in-memory cache & localStorage
+          var remaining = items.filter(function (it, idx) { return toDeleteIndices.indexOf(idx) === -1; });
+          window.cachedGearItems = remaining;
+          try {
+            if (window.localStorage) {
+              window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
+              window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
             }
+          } catch (_) {}
+
+          // 2. Remove from global functions / repository / RPC if available
+          if (window.GearRepository) {
+            targetItems.forEach(function (it) {
+              if (it && it.id && typeof window.GearRepository.deleteItem === 'function') {
+                window.GearRepository.deleteItem(it.id);
+              }
+            });
+            if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
+          }
+          if (typeof window.globalDeleteGearItems === 'function') {
+            window.globalDeleteGearItems(targetItems).catch(function () {});
+          } else if (window.API && typeof window.API.rpc === 'function') {
+            var ids = targetItems.map(function (it) { return it.id || it._id; }).filter(Boolean);
+            if (ids.length) window.API.rpc('deleteGearItems', { ids: ids }).catch(function () {});
+          }
+
+          // 3. Re-mount panel with updated local state
+          slotEl._gearFetched = true;
+          mount(slotEl);
+        };
+
+        if (typeof window.globalShowDeleteConfirmModal === 'function') {
+          window.globalShowDeleteConfirmModal({
+            title: 'Delete ' + targetItems.length + ' Item' + (targetItems.length > 1 ? 's' : '') + '?',
+            message: 'Selected gear items will be permanently removed from your Gear Closet.',
+            confirmLabel: 'Delete',
+            onConfirm: executeDelete
           });
+        } else if (typeof window.globalShowConfirmDialog === 'function') {
+          window.globalShowConfirmDialog('Delete ' + targetItems.length + ' item(s)?', 'This action cannot be undone.', 'Delete', 'Cancel', function (confirmed) {
+            if (confirmed) executeDelete();
+          });
+        } else {
+          executeDelete();
+        }
+      });
+    }
+
+    var bulkExp = slotEl.querySelector('.gc-bulk-export');
+    if (bulkExp) {
+      bulkExp.addEventListener('click', function () {
+        var items = _readItems();
+        var selIndices = _getSelectedIndices();
+        var selectedItems = selIndices.map(function (idx) { return items[idx]; }).filter(Boolean);
+        if (selectedItems.length && typeof window.globalExportGearLibraryToCsv === 'function') {
+          window.globalExportGearLibraryToCsv(selectedItems);
         }
       });
     }
@@ -711,11 +832,26 @@
     // ── Card click → detail view ───────────────────────────────
     var cards = slotEl.querySelectorAll('.gc-card');
     for (var ci = 0; ci < cards.length; ci++) {
-      cards[ci].addEventListener('click', function () {
+      cards[ci].addEventListener('click', function (e) {
+        if (e.target.closest('input[type="checkbox"]') || e.target.closest('.gc-card-edit')) return;
         var idx = parseInt(this.getAttribute('data-idx'), 10);
         var items = _readItems();
         var item = items[idx];
-        if (item) _openDetailPanel(item);
+        if (item) _openDetailPanel(item, idx);
+      });
+    }
+
+    // ── Table row click → detail view ──────────────────────────
+    var tableRows = slotEl.querySelectorAll('.gc-table-row');
+    for (var tri = 0; tri < tableRows.length; tri++) {
+      tableRows[tri].addEventListener('click', function (e) {
+        if (e.target.closest('input[type="checkbox"]') || e.target.closest('.gc-table-edit-btn')) return;
+        var checkbox = this.querySelector('.gc-item-checkbox');
+        if (!checkbox) return;
+        var idx = parseInt(checkbox.getAttribute('data-idx'), 10);
+        var items = _readItems();
+        var item = items[idx];
+        if (item) _openDetailPanel(item, idx);
       });
     }
 
@@ -740,38 +876,168 @@
     }
   }
 
-  function _openDetailPanel(item) {
+  function _openDetailPanel(item, idx) {
     if (!item) return;
     var itemW = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
     var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
+    var brandStr = item.brand || 'Gear';
+    var formattedWeight = itemW >= 1000
+      ? (itemW / 1000).toFixed(1) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">kg</span>'
+      : Math.round(itemW) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">g</span>';
+    var imageVal = item.imgUrl
+      ? '<span style="color:var(--accent,#06b6d4);cursor:pointer;font-weight:700;" onclick="window.globalShowImagePreview(\'' + _esc(item.imgUrl) + '\',\'' + _esc(item.name) + '\',event)">View Image</span>'
+      : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>';
+    
     var html = '<div class="sp-detail-wrap">'
       + '<div class="sp-detail-hero">'
       +   '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
       +   '<div>'
       +     '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
-      +     '<div class="sp-detail-sub">' + _esc(item.brand || '') + ' · ' + typeLabel + '</div>'
+      +     '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(item.category || 'Other')) + '</strong></div>'
       +   '</div>'
       + '</div>'
       + '<div class="sp-detail-body">'
       +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>Category</label><div class="val">' + _esc(_catLabel(item.category || 'Other')) + '</div></div>'
-      +     '<div class="sp-detail-cell"><label>Weight</label><div class="val">' + _fmtWeight(itemW) + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val">' + formattedWeight + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
       +   '</div>'
       +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>Weight Type</label><div class="val">' + typeLabel + '</div></div>'
-      +     '<div class="sp-detail-cell"><label>Brand</label><div class="val">' + _esc(item.brand || '—') + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>📂 Category</label><div class="val">' + _esc(_catLabel(item.category || 'Other')) + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>🖼️ Image</label><div class="val">' + imageVal + '</div></div>'
       +   '</div>'
-      +   (item.notes ? '<div class="sp-detail-cell pp-mb12" ><label>Notes</label><div class="val">' + _esc(item.notes) + '</div></div>' : '')
+      +   (item.notes ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.4;">' + _esc(item.notes) + '</div></div>' : '')
       +   '<div class="sp-detail-actions">'
-      +     '<button type="button" class="sp-btn sp-btn--primary" onclick="window.GearClosetPanel._slotEl&&(window.GearClosetPanel._slotEl._gearFetched=false,window.GearClosetPanel.mount(window.GearClosetPanel._slotEl))">✏️ Edit</button>'
-      +     '<button type="button" class="sp-btn sp-btn--ghost" onclick="window.globalRightInspector&&window.globalRightInspector.close()">Close</button>'
+      +     '<button type="button" class="sp-btn sp-btn--primary" onclick="window.globalEditGearItemFromDetail(' + idx + ')">✏️ Edit</button>'
+      +     '<button type="button" class="sp-btn sp-btn--danger" onclick="window.globalDeleteGearItemFromDetail(' + idx + ')">🗑 Delete</button>'
+      +   '</div>'
+      +   '<div class="sp-detail-links">'
+      +     '<button type="button" class="sp-detail-link" onclick="window.globalAddGearToTripFromDetail(' + idx + ')">📋 Add to Current Trip</button>'
+      +     '<button type="button" class="sp-detail-link" onclick="window.globalViewGearInOptimizerFromDetail(' + idx + ')">📊 View in Optimizer</button>'
+      +     '<button type="button" class="sp-detail-link" onclick="window.globalDuplicateGearFromDetail(' + idx + ')">🔄 Duplicate Item</button>'
       +   '</div>'
       + '</div></div>';
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: _catIcon(item.category), props: { html: html } });
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.globalEditGearItemFromDetail = function (idx) {
+      var items = _readItems();
+      var item = items[idx];
+      var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
+      if (item && slotEl) {
+        _openEditForm(item, idx, slotEl);
+      }
+    };
+
+    window.globalDeleteGearItemFromDetail = function (idx) {
+      var items = _readItems();
+      var item = items[idx];
+      if (!item) return;
+      var runDelete = function () {
+        var remaining = items.filter(function (it, i) { return i !== idx; });
+        window.cachedGearItems = remaining;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
+            window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
+          }
+        } catch (_) {}
+        if (window.GearRepository) {
+          if (item.id && typeof window.GearRepository.deleteItem === 'function') {
+            window.GearRepository.deleteItem(item.id);
+          }
+          if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
+        }
+        if (typeof window.globalDeleteGearItems === 'function') {
+          window.globalDeleteGearItems([item]).catch(function () {});
+        } else if (window.API && typeof window.API.rpc === 'function') {
+          var id = item.id || item._id;
+          if (id) window.API.rpc('deleteGearItems', { ids: [id] }).catch(function () {});
+        }
+        if (window.globalRightInspector) window.globalRightInspector.close();
+        var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
+        if (slotEl) {
+          slotEl._gearFetched = true;
+          mount(slotEl);
+        }
+      };
+      if (typeof window.globalShowDeleteConfirmModal === 'function') {
+        window.globalShowDeleteConfirmModal({
+          title: 'Delete this item?',
+          message: '"' + (item.name || item.displayName || 'Item') + '" will be permanently removed from your Gear Closet.',
+          confirmLabel: 'Delete',
+          onConfirm: runDelete
+        });
+      } else {
+        runDelete();
+      }
+    };
+
+    window.globalDuplicateGearFromDetail = function (idx) {
+      var items = _readItems();
+      var item = items[idx];
+      if (!item) return;
+      var dup = Object.assign({}, item);
+      delete dup.id;
+      delete dup._id;
+      dup.name = (dup.name || dup.displayName || 'Item') + ' (Copy)';
+      
+      items.push(dup);
+      window.cachedGearItems = items;
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
+          window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
+        }
+      } catch (_) {}
+      if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
+        window.GearRepository.createItem(dup);
+        if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
+      }
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('saveGearItem', dup).catch(function () {});
+      }
+      
+      var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
+      if (slotEl) {
+        slotEl._gearFetched = true;
+        mount(slotEl);
+      }
+      _openDetailPanel(dup, items.length - 1);
+    };
+
+    window.globalAddGearToTripFromDetail = function (idx) {
+      var items = _readItems();
+      var item = items[idx];
+      if (!item) return;
+      try {
+        var draftRaw = window.localStorage.getItem('td_shell_designer_draft');
+        var draft = draftRaw ? JSON.parse(draftRaw) : {};
+        if (!draft.gearItems) draft.gearItems = [];
+        var exists = draft.gearItems.some(function (g) { return g.name === item.name; });
+        if (!exists) {
+          draft.gearItems.push(Object.assign({}, item));
+          window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Added "' + item.name + '" to Current Trip', 'success');
+          }
+        } else {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('"' + item.name + '" is already in Current Trip', 'info');
+          }
+        }
+      } catch (_) {}
+    };
+
+    window.globalViewGearInOptimizerFromDetail = function (idx) {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('optimizer');
+      }
+    };
   }
 
   /* ── Panel export ──────────────────────────────────────────────── */

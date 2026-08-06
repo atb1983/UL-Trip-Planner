@@ -19,6 +19,7 @@ const dashboard = read('src/views/DashboardView.mjs');
 const shell = read('src/views/index-shell.html');
 const widgetCatalogue = read('src/widgets/widget-catalogue.mjs');
 const registryCatalogue = read('src/views/widgets/WidgetCatalogue.mjs');
+const widgetsPanelSource = read('src/components/WidgetsPanel.html');
 
 for (const source of [fixture, generatedCatalog, dashboard, shell, widgetCatalogue, registryCatalogue]) {
   absent(source, 'slot-favourites-rotor', 'dashboard source');
@@ -87,6 +88,53 @@ if (!elevationCatalogueLine || !elevationRegistryBlock ||
 
 const persistence = read('src/widgets/widget-persistence.mjs');
 const renderer = read('src/widgets/widget-renderer.mjs');
+present(renderer, 'id="wg-show-all"', 'widget-renderer renders the Show all toolbar action');
+present(renderer, 'id="wg-hide-all"', 'widget-renderer renders the Hide all toolbar action');
+present(renderer, "S.t('widget.gallery.hideAll'", 'widget-renderer labels Hide all via i18n');
+absent(renderer, 'wg-bulk-bar', 'widget-renderer');
+absent(renderer, 'wg-select-all-cb', 'widget-renderer');
+absent(renderer, 'panel-card-chk', 'widget-renderer');
+absent(renderer, 'wg-td-chk', 'widget-renderer');
+present(widgetsPanelSource, "container.querySelector('#wg-show-all')", 'WidgetsPanel wires the Show all action');
+present(widgetsPanelSource, "container.querySelector('#wg-hide-all')", 'WidgetsPanel wires the Hide all action');
+present(widgetsPanelSource, 'function _setAllVisibility(container, opts, on)', 'WidgetsPanel defines the shared bulk-visibility helper');
+present(widgetsPanelSource, 'window.__wg.isLocked', 'bulk visibility respects Pro-lock gates');
+
+// PR-N: the preview modal's real-widget mount crashed with a ReferenceError
+// because _SLOT_TO_WIDGET_NAME / _WIDGET_DUMMY_PROPS were deleted during the
+// Phase 165 decomposition while _buildSlotElement still referenced them —
+// every mount rejected and the modal always showed the static preview. The
+// maps are restored (aligned to DashboardView data-widget names) and the
+// slot-name resolution is centralized in _resolveWidgetName.
+present(widgetsPanelSource, 'var _SLOT_TO_WIDGET_NAME = {', 'WidgetsPanel restores the slot→widget-name map');
+present(widgetsPanelSource, "'slot-stats': 'LifetimeStats',", 'canonical map resolves stats→LifetimeStats (not naive Stats)');
+present(widgetsPanelSource, "'slot-history': 'TripHistory',", 'canonical map resolves history→TripHistory');
+present(widgetsPanelSource, "'slot-map': 'DashboardMap',", 'canonical map resolves map→DashboardMap');
+present(widgetsPanelSource, "'slot-pack-weight': 'PackWeightSummary',", 'canonical map resolves pack-weight→PackWeightSummary');
+present(widgetsPanelSource, "'slot-elevation': 'ElevationProfile',", 'canonical map resolves elevation→ElevationProfile');
+present(widgetsPanelSource, "'slot-hydration': 'HydrationTracker',", 'canonical map resolves hydration→HydrationTracker');
+present(widgetsPanelSource, 'var _WIDGET_DUMMY_PROPS = {', 'WidgetsPanel restores the dummy-props seed map');
+present(widgetsPanelSource, 'function _resolveWidgetName(id)', 'slot-name resolution is centralized in _resolveWidgetName');
+present(widgetsPanelSource, 'var wName = _resolveWidgetName(widget.id);', 'preview open uses the canonical name resolver');
+
+// PR-N 2026-08: the preview modal's Compact toggle is the widget's REAL
+// mini version, not a CSS crop of the full widget. Compact switches the
+// mounted slot to data-widget-state="mini" via WidgetRegistry.setWidgetState
+// (the same call the dashboard collapse action uses) so every widget's
+// designed .widget-mini-preview renders. The old mask-based crop rule must
+// not return, and the mounted slot must be tracked for state switching.
+present(widgetsPanelSource, 'function _applyPreviewState(size)', 'WidgetsPanel defines the preview state applier');
+present(widgetsPanelSource, "registry.setWidgetState(slot, size === 'compact' ? 'mini' : 'expanded');", 'compact preview switches the mounted widget to its real mini state');
+present(widgetsPanelSource, '_previewOverlayEl._previewMountedSlot = slot;', 'preview tracks the mounted slot for state switching');
+present(widgetsPanelSource, "_applyPreviewState('compact');", 'preview defaults a fresh mount to the mini state');
+present(widgetsPanelSource, "_buildRealisticPreview(widget, 'compact')", 'static-fallback compact renders a designed mini variant (no cut-off)');
+present(widgetsPanelSource, "_buildRealisticPreview(w, size)", 'fallback builder is size-aware');
+absent(widgetsPanelSource, 'mask-image: linear-gradient(to bottom, black 50%, transparent 100%)', 'WidgetsPanel (no CSS-crop compact mode — mini is a real state)');
+
+absent(widgetsPanelSource, 'wg-bulk-hide', 'WidgetsPanel');
+absent(widgetsPanelSource, 'wg-select-all-cb', 'WidgetsPanel');
+absent(widgetsPanelSource, '_updateBulkBar', 'WidgetsPanel');
+absent(widgetsPanelSource, 'wireSelectAll', 'WidgetsPanel');
 present(persistence, 'enabledWidgets: _enabledWidgets,', 'widget-persistence exposes enabledWidgets');
 present(persistence, 'galleryWidgets: _galleryWidgets,', 'widget-persistence exposes the full gallery catalogue');
 present(persistence, 'isPluginUnavailable: _isPluginUnavailable,', 'widget-persistence exposes dependency availability');
@@ -190,9 +238,11 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   }
 }
 
-// Runtime regression: the gallery bulk bar is always visible and its
-// primary button starts in the "Select" (idle) state — 0 selected, ghost
-// styling, disabled — rather than advertising "Hide" before any selection.
+// Runtime regression: the selection-based bulk bar (Select-all checkbox,
+// per-card checkboxes, Hide-selected / Clear) was REMOVED (PR-N 2026-08)
+// in favour of the always-visible Show all / Hide all toolbar actions —
+// one-click bulk visibility, no selection required. The gallery must
+// render neither the bulk bar nor any selection surface.
 {
   const catalogueExecutable = widgetCatalogue
     .replace(/^<!--[\s\S]*?-->/, '')
@@ -225,19 +275,24 @@ present(renderer, 'window.globalRefreshSidebarBadges', 'widget-renderer reconcil
   vm.runInContext(rendererExecutable, rendererSandbox);
   const container = { innerHTML: '' };
   rendererSandbox.window.__wgRender.render(container, { view: 'grid', category: 'all' });
-  if (!container.innerHTML.includes('id="wg-bulk-bar"')) {
-    throw new Error('bulk bar must be rendered');
+  if (container.innerHTML.includes('wg-bulk-bar') ||
+      container.innerHTML.includes('wg-bulk-hide') ||
+      container.innerHTML.includes('wg-bulk-clear') ||
+      container.innerHTML.includes('wg-select-all-cb')) {
+    throw new Error('selection-based bulk bar must NOT be rendered (removed in favour of Show all / Hide all)');
   }
-  if (container.innerHTML.includes('class="panel-bulk-bar show"')) {
-    throw new Error('bulk bar must be hidden (no show class) at 0 selected');
+  if (container.innerHTML.includes('panel-card-chk')) {
+    throw new Error('per-card selection checkboxes must NOT be rendered (removed with the bulk bar)');
   }
-  if (!container.innerHTML.includes('id="wg-bulk-hide-label"') ||
-      !container.innerHTML.includes('>Select<')) {
-    throw new Error('bulk primary button must read "Select" when nothing is selected');
+  // One-click bulk visibility — Show all / Hide all live in the toolbar
+  // (always visible, no selection required) and are labelled with their
+  // i18n keys.
+  if (!container.innerHTML.includes('id="wg-show-all"') ||
+      !container.innerHTML.includes('id="wg-hide-all"')) {
+    throw new Error('toolbar must expose Show all / Hide all bulk visibility actions');
   }
-  if (!container.innerHTML.includes('id="wg-bulk-hide-ico"') ||
-      !container.innerHTML.includes('id="wg-bulk-clear"')) {
-    throw new Error('bulk bar must expose swappable icon/label + clear button');
+  if (!container.innerHTML.includes('aria-label="Visibility"')) {
+    throw new Error('bulk visibility group must carry an accessible Visibility label');
   }
 }
 

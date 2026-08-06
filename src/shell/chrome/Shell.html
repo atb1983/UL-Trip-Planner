@@ -78,7 +78,7 @@
     /* Rail column width is a single source of truth so the sidebar
        configuration (labels mode, auto-hide, disabled) can widen or
        collapse it without touching the other tracks. Default 56px
-       (icon-only). .sidebar-labels widens to ~180px; auto-hide and
+       (icon-only). .sidebar-labels widens to ~284px; auto-hide and
        disabled collapse to 0 so the canvas reclaims the space. */
     --shell-rail-w: 56px;
     grid-template-columns: var(--shell-rail-w) 1fr auto;
@@ -530,14 +530,17 @@
      wins over everything (a rail that is off cannot auto-hide).
 
      Two separate levers, deliberately: `--shell-rail-w` stays the rail's
-     REAL width (56px, or 180px with labels) and is inherited by the
+     REAL width (56px, or 284px with labels) and is inherited by the
      auto-hide overlay's `width: var(--shell-rail-w, 56px)`, while the
      GRID column collapses via `grid-template-columns: 0 ...` so the
      canvas reclaims the space. Previously the collapse was done by
      setting `--shell-rail-w: 0px`, which inherited into the overlay and
      made the revealed rail 0px wide — invisible (auto-hide bug). */
   #shell.sidebar-labels.active-new-shell {
-    --shell-rail-w: 180px;
+    /* Match the approved expanded mockup: enough room for grouped headings,
+       supporting labels, badge pills, and the Dashboard card without
+       ellipsis or cramped icon/text spacing. */
+    --shell-rail-w: 284px;
   }
 
   #shell.sidebar-auto-hide.active-new-shell,
@@ -562,7 +565,7 @@
   /* Auto-hide: the rail leaves the grid (column collapsed to 0 via
      grid-template-columns) and becomes a fixed overlay that slides in
      from the left edge. Width inherits the rail's real width
-     (--shell-rail-w = 56px, or 180px with .sidebar-labels). Top/bottom
+     (--shell-rail-w = 56px, or 284px with .sidebar-labels). Top/bottom
      are set by RailMounts (--rail-top / --rail-bottom, computed from the
      topbar/header/footer chrome heights) so it matches where the grid
      row used to be. visibility:hidden while collapsed keeps the rail's

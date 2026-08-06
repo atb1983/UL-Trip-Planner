@@ -47,35 +47,27 @@ const PINNED_TOP = [
 const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
 ];
-const DASHBOARD_SECTION_BY_TAB = {
-  'trip-designer': 'plan',
-  'gear': 'plan',
-  'gear-optimizer': 'plan',
-  'crew': 'plan',
-};
-
-function dashboardSectionForTab(tabId) {
-  return DASHBOARD_SECTION_BY_TAB[tabId] || 'explore';
-}
-
 const FALLBACK_DASHBOARD_TABS = [
-  { id: 'trip-designer', icon: '✏️', label: 'Trip Designer'   },
-  { id: 'crew',           icon: '👥', label: 'Crew'            },
-  { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
-  { id: 'saved-routes',   icon: '📂', label: 'Saved Routes'    },
-  { id: 'trips',          icon: '📋', label: 'Trips'           },
-  { id: 'gear',           icon: '🎒', label: 'Gear'            },
-  { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer'  },
+  // Last-resort boot/test fallback. When plugin metadata is available,
+  // buildDashboardTabs() uses the owning plugin.category instead. These
+  // entries intentionally carry no hand-maintained category taxonomy; an
+  // unavailable catalogue is rendered under the neutral "Other" heading.
+  { id: 'trip-designer', icon: '✏️', label: 'Trip Designer' },
+  { id: 'crew',           icon: '👥', label: 'Crew' },
+  { id: 'favourites',     icon: '⭐', label: 'Favourites' },
+  { id: 'saved-routes',   icon: '📂', label: 'Saved Routes' },
+  { id: 'trips',          icon: '📋', label: 'Trips' },
+  { id: 'gear',           icon: '🎒', label: 'Gear' },
+  { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer' },
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
-  { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
-  { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
-  { id: 'stats',          icon: '📊', label: 'Stats'           },
-  { id: 'achievements',   icon: '🏆', label: 'Achievements'    },
-  { id: 'map',            icon: '🗺️', label: 'Map'             },
-  { id: 'discovery',      icon: '🧭', label: 'Discovery'       },
-  { id: 'skytime',        icon: '🌇', label: 'Skytime'         },
-  { id: 'widgets',        icon: '🧩', label: 'Widgets'         },
-  { id: 'gear-closet2',   icon: '📦', label: 'Gear Closet 2'   },
+  { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast' },
+  { id: 'trip-history',   icon: '📜', label: 'Trip History' },
+  { id: 'stats',          icon: '📊', label: 'Stats' },
+  { id: 'achievements',   icon: '🏆', label: 'Achievements' },
+  { id: 'map',            icon: '🗺️', label: 'Map' },
+  { id: 'discovery',      icon: '🧭', label: 'Discovery' },
+  { id: 'skytime',        icon: '🌇', label: 'Skytime' },
+  { id: 'widgets',        icon: '🧩', label: 'Widgets' },
 ];
 
 /**
@@ -86,8 +78,15 @@ const FALLBACK_DASHBOARD_TABS = [
  * and only PINNED_TOP + PINNED_BOTTOM remain.
  */
 function buildDashboardTabs(includeHidden) {
+  // Prefer the runtime catalogue API, but use the generated pluginList
+  // directly during the short boot window before PluginsManager publishes
+  // globalGetAllPlugins. Both paths read plugin.category; the static tab
+  // fallback is only a last-resort degraded mode when neither catalogue is
+  // available.
   const allPlugins = (typeof window.globalGetAllPlugins === 'function')
-    ? window.globalGetAllPlugins() : null;
+    ? window.globalGetAllPlugins()
+    : (typeof window !== 'undefined' && Array.isArray(window.pluginList)
+      ? window.pluginList : null);
 
   // Resolve a tab's persisted visibility override (sidebar_hide_<tabId>).
   // An explicit override wins; otherwise fall back to the entry default.
@@ -118,14 +117,15 @@ function buildDashboardTabs(includeHidden) {
       const pinned = t.id === 'overview' || t.id === 'preferences';
       return Object.assign({}, t, {
         pinned: pinned,
-        section: pinned ? (t.id === 'overview' ? 'command' : 'system') : dashboardSectionForTab(t.id),
+        // Dashboard grouping is metadata-driven. Pinned controls are kept
+        // outside the category groups; dynamic tabs receive their owning
+        // plugin category below (or a neutral degraded-mode fallback).
+        category: t.category || (pinned ? '' : 'Other'),
         hidden: pinned ? false : resolveHidden(t.id, t.hidden === true),
       });
     });
     return includeHidden ? marked : marked.filter(function (t) { return !t.hidden; });
-  }
-
-  if (!allPlugins) {
+  }    if (!allPlugins) {
     // Fallback catalogue: stamp index-based default priorities and honor
     // persisted sidebar_priority_<id> overrides so the right-click reorder
     // works even when the plugin catalog isn't loaded. Pinned tabs stay at
@@ -168,6 +168,8 @@ function buildDashboardTabs(includeHidden) {
         id: entry.tab,
         icon: _ICON_FOR_TAB[entry.tab] || entry.icon || plugin.icon || '📌',
         label: entry.label || plugin.label || entry.tab,
+        subtext: plugin.desc || '',
+        category: plugin.category || 'Other',
         priority: priority,
         hidden: resolveHidden(entry.tab, entry.hidden === true || entry.sidebarHidden === true),
       });
@@ -186,7 +188,6 @@ function buildDashboardTabs(includeHidden) {
   // here made the tab unconditional, defeating the plugin gate.
   const CORE_TABS = [
     { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
-    { id: 'gear-closet2', icon: '📦', label: 'Gear Closet 2', priority: 201 },
   ];
   for (var ci = 0; ci < CORE_TABS.length; ci++) {
     var ct = CORE_TABS[ci];
@@ -231,7 +232,6 @@ const _ICON_FOR_TAB = {
   'gear-checklist': '🎒',
   'active': '🗺️',
   'summary': '📊',
-  'gear-closet2': '📦',
   'saved-routes': '📂',
 };
 
@@ -249,6 +249,7 @@ const DEPLOYED_PINNED_TOP = [
 const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '📋', label: 'Briefing'             },
   { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
+  { id: 'map',             icon: '🗺️', label: 'Route Map'             },
   { id: 'active',          icon: '🗺️', label: 'Active'              },
   { id: 'journal',         icon: '📓', label: 'Journal'              },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
@@ -269,7 +270,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -285,7 +286,7 @@ const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
@@ -409,7 +410,7 @@ function globalMountRail(container) {
 
     // Tabs that use gray-only badges (stay gray even when selected).
     // These show informational counts without the cyan selected-state accent.
-    var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'trip-history'];
+    var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'trip-history'];
     var _BADGE_TONE_BY_TAB = {
       gear: 'rail-badge--green',
       'gear-optimizer': 'rail-badge--amber',
@@ -427,13 +428,86 @@ function globalMountRail(container) {
       return 'rail-badge' + (tone ? ' ' + tone : '') + gray;
     }
 
-    const sectionLabelHtml = (label, shortLabel) => `
-    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${label}">
-      <span class="rail-section-label-full" aria-hidden="true">${label}</span>
+    const escapeRailText = (value) => String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+    const sectionLabelHtml = (label) => {
+      const safeLabel = escapeRailText(label);
+      const shortLabel = String(label || '').split(/[^a-z0-9]+/i)
+        .filter(Boolean)
+        .slice(0, 3)
+        .map(function (word) { return word.charAt(0).toUpperCase(); })
+        .join('') || '•';
+      return `
+    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${safeLabel}">
+      <span class="rail-section-label-full" aria-hidden="true">${safeLabel}</span>
       <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
     </li>`;
+    };
+
+    // Group dynamic dashboard tabs by the category declared by their owning
+    // plugin. Group order follows the first tab's effective priority, while
+    // tab order inside each group remains priority-based. This keeps sidebar
+    // reordering useful without allowing one category to be split into
+    // repeated sections when a user moves a button.
+    const categoryGroupsHtml = (tabs) => {
+      const groups = [];
+      const groupsByCategory = new Map();
+      tabs.forEach(function (tab) {
+        const category = tab.category || 'Other';
+        let group = groupsByCategory.get(category);
+        if (!group) {
+          group = { category: category, tabs: [], firstPriority: Number.POSITIVE_INFINITY };
+          groupsByCategory.set(category, group);
+          groups.push(group);
+        }
+        group.tabs.push(tab);
+        group.firstPriority = Math.min(group.firstPriority,
+          typeof tab.priority === 'number' ? tab.priority : Number.POSITIVE_INFINITY);
+      });
+      groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
+      return groups.map(function (group) {
+        return sectionLabelHtml(group.category) + group.tabs.map(tabHtmlFor).join('');
+      }).join('');
+    };
+
+    // Build a tab→description lookup for pinned/deployed tabs too. Dashboard
+    // tabs already carry subtext from buildDashboardTabs(); this lookup keeps
+    // the same plugin-catalogue contract for the mode-specific tab lists.
+    const railSubtextByTab = new Map();
+    const railPlugins = (typeof window.globalGetAllPlugins === 'function')
+      ? window.globalGetAllPlugins()
+      : (typeof window !== 'undefined' && Array.isArray(window.pluginList) ? window.pluginList : []);
+    railPlugins.forEach(function (plugin) {
+      const description = plugin && plugin.desc ? plugin.desc : '';
+      const surfaces = plugin && plugin.surfaces && plugin.surfaces.sidebar;
+      if (!description || !Array.isArray(surfaces)) return;
+      surfaces.forEach(function (surface) {
+        if (surface && surface.tab && !railSubtextByTab.has(surface.tab)) {
+          railSubtextByTab.set(surface.tab, description);
+        }
+      });
+    });
+
+    const railSubtextForTab = (tab) => escapeRailText(
+      (tab && tab.subtext) || railSubtextByTab.get(tab && tab.id) || ''
+    );
+    const railTabCopyHtml = (tab) => {
+      const labelHtml = escapeRailText(tab.label);
+      const subtextHtml = railSubtextForTab(tab);
+      return '<span class="rail-tab-copy"><span class="rail-tab-label">' + labelHtml + '</span>'
+        + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
+        + '</span>';
+    };
 
     const tabHtmlFor = (tab) => {
+      const subtext = tab.subtext || railSubtextByTab.get(tab.id) || '';
+      const labelHtml = escapeRailText(tab.label);
+      const subtextHtml = escapeRailText(subtext);
       // Visual divider rendered BEFORE tabs marked with separator:true.
       // role="separator" + aria-hidden (decorative — the tablist's own
       // group label already conveys the visual grouping).
@@ -446,18 +520,20 @@ function globalMountRail(container) {
         type="button"
         role="tab"
         class="rail-tab"
-        data-tab="${tab.id}"
+        data-tab="${escapeRailText(tab.id)}"
         aria-selected="${tab.id === defaultTab ? 'true' : 'false'}"
         tabindex="${tab.id === defaultTab ? '0' : '-1'}"
-        title="${tab.label}"
+        title="${labelHtml}"
       >
         <span class="rail-icon-wrap">
-          <span aria-hidden="true">${tab.icon}</span>
+          <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
           <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
         </span>
         ${tab.id === 'overview'
-          ? '<span class="rail-home-copy"><span class="rail-tab-label">' + tab.label + '</span><span class="rail-home-meta">Your expedition overview</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
-          : '<span class="rail-tab-label">' + tab.label + '</span>'}
+          ? '<span class="rail-home-copy"><span class="rail-tab-label">' + labelHtml + '</span><span class="rail-home-meta">Your expedition overview</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
+          : '<span class="rail-tab-copy"><span class="rail-tab-label">' + labelHtml + '</span>'
+            + (subtextHtml ? '<span class="rail-tab-subtext">' + subtextHtml + '</span>' : '')
+            + '</span>'}
       </button>
     </li>
   `;
@@ -465,10 +541,9 @@ function globalMountRail(container) {
 
     const tabsHtml = tabList.map(tabHtmlFor).join('');
 
-    // For dashboard mode, split into 3 sections:
-    //   1. rail-pinned-top:   Dashboard button + its separator (always visible)
-    //   2. rail-tablist-scroll: dynamic plugin tabs (scrollable)
-    //   3. rail-bottom-pinned: separator + Preferences (always visible)
+    // For dashboard mode, keep pinned controls separate and render the
+    // scrollable middle as plugin-category groups. Separators therefore
+    // follow the plugin catalogue instead of a hardcoded Plan/Explore map.
     let pinnedTopHtml = '';
     let scrollHtml = '';
     let bottomHtml = '';
@@ -479,27 +554,21 @@ function globalMountRail(container) {
       const middleTabs = tabList.filter(function (tab) {
         return tab.id !== 'overview' && tab.id !== 'preferences';
       });
-      const planTabs = middleTabs.filter(function (tab) { return tab.section === 'plan'; });
-      const exploreTabs = middleTabs.filter(function (tab) { return tab.section !== 'plan'; });
 
       pinnedTopHtml = dashboardTab ? tabHtmlFor(dashboardTab) : '';
-      scrollHtml = sectionLabelHtml('Plan & prepare', 'PP')
-        + planTabs.map(tabHtmlFor).join('')
-        + sectionLabelHtml('Explore & review', 'ER')
-        + exploreTabs.map(tabHtmlFor).join('');
+      scrollHtml = categoryGroupsHtml(middleTabs);
       bottomHtml = sepMarker
-        + sectionLabelHtml('System', 'SYS')
         + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
         // Build pinned top (Trip Designer)
         pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
           return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" title="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
-                <span aria-hidden="true">${tab.icon}</span>
+                <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
-              <span class="rail-tab-label">${tab.label}</span>
+              ${railTabCopyHtml(tab)}
             </button>
           </li>`;
         }).join('');
@@ -510,23 +579,23 @@ function globalMountRail(container) {
             badgeCls = _badgeClass(tab.id);
           }
           return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${tab.label}">
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
-                <span aria-hidden="true">${tab.icon}</span>
+                <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
                 <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
               </span>
-              <span class="rail-tab-label">${tab.label}</span>
+              ${railTabCopyHtml(tab)}
             </button>
           </li>`;
         }).join('');
         // Build bottom pinned (Exit to Dashboard) with separator above
         bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" title="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
-                <span aria-hidden="true">${tab.icon}</span>
+                <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
-              <span class="rail-tab-label">${tab.label}</span>
+              ${railTabCopyHtml(tab)}
             </button>
           </li>`;        }).join('');
       }
@@ -536,8 +605,7 @@ function globalMountRail(container) {
       ${isDashboard ? `
       <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
       <div class="rail-pinned-top">
-        ${sectionLabelHtml('Command center', 'CC')}
-        <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
+        <ul class="rail-tablist" role="tablist" aria-label="Dashboard home">
           ${pinnedTopHtml}
         </ul>
       </div>
@@ -898,16 +966,6 @@ const BADGE_SOURCES = {
     return 0;
   },
   'gear-closet': function () {
-    try {
-      if (typeof window !== 'undefined' && window.appDataStore &&
-          typeof window.appDataStore.getGearList === 'function') {
-        var list = window.appDataStore.getGearList();
-        return Array.isArray(list) ? list.length : 0;
-      }
-    } catch (_) { /* appDataStore may be unavailable */ }
-    return 0;
-  },
-  'gear-closet2': function () {
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
           typeof window.appDataStore.getGearList === 'function') {
