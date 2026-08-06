@@ -52,15 +52,6 @@
 .prof-bio-label { font-size: 10px; font-weight: 700; color: var(--text-secondary,#94a3b8); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
 .prof-bio-text { font-size: 11px; color: var(--text-secondary,#94a3b8); line-height: 1.5; background: rgba(255,255,255,0.03); border: 1px solid var(--border-mockup,rgba(255,255,255,0.06)); border-radius: 8px; padding: 10px; }
 
-/* ── Condensed quick actions ──────────────────────────────────── */
-.prof-condensed-actions {
-  display: flex; gap: 8px; padding: 0 20px 8px;
-}
-.prof-condensed-actions .prof-form-btn {
-  height: 36px; font-size: 11px; padding: 0 12px;
-}
-.prof-cond-btn { flex: 1; }
-
 /* ── Home location CTA (canonical — matches LunarForecastPanel) ── */
 .prof-location-cta {
   display: flex; align-items: center; gap: 12px;
@@ -141,9 +132,11 @@
 .prof-stat-lbl { color: var(--text-tertiary,#64748b); font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; font-weight: 700; }
 .prof-actions {
   display: flex; gap: 8px; align-items: center; flex-shrink: 0;
-  /* On narrow sheets the buttons wrap under the meta instead of
-     overflowing the card (mockup keeps them beside the avatar). */
-  flex-wrap: wrap; justify-content: flex-end; align-self: center;
+  /* Mockup parity: .up-actions is a plain inline flex — buttons sit
+     beside the avatar/meta and are pushed right by .prof-meta's flex:1.
+     No justify-content:flex-end (it was offsetting the wrapped row on
+     narrow sheets and double-pushing the buttons). */
+  flex-wrap: wrap; justify-content: flex-start;
 }
 
 /* ── Full view: Sections ────────────────────────────────────────── */

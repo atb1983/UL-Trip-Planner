@@ -1096,14 +1096,11 @@
       }
 
       if (selectedPreset === 'pro') {
-        // Pro continues through the Gear Closet step so the user can
-        // import the gear optimizer + master gear library.
         showStep(3);
       } else {
-        // Basic also continues through the Gear Closet step so the user
-        // can import default gear closet elements alongside the optimizer rules.
         showStep(3);
       }
+      await window.globalHandleGearClosetChoice('sample');
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
       showStep(1);
@@ -1248,7 +1245,7 @@
       <div style="font-size: 44px; margin-bottom: 14px;" aria-hidden="true">🎒</div>
       <h2 class="ob-step-heading" data-i18n="onboarding.welcome.gearCloset.title">Fill Your Gear Closet</h2>
       <p class="ob-step-subtitle" data-i18n="onboarding.welcome.gearCloset.subtitle">
-        Your core rules are set. Choose how to populate your gear repository.
+        Your core rules are set. Importing sample gear closet data…
       </p>
 
       <div id="gear-options-container" class="ob-gear-choices">

@@ -2119,6 +2119,41 @@ function globalMountKeyboardShortcuts() {
   _refreshNotifBadgeVisibility();
 })();
 
+// ── Progressive setup card reactivity (plugin toggles) ───────────────
+// The "Finish setting up your workspace" card is gated by plugin
+// enablement (`_isSetupPluginEnabled` for weather / geolocation /
+// gearManager) and previously only re-rendered on view mount — enabling
+// or disabling a plugin in Preferences required an app restart for the
+// card (or its task rows) to appear/disappear. Re-run the banner renderer
+// on the canonical `plugin:toggled` event and on cross-tab plugin storage
+// changes so the dashboard reflects plugin state immediately. The
+// renderer itself re-checks dismiss flags, so a dismissed card stays
+// dismissed and only genuinely unresolved tasks come back.
+(function globalMountSetupCardPluginObserver() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  function _refreshSetupCard() {
+    try {
+      if (typeof window.globalRenderScenarioBanners !== 'function') return;
+      var canvasEl = document.getElementById('shell-canvas');
+      if (!canvasEl) return;
+      // Only re-render when the dashboard hero is actually mounted; the
+      // renderer itself guards on viewType === 'dashboard'.
+      if (!canvasEl.querySelector('.dashboard-hero-card')) return;
+      window.globalRenderScenarioBanners(canvasEl, '.dashboard-hero-card', 'dashboard');
+    } catch (_) { /* best-effort — non-blocking */ }
+  }
+  try {
+    window.addEventListener('storage', function (e) {
+      if (e.key && e.key.indexOf('plugin_') === 0) _refreshSetupCard();
+    });
+  } catch (_) { /* best-effort */ }
+  try {
+    if (window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+      window.globalAppEventBus.on('plugin:toggled', function () { _refreshSetupCard(); });
+    }
+  } catch (_) { /* best-effort */ }
+})();
+
 // Auto-register with the shell registry when this module evaluates.
 // Both window globals must exist BEFORE this module runs — the include
 // order in src/views/index-shell.html places registry.mjs + shellMode.mjs
