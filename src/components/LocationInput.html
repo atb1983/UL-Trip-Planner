@@ -15,7 +15,7 @@ function globalGetLocationInputHtml(config = {}) {
   const height = config.height || '50px';
   const btnLabel = config.btnLabel || 'VALIDATE';
 
-  // Map plugin enablement: hide the 🗺️ button entirely when the user has
+  // Map plugin enablement: hide the 🌍 button entirely when the user has
   // toggled the In-App Map plugin off (or in the developer-test
   // `localStorage.map_force_free = 'true'` override). The click is also
   // gated inside globalOpenMapView (centralized gate), but a visible-but-
@@ -31,7 +31,7 @@ function globalGetLocationInputHtml(config = {}) {
     ? window.parent.globalIsMapPluginEnabled()
     : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
   const mapBtnHtml = isMapPluginEnabled
-    ? `<button type="button" id="${prefix}-map-btn" class="location-input-icon-style" aria-label="Pick location on map" style="font-size: 18px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; opacity: 0.45;" title="View on map (validate the location first)">🗺️</button>`
+    ? `<button type="button" id="${prefix}-map-btn" class="location-input-icon-style" aria-label="Pick location on map" style="font-size: 18px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; opacity: 0.45;" title="View on map (validate the location first)">🌍</button>`
     : '';
 
   return `
@@ -98,9 +98,9 @@ function globalInitLocationComponent(prefix, onResolve, onClear, options) {
     const name = input.dataset.resolvedName || input.value;
     if (isNaN(lat) || isNaN(lon)) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+        globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
       } else {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate the location first, then tap 🌍 to open the map.', 'error');
       }
       return;
     }
@@ -139,7 +139,7 @@ function globalInitLocationComponent(prefix, onResolve, onClear, options) {
     const refreshMapBtnState = () => {
       const isValid = input.dataset.validated === 'true' && !isNaN(parseFloat(input.dataset.lat));
       mapBtn.style.opacity = isValid ? '1' : '0.45';
-      mapBtn.title = isValid ? 'View on map' : 'Validate the location first, then tap 🗺️';
+      mapBtn.title = isValid ? 'View on map' : 'Validate the location first, then tap 🌍';
     };
     refreshMapBtnState();
     input.addEventListener('input', refreshMapBtnState);

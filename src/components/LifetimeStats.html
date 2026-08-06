@@ -236,7 +236,7 @@ if (!window.__componentLifetimeStatsLoaded) {
     html += sectionHead('Records & Achievements', '🏆');
     if (s.bestScore > 0) html += statRow('Best Safety Score', `${s.bestScore}/100`, '🏅');
     if (s.worstScore > 0 && s.worstScore !== s.bestScore) html += statRow('Lowest Score', `${s.worstScore}/100`, '⚠️');
-    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, '🗺️');
+    if (s.longestTrip.dist > 0) html += statRow('Longest Trip', `${s.longestTrip.dist.toFixed(1)} km — ${s.longestTrip.title}`, '🌍');
     if (s.heaviestTrip.weight > 0) html += statRow('Heaviest Pack', `${s.heaviestTrip.weight.toFixed(1)} kg — ${s.heaviestTrip.title}`, '🏋️');
     s.topLocations.forEach(([name, count], i) => {
       html += statRow(`Top Location #${i + 1}`, `${name} (${count}×)`, i === 0 ? '📍' : '');

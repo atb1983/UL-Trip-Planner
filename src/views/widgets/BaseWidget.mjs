@@ -9,13 +9,13 @@
  * change for the widget chrome.
  *
  * Usage:
- *   window.BaseWidget.header('🗺️', 'Interactive Map', 'Live') →
+ *   window.BaseWidget.header('🌍', 'Interactive Map', 'Live') →
  *     '<div class="w-h">...'
  *
  *   window.BaseWidget.container(content, 'map-widget') →
  *     '<div class="widget map-widget">...'
  *
- *   window.BaseWidget.create('🗺️', 'Map', 'Live', bodyHtml, 'map-widget') →
+ *   window.BaseWidget.create('🌍', 'Map', 'Live', bodyHtml, 'map-widget') →
  *     full widget HTML with header + body
  *
  * Conventions:

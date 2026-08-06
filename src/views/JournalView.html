@@ -290,7 +290,7 @@
       { label: 'Thermal', val: draft.comfort, map: { cold: '🥶 Cold', perfect: '✅ Perfect', hot: '🥵 Hot' } },
       { label: 'Terrain', val: draft.terrainRating, map: { easy: '🛣️ Easy', moderate: '🥾 Moderate', brutal: '🧗 Brutal' } },
       { label: 'Gear', val: draft.gearRating, map: { fail: '❌ Fail', good: '🛠️ Okay', perfect: '💎 Solid' } },
-      { label: 'Navigation', val: draft.navigationRating, map: { lost: '🗺️ Lost', good: '📡 Good', pro: '🎯 Pro' } },
+      { label: 'Navigation', val: draft.navigationRating, map: { lost: '🌍 Lost', good: '📡 Good', pro: '🎯 Pro' } },
       { label: 'Pack', val: draft.packPerformanceRating, map: { heavy: '🎒 Heavy', ideal: '✅ Ideal', technical: '⚡ Tech' } }
     ];
 
@@ -800,7 +800,7 @@
       ], draft.locationImpression)}
 
               ${window.globalRenderIconSelector('location-ease', 'Ease of Finding', [
-        { val: 'hard', icon: '🗺️', label: 'Hard' },
+        { val: 'hard', icon: '🌍', label: 'Hard' },
         { val: 'ok', icon: '🧭', label: 'Okay' },
         { val: 'easy', icon: '✅', label: 'Easy' }
       ], draft.locationEase)}
@@ -1027,7 +1027,7 @@
       ], draft.gearRating)}
 
               ${window.globalRenderIconSelector('navigation', '🧭 Navigation Accuracy', [
-        { val: 'lost', icon: '🗺️', label: 'Lost' },
+        { val: 'lost', icon: '🌍', label: 'Lost' },
         { val: 'good', icon: '📡', label: 'Good' },
         { val: 'pro', icon: '🎯', label: 'Pro' }
       ], draft.navigationRating)}

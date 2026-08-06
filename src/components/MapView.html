@@ -166,7 +166,7 @@
               <span aria-hidden="true">🌍</span> See on Google Maps
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="openstreetmap" role="menuitem">
-              <span aria-hidden="true">🗺️</span> See on OpenStreetMap
+              <span aria-hidden="true">🌍</span> See on OpenStreetMap
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="delete-waypoint" role="menuitem" style="display:none;">
               <span aria-hidden="true">🗑️</span> Delete Waypoint
@@ -183,7 +183,7 @@
 /**
  * MapService — orchestrates the in-app map feature.
  * Exposed on window as window.MapService. Also exposes window.globalOpenMapView(...)
- * which is the entry point for any 🗺️ button.
+ * which is the entry point for any 🌍 button.
  *
  * Three modes:
  *   • single (default): one marker; clicking the map drops waypoints.
@@ -306,7 +306,7 @@
     // globalIsProUser() with a server-driven subscription check.
     if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('🗺️ In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+        globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
       }
       return;
     }

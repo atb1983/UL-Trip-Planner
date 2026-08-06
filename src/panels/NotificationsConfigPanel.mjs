@@ -89,7 +89,7 @@ function _getPluginMap() {
     'celestial':     { id: 'celestial',     label: 'Celestial Outlook',     icon: '🔭' },
     'lunar':         { id: 'lunar',         label: 'Lunar Forecast',        icon: '🌙' },
     'sky':           { id: 'sky',           label: 'Sky Map',               icon: '🌌' },
-    'map':           { id: 'map',           label: 'In-App Map',            icon: '🗺️' },
+    'map':           { id: 'map',           label: 'In-App Map',            icon: '🌍' },
     'gearManager':  { id: 'gearManager',  label: 'Gear Manager',           icon: '🎒' },
     'insights':      { id: 'insights',      label: 'Trip Insights',         icon: '🛡️' },
     'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '🏕️' },

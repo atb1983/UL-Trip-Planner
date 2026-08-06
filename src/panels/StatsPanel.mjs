@@ -169,7 +169,7 @@
     var html = '<div class="sheet-condensed stats-container">';
 
     html += '<div class="stats-condensed-hero">'
-      + '<span class="stats-condensed-icon" aria-hidden="true">\u{1F5FA}</span>'
+      + '<span class="stats-condensed-icon" aria-hidden="true">\u{1F30D}</span>'
       + '<div class="stats-condensed-title">' + _t('panel.stats.title', 'Lifetime Stats') + '</div>'
       + '<div class="stats-condensed-sub">' + _esc(level) + ' ' + _t('panel.stats.level', 'Level') + '</div>'
       + '</div>';
@@ -184,7 +184,7 @@
     // Empty state
     if (!stats.hasData) {
       html += '<div class="stats-empty">'
-        + '<div class="stats-empty-icon">\u{1F5FA}</div>'
+        + '<div class="stats-empty-icon">\u{1F30D}</div>'
         + '<div class="stats-empty-title">' + _t('panel.stats.noTrips', 'No trips yet') + '</div>'
         + '<div class="stats-empty-desc">' + _t('panel.stats.noTripsDesc', 'Log your first trip to see lifetime stats.') + '</div>'
         + '</div>';
@@ -204,10 +204,10 @@
     // Uses S.buildHeroBanner() for canon pattern
     var heroHtml = (typeof S.buildHeroBanner === 'function') ? S.buildHeroBanner({
       classPrefix: 'stats',
-      icon: '\u{1F5FA}',
+      icon: '\u{1F30D}',
       title: _esc(level) + ' ' + _t('panel.stats.level', 'Level'),
       stats: [
-        { icon: '\u{1F5FA}', value: stats.tripsCount, label: _t('panel.stats.trips', 'trips') },
+        { icon: '\u{1F30D}', value: stats.tripsCount, label: _t('panel.stats.trips', 'trips') },
         { icon: '\u{1F4CF}', value: stats.totalDistance, label: 'km', accent: true },
         { icon: '\u26F0', value: (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation), label: 'm', warning: true }
       ]
@@ -229,7 +229,7 @@
 
     // Mini tiles (4-across)
     html += '<div class="stats-mini-tiles">'
-      + '<div class="stats-mini-tile stats-mt-cyan"><span class="stats-mt-icon">\u{1F5FA}</span><div class="stats-mt-value">' + stats.tripsCount + '</div><div class="stats-mt-label">' + _t('panel.stats.totalTrips', 'Total Trips') + '</div></div>'
+      + '<div class="stats-mini-tile stats-mt-cyan"><span class="stats-mt-icon">\u{1F30D}</span><div class="stats-mt-value">' + stats.tripsCount + '</div><div class="stats-mt-label">' + _t('panel.stats.totalTrips', 'Total Trips') + '</div></div>'
       + '<div class="stats-mini-tile stats-mt-green"><span class="stats-mt-icon">\u{1F4CF}</span><div class="stats-mt-value">' + stats.totalDistance + '</div><div class="stats-mt-label">' + _t('panel.stats.kilometers', 'Kilometers') + '</div></div>'
       + '<div class="stats-mini-tile stats-mt-amber"><span class="stats-mt-icon">\u26F0</span><div class="stats-mt-value">' + (stats.totalElevation / 1000).toFixed(1) + 'k</div><div class="stats-mt-label">' + _t('panel.stats.elevation', 'Elevation (m)') + '</div></div>'
       + '<div class="stats-mini-tile stats-mt-purple"><span class="stats-mt-icon">\u{1F392}</span><div class="stats-mt-value">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-mt-label">' + _t('panel.stats.avgBase', 'Avg Base (kg)') + '</div></div>'
@@ -272,7 +272,7 @@
       html += '</tbody></table>';
     } else {
       html += '<div class="stats-empty">'
-        + '<div class="stats-empty-icon">\u{1F5FA}</div>'
+        + '<div class="stats-empty-icon">\u{1F30D}</div>'
         + '<div class="stats-empty-title">' + _t('panel.stats.noTrips', 'No trips yet') + '</div>'
         + '<div class="stats-empty-desc">' + _t('panel.stats.noTripsDesc', 'Log your first trip to unlock achievements and see lifetime stats.') + '</div>'
         + '</div>';

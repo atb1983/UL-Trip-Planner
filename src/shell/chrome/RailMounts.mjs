@@ -64,7 +64,7 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'trip-history',   icon: '📜', label: 'Trip History' },
   { id: 'stats',          icon: '📊', label: 'Stats' },
   { id: 'achievements',   icon: '🏆', label: 'Achievements' },
-  { id: 'map',            icon: '🗺️', label: 'Map' },
+  { id: 'map',            icon: '🌍', label: 'Map' },
   { id: 'discovery',      icon: '🧭', label: 'Discovery' },
   { id: 'skytime',        icon: '🌇', label: 'Skytime' },
   { id: 'widgets',        icon: '🧩', label: 'Widgets' },
@@ -215,7 +215,7 @@ const _ICON_FOR_TAB = {
   'gear-optimizer': '⚖️',
   'celestial': '🌌',
   'lunar': '🌙',
-  'map': '🗺️',
+  'map': '🌍',
   'trip-history': '📜',
   'stats': '📊',
   'achievements': '🏆',
@@ -230,7 +230,7 @@ const _ICON_FOR_TAB = {
   'journal': '📓',
   'conditions': '🌦️',
   'gear-checklist': '🎒',
-  'active': '🗺️',
+  'active': '🌍',
   'summary': '📊',
   'saved-routes': '📂',
 };
@@ -249,8 +249,8 @@ const DEPLOYED_PINNED_TOP = [
 const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '📋', label: 'Briefing'             },
   { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
-  { id: 'map',             icon: '🗺️', label: 'Route Map'             },
-  { id: 'active',          icon: '🗺️', label: 'Active'              },
+  { id: 'map',             icon: '🌍', label: 'Route Map'             },
+  { id: 'active',          icon: '🌍', label: 'Active'              },
   { id: 'journal',         icon: '📓', label: 'Journal'              },
   { id: 'summary',         icon: '📊', label: 'Summary'              },
 ];

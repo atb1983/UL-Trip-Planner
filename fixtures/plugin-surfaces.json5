@@ -357,7 +357,7 @@
     category: 'Map',
     label: 'In-App Map',
     shortLabel: 'Map',
-    icon: '🗺️',
+    icon: '🌍',
     desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.',
     isCard: true,
     location: 'plugin',

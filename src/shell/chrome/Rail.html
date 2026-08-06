@@ -98,14 +98,21 @@
     min-height: 0 !important;
   }
 
-  /* Fix: make each tab distibute evenly across the rail height so
+  /* Fix: make each tab distribute evenly across the rail height so
      all tabs fit without scrolling on desktop. Separator dividers
      keep their natural 1px height and don't participate.
      Max-size caps the tab row so a short tab list doesn't produce
-     oversized buttons. */
+     oversized buttons.
+     NOTE: no `!important` here on purpose. Every rendered <li> is covered by
+     a more-specific override (scroll rows, pinned rows, separator/label
+     tracks), so an !important base would only force every downstream rule to
+     also use !important (the historical cascade that caused the misalignment
+     bugs). Specificity alone decides: the overrides below all out-match this
+     fallback. `flex: 1 1 0` stays as the plain fallback for any future
+     unmatched list item. */
   #shell-rail .rail-tablist > li {
-    flex: 1 1 0 !important;
-    max-height: 72px !important;
+    flex: 1 1 0;
+    max-height: 72px;
   }
   #shell-rail .rail-tablist > li.rail-separator,
   #shell-rail .rail-tablist > li.rail-section-label {
@@ -486,9 +493,9 @@
     height: 2px;
     border-radius: 999px;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .9), rgba(56, 189, 248, .72), transparent);
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 90%, transparent), color-mix(in srgb, #38bdf8 72%, transparent), transparent);
-    box-shadow: 0 0 2px color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .55), rgba(56, 189, 248, .38), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent), color-mix(in srgb, #38bdf8 38%, transparent), transparent);
+    box-shadow: 0 0 1px color-mix(in srgb, var(--shell-chroma, #06b6d4) 18%, transparent);
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before,
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
@@ -582,13 +589,16 @@
   #shell.sidebar-labels #shell-rail .rail-icon-wrap {
     /* Keep the icon and badge as one compact inline group. This preserves
        destination-specific wrapper colors while placing the badge directly
-       after the icon in labels mode. */
+       after the icon in labels mode.
+       NOTE: width/height/flex carry NO !important so the more-specific
+       overview (home) icon rule can size the Dashboard pill at 34px — the
+       historical `!important` here silently shrank it to 22px/auto. */
     display: inline-flex !important;
     align-self: flex-start !important;
     margin-top: 0 !important;
-    width: auto !important;
-    height: 22px !important;
-    flex: 0 0 auto !important;
+    width: auto;
+    height: 22px;
+    flex: 0 0 auto;
     gap: 6px !important;
     border-color: transparent !important;
     background: transparent !important;
@@ -699,7 +709,16 @@
      distinct from the tab spacing. */
   #shell-rail .rail-separator {
     list-style: none;
+    /* Never let a separator absorb flex-grow: the generic tablist rule sets
+       `flex: 1 1 0; max-height: 72px` on every <li>, so an unguarded
+       separator could stretch into a tall gap (or be repainted by the row
+       track above) instead of staying a 1px divider. Pin it to a 1px
+       flex-basis (matching the mode overrides) — `flex-basis: auto` would
+       resolve to 0 on an empty <li> and collapse the divider entirely. */
+    flex: 0 0 1px !important;
     height: 1px;
+    min-height: 1px;
+    max-height: 1px;
     margin: 5px 12px;
     padding: 0;
     pointer-events: none;
@@ -777,10 +796,21 @@
   /* Keep category headings outside the preceding two-line row's paint area.
      The old negative margins were attractive for one-line labels, but with
      plugin subtext they let the next heading sit on the last text baseline
-     (most visible at the Widgets → Astronomy transition). */
+     (most visible at the Widgets → Astronomy transition). The pinned
+     8px/4px margin contract stays; the fixed 18px track + overflow guard
+     additionally pin the 9px heading and its trailing divider inside a
+     deterministic box so a taller fallback line box can never paint into
+     the 52px two-line row above or the row below.
+     No max-height here: the base `li.rail-section-label { max-height: none
+     !important }` already beats any non-important cap, so height+min-height
+     are what pin the track. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > .rail-section-label {
     margin-top: 8px;
     margin-bottom: 4px;
+    height: 18px;
+    min-height: 18px;
+    line-height: 1;
+    overflow: hidden;
   }
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li.rail-section-label + li {
     margin-top: 0;
@@ -829,7 +859,10 @@
     padding: 0 4px !important;
     box-sizing: border-box !important;
   }
-  #shell:not(.sidebar-labels) #shell-rail .rail-tab .rail-icon-wrap {
+  /* Exclude the overview (home) pill from the compact 28px icon contract so
+     its designed 34px wrapper wins — mirrors the row rule above which
+     already uses :not([data-tab="overview"]) for the same reason. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap {
     width: 28px !important;
     height: 28px !important;
     flex-basis: 28px !important;
@@ -841,10 +874,13 @@
     /* Keep the counter at the icon's lower-right corner without painting
        across the emoji. `right:-9px` placed a 24/99+ pill several pixels
        inside the icon; the near-edge anchor keeps the counter beside the
-       wrapper while the fixed 14px width keeps it inside the 56px rail. */
+       wrapper while the fixed 14px width keeps it inside the 56px rail.
+       bottom:-2px (not -4px) keeps the pill inside the 34px compact row:
+       the 28px icon wrap is centered with 3px clearance, so -4px pushed
+       the badge 1px past the row into the next section's gap. */
     left: calc(100% - 1px) !important;
     right: auto !important;
-    bottom: -4px !important;
+    bottom: -2px !important;
     width: 14px !important;
     min-width: 14px !important;
     max-width: 14px !important;

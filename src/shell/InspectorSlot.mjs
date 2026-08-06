@@ -427,7 +427,7 @@ export class InspectorSlot {
       const subEl = c.querySelector('.sheet-title-sub');
 
       const ICONS = {
-        preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
+        preferences: '⚙️', map: '🌍', favourites: '⭐', crew: '👥',
         celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
         widgets: '🧩', 'gear-optimizer': '⚖️',
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
@@ -845,7 +845,7 @@ if (typeof window !== 'undefined') {
     if (!bodyHtml) bodyHtml = '<div style="padding:24px;color:#888;text-align:center;">This panel opens in its own view. Use the rail tab to access it.</div>';
     // Map panel ids to icons for the modal header.
     var ICONS = {
-      preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
+      preferences: '⚙️', map: '🌍', favourites: '⭐', crew: '👥',
       celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',

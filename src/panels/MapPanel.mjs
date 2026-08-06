@@ -73,7 +73,7 @@
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
 
-  var TILE_ICONS = { osm: '🗺️', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
+  var TILE_ICONS = { osm: '🌍', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
   var TILE_LABELS = { osm: 'Street', topo: 'Topo', satellite: 'Satellite', terrain: 'Terrain' };
   /** Read available overlays from MAP_CONFIG at render time (not cached
    *  statically — config can change between renders via Overpass discovery). */
@@ -120,7 +120,7 @@
     // Header
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
-      + '<span aria-hidden="true">🗺️</span> <span data-i18n="panel.map.title">MAP</span>'
+      + '<span aria-hidden="true">🌍</span> <span data-i18n="panel.map.title">MAP</span>'
       + '<span class="mp-header-sub">' + _escM(_geocodedName || home.name) + '</span>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
@@ -150,7 +150,7 @@
       + '<div class="mp-popover-item" data-action="export-gpx" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx">📤 Export GPX</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps">🌍 See on Google Maps</div>'
-      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🗺️ See on OpenStreetMap</div>'
+      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap">🌍 See on OpenStreetMap</div>'
       + '</div></div>'
 
       + '</div>' // .mp-header-toolbar
@@ -301,7 +301,7 @@
         + '<button type="button" class="mp-wp-ctx-item" data-action="copy-coords" role="menuitem"><span aria-hidden="true">📋</span> Copy Coordinates</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="wikipedia" role="menuitem"><span aria-hidden="true">📖</span> Wikipedia</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="google-maps" role="menuitem"><span aria-hidden="true">🌍</span> Google Maps</button>'
-        + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🗺️</span> OpenStreetMap</button>'
+        + '<button type="button" class="mp-wp-ctx-item" data-action="openstreetmap" role="menuitem"><span aria-hidden="true">🌍</span> OpenStreetMap</button>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="check-forecast" role="menuitem"><span aria-hidden="true">🌤️</span> Check Forecast</button>'
         + '<div class="mp-popover-separator" role="separator"></div>'
         + '<button type="button" class="mp-wp-ctx-item" data-action="remove" role="menuitem" style="color:var(--critical,#ef4444);"><span aria-hidden="true">🗑️</span> Delete</button>'
@@ -1093,7 +1093,7 @@
       if (label) label.textContent = TILE_LABELS[tid] || tid;
       // Also update the icon inside the pill button
       var pillIcon = slotEl.querySelector('#mp-tile-pill span[aria-hidden]');
-      if (pillIcon) pillIcon.textContent = TILE_ICONS[tid] || '🗺️';
+      if (pillIcon) pillIcon.textContent = TILE_ICONS[tid] || '🌍';
       var allItems = slotEl.querySelectorAll('#mp-tile-popover .mp-popover-item');
       for (var a = 0; a < allItems.length; a++) {
         var isActive = allItems[a].getAttribute('data-tile-id') === tid;

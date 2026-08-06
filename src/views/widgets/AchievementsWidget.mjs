@@ -160,7 +160,7 @@
     } else if (stats.tripsCount === 0 && earnedCount === 0) {
       nearestHtml =
         '<div style="text-align:center;padding:8px 0 10px;">' +
-          '<div style="font-size:28px;margin-bottom:6px;opacity:0.6;">🗺️</div>' +
+          '<div style="font-size:28px;margin-bottom:6px;opacity:0.6;">🌍</div>' +
           '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + _t('stats.panel.no.achievements') + '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">' + _t('stats.panel.log.first') + '</div>' +
         '</div>';
@@ -295,7 +295,7 @@
     } else if (earnedCount >= totalCount && totalCount > 0) {
       nextHtml = '<div class="aw-next aw-next--empty" role="status"><span class="aw-next-icon" aria-hidden="true">✨</span><div class="aw-next-copy"><div class="aw-next-label">' + _esc(_t('stats.panel.complete', 'Complete')) + '</div><div class="aw-next-name">' + _esc(_t('stats.panel.all.achievements', 'All achievements earned')) + '</div></div></div>';
     } else {
-      nextHtml = '<div class="aw-next aw-next--empty" role="status"><span class="aw-next-icon" aria-hidden="true">🗺️</span><div class="aw-next-copy"><div class="aw-next-label">' + _esc(_t('stats.panel.next.achievement', 'Next unlock')) + '</div><div class="aw-next-name">' + _esc(_t('stats.panel.log.first', 'Log your first trip to begin')) + '</div></div></div>';
+      nextHtml = '<div class="aw-next aw-next--empty" role="status"><span class="aw-next-icon" aria-hidden="true">🌍</span><div class="aw-next-copy"><div class="aw-next-label">' + _esc(_t('stats.panel.next.achievement', 'Next unlock')) + '</div><div class="aw-next-name">' + _esc(_t('stats.panel.log.first', 'Log your first trip to begin')) + '</div></div></div>';
     }
 
     var headerHtml = window.BaseWidget.header('🏆', 'Achievements', null, {

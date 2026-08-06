@@ -38,13 +38,13 @@
         i18nKey: 'widget.title.todaysTips' });
     return '<style>' + TIPS_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="widget-mini-preview tips-mini">'+
-        '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">🗺️</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card1Title">Check Trail Conditions</span></div>'+
+        '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">🌍</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card1Title">Check Trail Conditions</span></div>'+
         '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">🎒</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card2Title">Ten Essentials</span></div>'+
         '<div class="tips-mini-row"><span class="tips-mini-ico" aria-hidden="true">🌿</span><span class="tips-mini-txt" data-i18n="dashboard.widget.tips.card3Title">Leave No Trace</span></div>'+
       '</div>'+
       '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
         '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
-          '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">🗺️</span>'+
+          '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">🌍</span>'+
           '<div class="tips-card-body" style="flex:1;min-width:0;">'+
             '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card1Title" style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px;">Check Trail Conditions</div>'+
             '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card1Sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Verify trail status, snow levels, and recent reports before heading out.</div>'+

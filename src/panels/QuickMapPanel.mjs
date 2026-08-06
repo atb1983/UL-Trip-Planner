@@ -25,7 +25,7 @@
   var _onCloseCb = null;
   var _pendingWaypoint = null;  // { lat, lon } — draft waypoint from map tap, not yet committed
 
-  var TILE_ICONS = { osm: '🗺️', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
+  var TILE_ICONS = { osm: '🌍', topo: '⛰️', satellite: '🛰️', terrain: '🏔️' };
   var TILE_LABELS = { osm: 'OSM', topo: 'Topo', satellite: 'Sat', terrain: 'Terrain' };
   var TILE_IDS = ['osm', 'topo', 'satellite', 'terrain'];
 
@@ -56,7 +56,7 @@
 
       // Header
       + '<div class="qmp-header">'
-      + '<span class="qmp-title">🗺️ ' + title + '</span>'
+      + '<span class="qmp-title">🌍 ' + title + '</span>'
       + '<span class="qmp-location">📍 ' + location + '</span>'
       + '<div class="qmp-spacer"></div>'
 

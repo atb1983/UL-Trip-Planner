@@ -281,7 +281,7 @@ function _plBuildOverview(draft) {
     // 1) Route Map
     + '<div class="pl-card">'
     +   '<div class="pl-card-head">'
-    +     '<span class="pl-card-title">🗺️ Route Map' + (durStr ? '<span class="pl-card-sub">' + durStr + '</span>' : '') + '</span>'
+    +     '<span class="pl-card-title">🌍 Route Map' + (durStr ? '<span class="pl-card-sub">' + durStr + '</span>' : '') + '</span>'
     +     '<span class="pl-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
     +   '</div>'
     +   '<div class="pl-route-mini">'

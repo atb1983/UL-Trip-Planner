@@ -520,7 +520,7 @@
       '<div class="disc-header-actions">' +
           (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By ' + _esc(home.name || 'Home') + '</button>' : '') +
           (hasHome ? '<div class="disc-hero-pill" id="disc-hero-radius" role="button" tabindex="0" aria-label="' + _discT('panel.discovery.radius', 'Scan radius') + '"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">' + _discT('panel.discovery.radius', 'Scan radius') + '</div><b class="disc-hero-pill-val">' + _readDiscoveryRadius() + ' km</b></div>' : '') +
-          (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
+          (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🌍 Map</button>' : '') +
           overflowHtml +
         '</div>' +
       '</div>';
@@ -794,7 +794,7 @@
         // Row 1: Plan trip + icon-only actions
         '<div class="disc-detail-actions-primary">' +
           '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 Plan trip</button>' +
-          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" aria-label="Open on map"><span aria-hidden="true">🗺️</span></button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" aria-label="Open on map"><span aria-hidden="true">🌍</span></button>' +
           '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" aria-label="Share"><span aria-hidden="true">🔗</span></button>' +
         '</div>' +
         // Row 2: Save as favourite (full width, shows saved state)
@@ -976,7 +976,7 @@
           if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
             window.globalOpenMapView(lat, lon, name);
           } else if (typeof globalShowToast === 'function') {
-            globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
+            globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
           }
         });
       }

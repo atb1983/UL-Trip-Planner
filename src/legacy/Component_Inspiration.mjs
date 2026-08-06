@@ -216,7 +216,7 @@ export const InspirationComponent = {
     const isActionable = !isTip && lat != null && lon != null;
 
     // Create a detailed tooltip for verification, escaping quotes for the HTML attribute.
-    const tooltipText = isActionable ? `📍 Location: ${placeName}\n🗺️ Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}` : (isTip ? 'This is an insight card with no specific location.' : '');
+    const tooltipText = isActionable ? `📍 Location: ${placeName}\n🌍 Coords: ${lat}, ${lon}\n🏃 Activity: ${activityName}` : (isTip ? 'This is an insight card with no specific location.' : '');
     const tooltipAttr = isActionable ? `title="${tooltipText.replace(/"/g, '&quot;')}"` : '';
 
     // Disable click-to-select for non-actionable cards (TIPs OR

@@ -191,7 +191,7 @@
     return '<div class="sr-empty">' +
       '<div class="sr-empty-content">' +
       '<div class="sr-empty-icons">' +
-      '<span class="sr-empty-icon-side" aria-hidden="true">🗺️</span>' +
+      '<span class="sr-empty-icon-side" aria-hidden="true">🌍</span>' +
       '<span class="sr-empty-icon-main" aria-hidden="true">📭</span>' +
       '<span class="sr-empty-icon-side" aria-hidden="true">⛰️</span>' +
       '</div>' +
@@ -279,7 +279,7 @@
     if (wps.length < 2) {
       return '<div class="sr-map">' +
         '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-tertiary,#64748b);font-size:11px;font-weight:600;">' +
-        '🗺️ ' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') +
+        '🌍 ' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') +
         '</div></div>';
     }
 
@@ -427,7 +427,7 @@
     return '<div class="sr-draw-map" id="sr-draw-map">' +
       '<div id="map-inline-container" class="map-readonly pp-fill"></div>' +
       '<div class="sr-draw-toolbar">' +
-      '<span class="sr-draw-hint">🗺️ ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
+      '<span class="sr-draw-hint">🌍 ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +
       '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
       '<button type="button" class="sr-draw-cancel-btn" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
@@ -463,7 +463,7 @@
 
     if (recent.length === 0) {
       html += '<div class="sr-cond-empty">' +
-        '<div class="sr-cond-empty-ico" aria-hidden="true">🗺️</div>' +
+        '<div class="sr-cond-empty-ico" aria-hidden="true">🌍</div>' +
         '<div class="sr-cond-empty-text">' + _t('panel.savedRoutes.empty', 'No saved routes yet') + '</div>' +
         '</div>';
     } else {
@@ -1000,7 +1000,7 @@
       activity: 'hiking'
     });
     if (route) {
-      _toast('🗺️ ' + _t('panel.savedRoutes.drawSaved', 'Route saved with ') + _drawWaypoints.length + _t('panel.savedRoutes.drawSavedWps', ' waypoints'), 'success');
+      _toast('🌍 ' + _t('panel.savedRoutes.drawSaved', 'Route saved with ') + _drawWaypoints.length + _t('panel.savedRoutes.drawSavedWps', ' waypoints'), 'success');
     }
     _drawMode = false;
     _drawWaypoints = [];

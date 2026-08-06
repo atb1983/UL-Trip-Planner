@@ -168,7 +168,7 @@
       validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' }
     },
     {
-      keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
+      keyName: 'openrouteservice', icon: '🌍', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
       pluginIds: ['map'],
       // ORS keys are 64-character alphanumeric strings; base64-derived
       // keys (e.g. self-hosted or rotated credentials) can also include
@@ -950,7 +950,7 @@
             var categoryId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
             var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
             return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
-              + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🗺️' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
+              + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
               + '<div class="pref-card-grid">'
               + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
               + '</div></section>';

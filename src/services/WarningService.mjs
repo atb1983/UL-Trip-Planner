@@ -632,9 +632,9 @@ export const AdviceModules = {
     check(ctx) {
       const pool = [];
       if (ctx.durationHours > 6) { //
-        ctx.add("Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", "tip", "🗺️ CLASSIC NAVIGATION", THEME.SEMANTIC.INFO);
+        ctx.add("Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", "tip", "🌍 CLASSIC NAVIGATION", THEME.SEMANTIC.INFO);
         ctx.add("Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", "tip", "📱 DIGITAL NAVIGATION", THEME.SEMANTIC.INFO);
-        pool.push({ text: "Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", type: "tip", title: "🗺️ CLASSIC NAVIGATION", color: THEME.SEMANTIC.INFO });
+        pool.push({ text: "Always carry a physical map and compass, and know how to use them. It's a great backup for electronics.", type: "tip", title: "🌍 CLASSIC NAVIGATION", color: THEME.SEMANTIC.INFO });
         pool.push({ text: "Ensure your GPS device or phone is fully charged and has offline maps downloaded for your route.", type: "tip", title: "📱 DIGITAL NAVIGATION", color: THEME.SEMANTIC.INFO });
       }
       if (ctx.isNight) { //

@@ -217,7 +217,7 @@
     // Empty state
     if (earnedCount === 0 && totalCount <= 0) {
       html += '<div class="stats-empty">'
-        + '<div class="stats-empty-icon">\u{1F5FA}</div>'
+        + '<div class="stats-empty-icon">\u{1F30D}</div>'
         + '<div class="stats-empty-title">' + _t('stats.panel.no.achievements', 'No achievements yet') + '</div>'
         + '<div class="stats-empty-desc">' + _t('panel.stats.noTripsDesc', 'Log your first trip to unlock achievements and see lifetime stats.') + '</div>'
         + '</div>';
