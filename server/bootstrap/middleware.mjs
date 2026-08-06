@@ -37,6 +37,7 @@ export function setupRateLimits() {
     feedback: createRateLimiter({ name: 'feedback', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByUser }),
     rpc: createRateLimiter({ name: 'rpc', windowMs: 60 * 1000, max: 300, keyFn: keyByUser }),
     trips: createRateLimiter({ name: 'trips', windowMs: 60 * 60 * 1000, max: 120, keyFn: keyByUser }),
+    providers: createRateLimiter({ name: 'providers', windowMs: 60 * 1000, max: 60, keyFn: keyByUser }),
   };
 }
 

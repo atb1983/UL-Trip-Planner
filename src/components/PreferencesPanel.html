@@ -1674,10 +1674,13 @@
         return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
       }
       if (keyName === 'openrouteservice') {
-        const res = await fetch(`https://api.openrouteservice.org/v2/directions/foot-hiking?api_key=${val}&start=8.682127,49.412188&end=8.687872,49.420318`);
-        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
+        if (!window.API || typeof window.API.apiRequest !== 'function') {
+          return { ok: false, msg: '❌ Routing verification is temporarily unavailable' };
+        }
+        const result = await window.API.apiRequest('/providers/openrouteservice/verify', 'POST', { key: val });
+        if (result && result.valid) return { ok: true, msg: '✓ Active & Valid key!' };
+        if (result && result.code === 'PROVIDER_AUTH_FAILED') return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+        return { ok: false, msg: '❌ Could not verify API key' };
       }
     } catch (err) {
       return { ok: false, msg: '❌ Network / CORS error checking key' };

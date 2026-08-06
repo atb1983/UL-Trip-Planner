@@ -41,7 +41,9 @@ function request(server, method, path, body) {
   assert.equal((serverSource.match(/app\.use\('\/api\/feedback'/g) || []).length, 1);
   assert.equal((serverSource.match(/app\.use\('\/api\/health'/g) || []).length, 1);
   assert.equal((serverSource.match(/app\.use\('\/api\/trips'/g) || []).length, 1);
+  assert.equal((serverSource.match(/app\.use\('\/api\/providers'/g) || []).length, 1);
   assert.doesNotMatch(serverSource, /app\.post\('\/api\/trips'/);
+  assert.match(serverSource, /createProvidersRouter\(\{[\s\S]*rateLimit: rateLimits\.providers/);
   assert.ok(serverSource.indexOf("app.use('/api/health'") < serverSource.indexOf('const { db: connectedDb'), 'health mounts before database connection');
   assert.ok(serverSource.indexOf('const httpServer = app.listen') < serverSource.indexOf('const { db: connectedDb'), 'listener binds before database connection');
 

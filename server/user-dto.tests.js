@@ -168,12 +168,15 @@ for (const rawArg of extractResJsonArgs(responseSource)) {
   // routes, and every such body must pair it with the masked status DTO.
   // (Handles both `apiKeys: value` and shorthand `effectiveApiKeys,` keys.)
   if (/\b(?:apiKeys|effectiveApiKeys|devEnvKeys)\s*(?::|,)/.test(arg)) {
+    // The legacy GET compatibility response is the only remaining raw-key
+    // exception. New status-only and save responses intentionally omit raw
+    // fields entirely; the provider migration will retire this route later.
     assert.ok(/status:\s*buildApiKeyStatusDto/.test(arg),
       'any res.json body carrying raw key material must also carry the masked status DTO');
     apiKeyBlocksWithStatusDto += 1;
   }
 }
-assert.ok(apiKeyBlocksWithStatusDto >= 2,
-  'the api-keys GET/POST routes both pair raw keys with the masked status DTO (found ' + apiKeyBlocksWithStatusDto + ')');
+assert.ok(apiKeyBlocksWithStatusDto >= 1,
+  'the remaining raw-key compatibility response pairs raw keys with the masked status DTO (found ' + apiKeyBlocksWithStatusDto + ')');
 
 console.log('user-dto.tests.js: all assertions passed');

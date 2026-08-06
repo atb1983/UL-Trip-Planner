@@ -472,7 +472,7 @@
   // Phase 27 PR-N: dropped the Phase 25 `new Proxy({}, ...)` wrapper. The
   // runtime functions further below (ensureMap, createBaseLayer,
   // renderOverlayToggles, toggleOverlay, refreshEnabledOverlays,
-  // renderSingleMarker, orsKey, fetchRoute, geocodeStart) all fire from
+  // renderSingleMarker, hasOrsKey, fetchRoute, geocodeStart) all fire from
   // USER INTERACTION — a map button click, an overlay toggle, a manual
   // geocode — which happens long AFTER src/utils/Config.mjs's `<script type="module">`
   // body has executed (HTML spec: module scripts run AFTER parse, classic
@@ -1606,28 +1606,11 @@
   }
 
   // -------- Directions (OpenRouteService foot-hiking) --------
-  // Source priority for the ORS API key (centralized through the API
-  // key manager — no per-plugin key handling):
-  //   1. server-owned routing proxy (the browser receives route data,
-  //      never the OpenRouteService credential);
-  //      pre-merges user-saved keys + dev .env keys with the correct
-  //      priority + security gate).
-  //   2. localStorage entry (legacy per-device fallback for users who
-  //      set the key before the centralized manager shipped; kept so
-  //      existing users don't lose their key on upgrade).
-  //   3. window.__developerEnvApiKeys.openrouteservice (server-injected
-  //      OPEN_ROUTE_KEY from .env, only populated when the logged-in
-  //      user is flagged isDeveloper === true).
-  // The centralized source (#1) is the canonical path — a user who
-  // saves their ORS key in Preferences → API Keys gets it back here
-  // via the server's effectiveApiKeys response. The localStorage and
-  // dev-env fallbacks are kept for backward compat and developer
-  // convenience respectively.
-  const orsKey = () => {
-    // 1. Centralized: server-provided effective key (canonical)
-    // Raw OpenRouteService keys are no longer available in the browser.
-    // Provider execution remains a follow-up server-proxy migration.
-    return '';
+  // The browser receives only configured/masked status. Route execution and
+  // credential selection stay inside the authenticated server adapter.
+  const hasOrsKey = () => {
+    const status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+    return !!(status.openrouteservice && status.openrouteservice.configured);
   };
   const directionsBtn = document.getElementById('map-directions-btn');
   const directionsInfo = document.getElementById('map-directions-info');
@@ -1636,7 +1619,7 @@
   // Render the "Add an API key" hint when no ORS key is configured.
   function refreshDirectionsUI() {
     if (!directionsBtn) return;
-    if (!orsKey()) {
+    if (!hasOrsKey()) {
       directionsBtn.disabled = true;
       directionsInfo.className = 'api-key-hint';
       directionsInfo.innerHTML = `Add a free <a href="https://openrouteservice.org/dev/#/login" target="_blank" rel="noopener">OpenRouteService</a> API key in <b>Preferences → API Keys</b> to enable foot-hiking routes. The free tier is 2,000 requests/day.`;
@@ -1654,8 +1637,7 @@
       directionsInfo.textContent = 'Open a location first.';
       return;
     }
-    const key = orsKey();
-    if (!key) { refreshDirectionsUI(); return; }
+    if (!hasOrsKey()) { refreshDirectionsUI(); return; }
     const start = (directionsInput.value || '').trim();
     if (!start) {
       directionsInfo.className = 'directions-info error';
@@ -1673,7 +1655,7 @@
       const startCoord = await geocodeStart(start);
       const endCoord = leafletMarker.getLatLng();
       directionsInfo.textContent = 'Calculating route…';
-      const route = await fetchRoute(startCoord, endCoord, key);
+      const route = await fetchRoute(startCoord, endCoord);
       if (myRequestId !== routeRequestId) return; // a newer click won the race; drop this result
       drawRoute(route);
     } catch (e) {
@@ -1682,7 +1664,7 @@
       directionsInfo.className = 'directions-info error';
       directionsInfo.textContent = e.message || 'Could not calculate route.';
     } finally {
-      directionsBtn.disabled = !orsKey();
+      directionsBtn.disabled = !hasOrsKey();
     }
   });
 
@@ -1701,23 +1683,20 @@
     return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon) };
   }
 
-  async function fetchRoute(start, end, key) {
+  async function fetchRoute(start, end) {
     const config = getConfig();
     const profile = (config.routing && config.routing.profile) || 'foot-hiking';
-    const endpoint = (config.routing && config.routing.endpoint) || `https://api.openrouteservice.org/v2/directions/${profile}/geojson`;
-    const body = { coordinates: [[start.lon, start.lat], [end.lng || end.lon, end.lat]] };
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Authorization': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!resp.ok) {
-      const text = await resp.text().catch(() => '');
-      if (resp.status === 401 || resp.status === 403) throw new Error('Invalid ORS API key. Update it in Preferences → API Keys.');
-      throw new Error(`Routing HTTP ${resp.status}${text ? ': ' + text.slice(0, 120) : ''}`);
+    const body = {
+      profile,
+      coordinates: [[start.lon, start.lat], [end.lng || end.lon, end.lat]],
+      elevation: true,
+    };
+    if (!window.API || typeof window.API.apiRequest !== 'function') {
+      throw new Error('Routing is temporarily unavailable.');
     }
-    const data = await resp.json();
-    const feat = data.features && data.features[0];
+    const data = await window.API.apiRequest('/providers/openrouteservice/route', 'POST', body);
+    const collection = data && data.route;
+    const feat = collection && collection.features && collection.features[0];
     if (!feat) throw new Error('No route returned.');
     return feat;
   }
@@ -1770,8 +1749,7 @@
   // foot-hiking route; otherwise draw a dashed straight line and tell the
   // user how to upgrade. The destination marker is the `end` of the route.
   async function maybeAutoFireRoute(origin, destination) {
-    const key = orsKey();
-    if (!key) {
+    if (!hasOrsKey()) {
       drawStraightLineFallback(origin, destination);
       directionsInfo.className = 'directions-info';
       directionsInfo.textContent = 'Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.';
@@ -1785,7 +1763,7 @@
     try {
       directionsInfo.className = 'directions-info';
       directionsInfo.textContent = 'Calculating foot-hiking route…';
-      const route = await fetchRoute(origin, destination, key);
+      const route = await fetchRoute(origin, destination);
       if (myRequestId !== routeRequestId) return; // a newer open won the race
       drawRoute(route);
     } catch (e) {

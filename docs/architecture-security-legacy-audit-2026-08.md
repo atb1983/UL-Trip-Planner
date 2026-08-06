@@ -437,7 +437,7 @@ Remaining tasks:
 
 **Exit criteria:** the manifest is an executable inventory rather than documentation that can drift. Path/disposition/metadata validation is now in place; direct source-to-generated mapping checks and stronger metadata policy remain open.
 
-### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 STARTED
+### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 IN PROGRESS
 
 **Priority:** P0 security  
 **Risk:** High  
@@ -449,18 +449,19 @@ Implemented first slice:
 - moved `PluginsPresenter`, Preferences status loading, API-key overview, warning checks, and the legacy `ApiKeyManager` completion check to the status-only contract;
 - changed API-key saves to submit only the edited provider field; the server now merges it with the encrypted stored siblings, so the browser no longer needs a raw-key cache to preserve untouched keys;
 - removed raw `effectiveApiKeys` from the API-key save response;
-- added route/DTO regression assertions for the status-only response.
+- added route/DTO regression assertions for the status-only response;
+- added authenticated `/api/providers/openrouteservice/route` and `/verify` adapters with bounded input, rate limiting, and server-only credential use;
+- migrated `MapView`, `MapPanel`, and OpenRouteService verification to those adapters; route responses contain data only, never credentials;
+- added provider-route contract tests and included them in `npm test`.
 
 Remaining tasks:
 
-- inventory every raw-key consumer;
-- migrate one provider vertical slice to a server-owned call;
-- change the browser contract to masked/configured status only;
-- remove raw key fields from `window.currentPluginsApiKeys` incrementally;
-- add response, log, and browser-global regression tests proving raw keys do not escape;
+- inventory every remaining raw-key consumer (weather, NASA, Unsplash, geolocation, and legacy compatibility paths);
+- remove raw key fields from the temporary `/api/auth/api-keys` route after those consumers migrate;
+- add browser-global regression tests proving no raw keys escape the remaining boot paths;
 - update the legacy manifest and release checklist.
 
-**Exit criteria:** no active feature requires raw provider keys in a broad browser global. The status-only UI/save slice is now in place; provider execution paths such as weather and maps still require migration to server-owned adapters.
+**Exit criteria:** no active feature requires raw provider keys in a broad browser global. The OpenRouteService map/verification vertical slice now uses server-owned adapters; other provider execution paths still require migration.
 
 ### PR-A4 — Retire the server `globalThis.currentUser` writer
 
@@ -659,7 +660,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 ```text
 1. ✅ PR-A1  stale include + TripMainView classification (done 2026-08-05)
 2. PR-A2  executable legacy manifest
-3. PR-A3  raw API-key provider boundary
+3. PR-A3  raw API-key provider boundary (OpenRouteService slice in progress)
 4. PR-A4  remove server currentUser writer
 5. PR-A11 output-boundary/XSS audit
 6. PR-A5  DialogSavedLocation migration

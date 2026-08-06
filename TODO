@@ -33,4 +33,22 @@ celestialPanelMount/<@http://127.0.0.1:3000/:94061:27
 - Lunar Forecast condesed version, Dark-Sky Windows´s part lack of css or style
 - Lunar forecast full version "<div class="lunar-page-nav"><button class="lunar-page-btn lunar-page-btn--disabled" id="lunar-page-prev" type="button" disabled=""><span aria-hidden="true">◀</span> Prev</button><span class="lunar-page-label"><span aria-hidden="true">📅</span> Current Period</span><button class="lunar-page-btn lunar-page-btn--right" id="lunar-page-next" type="button">Next <span aria-hidden="true">▶</span></button></div>". lack of css or style
 
-- 
+- " // One-time migration (2026-08): the Hydration Tracker surfaces moved
+    // from the `nutrition` plugin into a dedicated `hydration` plugin.
+    // Preserve the intent of users who had explicitly disabled nutrition
+    // (which previously hid the hydration widget, Hydration tab, and AT
+    // Hydration panel) by seeding the new plugin off for them. Users who
+    // never touched nutrition get hydration enabled by default.
+    try {
+      if (localStorage.getItem('plugin_hydration') === null &&
+          localStorage.getItem('plugin_nutrition') === 'false') {
+        localStorage.setItem('plugin_hydration', 'false');
+      }
+    } catch (_) { /* best-effort migration */ }" we don´t have real users, so we do not need thi
+
+- I just created a new user but I dind´t see the welcome dialog . is this working?
+- user profile full panel, can we fix some misalginemtns and offset buttons? see agents.md how to do it
+- user profile condesded version can we improve this? remove dummy data and do not have the edit or sign out there. let´s keep it simple
+
+- let´s make the sidebar more configurtable. ake the sidebar auto hide, in the configuratio (...) option , we need a toggle where we fixed the sidebar (at it is now) or autohide it and autoshow it.  add an option on the preferences -> sidebar on or off , and we can see teh configuration of the sidebar also tehre (right panel as always, with the same info as wehn we click (...)- also it would be nice if allow the sidebar to have ´text as well´ if we show text we need to increase teh width of the sidebar.
+

@@ -1471,18 +1471,11 @@
     if (wps.length < 2) return;
     mode = mode || 'walk';
 
-    // Get ORS API key (same 3-tier priority as MapView's orsKey())
-    var config = (typeof window !== 'undefined' && window.MAP_CONFIG) || {};
-    var routing = config.routing || {};
-    var key = '';
-    // Raw provider credentials are intentionally unavailable in the browser.
-    // Route fetching must use the future authenticated server proxy.
-    key = '';
-    // Do not fall back to browser storage or developer globals: provider
-    // credentials must be consumed by a server-owned routing adapter.
-    if (!key) {
+    // Route requests use the authenticated server adapter; the browser only
+    // needs the status-only DTO to decide whether to offer the action.
+    var status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+    if (!(status.openrouteservice && status.openrouteservice.configured)) {
       _toast(_t('panel.map.needApiKey', 'Add a free OpenRouteService API key in Preferences → API Keys for real routes.'), 'warn');
-      // Fall back to haversine estimates
       _updateStats();
       return;
     }
@@ -1490,10 +1483,9 @@
     _toast(_t('panel.map.calculating', 'Calculating route…'), 'info');
     _lastTransportMode = mode;  // remember transport mode for stats + details display
 
-    // Map transport mode to ORS profile
+    // Map transport mode to ORS profile.
     var PROFILES = { walk: 'foot-hiking', cycle: 'cycling-regular', car: 'driving-car', bus: 'driving-car' };
     var profile = PROFILES[mode] || 'foot-hiking';
-    var endpoint = 'https://api.openrouteservice.org/v2/directions/' + profile + '/geojson';
 
     // Build coordinates in GeoJSON order [lon, lat]
     var coords = [];
@@ -1501,52 +1493,33 @@
       coords.push([wps[i].lon, wps[i].lat]);
     }
 
-    // Call ORS API
+    // Call the authenticated provider adapter. The server owns the
+    // credential and returns only route data.
     try {
-      var xhr = new XMLHttpRequest();
-      xhr.open('POST', endpoint, true);
-      xhr.setRequestHeader('Authorization', key);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.timeout = 15000;
-      xhr.onload = function () {
-        if (xhr.status === 401 || xhr.status === 403) {
+      if (!window.API || typeof window.API.apiRequest !== 'function') throw new Error('Routing unavailable');
+      window.API.apiRequest('/providers/openrouteservice/route', 'POST', {
+        profile,
+        coordinates: coords,
+        elevation: true,
+      }).then(function (response) {
+        var collection = response && response.route;
+        var feat = collection && collection.features && collection.features[0];
+        if (!feat) throw new Error('No route returned.');
+        _drawRoutePolyline(feat);
+        _updateStatsFromRoute(feat);
+        _pushElevationData(feat);
+        _routeFeature = feat;
+        _renderRouteDetails();
+        _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
+      }).catch(function (error) {
+        var message = error && error.message ? error.message : '';
+        if (message.includes('PROVIDER_AUTH_FAILED') || message.includes('Invalid')) {
           _toast(_t('panel.map.badApiKey', 'Invalid ORS API key. Update it in Preferences → API Keys.'), 'error');
-          _updateStats();
-          return;
-        }
-        if (!xhr.responseText || xhr.status >= 400) {
+        } else {
           _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
-          _updateStats();
-          return;
         }
-        try {
-          var data = JSON.parse(xhr.responseText);
-          var feat = data.features && data.features[0];
-          if (!feat) {
-            _toast(_t('panel.map.routeError', 'No route returned.'), 'warn');
-            _updateStats();
-            return;
-          }
-          _drawRoutePolyline(feat);
-          _updateStatsFromRoute(feat);
-          _pushElevationData(feat);
-          _routeFeature = feat;  // cache for route-details panel
-          _renderRouteDetails();
-          _toast(_t('panel.map.routeReady', 'Route ready!'), 'success');
-        } catch (_) {
-          _toast(_t('panel.map.routeError', 'Could not parse route data.'), 'warn');
-          _updateStats();
-        }
-      };
-      xhr.onerror = function () {
-        _toast(_t('panel.map.routeError', 'Network error — check your connection.'), 'warn');
         _updateStats();
-      };
-      xhr.ontimeout = function () {
-        _toast(_t('panel.map.routeError', 'Route calculation timed out.'), 'warn');
-        _updateStats();
-      };
-      xhr.send(JSON.stringify({ coordinates: coords, elevation: true }));
+      });
     } catch (_) {
       _toast(_t('panel.map.routeError', 'Could not calculate route.'), 'warn');
       _updateStats();

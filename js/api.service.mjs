@@ -345,7 +345,9 @@ if (typeof window !== 'undefined') {
     TripLogsAPI,
     ImportAPI,
     rpc,
+    apiRequest,
     checkHealth,
+    getCsrfToken,
     API_BASE_URL
   };
 
