@@ -2249,8 +2249,10 @@ async function runTests() {
       'Rail.html shows icon labels when .sidebar-labels is active');
     t.assert(/sidebar-labels #shell-rail \.rail-section-label[\s\S]*width: calc\(100% - 28px\)[\s\S]*margin: 7px 14px 3px/.test(railHtml),
       'labels mode renders full-width readable category headings with tighter mockup spacing');
-    t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml),
-      'labels mode gives two-line plugin rows a 44px readable height');
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
+      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: auto !important[\s\S]*flex: 0 0 auto !important/.test(railHtml)
+      && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
+      'labels mode keeps normal two-line rows content-sized while compact mode retains its original sizing contract');
     t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
       'labels mode uses a tighter icon/badge row without shrinking the button target');
