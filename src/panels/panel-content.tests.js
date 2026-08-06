@@ -118,7 +118,15 @@ function createMockElement(tagName) {
           let match = false;
           if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
           else if (sel.startsWith('.') && child.classList.contains(sel.slice(1))) match = true;
-          else if (sel.toLowerCase() === child.tagName.toLowerCase()) match = true;
+          else if (sel.startsWith('[')) {
+            // [attr] and [attr="value"] — used by the SHOW-filter tests.
+            const attrSel = /^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i.exec(sel);
+            if (attrSel) {
+              const attrVal = child.getAttribute ? child.getAttribute(attrSel[1]) : null;
+              if (attrSel[2] === undefined) match = attrVal !== null;
+              else match = attrVal === attrSel[2];
+            }
+          } else if (sel.toLowerCase() === child.tagName.toLowerCase()) match = true;
           if (match) results.push(child);
           walk(child);
         }
@@ -139,6 +147,7 @@ function createMockElement(tagName) {
       if (child) { child.parentElement = this; this.children.push(child); }
       return child;
     },
+    scrollIntoView: () => {},  // panel mount auto-scrolls the NOW card/row
   };
 
   Object.defineProperty(el, 'textContent', {
@@ -169,6 +178,15 @@ function createMockElement(tagName) {
 
         const idxMatch = /data-idx=["']([^"']+)["']/i.exec(childAttrs);
         if (idxMatch) childEl.setAttribute('data-idx', idxMatch[1]);
+
+        // Capture arbitrary data-* attributes too (e.g. data-sky-type,
+        // data-display, data-hr-hour) so attribute-selector queries and the
+        // SHOW-filter behavioral test work against the mock DOM.
+        const dataAttrRe = /(data-[a-z0-9-]+)="([^"]*)"/gi;
+        let dataMatch;
+        while ((dataMatch = dataAttrRe.exec(childAttrs)) !== null) {
+          childEl.setAttribute(dataMatch[1], dataMatch[2]);
+        }
 
         this.children.push(childEl);
       }
@@ -433,6 +451,126 @@ async function runTests() {
           'FavouritesPanel does not use the static globalShowPanel map fallback');
       }
     }
+  });
+
+  // ─── Skyline (SkytimePanel) round-trip regression ───────────────────
+  // Covers the re-opened Skyline TODO batch: cards summary strip, SHOW
+  // filter chips + table columns, event-card double-icon, and detail
+  // action buttons consistent with the lunar full panel → details.
+  await tester.group('SkytimePanel: cards summary, SHOW filter, event cards + detail buttons', (t) => {
+    const win = loadPanel('SkytimePanel.mjs');
+    const panelObj = win.SkytimePanel;
+    const html = panelObj.getContent({});
+    t.assert(typeof html === 'string' && html.length > 0,
+      'SkytimePanel.getContent({}) returns HTML');
+
+    // Cards view bottom summary strip — quick glance at the key day times.
+    t.assert(html.indexOf('sky-cards-summary') !== -1
+      && html.indexOf('Golden Hour') !== -1
+      && html.indexOf('Moonrise') !== -1
+      && html.indexOf('Moonset') !== -1,
+      'cards view renders the day summary strip (Daylight · Golden Hour · Moonrise · Moonset)');
+
+    // SHOW filter chips carry icons in every locale (the missing Moon icon).
+    t.assert(html.indexOf('☀️🌙 Both') !== -1
+      && html.indexOf('🌙 Moon') !== -1
+      && html.indexOf('☀️ Day') !== -1,
+      'SHOW filter chips render icons (Both / Moon / Day)');
+
+    // Table headers carry data-sky-type so the SHOW filter collapses whole
+    // columns (header + cells) instead of leaving orphaned headers.
+    t.assert(/sky-tbl-th-elev" data-sky-type="sun"/.test(html)
+      && /sky-tbl-th-elev" data-sky-type="moon"/.test(html)
+      && /sky-tbl-th-elev-bar" data-sky-type="sun"/.test(html),
+      'table elevation headers carry data-sky-type for the SHOW filter');
+
+    // Event cards: the tile owns the emoji, the name must not repeat it
+    // (the old card read "✨✨ Golden Hour").
+    t.assert(/sky-event-name">Golden Hour</.test(html)
+      && html.indexOf('sky-event-name">✨ Golden Hour') === -1
+      && html.indexOf('data-evt-title="✨ Golden Hour"') !== -1,
+      'event cards no longer double the emoji (tile ✨ + clean name; detail title keeps it)');
+
+    // Detail action buttons match the lunar full-panel → details pattern.
+    const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
+    t.assert(src.indexOf("'📅 Calendar'") !== -1
+      && src.indexOf('Add to Google Calendar') === -1,
+      'detail calendar button label matches the lunar pattern (📅 Calendar)');
+    t.assert(src.indexOf("S.t('panel.sky.planTrip', '🧭 Plan Trip')") !== -1
+      && src.indexOf("'panel.sky.planTripAt'") === -1,
+      'detail plan button is the shared 🧭 Plan Trip label (no more "Plan Trip at")');
+
+    // Event-image lookups use real Wikipedia titles for simple events.
+    t.assert(src.indexOf("'Golden hour (photography)'") !== -1
+      && src.indexOf("evtType === 'golden' ? 'Golden hour (photography)'") !== -1,
+      'golden-hour image lookup targets the real Wikipedia article');
+
+    // Behavioral SHOW-filter test: mount the panel, click the Moon chip,
+    // and assert sun elements are hidden while moon elements stay visible.
+    // This proves _applyDisplayFilter actually toggles .sky-type-hidden.
+    const winMounted = loadPanel('SkytimePanel.mjs');
+    const slot = createMockElement('div');
+    let mountErr = null;
+    try { winMounted.SkytimePanel.mount(slot, {}); } catch (e) { mountErr = e; }
+    t.assert(mountErr === null,
+      'SkytimePanel.mount does not throw in the sandbox (' + (mountErr && mountErr.message) + ')');
+    const chips = slot.querySelectorAll('[data-display]');
+    const nightChip = chips.find(c => c.getAttribute('data-display') === 'night');
+    t.assert(nightChip, 'mount renders the Moon (night) SHOW chip');
+    if (nightChip) {
+      nightChip.dispatchEvent({ type: 'click', stopPropagation: function () {} });
+      const sunEls = slot.querySelectorAll('[data-sky-type="sun"]');
+      const moonEls = slot.querySelectorAll('[data-sky-type="moon"]');
+      t.assert(sunEls.length > 0
+        && sunEls.every(el => el.classList.contains('sky-type-hidden')),
+        'Moon filter hides every sun element via .sky-type-hidden (found ' + sunEls.length + ' sun els, ' + sunEls.filter(function (el) { return el.classList.contains('sky-type-hidden'); }).length + ' hidden; chip listeners: ' + (nightChip._listeners ? Object.keys(nightChip._listeners).join(',') : 'none') + '; slot children: ' + slot.children.length + ')');
+      t.assert(moonEls.length > 0
+        && moonEls.every(el => !el.classList.contains('sky-type-hidden')),
+        'Moon filter keeps moon elements visible');
+    }
+  });
+
+  // ─── Favourites + Stats reskin regression (2026-08) ────────────────
+  // Pins the lighter-surface reskin, the bulk-bar single-row contract, the
+  // loc-preview anti-squeeze rule, the Stats highlights strip, and the
+  // 12-month chart bucket fix (the old `% 7` merged Aug-Dec into Jan-May).
+  await tester.group('Favourites + Stats reskin: surfaces, bulk bar, highlights, month fix', (t) => {
+    const favCss = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.css'), 'utf8');
+    t.assert(/radial-gradient\(900px 520px at 88% -12%/.test(favCss),
+      'Favourites root has an ambient color-glow background (not flat dark)');
+    t.assert(/favHeroGlow/.test(favCss) && /prefers-reduced-motion: reduce/.test(favCss),
+      'Favourites hero glow animation exists and is killed under reduced motion');
+    t.assert(/fav-v2-root \.panel-bulk-bar\{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap/.test(favCss)
+      && /fav-v2-root \.panel-bulk-bar \.panel-bulk-actions\{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto/.test(favCss),
+      'bulk bar is always ONE horizontal row (count left, actions right; select shrinks, actions scroll as last resort)');
+    t.assert(/fav-v2-edit-form \.panel-loc-preview\{height:180px;min-height:180px;flex-shrink:0/.test(favCss),
+      'loc preview has min-height + flex-shrink:0 so it never gets squeezed in the scroll view');
+
+    const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
+    t.assert(statsSrc.indexOf('stats-summary-strip') !== -1
+      && statsSrc.indexOf('avgKmPerTrip') !== -1
+      && statsSrc.indexOf('avgElevPerTrip') !== -1
+      && statsSrc.indexOf('bestMonth') !== -1,
+      'Stats panel renders the derived highlights strip (avg/trip, best month, longest trip)');
+    t.assert(/var mIdx = new Date\(d\)\.getMonth\(\);/.test(statsSrc)
+      && /monthlyDist = \[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\]/.test(statsSrc),
+      'monthly chart buckets are 12 (Aug-Dec no longer merge into Jan-May)');
+    t.assert(/var months = MONTH_NAMES/.test(statsSrc),
+      'chart labels come from the shared MONTH_NAMES source');
+
+    const statsCss = fs.readFileSync(path.join(__dirname, 'StatsPanel.css'), 'utf8');
+    t.assert(/radial-gradient\(900px 520px at 90% -12%/.test(statsCss),
+      'Stats main has an ambient color-glow background');
+    t.assert(/stats-summary-strip\{/.test(statsCss) && /stats-ss-lbl/.test(statsCss),
+      'Stats highlights strip has layout + label styles');
+    t.assert(/statsHeroGlow/.test(statsCss) && /prefers-reduced-motion: reduce/.test(statsCss),
+      'Stats hero glow exists and is killed under reduced motion');
+
+    // Stats panel getContent still builds (empty-data path keeps working).
+    const winStats = loadPanel('StatsPanel.mjs');
+    const statsHtml = winStats.StatsPanel.getContent({});
+    t.assert(typeof statsHtml === 'string' && statsHtml.length > 0,
+      'StatsPanel.getContent({}) still returns HTML after the reskin');
   });
 
   // ─── Set Location map-plugin gate regression ────────────────────────

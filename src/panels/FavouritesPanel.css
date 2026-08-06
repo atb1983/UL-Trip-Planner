@@ -352,3 +352,79 @@
 .fav-v2-table-group-row .fav-v2-group-toggle{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:4px;border:none;background:transparent;color:var(--text-tertiary,#64748b);font-size:9px;cursor:pointer;transition:transform .18s ease,color .15s ease;flex-shrink:0;padding:0;line-height:1;vertical-align:middle;margin-right:2px}
 /* Hidden items in collapsed groups */
 .fav-v2-group-hidden{display:none!important}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DEEPER RESKIN (2026-08) — lift the dark surfaces, add ambient light,
+   and give the panel a livelier feel with restrained motion.
+   Later in the file ⇒ these rules win over the older dark-surface rules.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Ambient panel background — soft color glows instead of near-black flat */
+.fav-v2-root{background:
+  radial-gradient(900px 520px at 88% -12%,rgba(6,182,212,0.14),transparent 62%),
+  radial-gradient(720px 440px at -8% 18%,rgba(167,139,250,0.11),transparent 58%),
+  radial-gradient(620px 420px at 55% 112%,rgba(16,185,129,0.09),transparent 62%),
+  linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.015) 300px)}
+
+/* Hero — brighter banner + slow breathing glow */
+.fav-v2-hero{background:linear-gradient(120deg,rgba(6,182,212,0.16),rgba(167,139,250,0.10) 55%,rgba(16,185,129,0.09));border-color:rgba(6,182,212,0.30);box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 10px 30px rgba(6,182,212,0.10);animation:favHeroGlow 5s ease-in-out infinite}
+@keyframes favHeroGlow{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 10px 30px rgba(6,182,212,0.08)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 14px 42px rgba(6,182,212,0.22)}}
+.fav-v2-hero-ico{background:linear-gradient(135deg,rgba(6,182,212,0.34),rgba(167,139,250,0.20));border:1px solid rgba(6,182,212,0.36);box-shadow:0 0 28px rgba(6,182,212,0.25)}
+.fav-v2-hero-title{color:var(--text-primary,#f8fafc);text-shadow:0 1px 12px rgba(6,182,212,0.35)}
+
+/* Cards — lighter surfaces, cyan hover glow, hero-thumb zoom */
+.fav-v2-card{background:linear-gradient(150deg,rgba(255,255,255,0.065),rgba(255,255,255,0.025));border-color:rgba(255,255,255,0.13)}
+.fav-v2-card:hover{background:linear-gradient(150deg,rgba(255,255,255,0.10),rgba(255,255,255,0.045));border-color:rgba(6,182,212,0.38);box-shadow:0 16px 38px rgba(6,182,212,0.18),inset 0 1px 0 rgba(255,255,255,0.09)}
+.fav-v2-card .panel-card-hero{transition:transform .35s ease,filter .35s ease;overflow:hidden}
+.fav-v2-card:hover .panel-card-hero{transform:scale(1.045)}
+.fav-v2-card .panel-card-hero-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(59,130,246,0.08));font-size:30px}
+
+/* Category chips — lighter, subtle lift on hover */
+.fav-v2-cat-chip{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14)}
+.fav-v2-cat-chip:hover:not(.active){background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.28);transform:translateY(-1px)}
+.fav-v2-cat-chip.active{background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.45);box-shadow:0 4px 14px rgba(6,182,212,0.18)}
+
+/* Toolbar + sort segmented control — match the lighter chips */
+.fav-v2-search-wrap .search-input-canonical{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.fav-v2-sort-seg{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+
+/* Table — brighter header strip, tinted hover rows */
+.fav-v2-table thead th{background:rgba(6,182,212,0.10);color:var(--text-secondary,#94a3b8)}
+.fav-v2-table td{background:rgba(255,255,255,0.015)}
+.fav-v2-table tbody tr:hover td{background:rgba(6,182,212,0.055)}
+
+/* Group headers — keep the cyan identity but lighter */
+.fav-v2-group-header{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.24)}
+.fav-v2-group-header:hover{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.36)}
+.fav-v2-table-group-row td{background:rgba(6,182,212,0.09)}
+
+/* Detail subpanel — lighter stat cards + description block */
+.fav-v2-detail-stat{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12)}
+.fav-v2-detail-description{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.18)}
+.fav-v2-detail-ico{background:linear-gradient(135deg,rgba(6,182,212,0.24),rgba(167,139,250,0.10));border-color:rgba(6,182,212,0.34)}
+
+/* ═══ Bulk bar — ALWAYS one horizontal row ═══ */
+/* Count left, actions right, everything vertically centered at a uniform
+   34px. The category select shrinks (min-width:0) so narrow inspector
+   panels keep the row intact; the actions row scrolls as a last resort.
+   `display` is left alone — the base hides via display:none and .show
+   turns it into flex. */
+.fav-v2-root .panel-bulk-bar{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+.fav-v2-root .panel-bulk-bar .panel-bulk-count{flex:0 0 auto;white-space:nowrap;line-height:1;min-height:34px;display:inline-flex;align-items:center;gap:6px}
+.fav-v2-root .panel-bulk-bar .panel-bulk-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto}
+.fav-v2-root .panel-bulk-bar .panel-field-select{flex:1 1 auto;min-width:0;max-width:55%;height:34px;min-height:34px;max-height:34px;padding:0 10px;border-radius:8px;white-space:nowrap;box-sizing:border-box}
+.fav-v2-root .panel-bulk-bar .panel-btn{flex:0 0 auto;height:34px;min-height:34px;max-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;white-space:nowrap;box-sizing:border-box}
+
+/* ═══ Location preview — never squeezed by the scroll container ═══ */
+.fav-v2-edit-form .panel-loc-preview{height:180px;min-height:180px;flex-shrink:0}
+.fav-v2-loc-preview-has-img{min-height:180px;flex-shrink:0}
+
+/* Sync badge — matching lighter chrome */
+.fav-v2-sync-badge{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12)}
+
+/* ═══ Motion respect — kill the new effects too ═══ */
+@media (prefers-reduced-motion: reduce){
+  .fav-v2-hero{animation:none}
+  .fav-v2-card .panel-card-hero{transform:none}
+  .fav-v2-cat-chip:hover:not(.active){transform:none}
+}

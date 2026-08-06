@@ -324,4 +324,122 @@
 @media (max-width: 560px) {
   .stats-badge-grid { grid-template-columns: 1fr; }
   .stats-mini-tiles { grid-template-columns: repeat(2, 1fr); }
+  .stats-summary-strip { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RESKIN (2026-08) — lighter surfaces + ambient light, matching the
+   Favourites/Discovery hero + tiles language. Later rules win.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Ambient panel background — soft glows instead of flat near-black */
+.stats-main{
+  background:
+    radial-gradient(900px 520px at 90% -12%, rgba(6,182,212,0.13), transparent 62%),
+    radial-gradient(720px 440px at -8% 16%, rgba(167,139,250,0.10), transparent 58%),
+    linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.015) 320px);
+  border-color: rgba(255,255,255,0.12);
+}
+
+/* Hero banner — brighter, with a soft breathing glow */
+.stats-hero{
+  background: linear-gradient(120deg, rgba(6,182,212,0.16), rgba(167,139,250,0.10) 55%, rgba(16,185,129,0.09));
+  border-color: rgba(6,182,212,0.30);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 30px rgba(6,182,212,0.10);
+  animation: statsHeroGlow 5s ease-in-out infinite;
+}
+@keyframes statsHeroGlow{
+  0%,100%{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 30px rgba(6,182,212,0.08); }
+  50%{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 42px rgba(6,182,212,0.22); }
+}
+.stats-hero-ico{
+  background: linear-gradient(135deg, rgba(6,182,212,0.34), rgba(167,139,250,0.20));
+  border: 1px solid rgba(6,182,212,0.36);
+  box-shadow: 0 0 28px rgba(6,182,212,0.25);
+}
+
+/* Mini tiles — lighter surface, gradient edge retained, hover glow */
+.stats-mini-tile{
+  background: linear-gradient(160deg, rgba(255,255,255,0.075), rgba(255,255,255,0.03));
+  border-color: rgba(255,255,255,0.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.stats-mini-tile:hover{
+  transform: translateY(-3px);
+  border-color: rgba(6,182,212,0.30);
+  box-shadow: 0 12px 26px rgba(6,182,212,0.14), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.stats-mt-cyan::before{ background: linear-gradient(90deg, rgba(6,182,212,0.9), rgba(6,182,212,0.25), transparent 80%); }
+.stats-mt-amber::before{ background: linear-gradient(90deg, rgba(245,158,11,0.9), rgba(245,158,11,0.25), transparent 80%); }
+.stats-mt-green::before{ background: linear-gradient(90deg, rgba(16,185,129,0.9), rgba(16,185,129,0.25), transparent 80%); }
+.stats-mt-purple::before{ background: linear-gradient(90deg, rgba(167,139,250,0.9), rgba(167,139,250,0.25), transparent 80%); }
+
+/* Condensed metric tiles — match the lighter treatment */
+.stats-condensed-metric{ background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); }
+.stats-cm-cyan::before{ background: linear-gradient(90deg, rgba(6,182,212,0.9), transparent 80%); }
+.stats-cm-green::before{ background: linear-gradient(90deg, rgba(16,185,129,0.9), transparent 80%); }
+.stats-cm-amber::before{ background: linear-gradient(90deg, rgba(245,158,11,0.9), transparent 80%); }
+
+/* Progress + next-badge cards — lighter surfaces */
+.stats-progress-card{
+  background: linear-gradient(160deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
+  border-color: rgba(255,255,255,0.12);
+}
+.stats-next-badge{ background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.22); }
+
+/* Chart cards — give them a proper lighter surface + border */
+.sp-chart-card{
+  background: linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: var(--radius, 12px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+
+/* Trip table — brighter header + tinted hover rows */
+.stats-table th{ background: rgba(6,182,212,0.10); border-bottom: 1px solid rgba(6,182,212,0.18); }
+.stats-table tbody tr:hover td{ background: rgba(6,182,212,0.055); }
+.stats-trip-icon{ background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); }
+
+/* ═══ Highlights summary strip (derived per-trip stats) ═══ */
+.stats-summary-strip{
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.stats-summary-item{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius, 12px);
+  background: linear-gradient(150deg, rgba(255,255,255,0.06), rgba(255,255,255,0.025));
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.stats-summary-item:hover{
+  transform: translateY(-2px);
+  border-color: rgba(6,182,212,0.32);
+  box-shadow: 0 10px 22px rgba(6,182,212,0.12), inset 0 1px 0 rgba(255,255,255,0.07);
+}
+.stats-ss-ico{
+  width: 32px; height: 32px; flex-shrink: 0;
+  display: grid; place-items: center;
+  font-size: 15px;
+  border-radius: 9px;
+}
+.stats-ss-cyan .stats-ss-ico{ background: rgba(6,182,212,0.16); border: 1px solid rgba(6,182,212,0.30); }
+.stats-ss-green .stats-ss-ico{ background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.30); }
+.stats-ss-amber .stats-ss-ico{ background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.30); }
+.stats-ss-purple .stats-ss-ico{ background: rgba(167,139,250,0.16); border: 1px solid rgba(167,139,250,0.30); }
+.stats-ss-body{ display: flex; flex-direction: column; min-width: 0; }
+.stats-ss-body b{ font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 850; line-height: 1.15; color: var(--text-primary, #f8fafc); white-space: nowrap; }
+.stats-ss-lbl{ font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-secondary, #94a3b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Motion respect — cover the reskin effects too */
+@media (prefers-reduced-motion: reduce){
+  .stats-hero{ animation: none; }
+  .stats-mini-tile, .stats-summary-item{ transition: none; }
+  .stats-mini-tile:hover, .stats-summary-item:hover{ transform: none; }
 }

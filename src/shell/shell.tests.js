@@ -2275,6 +2275,16 @@ async function runTests() {
       && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
       'labels mode keeps normal two-line rows at a centered 52px track while compact mode retains its original sizing contract');
+    // Compact rows ABSORB the scroll list's spare height (flex: 1 1 0,
+    // 34→40px cap) so leftover rail space cannot collect as a dead gap
+    // between the last tab and the bottom-pinned Preferences separator
+    // (the "gap pushing the next item down" complaint). Bottom-pinned rows
+    // must stay fixed — the footer never stretches. Mirrors the labels-mode
+    // 52px pins above so a future sidebar batch cannot silently regress.
+    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 1 1 0 !important[\s\S]*min-height: 34px !important[\s\S]*max-height: 40px !important/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 34px !important/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 100% !important[\s\S]*min-height: 34px !important/.test(railHtml),
+      'compact scroll rows absorb leftover rail height (flex: 1 1 0, 34→40px cap) while bottom-pinned rows stay fixed 34px — no dead gap above the Preferences separator');
     t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
       'labels mode uses a tighter icon/badge row without shrinking the button target');
