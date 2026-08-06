@@ -2,53 +2,32 @@
  * ColorTintPanel — inspector-slot panel for choosing app background.
  * ===================================================================
  *
- * Three modes:
+ * Two modes:
  *   1. "Time of Day" — dynamic gradient backdrop (dawn/morning/midday/
  *      sunset/night) that auto-changes based on the current hour. Uses
  *      the existing TimeOfDayBackdrop component.
- *   2. "Unsplash Adventure" — full-screen Unsplash photos from the
- *      pre-curated adventure pool (no API key needed — direct CDN URLs
- *      inlined from fixtures/unsplash-assets.json5).
- *   3. Static color tints — subtle background washes via
+ *   2. Static color tints — subtle background washes via
  *      data-color-tint attribute on <html>.
  *
  * Renders all modes as clickable cards. The ToD option shows 5 mini
- * gradient previews. The Unsplash option shows the current photo as a
- * micro preview + a Shuffle button to cycle through the pool.
+ * gradient previews. (2026-08: the Unsplash Adventures photo-background
+ * mode was removed — see TINT_MIGRATIONS for the saved-value redirect.)
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  */
-
-/** Pick a random unsplash adventure image URL. Returns null if unavailable. */
-function _unsplashPick() {
-  try {
-    var pool = window.UNSPLASH_ASSETS && window.UNSPLASH_ASSETS.adventures;
-    if (!pool || !pool.length) return null;
-    return pool[Math.floor(Math.random() * pool.length)].url;
-  } catch (e) { return null; }
-}
-
-/** Apply an unsplash image URL as body background. Uses a dark gradient overlay
- *  so text stays readable regardless of photo brightness. Clears if null. */
-function _unsplashApply(url) {
-  if (url) {
-    document.body.style.background = 'linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url(' + url + ') center/cover no-repeat fixed';
-  } else {
-    document.body.style.background = '';
-  }
-}
 
 /** Map of removed tint IDs → nearest alternative for migration. */
 var TINT_MIGRATIONS = {
   plum: 'violet', lavender: 'midnight', amethyst: 'violet',
   blush: 'rose', peony: 'rose',
   honey: 'golden', saffron: 'golden',
-  pearl: 'fog', cream: 'warm'
+  pearl: 'fog', cream: 'warm',
+  // 2026-08: the Unsplash Adventures photo-background mode was removed.
+  unsplash: 'default'
 };
 
 var COLOR_TINTS = [
   { id: 'tod',      label: 'Time of Day',   color: 'linear-gradient(135deg, var(--ct-tod1, #ffd700), var(--ct-tod2, #ff4500), var(--ct-tod3, #4faafb), var(--ct-tod4, #0b1021))', desc: 'Auto-changes with the hour', icon: '🌤️', isToD: true },
-  { id: 'unsplash', label: 'Unsplash Adventures', color: 'url(https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=200&q=60)', desc: 'Curated outdoor photography — no API key needed', icon: '📷', isUnsplash: true },
   { id: 'default',  label: 'Deep Navy',     color: 'var(--bg, #0b0f19)', desc: 'Original dark theme',             icon: '🌑' },
   { id: 'forest',   label: 'Forest',        color: 'var(--ct-forest, #0d1b0f)', desc: 'Deep green ambient',              icon: '🌲' },
   { id: 'ocean',    label: 'Ocean',         color: 'var(--ct-ocean, #08101a)', desc: 'Cool blue depths',                icon: '🌊' },
@@ -89,39 +68,16 @@ function _tintGetCurrent() {
   } catch (e) { return 'default'; }
 }
 
-function _unsplashShuffle() {
-  var url = _unsplashPick();
-  if (url) {
-    _unsplashApply(url);
-    try { localStorage.setItem('pref_unsplash_url', url); } catch (_) {}
-  }
-}
-
 function _tintApply(tintId) {
   try { localStorage.setItem('pref_color_tint', tintId); } catch (_) {}
-  if (tintId === 'unsplash') {
-    // Unsplash mode: pick random adventure image, set as body background
-    document.documentElement.removeAttribute('data-color-tint');
-    if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
-      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
-    }
-    var url = _unsplashPick();
-    if (url) {
-      _unsplashApply(url);
-      try { localStorage.setItem('pref_unsplash_url', url); } catch (_) {}
-    }
-  } else if (tintId === 'tod') {
-    // Time of Day mode: clear static tint + unsplash bg, show the ToD backdrop
-    _unsplashApply(null);
-    try { localStorage.removeItem('pref_unsplash_url'); } catch (_) {}
+  if (tintId === 'tod') {
+    // Time of Day mode: clear static tint, show the ToD backdrop
     document.documentElement.removeAttribute('data-color-tint');
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
       window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
     }
   } else {
-    // Static tint mode: hide ToD backdrop + unsplash bg, apply the tint
-    _unsplashApply(null);
-    try { localStorage.removeItem('pref_unsplash_url'); } catch (_) {}
+    // Static tint mode: hide ToD backdrop, apply the tint
     document.documentElement.setAttribute('data-color-tint', tintId);
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
       window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
@@ -132,46 +88,18 @@ function _tintApply(tintId) {
 function _tintBuildHtml() {
   var current = _tintGetCurrent();
   var isToDActive = current === 'tod';
-  var isUnsplashActive = current === 'unsplash';
 
   // Build ToD mini preview strip
   var todPreviews = TOD_BUCKET_PREVIEWS.map(function (b) {
     return '<div class="tod-preview" style="background: ' + b.gradient + ';" title="' + b.label + '"><span class="tod-preview-label">' + b.label + '</span></div>';
   }).join('');
 
-  // Build Unsplash shuffle strip
-  var unsplashRow = '';
-  if (isUnsplashActive) {
-    var savedUrl = '';
-    try { savedUrl = localStorage.getItem('pref_unsplash_url') || ''; } catch (_) {}
-    var thumbUrl = savedUrl ? savedUrl.replace(/w=1200/, 'w=200').replace(/q=80/, 'q=60') : '';
-    unsplashRow = '<div class="unsplash-active">'
-      + '<div class="unsplash-preview" style="background-image: url(' + (savedUrl || 'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=200&q=60') + ');">'
-      +   '<div class="unsplash-preview-overlay"></div>'
-      +   '<span class="unsplash-preview-label">Current photo</span>'
-      + '</div>'
-      + '<button type="button" class="unsplash-shuffle-btn" id="unsplash-shuffle-btn">🔀 Shuffle Photo</button>'
-      + '<div class="unsplash-note">No API key required — photos are pre-curated from Unsplash.</div>'
-      + '</div>';
-  }
-
   var swatches = COLOR_TINTS.map(function (t) {
     var active = t.id === current;
     var isToD = t.isToD;
-    var isUnsplash = t.isUnsplash;
     var cls = '';
     if (isToD) cls += ' tint-btn--tod';
-    if (isUnsplash) cls += ' tint-btn--unsplash';
-    // For unsplash swatch, show a small version of the current image
     var swatchBg = t.color;
-    if (isUnsplash && isUnsplashActive) {
-      var savedUrl = '';
-      try { savedUrl = localStorage.getItem('pref_unsplash_url') || ''; } catch (_) {}
-      if (savedUrl) {
-        var thumbUrl = savedUrl.replace(/w=1200/, 'w=100').replace(/q=80/, 'q=60');
-        swatchBg = 'url(' + thumbUrl + ') center/cover';
-      }
-    }
     return ''
       + '<button type="button" class="tint-btn' + cls + '" data-tint-id="' + t.id + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
       +   '<span class="tint-swatch" style="background: ' + swatchBg + ';' + (active ? ' box-shadow: 0 0 0 3px var(--accent, #06b6d4), 0 0 16px rgba(6,182,212,0.3);' : '') + '">'
@@ -191,11 +119,9 @@ function _tintBuildHtml() {
 
   return ''
     + '<div class="tint-panel">'
-    +   '<div class="tint-intro">Choose a background style: dynamic Time of Day gradients, real Unsplash adventure photos, or a solid color tint.</div>'
+    +   '<div class="tint-intro">Choose a background style: dynamic Time of Day gradients or a solid color tint.</div>'
     +   todBucketRow
-    +   unsplashRow
     +   '<div class="tint-list">' + swatches + '</div>'
-    
     + '</div>';
 }
 
@@ -233,13 +159,10 @@ function colorTintPanelMount(slotEl) {
         activeSwatch.appendChild(checkEl);
       }
 
-      // Show/hide dynamic sections (ToD buckets, Unsplash preview)
-      // Hide all dynamic sections first
+      // Show/hide the ToD bucket section
       var todBuckets = slotEl.querySelector('.tod-buckets');
-      var unsplashSection = slotEl.querySelector('.unsplash-active');
       var intro = slotEl.querySelector('.tint-intro');
       if (todBuckets) { if (tintId !== 'tod') todBuckets.remove(); }
-      if (unsplashSection) { if (tintId !== 'unsplash') unsplashSection.remove(); }
 
       // Inject relevant section if needed
       if (tintId === 'tod' && !todBuckets) {
@@ -251,44 +174,6 @@ function colorTintPanelMount(slotEl) {
         if (intro) intro.insertAdjacentHTML('afterend', bucketHtml);
       }
 
-      if (tintId === 'unsplash' && !slotEl.querySelector('.unsplash-active')) {
-        var savedUrl = '';
-        try { savedUrl = localStorage.getItem('pref_unsplash_url') || ''; } catch (_) {}
-        var unsplashHtml = '<div class="unsplash-active">'
-          + '<div class="unsplash-preview" style="background-image: url(' + (savedUrl || 'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=200&q=60') + ');">'
-          +   '<div class="unsplash-preview-overlay"></div>'
-          +   '<span class="unsplash-preview-label">Current photo</span>'
-          + '</div>'
-          + '<button type="button" class="unsplash-shuffle-btn" id="unsplash-shuffle-btn">🔀 Shuffle Photo</button>'
-          + '<div class="unsplash-note">No API key required — photos are pre-curated from Unsplash.</div>'
-          + '</div>';
-        if (intro) intro.insertAdjacentHTML('afterend', unsplashHtml);
-        // Wire the new shuffle button
-        var shuffleBtn = slotEl.querySelector('#unsplash-shuffle-btn');
-        if (shuffleBtn) {
-          shuffleBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            _unsplashShuffle();
-            // Update the preview image
-            var preview = document.querySelector('.unsplash-preview');
-            var newUrl = '';
-            try { newUrl = localStorage.getItem('pref_unsplash_url') || ''; } catch (_) {}
-            if (preview && newUrl) {
-              preview.style.backgroundImage = 'url(' + newUrl + ')';
-            }
-            // Also update the unsplash swatch if visible
-            var usBtn = slotEl.querySelector('[data-tint-id="unsplash"] .tint-swatch');
-            if (usBtn && newUrl) {
-              var thumbUrl = newUrl.replace(/w=1200/, 'w=100').replace(/q=80/, 'q=60');
-              usBtn.style.background = 'url(' + thumbUrl + ') center/cover';
-            }
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast('📷 New Unsplash photo loaded', 'success');
-            }
-          });
-        }
-      }
-
       // Toast confirmation
       if (typeof window.globalShowToast === 'function') {
         var label = COLOR_TINTS.reduce(function (acc, t) {
@@ -296,8 +181,6 @@ function colorTintPanelMount(slotEl) {
         }, '');
         if (label === 'Time of Day') {
           window.globalShowToast('🌅 Time of Day background enabled', 'success');
-        } else if (label === 'Unsplash Adventures') {
-          window.globalShowToast('📷 Unsplash photo background enabled', 'success');
         } else {
           window.globalShowToast('Color tint set to ' + label, 'success');
         }
@@ -305,28 +188,6 @@ function colorTintPanelMount(slotEl) {
     });
   });
 
-  // Wire the Unsplash shuffle button (if present on initial render)
-  var shuffleBtn = slotEl.querySelector('#unsplash-shuffle-btn');
-  if (shuffleBtn) {
-    shuffleBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      _unsplashShuffle();
-      var preview = document.querySelector('.unsplash-preview');
-      var newUrl = '';
-      try { newUrl = localStorage.getItem('pref_unsplash_url') || ''; } catch (_) {}
-      if (preview && newUrl) {
-        preview.style.backgroundImage = 'url(' + newUrl + ')';
-      }
-      var usBtn = slotEl.querySelector('[data-tint-id="unsplash"] .tint-swatch');
-      if (usBtn && newUrl) {
-        var thumbUrl = newUrl.replace(/w=1200/, 'w=100').replace(/q=80/, 'q=60');
-        usBtn.style.background = 'url(' + thumbUrl + ') center/cover';
-      }
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('📷 New Unsplash photo loaded', 'success');
-      }
-    });
-  }
 }
 
 function colorTintPanelUnmount() { /* no-op */ }

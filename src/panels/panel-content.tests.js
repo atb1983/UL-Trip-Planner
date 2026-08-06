@@ -658,6 +658,70 @@ async function runTests() {
     const statsHtml = winStats.StatsPanel.getContent({});
     t.assert(typeof statsHtml === 'string' && statsHtml.length > 0,
       'StatsPanel.getContent({}) still returns HTML after the reskin');
+
+    // ── Lifetime Stats redo (2026-08) ────────────────────────────────
+    // Level-ring hero: ring renderer + tier-progress computation.
+    t.assert(/function _renderLevelRing/.test(statsSrc)
+      && /function _computeLevelProgress/.test(statsSrc)
+      && /function _fmtMonthYear/.test(statsSrc),
+      'redo: hero renders a level progress ring (tier thresholds + active-since formatter)');
+    t.assert(statsSrc.indexOf('totalNights') !== -1
+      && statsSrc.indexOf('totalDays') !== -1,
+      'redo: extended metrics include nights out and total days');
+    t.assert(/function _renderTripsSvgBars/.test(statsSrc)
+      && /function _renderWeightSvgLine/.test(statsSrc),
+      'redo: new charts — trips-per-month bars + base-weight trend line');
+    t.assert(statsSrc.indexOf('yearlyTotals') !== -1
+      && statsSrc.indexOf('longestTrips') !== -1
+      && /function _buildYearlyHtml/.test(statsSrc)
+      && /function _buildLongestHtml/.test(statsSrc),
+      'redo: yearly totals + longest-trips list builders exist');
+    t.assert(/function _renderSparkline/.test(statsSrc),
+      'redo: condensed drawer has a sparkline renderer');
+    t.assert(statsCss.indexOf('stats-hero-ring') !== -1
+      && statsCss.indexOf('stats-chart-grid') !== -1
+      && statsCss.indexOf('stats-year-row') !== -1
+      && statsCss.indexOf('stats-longest-row') !== -1
+      && statsCss.indexOf('stats-cd-track') !== -1,
+      'redo: CSS covers the ring hero, charts grid, yearly/longest rows and condensed track');
+    t.assert(/prefers-reduced-motion[\s\S]*stats-hero-fill/.test(statsCss),
+      'redo: hero fill transitions are killed under reduced motion');
+
+    // Data path: with real trip logs the hero ring, charts, yearly totals,
+    // longest list and nights all render.
+    const winData = loadPanel('StatsPanel.mjs', {
+      UserStatsRepository: {
+        get: () => ({ tripsCount: 6, totalKm: 320, totalElevation: 9800, longestTrip: 88, avgBaseWeight: 4.8, activeSince: '2024-03-12', level: 'Pathfinder' }),
+      },
+      TripLogsRepository: {
+        getAll: () => [
+          { name: 'Alta Via', location: 'Pyrenees', date: '2025-06-01', km: 88, elevationGain: 2400, baseWeight: 5.2, durationDays: 4 },
+          { name: 'Night Ridge', location: 'Sierra', date: '2025-09-14', km: 54, elevationGain: 2100, baseWeight: 4.6, durationDays: 2 },
+          { name: 'Valley Loop', location: 'Alps', date: '2024-08-03', km: 42, elevationGain: 1600, baseWeight: 4.4, durationDays: 1 },
+          { name: 'Coast Trail', location: 'Cornwall', date: '2024-11-20', km: 30, elevationGain: 900, baseWeight: 4.1, durationDays: 1 },
+          { name: 'Autumn Hike', location: 'Forest', date: '2024-10-05', km: 20, elevationGain: 600, baseWeight: 4.0, durationDays: 1 },
+          { name: 'Spring Walk', location: 'Hills', date: '2025-03-30', km: 12, elevationGain: 300, baseWeight: 3.9, durationDays: 1 },
+        ],
+      },
+    });
+    const dataHtml = winData.StatsPanel.getContent({});
+    t.assert(dataHtml.indexOf('stats-hero-ring') !== -1
+      && dataHtml.indexOf('stats-hero-fill') !== -1,
+      'data path: level-ring hero renders with the next-tier progress track');
+    t.assert(dataHtml.indexOf('stats-chart-grid') !== -1
+      && dataHtml.indexOf('stats-yearly-card') !== -1
+      && dataHtml.indexOf('stats-longest-card') !== -1,
+      'data path: charts grid, yearly totals and longest trips render');
+    t.assert(dataHtml.indexOf('nights') !== -1
+      && dataHtml.indexOf('>4</strong>') !== -1,
+      'data path: nights out (4) appear in the hero stats');
+    t.assert(dataHtml.indexOf('88 km') !== -1 && dataHtml.indexOf('Alta Via') !== -1,
+      'data path: longest trip surfaces in the highlights + longest list');
+    t.assert(dataHtml.indexOf('stats-year-row') !== -1
+      && dataHtml.indexOf('2024') !== -1 && dataHtml.indexOf('2025') !== -1,
+      'data path: yearly totals render year rows');
+    t.assert(dataHtml.indexOf('data-unit="kg"') !== -1 && dataHtml.indexOf('data-unit="trips"') !== -1,
+      'data path: weight line + trips bars carry unit data for the tooltip');
   });
 
   // ─── Discovery location-detail reskin regression (2026-08) ─────────
@@ -1132,6 +1196,30 @@ async function runTests() {
     t.assert(bulkCountEl !== null, 'Bulk count element exists');
     t.assert(bulkCountEl && bulkCountEl.textContent === '2',
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
+  });
+
+  // ─── ColorTintPanel: Unsplash Adventures theme + photos removed (2026-08) ─
+  // The theme picker no longer offers photo backgrounds. Saved 'unsplash'
+  // values migrate to the default theme in both the panel's TINT_MIGRATIONS
+  // and the index-shell boot migration, and no unsplash CSS/markup remains.
+  await tester.group('ColorTintPanel: Unsplash Adventures theme + photos removed', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const shellHtml = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(!tintMjs.includes("id: 'unsplash'") && !tintMjs.includes('unsplash-active'),
+      'theme picker no longer offers an Unsplash Adventures option or photo section');
+    t.assert(!tintMjs.includes('_unsplashApply') && !tintMjs.includes('_unsplashShuffle') && !tintMjs.includes('_unsplashPick'),
+      'unsplash photo helpers are removed from the panel');
+    t.assert(!tintMjs.includes('pref_unsplash_url'),
+      'no photo-url storage remains in the panel');
+    t.assert(/unsplash: 'default'/.test(tintMjs),
+      'saved unsplash tint migrates to the default theme in TINT_MIGRATIONS');
+    t.assert(!tintCss.includes('.unsplash-') && !tintCss.includes('tint-btn--unsplash'),
+      'unsplash CSS is removed from the panel styles');
+    t.assert(!shellHtml.includes('pref_unsplash_url'),
+      'index-shell boot no longer applies a saved unsplash photo');
+    t.assert(/else if \(savedColorTint === 'unsplash'\) \{ savedColorTint = 'default'/.test(shellHtml),
+      'index-shell boot migrates saved unsplash to the default theme');
   });
 
   const ok = tester.report();

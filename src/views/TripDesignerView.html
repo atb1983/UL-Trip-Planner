@@ -254,32 +254,34 @@
   /* ── Trip Designer view wrapper + scoped design tokens ────────── */
   /* The .tripdesigner-view selector SCOPES every custom-property override
      so they cascade only within the view subtree — the shell topbar,
-     rail, footer, body, and other views are not affected. Hex values
-     mirror proposal/trip_designer_mockup.html :root so the view's visual
-     character matches the mockup precisely even when theme.css is
-     loaded (which has slightly drifted hex values for purple / cyan /
-     success — see proposal/styles/theme.css vs the mockup's tokens). */
+     rail, footer, body, and other views are not affected. The accent /
+     surface tokens now DERIVE from the per-tint tokens set on
+     html[data-color-tint] (--accent / --accent-blue / --accent-purple /
+     --accent-green / --text-* / --glass* / --border* / --bg) so the whole
+     designer re-tints with the selected theme. The literal fallbacks keep
+     the mockup's exact values when no tint is active (unsplash/tod mode,
+     where the per-tint block is removed) and for pre-color-mix browsers. */
   .tripdesigner-view {
-    --td-accent: #06b6d4;
-    --td-accent-blue: #3b82f6;
-    --td-accent-purple: #a78bfa;
-    --td-success: #10b981;
+    --td-accent: var(--accent, #06b6d4);
+    --td-accent-blue: var(--accent-blue, #3b82f6);
+    --td-accent-purple: var(--accent-purple, #a78bfa);
+    --td-success: var(--accent-green, #10b981);
     --td-warning: #f59e0b;
     --td-critical: #ef4444;
-    --td-text-primary: #f8fafc;
-    --td-text-secondary: #94a3b8;
-    --td-text-tertiary: #64748b;
-    --td-border: rgba(255, 255, 255, 0.09);
-    --td-border-strong: rgba(255, 255, 255, 0.14);
-    --td-glass: rgba(12, 20, 40, 0.65);
-    --td-glass-strong: rgba(7, 10, 19, 0.82);
+    --td-text-primary: var(--text-primary, #f8fafc);
+    --td-text-secondary: var(--text-secondary, #94a3b8);
+    --td-text-tertiary: var(--text-tertiary, #64748b);
+    --td-border: var(--border-mockup, rgba(255, 255, 255, 0.09));
+    --td-border-strong: var(--border-strong, rgba(255, 255, 255, 0.14));
+    --td-glass: var(--glass, rgba(12, 20, 40, 0.65));
+    --td-glass-strong: var(--glass-strong, rgba(7, 10, 19, 0.82));
     --td-radius-sm: 8px;
     --td-radius: 12px;
     --td-radius-lg: 16px;
     --td-radius-xl: 20px;
-    --td-bg-dark: #0b0f19;
+    --td-bg-dark: var(--bg, #0b0f19);
     --td-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04);
-    --td-shadow-hover: 0 12px 30px rgba(6, 182, 212, 0.14);
+    --td-shadow-hover: 0 12px 30px color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
 
     /* Structural layout — flex column with 12px gap + dark bg + horizontal breathing room */
     display: flex;
@@ -292,10 +294,10 @@
        Components with per-variant colors (intensity, AI preset, custom)
        override --td-active-* to shift hue. Use .td-active CSS class +
        aria-pressed="true" / aria-checked="true" attribute. */
-    --td-active-bg: rgba(6, 182, 212, 0.14);
-    --td-active-border: rgba(6, 182, 212, 0.45);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
     --td-active-text: var(--td-accent, #06b6d4);
-    --td-active-shadow: 0 0 8px rgba(6, 182, 212, 0.18);
+    --td-active-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
   }
 
   /* ── Standardized active/selected state pattern ──────────────────── */
@@ -306,29 +308,27 @@
   .tripdesigner-view .td-active,
   .tripdesigner-view [aria-pressed="true"],
   .tripdesigner-view [aria-checked="true"] {
-    background: var(--td-active-bg, rgba(6, 182, 212, 0.14));
-    border-color: var(--td-active-border, rgba(6, 182, 212, 0.45));
+    background: var(--td-active-bg, color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent));
+    border-color: var(--td-active-border, color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent));
     color: var(--td-active-text, var(--td-accent, #06b6d4));
-    box-shadow: var(--td-active-shadow, 0 0 8px rgba(6, 182, 212, 0.18));
+    box-shadow: var(--td-active-shadow, 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent));
   }
 
   /* ── Designer card header (planning mode) ────────────────────────── */
   .designer-card {
     background:
-      linear-gradient(135deg, rgba(167, 139, 250, 0.10) 0%, rgba(6, 182, 212, 0.04) 50%, transparent 100%),
-      var(--td-glass-strong);
-    border: 1px solid rgba(255, 255, 255, 0.11);
+      radial-gradient(circle at 10% 10%, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent) 0%, transparent 50%),
+      radial-gradient(circle at 90% 90%, color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent) 0%, transparent 50%),
+      linear-gradient(135deg, rgba(22, 32, 56, 0.85) 0%, rgba(10, 18, 36, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: var(--td-radius-xl);
-    /* Bottom padding kept tight (12px) — the card's only row (.row1)
-       no longer hosts the quick-actions strip, so the old 20px bottom
-       created a large empty gap below the summary chips. */
-    padding: 20px 24px 12px;
+    padding: 22px 26px 14px;
     box-shadow:
-      0 24px 60px rgba(0, 0, 0, 0.5),
-      0 8px 24px rgba(167, 139, 250, 0.06),
-      inset 0 1px 1px rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+      0 28px 65px rgba(0, 0, 0, 0.55),
+      0 8px 32px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 12%, transparent),
+      inset 0 1px 1px rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
     position: relative;
     overflow: hidden;
     margin-bottom: 14px;
@@ -391,7 +391,7 @@
   }
 
   .presets-banner-h:hover .td-sec-chevron {
-    background: rgba(6, 182, 212, 0.25);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   .presets-banner.collapsed .td-sec-chevron {
@@ -453,14 +453,14 @@
 
   /* Suggested preset base tint (green/teal — "fresh idea" accent) */
   .td-suggested .td-suggested-preset {
-    background: rgba(16, 185, 129, 0.04);
-    border-color: rgba(16, 185, 129, 0.18);
+    background: color-mix(in srgb, var(--td-success, #10b981) 4%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
   }
 
   .td-suggested .td-suggested-preset:hover {
-    background: rgba(16, 185, 129, 0.10);
-    border-color: rgba(16, 185, 129, 0.40);
-    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
+    background: color-mix(in srgb, var(--td-success, #10b981) 10%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
   }
 
   .td-suggested .td-suggested-preset:focus-visible {
@@ -474,10 +474,10 @@
 
   .td-suggested .td-suggested-preset.td-active,
   .td-suggested .td-suggested-preset[aria-pressed="true"] {
-    --td-active-bg: rgba(16, 185, 129, 0.14);
-    --td-active-border: rgba(16, 185, 129, 0.55);
+    --td-active-bg: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
     --td-active-text: #6ee7b7;
-    --td-active-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+    --td-active-shadow: 0 0 14px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
   }
 
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
@@ -491,7 +491,7 @@
         var(--td-accent) 50%,
         var(--td-accent-blue) 100%);
     opacity: 0.95;
-    box-shadow: 0 0 18px rgba(167, 139, 250, 0.4);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 40%, transparent);
   }
 
   .designer-card .row1 {
@@ -589,12 +589,12 @@
 
    .td-hero-ring-fill {
      transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-     filter: drop-shadow(0 0 4px rgba(6, 182, 212, 0.45));
+     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent));
    }
 
   .td-hero-ring.complete .td-hero-ring-fill {
     stroke: var(--td-success);
-    filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.55));
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-success, #10b981) 55%, transparent));
   }
 
   .td-hero-ring-num {
@@ -657,7 +657,7 @@
   }
   .td-hero-ring.complete .td-hero-ring-label {
     color: var(--td-success, #10b981);
-    border-color: rgba(16, 185, 129, 0.35);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
     background: rgba(6, 24, 15, 0.6);
   }
 
@@ -734,8 +734,8 @@
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
     font-weight: 800;
-    box-shadow: 0 6px 28px rgba(16, 185, 129, 0.45), 0 0 0 1px rgba(16, 185, 129, 0.25);
-    border-color: rgba(16, 185, 129, 0.35);
+    box-shadow: 0 6px 28px color-mix(in srgb, var(--td-success, #10b981) 45%, transparent), 0 0 0 1px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
     padding: 14px 28px;
     font-size: 14px;
     letter-spacing: 0.8px;
@@ -770,7 +770,7 @@
   .td-qa-primary:hover {
     filter: brightness(1.10);
     transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(16, 185, 129, 0.55), 0 0 0 1px rgba(16, 185, 129, 0.35);
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--td-success, #10b981) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
   }
 
   .td-qa-primary:hover::before {
@@ -872,7 +872,7 @@
 
   .td-more-item:hover,
   .td-more-item:focus-visible {
-    background: rgba(6, 182, 212, 0.12);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
     color: var(--td-text-primary);
     outline: none;
   }
@@ -921,7 +921,7 @@
 
   .td-custom-name:focus {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
 
   .td-custom-intensity {
@@ -982,8 +982,8 @@
 
   /* Per-intensity default backgrounds */
   .td-int-opt[data-intensity="low"] {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.06), rgba(16, 185, 129, 0.01));
-    border-color: rgba(16, 185, 129, 0.15);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 6%, transparent), color-mix(in srgb, var(--td-success, #10b981) 1%, transparent));
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
   }
   .td-int-opt[data-intensity="mod"] {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.06), rgba(245, 158, 11, 0.01));
@@ -1013,9 +1013,9 @@
   }
 
   .td-int-opt[data-intensity="low"]:hover {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.04));
-    border-color: rgba(16, 185, 129, 0.40);
-    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.12);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 14%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
   }
   .td-int-opt[data-intensity="mod"]:hover {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04));
@@ -1038,10 +1038,10 @@
   }
 
   .td-int-opt[data-intensity="low"].td-active {
-    --td-active-bg: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(16, 185, 129, 0.08));
-    --td-active-border: rgba(16, 185, 129, 0.55);
+    --td-active-bg: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 22%, transparent), color-mix(in srgb, var(--td-success, #10b981) 8%, transparent));
+    --td-active-border: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
     --td-active-text: #10b981;
-    --td-active-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+    --td-active-shadow: 0 0 16px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
   }
 
   .td-int-opt[data-intensity="mod"].td-active {
@@ -1066,8 +1066,8 @@
   /* ── Add Destination CTA button (.td-loc-icon-btn#td-add-dest) ───── */
   #td-add-dest,
   .td-add-dest-btn {
-    background: rgba(6, 182, 212, 0.06);
-    border: 1px dashed rgba(6, 182, 212, 0.30);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 6%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     color: var(--td-accent);
     padding: 8px 12px;
     border-radius: 8px;
@@ -1080,7 +1080,7 @@
 
   #td-add-dest:hover,
   .td-add-dest-btn:hover {
-    background: rgba(6, 182, 212, 0.14);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
     border-color: var(--td-accent);
     color: #fff;
     transform: translateY(-1px);
@@ -1178,8 +1178,8 @@
   }
 
   .td-chip.complete {
-    background: rgba(16, 185, 129, 0.10);
-    border-color: rgba(16, 185, 129, 0.30);
+    background: color-mix(in srgb, var(--td-success, #10b981) 10%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
     color: var(--td-success);
   }
 
@@ -1197,7 +1197,7 @@
 
   .td-chip.complete .dot {
     background: var(--td-success);
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--td-success, #10b981) 60%, transparent);
   }
 
   .td-chip.incomplete .dot {
@@ -1227,7 +1227,7 @@
         var(--td-success) 0%, var(--td-success) 85%,
         var(--td-warning) 85%, var(--td-warning) 95%,
         var(--td-critical) 95%);
-    box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
     transition: width 0.3s ease, right 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
     width: 0;
     right: auto;
@@ -1241,7 +1241,7 @@
      (proposal/trip_designer_mockup.html lines 167-171). */
   .td-progress.complete .bar {
     background: linear-gradient(90deg, var(--td-success) 0%, var(--td-success) 100%);
-    box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
   }
 
   .td-progress-num {
@@ -1293,16 +1293,16 @@
 
   .td-preset.td-active,
   .td-preset[aria-pressed="true"] {
-    --td-active-bg: rgba(6, 182, 212, 0.15);
-    --td-active-border: rgba(6, 182, 212, 0.50);
-    --td-active-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
+    --td-active-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   .td-preset:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.1);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
   }
 
   .td-preset .pi {
@@ -1328,14 +1328,14 @@
   .td-preset .pn { color: var(--td-text-primary); }
 
   .td-preset.ai-preset {
-    background: rgba(167, 139, 250, 0.07);
-    border-color: rgba(167, 139, 250, 0.25);
+    background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 7%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
     border-style: dashed;
   }
 
   .td-preset.ai-preset:hover {
-    background: rgba(167, 139, 250, 0.14);
-    border-color: rgba(167, 139, 250, 0.5);
+    background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 50%, transparent);
     border-style: solid;
   }
 
@@ -1345,17 +1345,17 @@
 
   /* ── Special tint: Surprise Me (magical purple→magenta gradient) ──── */
   .td-preset.ai-preset {
-    background: linear-gradient(135deg, rgba(167, 139, 250, 0.10) 0%, rgba(236, 72, 153, 0.06) 100%);
-    border-color: rgba(167, 139, 250, 0.30);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 10%, transparent) 0%, rgba(236, 72, 153, 0.06) 100%);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     border-style: dashed;
-    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.15);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent);
   }
 
   .td-preset.ai-preset:hover {
-    background: linear-gradient(135deg, rgba(167, 139, 250, 0.18) 0%, rgba(236, 72, 153, 0.12) 100%);
-    border-color: rgba(167, 139, 250, 0.55);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent) 0%, rgba(236, 72, 153, 0.12) 100%);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 55%, transparent);
     border-style: solid;
-    box-shadow: 0 6px 24px rgba(167, 139, 250, 0.20), 0 0 30px rgba(236, 72, 153, 0.10), inset 0 0 0 1px rgba(167, 139, 250, 0.25);
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 20%, transparent), 0 0 30px rgba(236, 72, 153, 0.10), inset 0 0 0 1px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
   }
 
   .td-preset.ai-preset .pn {
@@ -1364,10 +1364,10 @@
 
   .td-preset.ai-preset.td-active,
   .td-preset.ai-preset[aria-pressed="true"] {
-    --td-active-bg: linear-gradient(135deg, rgba(167, 139, 250, 0.22) 0%, rgba(236, 72, 153, 0.16) 100%);
-    --td-active-border: rgba(167, 139, 250, 0.60);
+    --td-active-bg: linear-gradient(135deg, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 22%, transparent) 0%, rgba(236, 72, 153, 0.16) 100%);
+    --td-active-border: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 60%, transparent);
     --td-active-text: #e9d5ff;
-    --td-active-shadow: 0 0 20px rgba(167, 139, 250, 0.30), 0 0 40px rgba(236, 72, 153, 0.12);
+    --td-active-shadow: 0 0 20px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent), 0 0 40px rgba(236, 72, 153, 0.12);
   }
 
   .td-preset.ai-preset.td-active,
@@ -1401,8 +1401,8 @@
 
   /* ── Restored-preset indicator (pulse ring + badge) ───────────── */
   @keyframes tdPresetRestoredPulse {
-    0%   { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.45); }
-    100% { box-shadow: 0 0 0 8px rgba(6, 182, 212, 0); }
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent); }
+    100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent); }
   }
   .td-preset-restored {
     position: relative;
@@ -1455,13 +1455,13 @@
     left: 23px;  /* aligns with the section num badges (24px padding) */
     width: 3px;
     background: linear-gradient(180deg, 
-      rgba(167, 139, 250, 0.8) 0%,
-      rgba(6, 182, 212, 0.8) 33%,
+      color-mix(in srgb, var(--td-accent-purple, #a78bfa) 80%, transparent) 0%,
+      color-mix(in srgb, var(--td-accent, #06b6d4) 80%, transparent) 33%,
       rgba(59, 130, 246, 0.75) 66%,
-      rgba(16, 185, 129, 0.55) 100%
+      color-mix(in srgb, var(--td-success, #10b981) 55%, transparent) 100%
     );
     border-radius: 4px;
-    box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 35%, transparent);
     z-index: 1;
   }
 
@@ -1480,8 +1480,8 @@
   }
 
   .td-form-section:hover {
-    border-color: rgba(167, 139, 250, 0.25);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 16px rgba(167, 139, 250, 0.08);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 16px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 8%, transparent);
   }
 
   .td-form-section::before {
@@ -1491,48 +1491,48 @@
     left: 0;
     right: 0;
     height: 2px;
-    background: linear-gradient(90deg, rgba(167, 139, 250, 0.6), rgba(6, 182, 212, 0.4), transparent 80%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 60%, transparent), color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent), transparent 80%);
     border-radius: 16px 16px 0 0;
   }
 
   .td-form-section:focus-within {
-    border-color: rgba(6, 182, 212, 0.4);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(6, 182, 212, 0.12);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
 
   /* ── Per-section tints ────────────────────────────────────────── */
   /* Section 1 — Where (purple, more saturated) */
   #td-sec-where {
     background: linear-gradient(160deg, rgba(32, 20, 52, 0.88) 0%, rgba(18, 12, 34, 0.94) 100%);
-    border-color: rgba(167, 139, 250, 0.18);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent);
   }
   #td-sec-where::before {
-    background: linear-gradient(90deg, rgba(167, 139, 250, 0.85), rgba(167, 139, 250, 0.35), transparent 80%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 85%, transparent), color-mix(in srgb, var(--td-accent-purple, #a78bfa) 35%, transparent), transparent 80%);
   }
   #td-sec-where:hover {
-    border-color: rgba(167, 139, 250, 0.45);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px rgba(167, 139, 250, 0.18);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 45%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent);
   }
   #td-sec-where:focus-within {
-    border-color: rgba(167, 139, 250, 0.55);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(167, 139, 250, 0.2);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 55%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 20%, transparent);
   }
 
   /* Section 2 — What (cyan, more saturated) */
   #td-sec-what {
     background: linear-gradient(160deg, rgba(9, 38, 48, 0.88) 0%, rgba(6, 22, 36, 0.94) 100%);
-    border-color: rgba(6, 182, 212, 0.18);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
   }
   #td-sec-what::before {
-    background: linear-gradient(90deg, rgba(6, 182, 212, 0.85), rgba(6, 182, 212, 0.35), transparent 80%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--td-accent, #06b6d4) 85%, transparent), color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent), transparent 80%);
   }
   #td-sec-what:hover {
-    border-color: rgba(6, 182, 212, 0.45);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px rgba(6, 182, 212, 0.18);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
   }
   #td-sec-what:focus-within {
-    border-color: rgba(6, 182, 212, 0.55);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(6, 182, 212, 0.2);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 20%, transparent);
   }
 
   /* Section 3 — Who (blue, more saturated) */
@@ -1555,18 +1555,18 @@
   /* Section 4 — When (green, more saturated) */
   #td-sec-when {
     background: linear-gradient(160deg, rgba(8, 38, 28, 0.88) 0%, rgba(6, 24, 18, 0.94) 100%);
-    border-color: rgba(16, 185, 129, 0.18);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
   }
   #td-sec-when::before {
-    background: linear-gradient(90deg, rgba(16, 185, 129, 0.85), rgba(16, 185, 129, 0.35), transparent 80%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--td-success, #10b981) 85%, transparent), color-mix(in srgb, var(--td-success, #10b981) 35%, transparent), transparent 80%);
   }
   #td-sec-when:hover {
-    border-color: rgba(16, 185, 129, 0.45);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px rgba(16, 185, 129, 0.18);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
   }
   #td-sec-when:focus-within {
-    border-color: rgba(16, 185, 129, 0.55);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(16, 185, 129, 0.2);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, var(--td-success, #10b981) 20%, transparent);
   }
 
   .td-form-section .sec-h {
@@ -1606,7 +1606,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 50%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
     border: 2px solid rgba(15, 23, 42, 0.95);
     z-index: 3;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -1614,23 +1614,23 @@
 
   .td-form-section:hover .sec-h .num {
     transform: translateY(-50%) scale(1.1);
-    box-shadow: 0 0 16px rgba(6, 182, 212, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 70%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.6);
   }
 
   /* Per-section number badge tints */
   #td-sec-where .sec-h .num {
     background: linear-gradient(135deg, #a78bfa 0%, #c4b5fd 100%);
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.5), inset 0 1px 1px rgba(255,255,255,0.4);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 50%, transparent), inset 0 1px 1px rgba(255,255,255,0.4);
   }
   #td-sec-where:hover .sec-h .num {
-    box-shadow: 0 0 16px rgba(167, 139, 250, 0.7), inset 0 1px 1px rgba(255,255,255,0.6);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 70%, transparent), inset 0 1px 1px rgba(255,255,255,0.6);
   }
   #td-sec-what .sec-h .num {
     background: linear-gradient(135deg, #06b6d4 0%, #67e8f9 100%);
-    box-shadow: 0 0 12px rgba(6, 182, 212, 0.5), inset 0 1px 1px rgba(255,255,255,0.4);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent), inset 0 1px 1px rgba(255,255,255,0.4);
   }
   #td-sec-what:hover .sec-h .num {
-    box-shadow: 0 0 16px rgba(6, 182, 212, 0.7), inset 0 1px 1px rgba(255,255,255,0.6);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 70%, transparent), inset 0 1px 1px rgba(255,255,255,0.6);
   }
   #td-sec-who .sec-h .num {
     background: linear-gradient(135deg, #3b82f6 0%, #93c5fd 100%);
@@ -1641,10 +1641,10 @@
   }
   #td-sec-when .sec-h .num {
     background: linear-gradient(135deg, #10b981 0%, #6ee7b7 100%);
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.5), inset 0 1px 1px rgba(255,255,255,0.4);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-success, #10b981) 50%, transparent), inset 0 1px 1px rgba(255,255,255,0.4);
   }
   #td-sec-when:hover .sec-h .num {
-    box-shadow: 0 0 16px rgba(16, 185, 129, 0.7), inset 0 1px 1px rgba(255,255,255,0.6);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--td-success, #10b981) 70%, transparent), inset 0 1px 1px rgba(255,255,255,0.6);
   }
 
   .td-form-section .sec-h .title {
@@ -1670,28 +1670,28 @@
     letter-spacing: 0.8px;
     padding: 3px 9px;
     border-radius: 99px;
-    background: rgba(167, 139, 250, 0.10);
-    border: 1px solid rgba(167, 139, 250, 0.30);
+    background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     color: var(--td-accent-purple, #a78bfa);
     text-transform: uppercase;
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
 
   .td-form-section .sec-h .badge.complete {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: rgba(16, 185, 129, 0.35);
+    background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
     color: var(--td-success, #10b981);
   }
 
   /* Per-section badge tints */
   #td-sec-where .sec-h .badge {
-    background: rgba(167, 139, 250, 0.10);
-    border-color: rgba(167, 139, 250, 0.30);
+    background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 10%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     color: #a78bfa;
   }
   #td-sec-what .sec-h .badge {
-    background: rgba(6, 182, 212, 0.10);
-    border-color: rgba(6, 182, 212, 0.30);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     color: #06b6d4;
   }
   #td-sec-who .sec-h .badge {
@@ -1700,8 +1700,8 @@
     color: #3b82f6;
   }
   #td-sec-when .sec-h .badge {
-    background: rgba(16, 185, 129, 0.10);
-    border-color: rgba(16, 185, 129, 0.30);
+    background: color-mix(in srgb, var(--td-success, #10b981) 10%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
     color: #10b981;
   }
 
@@ -1727,9 +1727,9 @@
 
   /* ── Scroll-to-highlight flash ─────────────────────────────────── */
   @keyframes tdSectionFlash {
-    0%   { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.5), 0 8px 32px rgba(0,0,0,0.3); }
-    40%  { box-shadow: 0 0 0 8px rgba(6, 182, 212, 0.15), 0 8px 32px rgba(0,0,0,0.3); }
-    100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0), 0 8px 32px rgba(0,0,0,0.3); }
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent), 0 8px 32px rgba(0,0,0,0.3); }
+    40%  { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent), 0 8px 32px rgba(0,0,0,0.3); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent), 0 8px 32px rgba(0,0,0,0.3); }
   }
   .td-section-flash {
     animation: tdSectionFlash 1.2s ease-out;
@@ -1758,13 +1758,13 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: rgba(6, 182, 212, 0.12);
-    border: 1px solid rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     flex-shrink: 0;
   }
 
   .td-form-section:hover .td-sec-chevron {
-    background: rgba(6, 182, 212, 0.25);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   .td-form-section.collapsed .td-sec-chevron {
@@ -1828,8 +1828,8 @@
 
   .td-location-pill.filled {
     border-style: solid;
-    border-color: rgba(16, 185, 129, 0.35);
-    background: rgba(16, 185, 129, 0.06);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
+    background: color-mix(in srgb, var(--td-success, #10b981) 6%, transparent);
   }
 
   .td-location-pill.filled .td-pill-text {
@@ -1949,7 +1949,7 @@
     background: rgba(10, 15, 30, 0.94);
     backdrop-filter: blur(28px) saturate(140%);
     -webkit-backdrop-filter: blur(28px) saturate(140%);
-    border-left: 1px solid rgba(167, 139, 250, 0.25);
+    border-left: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
   }
 
   .td-custom-head-title {
@@ -2004,8 +2004,8 @@
   }
 
   .td-crew-emoji-chips button:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.25);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     color: var(--td-text-primary, #f8fafc);
   }
 
@@ -2015,9 +2015,9 @@
   }
 
   .td-crew-emoji-chips button.td-active {
-    --td-active-bg: rgba(6, 182, 212, 0.14);
-    --td-active-border: rgba(6, 182, 212, 0.45);
-    --td-active-shadow: 0 0 8px rgba(6, 182, 212, 0.12);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    --td-active-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
 
   .td-crew-emoji-chips button .ce-emoji {
@@ -2048,7 +2048,7 @@
 
   .td-custom-input-wrapper:focus-within {
     border-color: var(--td-accent-purple, #a78bfa);
-    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent);
   }
 
   .td-custom-input-icon {
@@ -2124,8 +2124,8 @@
     align-items: flex-start;
     gap: 10px;
     padding: 12px;
-    background: rgba(167, 139, 250, 0.06);
-    border: 1px solid rgba(167, 139, 250, 0.18);
+    background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 18%, transparent);
     border-radius: 10px;
     font-size: 11px;
     color: var(--td-text-secondary);
@@ -2192,7 +2192,7 @@
     border: none;
     padding: 9px 24px;
     font-weight: 800;
-    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.30), 0 0 0 1px rgba(16, 185, 129, 0.20);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--td-success, #10b981) 30%, transparent), 0 0 0 1px color-mix(in srgb, var(--td-success, #10b981) 20%, transparent);
     /* Strip the heavyweight td-qa-primary CTA animation — cascade overrides it */
     position: static;
     overflow: visible;
@@ -2206,7 +2206,7 @@
   .td-custom-save-btn:hover {
     filter: brightness(1.10);
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.40), 0 0 0 1px rgba(16, 185, 129, 0.30);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--td-success, #10b981) 40%, transparent), 0 0 0 1px color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
   }
 
   .td-custom-save-btn:focus-visible {
@@ -2340,7 +2340,7 @@
     background: rgba(10, 15, 30, 0.94);
     backdrop-filter: blur(28px) saturate(140%);
     -webkit-backdrop-filter: blur(28px) saturate(140%);
-    border-left: 1px solid rgba(6, 182, 212, 0.25);
+    border-left: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   .td-picker-foot {
@@ -2377,7 +2377,7 @@
 
   .td-datetime-wrap:focus-within {
     border-color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
   }
 
   .td-datetime-wrap .td-datetime-input {
@@ -2424,17 +2424,17 @@
   }
 
   .td-time-chip:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     color: var(--td-text-primary);
   }
 
   .td-time-chip.td-active,
   .td-time-chip[aria-checked="true"] {
-    --td-active-bg: rgba(6, 182, 212, 0.15);
-    --td-active-border: rgba(6, 182, 212, 0.5);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
     --td-active-text: #67e8f9;
-    --td-active-shadow: 0 0 10px rgba(6, 182, 212, 0.18);
+    --td-active-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
   }
 
   .td-time-chip:focus-visible {
@@ -2459,7 +2459,7 @@
 
   .td-time-custom-wrap .td-datetime-input:focus {
     border-color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
 
   .td-daylight-glance {
@@ -2572,8 +2572,8 @@
   }
 
   .td-duration-chip:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.30);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     color: var(--td-text-primary, #f8fafc);
     transform: translateY(-1px);
   }
@@ -2585,10 +2585,10 @@
 
   .td-duration-chip[aria-pressed="true"],
   .td-duration-chip.active {
-    background: rgba(6, 182, 212, 0.14);
-    border-color: rgba(6, 182, 212, 0.45);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
     color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 8px rgba(6, 182, 212, 0.18);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
   }
 
   .td-duration-chip[data-days="custom"][aria-pressed="true"],
@@ -2604,7 +2604,7 @@
     font-size: 32px;
     font-weight: 850;
     color: #fff;
-    text-shadow: 0 0 16px rgba(6, 182, 212, 0.4);
+    text-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
   }
 
   .dh-lbl {
@@ -2653,7 +2653,7 @@
     height: 100%;
     background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
     border-radius: 99px;
-    box-shadow: 0 0 12px rgba(6, 182, 212, 0.5);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
     transition: width 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -2666,7 +2666,7 @@
     position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);
-    box-shadow: 0 0 16px rgba(6, 182, 212, 0.6), 0 4px 8px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent), 0 4px 8px rgba(0, 0, 0, 0.4);
     transition: left 0.15s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
   }
 
@@ -2832,8 +2832,8 @@
   .td-picker-search-validate {
     flex-shrink: 0;
     padding: 4px 10px;
-    background: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(16, 185, 129, 0.35);
+    background: color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
     border-radius: 6px;
     color: var(--success, #10b981);
     font-size: 10px;
@@ -2844,8 +2844,8 @@
     transition: background 0.15s ease, border-color 0.15s ease;
   }
   .td-picker-search-validate:hover {
-    background: rgba(16, 185, 129, 0.25);
-    border-color: rgba(16, 185, 129, 0.55);
+    background: color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
   }
 
   .td-picker-result-item {
@@ -2863,9 +2863,9 @@
 
   .td-picker-result-item.td-active,
   .td-picker-item.td-active {
-    --td-active-bg: rgba(6, 182, 212, 0.15);
-    --td-active-border: rgba(6, 182, 212, 0.5);
-    --td-active-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
+    --td-active-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   .td-picker-result-item:hover,
@@ -3029,13 +3029,13 @@
 
   .td-location-input:focus-within {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.10);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
   }
 
   /* Location input validation states — matching mockup .valid/.validating/.invalid */
   .td-location-input.valid {
     border-color: var(--td-success);
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
   }
 
   .td-location-input.validating {
@@ -3069,7 +3069,7 @@
     justify-content: center;
     padding: 0 2px;
     flex-shrink: 0;
-    filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.5));
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent));
   }
 
   /* Inline elements inside location-input — matching mockup .li-ico/.li-val/.li-check */
@@ -3156,8 +3156,8 @@
   }
 
   .td-icon-btn:hover {
-    background: rgba(6, 182, 212, 0.12);
-    border-color: rgba(6, 182, 212, 0.30);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
   }
 
   .td-icon-btn:focus-visible {
@@ -3168,8 +3168,8 @@
   /* Location picker icon buttons — kept for specificity; base rule above covers sizing */
 
   .td-loc-icon-btn:hover {
-    background: rgba(6, 182, 212, 0.15);
-    border-color: rgba(6, 182, 212, 0.35);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
     transform: scale(1.05);
   }
 
@@ -3299,10 +3299,10 @@
   }
 
   .td-activity-opt:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.1);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
   }
 
   .td-activity-opt:focus-visible {
@@ -3312,9 +3312,9 @@
 
   .td-activity-opt.td-active,
   .td-activity-opt[aria-checked="true"] {
-    --td-active-bg: rgba(6, 182, 212, 0.15);
-    --td-active-border: rgba(6, 182, 212, 0.5);
-    --td-active-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
+    --td-active-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     transform: translateY(-1px);
   }
 
@@ -3387,7 +3387,7 @@
 
   .td-form-input:focus {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
   }
 
   .td-form-input::-webkit-calendar-picker-indicator {
@@ -3429,13 +3429,13 @@
     height: 18px;
     border-radius: 50%;
     background: var(--td-accent);
-    box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.18), 0 0 12px rgba(6, 182, 212, 0.5);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent), 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
     cursor: grab;
     transition: transform 0.1s ease, box-shadow 0.15s ease;
   }
 
   .td-slider:hover .thumb {
-    box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.22), 0 0 14px rgba(6, 182, 212, 0.55);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--td-accent, #06b6d4) 22%, transparent), 0 0 14px color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
   }
 
   .td-slider .fill {
@@ -3480,8 +3480,8 @@
 
   /* ── Validation hint (.td-hint) ─────────────────────────────── */
   .td-hint {
-    background: rgba(6, 182, 212, 0.06);
-    border: 1px solid rgba(6, 182, 212, 0.18);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
     border-radius: 8px;
     padding: 8px 11px;
     font-size: 11px;
@@ -3505,8 +3505,8 @@
   }
 
   .td-hint.success {
-    background: rgba(16, 185, 129, 0.06);
-    border-color: rgba(16, 185, 129, 0.20);
+    background: color-mix(in srgb, var(--td-success, #10b981) 6%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 20%, transparent);
   }
 
   /* ── Section field hint (.td-field-sub) ───────────────────────── */
@@ -3552,7 +3552,7 @@
   .td-hint #td-add-key:hover,
   .td-hint #td-add-key:focus-visible {
     color: var(--td-accent-blue);
-    background: rgba(6, 182, 212, 0.10);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
     outline: none;
   }
 
@@ -3592,8 +3592,8 @@
   }
 
   .td-insp-card:hover {
-    border-color: rgba(6, 182, 212, 0.3);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 20px rgba(6, 182, 212, 0.1);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
   }
 
   .td-insp-head {
@@ -3638,19 +3638,19 @@
   }
 
   .td-insp-head .ic.accent {
-    background: rgba(6, 182, 212, 0.15);
-    border-color: rgba(6, 182, 212, 0.4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
     color: #67e8f9;
-    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
   /* ── Map preview (.td-insp-map + .map-pin + .map-overlay) ────── */
   .td-insp-map {
     height: 190px;
     border-radius: 14px;
-    border: 1px solid rgba(6, 182, 212, 0.25);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     background:
-      radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.18) 0%, transparent 65%),
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent) 0%, transparent 65%),
       repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 36px),
       repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 36px),
       linear-gradient(160deg, #090e1a 0%, #050810 100%);
@@ -3668,7 +3668,7 @@
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    border: 1px solid rgba(6, 182, 212, 0.4);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
     animation: tdRadarPing 3s infinite cubic-bezier(0, 0.2, 0.8, 1);
   }
 
@@ -3686,7 +3686,7 @@
     height: 36px;
     border-radius: 50%;
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
-    box-shadow: 0 4px 20px rgba(6, 182, 212, 0.6), 0 0 0 4px rgba(6, 182, 212, 0.25);
+    box-shadow: 0 4px 20px color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3746,13 +3746,13 @@
 
   .td-insp-summary-row:hover {
     background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(6, 182, 212, 0.35);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
     transform: translateX(3px);
   }
 
   .td-insp-summary-row.complete {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.06) 100%) !important;
-    border-color: rgba(16, 185, 129, 0.35) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 12%, transparent) 0%, rgba(5, 150, 105, 0.06) 100%) !important;
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent) !important;
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.08);
   }
 
@@ -3815,8 +3815,8 @@
   }
 
   .td-insp-fc-cell:hover {
-    background: rgba(6, 182, 212, 0.08);
-    border-color: rgba(6, 182, 212, 0.3);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     transform: translateY(-2px);
   }
 
@@ -3834,7 +3834,7 @@
     font-size: 16px;
     color: #67e8f9;
     margin-top: 3px;
-    text-shadow: 0 0 10px rgba(6, 182, 212, 0.3);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
   }
 
   .fc-v.mono {
@@ -3894,7 +3894,7 @@
   }
 
   .crew-member.selected {
-    background: linear-gradient(145deg, rgba(59, 130, 246, 0.20) 0%, rgba(167, 139, 250, 0.12) 100%) !important;
+    background: linear-gradient(145deg, rgba(59, 130, 246, 0.20) 0%, color-mix(in srgb, var(--td-accent-purple, #a78bfa) 12%, transparent) 100%) !important;
     border-color: rgba(59, 130, 246, 0.65) !important;
     box-shadow: 0 0 20px rgba(59, 130, 246, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
   }
@@ -4113,9 +4113,9 @@
     }
 
     .quick-chip.active {
-      background: rgba(6, 182, 212, 0.15);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
       border-color: var(--td-accent, #06b6d4);
-      box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     }
 
     /* ── AI modal — Surprise Me option cards ──────────────────────── */
@@ -4157,9 +4157,9 @@
     }
 
     .ai-smc-option.selected {
-      background: rgba(167, 139, 250, 0.25);
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 25%, transparent);
       border-color: #a78bfa;
-      box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 30%, transparent);
     }
 
     .ai-smc-option-emoji {
@@ -4180,7 +4180,7 @@
       font-family: inherit;
       background: linear-gradient(135deg, #10b981, #059669);
       color: #fff;
-      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
       transition: opacity 0.15s ease, filter 0.15s ease, transform 0.15s ease;
     }
 
@@ -4238,8 +4238,8 @@
     }
 
     @keyframes tdCTAglow {
-      0%, 100% { box-shadow: 0 6px 28px rgba(16, 185, 129, 0.45), 0 0 0 1px rgba(16, 185, 129, 0.25); }
-      50%      { box-shadow: 0 6px 36px rgba(16, 185, 129, 0.60), 0 0 0 2px rgba(16, 185, 129, 0.35); }
+      0%, 100% { box-shadow: 0 6px 28px color-mix(in srgb, var(--td-success, #10b981) 45%, transparent), 0 0 0 1px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent); }
+      50%      { box-shadow: 0 6px 36px color-mix(in srgb, var(--td-success, #10b981) 60%, transparent), 0 0 0 2px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent); }
     }
 
     .trip-preview .tp-accent {
@@ -4255,7 +4255,7 @@
     /* ── Location input validation states (mockup) ──────────────── */
     .td-location-input.valid {
       border-color: var(--td-success);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
     }
 
     .td-location-input.validating {
@@ -4290,7 +4290,7 @@
       -webkit-backdrop-filter: blur(16px);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 0 1px rgba(6, 182, 212, 0.08);
+        0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
     }
 
     /* Unpinned — the bar stays at the bottom of the form and scrolls
@@ -4346,10 +4346,10 @@
       outline-offset: 2px;
     }
     .td-sticky-pin[aria-pressed="true"] {
-      background: rgba(6, 182, 212, 0.14);
-      border-color: rgba(6, 182, 212, 0.45);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
       color: var(--td-accent, #06b6d4);
-      box-shadow: 0 0 8px rgba(6, 182, 212, 0.18);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
     }
 
     .td-sticky-deploy .td-deploy-btn {
@@ -4357,8 +4357,8 @@
       width: 100%;
       padding: 14px;
       border-radius: 10px;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.1));
+      border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 20%, transparent), color-mix(in srgb, var(--td-success, #10b981) 10%, transparent));
       color: var(--td-success, #10b981);
       font-family: 'Sora', sans-serif;
       font-weight: 850;
@@ -4367,12 +4367,12 @@
       text-transform: uppercase;
       cursor: pointer;
       transition: all 0.2s ease;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+      box-shadow: 0 0 20px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
     }
 
     .td-sticky-deploy .td-deploy-btn:hover {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(16, 185, 129, 0.15));
-      box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 30%, transparent), color-mix(in srgb, var(--td-success, #10b981) 15%, transparent));
+      box-shadow: 0 0 30px color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
       transform: translateY(-1px);
     }
 
@@ -4380,8 +4380,8 @@
        bar). A muted green keeps the "launch" promise visible, and the
        hint row below explains why the button is locked. */
     .td-sticky-deploy .td-deploy-btn:disabled {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(16, 185, 129, 0.04));
-      border-color: rgba(16, 185, 129, 0.22);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 10%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
+      border-color: color-mix(in srgb, var(--td-success, #10b981) 22%, transparent);
       color: var(--td-text-secondary, #94a3b8);
       box-shadow: none;
       cursor: not-allowed;
@@ -4406,10 +4406,10 @@
     /* Ready-state glow — the bar signals "launchable" when all required
        fields are complete (:has is already established in the repo). */
     .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
-      border-color: rgba(16, 185, 129, 0.35);
+      border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 24px rgba(16, 185, 129, 0.15);
+        0 0 24px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -4432,8 +4432,8 @@
       gap: 5px;
       padding: 3px 9px;
       border-radius: 99px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
       color: #34d399;
       font-size: 10.5px;
       font-weight: 700;
@@ -4614,10 +4614,10 @@
     outline-offset: 2px;
   }
     .td-when-chip[aria-pressed="true"] {
-      background: rgba(6, 182, 212, 0.18);
-      border-color: rgba(6, 182, 212, 0.55);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
       color: #67e8f9;
-      box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     }
 
     .td-when-summary {
@@ -4705,8 +4705,8 @@
     .td-custom-pack {
       margin-top: 14px;
       padding: 12px;
-      background: rgba(167, 139, 250, 0.06);
-      border: 1px solid rgba(167, 139, 250, 0.20);
+      background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 6%, transparent);
+      border: 1px solid color-mix(in srgb, var(--td-accent-purple, #a78bfa) 20%, transparent);
       border-radius: 10px;
       display: none;
     }
@@ -4752,7 +4752,7 @@
 
     .td-custom-name:focus {
       border-color: var(--td-accent-purple);
-      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent);
     }
 
     .td-custom-name::placeholder {
@@ -4777,7 +4777,7 @@
 
     .td-custom-intensity:focus {
       border-color: var(--td-accent-purple);
-      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 15%, transparent);
     }
 
     .td-custom-hint {

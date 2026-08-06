@@ -355,7 +355,7 @@
       try { return localStorage.getItem('pref_color_tint'); } catch(_) { return null; }
     })();
 
-    // If pref_color_tint is set to a static tint or unsplash (not 'tod'), hide tod-backdrop
+    // If pref_color_tint is set to a static tint (not 'tod'), hide tod-backdrop
     if (savedTint && savedTint !== 'tod') {
       wrapper.classList.remove('tod-visible');
       document.body.classList.remove('tod-active-bg');

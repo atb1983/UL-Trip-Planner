@@ -957,6 +957,35 @@ async function runTests() {
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true when re-expanded');
   });
 
+  // ─── Theme adaptivity: the designer surface follows the selected color
+  // tint (html[data-color-tint]). The --td-* token layer derives from the
+  // per-tint tokens and every brand wash is a color-mix of those tokens,
+  // so designer-card / td-insp-card / td-sticky-deploy all re-tint. ──
+  await tester.group('theme adaptivity: designer card + inspector cards + deploy bar follow the selected tint', (t) => {
+    t.assert(/\.tripdesigner-view \{[^}]*--td-accent: var\(--accent, #06b6d4\);/.test(htmlSrc),
+      '--td-accent derives from the per-tint --accent token');
+    t.assert(/--td-accent-blue: var\(--accent-blue, #3b82f6\);/.test(htmlSrc)
+      && /--td-accent-purple: var\(--accent-purple, #a78bfa\);/.test(htmlSrc)
+      && /--td-success: var\(--accent-green, #10b981\);/.test(htmlSrc),
+      'the designer accent family derives from the per-tint tokens');
+    t.assert(/--td-glass-strong: var\(--glass-strong,/.test(htmlSrc)
+      && /--td-border-strong: var\(--border-strong,/.test(htmlSrc)
+      && /--td-bg-dark: var\(--bg, #0b0f19\);/.test(htmlSrc),
+      'designer surfaces + text derive from the per-tint surface tokens');
+    t.assert(/\.designer-card \{[\s\S]*color-mix\(in srgb, var\(--td-accent-purple, #a78bfa\) 15%, transparent\)/.test(htmlSrc)
+      && /\.designer-card \{[\s\S]*color-mix\(in srgb, var\(--td-accent, #06b6d4\) 12%, transparent\)/.test(htmlSrc),
+      'designer-card header washes are token color-mixes (purple → cyan)');
+    t.assert(/\.td-insp-card:hover \{[\s\S]*color-mix\(in srgb, var\(--td-accent, #06b6d4\) 30%, transparent\)/.test(htmlSrc),
+      'td-insp-card hover accents follow the theme accent');
+    t.assert(/\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\) 20%, transparent\)/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color: var\(--td-success, #10b981\);/.test(htmlSrc),
+      'td-sticky-deploy launch button follows the theme green accent');
+    t.assert(!/rgba\(6, 182, 212|rgba\(16, 185, 129|rgba\(167, 139, 250/.test(htmlSrc),
+      'no hardcoded brand washes remain in the designer CSS');
+    t.assert(mjsSrc.includes("style.borderColor = 'color-mix(in srgb, var(--td-success, #10b981) 50%, transparent)'"),
+      'JS-set search border follows the theme green token');
+  });
+
   return tester.report();
 }
 
