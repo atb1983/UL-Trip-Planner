@@ -366,6 +366,28 @@ test('include-missing: directive pointing at a nonexistent file is reported', ()
 // This is the exit-criterion regression guard from the audit (PR-A1). If it
 // had existed before, the stale `Tab_Briefing_v2` include in the now-deleted
 // TripMainView.html would have failed CI instead of passing silently.
+test('hydration-include: index shell names the canonical .mjs source explicitly', async () => {
+  const indexShell = await readFileP('src/views/index-shell.html', 'utf-8');
+  assert.match(indexShell, /include\(['"]src\/services\/HydrationService\.mjs['"]\)/,
+    'index shell should include the canonical HydrationService.mjs source');
+  assert.doesNotMatch(indexShell, /include\(['"]src\/services\/HydrationService['"]\)/,
+    'index shell should not rely on extensionless HydrationService resolution');
+  // Regression guard (raw-source leak): a BARE include inlines the .mjs
+  // source into the HTML body, where the browser renders it as visible
+  // text on the dashboard. The directive must live inside a script block
+  // — the same-line wrapper is the convention used by the other pure-JS
+  // includes in this file (<script><?!= include('...'); ?></script>).
+  assert.match(indexShell,
+    /<script>\s*<\?!= include\(['"]src\/services\/HydrationService\.mjs['"]\); \?><\/script>/,
+    'HydrationService.mjs include must be wrapped in a script block (bare include leaks raw source as dashboard text)');
+});
+
+// -----------------------------------------------------------------------
+// 19. PR-A1 — real-tree guard: no source include points at a missing file
+// -----------------------------------------------------------------------
+// This is the exit-criterion regression guard from the audit (PR-A1). If it
+// had existed before, the stale `Tab_Briefing_v2` include in the now-deleted
+// TripMainView.html would have failed CI instead of passing silently.
 test('include-real-tree: every include target in every source .html resolves to an existing file', async () => {
   const files = await discoverHtmlFiles(process.cwd());
   assert.ok(files.length > 0, 'expected at least one source HTML file to scan');

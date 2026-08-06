@@ -28,7 +28,16 @@
   var PANEL_ID = 'favourites-v2';
   var SYNC_PENDING_KEY = 'td_fav_pending_sync';
 
-  var CAT_HERO = {
+  // Location categories — single source of truth lives in
+  // _shared-panel.mjs (window._sharedPanel.categories), shared with the
+  // Discovery panel. The local fallbacks keep this panel working in
+  // partial shells / tests that stub _sharedPanel.
+  var _CATS = (window._sharedPanel && window._sharedPanel.categories) || null;
+  var CAT_EMOJI = (_CATS && _CATS.CAT_EMOJI) || {
+    'Peak': '⛰️', 'Lake': '🌊', 'Camp': '⛺', 'Trail': '🥾',
+    'Beach': '🏖️', 'Viewpoint': '🔭', 'Desert': '🏜️', 'Other': '📍'
+  };
+  var CAT_HERO = (_CATS && _CATS.CAT_HERO) || {
     'Peak':      'linear-gradient(135deg, rgba(139,92,246,0.25) 0%, rgba(59,130,246,0.10) 100%)',
     'Lake':      'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(16,185,129,0.10) 100%)',
     'Camp':      'linear-gradient(135deg, rgba(16,185,129,0.25) 0%, rgba(5,150,105,0.10) 100%)',
@@ -38,14 +47,8 @@
     'Desert':    'linear-gradient(135deg, rgba(245,158,11,0.25) 0%, rgba(239,68,68,0.10) 100%)',
     'Other':     'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
   };
-
-  var CAT_EMOJI = {
-    'Peak': '⛰️', 'Lake': '🌊', 'Camp': '⛺', 'Trail': '🥾',
-    'Beach': '🏖️', 'Viewpoint': '🔭', 'Desert': '🏜️', 'Other': '📍'
-  };
-
-  var ALL_CATS = ['All', 'Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'];
-  var SORTED_CATS = ALL_CATS.slice(1).sort();
+  var ALL_CATS = (_CATS && _CATS.ALL_CATS) || ['All', 'Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'];
+  var SORTED_CATS = (_CATS && _CATS.SORTED_CATS) || ALL_CATS.slice(1).sort();
 
   // SAMPLE_IMAGES fallback when no image URL is set
   var SAMPLE_IMAGES = [
@@ -716,7 +719,9 @@
     var catLabel = selectedCat;
     var previewEmoji = CAT_EMOJI[catLabel] || '📍';
     var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
-    var alreadyValidated = !isNew && place.lat != null && place.lon != null;
+    // A prefilled place (e.g. confirmed via the canonical Set Location
+    // picker) counts as already validated even when it is brand new.
+    var alreadyValidated = place.lat != null && place.lon != null;
     var hasImage = (place.image || place.imgUrl) && String(place.image || place.imgUrl || '').indexOf('http') === 0;
     var imageUrl = hasImage ? (place.image || place.imgUrl) : '';
     var previewStyle = hasImage
@@ -971,7 +976,7 @@
         '<div class="panel-bulk-actions">' +
           '<select class="panel-field-select fav-bulk-cat-select" id="fav-bulk-category" aria-label="Change category">' +
             '<option value="">Change category…</option>' +
-            SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+            SORTED_CATS.map(function (c) { return '<option value="' + c + '">' + (CAT_EMOJI[c] || '📍') + ' ' + c + '</option>'; }).join('') +
           '</select>' +
           '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button">🗑️ Delete</button>' +
           '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">✕ Clear</button>' +
@@ -1150,6 +1155,34 @@
   // Open edit/detail subpanels
   // ═════════════════════════════════════════════════════════════════════
 
+  /**
+   * Add Location uses the canonical Set Location picker (same panel as the
+   * Set Home right inspector) so the UX matches. On confirm, the subpanel
+   * is closed and the favourites edit form opens pre-filled with the
+   * picked coordinates (already validated, step 2 revealed).
+   */
+  function _startAddLocation(slotEl, props) {
+    if (typeof window === 'undefined' || !window.globalRightInspector ||
+        typeof window.globalRightInspector.openSubPanel !== 'function') {
+      return;
+    }
+    window.globalRightInspector.openSubPanel('set-location', {
+      title: 'Add Location',
+      icon: '📍',
+      props: {
+        onConfirm: function (loc) {
+          if (!loc || loc.lat == null || loc.lon == null) return;
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+              window.globalRightInspector.closeSubPanel();
+            }
+          } catch (_) { /* best-effort */ }
+          _openEditPanel(slotEl, props, true, { name: loc.name, lat: loc.lat, lon: loc.lon });
+        }
+      }
+    });
+  }
+
   function _openEditPanel(slotEl, props, isNew, placeObj) {
     if (typeof window === 'undefined' || !window.globalRightInspector ||
         typeof window.globalRightInspector.openSubPanel !== 'function') {
@@ -1199,7 +1232,9 @@
     var step2 = container.querySelector('#fav-step-2');
     var locPreview = container.querySelector('.panel-loc-preview');
     var locBadge = container.querySelector('.panel-loc-badge');
-    var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
+    // A prefilled place counts as validated even when new (e.g. after the
+    // canonical Set Location picker confirms the coordinates).
+    var _validated = placeObj && placeObj.lat != null && placeObj.lon != null;
     var _latestDescription = placeObj && placeObj.description ? placeObj.description : '';
 
     // ── Validate button: check name + coords, then reveal step 2 ──
@@ -2272,7 +2307,7 @@
     var headerAddBtn = slotEl.querySelector('#fav-header-add-btn');
     if (headerAddBtn) {
       headerAddBtn.addEventListener('click', function () {
-        _openEditPanel(slotEl, props, true, null);
+        _startAddLocation(slotEl, props);
       });
     }
 
@@ -2583,7 +2618,7 @@
     var emptyAddBtn = slotEl.querySelector('#fav-empty-add-btn');
     if (emptyAddBtn) {
       emptyAddBtn.addEventListener('click', function () {
-        _openEditPanel(slotEl, props, true, null);
+        _startAddLocation(slotEl, props);
       });
     }
 
@@ -2617,6 +2652,27 @@
     if (bulkBar) {
       if (count > 0) bulkBar.classList.add('show');
       else bulkBar.classList.remove('show');
+    }
+
+    // Restrict the bulk category dropdown to the categories that actually
+    // exist among the selected places (with icons), instead of the full
+    // hardcoded list. Categories come from user-stored place data, so every
+    // interpolated value is escaped (XSS-safe).
+    var bulkCatSelect = slotEl.querySelector('#fav-bulk-category');
+    if (bulkCatSelect) {
+      var places = _allPlaces || _loadFromLocal();
+      var usedCats = {};
+      for (var bci = 0; bci < places.length; bci++) {
+        if (_selectedIds[places[bci].id]) usedCats[places[bci].category || 'Other'] = true;
+      }
+      var usedSorted = Object.keys(usedCats).sort();
+      var optsHtml = '<option value="">Change category…</option>';
+      for (var bj = 0; bj < usedSorted.length; bj++) {
+        var escCat = _esc(usedSorted[bj]);
+        optsHtml += '<option value="' + escCat + '">' + (CAT_EMOJI[usedSorted[bj]] || '📍') + ' ' + escCat + '</option>';
+      }
+      bulkCatSelect.innerHTML = optsHtml;
+      bulkCatSelect.value = '';
     }
 
     // Update Select All checkbox state

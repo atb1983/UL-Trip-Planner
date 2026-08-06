@@ -5,6 +5,44 @@
  */
 
 /**
+ * Shared weather metric styling.
+ *
+ * This used to live in ResultDisplayView, but mission cards and weather
+ * snapshots are still active outside that retired renderer. Keep the small
+ * presentation contract here so those callers do not depend on a legacy view.
+ */
+window.globalColorUtils = {
+  getWeatherMetricStyle(type, value, thresholds, palette) {
+    const numValue = (typeof value === 'string') ? parseFloat(value.replace('°C', '')) : value;
+    if (isNaN(numValue) || !thresholds || !palette) return { color: 'inherit', fontWeight: 'normal' };
+
+    if (type === 'temp' || type === 'feel') {
+      if (numValue <= thresholds.THERMAL_CRITICAL_LOW) return { color: palette.BLUE_MAIN, fontWeight: '900' };
+      if (numValue < thresholds.THERMAL_ADVISORY_LOW) return { color: palette.BLUE_LIGHT, fontWeight: 'normal' };
+      if (numValue >= thresholds.THERMAL_CRITICAL_HIGH) return { color: palette.RED, fontWeight: '900' };
+      if (numValue >= thresholds.RADIANT_HEAT_TEMP) return { color: palette.GOLD, fontWeight: 'normal' };
+    }
+    return { color: 'inherit', fontWeight: 'normal' };
+  }
+};
+
+function globalApplyWeatherStyles(elementId, type, value) {
+  const el = document.getElementById(elementId);
+  const result = window.lastApiResult;
+  if (!el || !result?.thresholds || !result?.theme?.PALETTE) return;
+
+  const style = window.globalColorUtils.getWeatherMetricStyle(
+    type,
+    value,
+    result.thresholds,
+    result.theme.PALETTE
+  );
+  el.style.color = style.color;
+  el.style.fontWeight = style.fontWeight;
+}
+window.globalApplyWeatherStyles = globalApplyWeatherStyles;
+
+/**
  * Shared: Returns the best-match emoji icon for a given gear item name and optional category key.
  * This is the single source of truth for gear icons across the entire app.
  * @param {string} val - The gear item name (e.g. "Rain Jacket", "Trail Runners").

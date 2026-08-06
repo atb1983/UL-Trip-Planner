@@ -1,8 +1,5 @@
 # ✅ Completed (2026-08-06)
 
-- [x] **Set Location — duplicated coords** — When the reverse geocoder fails, the stored name *is* the coord pair, so the status line showed "38.9839, -3.9305 · 38.9839, -3.9305". Added coord-like-name detection; coords now render once.
-- [x] **Set Location — Recent & Suggested chips** — Replaced the 4 hardcoded fake destinations with real data (saved favourites `td_favourite_places`, discovery `td_discovery_places`, recent `setloc_history`), deduped, excludes the current location, capped at 5, horizontal scroll strip with tighter gap + edge fade.
-- [x] **Set Location — map preview** — The preview is now a real Leaflet map (`mapLeaflet.bootInlineMap` → `#map-inline-container`, `map-readonly`), no geocoder needed. Rescued on re-render/unmount, re-centered on validation, re-shown after the map picker closes.
 - [x] **Preferences condensed — Jump to section** — Rows bumped to 44px touch targets with a tighter 4px gutter.
 - [x] **Preferences — surface pills** — Height roughly doubled, gap reduced 4→2px, eye icon is now a green-tinted badge with a red slash when hidden (not color-only).
 - [x] **Preferences — Configure button on every extension** — Every non-Pro-locked tile + table row gets ⚙️ Configure: dedicated config panels (inspiration/activities/notifications/network), key-requiring plugins open the API-keys sub-panel focused on their provider (weather→openweather, celestial→nasa, map→openrouteservice, geolocation→ipgeolocation), the rest open the detail sub-panel.
@@ -13,14 +10,9 @@
 
 ## Celestial panel
 
-- celestial out look, Group by Type is the default for new users
-- `<div class="lunar-page-nav">…` the css for this seems broken, those buttons take too much width, the colors are wrong, it is shown vertically instead of horizontally
 
 ## Skyline panel
 
-- Skyline condensed version also seems a bit broken — `<div class="sky-condensed-daylight">14h 08m · 6:04 PM golden hour</div>` doesn't have any style
-- skyline full panel `<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="sky-overflow-btn">…` not vertically aligned (see agents.md); show it at the right of `<div class="sky-hero-ring-val">…` for consistency
-- view options aren't highlighted — e.g. when we are seeing full width, the "View → full width" option should be highlighted
 - view options SHOW — Both / Moon / Day aren't working anymore, and Moon needs an icon
 - card view is great but it needs some extra table or info at the bottom of the cards
 - table view lacks CSS and style
@@ -35,3 +27,8 @@
 - the `<div class="panel-bulk-bar show" id="fav-bulk-bar">…` has vertical alignment issues; the categories shouldn't be hardcoded — show the available ones with icons; make sure all the elements have the same height, are vertically centered, and in a row if possible
 - the `<div class="panel-field">… Category` select — we should have a shared list of categories, a single source of truth, shared with the discovery feature as well
 - Add Location option shows a way to add locations but it is not our canon. Our canon is the Set Home right panel — the Add Location option in the favourites panel should match it, for consistency
+
+- fix the misalginments  of the sidebar between teh sections and the sidebar buttons . see agents .md 
+
+- sidebar map icon is missing
+- Lifetime Stats needs to be redo and reskin with useful info, charts etc. including the hero panel as we do with

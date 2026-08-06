@@ -10,10 +10,12 @@ const panelSrc = fs.readFileSync(panelPath, 'utf8');
 const dictSrc = fs.readFileSync(dictPath, 'utf8');
 const cssSrc = fs.readFileSync(path.join(__dirname, 'CelestialOutlookPanel.css'), 'utf8');
 
-// The Group by control is rendered in the overflow menu and must retain
-// Month as the default while exposing Type and None as radio-style choices.
+// The Group by control is rendered in the overflow menu. Type is the
+// default for new users while Month and None remain selectable.
 assert.match(panelSrc, /function _getCelGroupMode\(\)[\s\S]+?val === 'month'[\s\S]+?val === 'type'[\s\S]+?val === 'none'/,
   'group mode accepts the persisted month/type/none values');
+assert.match(panelSrc, /function _getCelGroupMode\(\)[\s\S]+?return 'type';/,
+  'group mode defaults to Type for new users (no persisted preference)');
 assert.match(panelSrc, /function _buildCelGroupButtons\(S\)[\s\S]+?data-group-mode="' \+ options\[g\]\.id/,
   'overflow menu renders data-group-mode controls');
 assert.match(panelSrc, /id="cel-group-row"[\s\S]+?_buildCelGroupButtons\(S\)/,

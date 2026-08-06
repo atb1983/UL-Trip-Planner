@@ -67,191 +67,53 @@
   })();
 
   function globalSwitchMainTab(tabId) {
-    const previousTab = localStorage.getItem('last_active_tab');
+    // PR-A6: deployed shell navigation is owned by the shell canvas and
+    // InspectorSlot. Keep this legacy entrypoint as a compatibility adapter
+    // for older inline callers, but do not run the removed result-tab DOM
+    // machinery when ActiveTripView is mounted.
+    const shellCanvas = document.getElementById('shell-canvas');
+    const modernTripShell = !!shellCanvas && window.globalShellMode &&
+      window.globalShellMode.currentMode === 'deployed';
+    const legacyResultSurface = !!document.getElementById('result-view') &&
+      !!document.getElementById('out-briefing') &&
+      !!document.getElementById('out-briefing-grid');
+    if (modernTripShell) {
+      localStorage.setItem('last_active_tab', tabId);
+      if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
+      if (typeof window.globalShowPanel === 'function') {
+        // Map legacy result tabs to real modern panel IDs. `summary` and
+        // `completed` never had modern panels with those names: the active
+        // trip workspace exposes the score and debrief panels instead.
+        const modernPanel = {
+          briefing: 'briefing',
+          gear: 'gear',
+          summary: 'score',
+          journal: 'journal',
+          completed: 'debrief'
+        }[tabId];
+        if (modernPanel) {
+          try { window.globalShowPanel(modernPanel); } catch (e) { /* compatibility adapter is best-effort */ }
+        }
+      }
+      return;
+    }
 
-    if (!lastApiResult && tabId !== 'setup') {
-      globalShowToast("🔒 Complete trip setup to proceed.");
+    // The legacy result-tab surface has no live callers or markup after the
+    // TripMainView removal. Preserve the public entrypoint as a small state
+    // adapter for compatibility shims, but do not retain the old selector,
+    // stepper, bottom-nav, or header orchestration here. If neither the
+    // modern shell nor the complete legacy surface exists, fail closed: a
+    // stale caller must not imply that a tab was rendered.
+    if (!legacyResultSurface) {
+      if (typeof window.globalCloseAllTooltips === 'function') window.globalCloseAllTooltips();
+      globalThis._Logger?.info('> [NAV] Ignoring legacy tab switch; no supported result surface is mounted.');
       return;
     }
-    if (!window.isMissionLocked && !window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal' || tabId === 'completed')) {
-      globalShowToast("🔒 Complete gear checklist to proceed.");
-      return;
-    }
-    if (window.isMissionLocked && !window.isMissionCompleted && tabId === 'completed') {
-      globalShowToast("🔒 Complete trip journal to proceed.");
-      return;
-    }
-    if (window.isMissionCompleted && tabId !== 'completed') {
-      globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
-      return;
-    }
-    if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear' || tabId === 'setup')) {
-      globalShowToast("🔒 Trip is started and locked.");
-      return;
-    }
-
-    if (tabId === 'gear' && previousTab === 'briefing') {
-      window.globalGoToGearMessage();
-    }
-
     localStorage.setItem('last_active_tab', tabId);
     if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
-
-    globalCloseAllTooltips();
-
-    document.querySelectorAll('.result-tab-content').forEach(content => {
-      const isMatch = content.id === `view-${tabId}-tab`;
-      content.classList.toggle('hidden', !isMatch);
-
-      // Manage the festive glow effect on the completion card
-      if (content.id === 'view-completed-tab') {
-        const card = content.querySelector('.card');
-        if (card) card.classList.toggle('festive-card-glow', isMatch);
-
-        const trophy = document.getElementById('done-trophy-emoji');
-        if (trophy) {
-          trophy.classList.remove('bounce-trophy');
-          if (isMatch) {
-            void trophy.offsetWidth; // Force reflow to restart animation upon entry
-            trophy.classList.add('bounce-trophy');
-          }
-        }
-      }
-
-      if (isMatch) {
-        if (tabId === 'journal' && window.globalRenderTripNotesPanel) window.globalRenderTripNotesPanel(lastApiResult);
-        if (tabId === 'completed') {
-          // High-impact celebration on entry to the Done tab
-          if (window.globalFireCompletionSequence && !window.globalCompletedTabConfettiFired) {
-            window.globalFireCompletionSequence();
-            window.globalCompletedTabConfettiFired = true;
-          }
-        }
-      }
-      if (isMatch) {
-        if (tabId === 'setup') {
-          var anyVisible = Array.from(document.querySelectorAll('#view-setup-tab .setup-step')).some(el => !el.classList.contains('hidden'));
-          if (!anyVisible) {
-            if (typeof window.globalChangeStep === 'function') window.globalChangeStep(1);
-          }
-        }
-      }
-    });
-
-    // Sync Mission Stepper and Bottom Nav
-    _syncStepperUI(tabId);
-    _syncBottomNavUI(tabId);
-
-    // Sync Sidebar Trip Nav
-    document.querySelectorAll('#db-sidebar-nav-trip .db-sidebar-nav-item').forEach(item => {
-      item.classList.toggle('active', item.id === `sidebar-trip-${tabId}`);
-    });
-
-    // Sync Dashboard Header Text if nested
-    const titleEl = document.getElementById('dashboard-title');
-    const subEl = document.getElementById('dashboard-subtext');
-    if (titleEl) {
-      if (tabId === 'setup') {
-        titleEl.innerText = 'TRIP DESIGNER';
-      } else if (window.lastApiResult) {
-        titleEl.innerText = (window.lastApiResult.activity || window.lastApiResult.cityInput || 'Active Trip').toUpperCase();
-      }
-      titleEl.removeAttribute('data-i18n');
-    }
-    if (subEl) {
-      const tabLabels = {
-        setup: 'Configure your adventure profile & options',
-        briefing: 'Trip Briefing & Sit-Rep',
-        gear: 'Gear Checklist & Packing Progress',
-        summary: 'Trip Summary & Analytics',
-        journal: 'Trip Journal & Daily Notes',
-        completed: 'Trip Completed & Done'
-      };
-      subEl.innerText = tabLabels[tabId] || 'Trip View';
-      subEl.removeAttribute('data-i18n');
-    }
-    // Toggle REPLAN button and header draw
-    const replanBtn = document.getElementById('btn-replan-header');
-    if (replanBtn) {
-      if (tabId === 'setup' || window.isMissionLocked || window.isMissionCompleted) {
-        replanBtn.style.display = 'none';
-      } else {
-        replanBtn.style.display = 'block';
-      }
-    }
-
-    const outHead = document.getElementById('out-head');
-    if (outHead) {
-      if (tabId === 'setup') {
-        outHead.innerHTML = `<span id="out-location-name">🗺️ TRIP DESIGNER</span>`;
-      } else {
-        if (window.lastApiResult && typeof window.globalDrawHeader === 'function') {
-          window.globalDrawHeader(window.lastApiResult);
-        }
-      }
-    }
-
-    // Toggle header elements based on active tab
-    const dbHeaderDash = document.getElementById('header-dashboard-elements');
-    const dbHeaderTrip = document.getElementById('header-trip-elements');
-    if (dbHeaderDash && dbHeaderTrip) {
-      if (tabId === 'setup' || tabId === 'briefing' || tabId === 'gear' || tabId === 'summary' || tabId === 'journal' || tabId === 'completed') {
-        dbHeaderDash.style.display = 'none';
-        dbHeaderTrip.style.display = 'block';
-      } else {
-        dbHeaderDash.style.display = 'flex';
-        dbHeaderTrip.style.display = 'none';
-      }
-    }
-    if (typeof window.globalUpdateTripContext === 'function') {
-      window.globalUpdateTripContext();
-    }
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window.globalCloseAllTooltips === 'function') window.globalCloseAllTooltips();
   }
   window.globalSwitchMainTab = globalSwitchMainTab;
-
-  function _syncStepperUI(tabId) {
-    const steps = ['briefing', 'gear', 'summary', 'journal', 'completed'];
-    const currentIdx = steps.indexOf(tabId);
-    steps.forEach((step, idx) => {
-      const el = document.getElementById('mstep-' + step);
-      if (!el) return;
-      el.classList.remove('active', 'completed', 'disabled', 'locked-tab');
-
-      const isLocked = (!window.isMissionLocked && !window.isMissionCompleted && idx > 1) ||
-        (window.isMissionLocked && idx < 2 && !window.isMissionCompleted) ||
-        (window.isMissionCompleted && idx < 4);
-      if (isLocked) el.classList.add('disabled', 'locked-tab');
-
-      if (idx < currentIdx || (window.isMissionLocked && idx < 2)) el.classList.add('completed');
-      else if (idx === currentIdx) el.classList.add('active');
-
-      const isCompleted = el.classList.contains('completed');
-
-      const line = document.getElementById('mline-' + idx);
-      if (line) line.classList.toggle('active', idx < currentIdx);
-
-      const label = el.querySelector('.step-label');
-      if (label) {
-        const base = label.getAttribute('data-base-label');
-        label.innerText = isLocked ? base + ' 🔒' : base;
-      }
-
-      const circle = el.querySelector('.step-circle');
-      const stepIcon = el.getAttribute('data-icon');
-      if (circle && stepIcon) {
-        circle.innerHTML = isCompleted ? '✅' : stepIcon;
-      }
-    });
-  }
-
-  function _syncBottomNavUI(tabId) {
-    document.querySelectorAll('.nav-item').forEach(btn => {
-      const onClick = btn.getAttribute('onclick') || "";
-      btn.classList.toggle('active', onClick.includes(`'${tabId}'`));
-    });
-  }
 
   function globalReturnToDashboard() {
     window.isProcessing = false;
@@ -273,8 +135,22 @@
       // dashboard" intent on the next load.
       // localStorage.setItem('show_dashboard_on_load', 'true');
     }
-    document.getElementById('result-view').classList.add('hidden');
-    document.getElementById('setup-view').classList.remove('hidden');
+
+    // PR-A6: the modern shell owns dashboard/active-trip transitions. The
+    // old DOM path below only affects the retired result/setup surface; when
+    // the shell canvas is present, switch modes so ActiveTripView clears its
+    // canvas and DashboardView remounts the dashboard through the registry.
+    var shellCanvas = document.getElementById('shell-canvas');
+    if (shellCanvas && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      try { window.globalShellMode.set('dashboard'); } catch (e) { /* best-effort compatibility path */ }
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    var resultView = document.getElementById('result-view');
+    var setupView = document.getElementById('setup-view');
+    if (resultView) resultView.classList.add('hidden');
+    if (setupView) setupView.classList.remove('hidden');
     globalChangeStep(0);
 
     // Trigger inspiration generation if returning to an idle dashboard (e.g., after completion)
@@ -294,12 +170,19 @@
       lastApiResult = null;
       localStorage.removeItem('gear_checklist_state');
     }
+    var shellCanvas = document.getElementById('shell-canvas');
+    if (shellCanvas && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      try { window.globalShellMode.set('designing'); } catch (e) { /* best-effort compatibility path */ }
+      return;
+    }
     if (typeof window.globalEnterTripMode === 'function') {
       window.globalEnterTripMode(true);
       globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
     } else {
-      document.getElementById('result-view').classList.add('hidden');
-      document.getElementById('setup-view').classList.remove('hidden');
+      var resultView = document.getElementById('result-view');
+      var setupView = document.getElementById('setup-view');
+      if (resultView) resultView.classList.add('hidden');
+      if (setupView) setupView.classList.remove('hidden');
       globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
     }
   }
@@ -324,6 +207,44 @@
       tabId = param ? 'setup' : 'briefing';
     } else if (typeof param === 'string') {
       tabId = param;
+    }
+
+    // PR-A6: when the modern shell is present, use ShellMode as the
+    // transition seam before touching any retired setup/result DOM. This
+    // keeps old callers such as process()/resume from rebuilding the deleted
+    // legacy surface.
+    var shellCanvas = document.getElementById('shell-canvas');
+    if (shellCanvas && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+      // ActiveTripView owns the deployed side inspector. Its panel names are
+      // intentionally different from the legacy result-tab names.
+      var modernTripPanel = {
+        briefing: 'briefing',
+        gear: 'gear',
+        summary: 'score',
+        journal: 'journal',
+        completed: 'debrief'
+      };
+      if (param === true) {
+        try { window.globalShellMode.set('designing'); } catch (e) { /* best-effort compatibility path */ }
+      } else {
+        var modeChanged = false;
+        try { modeChanged = window.globalShellMode.set('deployed'); } catch (e) { /* best-effort compatibility path */ }
+        // ShellMode.set() intentionally no-ops when already deployed. If a
+        // stale/empty canvas survived that state, explicitly replay the
+        // ActiveTrip mount seam instead of assuming the no-op restored it.
+        var activeTripMounted = !!shellCanvas.querySelector &&
+          !!shellCanvas.querySelector('.at-hero, #at-trip-card, .at-trip-card');
+        if (!modeChanged && !activeTripMounted && typeof window.globalActiveTripOnModeChange === 'function') {
+          try { window.globalActiveTripOnModeChange('deployed'); } catch (e) { /* best-effort compatibility path */ }
+        }
+        if (typeof window.globalShowPanel === 'function' && typeof param === 'string') {
+          const modernPanel = modernTripPanel[param];
+          if (modernPanel) {
+            try { window.globalShowPanel(modernPanel); } catch (e) { /* best-effort compatibility path */ }
+          }
+        }
+      }
+      return tabId;
     }
 
     var setupView = document.getElementById('setup-view');

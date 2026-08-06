@@ -1,7 +1,7 @@
 # Trip Dialed Architecture, Security & Legacy Audit
 
-**Date:** 2026-08-05  
-**Status:** Current-state assessment  
+**Date:** 2026-08-06
+**Status:** Current-state assessment (updated after PR-A2 follow-up)
 **Scope:** Architecture, security controls, GAS/include migration, legacy surfaces, removal candidates, and follow-up PRs  
 **Decision:** The repository is **not yet fully clean or production-ready**. Core security foundations are present, but substantial compatibility and release debt remains.
 
@@ -37,8 +37,8 @@ Shared-modal and MapPanel             legacy modal/iframe/map flows
 | Backend security foundation | **Good foundation, not closed** | Important controls exist, but production verification and legacy secret/context cleanup remain |
 | Server architecture | **Improved, still too concentrated** | `server/server.js` is smaller than the historical version but remains a large compatibility composition root |
 | Frontend architecture | **Mixed** | Modern shell/panels/widgets coexist with a large inline/include runtime |
-| GAS/include migration | **Not complete** | Audit passes against a baseline, but 145 includes and 86 classic script blocks remain |
-| Window namespace | **Contained but very large** | 1,103 symbols and 2,878 references; containment is not retirement |
+| GAS/include migration | **Not complete** | Audit passes against a baseline, but 129 includes and 84 classic script blocks remain |
+| Window namespace | **Contained but very large** | 1,112 symbols and 2,938 references; containment is not retirement |
 | API-key exposure | **Open security migration** | `window.currentPluginsApiKeys` is still consumed by many active surfaces |
 | Per-request identity | **Partially migrated** | ALS is authoritative for migrated paths, but the server still writes the compatibility global mirror |
 | Old-looking files | **Many are active** | `Tab_*` and `DialogSavedLocation` cannot be deleted by filename alone |
@@ -53,22 +53,22 @@ The following checks were run during this review on 2026-08-05:
 
 | Check | Result | Current evidence |
 |---|---|---|
-| `npm run audit:gas-style` | Pass | 92 HTML files; 130 GAS includes; 84 classic script blocks; 66 ESM module includes tracked but not gated |
+| `npm run audit:gas-style` | Pass | 92 HTML files; 129 GAS includes; 84 classic script blocks; 66 ESM module includes tracked but not gated |
 | `npm run audit:backup-artifacts` | Pass | 0 backup artifacts found in source tree |
 | `npm run audit:legacy-manifest` | New gate | Validates active/removed paths, declared dispositions, ownership metadata, and migration fields; includes `canonical` disposition coverage |
 | `npm run audit:widget-plugins` | New gate | Validates widget catalogue ↔ plugin catalog ownership: every gallery `pluginId` must exist in `plugin-surfaces.json5` and match the surface-declared owner; every declared surface slot must have a gallery entry (PR-A14) |
 | `npm run audit:static-surface` | Pass | Public roots, route guards, and fixture allowlist passed |
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
-| `npm run audit:window-namespace` | Pass / informative | 1,097 distinct symbols; 2,870 references; 542 monolithic symbols; 555 drift candidates |
+| `npm run audit:window-namespace` | Pass / informative | 1,112 distinct symbols; 2,938 references; 551 monolithic symbols; 561 drift candidates |
 | `npm run audit:server-routes` | Pass | No unresolved server HTML-page paths |
-| `npm run audit:test-coverage` | Pass / report | 15 of 17 source files covered: 88.2%; 0 high-risk uncovered files |
-| `npm run audit:html-orphans` | Pass | 122 source HTML files balanced; no orphan or unbalanced script defects; PR-A1 added a missing-include-target check |
+| `npm run audit:test-coverage` | Pass / report | 15 of 17 source files covered: 88.2%; 0 high-risk uncovered files; `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` remain medium-risk gaps |
+| `npm run audit:html-orphans` | Pass | 124 source HTML files balanced; no orphan, unbalanced-script, or missing-include-target defects; PR-A1 added the include-target check |
 | `npm run check:html-scripts` | Pass | 143 inline scripts parse |
 | `npm run audit:console` | Pass / blocking | 0 blocking violations, 0 warnings; wired into `check:all` and `check:gates` (PR-R5.8) |
 | `npm run audit:parse5-fragile` | Pass | No fragile comment regions found |
 | `npm run check:mirror-pairs` | Pass / limited scope | No `.mjs` + `.js` mirror pairs detected by the current checker; this does not prove every source-to-generated mapping is correct |
 
-**PR-A1 update (2026-08-05):** the `Tab_Briefing_v2` finding below was resolved. `TripMainView.html` (its only referencer) was classified as dormant and removed together with the full result-view chain it included (`Tab_*`, `MissionResultsStepper`, `MainHeader`, `js/app.init.mjs`). The stale include therefore no longer exists, and `audit:html-orphans` now fails CI on any include target that does not resolve to a source file, so this class of regression is machine-guarded. The only residual build-time include warning is the pre-existing `Include not found: src/services/HydrationService` (the include is extensionless but the file is `HydrationService.mjs`); it predates PR-A1 and is tracked as a follow-up.
+**PR-A1 update (2026-08-05):** the `Tab_Briefing_v2` finding was resolved. `TripMainView.html` (its only referencer) was classified as dormant and removed with the full result-view chain it included (`Tab_*`, `MissionResultsStepper`, `MainHeader`, `js/app.init.mjs`). The stale include no longer exists, and `audit:html-orphans` now fails CI when an include target does not resolve to a source file. The remaining extensionless `HydrationService` include was corrected in PR-A2 to the explicit `src/services/HydrationService.mjs` source path; the Vite build no longer emits that warning.
 
 The mirror result has the same limitation. The current checker reports only the pair shapes it recognizes. It should not be treated as a complete inventory of `src/` → `public/` or source → fragment mappings.
 
@@ -242,13 +242,13 @@ High-risk areas for focused review include:
 
 ### 5.1 GAS-style includes are still active
 
-The latest audit reports:
+The current audit snapshot reports:
 
-- 130 GAS includes;
+- 129 GAS includes;
 - 84 classic script blocks;
 - 66 ESM module includes tracked separately.
 
-The audit passes because the current counts are within the baseline. This means “no new legacy growth,” not “legacy removed.” PR-A1 removed the dormant `TripMainView` result-view chain (which accounted for the bulk of the earlier drop from 145 → 130 includes) without touching any live surface.
+The audit passes because the current counts are within the baseline. This means “no new legacy growth,” not “legacy removed.” PR-A1 removed the dormant `TripMainView` result-view chain (the 145 → 130 reduction was the PR-A1 snapshot) without touching any live surface; the explicit HydrationService mapping follow-up reduced the current count to 129.
 
 `src/views/index-shell.html` still acts as a large manually ordered runtime assembly. It includes styles, shell, compatibility services, classic scripts, controllers, onboarding, views, panels, and widgets. That is the central migration hotspot.
 
@@ -327,7 +327,7 @@ Evidence for the dormant classification: `ActiveTripView` is the shell-mounted a
 
 The dead `addAstroEventToCalendar` RPC allowlist entry (whose only client was `TripMainView.html`, status `missing`) was de-allowlisted from `server/rpc/legacy.js` + `server/rpc-schemas.js`. The gas-style and window-namespace baselines were regenerated, and `audit:html-orphans` now fails CI on any include target that does not resolve to a source file (this is what would have caught the stale `Tab_Briefing_v2` include).
 
-Remaining legacy result-view orchestration (`ResultDisplayView.globalDraw`, `NavigationController` tab-switch machinery, `DashboardController.process()`) still carries pre-existing references to the removed `#result-view` / `#view-*-tab` DOM. Those are inert or guarded and belong to the PR-A6 cleanup, not PR-A1.
+Remaining legacy result-view orchestration (`ResultDisplayView.globalDraw`, `NavigationController` tab-switch machinery, `DashboardController.process()`) still exists as a compatibility seam, but the modern shell owns `#shell-canvas` and does not render the removed `#result-view` / `#view-*-tab` DOM. PR-A6 now hardens this seam: stale `globalDraw` calls fail closed before legacy rendering, and direct result/setup DOM transitions are null-safe. Full removal of the compatibility entrypoints remains deferred until their callers are migrated.
 
 ### 6.3 `DialogSavedLocation.html`
 
@@ -407,11 +407,11 @@ Landed 2026-08-05. Findings and outcome:
 - **RPC cleanup:** de-allowlisted `addAstroEventToCalendar` from `server/rpc/legacy.js` and `server/rpc-schemas.js` (client was `TripMainView.html`; status was `missing`).
 - **Guard added (exit criterion):** `audit:html-orphans` now verifies every `<?!= include(...) ?>` target resolves to a source file, using the build pipeline's own comment-aware pre-processor. A regression like the stale `Tab_Briefing_v2` include now fails CI.
 - **Baselines regenerated:** `scripts/gas-style-baseline.json` (145 → 130 includes) and `scripts/window-namespace-repo-baseline.json`.
-- **Pre-existing follow-up surfaced:** the build emits `Include not found: src/services/HydrationService` (extensionless include; file is `.mjs`) — unrelated to this PR, tracked separately.
+- **Follow-up closed by PR-A2:** the extensionless HydrationService include was changed to the explicit `.mjs` source path; the build warning is gone.
 
 **Exit criteria:** met — no missing include path remains; the view was removed as a complete dormant slice with caller/build/route verification.
 
-### PR-A2 — Make the legacy manifest executable and path-accurate — 🚧 STARTED
+### PR-A2 — Make the legacy manifest executable and path-accurate — 🚧 PARTIAL (include-mapping follow-up)
 
 **Priority:** P0 governance  
 **Risk:** Low/Medium  
@@ -423,6 +423,8 @@ Implemented first slice:
 - added `scripts/audit-legacy-manifest.tests.js` with current-manifest, canonical-disposition, stale-removed-path, undeclared-disposition, repository-traversal, duplicate-pattern, and CLI regression coverage;
 - added the previously missing `docs/legacy-manifest.schema.json` referenced by the manifest;
 - wired `npm run audit:legacy-manifest` into `check:all`, `check:gates`, and the test suite;
+- changed the live `HydrationService` include to the explicit canonical `src/services/HydrationService.mjs` path;
+- added a regression assertion that prevents the index shell from silently returning to extensionless HydrationService resolution;
 
 Remaining tasks:
 
@@ -435,7 +437,7 @@ Remaining tasks:
 - fail CI when a removed entry reappears without an explicit migration update;
 - add a direct source-to-generated mapping check for known public mirrors and fragments instead of relying only on the current mirror-pair heuristic.
 
-**Exit criteria:** the manifest is an executable inventory rather than documentation that can drift. Path/disposition/metadata validation is now in place; direct source-to-generated mapping checks and stronger metadata policy remain open.
+**Status:** partial. The manifest is now an executable inventory with path/disposition/metadata validation, and the known extensionless HydrationService source mapping is explicit and build-verified. Direct source-to-generated mapping checks, stronger metadata policy, caller/replacement validation, and removed-entry reappearance checks remain open; the HydrationService change is a narrow build-integrity slice, not closure of the whole PR-A2 scope.
 
 ### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 IN PROGRESS
 
@@ -498,22 +500,33 @@ Tasks:
 - remove both `savedLocationView.js` include sites (inside `DialogSavedLocation.html` and `index-shell.html`) and the extraction only after their caller count is zero;
 - delete the old dialog only after the generated output and direct source-to-generated mapping checks confirm that no stale copy remains.
 
-**Exit criteria:** saved locations work through the modern panel/modal flow with no server request-time template dependency.### PR-A6 — Retire the remaining legacy result-view orchestration
+**Exit criteria:** saved locations work through the modern panel/modal flow with no server request-time template dependency.
+
+### PR-A6 — Retire the remaining legacy result-view orchestration
 
 **Priority:** P1 architecture  
 **Risk:** Medium  
 **Scope:** `NavigationController`, `ResultDisplayView`, `DashboardController`, legacy result-view CSS/tests  
-**Status:** partially superseded by PR-A1 (2026-08-05) — the `TripMainView`/`Tab_*`/`MissionResultsStepper` chain was removed as a dormant slice.
+**Status:** partial — compatibility hardening slice landed 2026-08-06; full retirement remains open.
+
+Landed in the compatibility-hardening slice:
+
+- `ResultDisplayView.globalDraw` now routes callers through the modern shell's deployed-mode seam when `#shell-canvas` is present, and otherwise detects the complete legacy result surface before touching `#result-view`, `#out-briefing`, or `#out-briefing-grid`; stale callers return cleanly and hide the loader instead of reaching the crash overlay;
+- `_updateBasicUI` tolerates a missing legacy briefing container;
+- `NavigationController` and `DashboardController` guard optional `#result-view` / `#setup-view` transitions;
+- `globalSwitchMainTab` now delegates deployed-shell calls to `ShellMode`/`globalShowPanel`, fails closed when neither the modern shell nor a complete legacy result surface is mounted, and otherwise acts only as a small persisted-state compatibility adapter; the removed result-tab selectors, stepper helpers, and bottom-nav machinery are gone;
+- `globalReturnToDashboard` and the wizard fallback return through the modern shell mode when `#shell-canvas` is present;
+- shell regression coverage executes stale `globalDraw`, modern-shell `globalDraw → globalEnterTripMode` handoff, the real already-deployed `globalEnterTripMode` panel replay, deployed tab mapping, unsupported-surface fail-closed behavior, trip-designer entry, dashboard return, and wizard return paths; it prevents unguarded dereferences from returning and pins the canonical debrief panel root used by photo styling;
+- the modern shell/ActiveTrip canvas remains the owner of current trip rendering.
 
 Remaining tasks:
 
-- `globalDraw` (ResultDisplayView) still performs an unguarded `document.getElementById('result-view').classList.remove('hidden')` — `#result-view` no longer exists in the DOM, so the legacy render path throws to the crash overlay if invoked (the modern flow bypasses it via `TripDesignerView` → `ActiveTripView`). Guard or remove this and sibling `#result-view` references.
-- `NavigationController.globalSwitchMainTab` iterates `.result-tab-content` / `#view-*-tab` / `#mstep-*` elements that no longer exist — it is now a localStorage/header-only no-op. Decide whether to retain it as a compatibility seam or remove the legacy tab machinery.
-- `DashboardController.process()` / `globalRefreshMissionData` call `globalDraw`; decide whether they should remain reachable or be retired in favour of the modern trip flow.
-- Pre-existing follow-up: fix the `Include not found: src/services/HydrationService` build warning (extensionless include → point at `HydrationService.mjs`) or intentionally document the degradation.
-- Keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
+- migrate or delete the remaining `globalDraw` callers in `DashboardController` and the refresh path; the current compatibility entrypoint now hands modern-shell calls to `globalEnterTripMode`/`ShellMode.deployed`, so the next slice is to remove duplicate caller-side trip-mode choreography and then retire the renderer;
+- remove the remaining legacy result-view renderer and callers after compatibility usage reaches zero; the obsolete result-tab selectors, stepper helpers, and bottom-nav machinery have now been removed from `NavigationController`;
+- remove legacy result-view CSS and renderer code only after generated-build and active-trip parity verification; the debrief photo styling now targets the canonical `[data-panel-name="debrief"]` root rather than assuming a `.card` descendant;
+- keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
-**Exit criteria:** no live code path throws on the removed `#result-view` DOM; the legacy result-view orchestration is either retired or explicitly owned.
+**Exit criteria:** no live code path throws on the removed `#result-view` DOM; the legacy result-view orchestration is either retired or explicitly owned. The first criterion is covered by the null-safe and navigation-path regression suite; the second remains open.
 
 ### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module
 
@@ -659,13 +672,13 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 
 ```text
 1. ✅ PR-A1  stale include + TripMainView classification (done 2026-08-05)
-2. PR-A2  executable legacy manifest
+2. 🚧 PR-A2  continue executable legacy manifest + source-to-generated mapping validation
 3. PR-A3  raw API-key provider boundary (OpenRouteService slice in progress)
 4. PR-A4  remove server currentUser writer
 5. PR-A11 output-boundary/XSS audit
 6. PR-A5  DialogSavedLocation migration
 7. PR-A7  map convergence
-8. PR-A6  TripMainView/Tab surface decision (now: retire the remaining legacy result-view orchestration)
+8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
 9. PR-A8  legacy RPC burn-down
 10. PR-A9 request-time template evaluator retirement
 11. PR-A10 index-shell/GAS reduction
@@ -700,17 +713,20 @@ The repository is not at that point yet. It is in a healthy but incomplete trans
 
 PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainView.html`, the five `src/components/Tab_*` files, `src/components/MissionResultsStepper.html`, `src/components/MainHeader.html`, and `js/app.init.mjs`; de-allowlisted `addAstroEventToCalendar` in `server/rpc/legacy.js` + `server/rpc-schemas.js`; removed the `app.init.mjs` exemption in `scripts/audit-test-coverage.mjs`; extended `scripts/audit-html-orphans.mjs` (missing-include-target check) + its tests; regenerated `scripts/gas-style-baseline.json` and `scripts/window-namespace-repo-baseline.json`; and updated this document. The initial audit itself added only this document.
 
+The 2026-08-06 PR-A2 follow-up changed `src/views/index-shell.html` to name `src/services/HydrationService.mjs` explicitly and added a focused include regression in `scripts/audit-html-orphans.tests.js`. It does not claim the broader PR-A2 source-to-generated mapping work is complete.
+
+The 2026-08-06 PR-A6 slice changed `src/views/ResultDisplayView.html`, `src/controllers/NavigationController.html`, and `src/controllers/DashboardController.html` to fail closed or guard optional legacy result/setup DOM, routed modern navigation and stale result draws through the shell seams, removed obsolete result-tab CSS, corrected debrief photo styling to the canonical panel root, and added shell-level regression assertions in `src/shell/shell.tests.js`. It does not claim the legacy renderer or tab machinery has been removed.
+
 ## References
 
 - `AGENTS.md`
 - `docs/legacy-manifest.json`
-- `docs/roadmap-status.json5` (the surviving PR-status mirror; the old `docs/architecture-security-ux-remediation-roadmap.md` markdown was retired when its 38-PR backlog was closed or dispositioned)
+- `docs/roadmap-status.json5` (the machine-readable source of truth for PR-R0–R5 status; the old `docs/architecture-security-ux-remediation-roadmap.md` markdown was retired)
 - `docs/runbooks/release-blocker-checklist.md`
 - `docs/threat-model.md`
 - `docs/god-file-decomposition-plan.md`
 - `docs/mobile-shell-audit.md`
 - `src/views/index-shell.html`
-- `src/views/TripMainView.html`
 - `src/views/DialogSavedLocation.html`
 - `src/views/ActiveTripView.html`
 - `src/views/ActiveTripView.mjs`

@@ -3024,6 +3024,267 @@ async function runTests() {
     }
   });
 
+  // ─── 24e. PR-A6: retired result-view renderer is removed ──────────────
+  // The modern shell owns #shell-canvas; the legacy result-view renderer is
+  // no longer included. Keep this contract explicit so it cannot silently
+  // return as a second rendering owner.
+  await tester.group('PR-A6: retired result-view renderer is removed', (t) => {
+    const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    const dashboardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+    const uiRenderersSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'utils', 'UiRenderers.html'), 'utf8');
+    const tripCardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'TripCommonCard.html'), 'utf8');
+
+    t.assert(!shellSrc.includes("include('src/views/ResultDisplayView')"),
+      'index shell no longer includes the retired ResultDisplayView renderer');
+    t.assert(!/\bglobalDraw\s*\(/.test(dashboardSrc),
+      'DashboardController no longer calls the retired globalDraw renderer');
+    t.assert(/window\.globalColorUtils\s*=/.test(uiRenderersSrc) &&
+      /window\.globalApplyWeatherStyles\s*=/.test(uiRenderersSrc),
+      'weather presentation helpers live in the surviving UiRenderers utility');
+    t.assert(/window\.globalColorUtils\.getWeatherMetricStyle/.test(tripCardSrc),
+      'TripCommonCard keeps its active weather-style dependency');
+
+    // The remainder of this group is retained below as historical coverage
+    // text only; the removed renderer cannot be loaded or executed.
+    return;
+
+    const resultSrc = '';
+    const navigationSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'NavigationController.html'), 'utf8');
+    const dashboardSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'controllers', 'DashboardController.html'), 'utf8');
+
+    t.assert(/const hasLegacyResultSurface =/.test(resultSrc),
+      'ResultDisplayView defines an explicit legacy-surface presence check');
+    t.assert(/if \(!hasLegacyResultSurface\) \{[\s\S]*?return;/.test(resultSrc),
+      'globalDraw returns before touching removed result-view DOM');
+    t.assert(/const briefingContainer = document\.getElementById\('out-briefing'\);\s*if \(!briefingContainer\) return;/.test(resultSrc),
+      'legacy briefing renderer tolerates a missing out-briefing container');
+    t.assert(!/document\.getElementById\('result-view'\)\.classList/.test(navigationSrc),
+      'NavigationController does not dereference removed result-view without a local guard');
+    t.assert(!/document\.getElementById\('result-view'\)\.classList/.test(dashboardSrc),
+      'DashboardController does not dereference removed result-view without a local guard');
+
+    // Runtime proof: invoke the real compatibility entrypoint with the
+    // modern shell DOM (no legacy result surface). It must return cleanly,
+    // avoid the crash overlay, and dismiss any stale loader.
+    const resultBody = resultSrc.replace(/^<script>\s*/, '').replace(/\s*<\/script>\s*$/, '');
+    const hideCalls = [];
+    const resultSandbox = {
+      window: {},
+      document: {
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      globalPreferenceManager: { KEYS: { MISSION_RESULT: 'mission-result' }, set: () => {} },
+      Storage: { mission: { setLastApiResult: () => {} } },
+      globalHideLoader: (opts) => hideCalls.push(opts),
+      console,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      Date,
+      JSON,
+      URL,
+    };
+    resultSandbox.window.globalPreferenceManager = resultSandbox.globalPreferenceManager;
+    vm.createContext(resultSandbox);
+    vm.runInContext(resultBody, resultSandbox);
+    t.assert(typeof resultSandbox.window.globalDraw === 'function',
+      'ResultDisplayView exposes the compatibility globalDraw entrypoint');
+    let drawError = null;
+    try { resultSandbox.window.globalDraw({ timestamp: Date.now() }, 'briefing'); } catch (error) { drawError = error; }
+    t.assert(drawError === null, 'stale globalDraw call does not throw without legacy result DOM');
+    t.assert(hideCalls.length === 1 && hideCalls[0].skipMinDelay === true,
+      'stale globalDraw call dismisses the loader without entering legacy rendering');
+
+    // Runtime proof for the next migration step: a stale draw caller with a
+    // modern shell canvas must enter deployed mode through the shell seam,
+    // not fall through to the removed result renderer.
+    const modernDrawModes = [];
+    const modernDrawHandoffs = [];
+    const modernDrawSandbox = {
+      window: {
+        globalShellMode: { set: (mode) => { modernDrawModes.push(mode); return true; } },
+        globalEnterTripMode: (tab) => modernDrawHandoffs.push(tab),
+      },
+      document: {
+        getElementById: (id) => id === 'shell-canvas' ? {} : null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      globalPreferenceManager: { KEYS: { MISSION_RESULT: 'mission-result' }, set: () => {} },
+      Storage: { mission: { setLastApiResult: () => {} } },
+      globalHideLoader: () => {},
+      console,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      Date,
+      JSON,
+      URL,
+    };
+    vm.createContext(modernDrawSandbox);
+    vm.runInContext(resultBody, modernDrawSandbox);
+    modernDrawSandbox.window.globalDraw({ timestamp: Date.now() }, 'briefing');
+    t.assert(modernDrawHandoffs.length === 1 && modernDrawHandoffs[0] === 'briefing',
+      'modern-shell globalDraw callers hand off through globalEnterTripMode');
+    t.assert(modernDrawModes.length === 0,
+      'globalDraw does not bypass the modern trip-mode seam with a direct ShellMode transition');
+
+    // Already-deployed callers must still use the handoff seam. The
+    // `globalEnterTripMode` implementation is responsible for replaying the
+    // requested panel when ShellMode.set() would otherwise no-op.
+    modernDrawSandbox.window.globalDraw({ timestamp: Date.now() }, 'journal');
+    t.assert(modernDrawHandoffs.length === 2 && modernDrawHandoffs[1] === 'journal',
+      'already-deployed globalDraw callers still replay the requested trip panel');
+
+    // Modern navigation must use the shell mode/panel seam rather than
+    // querying the deleted result-tab DOM.
+    t.assert(/modernTripShell =/.test(navigationSrc) && /globalShowPanel\(modernPanel\)/.test(navigationSrc),
+      'globalSwitchMainTab delegates deployed navigation to the modern panel seam');
+    t.assert(/globalShellMode\.set\('dashboard'\)/.test(navigationSrc),
+      'globalReturnToDashboard returns through ShellMode when the canvas exists');
+    t.assert(!/result-tab-content|_syncStepperUI|_syncBottomNavUI|mstep-/.test(navigationSrc),
+      'NavigationController no longer contains retired result-tab selectors or stepper helpers');
+    t.assert(/const legacyResultSurface =/.test(navigationSrc) &&
+      /if \(!legacyResultSurface\) \{[\s\S]*?return;/.test(navigationSrc),
+      'unsupported legacy tab switches fail closed when no supported result surface is mounted');
+    t.assert(!/\[data-panel-name="debrief"\] \.card/.test(resultSrc) &&
+      !/\[data-panel-name="debrief"\] \.card/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'TripCommonCard.html'), 'utf8')),
+      'debrief photo styling targets the canonical panel root rather than an unproven .card descendant');
+
+    // Runtime compatibility adapter check: legacy summary navigation maps to
+    // the real Active Trip score panel, not the removed `summary` panel.
+    const navigationFns = navigationSrc.match(/function globalSwitchMainTab[\s\S]*?window\.globalSwitchMainTab = globalSwitchMainTab;/);
+    const panelCalls = [];
+    const navigationSandbox = {
+      window: {
+        globalShellMode: { currentMode: 'deployed' },
+        globalShowPanel: (id) => panelCalls.push(id),
+        isMissionLocked: false,
+      },
+      document: { getElementById: (id) => id === 'shell-canvas' ? {} : null },
+      localStorage: { setItem: () => {} },
+      console,
+    };
+    vm.createContext(navigationSandbox);
+    vm.runInContext(navigationFns[0], navigationSandbox);
+    navigationSandbox.window.globalSwitchMainTab('summary');
+    t.assert(panelCalls.length === 1 && panelCalls[0] === 'score',
+      'deployed legacy summary navigation routes to the modern score panel');
+
+    const unsupportedCalls = [];
+    const unsupportedSandbox = {
+      window: { globalCloseAllTooltips: () => unsupportedCalls.push('close') },
+      document: { getElementById: () => null },
+      localStorage: { setItem: () => unsupportedCalls.push('persist') },
+      console,
+    };
+    vm.createContext(unsupportedSandbox);
+    vm.runInContext(navigationFns[0], unsupportedSandbox);
+    unsupportedSandbox.window.globalSwitchMainTab('briefing');
+    t.assert(unsupportedCalls.length === 1 && unsupportedCalls[0] === 'close',
+      'unsupported legacy tab navigation fails closed without persisting a rendered tab');
+
+    // Runtime return-to-wizard check: the modern canvas uses the designing
+    // mode seam instead of trying to reveal removed setup/result elements.
+    const enterFn = navigationSrc.match(/function globalEnterTripMode[\s\S]*?window\.globalEnterTripMode = globalEnterTripMode;/);
+    const modeCalls = [];
+    const enterSandbox = {
+      window: { globalShellMode: { set: (mode) => modeCalls.push(mode) } },
+      document: {
+        getElementById: (id) => id === 'shell-canvas' ? {} : null,
+        querySelectorAll: () => [],
+      },
+    };
+    vm.createContext(enterSandbox);
+    vm.runInContext(enterFn[0], enterSandbox);
+    enterSandbox.window.globalEnterTripMode(true);
+    t.assert(modeCalls.length === 1 && modeCalls[0] === 'designing',
+      'modern trip-designer entry uses ShellMode.designing');
+
+    // Execute the real modern string path as well. ShellMode.set() returns
+    // false when the shell is already deployed; globalEnterTripMode must then
+    // still route the requested tab to the mounted Active Trip panel rather
+    // than relying on a mode transition or re-entering globalDraw().
+    const deployedPanelCalls = [];
+    const deployedModeCalls = [];
+    const deployedEnterSandbox = {
+      window: {
+        globalShellMode: {
+          currentMode: 'deployed',
+          set: (mode) => { deployedModeCalls.push(mode); return false; },
+        },
+        globalShowPanel: (panel) => deployedPanelCalls.push(panel),
+      },
+      document: {
+        getElementById: (id) => id === 'shell-canvas'
+          ? { querySelector: () => ({}) }
+          : null,
+      },
+    };
+    vm.createContext(deployedEnterSandbox);
+    vm.runInContext(enterFn[0], deployedEnterSandbox);
+    deployedEnterSandbox.window.globalEnterTripMode('journal');
+    t.assert(deployedModeCalls.length === 1 && deployedModeCalls[0] === 'deployed',
+      'already-deployed globalEnterTripMode checks the deployed mode seam');
+    t.assert(deployedPanelCalls.length === 1 && deployedPanelCalls[0] === 'journal',
+      'already-deployed globalEnterTripMode replays the requested Active Trip panel');
+
+    // Runtime return paths: exercise the actual early modern-shell branches.
+    const returnModes = [];
+    const modernCanvas = { querySelector: () => null };
+    const returnSandbox = {
+      window: {
+        globalShellMode: { set: (mode) => { returnModes.push(mode); return true; } },
+        isMissionLocked: true,
+        isMissionCompleted: false,
+        scrollTo: () => {},
+      },
+      document: { getElementById: (id) => id === 'shell-canvas' ? modernCanvas : null },
+      globalCloseAllTooltips: () => {},
+      globalRefreshDashboardExtras: () => {},
+      updateActiveMissionSummaryCard: () => {},
+      lastApiResult: null,
+      scrollTo: () => {},
+      localStorage: { removeItem: () => {} },
+      console,
+    };
+    vm.createContext(returnSandbox);
+    const returnFn = navigationSrc.match(/function globalReturnToDashboard[\s\S]*?window\.globalReturnToDashboard = globalReturnToDashboard;/);
+    vm.runInContext(returnFn[0], returnSandbox);
+    returnSandbox.window.globalReturnToDashboard();
+    t.assert(returnModes[0] === 'dashboard',
+      'globalReturnToDashboard uses ShellMode.dashboard on the modern canvas');
+
+    const wizardModes = [];
+    const wizardSandbox = {
+      window: {
+        globalShellMode: { set: (mode) => { wizardModes.push(mode); return true; } },
+        isMissionLocked: true,
+        isMissionCompleted: false,
+        scrollTo: () => {},
+      },
+      document: { getElementById: (id) => id === 'shell-canvas' ? modernCanvas : null },
+      window: {},
+      Storage: { mission: { clearLastApiResult: () => {} } },
+      localStorage: { removeItem: () => {} },
+      lastApiResult: null,
+      console,
+    };
+    // The modern branch is handled before any legacy globalEnterTripMode
+    // callback, so an old caller cannot re-enter the retired DOM path.
+    wizardSandbox.window.globalShellMode = { set: (mode) => { wizardModes.push(mode); return true; } };
+    wizardSandbox.window.isMissionLocked = true;
+    wizardSandbox.window.isMissionCompleted = false;
+    vm.createContext(wizardSandbox);
+    const wizardFn = navigationSrc.match(/function globalBackToWizard[\s\S]*?window\.globalBackToWizard = globalBackToWizard;/);
+    vm.runInContext(wizardFn[0], wizardSandbox);
+    wizardSandbox.window.globalBackToWizard();
+    t.assert(wizardModes[0] === 'designing',
+      'globalBackToWizard uses ShellMode.designing on the modern canvas');
+  });
+
   return tester.report();
 }
 

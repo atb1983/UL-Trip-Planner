@@ -135,11 +135,20 @@
     });
   }
 
+  /** Strip the reverse-geocoder fallback marker the server stores when a
+   *  lookup fails ("(no-server-geocoder) 38.9839, -3.9305") so the wrapped
+   *  coordinate pair can be compared/displayed on its own. Mirrors the
+   *  FavouritesPanel convention of treating that marker as non-friendly. */
+  function _stripGeocoderFallbackName(name) {
+    return String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+  }
+
   /** True when a name is already a coordinate pair ("38.9839, -3.9305") —
-   *  the reverse geocoder falls back to this when a lookup fails, and the
-   *  status card must not then repeat the same coords as a separate label. */
+   *  the reverse geocoder falls back to this when a lookup fails (plain or
+   *  wrapped in the "(no-server-geocoder) ..." marker), and the status card
+   *  must not then repeat the same coords as a separate label. */
   function _isCoordLikeName(name) {
-    var s = String(name || '').trim();
+    var s = _stripGeocoderFallbackName(name);
     if (!s) return false;
     return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
   }
@@ -192,11 +201,13 @@
     return out;
   }
 
-  /** Status line: "Name · lat, lon", but never the duplicated coord pair. */
+  /** Status line: "Name · lat, lon", but never the duplicated coord pair.
+   *  Fallback names that are (or wrap) the coord pair render as the plain
+   *  coords — no internal "(no-server-geocoder) ..." marker leak. */
   function _statusLine(name, lat, lon) {
     var label = name && String(name).trim() ? String(name).trim() : 'Home';
     if (lat == null || lon == null) return _esc(label);
-    if (_isCoordLikeName(label)) return _esc(label);
+    if (_isCoordLikeName(label)) return _esc(_stripGeocoderFallbackName(label));
     return _esc(label) + ' &middot; ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
   }
 
@@ -390,6 +401,13 @@
     var chipsContainer = chipsSection ? chipsSection.querySelector('.sl-history') : null;
     var recentResults = slotEl.querySelector('#setloc-recent');
 
+    // Return-only mode: another panel (e.g. Favourites "Add Location")
+    // opened this panel to PICK a location without touching the home
+    // location. The apply button reads as a picker and hands the
+    // location back via props.onConfirm.
+    var returnOnly = !!(props && typeof props.onConfirm === 'function');
+    if (returnOnly && applyBtn) applyBtn.textContent = 'Use this location';
+
     var state = {
       lat: home.lat,
       lon: home.lon,
@@ -521,9 +539,10 @@
       if (!mapPreview) return;
       if (name && lat != null && lon != null) {
         mapPreview.classList.add('visible');
-        if (mapLabel) mapLabel.textContent = name;
+        var displayName = _stripGeocoderFallbackName(name);
+        if (mapLabel) mapLabel.textContent = displayName;
         if (mapCoordsEl) mapCoordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
-        _bootPreviewMap(name, lat, lon);
+        _bootPreviewMap(displayName, lat, lon);
         _centerPreviewMap(lat, lon);
         // Re-show the preview map after a map-picker session closes (the
         // picker shares the same #map-view-modal and hides it on close).
@@ -631,7 +650,7 @@
           mode: 'single',
           lat: home.lat || 48,
           lon: home.lon || 2,
-          name: 'Pick your home location on the map, then close'
+          name: 'Pick your location on the map, then close'
         });
       }
       setTimeout(function() {
@@ -641,6 +660,10 @@
 
     function doApply() {
       if (!state.validated || !state.name) return;
+      if (returnOnly && props && typeof props.onConfirm === 'function') {
+        props.onConfirm({ name: state.name, lat: state.lat, lon: state.lon });
+        return;
+      }
       _writeHome(state.lat, state.lon, state.name);
       if (typeof window.globalLocationStore === 'object' && typeof window.globalLocationStore.setHomeLocation === 'function') {
         window.globalLocationStore.setHomeLocation({ lat: state.lat, lon: state.lon }, state.name);

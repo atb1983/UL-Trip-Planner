@@ -417,6 +417,12 @@ async function runTests() {
           'FavouritesPanel requests the read-only MapPanel viewer mode');
         t.assert(/mapLeaflet\.openReadOnlyLocationsMap/.test(favouritesSrc),
           'FavouritesPanel prefers the shared read-only multi-location map helper');
+        t.assert(/function _startAddLocation/.test(favouritesSrc)
+          && /openSubPanel\(\s*['\"]set-location['\"]/.test(favouritesSrc)
+          && /onConfirm:/.test(favouritesSrc),
+          'Add Location routes through the canonical set-location picker with an onConfirm callback');
+        t.assert(/_esc\(usedSorted\[bj\]\)/.test(favouritesSrc),
+          'bulk category dropdown escapes user-stored category values (XSS-safe)');
         t.assert(!/globalOpenMapView/.test(executableFavouritesSrc),
           'FavouritesPanel does not call the legacy globalOpenMapView() modal');
         t.assert(!/window\.globalShowPanel\s*\(\s*[\'\"]map[\'\"]/.test(executableFavouritesSrc),
@@ -441,6 +447,47 @@ async function runTests() {
     const disabledHtml = disabledWin.SetLocationPanel.getContent({});
     t.assert(disabledHtml.indexOf('id="setloc-map"') === -1,
       'map control is omitted when the map plugin is disabled');
+  });
+
+  // ─── Set Location status-coords dedup regression ────────────────────
+  // When reverse geocoding fails server-side, the stored home name is
+  // "(no-server-geocoder) 38.9839, -3.9305" (server.js reverseGeocode
+  // fallback). The status card must render the coordinate pair exactly
+  // once and must not leak the internal marker — matching how
+  // FavouritesPanel treats that fallback name as non-friendly.
+  await tester.group('SetLocationPanel: no-server-geocoder name never duplicates coords', (t) => {
+    const storage = {
+      getItem: (key) => {
+        if (key === 'user_location_coords') return JSON.stringify({ lat: 38.9839, lon: -3.9305 });
+        if (key === 'user_location_name') return '(no-server-geocoder) 38.9839, -3.9305';
+        return null;
+      },
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage });
+    const html = win.SetLocationPanel.getContent({});
+    const coordHits = html.match(/38\.9839, -3\.9305/g) || [];
+    t.assert(coordHits.length === 1,
+      `status line renders the coord pair exactly once for a fallback name (got ${coordHits.length})`);
+    t.assert(html.indexOf('(no-server-geocoder)') === -1,
+      'status line does not leak the internal (no-server-geocoder) marker');
+
+    // Positive control: a real place name is untouched (name + coords, no
+    // marker) — guards against over-stripping a future refactor.
+    const namedStorage = {
+      getItem: (key) => {
+        if (key === 'user_location_coords') return JSON.stringify({ lat: 38.9839, lon: -3.9305 });
+        if (key === 'user_location_name') return 'Madrid';
+        return null;
+      },
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const namedWin = loadPanel('SetLocationPanel.mjs', { localStorage: namedStorage });
+    const namedHtml = namedWin.SetLocationPanel.getContent({});
+    t.assert(namedHtml.indexOf('Madrid &middot; 38.9839, -3.9305') !== -1,
+      'a real place name still renders as "Name · coords"');
   });
 
   // ─── Widget Gallery discovery keeps unavailable Hydration visible ────

@@ -449,12 +449,13 @@
   <?!= include('src/components/NotificationCenter'); ?>
   <?!= include('src/views/PackingView'); ?>
   <?!= include('src/views/JournalView'); ?>
-  <?!= include('src/views/ResultDisplayView'); ?>
   <?!= include('src/utils/GlobalPdf'); ?>
   <?!= include('src/utils/GearDataImporter'); ?>
   <?!= include('src/onboarding/Onboarding_Welcome'); ?>
   <?!= include('src/onboarding/Onboarding_Handler'); ?>
-  <?!= include('src/services/HydrationService'); ?>
+  <!-- Pure-JS module: must stay wrapped in a classic script block or the
+       browser renders the raw source as visible dashboard text. -->
+  <script><?!= include('src/services/HydrationService.mjs'); ?></script>
   <!-- App Boot, State Hydration & Initializer Controller -->
   <?!= include('src/controllers/DashboardController'); ?>
   <?!= include('src/components/ImportDialog'); ?>
@@ -623,8 +624,11 @@
             if (typeof window.globalHideLoader === 'function') window.globalHideLoader({ skipMinDelay: true });
           } else {
             const activeTab = localStorage.getItem('last_active_tab') || 'briefing';
-            if (typeof window.globalDraw === 'function') {
-              window.globalDraw(res, activeTab);
+            if (typeof window.globalEnterTripMode === 'function') {
+              window.globalEnterTripMode(activeTab);
+            }
+            if (typeof window.globalHideLoader === 'function') {
+              window.globalHideLoader({ skipMinDelay: true });
             }
           }
         })
