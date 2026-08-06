@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Progressive Setup Card - App Design Match</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #0b1021;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-tertiary: #94a3b8;
+      --accent: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #ef4444;
+      --radius-lg: 16px;
+      --radius: 12px;
+      --setup-control-height: 44px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-app);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      color: var(--text-primary);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+    }
+
+    /* App-Native Setup Card Style */
+    .setup-card {
+      display: block;
+      box-sizing: border-box;
+      padding: 14px 16px;
+      background: linear-gradient(160deg, rgba(6, 182, 212, 0.10), rgba(16, 185, 129, 0.06));
+      border: 1px solid rgba(6, 182, 212, 0.22);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+      animation: setupCardIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes setupCardIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .setup-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .setup-card-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(16, 185, 129, 0.12));
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .setup-card-header-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .setup-card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 2px;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .setup-card-subtitle {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin: 0;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .setup-card-tasks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .setup-card-task {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-left: 3px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .setup-card-task[data-setup-task="location"] {
+      border-left-color: rgba(245, 158, 11, 0.6);
+    }
+
+    .setup-card-task[data-setup-task="weather"] {
+      border-left-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .setup-card-task:hover {
+      background: rgba(0, 0, 0, 0.3);
+      border-color: rgba(255, 255, 255, 0.12);
+      transform: translateX(2px);
+    }
+
+    .setup-card-task-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .setup-card-task[data-setup-task="location"] .setup-card-task-icon {
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    .setup-card-task[data-setup-task="weather"] .setup-card-task-icon {
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .setup-card-task-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .setup-card-task-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .setup-card-task-time {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .setup-card-task-desc {
+      margin-top: 2px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .setup-card-task-action {
+      flex: 0 0 auto;
+      width: auto;
+      height: var(--setup-control-height);
+      min-height: var(--setup-control-height);
+      box-sizing: border-box;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0 14px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .setup-card-task[data-setup-task="location"] .setup-card-task-action {
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .setup-card-task[data-setup-task="location"] .setup-card-task-action:hover {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.7);
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+    }
+
+    .setup-card-task[data-setup-task="weather"] .setup-card-task-action {
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .setup-card-task[data-setup-task="weather"] .setup-card-task-action:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.7);
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+    }
+
+    .setup-card-footer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .setup-card-footer-hint {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      font-style: italic;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .setup-card-footer-dismiss {
+      display: inline-flex;
+      flex: 0 0 auto;
+      width: auto;
+      height: var(--setup-control-height);
+      min-height: var(--setup-control-height);
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-tertiary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .setup-card-footer-dismiss:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <section class="setup-banner setup-card" id="progressive-setup-card" aria-labelledby="progressive-setup-title">
+      <div class="setup-card-header">
+        <div class="setup-card-icon" aria-hidden="true">👋</div>
+        <div class="setup-card-header-body">
+          <h2 class="setup-card-title" id="progressive-setup-title">Finish setting up your workspace</h2>
+          <p class="setup-card-subtitle">You can do these whenever you’re ready. Your dashboard works without completing them.</p>
+        </div>
+      </div>
+
+      <div class="setup-card-tasks">
+        <div class="setup-card-task" data-setup-task="location">
+          <div class="setup-card-task-icon" aria-hidden="true">📍</div>
+          <div class="setup-card-task-body">
+            <div class="setup-card-task-title">
+              Set your home base
+              <span class="setup-card-task-time">About 30 seconds</span>
+            </div>
+            <div class="setup-card-task-desc">Get local forecasts, sunrise/sunset, and nearby discoveries.</div>
+          </div>
+          <button type="button" class="setup-card-task-action">Set location</button>
+        </div>
+
+        <div class="setup-card-task" data-setup-task="weather">
+          <div class="setup-card-task-icon" aria-hidden="true">🔑</div>
+          <div class="setup-card-task-body">
+            <div class="setup-card-task-title">
+              Enable live weather
+              <span class="setup-card-task-time">About 1 minute</span>
+            </div>
+            <div class="setup-card-task-desc">Add an OpenWeather key for live forecasts. Demo weather remains available.</div>
+          </div>
+          <button type="button" class="setup-card-task-action">Add weather key</button>
+        </div>
+      </div>
+
+      <div class="setup-card-footer">
+        <span class="setup-card-footer-hint">You can always set these up later from Settings.</span>
+        <button type="button" class="setup-card-footer-dismiss" aria-label="Dismiss all">Dismiss all</button>
+      </div>
+    </section>
+  </div>
+
+</body>
+</html>

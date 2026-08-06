@@ -97,8 +97,10 @@
     flex: 1 1 0 !important;
     max-height: 72px !important;
   }
-  #shell-rail .rail-tablist > li.rail-separator {
+  #shell-rail .rail-tablist > li.rail-separator,
+  #shell-rail .rail-tablist > li.rail-section-label {
     flex: 0 0 auto !important;
+    max-height: none !important;
   }
 
   /* Pinned sections (Dashboard top / Preferences bottom) — keep their
@@ -206,11 +208,10 @@
     background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
   }
 
-  /* Badge counter — small pill at the top-right corner of each rail tab.
-     Shows a count (e.g. number of favourites, gear items) to give the
-     user quick context before opening the panel. Hidden when count is
-     falsy (0 / undefined). Positioned relative to the tab button.
-     Gray by default; blue accent when the tab is selected. */
+  /* Badge counter — a small pill attached to the icon. In compact mode it
+     sits at the icon's bottom-right corner; labels mode switches it into
+     normal flex flow immediately after the icon and before the text label.
+     Hidden when count is falsy (0 / undefined). */
   #shell-rail .rail-badge {
     display: inline-flex;
     align-items: center;
@@ -226,8 +227,8 @@
     line-height: 1;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     position: absolute;
-    top: 2px;
-    right: 2px;
+    right: -4px;
+    bottom: -3px;
     pointer-events: none;
     z-index: 1;
     box-sizing: border-box;
@@ -306,6 +307,61 @@
     border: 0 !important;
   }
 
+  /* Section labels are a visual grouping aid for the expanded rail. The
+     short marker remains available in icon-only mode so the grouping never
+     becomes an unexplained empty gap. */
+  #shell-rail .rail-section-label {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    width: calc(100% - 20px);
+    min-height: 20px;
+    margin: 7px 10px 3px;
+    padding: 0;
+    color: var(--text-tertiary, #64748b);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #shell-rail .rail-section-label::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, rgba(255,255,255,.12), transparent);
+  }
+  #shell-rail .rail-section-label-short { display: none; }
+  #shell.sidebar-labels #shell-rail .rail-section-label {
+    display: flex;
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-label-full {
+    display: inline;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
+    display: flex;
+    justify-content: center;
+    width: 24px;
+    margin-inline: auto;
+    color: var(--shell-chroma, #06b6d4);
+    font-size: 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
+    display: none;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 18px;
+    font-size: 8px;
+    letter-spacing: .5px;
+    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 8%, transparent);
+  }
+
   /* ── Sidebar labels mode (td_sidebar_labels) ───────────────────────
      When the user enables "Show labels", the rail widens (~180px via
      Shell.html --shell-rail-w) and each tab lays out icon + text instead
@@ -317,6 +373,16 @@
     justify-content: flex-start !important;
     gap: 8px !important;
     padding: 0 10px !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-icon-wrap {
+    display: contents !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    flex: 0 0 auto !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-label {
     position: static !important;
@@ -337,10 +403,7 @@
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
-  /* Badge stays pinned to the top-right corner of the widened tab. */
-  #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
-    right: 6px !important;
-  }
+  /* The badge now flows directly after the icon and before the label. */
 
   /* Visual divider between content tabs and the settings (Preferences) tab.
      Rendered as an empty <li class="rail-separator"> before tabs marked
@@ -392,6 +455,20 @@
   #shell-rail .rail-tablist-scroll > li {
     flex: 0 0 auto !important;
     max-height: none !important;
+  }
+
+  /* Icon wrapper is the local anchor for compact-mode badges. It becomes
+     display:contents in labels mode so the badge can flow immediately
+     after the icon and before the text label. */
+  #shell-rail .rail-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    overflow: visible;
   }
 
   /* Icon sizing — consistent 24×24px container on desktop for compact
