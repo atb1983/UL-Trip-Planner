@@ -201,6 +201,39 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/RailContextMenu.mjs',
     removal: 'R4.x — migrate to module exports',
   },
+  // Configurable sidebar (src/shell/chrome/SidebarState.mjs)
+  globalIsSidebarEnabled: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalGetSidebarBehavior: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalGetSidebarLabels: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalApplySidebarState: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalSetSidebarEnabled: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalSetSidebarBehavior: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalSetSidebarLabels: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
+  globalWireRailResizeGuard: {
+    owner: 'src/shell/chrome/SidebarState.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
 };
 
 /**

@@ -18,6 +18,101 @@
  */
 
 /**
+ * Minimal i18n helper — resolves through the canonical window.globalT
+ * when available (fallback to the English default), mirroring
+ * DashboardCustomizeMenu.mjs._t.
+ */
+function _t(key, fallback) {
+  if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+    return window.globalT(key) || fallback || key;
+  }
+  return fallback || key;
+}
+
+/**
+ * Build one sidebar-setting row: a label + a real switch button
+ * (role="switch"). The row itself is inert (hover stays transparent);
+ * only the switch is interactive. `onChange` receives the NEW state and
+ * is responsible for persisting + applying via the global seam.
+ */
+function _buildSettingRow(label, checked, onChange) {
+  const item = document.createElement('div');
+  item.className = 'rail-ctx-item rail-ctx-item--setting';
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'rail-ctx-label';
+  labelEl.textContent = label;
+
+  const sw = document.createElement('button');
+  sw.type = 'button';
+  sw.className = 'rail-ctx-switch';
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', checked ? 'true' : 'false');
+  sw.setAttribute('aria-label', label);
+  sw.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    // Read the live switch state (not the captured `checked`) so repeated
+    // clicks within one open menu keep toggling correctly.
+    const next = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', next ? 'true' : 'false');
+    if (typeof onChange === 'function') onChange(next);
+  });
+
+  item.appendChild(labelEl);
+  item.appendChild(sw);
+  return item;
+}
+
+/**
+ * Append the three sidebar settings (Show sidebar / Auto-hide / Show
+ * labels) to the ⋯ menu. Reads the current persisted state through the
+ * global getters so the switches always reflect reality on open.
+ */
+function _appendSidebarSettings(menu) {
+  if (!menu) return;
+  const title = document.createElement('div');
+  title.className = 'rail-ctx-title';
+  title.textContent = _t('sidebar.settings.title', 'Sidebar settings');
+  menu.appendChild(title);
+
+  const isEnabled = (typeof window.globalIsSidebarEnabled === 'function')
+    ? window.globalIsSidebarEnabled() : true;
+  const behavior = (typeof window.globalGetSidebarBehavior === 'function')
+    ? window.globalGetSidebarBehavior() : 'fixed';
+  const labels = (typeof window.globalGetSidebarLabels === 'function')
+    ? window.globalGetSidebarLabels() : false;
+
+  menu.appendChild(_buildSettingRow(
+    _t('sidebar.settings.showSidebar', 'Show sidebar'),
+    isEnabled,
+    function (next) {
+      if (typeof window.globalSetSidebarEnabled === 'function') window.globalSetSidebarEnabled(next);
+    }
+  ));
+  menu.appendChild(_buildSettingRow(
+    _t('sidebar.settings.autoHide', 'Auto-hide sidebar'),
+    behavior === 'auto-hide',
+    function (next) {
+      if (typeof window.globalSetSidebarBehavior === 'function') {
+        window.globalSetSidebarBehavior(next ? 'auto-hide' : 'fixed');
+      }
+    }
+  ));
+  menu.appendChild(_buildSettingRow(
+    _t('sidebar.settings.labels', 'Show labels'),
+    labels,
+    function (next) {
+      if (typeof window.globalSetSidebarLabels === 'function') window.globalSetSidebarLabels(next);
+    }
+  ));
+
+  const hint = document.createElement('div');
+  hint.className = 'rail-ctx-hint';
+  hint.textContent = _t('sidebar.settings.hint', 'Labels widen the sidebar · Auto-hide reveals it on hover');
+  menu.appendChild(hint);
+}
+
+/**
  * Attach the delegated right-click handler to the rail container.
  * Dashboard mode only — deployed/designing rails keep the native menu.
  * Guarded so re-mounts never double-wire the listener.
@@ -110,6 +205,14 @@ function _openRailContextMenuAt(clientX, clientY) {
   title.className = 'rail-ctx-title';
   title.textContent = 'Sidebar buttons';
   menu.appendChild(title);
+
+  // ── Sidebar settings block ───────────────────────────────────────
+  // Three switches (Show sidebar / Auto-hide / Show labels) that drive the
+  // same persisted state as Preferences — every toggle goes through the
+  // globalSetSidebar* seam in RailMounts.mjs so the rail re-applies
+  // immediately. Rendered above the tab list so the configuration is the
+  // first thing a user sees when opening the ⋯ menu.
+  _appendSidebarSettings(menu);
 
   // Drag-reorder state (per-menu, reset on each right-click).
   var _dragId = null;

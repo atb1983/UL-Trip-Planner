@@ -710,6 +710,15 @@ function globalMountRail(container) {
   const mode = railMode();
   renderRail(tabsForMode(mode), mode);
   refreshAllBadges();
+  // Apply persisted sidebar preferences (labels / auto-hide / disabled).
+  // Lives in SidebarState.mjs — resolved via window at runtime so the rail
+  // mount keeps working in sandboxes that load RailMounts alone.
+  if (typeof window !== 'undefined' && typeof window.globalApplySidebarState === 'function') {
+    try { window.globalApplySidebarState(); } catch (_) { /* best-effort */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.globalWireRailResizeGuard === 'function') {
+    try { window.globalWireRailResizeGuard(); } catch (_) { /* best-effort */ }
+  }
 
   // Subscribe to mode changes so the rail re-renders on mode flip.
   if (typeof window !== 'undefined' && window.globalShellMode &&
@@ -718,6 +727,12 @@ function globalMountRail(container) {
       window.globalShellMode.onChange(function (newMode) {
         renderRail(tabsForMode(newMode), newMode);
         setTimeout(refreshAllBadges, 0);
+        // Header height can change per mode (trip card vs. empty) — re-apply
+        // the sidebar state so the auto-hide overlay re-anchors to the new
+        // chrome layout (SidebarState recomputes the bounds when auto-hide).
+        if (typeof window !== 'undefined' && typeof window.globalApplySidebarState === 'function') {
+          try { window.globalApplySidebarState(); } catch (_) { /* best-effort */ }
+        }
       });
     } catch (_) { /* best-effort */ }
   }
@@ -741,11 +756,18 @@ function globalMountRail(container) {
   }
 
   // Expose a refresh hook so PluginsManager can re-render the rail when
-  // plugin toggles change the enabled-set.
+  // plugin toggles change the enabled-set. Sidebar state (classes + edge
+  // tabs + overlay bounds) is re-applied too so a refresh never leaves the
+  // rail in a stale configuration.
   TripDialed.register('globalRefreshSidebar', function () {
     const currentMode = railMode();
     renderRail(tabsForMode(currentMode), currentMode);
     setTimeout(refreshAllBadges, 0);
+    // Sidebar state (classes + edge tabs + overlay bounds) is re-applied
+    // too so a refresh never leaves the rail in a stale configuration.
+    if (typeof window !== 'undefined' && typeof window.globalApplySidebarState === 'function') {
+      try { window.globalApplySidebarState(); } catch (_) { /* best-effort */ }
+    }
   });
 
   TripDialed.register('globalSetSidebarItemVisibility', function (tabId, visible) {

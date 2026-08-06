@@ -50,5 +50,6 @@ celestialPanelMount/<@http://127.0.0.1:3000/:94061:27
 - user profile full panel, can we fix some misalginemtns and offset buttons? see agents.md how to do it
 - user profile condesded version can we improve this? remove dummy data and do not have the edit or sign out there. let´s keep it simple
 
-- let´s make the sidebar more configurtable. ake the sidebar auto hide, in the configuratio (...) option , we need a toggle where we fixed the sidebar (at it is now) or autohide it and autoshow it.  add an option on the preferences -> sidebar on or off , and we can see teh configuration of the sidebar also tehre (right panel as always, with the same info as wehn we click (...)- also it would be nice if allow the sidebar to have ´text as well´ if we show text we need to increase teh width of the sidebar.
+- [x] Configurable sidebar: fixed/auto-hide toggle in ⋯ menu + Preferences → Sidebar (on/off + auto-hide + show labels + sidebar-buttons list) + labels widen the rail (td_sidebar_enabled / td_sidebar_behavior / td_sidebar_labels).
+- [x] Dashboard ⚙️ Customize now also opens Preferences (footer button) + carries a working "Show sidebar" switch (dashboard recovery path); sidebar now defaults to OFF for basic users (tier-aware default, explicit td_sidebar_enabled still wins).
 

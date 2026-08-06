@@ -341,6 +341,84 @@
       _openWidgetsPanel();
     });
     menu.appendChild(footer);
+
+    // Second footer action: open Preferences from the same Customize
+    // button. Routes through the canonical globalOpenPreferencesModal
+    // seam (which mounts the inspector Preferences panel); falls back to
+    // a direct panel mount when the modal opener is unavailable.
+    var prefFooter = document.createElement('button');
+    prefFooter.type = 'button';
+    prefFooter.className = 'rail-ctx-item dwc-footer';
+    prefFooter.textContent = '🎨 ' + _t('dashboard.customize.preferences', 'Open Preferences');
+    prefFooter.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      menu._dismiss();
+      _openPreferences();
+    });
+    menu.appendChild(prefFooter);
+  }
+
+  // Open the Preferences panel via the canonical seam. globalOpenPreferencesModal
+  // (PreferencesPanel.mjs) routes to the inspector Preferences panel when the
+  // right inspector is available; fall back to a direct mount, then to the
+  // global show-panel seam (mirrors the _openWidgetsPanel fallback chain).
+  function _openPreferences() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('general');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'general' });
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ── Sidebar settings block — mirrors the rail ⋯ menu ──────────────
+  // The dashboard Customize popover carries the same "Show sidebar" switch
+  // as the ⋯ rail menu, so a basic user (whose sidebar is now hidden by
+  // default) can restore it right from the dashboard without hunting for
+  // the floating ☰ reopen tab. Routes through the same globalSetSidebarEnabled
+  // seam so every surface stays in sync.
+  function _appendSidebarBlock(menu) {
+    var title = document.createElement('div');
+    title.className = 'rail-ctx-title';
+    title.textContent = _t('dashboard.customize.sidebarTitle', 'Sidebar');
+    menu.appendChild(title);
+
+    var isEnabled = (typeof window !== 'undefined' && typeof window.globalIsSidebarEnabled === 'function')
+      ? window.globalIsSidebarEnabled() : true;
+
+    var item = document.createElement('div');
+    item.className = 'rail-ctx-item rail-ctx-item--setting';
+
+    var labelEl = document.createElement('span');
+    labelEl.className = 'rail-ctx-label';
+    labelEl.textContent = _t('dashboard.customize.sidebar', 'Show sidebar');
+
+    var sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'rail-ctx-switch';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', isEnabled ? 'true' : 'false');
+    sw.setAttribute('aria-label', labelEl.textContent);
+    sw.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var next = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', next ? 'true' : 'false');
+      if (typeof window !== 'undefined' && typeof window.globalSetSidebarEnabled === 'function') {
+        window.globalSetSidebarEnabled(next);
+      }
+    });
+
+    item.appendChild(labelEl);
+    item.appendChild(sw);
+    menu.appendChild(item);
   }
 
   // Same resolution chain as the ⚙️ pill's pre-popover fallback.
@@ -371,6 +449,10 @@
     title.className = 'rail-ctx-title';
     title.textContent = _t('dashboard.customize.title', 'Customize dashboard');
     menu.appendChild(title);
+
+    // Sidebar settings block (Show sidebar switch) — the dashboard
+    // recovery path for a hidden sidebar (basic users default to hidden).
+    _appendSidebarBlock(menu);
 
     var focusGrid = document.getElementById('dw-focus-grid');
     var secGrid = document.getElementById('dw-secondary-grid');
