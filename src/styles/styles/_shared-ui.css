@@ -432,11 +432,11 @@
   display: block;
   box-sizing: border-box;
   padding: 12px 14px;
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(11, 16, 33, 0.85) 40%, rgba(16, 185, 129, 0.09) 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent) 0%, color-mix(in srgb, var(--card, #111a2e) 85%, transparent) 40%, color-mix(in srgb, var(--accent-green, #10b981) 9%, transparent) 100%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(6, 182, 212, 0.28);
-  border-top: 1px solid rgba(6, 182, 212, 0.45);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
   border-radius: var(--radius-lg, 16px);
   box-shadow: 0 12px 36px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
   animation: setupCardIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
@@ -466,9 +466,9 @@
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(16,185,129,0.15));
-  border: 1px solid rgba(6,182,212,0.38);
-  box-shadow: 0 0 12px rgba(6, 182, 212, 0.2);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent), color-mix(in srgb, var(--accent-green, #10b981) 15%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 38%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -516,9 +516,9 @@
 .setup-card-progress-badge {
   font-size: 10.5px;
   font-weight: 700;
-  color: #38bdf8;
-  background: rgba(6, 182, 212, 0.12);
-  border: 1px solid rgba(6, 182, 212, 0.3);
+  color: var(--accent-blue, #38bdf8);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
   padding: 1px 8px;
   border-radius: 999px;
   white-space: nowrap;
@@ -542,10 +542,10 @@
 .setup-card-progress-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #06b6d4, #10b981);
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--accent-green, #10b981));
   border-radius: 2px;
   transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
-  box-shadow: 0 0 8px rgba(6,182,212,0.35);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
 }
 
 .setup-card-progress-text {
@@ -578,18 +578,18 @@
 /* Per-task accent identity — colored left rail + soft tinted wash */
 .setup-card-task:nth-child(1) {
   animation-delay: 0.08s;
-  border-left-color: rgba(245,158,11,0.65);
-  background: linear-gradient(135deg, rgba(245,158,11,0.07), rgba(255,255,255,0.02) 55%);
+  border-left-color: color-mix(in srgb, var(--warning, #f59e0b) 65%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--warning, #f59e0b) 7%, transparent), rgba(255,255,255,0.02) 55%);
 }
 .setup-card-task:nth-child(2) {
   animation-delay: 0.16s;
-  border-left-color: rgba(239,68,68,0.65);
-  background: linear-gradient(135deg, rgba(239,68,68,0.07), rgba(255,255,255,0.02) 55%);
+  border-left-color: color-mix(in srgb, var(--critical, #ef4444) 65%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--critical, #ef4444) 7%, transparent), rgba(255,255,255,0.02) 55%);
 }
 .setup-card-task:nth-child(3) {
   animation-delay: 0.24s;
-  border-left-color: rgba(6,182,212,0.65);
-  background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(255,255,255,0.02) 55%);
+  border-left-color: color-mix(in srgb, var(--accent, #06b6d4) 65%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent), rgba(255,255,255,0.02) 55%);
 }
 
 @keyframes setupTaskIn {
@@ -602,25 +602,25 @@
   border-color: rgba(255,255,255,0.16);
   transform: translateX(2px);
 }
-.setup-card-task:nth-child(1):hover { border-color: rgba(245,158,11,0.45); }
-.setup-card-task:nth-child(2):hover { border-color: rgba(239,68,68,0.45); }
-.setup-card-task:nth-child(3):hover { border-color: rgba(6,182,212,0.45); }
+.setup-card-task:nth-child(1):hover { border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent); }
+.setup-card-task:nth-child(2):hover { border-color: color-mix(in srgb, var(--critical, #ef4444) 45%, transparent); }
+.setup-card-task:nth-child(3):hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent); }
 
 /* Icon accent glow on hover — mirrors the per-task tint */
 .setup-card-task:hover .setup-card-task-icon {
   transform: scale(1.1);
-  box-shadow: 0 0 12px rgba(6,182,212,0.25);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent);
 }
-.setup-card-task:nth-child(1):hover .setup-card-task-icon { box-shadow: 0 0 12px rgba(245,158,11,0.3); }
-.setup-card-task:nth-child(2):hover .setup-card-task-icon { box-shadow: 0 0 12px rgba(239,68,68,0.3); }
-.setup-card-task:nth-child(3):hover .setup-card-task-icon { box-shadow: 0 0 12px rgba(6,182,212,0.3); }
+.setup-card-task:nth-child(1):hover .setup-card-task-icon { box-shadow: 0 0 12px color-mix(in srgb, var(--warning, #f59e0b) 30%, transparent); }
+.setup-card-task:nth-child(2):hover .setup-card-task-icon { box-shadow: 0 0 12px color-mix(in srgb, var(--critical, #ef4444) 30%, transparent); }
+.setup-card-task:nth-child(3):hover .setup-card-task-icon { box-shadow: 0 0 12px color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
 
 .setup-card-task.completed {
   display: none;
 }
 
 .setup-card-task.completed .setup-card-task-icon {
-  background: rgba(16,185,129,0.15) !important;
+  background: color-mix(in srgb, var(--accent-green, #10b981) 15%, transparent) !important;
 }
 
 .setup-card-task-icon {
@@ -636,9 +636,9 @@
   transition: all 0.2s ease;
 }
 
-.setup-card-task:nth-child(1) .setup-card-task-icon { background: rgba(245,158,11,0.12); }
-.setup-card-task:nth-child(2) .setup-card-task-icon { background: rgba(239,68,68,0.12); }
-.setup-card-task:nth-child(3) .setup-card-task-icon { background: rgba(6,182,212,0.12); }
+.setup-card-task:nth-child(1) .setup-card-task-icon { background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent); }
+.setup-card-task:nth-child(2) .setup-card-task-icon { background: color-mix(in srgb, var(--critical, #ef4444) 12%, transparent); }
+.setup-card-task:nth-child(3) .setup-card-task-icon { background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent); }
 
 .setup-card-task-body {
   flex: 1;
@@ -714,35 +714,35 @@
 }
 
 .setup-card-task:nth-child(1) .setup-card-task-action {
-  border-color: rgba(245,158,11,0.45);
-  color: #fbbf24;
-  background: rgba(245,158,11,0.12);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent);
+  color: var(--warning, #fbbf24);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
 }
 .setup-card-task:nth-child(1) .setup-card-task-action:hover {
-  background: rgba(245,158,11,0.2);
-  border-color: rgba(245,158,11,0.7);
-  box-shadow: 0 4px 12px rgba(245,158,11,0.2);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 20%, transparent);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 70%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--warning, #f59e0b) 20%, transparent);
 }
 
 .setup-card-task:nth-child(2) .setup-card-task-action {
-  border-color: rgba(239,68,68,0.45);
+  border-color: color-mix(in srgb, var(--critical, #ef4444) 45%, transparent);
   color: #fca5a5;
-  background: rgba(239,68,68,0.12);
+  background: color-mix(in srgb, var(--critical, #ef4444) 12%, transparent);
 }
 .setup-card-task:nth-child(2) .setup-card-task-action:hover {
-  background: rgba(239,68,68,0.2);
-  border-color: rgba(239,68,68,0.7);
-  box-shadow: 0 4px 12px rgba(239,68,68,0.2);
+  background: color-mix(in srgb, var(--critical, #ef4444) 20%, transparent);
+  border-color: color-mix(in srgb, var(--critical, #ef4444) 70%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--critical, #ef4444) 20%, transparent);
 }
 
 .setup-card-task:nth-child(3) .setup-card-task-action {
-  border-color: rgba(6,182,212,0.4);
-  color: #22d3ee;
+  border-color: color-mix(in srgb, var(--accent, #06b6d4) 40%, transparent);
+  color: var(--accent-blue, #22d3ee);
 }
 .setup-card-task:nth-child(3) .setup-card-task-action:hover {
-  background: rgba(6,182,212,0.18);
-  border-color: rgba(6,182,212,0.65);
-  box-shadow: 0 4px 12px rgba(6,182,212,0.2);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent, #06b6d4) 65%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
 }
 
 .setup-card-task-action:focus-visible {
@@ -760,8 +760,8 @@
 }
 
 .setup-card-task.completed .setup-card-task-action {
-  background: rgba(16,185,129,0.12);
-  border-color: rgba(16,185,129,0.3);
+  background: color-mix(in srgb, var(--accent-green, #10b981) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent-green, #10b981) 30%, transparent);
   color: var(--success, #10b981);
 }
 

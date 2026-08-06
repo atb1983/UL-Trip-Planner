@@ -6098,7 +6098,7 @@ function tdWireLocationSearchValidation() {
         _acceptValidatedLocation(displayName);
         // Show a success indicator
         searchInput.dataset.validated = 'true';
-        searchInput.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+        searchInput.style.borderColor = 'color-mix(in srgb, var(--td-success, #10b981) 50%, transparent)';
         setTimeout(function () {
           searchInput.style.borderColor = '';
         }, 2000);

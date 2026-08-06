@@ -1,24 +1,4 @@
-# ✅ Completed (2026-08-06)
+Lifetime Stats
+Scout Level · Active since Jan 2024. this is fake
 
-- [x] **Preferences condensed — Jump to section** — Rows bumped to 44px touch targets with a tighter 4px gutter.
-- [x] **Preferences — surface pills** — Height roughly doubled, gap reduced 4→2px, eye icon is now a green-tinted badge with a red slash when hidden (not color-only).
-- [x] **Preferences — Configure button on every extension** — Every non-Pro-locked tile + table row gets ⚙️ Configure: dedicated config panels (inspiration/activities/notifications/network), key-requiring plugins open the API-keys sub-panel focused on their provider (weather→openweather, celestial→nasa, map→openrouteservice, geolocation→ipgeolocation), the rest open the detail sub-panel.
-- [x] **Network popover** — Removed "Browser data saver" / "App data saver" rows; added Database status row (polled from `GET /api/health`, 15s throttle) and a WiFi+Data / WiFi-only segmented toggle (44px buttons) wired to `NetworkMonitor.setMode`. Updated en/es i18n + shell tests.
-- [x] **Setup reminders stay dismissed permanently per account** — Removed the auto-clear that deleted dismissals when a condition temporarily resolved (e.g. plugin disabled → re-enabled with key still missing). Dismissals persist under `td_setup_banner_dismissed:<userId>` and are never cleared; added an in-session fallback when the account identity isn't resolved yet.
-- [x] **Sidebar section/button misalignments** — Separators pinned to a 1px flex-basis so the generic tablist `flex: 1 1 0` can't stretch them into gaps or repaint rows; compact badges moved inside the 34px row (`bottom: -2px`); labels-mode section headings given a deterministic 18px track + overflow guard (kept the pinned 8px/4px margin contract); de-escalated `!important` specificity inversions that shrank the Dashboard home pill; compact category divider glow softened to a clean hairline.
-- [x] **Sidebar map icon missing (app-wide)** — The 🗺️ world-map emoji (U+1F5FA) renders as garbage tofu on some systems (LastResort fallback). Replaced every usage — raw glyph and escaped forms (`\uD83D\uDDFA`, `\u{1F5FA}`) — with the universally-rendered 🌍 globe across 49 source files (rail, MapPanel/QuickMap, favourites/discovery, stats/achievements, widgets, i18n en/es, plugin catalog) + test pins; regenerated the plugin catalog. Zero U+1F5FA bytes remain in source or any `public/` output.
-- [x] **Skyline panel batch** — SHOW filter table-column fix + verified wiring, i18n'd cards summary strip, consolidated table CSS, event-card double-emoji fix, real-Wikipedia event-image lookups, and Plan Trip/📅 Calendar buttons matching the lunar full-panel detail pattern. Covered by 8 new assertions in `src/panels/panel-content.tests.js`.
-
-# Remaining
-
-
-
-## Favourites panel
-
-- it needs a reskin and make it not so dark; some animations and extra effects would be nice
-- the `<div class="panel-loc-preview fav-v2-loc-preview-has-img">…` height is not great — we need a min-height otherwise it gets squeezed in the scroll view
-- the `<div class="panel-bulk-bar show" id="fav-bulk-bar">…` has vertical alignment issues; the categories shouldn't be hardcoded — show the available ones with icons; make sure all the elements have the same height, are vertically centered, and in a row if possible
-- the `<div class="panel-field">… Category` select — we should have a shared list of categories, a single source of truth, shared with the discovery feature as well
-- Add Location option shows a way to add locations but it is not our canon. Our canon is the Set Home right panel — the Add Location option in the favourites panel should match it, for consistency
-
-- Lifetime Stats needs to be redo and reskin with useful info, charts etc. including the hero panel as we do with
+the stats full panel works but it has some duplicated data

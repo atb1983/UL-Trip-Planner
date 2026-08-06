@@ -39,7 +39,7 @@
 
   .dashboard-hero-card {
     background:
-      linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.04) 60%, transparent 100%),
+      linear-gradient(135deg, color-mix(in srgb, var(--accent-green, #10b981) 8%, transparent) 0%, color-mix(in srgb, var(--accent, #06b6d4) 4%, transparent) 60%, transparent 100%),
       var(--glass-strong, rgba(7, 10, 19, 0.75));
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--radius-xl, 20px);
@@ -63,20 +63,20 @@
     inset: 0 0 auto 0;
     height: 5px;
     background: linear-gradient(90deg,
-        var(--palette-success, #10b981) 0%,
-        var(--palette-cyan, #06b6d4) 50%,
-        var(--palette-blue, #3b82f6) 100%);
+        var(--accent-green, #10b981) 0%,
+        var(--accent, #06b6d4) 50%,
+        var(--accent-blue, #3b82f6) 100%);
     opacity: 0.95;
-    box-shadow: 0 0 18px rgba(16, 185, 129, 0.4);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent-green, #10b981) 40%, transparent);
   }
 
   /* Active-trip mode — warmer/energetic tones to signal "in progress" */
   .dashboard-hero-card.dashboard-hero-active {
     background:
-      linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(251, 146, 60, 0.10) 50%, rgba(244, 63, 94, 0.06) 100%),
+      linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent) 0%, color-mix(in srgb, var(--warning, #f59e0b) 10%, transparent) 50%, color-mix(in srgb, var(--critical, #ef4444) 6%, transparent) 100%),
       var(--glass-strong, rgba(7, 10, 19, 0.75));
-    border-color: rgba(6, 182, 212, 0.18);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(6, 182, 212, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.05);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.05);
   }
 
   .dashboard-hero-card.dashboard-hero-active::before {
@@ -86,7 +86,7 @@
         var(--critical, #ef4444) 100%);
     opacity: 0.95;
     box-shadow:
-      0 0 18px rgba(6, 182, 212, 0.4),
+      0 0 18px color-mix(in srgb, var(--accent, #06b6d4) 40%, transparent),
       0 0 18px rgba(245, 158, 11, 0.3);
   }
 
@@ -191,10 +191,14 @@
 
   /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
   .dashboard-resume-cta {
-    background: linear-gradient(135deg, var(--shell-chroma, #06b6d4) 0%, #0891b2 100%);
+    /* Deep accent fill: the tint accent is a "glow on dark" color, so a
+       filled button mixes it with the theme --bg to stay dark enough for
+       white text in every tint (rose/golden/ember map the accents to very
+       light colors — full-strength accent + #fff would fail contrast). */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 62%, var(--bg, #0b0f19)) 0%, color-mix(in srgb, var(--accent, #06b6d4) 45%, var(--bg, #0b0f19)) 100%);
     color: #fff;
-    border-color: rgba(6, 182, 212, 0.3);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--shell-chroma, #06b6d4) 40%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 40%, transparent);
   }
 
   .dashboard-resume-cta:hover {
@@ -208,10 +212,12 @@
      source order). The .warn variant below overrides it when a trip is
      active (destructive orange). */
   .dashboard-plan-cta {
-    background: linear-gradient(135deg, var(--palette-success, #10b981) 0%, #059669 100%);
+    /* Deep accent fill — same contrast contract as the resume CTA: the
+       tint accent mixed with the theme --bg stays dark enough for #fff. */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-green, #10b981) 62%, var(--bg, #0b0f19)) 0%, color-mix(in srgb, var(--accent-green, #10b981) 45%, var(--bg, #0b0f19)) 100%);
     color: #fff;
-    border-color: rgba(16, 185, 129, 0.35);
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+    border-color: color-mix(in srgb, var(--accent-green, #10b981) 35%, transparent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-green, #10b981) 30%, transparent);
   }
 
   .dashboard-plan-cta:hover {

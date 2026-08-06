@@ -40,7 +40,7 @@
        rail chrome. The first declaration is the opaque browser fallback;
        the token-aware color-mix declaration below is progressive enhancement. */
     background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, rgba(22, 34, 54, .99), rgba(10, 16, 29, 1)) !important;
-    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent)) !important;
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent), transparent 34%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent)) !important;
     border-right: 1px solid rgba(148, 163, 184, .2) !important;
     box-shadow: 20px 0 70px rgba(0, 0, 0, .18) !important;
     color: var(--palette-fg, #f8fafc) !important;
@@ -65,7 +65,7 @@
     inset: 0 0 auto;
     height: 180px;
     pointer-events: none;
-    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 68%);
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent), transparent 68%);
   }
   #shell-rail .rail-inner {
     display: flex !important;
@@ -137,14 +137,14 @@
   #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span,
   #shell-rail .rail-ctx-trigger[aria-expanded="true"] .rail-ctx-dots > span {
     background: #dff5ff;
-    box-shadow: 0 0 6px rgba(56, 189, 248, .55);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--accent-blue, #3b82f6) 55%, transparent);
   }
   @media (hover: hover) {
     #shell-rail .rail-ctx-trigger:hover {
       border-color: rgba(56, 189, 248, .4);
-      border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 40%, transparent);
-      background: linear-gradient(145deg, rgba(56, 189, 248, .16), rgba(6, 182, 212, .07));
-      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 4px 14px rgba(56, 189, 248, .12);
+      border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 40%, transparent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent-blue, #3b82f6) 16%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 7%, transparent));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 4px 14px color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent);
     }
     /* Staggered dot pop — each dot lifts and settles, middle first. */
     #shell-rail .rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(1) { animation: rail-ctx-pop .34s ease .02s; }
@@ -155,15 +155,15 @@
     transform: scale(.94);
   }
   #shell-rail .rail-ctx-trigger:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
     outline-offset: 2px;
   }
   /* Persistent accent while the visibility menu is open. */
   #shell-rail .rail-ctx-trigger[aria-expanded="true"] {
     border-color: rgba(56, 189, 248, .5);
-    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent);
-    background: linear-gradient(145deg, rgba(56, 189, 248, .2), rgba(6, 182, 212, .09));
-    box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 0 16px rgba(56, 189, 248, .18);
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 50%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent-blue, #3b82f6) 20%, transparent), color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 0 16px color-mix(in srgb, var(--accent-blue, #3b82f6) 18%, transparent);
   }
   @keyframes rail-ctx-pop {
     0%   { transform: translateY(0) scale(1); }
@@ -332,15 +332,15 @@
   @media (hover: hover) {
     #shell-rail .rail-tab:hover {
       color: var(--palette-fg, #f8fafc) !important;
-      background: linear-gradient(90deg, rgba(85, 224, 177, .1), rgba(56, 189, 248, .045)) !important;
-      border-left-color: rgba(85, 224, 177, .28) !important;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 4.5%, transparent)) !important;
+      border-left-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent) !important;
     }
   }
 
   /* Focus ring — visible per AGENTS.md §6 "Focus Indicator Visibility".
      distinct from hover state so keyboard users see the focused tab. */
   #shell-rail .rail-tab:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4) !important;
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4)) !important;
     outline-offset: -2px !important;
     border-radius: 4px !important;
   }
@@ -360,11 +360,11 @@
   /* Active tab — chroma-tinted left bar + brighter icon color. The
      aria-selected="true" attribute is the SR-accessible truth source. */
   #shell-rail .rail-tab[aria-selected="true"] {
-    color: var(--shell-chroma, #06b6d4) !important;
-    border-left-color: var(--shell-chroma, #06b6d4) !important;
-    background: rgba(85, 224, 177, .12) !important;
-    background: linear-gradient(90deg, rgba(85, 224, 177, .17), rgba(56, 189, 248, .055)) !important;
-    box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 18px rgba(56, 189, 248, .06);
+    color: var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    border-left-color: var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent) !important;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #06b6d4) 17%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 5.5%, transparent)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 18px color-mix(in srgb, var(--accent-blue, #3b82f6) 6%, transparent);
   }
 
   /* Shared icon containers give every destination a tactile visual anchor.
@@ -387,8 +387,8 @@
   }
   @media (hover: hover) {
     #shell-rail .rail-tab:hover .rail-icon-wrap {
-      border-color: rgba(85, 224, 177, .35);
-      background: linear-gradient(145deg, rgba(85, 224, 177, .16), rgba(56, 189, 248, .08));
+      border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 8%, transparent));
       box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .16);
       /* Keep the visual tile in the same hit-test position as its parent
          button. Translating the child on hover can make the pointer cross
@@ -398,10 +398,10 @@
     }
   }
   #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap {
-    border-color: rgba(85, 224, 177, .5);
-    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent);
-    background: linear-gradient(145deg, rgba(85, 224, 177, .24), rgba(56, 189, 248, .12));
-    box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 0 18px rgba(85, 224, 177, .1);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 50%, transparent);
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 50%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #06b6d4) 24%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 0 18px color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent);
   }
 
   /* Destination colors make the rail scannable at a glance. These are
@@ -463,7 +463,7 @@
     box-sizing: border-box;
   }
   #shell-rail .rail-tab[aria-selected="true"] .rail-badge {
-    background: rgba(56, 189, 248, .24);
+    background: color-mix(in srgb, var(--accent-blue, #3b82f6) 24%, transparent);
     color: #dff5ff;
   }
 
@@ -474,10 +474,10 @@
     background: rgba(255, 255, 255, 0.15) !important;
     color: var(--text-secondary, #94a3b8) !important;
   }
-  #shell-rail .rail-badge--green { background: rgba(85, 224, 177, .18) !important; color: #dffcf4 !important; border: 1px solid rgba(85, 224, 177, .3); }
+  #shell-rail .rail-badge--green { background: color-mix(in srgb, var(--accent-green, #10b981) 18%, transparent) !important; color: #dffcf4 !important; border: 1px solid color-mix(in srgb, var(--accent-green, #10b981) 30%, transparent); }
   #shell-rail .rail-badge--amber { background: rgba(251, 191, 36, .16) !important; color: #fff5d1 !important; border: 1px solid rgba(251, 191, 36, .3); }
   #shell-rail .rail-badge--purple { background: rgba(167, 139, 250, .16) !important; color: #eee7ff !important; border: 1px solid rgba(167, 139, 250, .3); }
-  #shell-rail .rail-badge--cyan { background: rgba(56, 189, 248, .16) !important; color: #dff5ff !important; border: 1px solid rgba(56, 189, 248, .3); }
+  #shell-rail .rail-badge--cyan { background: color-mix(in srgb, var(--accent-blue, #3b82f6) 16%, transparent) !important; color: #dff5ff !important; border: 1px solid color-mix(in srgb, var(--accent-blue, #3b82f6) 30%, transparent); }
 
   /* Inactive but tab-capable — explicit lower contrast so SR-paired
      sighted users see the inactive rail consistently. */
@@ -508,7 +508,7 @@
     border-left-color: rgba(85, 224, 177, .35) !important;
     border-radius: 14px !important;
     background: linear-gradient(135deg, rgba(85, 224, 177, .18), rgba(56, 189, 248, .09) 70%, rgba(255, 255, 255, .03)) !important;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 18%, transparent), color-mix(in srgb, #38bdf8 9%, transparent) 70%, color-mix(in srgb, white 3%, transparent)) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 18%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 9%, transparent) 70%, color-mix(in srgb, white 3%, transparent)) !important;
     color: var(--palette-fg, #f8fafc) !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .08);
   }
@@ -516,7 +516,7 @@
     width: 34px;
     height: 34px;
     flex-basis: 34px;
-    border-color: rgba(85, 224, 177, .28);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
     border-radius: 11px;
     background: rgba(4, 18, 30, .3);
   }
@@ -538,7 +538,7 @@
     #shell-rail .rail-tab[data-tab="overview"]:hover {
       border-color: rgba(85, 224, 177, .62) !important;
       background: linear-gradient(135deg, rgba(85, 224, 177, .25), rgba(56, 189, 248, .12)) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent), color-mix(in srgb, #38bdf8 12%, transparent)) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 25%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 12%, transparent)) !important;
     }
   }
   /* Selected home pill — the default state on the dashboard canvas. The
@@ -1259,7 +1259,7 @@
     color: var(--text-primary, #f8fafc);
   }
   .rail-ctx-item:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
     outline-offset: -2px;
   }
   .rail-ctx-item[aria-disabled="true"] {
@@ -1345,7 +1345,7 @@
     background: rgba(255, 255, 255, 0.06);
   }
   #shell-rail .rail-ctx-trigger:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
     outline-offset: -2px;
   }
 
@@ -1404,7 +1404,7 @@
     left: 17px;
   }
   .rail-ctx-switch:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
     outline-offset: 1px;
   }
   .rail-ctx-hint {

@@ -481,17 +481,12 @@
           else if (savedColorTint === 'honey' || savedColorTint === 'saffron') { savedColorTint = 'golden'; try { localStorage.setItem('pref_color_tint', 'golden'); } catch (_) {} }
           else if (savedColorTint === 'pearl') { savedColorTint = 'fog'; try { localStorage.setItem('pref_color_tint', 'fog'); } catch (_) {} }
           else if (savedColorTint === 'cream') { savedColorTint = 'warm'; try { localStorage.setItem('pref_color_tint', 'warm'); } catch (_) {} }
+          // 2026-08: the Unsplash Adventures photo-background mode was removed.
+          else if (savedColorTint === 'unsplash') { savedColorTint = 'default'; try { localStorage.setItem('pref_color_tint', 'default'); } catch (_) {} }
           if (savedColorTint) {
             if (savedColorTint === 'tod') {
               // Time of Day mode: no static tint, show the backdrop when dashboard loads
               document.documentElement.removeAttribute('data-color-tint');
-            } else if (savedColorTint === 'unsplash') {
-              // Unsplash mode: restore the saved photo as body background
-              document.documentElement.removeAttribute('data-color-tint');
-              var savedUrl = localStorage.getItem('pref_unsplash_url') || '';
-              if (savedUrl) {
-                document.body.style.background = 'linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url(' + savedUrl + ') center/cover no-repeat fixed';
-              }
             } else {
               document.documentElement.setAttribute('data-color-tint', savedColorTint);
             }

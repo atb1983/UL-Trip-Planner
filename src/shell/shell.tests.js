@@ -1202,10 +1202,10 @@ async function runTests() {
       && /justify-content:\s*center;/.test(taskActionBlock)
       && /line-height:\s*1;/.test(taskActionBlock),
       'setup task action is vertically centered (margin reset + inline-flex centering, no legacy margin-top leak)');
-    t.assert(/background: linear-gradient\(135deg, rgba\(6,182,212,0.08\)/.test(sharedUiSrc)
-      && /setup-card-task:nth-child\(1\):hover \{ border-color: rgba\(245,158,11,0.45\)/.test(sharedUiSrc)
-      && /setup-card-task:hover \.setup-card-task-icon[\s\S]*box-shadow: 0 0 12px rgba\(6,182,212,0.25\);/.test(sharedUiSrc),
-      'setup tasks carry per-task accent washes, accent hover rails, and an icon glow');
+    t.assert(/background: linear-gradient\(135deg, color-mix\(in srgb, var\(--accent, #06b6d4\) 8%, transparent\)/.test(sharedUiSrc)
+      && /setup-card-task:nth-child\(1\):hover \{ border-color: color-mix\(in srgb, var\(--warning, #f59e0b\) 45%, transparent\)/.test(sharedUiSrc)
+      && /setup-card-task:hover \.setup-card-task-icon[\s\S]*box-shadow: 0 0 12px color-mix\(in srgb, var\(--accent, #06b6d4\) 25%, transparent\);/.test(sharedUiSrc),
+      'setup tasks carry per-task accent washes, accent hover rails, and an icon glow — token-driven so the selected theme re-tints them');
     const footerDismissBlock = cssBlock('.setup-card-footer-dismiss');
     t.assert(/height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
       && /min-height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
@@ -1284,6 +1284,43 @@ async function runTests() {
     const stylesHtml = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'Styles.html'), 'utf8');
     t.assert(stylesHtml.includes('color-mix(in srgb, var(--bg, #0b0f19)'),
       'generated Styles.html contains tint-derived surfaces (sync:styles ran)');
+  });
+
+  // ─── Theme adaptivity: the setup card, sidebar rail, and dashboard hero
+  // must follow the selected color tint (html[data-color-tint]) instead of
+  // hardcoded brand mint/cyan. Chrome accents ride the per-tint --accent /
+  // --accent-blue / --accent-green tokens (with hex fallbacks so pre-tint
+  // themes and unsplash/tod mode keep the default cyan look), while
+  // --shell-chroma stays mode-owned and merely falls back to the tint
+  // accent when no shell mode is active. ──────────────────────────────────
+  await tester.group('theme adaptivity: setup card + sidebar + hero accents follow the selected tint', (t) => {
+    const railHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+    const dashHtml = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'DashboardView.html'), 'utf8');
+    const sharedUi = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_shared-ui.css'), 'utf8');
+    // Sidebar rail — chrome washes and selected/hover states are accent-token driven.
+    t.assert(/color-mix\(in srgb, var\(--accent, #06b6d4\) 13%, transparent\), transparent 34%\)/.test(railHtml),
+      'rail background radial wash follows the selected theme accent');
+    t.assert(/background: linear-gradient\(90deg, color-mix\(in srgb, var\(--accent, #06b6d4\) 10%, transparent\), color-mix\(in srgb, var\(--accent-blue, #3b82f6\) 4.5%, transparent\)\) !important/.test(railHtml)
+      && /border-left-color: color-mix\(in srgb, var\(--accent, #06b6d4\) 28%, transparent\) !important/.test(railHtml),
+      'rail tab hover accents are theme-token driven (no hardcoded mint)');
+    t.assert(/color-mix\(in srgb, var\(--accent-green, #10b981\) 18%, transparent\) !important/.test(railHtml),
+      'rail green badge follows the theme green accent');
+    t.assert(railHtml.includes('var(--shell-chroma, var(--accent, #06b6d4))'),
+      'rail chrome falls back to the theme accent when no shell mode overrides --shell-chroma');
+    // Dashboard hero card — wash, top line, and active state all token driven.
+    t.assert(/\.dashboard-hero-card \{[\s\S]*color-mix\(in srgb, var\(--accent-green, #10b981\) 8%, transparent\)/.test(dashHtml),
+      'hero card wash follows the theme green/cyan accents');
+    t.assert(/\.dashboard-hero-card::before \{[\s\S]*var\(--accent-green, #10b981\) 0%,[\s\S]*var\(--accent, #06b6d4\) 50%,[\s\S]*var\(--accent-blue, #3b82f6\) 100%\)/.test(dashHtml),
+      'hero top line uses per-tint accents (green → accent → blue)');
+    t.assert(/\.dashboard-hero-card\.dashboard-hero-active \{[\s\S]*color-mix\(in srgb, var\(--warning, #f59e0b\) 10%, transparent\)/.test(dashHtml),
+      'active-trip hero washes use semantic tokens so they re-tint with the theme');
+    // Setup card (progressive-setup-card) — card surface + task identity accents token driven.
+    t.assert(/\.setup-card \{[\s\S]*color-mix\(in srgb, var\(--accent, #06b6d4\) 14%, transparent\) 0%, color-mix\(in srgb, var\(--card, #111a2e\) 85%, transparent\)/.test(sharedUi),
+      'setup card gradient rides the per-tint accent + card tokens');
+    t.assert(/\.setup-card-task:nth-child\(3\) \{[\s\S]*border-left-color: color-mix\(in srgb, var\(--accent, #06b6d4\) 65%, transparent\)/.test(sharedUi),
+      'setup task identity rails are theme-token driven');
+    t.assert(/\.setup-card-task:nth-child\(1\) .setup-card-task-action \{[\s\S]*color: var\(--warning, #fbbf24\)/.test(sharedUi),
+      'setup task action colors follow semantic tokens');
   });
 
   // ─── Home (Dashboard) rail tab: chroma-tinted anchor pill (pure CSS) ──
@@ -2428,10 +2465,10 @@ async function runTests() {
       && railHtml.includes('.rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(2)'),
       'Rail.html animates the ⋯ dots with a staggered pop on hover (middle dot first)');
     t.assert(railHtml.includes('#shell-rail .rail-ctx-trigger[aria-expanded="true"]')
-      && railHtml.includes('color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent)'),
+      && railHtml.includes('color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 50%, transparent)'),
       'Rail.html keeps a chroma accent glow while the ⋯ menu is open (aria-expanded)');
     t.assert(railHtml.includes('#shell-rail .rail-ctx-trigger:focus-visible')
-      && railHtml.includes('outline: 2px solid var(--shell-chroma, #06b6d4)'),
+      && railHtml.includes('outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4))'),
       'Rail.html gives the ⋯ trigger a visible chroma focus ring');
     t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*rail-ctx-dots[\s\S]*animation: none/.test(railHtml),
       'Rail.html disables the ⋯ dot animation under prefers-reduced-motion');

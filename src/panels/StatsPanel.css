@@ -443,3 +443,253 @@
   .stats-mini-tile, .stats-summary-item{ transition: none; }
   .stats-mini-tile:hover, .stats-summary-item:hover{ transform: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   REDO (2026-08) — level-ring hero, charts grid, yearly + longest cards,
+   upgraded condensed drawer. Later rules win.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Level-ring hero (v2) ──────────────────────────────────────────── */
+.stats-hero-v2{
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  gap: 18px;
+}
+.stats-hero-ring{
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+}
+.stats-hero-ring svg{ position: absolute; inset: 0; }
+.stats-hero-ring-val{
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.stats-hero-ring-val b{
+  font-family: 'Outfit', sans-serif;
+  font-size: 17px;
+  font-weight: 850;
+  line-height: 1;
+  color: var(--text-primary, #f8fafc);
+}
+.stats-hero-ring-val span{
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: var(--text-tertiary, #64748b);
+}
+.stats-hero-body{ min-width: 0; }
+.stats-hero-v2 .stats-hero-title{ font-size: 16px; margin-bottom: 2px; }
+.stats-hero-next{
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  max-width: 300px;
+}
+.stats-hero-next b{ color: var(--accent, #06b6d4); font-family: 'Outfit', sans-serif; font-weight: 850; }
+.stats-hero-next-max{ color: var(--warning, #f59e0b); }
+.stats-hero-track{
+  display: block;
+  margin-top: 7px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.stats-hero-fill{
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--success, #10b981));
+  transition: width .6s ease;
+}
+.stats-hero-v2 .stats-hero-stats{
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  align-self: center;
+}
+.stats-hero-v2 .stats-hero-stats span{
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.stats-hero-v2 .stats-hero-stats strong{
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  color: var(--text-primary, #f8fafc);
+}
+
+/* ── Charts grid (2-up) ────────────────────────────────────────────── */
+.stats-chart-grid{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
+}
+
+/* ── Yearly totals + longest trips cards ──────────────────────────── */
+.stats-extras-grid{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
+}
+.stats-extras-empty{
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-tertiary, #64748b);
+}
+.stats-year-row{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+}
+.stats-year-row:last-child{ border-bottom: none; }
+.stats-year-lbl{
+  width: 40px;
+  flex-shrink: 0;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+}
+.stats-year-bar{
+  flex: 1;
+  min-width: 40px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.stats-year-bar i{
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--accent-purple, #a78bfa));
+  transition: width .5s ease;
+}
+.stats-year-val{
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+.stats-year-val-cyan{ color: var(--accent, #06b6d4); font-family: 'Outfit', sans-serif; font-weight: 850; }
+.stats-year-val-amber{ color: var(--warning, #f59e0b); font-family: 'Outfit', sans-serif; font-weight: 850; }
+
+.stats-longest-row{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.stats-longest-row:last-child{ border-bottom: none; }
+.stats-longest-rank{
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.stats-longest-body{ flex: 1; min-width: 0; }
+.stats-longest-name{
+  font-family: 'Outfit', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stats-longest-meta{
+  font-size: 9.5px;
+  color: var(--text-tertiary, #64748b);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stats-longest-km{
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 12px;
+  color: var(--accent, #06b6d4);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Condensed drawer — level pill + track + sparkline ────────────── */
+.stats-condensed-top{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stats-condensed-level{
+  margin-left: auto;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--accent, #06b6d4);
+  background: rgba(6, 182, 212, 0.10);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.stats-cd-track{
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  margin-top: 7px;
+  overflow: hidden;
+}
+.stats-cd-fill{
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--success, #10b981));
+  transition: width .6s ease;
+}
+.stats-condensed-spark{ padding: 0 16px 10px; }
+
+/* Responsive — collapse the 2-up grids */
+@media (max-width: 900px){
+  .stats-chart-grid,
+  .stats-extras-grid{ grid-template-columns: 1fr; }
+}
+@media (max-width: 560px){
+  .stats-hero-v2 .stats-hero-stats{ flex-direction: row; align-items: center; margin-left: 0; flex-wrap: wrap; }
+  .stats-hero-v2{ padding: 16px; }
+  .stats-year-row{ flex-wrap: wrap; }
+}
+
+/* Motion respect — cover the redo elements too */
+@media (prefers-reduced-motion: reduce){
+  .stats-hero-fill,
+  .stats-cd-fill,
+  .stats-year-bar i,
+  .stats-hero-ring svg circle{ transition: none; }
+}
