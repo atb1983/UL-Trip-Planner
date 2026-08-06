@@ -30,26 +30,37 @@ var HISTORY_PANEL_ID = 'trip-history';
 // namespace (js/trip-dialed-storage.mjs). Falls back to the legacy flat
 // keys while the adapter is unavailable so pre-namespace stored values
 // keep working, and retires the flat key on the next write via migrate.
-if (typeof _tdsGet === 'undefined') {
-function _tdsGet(key, fallback) {
-  try {
-    if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
-      var v = window.TripDialedStorage.get(key);
-      return v === undefined ? fallback : v;
+// PR-N bugfix: these .mjs panels bundle into ONE <script type="module">,
+// which runs in strict mode. Function declarations inside an if-block are
+// BLOCK-scoped in strict mode, so the previous `if (typeof _tdsGet ===
+// 'undefined') { function _tdsGet... function _tdsSet... }` guard never
+// made _tdsGet/_tdsSet visible at module scope → "_tdsSet is not defined"
+// ReferenceError when a user changed the view prefs (celestial/history
+// group/range toggles). var-assigned function expressions hoist to module
+// scope; the typeof guard still lets the first panel define the pair and
+// later panels (same concatenated module) reuse them.
+var _tdsGet = (typeof _tdsGet === 'undefined')
+  ? function (key, fallback) {
+      try {
+        if (window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+          var v = window.TripDialedStorage.get(key);
+          return v === undefined ? fallback : v;
+        }
+        return window.localStorage.getItem(key) || fallback;
+      } catch (_) { return fallback; }
     }
-    return window.localStorage.getItem(key) || fallback;
-  } catch (_) { return fallback; }
-}
-function _tdsSet(key, value) {
-  try {
-    if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
-      window.TripDialedStorage.set(key, value, { migrate: true });
-    } else {
-      window.localStorage.setItem(key, String(value));
+  : _tdsGet;
+var _tdsSet = (typeof _tdsSet === 'undefined')
+  ? function (key, value) {
+      try {
+        if (window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+          window.TripDialedStorage.set(key, value, { migrate: true });
+        } else {
+          window.localStorage.setItem(key, String(value));
+        }
+      } catch (_) {}
     }
-  } catch (_) {}
-}
-} // end if (typeof _tdsGet === 'undefined')
+  : _tdsSet;
 var S = typeof window !== 'undefined' ? window._sharedPanel : null;
 
 function _escH(s) {

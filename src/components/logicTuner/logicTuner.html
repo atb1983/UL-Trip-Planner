@@ -99,7 +99,10 @@
   window.preFetchGearLogicData = async function () {
     globalThis._Logger?.info("> [SYSTEM] Pre-fetching Gear Logic and Master Gear list...");
 
-    if (localStorage.getItem('has_seen_welcome_message') !== 'true') {
+    const welcomeSeenKey = (typeof window.getWelcomeSeenKey === 'function')
+      ? window.getWelcomeSeenKey()
+      : 'has_seen_welcome_message';
+    if (localStorage.getItem(welcomeSeenKey) !== 'true') {
       globalThis._Logger?.info("> [SYSTEM] Welcome dialog not completed yet. Skipping pre-fetch of gear logic and library.");
       window.cachedRichGearLibrary = [];
       return;

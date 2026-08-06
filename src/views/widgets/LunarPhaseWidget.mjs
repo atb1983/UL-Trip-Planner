@@ -278,8 +278,16 @@
     var phaseKey = String(data.phase || '').toLowerCase();
     var emoji = LUNAR_EMOJI[phaseKey] || '🌙';
     var setText = function (sel, val) {
-      var el = slotEl.querySelector('[data-bind="' + sel + '"]');
-      if (el) el.textContent = String(val);
+      // data-bind="<sel>" may appear multiple times in the template
+      // (header meta, mini preview, hero copy) — fill ALL of them, not
+      // just the first match, so no "--%" placeholder survives.
+      var els = slotEl.querySelectorAll('[data-bind="' + sel + '"]');
+      if (els && els.length) {
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (el) el.textContent = String(val);
+        }
+      }
     };
     // Fade transition between moon phases — use a class so the state stays
     // stylesheet-driven and respects prefers-reduced-motion.

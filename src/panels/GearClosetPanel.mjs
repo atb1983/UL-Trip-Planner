@@ -113,6 +113,11 @@
       +         '</div>'
       +       '</div>'
       +       '<div class="ov-divider"></div>'
+      +       '<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">'
+      +       '<input type="checkbox" class="gc-ov-clear" style="accent-color:var(--accent,#06b6d4);">'
+      +       'Remove existing data first'
+      +       '</label>'
+      +       '<div class="ov-divider"></div>'
       +       '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
       +       '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
       +       '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
@@ -486,6 +491,11 @@
     // Load defaults
     _onAll('.gc-ov-defaults', function () {
       if (typeof window.globalImportDefaultGear === 'function') {
+        var clearFirst = slotEl.querySelector('.gc-ov-clear');
+        if (clearFirst && clearFirst.checked) {
+          try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
+          window.cachedGearItems = undefined;
+        }
         window.globalImportDefaultGear().then(function () { slotEl._gearFetched = false; mount(slotEl); });
       }
     });

@@ -468,7 +468,10 @@
       }
 
       updateProgress(100, "Import completed!");
-      localStorage.setItem('has_seen_welcome_message', 'true');
+      localStorage.setItem(
+        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
+        'true'
+      );
 
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';

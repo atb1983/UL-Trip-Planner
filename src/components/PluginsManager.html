@@ -170,18 +170,10 @@
   };
 
   function globalApplyPlugins() {
-    // One-time migration (2026-08): the Hydration Tracker surfaces moved
-    // from the `nutrition` plugin into a dedicated `hydration` plugin.
-    // Preserve the intent of users who had explicitly disabled nutrition
-    // (which previously hid the hydration widget, Hydration tab, and AT
-    // Hydration panel) by seeding the new plugin off for them. Users who
-    // never touched nutrition get hydration enabled by default.
-    try {
-      if (localStorage.getItem('plugin_hydration') === null &&
-          localStorage.getItem('plugin_nutrition') === 'false') {
-        localStorage.setItem('plugin_hydration', 'false');
-      }
-    } catch (_) { /* best-effort migration */ }
+    // No one-time hydration migration is needed: there are no production
+    // users, so there is no prior `plugin_nutrition` state to preserve.
+    // `plugin_hydration` defaults to enabled and the onboarding preset
+    // seeds it per tier.
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';

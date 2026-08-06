@@ -276,9 +276,10 @@ in the gallery):
 | `slot-pack-weight` | *(missing from catalogue)* | added (`gearManager`) |
 
 The `hydration` split also moved the deployed Hydration sidebar tab and the
-active-trip Hydration panel from `nutrition` to the new `hydration` plugin, and
-added a one-time migration seeding `plugin_hydration = 'false'` for users who had
-explicitly disabled `nutrition` (so their prior choice is preserved).
+active-trip Hydration panel from `nutrition` to the new `hydration` plugin.
+There is no one-time migration seeding `plugin_hydration` from a prior
+`plugin_nutrition` value: with no production users there is no prior state to
+preserve, so `plugin_hydration` defaults to enabled (2026-08).
 
 **Remaining ambiguity (deliberate, allowlisted):**
 
