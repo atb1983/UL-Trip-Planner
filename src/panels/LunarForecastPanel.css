@@ -16,25 +16,26 @@
    ═════════════════════════════════════════════════════════════════════ */
 .lunar-hero{
   position:relative;display:flex;align-items:center;gap:20px;padding:24px;
-  background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(99,102,241,0.06));
-  border:1px solid rgba(6,182,212,0.2);border-radius:16px;margin-bottom:18px;
+  background:linear-gradient(135deg,rgba(99,102,241,0.22) 0%,rgba(15,23,42,0.92) 50%,rgba(6,182,212,0.18) 100%);
+  border:1px solid rgba(6,182,212,0.35);border-top:2px solid var(--accent,#06b6d4);border-radius:18px;margin-bottom:18px;
+  box-shadow:0 12px 36px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.15);
   animation:fadeInUp 0.5s ease-out
 }
 .lunar-hero-glyph{
   font-size:72px;line-height:1;width:88px;height:88px;border-radius:20px;
   display:flex;align-items:center;justify-content:center;
-  background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);
+  background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.45);
   animation:lunarPulse 3s ease-in-out infinite,lunarFloat 4s ease-in-out infinite;
-  position:relative;flex-shrink:0
+  position:relative;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.25)
 }
 .lunar-hero-glyph::after{
   content:"";position:absolute;inset:-8px;border-radius:24px;
-  background:radial-gradient(circle,rgba(6,182,212,0.15),transparent 70%);
+  background:radial-gradient(circle,rgba(6,182,212,0.2),transparent 70%);
   z-index:-1;animation:lunarPulse 3s ease-in-out infinite
 }
-.lunar-hero-phase{font-size:22px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;line-height:1.2}
-.lunar-hero-illum{font-size:32px;font-weight:800;color:var(--accent,#06b6d4);font-family:"Outfit",sans-serif;margin-top:2px}
-.lunar-hero-meta{font-size:12px;color:var(--text-secondary,#94a3b8);margin-top:6px;line-height:1.5}
+.lunar-hero-phase{font-size:24px;font-weight:850;color:#ffffff;font-family:"Outfit",sans-serif;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,0.5)}
+.lunar-hero-illum{font-size:34px;font-weight:850;color:#38bdf8;font-family:"Outfit",sans-serif;margin-top:2px;text-shadow:0 0 14px rgba(56,189,248,0.4)}
+.lunar-hero-meta{font-size:12px;color:#cbd5e1;margin-top:6px;line-height:1.5}
 .lunar-hero-hint{font-size:12px;color:var(--success,#10b981);font-weight:700;padding:4px 10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:999px;display:inline-block}
 .lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 
@@ -228,15 +229,78 @@
 /* ═════════════════════════════════════════════════════════════════════
    60-day pagination nav
    ═════════════════════════════════════════════════════════════════════ */
-.lunar-page-nav{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:10px;padding:0 0 10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
-/* AGENTS.md §4 — margin resets for consistent vertical alignment */
-.lunar-page-nav > *{margin-top:0;margin-bottom:0}
-.lunar-page-nav button,.lunar-page-nav span{margin:0}
-.lunar-page-btn{display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 10px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:700;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;white-space:nowrap;font-family:inherit;line-height:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.lunar-page-btn:hover:not(:disabled){background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.3);color:var(--accent,#06b6d4);transform:translateY(-1px);box-shadow:0 2px 8px rgba(6,182,212,0.1)}
-.lunar-page-btn--disabled,.lunar-page-btn:disabled{opacity:0.3;cursor:default;filter:none;transform:none}
-.lunar-page-btn--right{justify-content:flex-end}
-.lunar-page-label{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px;font-size:10px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.15);border-radius:999px;white-space:nowrap;line-height:1;flex-shrink:0}
+.lunar-page-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+.lunar-page-nav > * { margin-top: 0; margin-bottom: 0; }
+.lunar-page-nav button, .lunar-page-nav span { margin: 0; }
+.lunar-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: 'Outfit', sans-serif;
+  letter-spacing: 0.3px;
+  border: 1px solid rgba(6, 182, 212, 0.38);
+  background: rgba(6, 182, 212, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  line-height: 1;
+}
+.lunar-page-btn:hover:not(:disabled) {
+  background: rgba(6, 182, 212, 0.32);
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+}
+.lunar-page-btn--disabled, .lunar-page-btn:disabled {
+  opacity: 0.35;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.5);
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+  box-shadow: none;
+}
+.lunar-page-btn--right { justify-content: center; }
+.lunar-page-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  font-size: 11px;
+  font-weight: 850;
+  font-family: 'Outfit', sans-serif;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  border-radius: 999px;
+  white-space: nowrap;
+  line-height: 1;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+}
 
 /* ═════════════════════════════════════════════════════════════════════
    External resource links (detail subpanel)

@@ -1,64 +1,93 @@
-/* CelestialOutlookPanel.css — extracted inline styles for AGENTS.md compliance */
-
 /* ── Filter hidden state (class-based, avoids inline style display clash) ── */
 .cel-filter-hidden { display: none !important; }
 
-/* ── Condensed: section list ───────────────────────────────────── */
-.cel-v2-section-list { display: flex; flex-direction: column; gap: 8px; }
+/* ── Cosmic Hero Banner & Root Styling ───────────────────────────── */
+.cel-full-root {
+    padding: 18px 20px 24px;
+    font-family: 'Inter', sans-serif;
+    background: linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(15,23,42,0.94) 40%, rgba(6,182,212,0.1) 100%);
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.14);
+}
 
-/* ── Full view root ─────────────────────────────────────────────── */
-.cel-full-root { padding: 16px 20px 24px; font-family: 'Inter', sans-serif; }
+.cel-hero-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    background: linear-gradient(135deg, rgba(99,102,241,0.28) 0%, rgba(15,23,42,0.88) 50%, rgba(6,182,212,0.24) 100%);
+    border: 1px solid rgba(99,102,241,0.45);
+    border-top: 2px solid #a78bfa;
+    box-shadow: 0 8px 30px rgba(99,102,241,0.22), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+
+/* ── Condensed: section list ───────────────────────────────────── */
+.cel-v2-section-list { display: flex; flex-direction: column; gap: 10px; }
 
 /* ── Condensed: event list item ─────────────────────────────────── */
 .cel-mini-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 10px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
-    border-radius: 10px;
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: all 0.2s ease;
+}
+.cel-mini-row:hover {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(6,182,212,0.45);
+    transform: translateX(2px);
 }
 .cel-mini-row-ava {
-    width: 32px; height: 32px;
-    border-radius: 8px;
+    width: 36px; height: 36px;
+    border-radius: 10px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 16px;
+    font-size: 18px;
     flex-shrink: 0;
+    background: rgba(6,182,212,0.15);
+    border: 1px solid rgba(6,182,212,0.3);
 }
 .cel-mini-body { flex: 1; min-width: 0; }
 .cel-mini-title {
-    font-size: 12px; font-weight: 800;
-    color: var(--text-primary, #f8fafc);
+    font-size: 13px; font-weight: 800;
+    color: #ffffff;
     font-family: 'Outfit', sans-serif;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cel-mini-sub {
-    font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
+    font-size: 10.5px;
+    color: #cbd5e1;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cel-mini-date {
-    font-size: 10px; font-weight: 700;
-    color: var(--accent, #06b6d4);
+    font-size: 10.5px; font-weight: 800;
+    color: #38bdf8;
     flex-shrink: 0; white-space: nowrap;
+    text-shadow: 0 0 8px rgba(56,189,248,0.3);
 }
 
 /* ── Condensed: "Tonight's Sky" section ──────────────────────────── */
-.cel-sky-section { padding: 12px 20px 4px; }
+.cel-sky-section { padding: 12px 0 4px; }
 .cel-sky-title {
-    font-size: 11px; font-weight: 700;
-    color: var(--text-secondary, #94a3b8);
+    font-size: 11px; font-weight: 800;
+    color: #cbd5e1;
     text-transform: uppercase; letter-spacing: 0.8px;
     margin-bottom: 8px;
 }
-.cel-sky-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cel-sky-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cel-sky-tile {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; padding: 6px 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 8px 12px;
+    transition: background 0.2s ease;
+}
+.cel-sky-tile:hover {
+    background: rgba(255,255,255,0.09);
+    border-color: rgba(6,182,212,0.35);
 }
 .cel-sky-tile-label { font-size: 10px; color: var(--text-secondary, #94a3b8); }
 .cel-sky-tile-val {

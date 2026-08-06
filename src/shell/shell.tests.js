@@ -1265,14 +1265,14 @@ async function runTests() {
     t.assert(!!pill, 'Rail.html defines a [data-tab="overview"] home-pill rule');
     if (pill) {
       const block = pill[1];
-      t.assert(/border-radius:\s*12px/.test(block),
-        'home pill is rounded (12px)');
+      t.assert(/border-radius:\s*14px/.test(block),
+        'home pill is rounded (14px)');
       t.assert(/color-mix\(in srgb, var\(--shell-chroma/.test(block),
         'home pill tint derives from --shell-chroma (theme-aware, no new palette)');
-      t.assert(/rgba\(6,\s*182,\s*212,\s*0\.12\)/.test(block),
-        'home pill keeps an rgba fallback before the color-mix tint (browser floor)');
-      t.assert(!/min-width|min-height/.test(block),
-        'home pill does not shrink the 44px touch target (geometry stays inherited from .rail-tab)');
+      t.assert(/rgba\(85,\s*224,\s*177,\s*\.18\)/.test(block),
+        'home pill keeps an rgba gradient fallback before the color-mix tint (browser floor)');
+      t.assert(/min-height:\s*56px/.test(block),
+        'home anchor has the larger mockup-inspired card height');
       t.assert(!/transition:/.test(block),
         'home pill adds no new transition (reduced-motion rule already kills rail transitions)');
     }
@@ -2202,24 +2202,34 @@ async function runTests() {
     t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
       'Rail.html shows icon labels when .sidebar-labels is active');
     t.assert(railHtml.includes('.rail-section-label')
-      && railHtml.includes('rail-section-label-short'),
-      'Rail.html styles expanded section labels and compact section markers');
+      && railHtml.includes('rail-section-label-short')
+      && railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips'),
+      'Rail.html styles expanded section labels and a subtle compact grouping marker');
     t.assert(railMountsSrc.includes('rail-section-label-full')
-      && railMountsSrc.includes("sectionLabelHtml('command', 'Command center'")
-      && railMountsSrc.includes("sectionLabelHtml('plan', 'Plan & prepare'")
-      && railMountsSrc.includes("sectionLabelHtml('explore', 'Explore & review'"),
+      && railMountsSrc.includes("sectionLabelHtml('Command center', 'CC'")
+      && railMountsSrc.includes("sectionLabelHtml('Plan & prepare', 'PP'")
+      && railMountsSrc.includes("sectionLabelHtml('Explore & review', 'ER'"),
       'RailMounts renders named dashboard sections instead of empty grouping gaps');
     t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
       && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
-      && railHtml.includes('position: static !important'),
+      && railHtml.includes('position: static !important')
+      && /rail-icon-wrap[\s\S]*rail-tab-label/.test(railMountsSrc),
       'labels mode places badges in flow after the icon while compact mode anchors them to the icon wrapper');
+    t.assert(/\.rail-badge[\s\S]*right:\s*-4px[\s\S]*bottom:\s*-3px/.test(railHtml)
+      && /sidebar-labels #shell-rail[\s\S]*\.rail-badge[\s\S]*position: static/.test(railHtml),
+      'badge CSS pins compact badges to the icon corner and resets them into label-mode flow');
     // The rail surface must remain readable over the canvas in auto-hide
     // mode: keep its token-aware gradient strongly opaque instead of the
     // old 60% → 20% wash that made the sidebar look transparent.
-    const railSurfaceFallback = 'background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.78) 100%) !important;';
-    const railSurfaceToken = 'background: linear-gradient(90deg, color-mix(in srgb, var(--bg, #0b0f19) 90%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 78%, transparent) 100%) !important;';
+    const railSurfaceFallback = 'linear-gradient(180deg, rgba(22, 34, 54, .99), rgba(10, 16, 29, 1))';
+    const railSurfaceToken = 'linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent))';
     t.assert(railHtml.includes(railSurfaceFallback) && railHtml.includes(railSurfaceToken),
-      'Rail.html uses the exact stronger token-aware surface gradient for sidebar readability');
+      'Rail.html uses the opaque mockup-inspired surface gradient for sidebar readability');
+    t.assert(railHtml.includes('linear-gradient(135deg, rgba(85, 224, 177, .18), rgba(56, 189, 248, .09)'),
+      'Rail.html gives the Dashboard home card the mockup green-to-cyan gradient');
+    t.assert(railHtml.includes('.rail-badge--green') && railHtml.includes('.rail-badge--amber')
+      && railHtml.includes('.rail-badge--purple'),
+      'Rail.html defines colored badge treatments for key destinations');
     t.assert(!railHtml.includes('rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 100%')
       && !railHtml.includes('var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%'),
       'Rail.html no longer uses the old low-opacity 60% → 20% surface gradient');

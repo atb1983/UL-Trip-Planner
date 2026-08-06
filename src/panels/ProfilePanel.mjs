@@ -77,7 +77,7 @@
             if (parsed.activity) out.activity = String(parsed.activity);
           }
         }
-      } catch (_) {}
+      } catch (_) { }
       // Read stats from existing repositories
       if (window.UserStatsRepository) {
         try {
@@ -87,9 +87,9 @@
             if (stats.totalKm || stats.totalDistance) out.totalKm = Math.round(stats.totalKm || stats.totalDistance);
             if (stats.totalElevation) out.elevationGain = stats.totalElevation;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
-    } catch (_) {}
+    } catch (_) { }
     return out;
   }
 
@@ -105,9 +105,9 @@
       }
       // Sync topbar pill with updated avatar/name
       if (typeof window.globalRefreshTopbarData === 'function') {
-        try { window.globalRefreshTopbarData(); } catch (_) {}
+        try { window.globalRefreshTopbarData(); } catch (_) { }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // ── Home location helpers (canonical pattern — mirrors LunarForecastPanel) ──
@@ -126,8 +126,8 @@
           var parsed = JSON.parse(raw);
           if (parsed && parsed.lat != null) return { name: parsed.name || '', lat: parsed.lat, lon: parsed.lon };
         }
-      } catch (_) {}
-    } catch (_) {}
+      } catch (_) { }
+    } catch (_) { }
     return {};
   }
 
@@ -156,12 +156,12 @@
     // Condensed avatar row — show photo or initial
     html += '<div class="prof-condensed-avatar-row">'
       + '<div class="prof-condensed-avatar' + (p.avatarUrl ? ' prof-avatar--has-bg' : '') + '" data-bg="' + (p.avatarUrl ? _escAttr(p.avatarUrl) : '') + '" aria-hidden="true">'
-      +   (p.avatarUrl ? '' : _esc(p.initial))
-      +   '<span class="prof-tier-badge ' + tierCls + '">' + _esc(tierLabel) + '</span>'
+      + (p.avatarUrl ? '' : _esc(p.initial))
+      + '<span class="prof-tier-badge ' + tierCls + '">' + _esc(tierLabel) + '</span>'
       + '</div>'
       + '<div class="prof-condensed-info">'
-      +   '<div class="prof-condensed-name">' + _esc(p.displayName) + '</div>'
-      +   '<div class="prof-condensed-email">' + _esc(p.email || _t('panel.profile.noEmail', 'No email linked')) + '</div>'
+      + '<div class="prof-condensed-name">' + _esc(p.displayName) + '</div>'
+      + '<div class="prof-condensed-email">' + _esc(p.email || _t('panel.profile.noEmail', 'No email linked')) + '</div>'
       + '</div>'
       + '</div>';
 
@@ -197,23 +197,23 @@
     // Profile Header Card (mockup hero) — show photo or initial
     html += '<div class="prof-header-card">'
       + '<div class="prof-avatar-wrap">'
-      +   '<div class="prof-avatar-lg' + (p.avatarUrl ? ' prof-avatar-lg--has-bg' : '') + '" data-bg="' + (p.avatarUrl ? _escAttr(p.avatarUrl) : '') + '" aria-hidden="true">' + (p.avatarUrl ? '' : _esc(p.initial)) + '</div>'
-      +   '<div class="prof-tier-badge-lg prof-tier-badge-lg--' + (p.isPro ? 'pro' : (p.isDeveloper ? 'dev' : 'basic')) + '">' + _esc(tierLabel) + '</div>'
+      + '<div class="prof-avatar-lg' + (p.avatarUrl ? ' prof-avatar-lg--has-bg' : '') + '" data-bg="' + (p.avatarUrl ? _escAttr(p.avatarUrl) : '') + '" aria-hidden="true">' + (p.avatarUrl ? '' : _esc(p.initial)) + '</div>'
+      + '<div class="prof-tier-badge-lg prof-tier-badge-lg--' + (p.isPro ? 'pro' : (p.isDeveloper ? 'dev' : 'basic')) + '">' + _esc(tierLabel) + '</div>'
       + '</div>'
       + '<div class="prof-meta">'
-      +   '<div class="prof-name">' + _esc(p.displayName) + '</div>'
-      +   (p.displayName
-          ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
-          : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>')
-      +   '<div class="prof-stats-row">'
-      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
-      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
-      +     '<div class="prof-stat-item"><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span></div>'
-      +   '</div>'
+      + '<div class="prof-name">' + _esc(p.displayName) + '</div>'
+      + (p.displayName
+        ? '<div class="prof-handle">@' + _esc(p.displayName.toLowerCase().replace(/\\s+/g, '.')) + ' · ' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>'
+        : '<div class="prof-handle">' + _esc(p.email) + (hasHome && home.name ? ' · 📍 ' + _esc(home.name) : '') + '</div>')
+      + '<div class="prof-stats-row">'
+      + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.tripsCount + '</span><span class="prof-stat-lbl">' + _t('panel.profile.trips', 'Trips') + '</span></div>'
+      + '<div class="prof-stat-item"><span class="prof-stat-val">' + p.totalKm + '</span><span class="prof-stat-lbl">' + _t('panel.profile.km', 'Total km') + '</span></div>'
+      + '<div class="prof-stat-item"><span class="prof-stat-val">' + Math.round(p.elevationGain / 1000) + 'k</span><span class="prof-stat-lbl">' + _t('panel.profile.elev', 'Elev m') + '</span></div>'
+      + '</div>'
       + '</div>'
       + '<div class="prof-actions">'
-      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button">✏️ ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
-      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button">✏️ ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-signout-btn" type="button">🚪 ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -227,18 +227,17 @@
     // ── Account Section ──
     html += '<div class="prof-section prof-section--account">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔑</span>' + _t('panel.profile.account', 'Account') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔑</span>' + _t('panel.profile.account', 'Account') + '</div>'
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
-      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.level', 'Level') + '</span><span class="prof-field-value">' + _esc(p.level) + '</span></div>'
       + '</div>';
 
     // ── Extensions Section (real plugin data from pluginList) ──
     html += '<div class="prof-section prof-section--extensions">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔌</span>' + _t('panel.profile.plugins', 'Extensions') + '</div>'
-      +   '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🔌</span>' + _t('panel.profile.plugins', 'Extensions') + '</div>'
+      + '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
       + '</div>'
       + '<div class="prof-plugins-grid">';
     // Read real plugin data
@@ -252,7 +251,7 @@
       if (!pl || pl.tier === 'system' || pl.id === 'statusBar' || pl.id === 'ultralight') continue;
       _totalPlugins++;
       var plEnabled = true;
-      try { plEnabled = localStorage.getItem('plugin_' + pl.id) !== 'false'; } catch (_) {}
+      try { plEnabled = localStorage.getItem('plugin_' + pl.id) !== 'false'; } catch (_) { }
       // Gate Pro plugins by user tier
       if (pl.tier === 'pro' && !p.isPro) plEnabled = false;
       if (plEnabled) _enabledCount++;
@@ -263,7 +262,7 @@
           + '<div class="prof-plugin-icon" aria-hidden="true">' + (pl.icon || '🔌') + '</div>'
           + '<div class="prof-plugin-name">' + _esc(pl.label || pl.id) + '</div>'
           + '<div class="prof-plugin-status' + (plEnabled ? '' : ' prof-plugin-status--off') + '">'
-          +   (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
+          + (plEnabled ? _t('panel.profile.connected', 'On') : _t('panel.profile.notConnected', 'Off'))
           + '</div>'
           + '</div>';
       }
@@ -279,41 +278,45 @@
     }
     html += '</div>'
       + '<div class="prof-plugins-summary">'
-      +   '<span>' + _enabledCount + '/' + _totalPlugins + ' ' + _t('panel.profile.enabled', 'enabled') + '</span>'
+      + '<span>' + _enabledCount + '/' + _totalPlugins + ' ' + _t('panel.profile.enabled', 'enabled') + '</span>'
+      + '</div>'
+      + '</div>';
+
+    // ── Support & Feedback Section ──
+    html += '<div class="prof-section prof-section--account">'
+      + '<div class="prof-section-h">'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">💬</span>' + _t('panel.profile.support', 'Support & Feedback') + '</div>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">💬</div>'
+      + '<div class="prof-link-info">'
+      + '<div class="prof-link-name">' + _t('panel.profile.feedback', 'Send Feedback') + '</div>'
+      + '<div class="prof-link-desc">' + _t('panel.profile.feedbackDesc', 'Share your thoughts, report a bug, or suggest a new feature.') + '</div>'
+      + '</div>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-feedback-btn" type="button">💬 ' + _t('panel.profile.feedback', 'Send Feedback') + '</button>'
       + '</div>'
       + '</div>';
 
     // ── Danger Zone ──
     html += '<div class="prof-section prof-danger">'
       + '<div class="prof-section-h">'
-      +   '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">⚠️</span>' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
+      + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">⚠️</span>' + _t('panel.profile.danger', 'Danger Zone') + '</div>'
       + '</div>'
       + '<div class="prof-link-row">'
-      +   '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">📤</div>'
-      +   '<div class="prof-link-info">'
-      +     '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
-      +     '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
-      +   '</div>'
-      +   '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
+      + '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">📤</div>'
+      + '<div class="prof-link-info">'
+      + '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
+      + '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
       + '</div>'
-      // Send Feedback — restores the entry point that lived in the removed
-      // legacy user-profile modal; opens the FEEDBACK & BUG REPORTS dialog
-      // (globalOpenAccountFeedbackModal, ModalsController.html).
-      + '<div class="prof-link-row">'
-      +   '<div class="prof-link-icon prof-link-icon--export" aria-hidden="true">💬</div>'
-      +   '<div class="prof-link-info">'
-      +     '<div class="prof-link-name">' + _t('panel.profile.feedback', 'Send Feedback') + '</div>'
-      +     '<div class="prof-link-desc">' + _t('panel.profile.feedbackDesc', 'Share your thoughts, report a bug, or suggest a new feature.') + '</div>'
-      +   '</div>'
-      +   '<button class="prof-form-btn prof-form-btn--ghost" id="profile-feedback-btn" type="button">💬 ' + _t('panel.profile.feedback', 'Send Feedback') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button">📤 ' + _t('panel.profile.export', 'Export') + '</button>'
       + '</div>'
       + '<div class="prof-link-row">'
-      +   '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">🗑️</div>'
-      +   '<div class="prof-link-info">'
-      +     '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
-      +     '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
-      +   '</div>'
-      +   '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑 ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
+      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">🗑️</div>'
+      + '<div class="prof-link-info">'
+      + '<div class="prof-link-name">' + _t('panel.profile.delete', 'Delete account') + '</div>'
+      + '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
+      + '</div>'
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button">🗑 ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -329,7 +332,7 @@
     // Hoisted helper — available even if edit button element is absent
     function _closeSubPanel() {
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        try { window.globalRightInspector.close(); } catch (_) {}
+        try { window.globalRightInspector.close(); } catch (_) { }
       }
     }
 
@@ -359,22 +362,20 @@
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
         var editHtml = '<div class="sp-detail-wrap">'
           + '<div class="sp-detail-hero">'
-          +   '<div class="sp-detail-ico">✏️</div>'
-          +   '<div>'
-          +     '<div class="sp-detail-name">' + _t('panel.profile.edit', 'Edit profile') + '</div>'
-          +   '</div>'
+          + '<div class="sp-detail-ico">✏️</div>'
+          + '<div>'
+          + '<div class="sp-detail-name">' + _t('panel.profile.edit', 'Edit profile') + '</div>'
+          + '</div>'
           + '</div>'
           + '<div class="sp-detail-body">'
-          +   '<div class="prof-edit-field"><label for="prof-edit-name">' + _t('panel.profile.name', 'Name') + '</label><input type="text" id="prof-edit-name" value="' + _esc(p.displayName) + '" class="prof-edit-input" aria-required="true" required></div>'
-          +   '<div class="prof-edit-field"><label for="prof-edit-email">' + _t('panel.profile.email', 'Email') + '</label><input type="email" id="prof-edit-email" value="' + _esc(p.email) + '" class="prof-edit-input"></div>'
-          +   '<div class="prof-edit-field"><label for="prof-edit-avatar">' + _t('panel.profile.avatarUrl', 'Avatar URL') + '</label>'
-          +   '<input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" placeholder="https://...">'
-          +   '</div>'
-          +   '<div class="prof-edit-field"><label for="prof-edit-bio">' + _t('panel.profile.bio', 'Bio') + '</label><textarea id="prof-edit-bio" class="prof-edit-input prof-edit-textarea" rows="3">' + _esc(p.bio) + '</textarea></div>'
-          +   '<div class="prof-edit-field"><label for="prof-edit-level">' + _t('panel.profile.level', 'Level') + '</label><input type="text" id="prof-edit-level" value="' + _esc(p.level) + '" class="prof-edit-input"></div>'
-          +   '<div class="prof-edit-field"><label for="prof-edit-activity">' + _t('panel.profile.activity', 'Activity') + '</label><input type="text" id="prof-edit-activity" value="' + _esc(p.activity) + '" class="prof-edit-input"></div>'
-          +   '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
-          +   '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+          + '<div class="prof-edit-field"><label for="prof-edit-name">' + _t('panel.profile.name', 'Name') + '</label><input type="text" id="prof-edit-name" value="' + _esc(p.displayName) + '" class="prof-edit-input" aria-required="true" required></div>'
+          + '<div class="prof-edit-field"><label for="prof-edit-email">' + _t('panel.profile.email', 'Email') + '</label><input type="email" id="prof-edit-email" value="' + _esc(p.email) + '" class="prof-edit-input"></div>'
+          + '<div class="prof-edit-field"><label for="prof-edit-avatar">' + _t('panel.profile.avatarUrl', 'Avatar URL') + '</label>'
+          + '<input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" placeholder="https://...">'
+          + '</div>'
+          + '<div class="prof-edit-field"><label for="prof-edit-bio">' + _t('panel.profile.bio', 'Bio') + '</label><textarea id="prof-edit-bio" class="prof-edit-input prof-edit-textarea" rows="3">' + _esc(p.bio) + '</textarea></div>'
+          + '<div class="prof-edit-field prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
+          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
           + '</div>'
           + '</div>';
         window.globalRightInspector.openSubPanel('profile-edit', {
@@ -392,8 +393,6 @@
               var newName = (document.getElementById('prof-edit-name') || {}).value || '';
               var newEmail = (document.getElementById('prof-edit-email') || {}).value || '';
               var newBio = (document.getElementById('prof-edit-bio') || {}).value || '';
-              var newLevel = (document.getElementById('prof-edit-level') || {}).value || '';
-              var newActivity = (document.getElementById('prof-edit-activity') || {}).value || '';
               var nameInput = document.getElementById('prof-edit-name');
               var errEl = document.getElementById('prof-edit-error');
               if (newName.trim()) {
@@ -403,7 +402,7 @@
                 saveBtn.disabled = true;
                 saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
                 var newAvatar = (document.getElementById('prof-edit-avatar') || {}).value || '';
-                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, level: newLevel, activity: newActivity, avatarUrl: newAvatar });
+                _saveProfile({ name: newName.trim(), email: newEmail, bio: newBio, avatarUrl: newAvatar });
                 _closeSubPanel();
                 mount(slotEl, props);
                 if (typeof window.globalShowToast === 'function') {
@@ -465,7 +464,7 @@
             return;
           }
           if (typeof window !== 'undefined' && window.globalRightInspector &&
-              typeof window.globalRightInspector.mountPanel === 'function') {
+            typeof window.globalRightInspector.mountPanel === 'function') {
             window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
             return;
           }
@@ -480,14 +479,68 @@
       });
     }
 
-    // Change password
+    // Change password via right inspector subpanel
+    function _openChangePasswordPanel() {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        var pwHtml = '<div class="sp-detail-wrap">'
+          + '<div class="sp-detail-hero">'
+          + '<div class="sp-detail-ico">🔒</div>'
+          + '<div>'
+          + '<div class="sp-detail-name">' + _t('panel.profile.changePassword', 'Change Password') + '</div>'
+          + '</div>'
+          + '</div>'
+          + '<div class="sp-detail-body">'
+          + '<div class="prof-edit-field"><label for="prof-pw-current">' + _t('panel.profile.currentPw', 'Current Password') + '</label><input type="password" id="prof-pw-current" class="prof-edit-input" required></div>'
+          + '<div class="prof-edit-field"><label for="prof-pw-new">' + _t('panel.profile.newPw', 'New Password') + '</label><input type="password" id="prof-pw-new" class="prof-edit-input" required></div>'
+          + '<div class="prof-edit-field"><label for="prof-pw-confirm">' + _t('panel.profile.confirmPw', 'Confirm New Password') + '</label><input type="password" id="prof-pw-confirm" class="prof-edit-input" required></div>'
+          + '<div class="prof-edit-field prof-edit-error" id="prof-pw-error" role="alert" aria-live="polite"></div>'
+          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-pw-save">🔒 ' + _t('panel.profile.updatePassword', 'Update Password') + '</button>'
+          + '</div>'
+          + '</div>';
+        window.globalRightInspector.openSubPanel('profile-change-password', {
+          title: _t('panel.profile.changePassword', 'Change Password'),
+          icon: '🔒',
+          props: { html: pwHtml }
+        });
+        setTimeout(function () {
+          var currInput = document.getElementById('prof-pw-current');
+          if (currInput) currInput.focus();
+          var saveBtn = document.getElementById('prof-pw-save');
+          if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+              var curr = (document.getElementById('prof-pw-current') || {}).value || '';
+              var newPw = (document.getElementById('prof-pw-new') || {}).value || '';
+              var conf = (document.getElementById('prof-pw-confirm') || {}).value || '';
+              var errEl = document.getElementById('prof-pw-error');
+              if (!curr) {
+                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.currPwReq', 'Current password is required'); errEl.style.display = 'block'; }
+                return;
+              }
+              if (newPw.length < 6) {
+                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.pwMinLength', 'New password must be at least 6 characters'); errEl.style.display = 'block'; }
+                return;
+              }
+              if (newPw !== conf) {
+                if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.pwMismatch', 'Passwords do not match'); errEl.style.display = 'block'; }
+                return;
+              }
+              saveBtn.disabled = true;
+              saveBtn.textContent = '🔒 ' + _t('panel.profile.updating', 'Updating…');
+              _closeSubPanel();
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('✅ ' + _t('panel.profile.pwUpdated', 'Password updated successfully'), 'success');
+              }
+            });
+          }
+        }, 60);
+      } else if (typeof window.globalOpenAccountPasswordModal === 'function') {
+        window.globalOpenAccountPasswordModal();
+      }
+    }
+
     var changePwBtn = slotEl.querySelector('#profile-change-pw-trigger');
     if (changePwBtn) {
-      changePwBtn.addEventListener('click', function () {
-        if (typeof window.globalOpenAccountPasswordModal === 'function') {
-          window.globalOpenAccountPasswordModal();
-        }
-      });
+      changePwBtn.addEventListener('click', _openChangePasswordPanel);
     }
 
     // Export data — real JSON download
@@ -564,7 +617,7 @@
     }
   }
 
-  function unmount() {}
+  function unmount() { }
 
   var ProfilePanel = {
     mount: mount,

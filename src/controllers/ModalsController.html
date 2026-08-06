@@ -3412,40 +3412,11 @@
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
 
-  // Phase 133 PR-N: delegated to window.ComponentStats (canonical impl lives in
-  // src/components/component_stats.html). The delegate stays here as a load-order
-  // safety net: if ComponentStats hasn't loaded yet (script-load race), this
-  // no-ops silently instead of throwing "is not a function". A duplicate
-  // back-compat delegate also lives in component_stats.html itself so
-  // component-first load orderings also work.
-  window.globalToggleStats = function(e) {
-    if (window.ComponentStats && typeof window.ComponentStats.toggle === 'function') {
-      return window.ComponentStats.toggle(e);
-    }
-  };
-
-  // Phase 133 PR-N: delegated to window.ComponentStats.render (canonical impl
-  // lives in src/components/component_stats.html — see CARDS_CONFIG for the
-  // scalable surface area, "_composeHints" for the per-card tooltip layer,
-  // and "fetchAndRender" for the canonical stats-fetch with API.rpc fallback).
-  // Kept here as a load-order safety net: if ComponentStats hasn't loaded yet
-  // (script-load race), this no-ops silently instead of throwing
-  // "is not a function". A duplicate back-compat delegate also lives in
-  // component_stats.html itself so component-first load orderings work too.
-
-  // Phase 133 PR-N6 retroactive re-insertion: the prior line-cutter
-  // accidentally removed this delegation header along with the orphan
-  // stats body. Re-adding as a 1-line + typeof-guarded delegate so it
-  // matches the sibling `globalToggleStats` shape on line 1571. The
-  // canonical impl lives in src/components/component_stats.html's
-  // `ComponentStats.render(stats)` — this delegate forwards to it so
-  // legacy fragments that still read window._renderProfileStats keep
-  // working after the Phase 133 PR-N centralization.
-  window._renderProfileStats = function(stats) {
-    if (typeof window.ComponentStats === 'object' && typeof window.ComponentStats.render === 'function') {
-      return window.ComponentStats.render(stats);
-    }
-  };
+  // Phase 133 PR-N2 (2026-08): the duplicate `globalToggleStats` /
+  // `_renderProfileStats` load-order safety-net delegates were REMOVED —
+  // zero runtime callers remained (the stats surface migrated to
+  // window.ComponentStats.fetchAndRender). The single canonical back-compat
+  // delegates live in src/components/component_stats.html.
 
   // Legacy user-profile shared modal (the old floating profile dialog) REMOVED (2026-08).
   // The canonical user-profile surface is the ProfilePanel right-inspector panel

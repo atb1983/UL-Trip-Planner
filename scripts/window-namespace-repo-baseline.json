@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T08:14:20.063Z",
+  "updated": "2026-08-06T08:26:11.097Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -514,7 +514,6 @@
       "__phase33TunerStubLogged",
       "__sharedModalStack",
       "__userIdentity",
-      "_renderProfileStats",
       "ensureClpStyles",
       "ensureLocV2Styles",
       "globalApplyDevBadgeToAvatars",
@@ -554,7 +553,6 @@
       "globalShowConfirmDialogV2",
       "globalShowMissingApiKeyModal",
       "globalShowSignOutConfirmModal",
-      "globalToggleStats",
       "globalUpdateCurrentLocationSidebarLabel",
       "globalUpdateUserAvatar",
       "globalUpdateUserInfo",
