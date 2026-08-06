@@ -10,10 +10,22 @@
 
   'use strict';
   var TEMPLATE =
-    '<div class="ov-card" id="ov-debrief-card">' +
-      '<div class="ov-card-head">' +
+    '<div class="ov-card widget" id="ov-debrief-card">' +
+      '<div class="ov-card-head w-h">' +
         '<div class="ov-card-title"><span aria-hidden="true">\uD83D\uDCC4</span> Trip Summary</div>' +
         '<span class="ov-badge success" data-bind="ov-debrief-badge">Completed</span>' +
+      '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview debrief-mini">' +
+        '<span class="mp-ico" aria-hidden="true">\uD83C\uDFD4\uFE0F</span>' +
+        '<span class="mp-k">Dist</span><span class="mp-v" data-bind="ov-mp-debrief-dist">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">\uD83D\uDCC5</span>' +
+        '<span class="mp-k">Days</span><span class="mp-v" data-bind="ov-mp-debrief-days">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">\uD83C\uDF92</span>' +
+        '<span class="mp-v" data-bind="ov-mp-debrief-packed">--/--</span>' +
       '</div>' +
       '<div class="ov-debrief-stats">' +
         '<div class="ov-debrief-stat success"><div class="k">Distance</div><div class="v" data-bind="ov-debrief-dist">--</div></div>' +
@@ -46,6 +58,9 @@
     setBind(slotEl, 'ov-debrief-asc', (debriefAsc ? debriefAsc : '--') + ' m');
     setBind(slotEl, 'ov-debrief-days', debriefDays ? String(debriefDays) : '--');
     setBind(slotEl, 'ov-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
+    setBind(slotEl, 'ov-mp-debrief-dist', (debriefDist ? debriefDist : '--') + ' km');
+    setBind(slotEl, 'ov-mp-debrief-days', debriefDays ? String(debriefDays) : '--');
+    setBind(slotEl, 'ov-mp-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
     var stateLabel = 'Not Started';
     try {
       if (typeof window !== 'undefined' && window.atDeriveTripState) {

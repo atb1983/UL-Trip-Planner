@@ -340,6 +340,28 @@ if (sidebarRefreshes !== 1 || Object.prototype.hasOwnProperty.call(JSON.parse(vi
   throw new Error('locked Hydration widget changed visibility or refreshed the sidebar badge');
 }
 
+// PR-N 2026-08: every registered active-trip widget must ship a designed
+// mini version (.widget-mini-preview block inside a .widget wrapper with a
+// .w-h header) so the ⋯ collapse menu / mini state shows a real mini card
+// instead of a cut-off full render. WidgetRegistry.setWidgetState preserves
+// exactly .w-h + .widget-mini-preview when collapsing.
+for (const atWidget of ['CelestialWidget', 'TodayWidget', 'TimerWidget', 'HydrationWidget', 'DebriefWidget', 'GearPackWidget']) {
+  const src = read('src/views/widgets/' + atWidget + '.mjs');
+  present(src, 'widget-mini-preview', atWidget + ' ships a .widget-mini-preview mini version');
+  // BaseWidget-based widgets generate the .w-h header dynamically via
+  // BaseWidget.header(); the ov-card/at-card ones declare it inline.
+  const isBaseWidget = atWidget === 'CelestialWidget' || atWidget === 'TodayWidget';
+  if (isBaseWidget) {
+    present(src, 'BaseWidget.header(', atWidget + ' uses the BaseWidget .w-h header helper');
+  } else {
+    present(src, 'w-h', atWidget + ' declares a .w-h header (registry-preserved in mini state)');
+  }
+  present(src, 'class="widget', atWidget + ' opts into the shared .widget wrapper contract');
+}
+// The registry must keep preserving .w-h + .widget-mini-preview when collapsing.
+present(read('src/views/widgets/WidgetRegistry.mjs'), "!child.classList.contains('w-h')", 'WidgetRegistry preserves .w-h headers in mini state');
+present(read('src/views/widgets/WidgetRegistry.mjs'), "!child.classList.contains('widget-mini-preview')", 'WidgetRegistry preserves .widget-mini-preview blocks in mini state');
+
 present(fixture, "tab: 'favourites'", 'locations plugin sidebar surfaces');
 present(fixture, "tab: 'discovery'", 'locations plugin sidebar surfaces');
 present(fixture, "panelId: 'favourites'", 'locations plugin inspector surfaces');

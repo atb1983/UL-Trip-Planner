@@ -22,6 +22,18 @@
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\u2600\uFE0F</span><span class="tk">Sun</span><span class="tv" data-bind="ov-celestial-sun">--</span></div>' +
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\uD83D\uDD2D</span><span class="tk">Stargaze</span><span class="tv" data-bind="ov-celestial-star">--</span></div>' +
       '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview celestial-mini">' +
+        '<span class="mp-ico" aria-hidden="true">\uD83C\uDF12</span>' +
+        '<span class="mp-k">Lunar</span><span class="mp-v" data-bind="ov-mp-celestial-lunar">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">\u2600\uFE0F</span>' +
+        '<span class="mp-v" data-bind="ov-mp-celestial-sun">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">\uD83D\uDD2D</span>' +
+        '<span class="mp-v" data-bind="ov-mp-celestial-star">--</span>' +
+      '</div>' +
       '<button type="button" class="ov-open-link" id="ov-celestial-expand">Open celestial detail <span class="arw" aria-hidden="true">\u2192</span></button>',
       'celestial-widget',
       { labelledBy: 'celestial-title' }
@@ -48,6 +60,7 @@
     if (lunar) {
       setBind(slotEl, 'ov-celestial-lunar', lunar.phaseName + ' \u00B7 ' + lunar.illumination + '%');
       setBind(slotEl, 'ov-celestial-badge', '\uD83C\uDF12 ' + lunar.phaseName);
+      setBind(slotEl, 'ov-mp-celestial-lunar', lunar.phaseName + ' ' + lunar.illumination + '%');
     }
     var m = draft.startDate ? new Date(draft.startDate).getMonth() : 6;
     var sunrise = '06:00', sunset = '19:30';
@@ -56,6 +69,7 @@
     else if (m === 4 || m === 8) { sunrise = '06:00'; sunset = '19:30'; }
     else if (m === 5 || m === 6 || m === 7) { sunrise = '05:30'; sunset = '19:30'; }
     setBind(slotEl, 'ov-celestial-sun', sunrise + '\u2013' + sunset);
+    setBind(slotEl, 'ov-mp-celestial-sun', sunrise + '\u2013' + sunset);
     if (lunar && lunar.phaseName === 'New Moon') {
       setBind(slotEl, 'ov-celestial-star', 'Excellent \u2605\u2605\u2605');
     } else if (lunar && lunar.phaseName === 'Full Moon') {
@@ -63,6 +77,7 @@
     } else {
       setBind(slotEl, 'ov-celestial-star', 'Good \u2605\u2605\u2606');
     }
+    setBind(slotEl, 'ov-mp-celestial-star', (lunar && lunar.phaseName === 'New Moon' ? 'Best \u2605\u2605\u2605' : (lunar && lunar.phaseName === 'Full Moon' ? 'Moonlit' : 'Good')));
     var expand = slotEl.querySelector('#ov-celestial-expand');
     if (expand && !expand.getAttribute('data-wired')) {
       expand.setAttribute('data-wired', '');

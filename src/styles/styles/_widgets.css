@@ -191,6 +191,77 @@
     display: none !important;
 }
 
+/* AT widget headers adopt .w-h for the mini-state contract (registry
+   preserves .w-h when collapsing). The global .w-h border-bottom
+   divider is unwanted on the legacy ov-card/at-card headers — their
+   own .ov-card-head / .gp-main-header rules already handle spacing. */
+.widget .w-h.ov-card-head,
+.widget .w-h.gp-main-header {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 12px;
+}
+
+/* Generic compact stat row used by the AT widgets' mini versions
+   (Celestial, Today, Timer, Hydration, Debrief, GearPack). Each
+   widget ships a .widget-mini-preview block with these mp-* spans;
+   the registry preserves the block while hiding the verbose body. */
+.widget-mini-preview .mp-ico {
+    font-size: 15px;
+    line-height: 1;
+    display: inline-block;
+}
+
+.widget-mini-preview .mp-k {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    opacity: 0.9;
+}
+
+.widget-mini-preview .mp-v {
+    font-size: 13px;
+    font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+}
+
+.widget-mini-preview .mp-v.mp-timer {
+    font-size: 16px;
+    color: var(--accent, #06b6d4);
+}
+
+.widget-mini-preview .mp-sep {
+    opacity: 0.4;
+    color: var(--text-tertiary, #64748b);
+    font-size: 11px;
+}
+
+.widget-mini-preview .mp-badge {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 99px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    line-height: 1.4;
+}
+
+.widget-mini-preview .mp-badge.must {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.widget-mini-preview .mp-badge.auto {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
 [data-widget-state-hidden] {
     display: none !important;
 }

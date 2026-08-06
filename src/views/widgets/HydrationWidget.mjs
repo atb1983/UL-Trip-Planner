@@ -19,10 +19,19 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card" id="ov-hydration-card">' +
-      '<div class="ov-card-head">' +
+    '<div class="ov-card widget" id="ov-hydration-card">' +
+      '<div class="ov-card-head w-h">' +
         '<div class="ov-card-title"><span aria-hidden="true">💧</span> Hydration</div>' +
         '<span class="ov-badge accent" id="ov-hydro-badge" data-bind="ov-hydro-badge">--</span>' +
+      '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview hydration-mini">' +
+        '<span class="mp-ico" aria-hidden="true">💧</span>' +
+        '<span class="mp-v mp-timer" data-bind="ov-mp-hydro-amt">--</span>' +
+        '<span class="mp-k">L/day</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-k">Rate</span><span class="mp-v" data-bind="ov-mp-hydro-rate">--</span>' +
       '</div>' +
       '<div class="ov-hydro-hero">' +
         '<div class="ov-hydro-gauge" aria-hidden="true"><span class="ic">💧</span></div>' +
@@ -103,6 +112,8 @@
     setBind(slotEl, 'ov-hydro-rate', hData.rate + ' L/hr');
     setBind(slotEl, 'ov-hydro-lytes', hData.lytes + ' tabs');
     setBind(slotEl, 'ov-hydro-src', hData.sources);
+    setBind(slotEl, 'ov-mp-hydro-amt', hData.water);
+    setBind(slotEl, 'ov-mp-hydro-rate', hData.rate + ' L/hr');
 
     var card = slotEl.querySelector('#ov-hydration-card');
     if (card && card.style) card.style.borderLeft = '4px solid var(--accent-blue, #3b82f6)';

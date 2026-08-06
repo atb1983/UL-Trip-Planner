@@ -2221,12 +2221,17 @@ async function runTests() {
       'index-shell.html includes SidebarState.mjs before RailMounts.mjs');
     t.assert(shellHtml.includes('--shell-rail-w'),
       'Shell.html uses the --shell-rail-w rail-width single source of truth');
-    t.assert(/sidebar-labels\.active-new-shell[\s\S]*--shell-rail-w:\s*284px/.test(shellHtml),
-      'labels mode widens the rail to the mockup-sized 284px layout');
+    t.assert(/sidebar-labels\.active-new-shell[\s\S]*--shell-rail-w:\s*min\(284px,\s*max\(0px,\s*calc\(100% - 56px\)\)\)/.test(shellHtml),
+      'labels mode uses the mockup-sized 284px rail with a safe narrow-viewport clamp');
+    t.assert(/sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist-bottom > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*width: calc\(100% - 56px\) !important[\s\S]*margin-right: 56px !important/.test(railHtml),
+      'narrow labels mode reserves a right gutter for viewport-edge overlays');
     for (const cls of ['sidebar-labels', 'sidebar-auto-hide', 'sidebar-disabled']) {
       t.assert(shellHtml.includes('.' + cls), `Shell.html has the .${cls} sidebar-configuration rule`);
     }
     t.assert(shellHtml.includes('.sidebar-edge-tab'), 'Shell.html styles the floating edge affordance');
+    t.assert(/sidebar-auto-hide\.sidebar-labels \.sidebar-edge-tab--peek[\s\S]*z-index:\s*4900/.test(shellHtml)
+      && /sidebar-disabled\.sidebar-labels \.sidebar-edge-tab--reopen[\s\S]*z-index:\s*4900/.test(shellHtml),
+      'expanded labels-mode edge affordances stay behind the rail content');
     // Peek tab geometry: the auto-hide peek tab is a FULL-HEIGHT hover
     // strip spanning the same vertical band as the rail overlay
     // (--rail-top / --rail-bottom), so a tall, easy-to-hit strip summons
@@ -2250,9 +2255,12 @@ async function runTests() {
     t.assert(/sidebar-labels #shell-rail \.rail-section-label[\s\S]*width: calc\(100% - 28px\)[\s\S]*margin: 7px 14px 3px/.test(railHtml),
       'labels mode renders full-width readable category headings with tighter mockup spacing');
     t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
-      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: auto !important[\s\S]*flex: 0 0 auto !important/.test(railHtml)
+      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 44px !important[\s\S]*flex: 0 0 44px !important/.test(railHtml)
+      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 44px !important/.test(railHtml)
+      && /rail-bottom-pinned \.rail-tablist\s*\{[\s\S]*flex: 0 0 auto !important[\s\S]*height: auto !important/.test(railHtml)
+      && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 44px !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
-      'labels mode keeps normal two-line rows content-sized while compact mode retains its original sizing contract');
+      'labels mode keeps normal two-line rows at a centered 44px track while compact mode retains its original sizing contract');
     t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
       'labels mode uses a tighter icon/badge row without shrinking the button target');

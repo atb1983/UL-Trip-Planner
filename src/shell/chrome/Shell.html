@@ -537,10 +537,11 @@
      setting `--shell-rail-w: 0px`, which inherited into the overlay and
      made the revealed rail 0px wide — invisible (auto-hide bug). */
   #shell.sidebar-labels.active-new-shell {
-    /* Match the approved expanded mockup: enough room for grouped headings,
-       supporting labels, badge pills, and the Dashboard card without
-       ellipsis or cramped icon/text spacing. */
-    --shell-rail-w: 284px;
+    /* Match the approved expanded mockup on normal desktop widths, but
+       reserve a small viewport-edge gutter on narrow/zoomed layouts. The
+       gutter keeps Preferences from painting underneath a fixed host
+       affordance at the right edge of a small viewport. */
+    --shell-rail-w: min(284px, max(0px, calc(100% - 56px)));
   }
 
   #shell.sidebar-auto-hide.active-new-shell,
@@ -653,6 +654,12 @@
     bottom: var(--rail-bottom, 28px);
     height: auto;
     transform: none;
+  }
+  /* The labels rail is an overlay as well; keep the peek strip behind it so
+     it cannot cover the expanded Preferences row or its right edge. */
+  #shell.sidebar-auto-hide.sidebar-labels .sidebar-edge-tab--peek,
+  #shell.sidebar-disabled.sidebar-labels .sidebar-edge-tab--reopen {
+    z-index: 4900;
   }
 
   .sidebar-edge-tab:hover,
