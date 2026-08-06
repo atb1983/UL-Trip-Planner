@@ -50,7 +50,30 @@
     .demo-shell.autohide .sidebar:focus-within,
     .demo-shell.autohide:has(.edge-peek:hover) .sidebar,
     .demo-shell.autohide:has(.edge-peek:focus) .sidebar { transform: translateX(0); opacity: 1; }
-    .edge-peek { display: none; position: fixed; inset: 50% auto auto 0; z-index: 21; width: 24px; height: 88px; transform: translateY(-50%); align-items: center; justify-content: center; padding: 0; color: var(--accent); border: 1px solid rgba(85,224,177,.4); border-left: 0; border-radius: 0 13px 13px 0; background: rgba(17,26,42,.98); box-shadow: 8px 0 22px rgba(0,0,0,.28); cursor: pointer; font-size: 19px; }
+    .edge-peek {
+      display: none;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 21;
+      width: 24px;
+      height: auto;
+      transform: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      color: var(--accent);
+      border: 1px solid rgba(85,224,177,.4);
+      border-top: 0;
+      border-bottom: 0;
+      border-left: 0;
+      border-radius: 0 13px 13px 0;
+      background: rgba(17,26,42,.72);
+      box-shadow: 8px 0 22px rgba(0,0,0,.28);
+      cursor: pointer;
+      font-size: 19px;
+    }
+    /* In auto-hide mode the trigger is a full-height hover/click strip,
+       matching the available sidebar band instead of a small centered tab. */
     .demo-shell.autohide .edge-peek { display: flex; }
 
     /* Sidebar */
@@ -190,22 +213,25 @@
     .nav-item:hover { color: var(--text); background: rgba(255,255,255,.055); border-color: var(--line-soft); transform: translateX(2px); }
     .nav-item.active { color: var(--text); border-color: rgba(56,189,248,.25); background: linear-gradient(90deg, rgba(56,189,248,.16), rgba(56,189,248,.045)); }
     .nav-item.active::before { content: ""; position: absolute; left: -3px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 4px 4px 0; background: linear-gradient(180deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px rgba(85,224,177,.55); }
-    /* In label mode the wrapper is transparent to the row layout, keeping the badge inline at the far right. In compact mode it becomes the badge's local positioning context. */
+    /* In label mode the wrapper is transparent to the row layout, keeping
+       the icon, copy, and badge as independent flex items. In compact mode
+       it becomes the badge's local positioning context. */
     .nav-icon-wrap { display: contents; }
-    .nav-icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; background: rgba(255,255,255,.045); font-size: 16px; }
+    .nav-icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; order: 1; border-radius: 9px; background: rgba(255,255,255,.045); font-size: 16px; }
     .active .nav-icon { background: rgba(56,189,248,.15); }
-    .nav-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+    .nav-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; order: 2; gap: 2px; }
     .nav-name { font-size: 11px; font-weight: 750; white-space: nowrap; }
     .nav-hint { color: var(--faint); font-size: 9px; font-weight: 600; white-space: nowrap; }
-    /* Labels mode: icon → badge → label. Do not use margin-left:auto here; it would push the badge to the far edge. */
-    .nav-badge { display: inline-grid; place-items: center; min-width: 22px; height: 20px; flex: 0 0 auto; margin-left: 0; padding: 0 6px; color: #dffcf4; font-size: 9px; font-weight: 900; line-height: 1; border: 1px solid rgba(85,224,177,.28); border-radius: 999px; background: rgba(85,224,177,.14); }
+    /* Label mode: icon → label/copy → badge at the far right. The badge
+       remains attached to the icon wrapper in compact mode below. */
+    .nav-badge { display: inline-grid; place-items: center; min-width: 22px; height: 20px; flex: 0 0 auto; order: 3; margin-left: auto; padding: 0 6px; color: #dffcf4; font-size: 9px; font-weight: 900; line-height: 1; border: 1px solid rgba(85,224,177,.28); border-radius: 999px; background: rgba(85,224,177,.14); }
     .nav-badge.amber { color: #fff5d1; border-color: rgba(251,191,36,.28); background: rgba(251,191,36,.14); }
     .nav-badge.purple { color: #eee7ff; border-color: rgba(167,139,250,.3); background: rgba(167,139,250,.14); }
     .compact .nav-item { justify-content: center; min-height: 48px; padding: 8px; }
     .compact .nav-copy { display: none; }
     .compact .nav-icon-wrap { position: relative; display: block; width: 28px; height: 28px; flex: 0 0 28px; overflow: visible; }
     .compact .nav-icon-wrap .nav-icon { width: 28px; height: 28px; }
-    .compact .nav-icon-wrap .nav-badge { position: absolute; right: -6px; bottom: -5px; display: inline-grid; min-width: 13px; width: 13px; height: 13px; padding: 0; font-size: 7px; border-width: 1px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.42); }
+    .compact .nav-icon-wrap .nav-badge { position: absolute; right: -6px; bottom: -5px; display: inline-grid; min-width: 13px; width: 13px; height: 13px; margin-left: 0; padding: 0; font-size: 7px; border-width: 1px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.42); }
     .compact .nav-item.active::before { left: -2px; }
 
     .separator { height: 1px; margin: 14px 10px; background: linear-gradient(90deg, transparent, rgba(148,163,184,.25), transparent); }
