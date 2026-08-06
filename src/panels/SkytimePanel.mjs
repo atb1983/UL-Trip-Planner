@@ -538,13 +538,13 @@
     html += '</div>'
       // Day summary strip under the cards — quick glance at the key times
       + '<div class="sky-cards-summary">'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">☀️</span> Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">☀️</span> ' + S.t('panel.sky.daylight', 'Daylight') + ' <b>' + _esc(sky.daylightHrs) + '</b></span>'
       + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">✨</span> Golden hour <b>' + _esc(sky.goldenHour) + '</b></span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">✨</span> ' + S.t('panel.sky.goldenHour', 'Golden Hour') + ' <b>' + _esc(sky.goldenHour) + '</b></span>'
       + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌙</span> Moonrise <b>' + _esc(sky.moonrise) + '</b></span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌙</span> ' + S.t('panel.sky.moonrise', 'Moonrise') + ' <b>' + _esc(sky.moonrise) + '</b></span>'
       + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌇</span> Moonset <b>' + _esc(sky.moonset) + '</b></span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌇</span> ' + S.t('panel.sky.moonset', 'Moonset') + ' <b>' + _esc(sky.moonset) + '</b></span>'
       + '</div>';
     return html;
   }
@@ -560,9 +560,11 @@
       + '<thead><tr>'
       + '<th class="sky-tbl-th-time">' + S.t('panel.sky.tableTime', 'Time') + '</th>'
       + '<th class="sky-tbl-th-period">' + S.t('panel.sky.tablePeriod', 'Period') + '</th>'
-      + '<th class="sky-tbl-th-elev">☀️</th>'
-      + '<th class="sky-tbl-th-elev">🌙</th>'
-      + '<th class="sky-tbl-th-elev-bar">' + S.t('panel.sky.tableSunArc', 'Sun Arc') + '</th>'
+      // Headers carry data-sky-type so the SHOW filter collapses whole
+      // columns (header + cells) instead of leaving orphaned headers.
+      + '<th class="sky-tbl-th-elev" data-sky-type="sun">☀️</th>'
+      + '<th class="sky-tbl-th-elev" data-sky-type="moon">🌙</th>'
+      + '<th class="sky-tbl-th-elev-bar" data-sky-type="sun">' + S.t('panel.sky.tableSunArc', 'Sun Arc') + '</th>'
       + '<th class="sky-tbl-th-ev">' + S.t('panel.sky.tableEvent', 'Event') + '</th>'
       + '</tr></thead><tbody>';
 
@@ -738,11 +740,12 @@
       +   '<div class="sky-detail-fact sky-detail-fact-condition"><span class="sky-detail-fact-icon" aria-hidden="true">◷</span><div><strong>' + S.t('panel.sky.conditions', 'Conditions:') + '</strong><span>' + _esc(periodDesc) + '</span></div></div>'
       +   '<div class="sky-detail-fact sky-detail-fact-best"><span class="sky-detail-fact-icon" aria-hidden="true">✦</span><div><strong>' + S.t('panel.sky.bestFor', 'Best for:') + '</strong><span>' + _esc(bestFor) + '</span></div></div>'
       + '</div>'
-      // Action buttons — plan trip + calendar, consistent with the
-      // event detail subpanel
+      // Action buttons — plan trip + calendar, matching the lunar full
+      // panel → details pattern (🧭 Plan Trip + 📅 Calendar). The exact
+      // hour travels on data-event-date, so the label stays consistent.
       + '<div class="sky-detail-actions">'
-      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan" onclick="_planSkyTrip(this)">' + S.t('panel.sky.planTripAt', '🧭 Plan Trip at') + ' ' + timeStr + '</button>'
-      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta" onclick="_openSkyGoogleCalendar(this)">' + S.t('panel.sky.addCalendar', '📅 Add to Google Calendar') + '</button>'
+      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan" onclick="_planSkyTrip(this)">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
+      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta" onclick="_openSkyGoogleCalendar(this)">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -808,7 +811,21 @@
         : evtType === 'dusk' ? 'dusk'
         : (evtType || 'sky');
       var searchQuery = ((cleanTitle ? cleanTitle + ' ' : '') + typeTerm + ' landscape').trim();
-      helper.resolveEventImage(cleanTitle || typeTerm, searchQuery)
+      // Use real Wikipedia article titles for simple events so the Wikipedia
+      // step of the chain resolves (e.g. "Golden hour (photography)" rather
+      // than the bare "Golden Hour" label, which is not a page title — the
+      // old lookup fell straight through to Unsplash and needed an API key
+      // to fetch anything). Unsplash stays the query-based fallback.
+      var wikiName = evtType === 'golden' ? 'Golden hour (photography)'
+        : evtType === 'sunrise' ? 'Sunrise'
+        : evtType === 'sunset' ? 'Sunset'
+        : evtType === 'dawn' ? 'Dawn'
+        : evtType === 'dusk' ? 'Twilight'
+        : evtType === 'noon' ? 'Noon'
+        : evtType === 'moonrise' ? 'Moonrise'
+        : evtType === 'moonset' ? 'Moonset'
+        : (cleanTitle || typeTerm);
+      helper.resolveEventImage(wikiName, searchQuery)
         .then(setImage)
         .catch(function () { _showSkyDetailImageFallback(container); });
       return;
@@ -894,7 +911,7 @@
       // ── Action buttons ──
       + '<div class="sky-detail-actions">'
       + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_planSkyTrip(this)" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan">' + S.t('panel.sky.planTrip', '🧭 Plan Trip') + '</button>'
-      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_openSkyGoogleCalendar(this)" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Add to Google Calendar') + '</button>'
+      + '<button type="button" data-event-name="' + _esc(evtTitle || 'Sky Event') + '" data-event-date="' + eventIso + '" onclick="_openSkyGoogleCalendar(this)" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta">' + S.t('panel.sky.addCalendar', '📅 Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -1058,11 +1075,16 @@
       var evtType = skyTypes[i] || '';
       var evtPhase = (i >= 4 && i <= 7) ? (rows[i][4] || '') : '';
       var evtSkyType = (i === 4 || i === 7) ? 'moon' : 'sun';
+      // The icon tile already shows the event glyph, so the name must NOT
+      // repeat it (the old card read "✨✨ Golden Hour"). Keep the emoji on
+      // data-evt-title — the detail subpanel title is allowed to carry it
+      // while its type pill stays clean.
+      var evtLabel = rows[i][0].replace(/^\S+\s+/, '') || rows[i][0];
       html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-sky-type="' + evtSkyType + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" data-evt-type="' + evtType + '" data-evt-phase="' + _esc(evtPhase) + '" style="animation-delay:' + (i * 40) + 'ms;">'
         + '<div class="sky-event-card">'
         + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + rows[i][0].split(' ')[0] + '</div>'
         + '<div class="sky-event-body">'
-        + '<div class="sky-event-name">' + _esc(rows[i][0]) + '</div>'
+        + '<div class="sky-event-name">' + _esc(evtLabel) + '</div>'
         + '<div class="sky-event-sub">' + _esc(rows[i][4]) + '</div>'
         + '</div></div>'
         + '<div class="sky-event-time" style="color:' + c + '">' + _esc(rows[i][1]) + '</div>'

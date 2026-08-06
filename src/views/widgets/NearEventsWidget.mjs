@@ -488,6 +488,63 @@
     } catch (_) { /* never break the widget */ }
   }
 
+  // ── Recent-fetch guard (2026-08) ─────────────────────────────────
+  // The dashboard re-mounts every widget on each render/arrange (mode
+  // flips back to dashboard, plugin toggles, widget visibility changes,
+  // config panel toggles), and every mount used to re-fire
+  // getCurrentWeather + getAstroEventsData. cachedRpc dedups the network
+  // within its TTL (6h weather / 12h astro), but the redundant invocations
+  // + cache reads on rapid re-mounts were still wasteful. When a mount
+  // happens within FRESH_WINDOW_MS of the last REAL fetch (same location),
+  // render from the snapshot instead of re-firing the RPCs. The window is
+  // deliberately short so anything older still falls through to cachedRpc's
+  // normal TTL semantics.
+  //
+  // Two additions (2026-08 hardening, from dev-server cache logs):
+  //  - The snapshot is ALSO persisted to sessionStorage, so a page reload
+  //    (which resets module state) within the fresh window re-renders from
+  //    the snapshot instead of re-firing both RPCs on every reload.
+  //  - An in-flight flag lets two mounts in the same tick share ONE fetch
+  //    instead of both firing (cachedRpc would otherwise just dedup the
+  //    log — the invocation itself was still doubled).
+  var _recent = { locKey: null, weather: null, astro: null, fetchedAt: 0 };
+  var _inflight = null;
+  var FRESH_WINDOW_MS = 5 * 60 * 1000;
+  var SNAPSHOT_KEY = 'td_ne_recent_snapshot';
+
+  function _locationKey(loc) {
+    loc = loc || {};
+    return String(loc.lat) + ',' + String(loc.lon);
+  }
+
+  function _readSnapshot() {
+    try {
+      if (typeof window === 'undefined' || !window.sessionStorage) return null;
+      var raw = window.sessionStorage.getItem(SNAPSHOT_KEY);
+      if (!raw) return null;
+      var snap = JSON.parse(raw);
+      if (snap && typeof snap === 'object' && snap.locKey
+          && snap.weather && snap.astro && typeof snap.fetchedAt === 'number') {
+        return snap;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _writeSnapshot(snap) {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snap));
+      }
+    } catch (_) { /* sessionStorage full/unavailable — module state still covers this session */ }
+  }
+
+  function _snapshotFresh(snap, locKey) {
+    return !!(snap && snap.locKey === locKey
+      && snap.weather && snap.astro
+      && (Date.now() - snap.fetchedAt) < FRESH_WINDOW_MS);
+  }
+
   function mountNearEventsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -519,35 +576,64 @@
       }
     }
 
-    var weatherPromise = Promise.resolve(null);
-    try {
-      if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
-        var loc = getLocation();
-        weatherPromise = Promise.resolve(
-          window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false)
-        ).then(function (res) {
-          if (res === null || typeof res !== 'object' || res.error) return null;
-          return res;
-        }).catch(function () { return null; });
-      }
-    } catch (_) {}
+    var fetchLoc = getLocation();
+    var fetchLocKey = _locationKey(fetchLoc);
 
-    var astroPromise = Promise.resolve(null);
-    try {
-      if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
-        var loc2 = getLocation();
-        astroPromise = Promise.resolve(
-          window.cachedRpc('getAstroEventsData', { lat: loc2.lat, lon: loc2.lon, name: loc2.name || '' }, 'live', false)
-        ).then(function (res) {
-          if (res === null || typeof res !== 'object' || res.error) return null;
-          return res;
-        }).catch(function () { return null; });
-      }
-    } catch (_) {}
+    // Hydrate module state from the persisted snapshot on a reload — the
+    // module-level _recent starts empty after every page load.
+    var persisted = _readSnapshot();
+    if (!_snapshotFresh(_recent, fetchLocKey) && persisted) {
+      _recent = persisted;
+    }
+    var fresh = _snapshotFresh(_recent, fetchLocKey);
+
+    var weatherPromise, astroPromise;
+    if (fresh) {
+      // Rapid re-mount (or reload) within the fresh window at the same
+      // location — render from the snapshot, fire NO RPCs.
+      weatherPromise = Promise.resolve(_recent.weather);
+      astroPromise = Promise.resolve(_recent.astro);
+    } else if (_inflight && _inflight.locKey === fetchLocKey) {
+      // A concurrent mount already started this fetch — share its promises
+      // instead of firing the RPCs a second time.
+      weatherPromise = _inflight.weather;
+      astroPromise = _inflight.astro;
+    } else {
+      weatherPromise = Promise.resolve(null);
+      astroPromise = Promise.resolve(null);
+      try {
+        if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+          weatherPromise = Promise.resolve(
+            window.cachedRpc('getCurrentWeather', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'live', false)
+          ).then(function (res) {
+            if (res === null || typeof res !== 'object' || res.error) return null;
+            return res;
+          }).catch(function () { return null; });
+          astroPromise = Promise.resolve(
+            window.cachedRpc('getAstroEventsData', { lat: fetchLoc.lat, lon: fetchLoc.lon, name: fetchLoc.name || '' }, 'live', false)
+          ).then(function (res) {
+            if (res === null || typeof res !== 'object' || res.error) return null;
+            return res;
+          }).catch(function () { return null; });
+          _inflight = { locKey: fetchLocKey, weather: weatherPromise, astro: astroPromise };
+        }
+      } catch (_) {}
+    }
 
     Promise.all([weatherPromise, astroPromise]).then(function (results) {
       var weather = results[0];
       var astro = results[1];
+
+      // Snapshot the REAL fetch (fresh path never reaches here with new
+      // data) so the next rapid re-mount renders from memory AND survives
+      // a reload via sessionStorage. A null payload keeps the snapshot
+      // non-fresh, so a failed provider call retries on the next mount
+      // instead of being served stale-empty.
+      if (!fresh) {
+        _recent = { locKey: fetchLocKey, weather: weather, astro: astro, fetchedAt: Date.now() };
+        _writeSnapshot(_recent);
+        if (_inflight && _inflight.locKey === fetchLocKey) _inflight = null;
+      }
 
       if (weather) {
         var goldenEvents = getGoldenHour(weather.sunrise, weather.sunset);

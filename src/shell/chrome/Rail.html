@@ -838,12 +838,23 @@
     max-height: none !important;
   }
 
-  /* Compact/icon-only mode has a fixed row contract. The generic rail
-     fallback still carries `flex: 1 1 0` and `.rail-tab { height: 100% }`;
-     depending on the available rail height that combination distributes
-     spare space into large gaps between icons. Only the scroll list grows;
-     its compact rows do not. */
-  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  /* Compact/icon-only rows keep a tight 34px floor, but they ABSORB the
+     scroll list's spare height (capped at 40px) instead of leaving it as a
+     dead gap between the last tab and the bottom-pinned Preferences row.
+     With rows pinned to a fixed 34px, a rail that is a few px taller than
+     the tab stack collects that leftover as an empty band under the last
+     tab (the "gap pushing the next item down" complaint). Growing the rows
+     distributes the leftover invisibly across the stack; the 40px cap stops
+     a short list from spreading icons into the large gaps the old
+     `flex: 1 1 0` distribution produced. Bottom-pinned rows stay fixed —
+     the footer must not stretch. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 1 1 0 !important;
+    height: auto !important;
+    min-height: 34px !important;
+    max-height: 40px !important;
+    align-self: stretch !important;
+  }
   #shell:not(.sidebar-labels) #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
     flex: 0 0 34px !important;
     height: 34px !important;
@@ -852,10 +863,14 @@
     align-self: stretch !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) {
-    flex: 0 0 34px !important;
-    height: 34px !important;
+    /* Fill the grown row (height: 100%) so the icon stays centered when the
+       row absorbs leftover space; min-height keeps the 34px compact floor.
+       NOTE: no flex declaration on purpose — the button is a block child of
+       the <li>, so its flex properties are inert; the row's growth comes
+       from the li rule above. */
+    height: 100% !important;
     min-height: 34px !important;
-    max-height: 34px !important;
+    max-height: 40px !important;
     padding: 0 4px !important;
     box-sizing: border-box !important;
   }

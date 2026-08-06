@@ -22,14 +22,17 @@ function buildMockSlot() {
         var self = this;
         return {
           get innerHTML() { return self._innerHTML; },
-          set innerHTML(v) { self._innerHTML = String(v); }
+          set innerHTML(v) { self._innerHTML = String(v); },
+          setAttribute() {}
         };
       }
       if (sel === '#ne-count' || sel === '#ne-empty') {
         return { textContent: '' };
       }
       if (sel.startsWith('[data-bind="')) {
-        return { textContent: '' };
+        // Used for the mini-preview visual (setAttribute data-mode) and
+        // other data-bound nodes touched during the async render path.
+        return { textContent: '', setAttribute() {} };
       }
       return null;
     },
@@ -139,6 +142,110 @@ async function runTests() {
   assert(/ne-card-featured/.test(mjsSrc), 'significant events receive featured card treatment');
   assert(/'widget\.nearEvents\.newMoon'/.test(mjsSrc), 'New Moon label uses i18n key');
   assert(/'widget\.nearEvents\.fullMoon'/.test(mjsSrc), 'Full Moon label uses i18n key');
+
+  // Regression (2026-08): every widget re-mount (dashboard render/arrange,
+  // config toggles) used to re-fire getCurrentWeather + getAstroEventsData.
+  // A short module-level fresh-window guard now renders rapid re-mounts from
+  // the last REAL fetch instead of re-firing the RPCs.
+  assert(/FRESH_WINDOW_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/.test(mjsSrc), 'fresh-window guard suppresses re-fetch on rapid re-mounts (5 min)');
+  assert(/function _locationKey/.test(mjsSrc), 'fresh-window guard keys the snapshot by lat/lon');
+  assert(/_recent = \{ locKey: null, weather: null, astro: null, fetchedAt: 0 \}/.test(mjsSrc), 'module-level snapshot starts empty');
+  assert(/if \(!fresh\)/.test(mjsSrc), 'weather/astro RPCs only fire when the snapshot is not fresh');
+  assert(/locKey: fetchLocKey, weather: weather, astro: astro, fetchedAt: Date\.now\(\)/.test(mjsSrc), 'snapshot updates only after a real fetch');
+  assert(/SNAPSHOT_KEY/.test(mjsSrc) && /sessionStorage/.test(mjsSrc),
+    'snapshot persists to sessionStorage so a reload within the window does not re-fire');
+  assert(/var _inflight = null/.test(mjsSrc) && /_inflight\.locKey === fetchLocKey/.test(mjsSrc),
+    'concurrent mounts share one in-flight fetch instead of double-firing');
+
+  // Behavioral regression (2026-08): the fresh-window guard must actually
+  // suppress re-fetching, not just exist. First mount fires both RPCs; a
+  // rapid same-location re-mount renders from the snapshot (0 new RPCs);
+  // a location change invalidates the snapshot and re-fires both RPCs.
+  {
+    var homeLoc = { lat: 40.41, lon: -3.70, name: 'Madrid' };
+    let rpcCalls = 0;
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.appDataStore = {
+      getHomeLocation: function () { return homeLoc; }
+    };
+    sb.sandbox.window.API = { rpc: function () {} };
+    sb.sandbox.window.cachedRpc = function (method) {
+      rpcCalls++;
+      if (method === 'getCurrentWeather') {
+        return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+      }
+      return Promise.resolve({ events: [] });
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
+
+    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 2,
+      'first mount fires getCurrentWeather + getAstroEventsData (got ' + rpcCalls + ' calls)');
+
+    // Rapid re-mount at the same location — must render from the snapshot.
+    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 2,
+      'rapid same-location re-mount does not re-fire RPCs (still ' + rpcCalls + ' calls)');
+
+    // Location change — the snapshot is keyed by lat/lon, so this re-fires.
+    homeLoc = { lat: 51.50, lon: -0.12, name: 'London' };
+    sb.sandbox.window.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 4,
+      'location change invalidates the snapshot and re-fires both RPCs (got ' + rpcCalls + ' calls)');
+  }
+
+  // Behavioral regression (2026-08): a page RELOAD resets module state, but
+  // the snapshot persisted in sessionStorage must still suppress re-firing
+  // within the fresh window — every reload used to fire both RPCs again
+  // (this is exactly what the dev-server cache logs showed: repeated
+  // HIT AppCache + MISS cachedRpc pairs from NearEventsWidget).
+  {
+    const sessionStore = {
+      _v: {},
+      getItem(k) { return this._v[k] != null ? this._v[k] : null; },
+      setItem(k, v) { this._v[k] = String(v); },
+      removeItem(k) { delete this._v[k]; }
+    };
+    let rpcCalls = 0;
+    function buildReloadWindow() {
+      const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+      sb.sandbox.window.sessionStorage = sessionStore;
+      sb.sandbox.window.appDataStore = {
+        getHomeLocation: function () { return { lat: 40.41, lon: -3.70, name: 'Madrid' }; }
+      };
+      sb.sandbox.window.API = { rpc: function () {} };
+      sb.sandbox.window.cachedRpc = function (method) {
+        rpcCalls++;
+        if (method === 'getCurrentWeather') {
+          return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+        }
+        return Promise.resolve({ events: [] });
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox.window;
+    }
+    function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
+
+    // First page load — real fetch, snapshot persisted to sessionStorage.
+    const win1 = buildReloadWindow();
+    win1.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 2,
+      'first load fires both RPCs and persists the snapshot (got ' + rpcCalls + ' calls)');
+
+    // "Reload" — a brand-new module instance (module state reset) sharing
+    // the same tab's sessionStorage. Must render from the snapshot: 0 RPCs.
+    const win2 = buildReloadWindow();
+    win2.mountNearEventsWidget(buildMockSlot());
+    await tick();
+    assert(rpcCalls === 2,
+      'reload within the fresh window re-renders from the sessionStorage snapshot (still ' + rpcCalls + ' calls)');
+  }
 
   // Mount renders widget markup
   {

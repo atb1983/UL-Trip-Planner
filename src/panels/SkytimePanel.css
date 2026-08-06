@@ -269,11 +269,12 @@
 .sky-cs-ico{font-size:12px;line-height:1}
 .sky-cs-sep{opacity:0.4}
 
-/* Table view base — wrapper + table chrome */
-.sky-table-wrap{overflow-x:auto;border:1px solid var(--border-mockup,rgba(255,255,255,0.10));border-radius:14px;background:rgba(255,255,255,0.02)}
-.sky-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'Inter',sans-serif}
+/* Table view base — wrapper + table chrome (single source; the older
+   duplicate block below was removed so these are the only table rules) */
+.sky-table-wrap{overflow-x:auto;border:1px solid var(--border-mockup,rgba(255,255,255,0.10));border-radius:14px;background:rgba(255,255,255,0.02);margin-top:4px}
+.sky-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'Inter',sans-serif;min-width:480px}
 .sky-table thead th{padding:8px 10px;background:rgba(6,182,212,0.08);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;text-align:left;white-space:nowrap;border-bottom:1px solid rgba(6,182,212,0.2)}
-.sky-table td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,0.05);vertical-align:middle}
+.sky-table td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,0.05);vertical-align:middle;transition:background 0.15s}
 .sky-table tbody tr:last-child td{border-bottom:none}
 .sky-hr-day{background:linear-gradient(180deg,rgba(56,189,248,0.25),rgba(251,191,36,0.15))}
 .sky-hr-twilight{background:linear-gradient(180deg,rgba(99,102,241,0.35),rgba(129,140,248,0.2))}
@@ -326,12 +327,9 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   TABLE VIEW — 24h sky data table
+   TABLE VIEW — 24h sky data table (cell chrome; wrapper/table rules live
+   in the consolidated block above)
    ═══════════════════════════════════════════════════════════════════ */
-.sky-table-wrap{overflow-x:auto;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;margin-top:4px}
-.sky-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'Inter',sans-serif;min-width:480px}
-.sky-table th{text-align:left;padding:8px 10px;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.02)}
-.sky-table td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,0.03);transition:background 0.15s}
 .sky-tbl-row{cursor:pointer;transition:all 0.15s}
 .sky-tbl-row:hover td{background:rgba(255,255,255,0.05)}
 .sky-tbl-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}

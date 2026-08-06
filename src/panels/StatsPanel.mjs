@@ -33,11 +33,18 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Month labels used by the SVG charts AND the derived-stats summary
+  // strip — one source so bucket indexes always line up with labels.
+  var MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
   function _readStats() {
     var tripsCount = 0, totalDistance = 0, totalElevation = 0, longestTrip = 0, avgBaseWeight = 4.2;
     var activeSince = null, level = 'Trailblazer';
-    var monthlyDist = [0, 0, 0, 0, 0, 0, 0];
-    var monthlyElev = [0, 0, 0, 0, 0, 0, 0];
+    // 12 month buckets (0-11). BUGFIX (2026-08): the old `getMonth() % 7`
+    // clamped Aug-Dec (7-11) into the Jan-May buckets, so the trend charts
+    // silently merged half the year and the "best month" was garbage.
+    var monthlyDist = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var monthlyElev = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     var hasData = false;
     var trips = [];
 
@@ -74,7 +81,7 @@
             if (km > longestTrip) longestTrip = km;
             var d = lg.date || lg.timestamp || lg.startTs;
             if (d) {
-              var mIdx = new Date(d).getMonth() % 7;
+              var mIdx = new Date(d).getMonth();  // 0-11 (was `% 7` — see BUGFIX above)
               monthlyDist[mIdx] += Math.round(km);
               monthlyElev[mIdx] += Math.round(elev);
             }
@@ -85,10 +92,22 @@
       } catch (_) {}
     }
 
+    // Derived "highlights" — the useful-per-trip numbers the summary
+    // strip renders. Computed from the FINAL totals (the repository may
+    // supply them without trips, or the trips may compute them).
+    var finalKm = Math.round(totalDistance);
+    var finalElev = Math.round(totalElevation);
+    var avgKmPerTrip = tripsCount > 0 ? Math.round(finalKm / tripsCount) : 0;
+    var avgElevPerTrip = tripsCount > 0 ? Math.round(finalElev / tripsCount) : 0;
+    var bestMonthIdx = 0;
+    for (var bm = 1; bm < 12; bm++) {
+      if (monthlyDist[bm] > monthlyDist[bestMonthIdx]) bestMonthIdx = bm;
+    }
+
     return {
       tripsCount: tripsCount,
-      totalDistance: Math.round(totalDistance),
-      totalElevation: Math.round(totalElevation),
+      totalDistance: finalKm,
+      totalElevation: finalElev,
       longestTrip: Math.round(longestTrip),
       avgBaseWeight: avgBaseWeight,
       activeSince: activeSince || '2024-01-01',
@@ -96,16 +115,21 @@
       monthlyDistance: monthlyDist,
       monthlyElevation: monthlyElev,
       hasData: hasData,
-      trips: trips
+      trips: trips,
+      // ── Derived highlights (summary strip) ──
+      avgKmPerTrip: avgKmPerTrip,
+      avgElevPerTrip: avgElevPerTrip,
+      bestMonth: MONTH_NAMES[bestMonthIdx] || 'Jan',
+      bestMonthKm: monthlyDist[bestMonthIdx]
     };
   }
 
   function _renderDistanceSvgChart(monthlyData) {
-    var data = (monthlyData && monthlyData.length) ? monthlyData : [18, 34, 42, 68, 85, 92, 45];
+    var data = (monthlyData && monthlyData.length) ? monthlyData : [18, 34, 42, 68, 85, 92, 45, 60, 75, 52, 30, 40];
     var maxVal = Math.max.apply(null, data) || 100;
     var width = 340, height = 80, padLeft = 28, padBottom = 16;
     var chartW = width - padLeft - 8, chartH = height - padBottom - 6;
-    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
+    var months = MONTH_NAMES;
     var points = [];
     for (var i = 0; i < data.length; i++) {
       var x = padLeft + (i / (data.length - 1)) * chartW;
@@ -137,10 +161,10 @@
   }
 
   function _renderElevationSvgBars(monthlyElev) {
-    var data = (monthlyElev && monthlyElev.length) ? monthlyElev : [240, 480, 620, 950, 1100, 1260, 500];
+    var data = (monthlyElev && monthlyElev.length) ? monthlyElev : [240, 480, 620, 950, 1100, 1260, 500, 760, 900, 640, 420, 540];
     var maxVal = Math.max.apply(null, data) || 1500;
     var width = 340, height = 80, padLeft = 16, padBottom = 16;
-    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
+    var months = MONTH_NAMES;
     var chartW = width - padLeft - 8, chartH = height - padBottom - 6;
     var barW = Math.max(10, (chartW / data.length) - 5);
     var uid = '_e' + Math.random().toString(36).slice(2, 6);
@@ -234,6 +258,16 @@
       + '<div class="stats-mini-tile stats-mt-amber"><span class="stats-mt-icon">\u26F0</span><div class="stats-mt-value">' + (stats.totalElevation / 1000).toFixed(1) + 'k</div><div class="stats-mt-label">' + _t('panel.stats.elevation', 'Elevation (m)') + '</div></div>'
       + '<div class="stats-mini-tile stats-mt-purple"><span class="stats-mt-icon">\u{1F392}</span><div class="stats-mt-value">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="stats-mt-label">' + _t('panel.stats.avgBase', 'Avg Base (kg)') + '</div></div>'
       + '</div>';
+
+    // ── Highlights strip — useful derived stats (when there is data) ──
+    if (stats.hasData && stats.tripsCount > 0) {
+      html += '<div class="stats-summary-strip" aria-label="' + _t('panel.stats.highlights', 'Highlights') + '">'
+        + '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F4CF}</span><div class="stats-ss-body"><b>' + stats.avgKmPerTrip + ' km</b><span class="stats-ss-lbl">' + _t('panel.stats.avgPerTrip', 'Avg / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">\u26F0</span><div class="stats-ss-body"><b>' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
+        + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body"><b>' + (stats.longestTrip ? stats.longestTrip + ' km' : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
+        + '</div>';
+    }
 
     // ── TRIP LOG TABLE VIEW ──
     html += '<div id="stats-trips-view">';
