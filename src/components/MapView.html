@@ -106,73 +106,10 @@
     color: #00f2fe; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
     background: rgba(9, 10, 15, 0.95); z-index: 500;
   }
-  #map-view-modal .map-sidebar {
-    width: 320px; min-width: 280px; max-width: 340px; flex-shrink: 0;
-    background: rgba(9, 10, 15, 0.75); border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 20px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
-    backdrop-filter: blur(16px);
-  }
-  #map-view-modal .map-sidebar h4 {
-    margin: 0; color: #555; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px;
-    border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;
-  }
-  #map-view-modal .overlay-list { display: flex; flex-direction: column; gap: 8px; }
-  #map-view-modal .overlay-toggle {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
-    background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05);
-    cursor: pointer; transition: all 0.2s; user-select: none;
-  }
-  #map-view-modal .overlay-toggle:hover { background: rgba(255, 255, 255, 0.04); border-color: rgba(255,255,255,0.1); }
-  #map-view-modal .overlay-toggle.active {
-    background: rgba(6, 182, 212, 0.08); border-color: rgba(6, 182, 212, 0.3);
-  }
-  #map-view-modal .overlay-toggle .icon { font-size: 16px; }
-  #map-view-modal .overlay-toggle .label { flex: 1; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.2px; text-transform: uppercase; }
-  #map-view-modal .overlay-toggle .count {
-    color: #666; font-size: 9px; font-weight: 900; background: rgba(0,0,0,0.3);
-    padding: 2px 8px; border-radius: 12px; min-width: 24px; text-align: center;
-    border: 1px solid rgba(255,255,255,0.03);
-  }
-  #map-view-modal .overlay-toggle.active .count { color: #00f2fe; border-color: rgba(6, 182, 212, 0.2); }
-
-  #map-view-modal .map-directions {
-    background: rgba(0,0,0,0.2); border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
-  }
-  #map-view-modal .map-directions input {
-    background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; padding: 10px 12px; font-size: 11px; outline: none; width: 100%;
-    font-weight: bold; transition: border-color 0.2s;
-  }
-  #map-view-modal .map-directions input:focus { border-color: var(--accent); }
-  #map-view-modal .map-directions button {
-    background: var(--accent); color: #fff; border: none; border-radius: 8px;
-    padding: 10px 14px; font-size: 11px; font-weight: 900; text-transform: uppercase;
-    letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s;
-    box-shadow: 0 4px 10px rgba(6, 182, 212, 0.2);
-  }
-  #map-view-modal .map-directions button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
-  #map-view-modal .map-directions button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-  #map-view-modal .map-directions .directions-info {
-    color: #888; font-size: 10px; line-height: 1.5; padding-top: 4px; min-height: 14px;
-    font-weight: 700;
-  }
-  #map-view-modal .map-directions .directions-info.error { color: #ff7675; }
-  #map-view-modal .map-directions .directions-info.success { color: #2ecc71; }
-  #map-view-modal .map-directions .api-key-hint {
-    color: #f1c40f; font-size: 10px; line-height: 1.4; background: rgba(241, 196, 15, 0.06);
-    border: 1px solid rgba(241, 196, 15, 0.2); border-radius: 8px; padding: 10px;
-    font-weight: 700;
-  }
-  #map-view-modal .map-directions .api-key-hint a { color: #f1c40f; font-weight: 900; text-decoration: underline; }
-
-  #map-view-modal.mode-route .map-directions-input-row { display: none; }
-  #map-view-modal.mode-multi .map-directions-section { display: none; }
   #map-view-modal #map-view-container.leaflet-container { background: #0b0c10; }
 
   @media (max-width: 720px) {
     #map-view-modal .map-body { flex-direction: column; }
-    #map-view-modal .map-sidebar { width: 100%; max-width: none; max-height: 40%; border-left: none; border-top: 1px solid rgba(255,255,255,0.08); }
   }
 
   /* Leaflet Controls Custom Overrides */
@@ -267,7 +204,6 @@
      those are the only surfaces that receive the chrome-hiding rules. */
   #map-inline-container.mp-cond-map #map-view-modal .map-header,
   #map-inline-container.mp-cond-map #map-view-modal .map-elevation-profile,
-  #map-inline-container.mp-cond-map #map-view-modal .map-sidebar,
   #map-inline-container.mp-cond-map #map-view-modal .map-footer,
   #map-inline-container.mp-cond-map #map-view-modal .map-toolbar,
   #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
@@ -276,7 +212,6 @@
   #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
   #map-inline-container.map-readonly #map-view-modal .map-header,
   #map-inline-container.map-readonly #map-view-modal .map-elevation-profile,
-  #map-inline-container.map-readonly #map-view-modal .map-sidebar,
   #map-inline-container.map-readonly #map-view-modal .map-footer,
   #map-inline-container.map-readonly #map-view-modal .map-toolbar,
   #map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
@@ -378,56 +313,6 @@
         </div>
       </div>
       
-      <!-- Right sidebar for stats and landmarks -->
-      <div class="map-sidebar">
-        <!-- Route Statistics -->
-        <div class="map-sidebar-section">
-          <h4>Route Statistics</h4>
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px; margin-top: 6px; display: flex; flex-direction: column; gap: 8px;">
-            <div>
-              <div style="font-size: 9px; color: #64748b; font-weight: 700; text-transform: uppercase;">Total Distance</div>
-              <div id="map-stat-distance" style="font-size: 15px; font-weight: 800; color: #fff;">--</div>
-            </div>
-            <div>
-              <div style="font-size: 9px; color: #64748b; font-weight: 700; text-transform: uppercase;">Total Elev Gain</div>
-              <div id="map-stat-elev" style="font-size: 15px; font-weight: 800; color: #00f2fe;">+-- m</div>
-            </div>
-            <div>
-              <div style="font-size: 9px; color: #64748b; font-weight: 700; text-transform: uppercase;">Est. Duration</div>
-              <div id="map-stat-duration" style="font-size: 15px; font-weight: 800; color: #fff;">-- hrs</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Custom Landmarks -->
-        <div class="map-sidebar-section">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <h4>Custom Landmarks</h4>
-            <button id="map-add-pin-btn" type="button" style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.3); color: #06b6d4; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; cursor: pointer; transition: all 0.2s;">+ Add Pin</button>
-          </div>
-          <div id="map-landmarks-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow-y: auto;">
-            <div style="font-size: 11px; color: #64748b; font-style: italic; padding: 6px 0;">No landmarks added. Click map or "+ Add Pin" to drop a waypoint.</div>
-          </div>
-        </div>
-
-        <!-- Overlays -->
-        <div class="map-sidebar-section">
-          <h4>Overlays</h4>
-          <div class="overlay-list" id="map-overlay-toggles" style="margin-top: 6px;"></div>
-        </div>
-
-        <!-- Directions -->
-        <div class="map-directions-section">
-          <h4>Directions</h4>
-          <div class="map-directions" style="margin-top: 6px;">
-            <div class="map-directions-input-row" style="display: flex; flex-direction: column; gap: 8px;">
-              <input type="text" id="map-directions-start" placeholder="Start: city or coordinates">
-              <button id="map-directions-btn" type="button" style="height: 32px; font-weight: 700;">Get Route</button>
-            </div>
-            <div class="directions-info" id="map-directions-info">Foot-hiking route from start to the selected location.</div>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- Modal Footer with action buttons -->
@@ -446,7 +331,7 @@
  * which is the entry point for any 🗺️ button.
  *
  * Three modes:
- *   • single (default): one marker, manual route via the Directions panel.
+ *   • single (default): one marker; clicking the map drops waypoints.
  *   • multi: N markers with auto-fitBounds, no route.
  *   • route: two markers (base + destination) with an auto-drawn foot-hiking
  *     route (real ORS if API key set, dashed straight-line fallback otherwise).
@@ -471,8 +356,8 @@
   //
   // Phase 27 PR-N: dropped the Phase 25 `new Proxy({}, ...)` wrapper. The
   // runtime functions further below (ensureMap, createBaseLayer,
-  // renderOverlayToggles, toggleOverlay, refreshEnabledOverlays,
-  // renderSingleMarker, hasOrsKey, fetchRoute, geocodeStart) all fire from
+  // toggleOverlay, refreshEnabledOverlays,
+  // renderSingleMarker, hasOrsKey, fetchRoute) all fire from
   // USER INTERACTION — a map button click, an overlay toggle, a manual
   // geocode — which happens long AFTER src/utils/Config.mjs's `<script type="module">`
   // body has executed (HTML spec: module scripts run AFTER parse, classic
@@ -790,7 +675,6 @@
       if (typeof getLeaflet !== 'function') throw new Error('ensureLeaflet unavailable');
       const L = await getLeaflet();
       ensureMap(L, opts);
-      renderOverlayToggles();
       hideLoading();
       // Re-open fix: the singleton modal may have been hidden (display:none)
       // between panel switches. Leaflet sizes itself at init; a map re-shown
@@ -1143,24 +1027,6 @@
 
       // Dynamic custom landmarks + elevation path profile + GPX exporter
       let landmarksCount = 0;
-      const landmarksList = document.getElementById('map-landmarks-list');
-      
-      function addLandmarkToList(name, lat, lon) {
-        landmarksCount++;
-        if (landmarksCount === 1 && landmarksList) {
-          landmarksList.innerHTML = '';
-        }
-        const item = document.createElement('div');
-        item.style.cssText = 'font-size: 11px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 6px 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; color: #fff;';
-        item.innerHTML = `
-          <div>
-            <span style="font-weight: 700;">📍 ${name}</span>
-            <span style="color: #64748b; font-size: 9px; display: block;">${lat.toFixed(4)}, ${lon.toFixed(4)}</span>
-          </div>
-          <button type="button" class="btn-icon danger" style="width: 22px; height: 22px; font-size: 10px; border: none; background: transparent; cursor: pointer; color: #ff7675;" onclick="this.parentElement.remove();" title="Remove Pin">🗑️</button>
-        `;
-        if (landmarksList) landmarksList.appendChild(item);
-      }
       
       // Only auto-add waypoints on map click in standalone mode.
       // When embedded inside MapPanel (inline mode), waypoints are
@@ -1181,8 +1047,6 @@
           .bindPopup(`<b>${name}</b><br>Coordinates: ${lat.toFixed(4)}, ${lon.toFixed(4)}`)
           .openPopup();
           
-        addLandmarkToList(name, lat, lon);
-        
         // Simulating elevation profile recalculation on landmark added!
         const elevChart = document.getElementById('map-elevation-chart');
         if (elevChart) {
@@ -1311,7 +1175,6 @@
               }).addTo(mapInstance)
                 .bindPopup('<b>' + name + '</b><br>Coordinates: ' + _ctxLat.toFixed(4) + ', ' + _ctxLon.toFixed(4))
                 .openPopup();
-              addLandmarkToList(name, _ctxLat, _ctxLon);
               // Bridge to MapPanel waypoints list when running inline
               if (window.MapPanel && typeof window.MapPanel.addWaypoint === 'function') {
                 window.MapPanel.addWaypoint(_ctxLat, _ctxLon, name);
@@ -1319,26 +1182,6 @@
             }
           });
         }
-      }
-
-      const addPinBtn = document.getElementById('map-add-pin-btn');
-      if (addPinBtn) {
-        addPinBtn.onclick = () => {
-          const center = mapInstance.getCenter();
-          const name = `Waypoint ${landmarksCount + 1}`;
-          L.marker([center.lat, center.lng], {
-            icon: L.divIcon({
-              html: `🚩`,
-              className: 'custom-pin-icon',
-              iconSize: [24, 24],
-              iconAnchor: [12, 24]
-            })
-          }).addTo(mapInstance)
-            .bindPopup(`<b>${name}</b><br>Coordinates: ${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`)
-            .openPopup();
-            
-          addLandmarkToList(name, center.lat, center.lng);
-        };
       }
 
       // Hook footer action buttons
@@ -1416,13 +1259,6 @@
     if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }
     if (leafletMarkerGroup && mapInstance) { try { mapInstance.removeLayer(leafletMarkerGroup); } catch (e) {} leafletMarkerGroup = null; }
     if (leafletRoute && mapInstance) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
-    // Reset the manual start input so a route-mode origin name (e.g.
-    // "New York" pre-filled by renderRouteMarkers) doesn't bleed into a
-    // later single-mode open. The input is re-populated by renderRouteMarkers
-    // when the user opens in route mode again.
-    if (directionsInput) directionsInput.value = '';
-    // Reset Directions info text to the default (or the API-key hint).
-    refreshDirectionsUI();
   }
 
   var createBaseLayer = window.mapLeaflet.createBaseLayer;
@@ -1483,35 +1319,12 @@
       .bindTooltip('🏔️ ' + (destination.name || 'Destination'), { direction: 'top' })
       .addTo(leafletMarkerGroup);
     leafletMarkerGroup.addTo(mapInstance);
-    // Pre-fill the start input with the origin's name so the user can see
-    // what "start" means (and edit it if they want a different start).
-    if (directionsInput) directionsInput.value = origin.name || '';
     // Fit bounds to both, with extra padding so neither pin is on the edge.
     const bounds = L.latLngBounds([[origin.lat, origin.lon], [destination.lat, destination.lon]]);
     mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
   }
 
-  // -------- Overlay toggles --------
-  function renderOverlayToggles() {
-    const config = getConfig();
-    const list = document.getElementById('map-overlay-toggles');
-    if (!list) return;
-    if (list.children.length > 0) return; // idempotent
-    (config.overlays || []).forEach((o) => {
-      const state = overlayState.get(o.id) || { enabled: false, count: 0 };
-      const el = document.createElement('div');
-      el.className = 'overlay-toggle' + (state.enabled ? ' active' : '');
-      el.dataset.overlayId = o.id;
-      el.innerHTML = `
-        <span class="icon">${o.icon || '📍'}</span>
-        <span class="label">${o.label}</span>
-        <span class="count" data-count>${state.count || 0}</span>
-      `;
-      el.addEventListener('click', () => toggleOverlay(o.id, !state.enabled));
-      list.appendChild(el);
-    });
-  }
-
+  // -------- Overlay layers (MapPanel and programmatic toggles) --------
   async function toggleOverlay(overlayId, enable) {
     const config = getConfig();
     const layer = overlayLayerCache.get(overlayId);
@@ -1520,8 +1333,6 @@
     const state = overlayState.get(overlayId) || { enabled: false, count: 0 };
     state.enabled = enable;
     overlayState.set(overlayId, state);
-    const el = document.querySelector(`.overlay-toggle[data-overlay-id="${overlayId}"]`);
-    if (el) el.classList.toggle('active', enable);
     if (enable) {
       if (!mapInstance.hasLayer(layer)) layer.addTo(mapInstance);
       // Pass `null` (not -1) for the epoch so the toggle-on path bypasses
@@ -1558,7 +1369,6 @@
 
     const query = (def.overpass || '').replace(/\{\{bbox\}\}/g, bbox);
     const inflight = (async () => {
-      setOverlayCount(overlayId, '…');
       try {
         const resp = await fetch('https://overpass-api.de/api/interpreter', {
           method: 'POST',
@@ -1578,10 +1388,8 @@
           state.lastBbox = bbox;
           state.count = (data.elements || []).length;
         }
-        setOverlayCount(overlayId, state.count);
       } catch (e) {
         console.warn('[MapView] Overpass fetch failed for', overlayId, e);
-        setOverlayCount(overlayId, '!');
         if (typeof globalShowToast === 'function') {
           globalShowToast(`Could not load ${def.label}. Overpass API may be busy.`, 'error');
         }
@@ -1600,88 +1408,14 @@
 
   var renderOverpassIntoLayer = window.mapLeaflet.renderOverpassIntoLayer;
 
-  function setOverlayCount(overlayId, value) {
-    const el = document.querySelector(`.overlay-toggle[data-overlay-id="${overlayId}"] [data-count]`);
-    if (el) el.textContent = value;
-  }
-
   // -------- Directions (OpenRouteService foot-hiking) --------
   // The browser receives only configured/masked status. Route execution and
   // credential selection stay inside the authenticated server adapter.
+  // `hasOrsKey` still gates the route-mode auto-fire path (maybeAutoFireRoute).
   const hasOrsKey = () => {
     const status = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
     return !!(status.openrouteservice && status.openrouteservice.configured);
   };
-  const directionsBtn = document.getElementById('map-directions-btn');
-  const directionsInfo = document.getElementById('map-directions-info');
-  const directionsInput = document.getElementById('map-directions-start');
-
-  // Render the "Add an API key" hint when no ORS key is configured.
-  function refreshDirectionsUI() {
-    if (!directionsBtn) return;
-    if (!hasOrsKey()) {
-      directionsBtn.disabled = true;
-      directionsInfo.className = 'api-key-hint';
-      directionsInfo.innerHTML = `Add a free <a href="https://openrouteservice.org/dev/#/login" target="_blank" rel="noopener">OpenRouteService</a> API key in <b>Preferences → API Keys</b> to enable foot-hiking routes. The free tier is 2,000 requests/day.`;
-    } else {
-      directionsBtn.disabled = false;
-      directionsInfo.className = 'directions-info';
-      directionsInfo.textContent = 'Foot-hiking route from start to the selected location.';
-    }
-  }
-  refreshDirectionsUI();
-
-  directionsBtn.addEventListener('click', async () => {
-    if (!mapInstance || !leafletMarker) {
-      directionsInfo.className = 'directions-info error';
-      directionsInfo.textContent = 'Open a location first.';
-      return;
-    }
-    if (!hasOrsKey()) { refreshDirectionsUI(); return; }
-    const start = (directionsInput.value || '').trim();
-    if (!start) {
-      directionsInfo.className = 'directions-info error';
-      directionsInfo.textContent = 'Enter a start location or coordinates.';
-      return;
-    }
-    directionsBtn.disabled = true;
-    directionsInfo.className = 'directions-info';
-    directionsInfo.textContent = 'Resolving start…';
-    // Bump the routeRequestId so any stale in-flight fetch from a previous
-    // click won't overwrite this request's result. The check happens inside
-    // drawRoute (see below) — same pattern as the auto-fire path.
-    const myRequestId = ++routeRequestId;
-    try {
-      const startCoord = await geocodeStart(start);
-      const endCoord = leafletMarker.getLatLng();
-      directionsInfo.textContent = 'Calculating route…';
-      const route = await fetchRoute(startCoord, endCoord);
-      if (myRequestId !== routeRequestId) return; // a newer click won the race; drop this result
-      drawRoute(route);
-    } catch (e) {
-      console.warn('[MapView] Directions failed:', e);
-      if (myRequestId !== routeRequestId) return;
-      directionsInfo.className = 'directions-info error';
-      directionsInfo.textContent = e.message || 'Could not calculate route.';
-    } finally {
-      directionsBtn.disabled = !hasOrsKey();
-    }
-  });
-
-  async function geocodeStart(query) {
-    const config = getConfig();
-    // Try coordinate literal first.
-    const m = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-    if (m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
-    // Fall back to Nominatim. User-Agent is required by their usage policy.
-    const endpoint = (config.geocoding && config.geocoding.endpoint) || 'https://nominatim.openstreetmap.org/search';
-    const url = endpoint + '?q=' + encodeURIComponent(query) + '&format=json&limit=1';
-    const resp = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': (config.geocoding && config.geocoding.userAgent) || 'TripDialed/1.0' } });
-    if (!resp.ok) throw new Error('Geocoding HTTP ' + resp.status);
-    const arr = await resp.json();
-    if (!arr || arr.length === 0) throw new Error(`Could not find "${query}".`);
-    return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon) };
-  }
 
   async function fetchRoute(start, end) {
     const config = getConfig();
@@ -1709,22 +1443,6 @@
     if (latlngs.length < 2) return;
     leafletRoute = L.polyline(latlngs, { color: '#00f2fe', weight: 5, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapInstance);
     mapInstance.fitBounds(leafletRoute.getBounds(), { padding: [40, 40] });
-    const summary = feature.properties && feature.properties.summary;
-    if (summary) {
-      const km = (summary.distance / 1000).toFixed(1);
-      const hours = (summary.duration / 3600).toFixed(1);
-      const elevGain = Math.round(summary.ascent || (summary.distance / 30));
-      
-      document.getElementById('map-stat-distance').textContent = `${km} km`;
-      document.getElementById('map-stat-elev').textContent = `+${elevGain} m`;
-      document.getElementById('map-stat-duration').textContent = `${hours} hrs`;
-
-      directionsInfo.className = 'directions-info success';
-      directionsInfo.textContent = `Route ready · ${km} km · ~${hours} hrs (foot-hiking).`;
-    } else {
-      directionsInfo.className = 'directions-info success';
-      directionsInfo.textContent = 'Route ready.';
-    }
   }
 
   // Dashed straight-line fallback used in route mode when no ORS key is set.
@@ -1736,13 +1454,6 @@
       { color: '#888', weight: 3, opacity: 0.7, dashArray: '6, 8' }
     ).addTo(mapInstance);
 
-    const dist = Math.round(window.parent.globalCalculateDistance ? window.parent.globalCalculateDistance(origin.lat, origin.lon, destination.lat, destination.lon) : 10);
-    const hours = (dist / 4.0).toFixed(1);
-    const elevGain = Math.round(dist * 12);
-    
-    document.getElementById('map-stat-distance').textContent = `${dist} km`;
-    document.getElementById('map-stat-elev').textContent = `+${elevGain} m (est)`;
-    document.getElementById('map-stat-duration').textContent = `${hours} hrs (est)`;
   }
 
   // Auto-fire the route in route mode. If an ORS key is set, fetch a real
@@ -1751,8 +1462,9 @@
   async function maybeAutoFireRoute(origin, destination) {
     if (!hasOrsKey()) {
       drawStraightLineFallback(origin, destination);
-      directionsInfo.className = 'directions-info';
-      directionsInfo.textContent = 'Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.';
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Showing straight-line preview. Add an OpenRouteService key in Preferences → API Keys for a real foot-hiking route.', 'info');
+      }
       return;
     }
     // Bump routeRequestId so any stale in-flight fetch (e.g. user opened
@@ -1761,8 +1473,6 @@
     // Same pattern as the viewEpoch guard on Overpass fetches.
     const myRequestId = ++routeRequestId;
     try {
-      directionsInfo.className = 'directions-info';
-      directionsInfo.textContent = 'Calculating foot-hiking route…';
       const route = await fetchRoute(origin, destination);
       if (myRequestId !== routeRequestId) return; // a newer open won the race
       drawRoute(route);
@@ -1770,8 +1480,9 @@
       console.warn('[MapView] Auto-route failed:', e);
       if (myRequestId !== routeRequestId) return;
       drawStraightLineFallback(origin, destination);
-      directionsInfo.className = 'directions-info error';
-      directionsInfo.textContent = `Route error: ${e.message || 'unknown'}. Showing straight line.`;
+      if (typeof globalShowToast === 'function') {
+        globalShowToast(`Route error: ${e.message || 'unknown'}. Showing straight line.`, 'error');
+      }
     }
   }
 

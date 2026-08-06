@@ -1904,3 +1904,26 @@ WebSocket server error: Port 24678 is already in use
 3:46:44 PM [vite] (client) page reload public/index.html
 3:46:44 PM [vite] (client) page reload public/index.html
 3:46:44 PM [vite] (client) page reload public/landing.html
+3:48:59 PM [vite] (client) page reload public/environment.html
+3:48:59 PM [vite] (client) page reload public/landing.html
+3:48:59 PM [vite] (client) page reload public/import-dialog.html
+3:48:59 PM [vite] (client) page reload public/modals.html
+3:48:59 PM [vite] (client) page reload public/fragments/logic-tuner.html
+3:48:59 PM [vite] (client) page reload public/fragments/all-gear-manager.html
+3:48:59 PM [vite] (client) page reload public/fragments/map-view.html
+3:48:59 PM [vite] (client) page reload public/index.html
+3:50:52 PM [vite] (client) page reload src/utils/ver.html
+3:50:52 PM [vite] (client) page reload src/components/PluginCatalog.generated.html
+3:50:57 PM [vite] (client) page reload public/environment.html
+3:50:57 PM [vite] (client) page reload public/import-dialog.html
+3:50:57 PM [vite] (client) page reload public/landing.html
+3:50:57 PM [vite] (client) page reload public/fragments/logic-tuner.html
+3:50:57 PM [vite] (client) page reload public/fragments/map-view.html
+3:50:57 PM [vite] (client) page reload public/modals.html
+3:50:57 PM [vite] (client) page reload public/fragments/all-gear-manager.html
+3:50:57 PM [vite] (client) page reload public/index.html
+3:50:58 PM [vite] (client) page reload public/index.html
+3:50:58 PM [vite] (client) page reload public/index.html
+3:50:58 PM [vite] (client) page reload public/landing.html
+🚀 [SHUTDOWN] [SHUTDOWN] SIGTERM — draining HTTP, closing Vite + Mongo
+🚀 [SHUTDOWN] [SHUTDOWN] complete
