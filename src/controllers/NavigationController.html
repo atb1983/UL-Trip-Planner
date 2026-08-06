@@ -74,9 +74,6 @@
     const shellCanvas = document.getElementById('shell-canvas');
     const modernTripShell = !!shellCanvas && window.globalShellMode &&
       window.globalShellMode.currentMode === 'deployed';
-    const legacyResultSurface = !!document.getElementById('result-view') &&
-      !!document.getElementById('out-briefing') &&
-      !!document.getElementById('out-briefing-grid');
     if (modernTripShell) {
       localStorage.setItem('last_active_tab', tabId);
       if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
@@ -99,16 +96,9 @@
     }
 
     // The legacy result-tab surface has no live callers or markup after the
-    // TripMainView removal. Preserve the public entrypoint as a small state
-    // adapter for compatibility shims, but do not retain the old selector,
-    // stepper, bottom-nav, or header orchestration here. If neither the
-    // modern shell nor the complete legacy surface exists, fail closed: a
-    // stale caller must not imply that a tab was rendered.
-    if (!legacyResultSurface) {
-      if (typeof window.globalCloseAllTooltips === 'function') window.globalCloseAllTooltips();
-      globalThis._Logger?.info('> [NAV] Ignoring legacy tab switch; no supported result surface is mounted.');
-      return;
-    }
+    // TripMainView removal. Preserve this public entrypoint as a small state
+    // adapter for compatibility shims, without retaining result-view DOM
+    // selectors, stepper, bottom-nav, or header orchestration.
     localStorage.setItem('last_active_tab', tabId);
     if (window.isMissionLocked) localStorage.setItem('journal_mode', tabId === 'journal' ? 'true' : 'false');
     if (typeof window.globalCloseAllTooltips === 'function') window.globalCloseAllTooltips();
@@ -147,9 +137,7 @@
       return;
     }
 
-    var resultView = document.getElementById('result-view');
     var setupView = document.getElementById('setup-view');
-    if (resultView) resultView.classList.add('hidden');
     if (setupView) setupView.classList.remove('hidden');
     globalChangeStep(0);
 
@@ -179,9 +167,7 @@
       window.globalEnterTripMode(true);
       globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
     } else {
-      var resultView = document.getElementById('result-view');
       var setupView = document.getElementById('setup-view');
-      if (resultView) resultView.classList.add('hidden');
       if (setupView) setupView.classList.remove('hidden');
       globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
     }
@@ -248,9 +234,7 @@
     }
 
     var setupView = document.getElementById('setup-view');
-    var resultView = document.getElementById('result-view');
     if (setupView) setupView.classList.remove('hidden');
-    if (resultView) resultView.classList.remove('hidden');
 
     // Hide the dashboard workspace
     var dbWorkspace = document.getElementById('dashboard-workspace');
@@ -289,7 +273,7 @@
       window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
     }
 
-    // Activate the requested trip tab (repaints result view + sidebar + header).
+    // Activate the requested trip tab through the compatibility seam.
     if (typeof window.globalSwitchMainTab === 'function') {
       try { window.globalSwitchMainTab(tabId); } catch (e) { /* tab switch is best-effort */ }
     }
@@ -429,14 +413,6 @@
     const subEl = document.getElementById('dashboard-subtext');
 
     const isTripSetupStep = (stepNumber === 1 || stepNumber === 2 || stepNumber === 3);
-    const resultView = document.getElementById('result-view');
-    if (resultView) {
-      if (isTripSetupStep || stepNumber === 'result') {
-        resultView.classList.remove('hidden');
-      } else {
-        resultView.classList.add('hidden');
-      }
-    }
 
     const dbWorkspace = document.getElementById('dashboard-workspace');
     if (dbWorkspace) {

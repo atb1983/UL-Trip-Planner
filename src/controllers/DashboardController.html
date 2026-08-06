@@ -253,7 +253,8 @@ window.addEventListener('load', function() {
   }
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
-  document.getElementById('setup-view').classList.add('hidden');
+  const setupView = document.getElementById('setup-view');
+  if (setupView) setupView.classList.add('hidden');
 
   let bootProgress = 10;
   if (typeof globalUpdateLoader === 'function') {
@@ -970,8 +971,6 @@ window.globalConfirmStartFreshTrip = function() {
     window.globalEnterTripMode(true);
   } else {
     // Optimistic UI transition: ensure setup screens are visible and jump to step 1
-    const resultView = document.getElementById('result-view');
-    if (resultView) resultView.classList.add('hidden');
     const setupView = document.getElementById('setup-view');
     if (setupView) setupView.classList.remove('hidden');
     globalChangeStep(1);
@@ -997,7 +996,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
 
     isProcessing = true;
     const setupView = document.getElementById('setup-view');
-    const resultView = document.getElementById('result-view');
 
     // SAFE STOW: Preserve hydrated components before the shell is wiped for skeletons.
 
@@ -1013,7 +1011,6 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       }
     } else {
       if (setupView) setupView.classList.add('hidden');
-      if (resultView) resultView.classList.remove('hidden');
     }
 
     // Locally draw skeletons while RPC is in flight

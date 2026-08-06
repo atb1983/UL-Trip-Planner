@@ -996,7 +996,7 @@ export const SituationReportView = {
           <div style="font-size: 13px; line-height: 1.4;"><b>${data.gearRange}</b> gear setup <small style="opacity: 0.6;">(prepared for <b>${data.minTemp}º</b>)</small>${data.sleepTxt}</div>
 
           <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
-             <button onclick="globalSwitchMainTab('gear')" style="width: auto; margin: 0; padding: 6px 14px; font-size: 10px; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; border-radius: 6px; font-weight: 900; letter-spacing: 1px;">🎒 GO TO GEAR</button>
+             <button onclick="globalEnterTripMode('gear')" style="width: auto; margin: 0; padding: 6px 14px; font-size: 10px; background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #3498db; border-radius: 6px; font-weight: 900; letter-spacing: 1px;">🎒 GO TO GEAR</button>
           </div>
         </div>
         ${setupWarning ? `<div class="pulse-row" style="margin-top: 4px; padding: 12px 15px; background: rgba(231, 76, 60, 0.1); border-left: 4px solid #e74c3c; border-radius: 6px; font-size: 12px; line-height: 1.4; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: default;">${setupWarning}</div>` : ''}

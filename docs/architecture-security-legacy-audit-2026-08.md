@@ -507,7 +507,7 @@ Tasks:
 **Priority:** P1 architecture  
 **Risk:** Medium  
 **Scope:** `NavigationController`, `DashboardController`, legacy result-view CSS/tests, and the removed `ResultDisplayView` include
-**Status:** partial — compatibility hardening slice landed 2026-08-06; full retirement remains open.
+**Status:** partial — renderer retirement and caller migration landed 2026-08-06; compatibility adapter retirement remains open.
 
 Landed in the compatibility-hardening slice:
 
@@ -521,9 +521,8 @@ Landed in the compatibility-hardening slice:
 
 Remaining tasks:
 
-- remove the now-obsolete historical PR-A6 runtime test block and stale documentation references to `ResultDisplayView.html`;
-- continue reducing the remaining `NavigationController` compatibility adapter once its active legacy callers are migrated;
-- remove any now-unused result-view CSS/comments and retire the compatibility adapter after active-caller migration;
+- continue reducing the remaining `NavigationController` compatibility adapter once its remaining active callers are migrated (the active-trip view/rail caller slice is complete; mode-neutral Environment navigation intentionally remains on the adapter);
+- retire the remaining `NavigationController` compatibility adapter after its mode-neutral Environment callers are migrated;
 - keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
 **Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.
@@ -715,7 +714,7 @@ PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainVi
 
 The 2026-08-06 PR-A2 follow-up changed `src/views/index-shell.html` to name `src/services/HydrationService.mjs` explicitly and added a focused include regression in `scripts/audit-html-orphans.tests.js`. It does not claim the broader PR-A2 source-to-generated mapping work is complete.
 
-The 2026-08-06 PR-A6 continuation removed `src/views/ResultDisplayView.html` from the application, migrated DashboardController/index-shell refresh and resume callers to `globalEnterTripMode()`, moved the surviving weather-style helpers into `src/utils/UiRenderers.html`, and added shell assertions preventing the renderer from returning. `TripCommonCard.html` remains an active shared mission-card module.
+The 2026-08-06 PR-A6 continuation removed `src/views/ResultDisplayView.html` from the application, migrated DashboardController/index-shell refresh and resume callers to `globalEnterTripMode()`, moved the surviving weather-style helpers into `src/utils/UiRenderers.html`, and added shell assertions preventing the renderer from returning. The follow-up caller slice migrated active-trip Journal, Situation Report, and rail navigation callers to `globalEnterTripMode()`; Environment navigation intentionally remains on the mode-neutral compatibility adapter because it is also reachable from dashboard contexts. The next cleanup removed the last active `#result-view` DOM/style guards from NavigationController and DashboardController, leaving only the compatibility adapter itself. `TripCommonCard.html` remains an active shared mission-card module.
 
 ## References
 

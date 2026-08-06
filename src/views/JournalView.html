@@ -1730,7 +1730,7 @@
     }
 
     // Navigate to the final "Completed" tab
-    if (typeof globalSwitchMainTab === 'function') globalSwitchMainTab('completed');
+    if (typeof window.globalEnterTripMode === 'function') window.globalEnterTripMode('completed');
   }
   window.globalSaveCurrentTripLog = globalSaveCurrentTripLog;
 
