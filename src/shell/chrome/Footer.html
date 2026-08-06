@@ -359,6 +359,63 @@
     color: var(--palette-critical, #ef4444) !important;
   }
 
+  /* WiFi-only / WiFi+Data quick toggle inside the popover */
+  .footer-net-mode {
+    margin-top: 10px !important;
+    padding-top: 9px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+  }
+
+  .footer-net-mode-label {
+    display: block !important;
+    margin-bottom: 5px !important;
+    color: rgba(248, 250, 252, 0.45) !important;
+    font-weight: 600 !important;
+    font-size: 10px !important;
+  }
+
+  .footer-net-mode-seg {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 4px !important;
+  }
+
+  .footer-net-mode-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    min-height: 44px !important; /* canonical touch target (AGENTS.md §5.2) */
+    width: auto !important;
+    padding: 4px 8px !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    border-radius: 7px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    color: rgba(248, 250, 252, 0.6) !important;
+    font: inherit !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    cursor: pointer !important;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease !important;
+  }
+
+  .footer-net-mode-btn:hover {
+    background: rgba(255, 255, 255, 0.09) !important;
+    color: rgba(248, 250, 252, 0.9) !important;
+  }
+
+  .footer-net-mode-btn:focus-visible {
+    outline: 2px solid var(--accent, #2ecc71) !important;
+    outline-offset: 2px !important;
+  }
+
+  .footer-net-mode-btn.is-active {
+    border-color: color-mix(in srgb, var(--accent, #2ecc71) 45%, transparent) !important;
+    background: color-mix(in srgb, var(--accent, #2ecc71) 14%, transparent) !important;
+    color: var(--accent, #2ecc71) !important;
+  }
+
   .footer-net-config {
     display: inline-flex !important;
     align-items: center !important;

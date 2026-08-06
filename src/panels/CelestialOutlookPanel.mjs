@@ -103,13 +103,13 @@ function _setCelView(mode) {
   _tdsSet('cel_view_mode', mode);
 }
 
-/** Read the user's preferred grouping mode (default 'month'). */
+/** Read the user's preferred grouping mode (default 'type' for new users). */
 function _getCelGroupMode() {
   try {
     var val = _tdsGet('cel_group_mode');
     if (val === 'month' || val === 'type' || val === 'none') return val;
   } catch (_) {}
-  return 'month';
+  return 'type';
 }
 
 /** Persist the user's preferred grouping mode. */

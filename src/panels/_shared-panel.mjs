@@ -950,9 +950,87 @@
   // Export to window
   // ═════════════════════════════════════════════════════════════════════
 
+  // ═════════════════════════════════════════════════════════════════════
+  // Location categories — single source of truth shared by Favourites,
+  // Discovery, and any other location-list panel. Keep the values in sync
+  // with the individual panels' legacy fallbacks.
+  // ═════════════════════════════════════════════════════════════════════
+
+  var CAT_EMOJI = {
+    'Peak': '\u26f0\ufe0f', 'Lake': '\ud83c\udf0a', 'Camp': '\u26fa', 'Trail': '\ud83e\udd4e',
+    'Beach': '\ud83c\udfd6\ufe0f', 'Viewpoint': '\ud83d\udd2d', 'Desert': '\ud83c\udfdc\ufe0f', 'Other': '\ud83d\udccd'
+  };
+
+  var CAT_HERO = {
+    'Peak':      'linear-gradient(135deg, rgba(139,92,246,0.25) 0%, rgba(59,130,246,0.10) 100%)',
+    'Lake':      'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(16,185,129,0.10) 100%)',
+    'Camp':      'linear-gradient(135deg, rgba(16,185,129,0.25) 0%, rgba(5,150,105,0.10) 100%)',
+    'Trail':     'linear-gradient(135deg, rgba(245,158,11,0.25) 0%, rgba(251,191,36,0.10) 100%)',
+    'Beach':     'linear-gradient(135deg, rgba(6,182,212,0.25) 0%, rgba(99,102,241,0.10) 100%)',
+    'Viewpoint': 'linear-gradient(135deg, rgba(99,102,241,0.25) 0%, rgba(139,92,246,0.10) 100%)',
+    'Desert':    'linear-gradient(135deg, rgba(245,158,11,0.25) 0%, rgba(239,68,68,0.10) 100%)',
+    'Other':     'linear-gradient(135deg, rgba(100,116,139,0.25) 0%, rgba(148,163,184,0.10) 100%)'
+  };
+
+  var CAT_IMAGES = {
+    Peak: [
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&h=400&fit=crop'
+    ],
+    Lake: [
+      'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop'
+    ],
+    Camp: [
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1487730116645-74489c95b41b?w=600&h=400&fit=crop'
+    ],
+    Trail: [
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1551632811-561732d1e306?w=600&h=400&fit=crop'
+    ],
+    Beach: [
+      'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=600&h=400&fit=crop'
+    ],
+    Viewpoint: [
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=600&h=400&fit=crop'
+    ],
+    Desert: [
+      'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1547234935-80c7145ec969?w=600&h=400&fit=crop'
+    ],
+    Other: [
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop'
+    ]
+  };
+
+  var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
+  var ALL_CATS = ['All'].concat(SORTED_CATS);
+
   window._sharedPanel = {
     // Existing (backward-compatible)
     injectSharedCss: injectSharedCss,
+
+    // ── Location categories (single source of truth) ──
+    categories: {
+      CAT_EMOJI: CAT_EMOJI,
+      CAT_HERO: CAT_HERO,
+      CAT_IMAGES: CAT_IMAGES,
+      SORTED_CATS: SORTED_CATS,
+      ALL_CATS: ALL_CATS
+    },
     buildViewToggle: buildViewToggle,
     wireViewToggle: wireViewToggle,
     buildOpenFullBtn: buildOpenFullBtn,

@@ -220,6 +220,28 @@
     return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
   }
 
+  // ── Extension "Configure" target resolver ───────────────────────
+  // Every extension tile + table row gets a Configure action. Target
+  // priority:
+  //   1. dedicated right-side config panel (inspiration/activities/
+  //      notifications/network);
+  //   2. API-keys sub-panel focused on the provider when the extension
+  //      requires a third-party key (weather → openweather, etc.);
+  //   3. the shared plugin-detail sub-panel (description + surface-
+  //      visibility toggles + key status) — so no extension is left
+  //      without a configuration path.
+  const CONFIG_PANEL_FOR = { inspiration: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+  const PLUGIN_KEY_PROVIDER = {};
+  API_KEY_INFO.forEach(function (info) {
+    (info.pluginIds || []).forEach(function (pid) { PLUGIN_KEY_PROVIDER[pid] = info.keyName; });
+  });
+  function prefConfigureTarget(plugin) {
+    if (!plugin || !plugin.id) return 'plugin-detail';
+    if (CONFIG_PANEL_FOR[plugin.id]) return CONFIG_PANEL_FOR[plugin.id];
+    if (PLUGIN_KEY_PROVIDER[plugin.id]) return 'api-keys';
+    return 'plugin-detail';
+  }
+
   // Notify data consumers after a plugin preference changes. The event bus is
   // the canonical cross-component seam; keep this best-effort so Preferences
   // still works in partial/test surfaces where the bus is not loaded.
@@ -484,7 +506,7 @@
       chip.classList.toggle('is-hidden', !next);
       chip.setAttribute('aria-pressed', next ? 'true' : 'false');
       var eye = chip.querySelector('.pref-surface-eye');
-      if (eye) eye.textContent = next ? '\ud83d\udc41' : '\ud83d\ude48';
+      if (eye) eye.textContent = '\ud83d\udc41'; // glyph constant — .is-hidden CSS draws the slash
       var label = chip.getAttribute('data-surface-label') || key;
       chip.title = (next ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + label;
     });
@@ -527,7 +549,9 @@
       ? (window.buildDashboardTabs(true) || []) : [];
     var chips = tabs.map(function (tab) {
       var visible = !tab.hidden;
-      var eye = visible ? '\ud83d\udc41' : '\ud83d\ude48'; // 👁 / 🙈
+      // The glyph stays a single eye — the hidden state is drawn by the
+      // .is-hidden CSS slash + red tint (better than the 🙈 monkey face).
+      var eye = '\ud83d\udc41';
       var stateCls = visible ? '' : ' is-hidden';
       var label = _esc(tab.label || tab.id);
       if (tab.pinned) {
@@ -789,14 +813,18 @@
     // toggles a plugin OFF→ON, the toast correctly reads "available,
     // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
-    // Contextual config: plugins that expose a dedicated right-side config
-    // panel get a "Configure" button. The user opens the extension's own
-    // settings there instead of a flat toggle list in Preferences (the
-    // inspiration/activities settings moved into their own panels).
-    const CONFIG_PANEL_FOR = { inspiration: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+    // Every extension gets a Configure action: plugins with a dedicated
+    // right-side config panel open it (inspiration/activities/notifications/
+    // network), all others open the shared detail sub-panel with their
+    // surface-visibility toggles + API-key status. Pro-locked tiles stay
+    // clean so the Upgrade CTA remains the only action.
     let configureHtml = '';
-    if (CONFIG_PANEL_FOR[p.id] && !isProLocked) {
-      configureHtml = `<button type="button" class="pref-plugin-configure" data-plugin-configure="${CONFIG_PANEL_FOR[p.id]}">⚙️ Configure</button>`;
+    if (!isProLocked) {
+      const configTarget = prefConfigureTarget(p);
+      const needsId = (configTarget === 'plugin-detail' || configTarget === 'api-keys');
+      configureHtml = needsId
+        ? `<button type="button" class="pref-plugin-configure" data-plugin-configure="${configTarget}" data-plugin-configure-id="${p.id}">⚙️ Configure</button>`
+        : `<button type="button" class="pref-plugin-configure" data-plugin-configure="${configTarget}">⚙️ Configure</button>`;
     }
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
@@ -869,12 +897,17 @@
       var statusCls = isChecked ? 'ok' : 'empty';
       var statusTitle = isProLocked ? 'Pro only' : (dependencyState.blocked ? 'Requires Map' : (isChecked ? 'Enabled' : 'Disabled'));
       var statusIcon = isChecked ? '✓' : (dependencyState.blocked ? '🔒' : '');
+      // Same all-extensions Configure contract as the grid tiles.
+      var tTarget = prefConfigureTarget(p);
+      var tNeedsId = (tTarget === 'plugin-detail' || tTarget === 'api-keys');
+      var tConfigBtn = isProLocked ? ''
+        : '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + tTarget + '"' + (tNeedsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure">⚙️</button>';
       return '<div class="pref-plugin-table-row pref-plugin-table-row--in' + (isProLocked ? ' pro-locked' : '') + '" data-plugin-card="' + p.id + '" data-plugin-card-click="' + p.id + '">'
         + '<div class="pref-plugin-table-icon">' + (resolvePrefPluginIcon(p) || '📌') + '</div>'
         + '<div><div class="pref-plugin-table-title">' + p.label + '</div><div class="pref-plugin-table-desc">' + (p.desc || '') + '</div></div>'
         + '<div><span class="pref-plugin-table-tier ' + tier + '">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</span></div>'
         + '<div class="pref-plugin-table-status"><span class="pref-api-status pref-api-status--compact ' + statusCls + '" title="' + statusTitle + '">' + statusIcon + '</span></div>'
-        + '<div class="pref-plugin-table-switch"><button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + '></button></div>'
+        + '<div class="pref-plugin-table-switch"><button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + '></button>' + tConfigBtn + '</div>'
         + '</div>';
     };
 
@@ -1996,7 +2029,9 @@
         var visKey = _surfaceVisKey(it, type);
         if (visKey) {
           var visible = _surfaceIsVisible(it, type);
-          var eye = visible ? '\ud83d\udc41' : '\ud83d\ude48'; // 👁 / 🙈
+          // Single eye glyph; the hidden state is drawn by the .is-hidden
+          // CSS slash + red tint (see .pref-surface-eye rules above).
+          var eye = '\ud83d\udc41';
           var stateCls = visible ? '' : ' is-hidden';
           var tip = (visible ? 'Visible — click to hide' : 'Hidden — click to show') + ' ' + (itemLabel || visKey);
           return '<button type="button" class="pref-surface-chip is-toggle' + stateCls + '" data-surface-vis="' + type + ':' + visKey + '" data-surface-label="' + (itemLabel || visKey).replace(/"/g, '&quot;') + '" aria-pressed="' + (visible ? 'true' : 'false') + '" title="' + tip.replace(/"/g, '&quot;') + '">'
@@ -2863,6 +2898,24 @@
             var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
             globalShowToast(t('preferences.configPanel.error', 'Could not open the configuration panel.'), 'error');
           }
+          return;
+        }
+        // Extensions without a dedicated config panel: key-requiring ones
+        // open the API-keys sub-panel focused on their provider; the rest
+        // open the shared detail sub-panel (surface toggles + key status).
+        if (panelId === 'plugin-detail') {
+          const pluginId = btn.getAttribute('data-plugin-configure-id');
+          const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+          const plugin = catalog.find(function (x) { return x.id === pluginId; });
+          if (plugin) { _openPluginDetailSubpanel(plugin); return; }
+          return;
+        }
+        if (panelId === 'api-keys') {
+          insp.openSubPanel('api-keys', {
+            title: 'API Keys',
+            icon: window.UL_ICONS ? window.UL_ICONS.key : '🔑',
+            props: { focusKey: PLUGIN_KEY_PROVIDER[btn.getAttribute('data-plugin-configure-id')] }
+          });
           return;
         }
         insp.openSubPanel(panelId, { icon: SUBPANEL_ICONS[panelId] || '⚙️' });
@@ -3771,6 +3824,30 @@
           box-shadow: 0 4px 12px rgba(0,0,0,0.22);
         }
         .pref-plugin-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        /* Table-view rows get a compact icon-only Configure action beside
+           the switch (the grid tiles keep the labeled button). */
+        .pref-plugin-table-configure {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 30px;
+          height: 30px;
+          margin-left: 6px;
+          border: 1px solid rgba(6,182,212,0.28);
+          border-radius: 8px;
+          background: rgba(6,182,212,0.10);
+          color: #67e8f9;
+          font-size: 12px;
+          cursor: pointer;
+          transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .pref-plugin-table-configure:hover {
+          transform: translateY(-1px);
+          background: rgba(6,182,212,0.2);
+          color: #fff;
+          border-color: rgba(6,182,212,0.5);
+        }
+        .pref-plugin-table-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-switch {
           position: relative; display: inline-flex;
           width: 44px; height: 44px;
@@ -4069,8 +4146,10 @@
            mirror the onboarding subnav styles (Onboarding_Home.html) so the
            inspector-drawer digest renders correctly outside that context. */
         .pref-condensed .pref-quick-jump { margin: 0; }
-        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0; }
-        .pref-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 36px; padding: 0 9px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
+        /* Jump-to-a-section chips: comfortable 44px touch rows with a
+           tight 4px gutter so the condensed drawer stays scannable. */
+        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 0; }
+        .pref-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
         .pref-chip:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: #67e8f9; transform: translateY(-1px); }
         .pref-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-chip-icon { flex-shrink: 0; font-size: 13px; line-height: 1; }
@@ -4421,7 +4500,7 @@
           border-radius: var(--radius, 12px);
           background: rgba(255,255,255,0.025);
         }
-        .pref-condensed .pref-quick-jump-track { gap: 6px; }
+        .pref-condensed .pref-quick-jump-track { gap: 4px; }
         .pref-condensed-api-card {
           display: flex;
           align-items: center;
@@ -5593,20 +5672,24 @@
           font-size: 10px;
           font-weight: 800;
         }
-        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+        /* Surface pills — double-height tap rows with a tighter gutter so a
+           full list of widgets/buttons reads as one compact strip. */
         .pref-surface-chip {
           display: inline-flex;
           align-items: center;
-          gap: 2px;
-          padding: 2px 6px;
-          border-radius: 4px;
+          gap: 4px;
+          min-height: 30px;
+          padding: 5px 9px;
+          border-radius: 999px;
           background: rgba(255,255,255,0.03);
           color: var(--text-tertiary, #64748b);
-          font-size: 10px;
+          font-size: 10.5px;
         }
         /* Toggleable surface chips (sidebar / widgets / badges) — button
            affordance: border, hover lift, focus ring, dimmed + line-through
-           hidden state. The eye glyph (👁/🙈) makes state non-color-only. */
+           hidden state. The eye badge (green when visible, red slashed when
+           hidden) makes state non-color-only. */
         .pref-surface-chip.is-toggle {
           border: 1px solid rgba(255,255,255,0.06);
           background: rgba(255,255,255,0.04);
@@ -5629,7 +5712,36 @@
           opacity: 0.45;
           text-decoration: line-through;
         }
-        .pref-surface-eye { margin-right: 2px; font-size: 10px; line-height: 1; }
+        /* Eye badge — visible: green tint; hidden: red diagonal slash drawn
+           over the same glyph (state never relies on color alone). */
+        .pref-surface-eye {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 17px;
+          height: 17px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          background: rgba(16,185,129,0.14);
+          color: #10b981;
+          font-size: 11px;
+          line-height: 1;
+        }
+        .pref-surface-chip.is-hidden .pref-surface-eye {
+          background: rgba(239,68,68,0.12);
+          color: #f87171;
+        }
+        .pref-surface-chip.is-hidden .pref-surface-eye::after {
+          content: '';
+          position: absolute;
+          left: 2px; right: 2px; top: 50%;
+          height: 2px;
+          margin-top: -1px;
+          border-radius: 2px;
+          background: #f87171;
+          transform: rotate(-45deg);
+        }
         .pref-surface-item-icon { margin-right: 2px; font-size: 10px; }
         .pref-surface-more { color: var(--text-tertiary, #64748b); font-size: 9px; }
         .pref-detail-tier-wrap { margin-bottom: 12px; }

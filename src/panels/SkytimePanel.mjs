@@ -535,7 +535,17 @@
       html += '<div class="sky-hr-elev-label" data-sky-type="sun">' + (h === Math.round(riseH) ? '🌅' : h === Math.round(setH) ? '🌇' : '' ) + '</div>';
       html += '</div>';
     }
-    html += '</div>';
+    html += '</div>'
+      // Day summary strip under the cards — quick glance at the key times
+      + '<div class="sky-cards-summary">'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">☀️</span> Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">✨</span> Golden hour <b>' + _esc(sky.goldenHour) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌙</span> Moonrise <b>' + _esc(sky.moonrise) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">🌇</span> Moonset <b>' + _esc(sky.moonset) + '</b></span>'
+      + '</div>';
     return html;
   }
 
@@ -706,7 +716,6 @@
       + '<div class="sky-detail-header sky-detail-hdr-v2">'
       +   '<div class="pp-flex-1">'
       +     '<div class="sky-detail-title">' + timeStr + '</div>'
-      +     '<div class="sky-detail-time">🏷️ ' + periodLabel + '</div>'
       +     '<span class="sky-detail-type-pill">' + periodLabel + '</span>'
       +   '</div>'
       + '</div>'
@@ -729,9 +738,11 @@
       +   '<div class="sky-detail-fact sky-detail-fact-condition"><span class="sky-detail-fact-icon" aria-hidden="true">◷</span><div><strong>' + S.t('panel.sky.conditions', 'Conditions:') + '</strong><span>' + _esc(periodDesc) + '</span></div></div>'
       +   '<div class="sky-detail-fact sky-detail-fact-best"><span class="sky-detail-fact-icon" aria-hidden="true">✦</span><div><strong>' + S.t('panel.sky.bestFor', 'Best for:') + '</strong><span>' + _esc(bestFor) + '</span></div></div>'
       + '</div>'
-      // Action button — plan trip at this hour
-      + '<div class="sky-detail-actions sky-detail-actions-single">'
+      // Action buttons — plan trip + calendar, consistent with the
+      // event detail subpanel
+      + '<div class="sky-detail-actions">'
       + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-primary panel-btn-sm sky-detail-plan" onclick="_planSkyTrip(this)">' + S.t('panel.sky.planTripAt', '🧭 Plan Trip at') + ' ' + timeStr + '</button>'
+      + '<button type="button" data-event-name="Skyline ' + timeStr + '" data-event-date="' + new Date().toISOString().slice(0, 10) + 'T' + String(hour).padStart(2, '0') + ':00:00Z" class="panel-btn panel-btn-ghost panel-btn-sm sky-detail-cta" onclick="_openSkyGoogleCalendar(this)">' + S.t('panel.sky.addCalendar', '📅 Add to Google Calendar') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -780,7 +791,20 @@
 
     var helper = typeof window !== 'undefined' && window.EventImageHelper;
     if (helper && typeof helper.resolveEventImage === 'function') {
-      helper.resolveEventImage(evtTitle, evtTitle + ' ' + (evtType || 'sky') + ' landscape')
+      // Strip decorative emoji from the title so the Wikipedia lookup and
+      // Unsplash search receive clean text (e.g. "Golden Hour", not
+      // "✨ Golden Hour"), then fall back to a type-specific term so simple
+      // events still resolve a photo.
+      var cleanTitle = String(evtTitle || '').replace(/[\ud83c\udf00-\ud83e\udfff\u2600-\u27bf\ufe0f]/g, '').trim();
+      var typeTerm = evtType === 'sunrise' ? 'sunrise'
+        : evtType === 'sunset' ? 'sunset'
+        : evtType === 'golden' ? 'golden hour sunset'
+        : (evtType === 'moonrise' || evtType === 'moonset') ? 'moonrise'
+        : evtType === 'dawn' ? 'dawn'
+        : evtType === 'dusk' ? 'dusk'
+        : (evtType || 'sky');
+      var searchQuery = ((cleanTitle ? cleanTitle + ' ' : '') + typeTerm + ' landscape').trim();
+      helper.resolveEventImage(cleanTitle || typeTerm, searchQuery)
         .then(setImage)
         .catch(function () { _showSkyDetailImageFallback(container); });
       return;
@@ -821,9 +845,13 @@
     var desc = evtDesc || ti.desc;
     var icon = ti.icon;
 
-    // Compute type pill label
-    var typePill = evtPhase || evtType ? (evtType === 'moonrise' || evtType === 'moonset' ? '🌙 ' + evtType.charAt(0).toUpperCase() + evtType.slice(1) : (ti.icon + ' ' + (evtTitle || '').replace(/[🌄🌅✨☀️🌇🌆🌙]/g, '').trim())) : S.t('panel.sky.skyEvent', '🌇 Sky Event');
-    if (!typePill || typePill === ' ') typePill = S.t('panel.sky.skyEvent', '🌇 Sky Event');
+    // Compute type pill label — a clean icon-free tag. The title already
+    // carries its emoji, so the pill must NOT repeat it (double-icon bug).
+    var titleNoEmoji = String(evtTitle || '').replace(/[🌄🌅✨☀️🌇🌆🌙⏰📅]/g, '').trim();
+    var typePill = evtPhase || evtType
+      ? (evtType === 'moonrise' || evtType === 'moonset' ? 'Moon' : (titleNoEmoji || (evtType.charAt(0).toUpperCase() + evtType.slice(1))))
+      : S.t('panel.sky.skyEvent', 'Sky Event');
+    if (!typePill || typePill === ' ') typePill = S.t('panel.sky.skyEvent', 'Sky Event');
 
     // Resource links
     var wikiQuery = encodeURIComponent((evtTitle || 'Sun') + ' ' + (evtType || 'sunrise') + ' astronomy');

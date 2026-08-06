@@ -1258,6 +1258,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
     border-color: rgba(255,255,255,0.18);
     color: var(--text-primary, #f8fafc);
 }
+.panel-overflow-chk.active,
 .panel-overflow-chk[aria-checked="true"] {
     background: rgba(6,182,212,0.12);
     border-color: rgba(6,182,212,0.35);

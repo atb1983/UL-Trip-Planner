@@ -124,6 +124,8 @@
 .sky-pad-12{padding:0 12px}
 .sky-pad-12-8{padding:0 12px 8px}
 .sky-condensed-simple-content{padding:0 12px 10px;box-sizing:border-box}
+.sky-condensed-daylight{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:6px;font-weight:600;text-align:center;letter-spacing:0.2px}
+.sky-condensed-daylight b{color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;font-weight:800}
 
 /* ═══════════════════════════════════════════════════════════════════
    HERO CARD
@@ -134,6 +136,10 @@
   border:1px solid rgba(6,182,212,0.2);border-radius:16px;margin-bottom:16px;
   animation:fadeInUp 0.5s ease-out
 }
+.sky-hero .panel-overflow-wrap{order:10;align-self:center;position:relative;flex-shrink:0}
+.sky-hero .panel-overflow-btn{align-self:center}
+.sky-hero .sky-hero-ring{order:9}
+.sky-hero .sky-hero-home{order:8}
 .sky-hero-glyph{
   font-size:56px;line-height:1;width:72px;height:72px;border-radius:16px;
   display:flex;align-items:center;justify-content:center;
@@ -256,6 +262,24 @@
   border:1px solid rgba(255,255,255,0.08);transition:all 0.2s;box-shadow:0 2px 8px rgba(0,0,0,0.12);
 }
 .sky-hr-card:hover{transform:translateY(-4px) scale(1.02);border-color:rgba(6,182,212,0.3);box-shadow:0 8px 24px rgba(0,0,0,0.3)}
+.sky-type-hidden{display:none!important}
+
+/* Day summary strip under the hourly cards */
+.sky-cards-summary{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-top:4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;font-size:11px;color:var(--text-secondary,#94a3b8)}
+.sky-cards-summary b{color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;font-weight:800;margin-left:2px}
+.sky-cs-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sky-cs-ico{font-size:12px;line-height:1}
+.sky-cs-sep{opacity:0.4}
+
+/* Table view base — wrapper + table chrome */
+.sky-table-wrap{overflow-x:auto;border:1px solid var(--border-mockup,rgba(255,255,255,0.10));border-radius:14px;background:rgba(255,255,255,0.02)}
+.sky-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'Inter',sans-serif}
+.sky-table thead th{padding:8px 10px;background:rgba(6,182,212,0.08);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;text-align:left;white-space:nowrap;border-bottom:1px solid rgba(6,182,212,0.2)}
+.sky-table td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,0.05);vertical-align:middle}
+.sky-table tbody tr:last-child td{border-bottom:none}
+.sky-tbl-bar-track{height:44px;width:44px;background:rgba(255,255,255,0.03);border-radius:4px;position:relative;overflow:hidden;display:flex;align-items:flex-end}
+.sky-tbl-bar-fill{display:block;width:100%;border-radius:2px}
+.sky-tbl-ev-icon{font-size:13px;line-height:1}
 .sky-hr-day{background:linear-gradient(180deg,rgba(56,189,248,0.25),rgba(251,191,36,0.15))}
 .sky-hr-twilight{background:linear-gradient(180deg,rgba(99,102,241,0.35),rgba(129,140,248,0.2))}
 .sky-hr-night{background:linear-gradient(180deg,rgba(15,23,42,0.95),rgba(30,41,59,0.8)); /* pre-color-mix fallback */
