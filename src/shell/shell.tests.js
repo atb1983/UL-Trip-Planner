@@ -1312,6 +1312,9 @@ async function runTests() {
       t.assert(!/transition:/.test(block),
         'home pill adds no new transition (reduced-motion rule already kills rail transitions)');
     }
+    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab\[data-tab="overview"\]\s*\{[\s\S]*justify-content: center !important/.test(railCss)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab\[data-tab="overview"\]\s*\{[\s\S]*box-sizing: border-box !important/.test(railCss),
+      'home pill icon is horizontally centered in icon-only mode (compact justify-content:center) with a self-documented width contract');
     t.assert(/\[data-tab="overview"\]\[aria-selected="true"\]/.test(railCss),
       'selected home pill overrides the generic selected accent (1,2,0 specificity)');
     t.assert(/@media \(hover: hover\)[\s\S]*\[data-tab="overview"\]:hover/.test(railCss),
@@ -2111,11 +2114,15 @@ async function runTests() {
       'RailContextMenu lists ALL tabs (includeHidden=true) so hidden ones can be re-shown');
     t.assert(/rail-ctx-trigger/.test(railMountsSrc),
       'RailMounts.mjs renders the inline ⋯ top-of-rail trigger for touch users');
+    t.assert(railMountsSrc.includes('rail-ctx-dots')
+      && railMountsSrc.includes('<span></span><span></span><span></span>'),
+      'RailMounts renders the ⋯ trigger as three real dots (.rail-ctx-dots), not a raw glyph');
     t.assert(railMountsSrc.includes('rail-options-row')
-      && railMountsSrc.includes('rail-brand-row')
-      && railMountsSrc.includes('rail-brand-mark')
-      && railMountsSrc.includes('Command center'),
-      'RailMounts renders the mockup hierarchy: options row, branded workspace row, and Command center home group');
+      && !railMountsSrc.includes('Command center')
+      && !railMountsSrc.includes('rail-brand-row')
+      && !railMountsSrc.includes('rail-brand-mark')
+      && !railMountsSrc.includes('Ultralight workspace'),
+      'RailMounts renders the options row WITHOUT the Command center heading or branded workspace mark (flat rail for now)');
     t.assert(/globalOpenRailContextMenu/.test(ctxMenuSrc),
       'RailContextMenu exposes globalOpenRailContextMenu for the ⋯ trigger');
     t.assert(/globalOpenRailContextMenu/.test(railMountsSrc),
@@ -2224,16 +2231,16 @@ async function runTests() {
     const categoryContainer = buildMockContainer('shell-rail');
     categorySb.globalMountRail(categoryContainer);
     const categoryHtml = categoryContainer._innerHTML;
-    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') !== -1
-      && categoryHtml.indexOf('aria-label="Beta Group"') !== -1,
-      'dashboard rail headings come from plugin.category values');
+    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') === -1
+      && categoryHtml.indexOf('aria-label="Beta Group"') === -1,
+      'sidebar sections are disabled: no category headings are rendered');
     t.assert(railMountsSrc.includes('const categoryGroupsHtml = (tabs) =>')
-      && railMountsSrc.includes('sectionLabelHtml(group.category) + group.tabs.map(tabHtmlFor).join(\'\')'),
-      'dashboard rail uses one separator-owned category heading per plugin group');
-    t.assert(categoryHtml.indexOf('aria-label="Beta Group"') < categoryHtml.indexOf('data-tab="beta-tab"'),
-      'category heading precedes its plugin tab');
-    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
-      'second category heading precedes its plugin tab');
+      && !railMountsSrc.includes('sectionLabelHtml(group.category)'),
+      'category grouping survives only as ordering; no section label elements are emitted');
+    t.assert(categoryHtml.indexOf('data-tab="beta-tab"') !== -1
+      && categoryHtml.indexOf('data-tab="alpha-tab"') !== -1
+      && categoryHtml.indexOf('data-tab="beta-tab"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
+      'tabs still render grouped by category priority (beta 10 before alpha 20), flat with no headings');
     t.assert(categoryHtml.includes('Tactical alpha description'),
       'dashboard rail renders plugin description as tab subtext');
   });
@@ -2306,11 +2313,12 @@ async function runTests() {
       && /sidebar-labels #shell-rail \.rail-tablist-scroll > li\.rail-section-label \+ li\s*\{\s*margin-top: 0/.test(railHtml),
       'labels mode avoids negative heading margins that collide with plugin subtext');
     t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
-      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important/.test(railHtml)
+      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important[\s\S]*align-items: flex-start !important/.test(railHtml)
       && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /rail-bottom-pinned \.rail-tablist\s*\{[\s\S]*flex: 0 0 auto !important[\s\S]*height: auto !important/.test(railHtml)
       && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
-      && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml),
+      && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml)
+      && /#shell-rail \.rail-tab\s*\{[\s\S]*margin: 0 !important/.test(railHtml),
       'labels mode keeps normal two-line rows at a centered 52px track while compact mode retains its original sizing contract');
     // Compact rows and separators use deterministic fixed tracks. Spare
     // height belongs to the scroll container, never to a row; this prevents
@@ -2328,11 +2336,16 @@ async function runTests() {
       'labels-mode navigation gap is removed without changing compact mode rhythm');
     t.assert(railHtml.includes('.rail-tab .rail-icon-wrap > [aria-hidden="true"]'),
       'labels-mode icon tile styling does not accidentally style the Dashboard chevron');
+    t.assert(/rail-tab:hover \.rail-icon-wrap[\s\S]*transform: none;/.test(railHtml)
+      && /rail-tab \.rail-icon-wrap,[\s\S]*pointer-events: none;/.test(railHtml),
+      'rail hover decoration stays in the parent button hit area and cannot intercept pointer movement');
     t.assert(railHtml.includes('.rail-tab .rail-tab-copy')
       && railHtml.includes('.rail-tab .rail-tab-subtext')
       && railHtml.includes('justify-content: flex-start !important')
       && railHtml.includes('align-self: flex-start !important')
       && railHtml.includes('padding-top: 0 !important')
+      && railHtml.includes('margin-block-start: 0 !important')
+      && /rail-tab \.rail-badge[\s\S]*align-self: flex-start !important/.test(railHtml)
       && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: flex-start !important[\s\S]*margin-top: 0 !important/.test(railHtml)
       && railMountsSrc.includes('rail-tab-subtext'),
       'labels mode provides a compact top-aligned plugin-catalogue subtext line');
@@ -2345,8 +2358,8 @@ async function runTests() {
       && !/title="\$\{labelHtml\}"/.test(railMountsSrc)
       && railMountsSrc.includes('removeRailTabTooltips')
       && /removeRailTabTooltips[\s\S]*removeAttribute\('title'\)/.test(railMountsSrc)
-      && railMountsSrc.includes('genuinely text-free separator')
-      && /if \(!labelsMode\)[\s\S]*rail-section-divider/.test(railMountsSrc)
+      && !railMountsSrc.includes('sectionLabelHtml(')
+      && !railMountsSrc.includes('sectionHeadingHtml(')
       && railHtml.includes('height: 1px;')
       && railHtml.includes('max-height: 1px;')
       && railHtml.includes('width: 100%;')
@@ -2372,16 +2385,13 @@ async function runTests() {
       && !railMountsSrc.includes('<li role="presentation">\n      <button\n        type="button"\n        role="tab"')
       && railMountsSrc.includes('<li>\n            <button type="button" role="tab"'),
       'sidebar button list items do not use redundant role="presentation" wrappers');
-    t.assert(railMountsSrc.includes('rail-section-label-full')
-      && railMountsSrc.includes('categoryGroupsHtml')
+    t.assert(railMountsSrc.includes('categoryGroupsHtml')
       && railMountsSrc.includes('tab.category')
       && railMountsSrc.includes('tab.subtext')
-      && railMountsSrc.includes("sectionLabelHtml(group.category)"),
-      'RailMounts derives dashboard section headings from tab plugin categories');
-    t.assert(!railMountsSrc.includes("tab.section === 'plan'")
+      && !railMountsSrc.includes('rail-section-label-full')
       && !railMountsSrc.includes("sectionLabelHtml('Plan & prepare'")
       && !railMountsSrc.includes("sectionLabelHtml('Explore & review'"),
-      'RailMounts no longer hardcodes Plan/Explore sidebar sections');
+      'RailMounts keeps category ordering but emits no section headings (flat sidebar, no Plan/Explore hardcodes)');
     t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
       && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
       && railHtml.includes('display: contents !important')
@@ -2413,12 +2423,25 @@ async function runTests() {
       && !railHtml.includes('var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%'),
       'Rail.html no longer uses the old low-opacity 60% → 20% surface gradient');
     t.assert(railHtml.includes('.rail-ctx-switch'), 'Rail.html styles the ⋯ menu setting switches');
+    t.assert(railHtml.includes('rail-ctx-dots > span')
+      && railHtml.includes('@keyframes rail-ctx-pop')
+      && railHtml.includes('.rail-ctx-trigger:hover .rail-ctx-dots > span:nth-child(2)'),
+      'Rail.html animates the ⋯ dots with a staggered pop on hover (middle dot first)');
+    t.assert(railHtml.includes('#shell-rail .rail-ctx-trigger[aria-expanded="true"]')
+      && railHtml.includes('color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent)'),
+      'Rail.html keeps a chroma accent glow while the ⋯ menu is open (aria-expanded)');
+    t.assert(railHtml.includes('#shell-rail .rail-ctx-trigger:focus-visible')
+      && railHtml.includes('outline: 2px solid var(--shell-chroma, #06b6d4)'),
+      'Rail.html gives the ⋯ trigger a visible chroma focus ring');
+    t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*rail-ctx-dots[\s\S]*animation: none/.test(railHtml),
+      'Rail.html disables the ⋯ dot animation under prefers-reduced-motion');
     t.assert(railHtml.includes('.rail-options-row')
-      && railHtml.includes('.rail-brand-row')
-      && railHtml.includes('.rail-brand-mark')
-      && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-brand-copy[\s\S]*clip: rect/.test(railHtml)
-      && /#shell\.sidebar-labels #shell-rail \.rail-brand-copy\s*\{[\s\S]*display: block/.test(railHtml),
-      'Rail.html matches the mockup brand hierarchy in label and icon-only modes');
+      && !railHtml.includes('.rail-brand-row')
+      && !railHtml.includes('.rail-brand-mark')
+      && !railHtml.includes('.rail-brand-copy')
+      && !railHtml.includes('.rail-brand-name')
+      && !railHtml.includes('.rail-brand-sub'),
+      'Rail.html styles the options row only — all .rail-brand-* rules removed with the workspace mark');
     t.assert(ctxMenuSrc.includes('_appendSidebarSettings') && ctxMenuSrc.includes('rail-ctx-switch'),
       'RailContextMenu appends the sidebar settings block to the ⋯ menu');
     t.assert(prefsHtml.includes('data-sidebar-pref') && prefsHtml.includes('data-sidebar-open-config'),

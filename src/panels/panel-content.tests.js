@@ -530,6 +530,60 @@ async function runTests() {
     }
   });
 
+  // ─── Skyline condensed digest polish (2026-08) ─────────────────────
+  // Pins the condensed drawer digest: tinted stat pills with icons and
+  // moon illumination, the phase-bar NOW marker (today only), the richer
+  // daylight line, and the full-width home chip with tidy coordinates.
+  await tester.group('SkytimePanel: condensed digest polish', (t) => {
+    const win = loadPanel('SkytimePanel.mjs');
+    const html = win.SkytimePanel.getContent({});
+    const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'SkytimePanel.css'), 'utf8');
+
+    // Stat pills: per-stat tint classes + icons + i18n labels.
+    t.assert(html.indexOf('sky-stat--sunrise') !== -1
+      && html.indexOf('sky-stat--sunset') !== -1
+      && html.indexOf('sky-stat--moon') !== -1,
+      'condensed metrics render three tinted stat pills');
+    t.assert(html.indexOf('sky-stat-ico') !== -1
+      && html.indexOf('>🌅<') !== -1
+      && html.indexOf('>🌇<') !== -1,
+      'sunrise/sunset pills carry icon glyphs');
+    t.assert(src.indexOf("S.t('panel.sky.moon', 'Moon')") !== -1
+      && src.indexOf("S.t('panel.sky.illuminated', 'illuminated')") !== -1,
+      'moon stat label + illumination sub-line are i18n keys');
+
+    // Phase-bar NOW marker renders for today (dayOffset 0 default).
+    t.assert(/sky-now-marker[\s\S]*?data-sky-now[\s\S]*?style="left:\d+\.\d+%;"/.test(html),
+      'today\'s phase bar carries a positioned NOW marker');
+    t.assert(/_buildPhaseBar\(sky, \(dayOffset === 0 \? _nowPctOfDay\(\) : null\)\)/.test(src),
+      'NOW marker only renders when the displayed day is today');
+    t.assert(/\.sky-phase-bar \.sky-now-marker/.test(cssSrc),
+      'CSS styles the NOW hairline marker');
+
+    // Daylight line: chips + clearer copy.
+    t.assert(html.indexOf('sky-condensed-daylight') !== -1
+      && html.indexOf('✨') !== -1,
+      'daylight line renders duration + golden-hour chips');
+    t.assert(src.indexOf("S.t('panel.sky.daylightInline', 'daylight')") !== -1,
+      'daylight inline label is an i18n key');
+
+    // Home chip: removed from the condensed digest (user request). The
+    // full-view #sky-hero-home pill is a separate element and stays.
+    t.assert(html.indexOf('sky-hero-home-condensed') === -1
+      && html.indexOf('sky-condensed-home') === -1,
+      'condensed digest no longer renders the home-base chip');
+    t.assert(src.indexOf('_homeDisplayValue') === -1
+      && src.indexOf('_isStubLocationName') === -1
+      && src.indexOf('_formatCoords') === -1,
+      'the home-chip display helpers were removed with it');
+    t.assert(!/\.sky-condensed-home\s*\{/.test(cssSrc),
+      'no leftover .sky-condensed-home CSS rules');
+    t.assert(src.indexOf("querySelectorAll('#sky-hero-home')") !== -1
+      && src.indexOf('sky-hero-home-condensed') === -1,
+      'mount wires the home CTA to the full-hero pill only');
+  });
+
   // ─── Favourites + Stats reskin regression (2026-08) ────────────────
   // Pins the lighter-surface reskin, the bulk-bar single-row contract, the
   // loc-preview anti-squeeze rule, the Stats highlights strip, and the
@@ -933,6 +987,19 @@ async function runTests() {
       'alignment: notification switches use the canonical 44px pref-switch target');
     t.assert(notificationsCss.indexOf('@media (max-width: 520px)') !== -1,
       'responsive: header feed action has a narrow-width fallback');
+
+    // Self-contained switch visuals: the canonical track/knob styles are
+    // defined in the panel's own CSS so the toggle renders identically
+    // (never a blank pill) even without PreferencesPanel.html's global
+    // .pref-switch cascade in the surrounding shell.
+    t.assert(notificationsCss.indexOf('.notif-cfg-row .notif-cfg-switch::before') !== -1
+      && notificationsCss.indexOf('.notif-cfg-row .notif-cfg-switch::after') !== -1,
+      'switch: panel CSS defines its own track + knob visuals');
+    t.assert(notificationsCss.indexOf('.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::after') !== -1
+      && notificationsCss.indexOf("content: '✓'") !== -1,
+      'switch: ON state renders the green knob with ✓ glyph');
+    t.assert(notificationsCss.indexOf('.notif-cfg-row .notif-cfg-switch:focus-visible') !== -1,
+      'switch: keyboard focus ring is defined for the self-contained switch');
 
     // Locked empty state when the Notifications plugin is disabled.
     // The panel's mount reads localStorage 'plugin_notifications' and

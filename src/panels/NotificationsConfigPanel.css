@@ -199,6 +199,81 @@
   flex: 0 0 var(--notif-control-size);
 }
 
+/* ── Self-contained switch visuals ──────────────────────────────────
+   The canonical .pref-switch track/knob styles live inside
+   PreferencesPanel.html's <style> block. Defining them here (scoped to
+   .notif-cfg-switch) guarantees the panel renders the canonical
+   track + knob + ✓ toggle even in shells that don't load that
+   component — without depending on global cascade order. */
+.notif-cfg-row .notif-cfg-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.2s, filter 0.2s;
+}
+/* Track: 44×24 pill centred inside the 44×44 button. */
+.notif-cfg-row .notif-cfg-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-sizing: border-box;
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
+}
+.notif-cfg-row .notif-cfg-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
+/* Knob: 18px dot that slides right on ON. */
+.notif-cfg-row .notif-cfg-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.notif-cfg-row .notif-cfg-switch[aria-checked="true"]::after {
+  content: '✓';
+  color: var(--bg, #0f1225);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+.notif-cfg-row .notif-cfg-switch[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(1);
+}
+.notif-cfg-row .notif-cfg-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}
+
 /* ── Plugin groups ───────────────────────────────────────────────── */
 .notif-cfg-group { margin-bottom: 14px; }
 .notif-cfg-plugin-header {

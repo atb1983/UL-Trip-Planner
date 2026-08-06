@@ -1,57 +1,38 @@
 <style>
   /* ──────────────────────────────────────────────────────────────────────
-     PHASE 92 — Time-of-Day Backdrop
-     Five sibling absolute layers, one per time bucket. Each layer's
-     background is a layered radial-gradient composition themed to the
-     app's existing THEME tokens (ATMOSPHERE + PALETTE). The active
-     bucket's layer gets `.tod-active` (opacity:1); the others have
-     opacity:0. Opacity transitions are GPU-composited — DO NOT switch
-     to `transition: background`, which would force CPU repaints on
-     every frame and stutter on mobile (radial-gradients aren't
-     hardware-accelerated for background transitions).
-
-     Mounted INSIDE `#setup-view` as a sibling of Onboarding_Shell —
-     OUTSIDE `#dashboard` specifically because `#dashboard`'s CSS
-     `transform` during step-transition animations creates a stacking
-     context that would clip any `position:fixed` child to the card.
-     See ARCHITECTURE.md §17.4 Phase 92 entry for the full rationale.
-
-     The dashboard's translucent `--db-card` surface (rgba(15,22,36,0.7)
-     with `backdrop-filter: blur(10px)`) sits ON TOP of the backdrop,
-     letting the layered gradients bleed through the bento-style cards.
-
-     Honors `prefers-reduced-motion` by snapping the cross-fade to an
-     instant swap so users with motion sensitivity don't see the fade.
+     PHASE 92 — Enhanced Time-of-Day Backdrop & Animated Celestial Sky
+     Five sibling absolute layers, one per time bucket (Dawn/Sunrise, Morning,
+     Midday, Sunset, Night). Features:
+       - Sun arc trajectory & glowing sun corona (Daytime)
+       - Sunrise low horizon glowing sun & rays (Dawn)
+       - Sunset crimson dusk setting sun & horizon glow (Sunset)
+       - Soft floating cloud layer with CSS keyframe drift
+       - Real moon phase glyph from LunarUtils (Nighttime - no text labels)
+       - Twinkling stars & subtle shooting meteor effect
      ──────────────────────────────────────────────────────────────────── */
+  html[data-color-tint="tod"],
+  html[data-color-tint="tod"] body,
+  html[data-color-tint="tod"] #shell,
+  html[data-color-tint="tod"] #shell-canvas,
+  html.tod-active-bg,
+  body.tod-active-bg,
+  .tod-active-bg #shell,
+  .tod-active-bg #shell-canvas {
+    background: transparent !important;
+  }
+
   #tod-backdrop {
-    /* Theme-aligned tokens — mirror THEME.ATMOSPHERE + PALETTE for
-       self-contained offline / first-paint rendering. If src/utils/Theme.mjs
-       later evolves, these locals are a static fallback; the
-       source-of-truth remains src/utils/Theme.mjs. */
     --tod-sunrise: #ffd700;
     --tod-sunset: #ff4500;
     --tod-day: #4faafb;
     --tod-night: #0b1021;
-    --tod-blue-deep: #1c4595;
-    --tod-blue-main: #3498db;
-    --tod-orange: #e67e22;
-    --tod-pink: #ff7675;
-    --tod-purple: #9b59b6;
-    --tod-violet: #8b5cf6;
-    --tod-purple-soft: #a29bfe;
-    --tod-gold: #f1c40f;
 
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: 0;
     pointer-events: none;
     opacity: 0;
-    /* Phase 92 polish (Reviewer finding c): shortened to 0.35s so the
-       wrapper fade clears BEFORE the loader's 0.5s fade completes during
-       boot — prevents the mid-fade overlap (loader 30% + backdrop 30% +
-       dashboard content) that was briefly visible at boot. The 0.8s
-       layer cross-fade (below) is unchanged because it's the more
-       user-facing "feel" transition. */
+    overflow: hidden;
     transition: opacity 0.35s ease;
   }
   #tod-backdrop.tod-visible { opacity: 1; }
@@ -65,128 +46,400 @@
   }
   .tod-layer.tod-active { opacity: 1; }
 
-  /* ── DAWN (5am–7am): warm pre-dawn glow over deep navy. The orange
-     tint on top-left suggests the sun is just behind the horizon. */
+  /* ── DAWN / SUNRISE (5am–7am): warm golden-pink pre-dawn horizon ──── */
   .tod-layer[data-bucket="dawn"] {
     background:
-      radial-gradient(circle at 20% 30%, rgba(255, 215, 0, 0.35) 0%, transparent 50%),
-      radial-gradient(circle at 80% 80%, rgba(230, 126, 34, 0.25) 0%, transparent 55%),
-      linear-gradient(180deg, hsl(15, 30%, 14%) 0%, hsl(220, 40%, 12%) 100%);
+      radial-gradient(circle at 15% 75%, rgba(255, 215, 0, 0.6) 0%, rgba(255, 120, 60, 0.4) 30%, transparent 65%),
+      radial-gradient(circle at 75% 40%, rgba(255, 118, 117, 0.3) 0%, transparent 55%),
+      linear-gradient(180deg, #1d1836 0%, #46223e 40%, #7d3544 70%, #c4644a 100%);
+  }
+  .tod-sunrise-sun {
+    position: absolute;
+    bottom: 12%;
+    left: 12%;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff2a3 30%, #ffd700 70%, #ff8c00 100%);
+    box-shadow: 0 0 60px 25px rgba(255, 215, 0, 0.7), 0 0 120px 50px rgba(255, 120, 0, 0.4);
+    animation: todSunriseGlow 4s ease-in-out infinite alternate;
+  }
+  @keyframes todSunriseGlow {
+    0% { transform: scale(0.95); opacity: 0.85; }
+    100% { transform: scale(1.1); opacity: 1; }
   }
 
-  /* ── MORNING (7am–12pm): fresh daylight with a soft gold hint. Real
-     "morning" feel — sky is brighter than dawn but not yet noon-blue. */
+  /* ── MORNING (7am–12pm): fresh vibrant morning sky ───────────────── */
   .tod-layer[data-bucket="morning"] {
     background:
-      radial-gradient(circle at 50% 0%, rgba(79, 170, 251, 0.45) 0%, transparent 60%),
-      radial-gradient(circle at 0% 100%, rgba(28, 70, 149, 0.35) 0%, transparent 55%),
-      linear-gradient(180deg, hsl(210, 35%, 18%) 0%, hsl(210, 45%, 10%) 100%);
+      radial-gradient(circle at 50% 10%, rgba(255, 240, 180, 0.5) 0%, transparent 60%),
+      radial-gradient(circle at 10% 90%, rgba(79, 170, 251, 0.4) 0%, transparent 55%),
+      linear-gradient(180deg, #1e5799 0%, #2989d8 50%, #7db9e8 100%);
   }
 
-  /* ── MIDDAY (12pm–5pm): the brightest, clearest palette. Brightening
-     a daytime user feels energetic and ready to plan. */
+  /* ── MIDDAY (12pm–5pm): brilliant radiant blue sky with sunlight ─ */
   .tod-layer[data-bucket="midday"] {
     background:
-      radial-gradient(circle at 50% 0%, rgba(79, 170, 251, 0.55) 0%, transparent 65%),
-      radial-gradient(circle at 50% 100%, rgba(52, 152, 219, 0.30) 0%, transparent 60%),
-      linear-gradient(180deg, hsl(200, 60%, 22%) 0%, hsl(210, 50%, 12%) 100%);
+      radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.6) 0%, transparent 55%),
+      radial-gradient(circle at 50% 100%, rgba(52, 152, 219, 0.35) 0%, transparent 60%),
+      linear-gradient(180deg, #0288d1 0%, #29b6f6 55%, #81d4fa 100%);
   }
 
-  /* ── SUNSET (5pm–8pm): warm twilight with deep purple horizon. Three
-     layered radials (orange top-left, pink top-right, purple bottom)
-     reproduce the canonical sunset-glow gradient. */
+  /* ── SUNSET (5pm–8pm): rich dramatic twilight gradient ──────────── */
   .tod-layer[data-bucket="sunset"] {
     background:
-      radial-gradient(circle at 20% 30%, rgba(255, 69, 0, 0.40) 0%, transparent 55%),
-      radial-gradient(circle at 90% 10%, rgba(255, 118, 117, 0.25) 0%, transparent 50%),
-      radial-gradient(circle at 80% 90%, rgba(155, 89, 182, 0.30) 0%, transparent 60%),
-      linear-gradient(180deg, hsl(15, 40%, 14%) 0%, hsl(280, 35%, 14%) 100%);
+      radial-gradient(circle at 82% 70%, rgba(255, 69, 0, 0.65) 0%, rgba(255, 140, 0, 0.4) 35%, transparent 65%),
+      radial-gradient(circle at 20% 30%, rgba(255, 118, 117, 0.35) 0%, transparent 50%),
+      radial-gradient(circle at 70% 85%, rgba(155, 89, 182, 0.4) 0%, transparent 60%),
+      linear-gradient(180deg, #141026 0%, #351740 38%, #6d2047 70%, #b8433a 100%);
+  }
+  .tod-sunset-sun {
+    position: absolute;
+    bottom: 14%;
+    right: 14%;
+    width: 105px;
+    height: 105px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff3d1 0%, #ff8c00 40%, #ff4500 80%, #d81b60 100%);
+    box-shadow: 0 0 65px 28px rgba(255, 69, 0, 0.75), 0 0 130px 55px rgba(255, 140, 0, 0.45);
+    animation: todSunsetGlow 4s ease-in-out infinite alternate;
+  }
+  @keyframes todSunsetGlow {
+    0% { transform: scale(0.94); opacity: 0.85; }
+    100% { transform: scale(1.08); opacity: 1; }
   }
 
-  /* ── NIGHT (8pm–5am): dark celestial with subtle scattered stars.
-     The 5 small radial-gradients (1px/1.5px dot-patterns at fixed
-     coordinates) layer over the deep navy base — gives a faint
-     "star-field" texture without an external image asset. */
+  /* ── NIGHT (8pm–5am): deep celestial navy with stars ────────────── */
   .tod-layer[data-bucket="night"] {
     background:
-      radial-gradient(circle at 50% 100%, rgba(139, 92, 246, 0.25) 0%, transparent 60%),
-      radial-gradient(circle at 30% 10%, rgba(162, 155, 254, 0.18) 0%, transparent 55%),
-      radial-gradient(1px 1px at 18% 28%, rgba(255,255,255,1.0), transparent),
-      radial-gradient(1px 1px at 47% 73%, rgba(255,255,255,0.95), transparent),
-      radial-gradient(1.5px 1.5px at 78% 22%, rgba(255,255,255,0.90), transparent),
-      radial-gradient(1px 1px at 65% 90%, rgba(255,255,255,0.90), transparent),
-      radial-gradient(1.5px 1.5px at 12% 80%, rgba(255,255,255,0.85), transparent),
-      linear-gradient(180deg, hsl(220, 50%, 8%) 0%, hsl(260, 40%, 10%) 100%);
+      radial-gradient(circle at 50% 100%, rgba(139, 92, 246, 0.2) 0%, transparent 65%),
+      radial-gradient(circle at 30% 10%, rgba(162, 155, 254, 0.15) 0%, transparent 55%),
+      linear-gradient(180deg, #050b14 0%, #0a1128 50%, #101b3b 100%);
   }
 
-  /* Honour reduced motion: snap the layer-cross-fade to instant. */
+  /* ── SUN OBJECT & CORONA (Daytime) ──────────────────────────────── */
+  .tod-celestial-sun {
+    position: absolute;
+    left: var(--tod-sun-x, 50%);
+    top: var(--tod-sun-y, 20%);
+    transform: translate(-50%, -50%);
+    width: 90px;
+    height: 90px;
+    pointer-events: none;
+    transition: left 1s ease-out, top 1s ease-out;
+    opacity: 0;
+    z-index: 2;
+  }
+  #tod-backdrop[data-is-day="true"] .tod-celestial-sun {
+    opacity: 1;
+  }
+  .tod-sun-corona {
+    position: absolute;
+    inset: -25px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 225, 120, 0.5) 0%, rgba(255, 170, 0, 0.25) 45%, transparent 70%);
+    animation: todSunPulse 4s ease-in-out infinite alternate;
+  }
+  .tod-sun-disc {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff4b8 40%, #ffd700 80%, #ffaa00 100%);
+    box-shadow: 0 0 40px 15px rgba(255, 215, 0, 0.65), 0 0 80px 30px rgba(255, 160, 0, 0.35);
+  }
+  @keyframes todSunPulse {
+    0% { transform: scale(0.92); opacity: 0.75; }
+    100% { transform: scale(1.15); opacity: 1; }
+  }
+
+  /* ── ANIMATED FLOATING CLOUDS ───────────────────────────────────── */
+  .tod-cloud {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 100px;
+    filter: blur(4px);
+    backdrop-filter: blur(2px);
+    will-change: transform;
+    animation: todCloudDrift linear infinite;
+  }
+  .tod-cloud::before, .tod-cloud::after {
+    content: '';
+    position: absolute;
+    background: inherit;
+    border-radius: 50%;
+  }
+  .tod-cloud-1 {
+    width: 170px;
+    height: 48px;
+    top: 12%;
+    animation-duration: 65s;
+    animation-delay: -10s;
+    opacity: 0.7;
+  }
+  .tod-cloud-1::before { width: 70px; height: 70px; top: -30px; left: 25px; }
+  .tod-cloud-1::after { width: 50px; height: 50px; top: -20px; right: 25px; }
+
+  .tod-cloud-2 {
+    width: 240px;
+    height: 60px;
+    top: 28%;
+    animation-duration: 85s;
+    animation-delay: -35s;
+    opacity: 0.5;
+  }
+  .tod-cloud-2::before { width: 90px; height: 90px; top: -40px; left: 40px; }
+  .tod-cloud-2::after { width: 70px; height: 70px; top: -25px; right: 40px; }
+
+  .tod-cloud-3 {
+    width: 140px;
+    height: 40px;
+    top: 48%;
+    animation-duration: 55s;
+    animation-delay: -20s;
+    opacity: 0.4;
+  }
+  .tod-cloud-3::before { width: 55px; height: 55px; top: -25px; left: 20px; }
+
+  @keyframes todCloudDrift {
+    0% { transform: translate3d(-300px, 0, 0); }
+    100% { transform: translate3d(calc(100vw + 300px), 0, 0); }
+  }
+
+  /* ── NIGHT CELESTIAL: MOON & STARS ──────────────────────────────── */
+  .tod-stars-container {
+    position: absolute;
+    inset: 0;
+  }
+  .tod-star {
+    position: absolute;
+    background: #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.8);
+    animation: todStarTwinkle 3s ease-in-out infinite alternate;
+  }
+  .tod-star-1 { width: 3px; height: 3px; top: 12%; left: 18%; animation-delay: 0s; }
+  .tod-star-2 { width: 2px; height: 2px; top: 25%; left: 42%; animation-delay: 0.7s; }
+  .tod-star-3 { width: 4px; height: 4px; top: 15%; left: 74%; animation-delay: 1.4s; }
+  .tod-star-4 { width: 2px; height: 2px; top: 38%; left: 88%; animation-delay: 2.1s; }
+  .tod-star-5 { width: 3px; height: 3px; top: 55%; left: 12%; animation-delay: 0.4s; }
+  .tod-star-6 { width: 2px; height: 2px; top: 68%; left: 65%; animation-delay: 1.8s; }
+  .tod-star-7 { width: 4px; height: 4px; top: 82%; left: 32%; animation-delay: 1.1s; }
+  .tod-star-8 { width: 3px; height: 3px; top: 30%; left: 58%; animation-delay: 2.5s; }
+
+  @keyframes todStarTwinkle {
+    0% { opacity: 0.2; transform: scale(0.7); }
+    100% { opacity: 1; transform: scale(1.4); }
+  }
+
+  /* Shooting star meteor */
+  .tod-shooting-star {
+    position: absolute;
+    top: 15%;
+    left: 60%;
+    width: 120px;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(255,255,255,1), rgba(255,255,255,0.4) 40%, transparent);
+    transform: rotate(-35deg);
+    opacity: 0;
+    animation: todMeteor 9s ease-in-out infinite;
+    animation-delay: 4s;
+  }
+  @keyframes todMeteor {
+    0%, 90% { opacity: 0; transform: rotate(-35deg) translate3d(0, 0, 0); }
+    92% { opacity: 1; }
+    96%, 100% { opacity: 0; transform: rotate(-35deg) translate3d(-350px, 200px, 0); }
+  }
+
+  /* Real Moon Display (Graphic only, no text) */
+  .tod-celestial-moon {
+    position: absolute;
+    top: 18%;
+    right: 12%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+  .tod-moon-aura {
+    position: absolute;
+    inset: -20px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(190, 215, 255, 0.35) 0%, rgba(139, 92, 246, 0.15) 50%, transparent 75%);
+    animation: todMoonGlow 5s ease-in-out infinite alternate;
+  }
+  .tod-moon-disc {
+    font-size: 58px;
+    line-height: 1;
+    filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.75));
+    position: relative;
+    z-index: 1;
+  }
+  @keyframes todMoonGlow {
+    0% { opacity: 0.6; transform: scale(0.95); }
+    100% { opacity: 1; transform: scale(1.1); }
+  }
+
+  /* Reduced motion safety */
   @media (prefers-reduced-motion: reduce) {
-    #tod-backdrop,
-    .tod-layer {
+    #tod-backdrop, .tod-layer, .tod-cloud, .tod-star, .tod-sun-corona, .tod-moon-aura, .tod-shooting-star, .tod-sunrise-sun, .tod-sunset-sun {
       transition: none !important;
+      animation: none !important;
     }
   }
 </style>
 
-<!-- Five sibling absolute layers, opacity-toggled. The layer matching
-     the current hour bucket gets `.tod-active` (opacity:1); the others
-     stay opacity:0. Translucent dashboard glass surfaces (var(--db-card))
-     sit on top, letting the gradient bleed through. -->
 <div id="tod-backdrop" aria-hidden="true">
-  <div class="tod-layer" data-bucket="dawn"></div>
-  <div class="tod-layer" data-bucket="morning"></div>
-  <div class="tod-layer" data-bucket="midday"></div>
-  <div class="tod-layer" data-bucket="sunset"></div>
-  <div class="tod-layer" data-bucket="night"></div>
+  <!-- Dynamic Sun object for daytime buckets -->
+  <div class="tod-celestial-sun" id="tod-celestial-sun">
+    <div class="tod-sun-corona"></div>
+    <div class="tod-sun-disc"></div>
+  </div>
+
+  <!-- Dawn / Sunrise Layer -->
+  <div class="tod-layer" data-bucket="dawn">
+    <div class="tod-sunrise-sun"></div>
+    <div class="tod-cloud tod-cloud-1"></div>
+    <div class="tod-cloud tod-cloud-2"></div>
+  </div>
+
+  <!-- Morning Layer -->
+  <div class="tod-layer" data-bucket="morning">
+    <div class="tod-cloud tod-cloud-1"></div>
+    <div class="tod-cloud tod-cloud-2"></div>
+    <div class="tod-cloud tod-cloud-3"></div>
+  </div>
+
+  <!-- Midday Layer -->
+  <div class="tod-layer" data-bucket="midday">
+    <div class="tod-cloud tod-cloud-1"></div>
+    <div class="tod-cloud tod-cloud-2"></div>
+    <div class="tod-cloud tod-cloud-3"></div>
+  </div>
+
+  <!-- Sunset Layer -->
+  <div class="tod-layer" data-bucket="sunset">
+    <div class="tod-sunset-sun"></div>
+    <div class="tod-cloud tod-cloud-1"></div>
+    <div class="tod-cloud tod-cloud-2"></div>
+  </div>
+
+  <!-- Night Layer -->
+  <div class="tod-layer" data-bucket="night">
+    <div class="tod-stars-container">
+      <div class="tod-star tod-star-1"></div>
+      <div class="tod-star tod-star-2"></div>
+      <div class="tod-star tod-star-3"></div>
+      <div class="tod-star tod-star-4"></div>
+      <div class="tod-star tod-star-5"></div>
+      <div class="tod-star tod-star-6"></div>
+      <div class="tod-star tod-star-7"></div>
+      <div class="tod-star tod-star-8"></div>
+    </div>
+    <div class="tod-shooting-star"></div>
+    <div class="tod-celestial-moon" id="tod-celestial-moon">
+      <div class="tod-moon-aura"></div>
+      <div class="tod-moon-disc" id="tod-moon-glyph">🌕</div>
+    </div>
+  </div>
 </div>
 
 <script>
   /**
-   * Phase 92: render the time-of-day backdrop.
-   *
-   * @param {number} [hour]   - 0–23; defaults to current hour.
-   * @param {boolean} [isVisible] - visibility toggle; only true when
-   *   the dashboard is the active step. Hooks in `globalChangeStep`
-   *   (src/controllers/NavigationController.html) pass `stepNumber === 0` so the backdrop
-   *   only paints while on step 0.
-   *
-   * Behaviour:
-   *   1. Picks the bucket from `hour` using the same dawn/morning/
-   *      midday/sunset/night split as THEME.ATMOSPHERE.
-   *   2. Toggles `.tod-active` on the matching layer (opacity transition
-   *      handles the cross-fade).
-   *   3. Toggles `.tod-visible` on the wrapper to show/hide the whole
-   *      wallpaper when navigating away from the dashboard.
-   *
-   * Idempotent — repeated calls with identical args are no-ops. The
-   * function is wired into globalChangeStep so every step transition
-   * re-evaluates the bucket; this means the backdrop stays accurate
-   * alongside the user's clock even across long idle periods, without
-   * needing a setInterval poll.
+   * Phase 92+: Render time-of-day backdrop with dynamic sun position & moon phase.
    */
   function globalRenderTimeOfDayBackdrop(hour, isVisible) {
     const wrapper = document.getElementById('tod-backdrop');
     if (!wrapper) return;
-    const h = (typeof hour === 'number') ? hour : new Date().getHours();
+
+    const savedTint = (function() {
+      try { return localStorage.getItem('pref_color_tint'); } catch(_) { return null; }
+    })();
+
+    // If pref_color_tint is set to a static tint or unsplash (not 'tod'), hide tod-backdrop
+    if (savedTint && savedTint !== 'tod') {
+      wrapper.classList.remove('tod-visible');
+      document.body.classList.remove('tod-active-bg');
+      document.documentElement.classList.remove('tod-active-bg');
+      const shellEl = document.getElementById('shell');
+      if (shellEl) shellEl.classList.remove('tod-active-bg');
+      return;
+    }
+
+    const now = new Date();
+    const h = (typeof hour === 'number') ? hour : now.getHours();
+    const mins = now.getMinutes();
+    const hFrac = h + mins / 60;
+
     let bucket;
     if (h >= 5 && h < 7) bucket = 'dawn';
     else if (h >= 7 && h < 12) bucket = 'morning';
     else if (h >= 12 && h < 17) bucket = 'midday';
     else if (h >= 17 && h < 20) bucket = 'sunset';
     else bucket = 'night';
+
     wrapper.querySelectorAll('.tod-layer').forEach(layer => {
       layer.classList.toggle('tod-active', layer.dataset.bucket === bucket);
     });
+
+    const isDay = (h >= 5 && h < 20);
+    wrapper.setAttribute('data-is-day', isDay ? 'true' : 'false');
+
+    if (isDay) {
+      // Sun arc position across daytime hours (5am to 20pm -> 15 hours total span)
+      const dayProgress = Math.max(0, Math.min(1, (hFrac - 5) / 15));
+      const posX = 8 + dayProgress * 84; // 8% to 92% across screen width
+      // Parabolic arc for height: peak near 13:00 (midday)
+      const sunHeightArc = Math.sin(dayProgress * Math.PI);
+      const posY = 65 - (sunHeightArc * 48); // 65% down to 17% top peak
+
+      wrapper.style.setProperty('--tod-sun-x', posX.toFixed(1) + '%');
+      wrapper.style.setProperty('--tod-sun-y', posY.toFixed(1) + '%');
+    } else {
+      // Calculate real moon phase from LunarUtils
+      try {
+        const ms = now.getTime();
+        let frac = 0;
+        if (window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function') {
+          frac = window.LunarUtils.lunarFrac(ms);
+        } else {
+          // Synodic fallback
+          const ref = 1704974220000; // 2024-01-11T11:57Z
+          const synodic = 29.53059 * 86400000;
+          frac = ((ms - ref) % synodic) / synodic;
+          if (frac < 0) frac += 1;
+        }
+
+        const glyphEl = document.getElementById('tod-moon-glyph');
+        let glyph = '🌕';
+
+        if (window.LunarUtils && window.LunarUtils.lunarGlyph) {
+          glyph = window.LunarUtils.lunarGlyph(frac);
+        } else {
+          const glyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+          glyph = glyphs[Math.round(frac * 8) % 8];
+        }
+
+        if (glyphEl) glyphEl.textContent = glyph;
+      } catch (_) {}
+    }
+
+    const shellEl = document.getElementById('shell');
+
+    if (isVisible) {
+      document.documentElement.setAttribute('data-color-tint', 'tod');
+      document.body.classList.add('tod-active-bg');
+      document.documentElement.classList.add('tod-active-bg');
+      if (shellEl) shellEl.classList.add('tod-active-bg');
+    } else {
+      document.body.classList.remove('tod-active-bg');
+      document.documentElement.classList.remove('tod-active-bg');
+      if (shellEl) shellEl.classList.remove('tod-active-bg');
+    }
+
     wrapper.classList.toggle('tod-visible', !!isVisible);
   }
   window.globalRenderTimeOfDayBackdrop = globalRenderTimeOfDayBackdrop;
 
-  // Initial paint on DOMContentLoaded — picks the right bucket immediately
-  // so the user doesn't see a black-to-gradient flash on first paint.
-  // Visibility defaults to FALSE here; the explicit `globalChangeStep(0)`
-  // call from src/controllers/DashboardController.html boot will set visibility=true shortly
-  // after (and the wrapper's 0.5s opacity transition hides any paint
-  // ordering race anyway).
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
