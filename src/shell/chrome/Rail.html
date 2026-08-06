@@ -504,6 +504,24 @@
     border-radius: 13px !important;
     text-align: left !important;
   }
+  /* Normal two-line plugin rows must use their content height. The base
+     rail used height:100% together with flex-distributed list items; when
+     the scroll container resolved a taller track, a regular tab such as
+     Celestial was stretched and its contents appeared pushed down. The
+     labels-mode override below deliberately opts normal rows out of that
+     compact-mode sizing; only the Dashboard card stays intentionally taller. */
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+  #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
+    height: auto !important;
+    min-height: 44px !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+  }
   #shell.sidebar-labels #shell-rail .rail-tab:hover {
     border-left-color: transparent !important;
     transform: translateX(2px);
