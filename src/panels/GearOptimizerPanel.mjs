@@ -526,6 +526,11 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
             '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import CSV</button>' +
             '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export CSV</button>' +
             '<div class="gop-more-sep"></div>' +
+            '<label style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
+            '<input type="checkbox" class="gop-ov-clear" style="accent-color:var(--accent,#06b6d4);">' +
+            'Remove existing data first' +
+            '</label>' +
+            '<div class="gop-more-sep"></div>' +
             '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
             '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
           '</div>' +
@@ -920,9 +925,11 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         btn.addEventListener('click', function () {
           var section = btn.getAttribute('data-gop-import-defaults');
           if (typeof window.globalImportDefaultRules === 'function') {
-            // Clear caches so _fetchRulesFromServer will re-fetch fresh data
-            // after the import RPC completes. The old path called
-            // loadGearLogicManager() which silently fails in this panel.
+            var clearFirst = container.querySelector('.gop-ov-clear');
+            if (clearFirst && clearFirst.checked) {
+              window.cachedLogicRules = undefined;
+              window.cachedSleepRules = undefined;
+            }
             window.cachedLogicRules = undefined;
             window.cachedSleepRules = undefined;
             window.globalImportDefaultRules(section, function () {

@@ -38,8 +38,8 @@
     /* Tint-aware: derived from --bg so the active color-tint re-themes the
        rail chrome (was hardcoded navy rgba(15,23,42,*) which never changed).
        rgba() line = pre-color-mix fallback for older browsers. */
-    background: linear-gradient(90deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%, transparent) 100%) !important;
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.78) 100%) !important;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--bg, #0b0f19) 90%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 78%, transparent) 100%) !important;
     border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
     color: var(--palette-fg, #f8fafc) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;

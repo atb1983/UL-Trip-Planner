@@ -644,7 +644,7 @@ Landed:
 
 - fixed stale `pluginId`s in `src/widgets/widget-catalogue.mjs` (trip-prep/support → `system`, tips/mission-tips → `tips`, last-adventure → `lastAdventure`, lunar-phase → `lunar`, skyline → `sky`);
 - added the missing `slot-pack-weight` gallery entry (`gearManager`);
-- split the Hydration Tracker surfaces out of `nutrition` into a dedicated `hydration` plugin (widget slot, deployed sidebar tab, AT hydration panel), with a one-time migration seeding `plugin_hydration = 'false'` for users who had explicitly disabled `nutrition`;
+- split the Hydration Tracker surfaces out of `nutrition` into a dedicated `hydration` plugin (widget slot, deployed sidebar tab, AT hydration panel); no one-time migration was added — with no production users there is no prior `plugin_nutrition` state to preserve, so `plugin_hydration` simply defaults to enabled (2026-08);
 - aligned the registry metadata (`WidgetCatalogue.mjs`), the dashboard static fallback maps, and the onboarding Pro preset;
 - added `scripts/audit-widget-plugin-mappings.mjs` + tests, wired into `check:all`, `check:gates`, and the test suite;
 - added `docs/widget-plugin-architecture.md` — the operating contract for plugins, widgets, the gallery, and the diagnosis checklist.

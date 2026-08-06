@@ -101,7 +101,17 @@ async function handleFirstRun() {
   let hasCompletedWelcome = false;
   let signedInOnce = false;
   try {
-    hasCompletedWelcome = localStorage.getItem('has_seen_welcome_message') === 'true';
+    // PR-N fix: the welcome-completion flag is scoped per signed-in
+    // account (window.getWelcomeSeenKey, defined in
+    // Onboarding_Welcome.html). Previously it was a browser-global key,
+    // so a NEW user registering on a browser where another account had
+    // completed the welcome (or imported gear) inherited 'true' and the
+    // dialog was silently skipped. Fall back to the legacy key only if
+    // the helper hasn't loaded yet (early boot / test envs).
+    const welcomeSeenKey = (typeof window.getWelcomeSeenKey === 'function')
+      ? window.getWelcomeSeenKey()
+      : 'has_seen_welcome_message';
+    hasCompletedWelcome = localStorage.getItem(welcomeSeenKey) === 'true';
     signedInOnce = localStorage.getItem('td_signed_in_once') === 'true';
   } catch (e) { /* localStorage may be unavailable */ }
 

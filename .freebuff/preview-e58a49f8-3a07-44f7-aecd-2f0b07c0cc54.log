@@ -1,0 +1,31 @@
+🚀 [RPC] Legacy VM-context bridge inventory: 44 documented methods (server/rpc/legacy.js)
+🚀 [LEGACY] render-template evaluator active (server/legacy/render-template.mjs — guarded + measured)
+🚀 [CONFIG] Email provider: dev simulator (recipients honored, HTML escaped, plain-text alternatives included)
+WebSocket server error: Port 24678 is already in use
+🚀 [CORE] Vite dev middleware mounted (same-port, session cookies work natively)
+🚀 [DB] Connecting to MongoDB (mongoose)...
+🚀 [BOOT] Server listening on port 3100 — health probes available
+🚀 [BOOT] Server is running at http://localhost:3100
+🚀 [DB] Mongoose connected to MongoDB
+🚀 [DB] Pinging MongoDB deployment (admin.command ping)...
+🚀 [DB] MongoDB ping successful — deployment is reachable
+🚀 [DB] Using database: "ul-trip-planner"
+🚀 [DB] Session store client bound to the single mongoose pool
+🚀 [DB] [INDEX] 11 indexes ensured at startup.
+🚀 [CACHE] GearRepository cache initialized (TTL 3600s)
+🚀 [AUTH] Authentication routes configured
+🚀 [AUTH] Callback URL: http://localhost:3000/api/auth/google/callback
+🚀 [AUTH] Passport strategies configured (Local + Google)
+🚀 [CONFIG] NUTRITION_CONFIG loaded from fixtures/nutrition-config.json5 (9 top-level keys)
+🚀 [CORE] Mirrored 28 ESM modules onto context + globalThis
+🚀 [BOOT] Server boot completed — authenticated feature routes ready
+🚀 [CORE] Graceful shutdown handlers installed (SIGINT/SIGTERM)
+9:36:29 AM [vite] (client) page reload src/shell/chrome/Rail.html
+9:37:03 AM [vite] (client) page reload public/modals.html
+9:37:03 AM [vite] (client) page reload public/environment.html
+9:37:03 AM [vite] (client) page reload public/landing.html
+9:37:03 AM [vite] (client) page reload public/fragments/logic-tuner.html
+9:37:03 AM [vite] (client) page reload public/fragments/all-gear-manager.html
+9:37:03 AM [vite] (client) page reload public/import-dialog.html
+9:37:03 AM [vite] (client) page reload public/fragments/map-view.html
+9:37:03 AM [vite] (client) page reload public/index.html

@@ -68,6 +68,15 @@ function buildMockSlot() {
       }
       return null;
     },
+    querySelectorAll(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (!attrMatch) return [];
+      const fp = 'data-bind="' + attrMatch[1] + '"';
+      const count = (this._innerHTML.split(fp).length - 1);
+      const nodes = [];
+      for (let i = 0; i < count; i++) nodes.push(this._mkNode(fp));
+      return nodes;
+    },
     _mkNode(fp) {
       const self = this;
       const attrs = {};
@@ -187,6 +196,20 @@ async function runTests() {
       'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.indexOf('Lunar Phase') === -1,
       'locale=es does NOT leak English title');
+  });
+
+  await tester.group('every data-bind="lunar-illumination" target gets filled (no "--%" placeholder left)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const mockData = { phase: 'full moon', illumination: 98, nextPhase: 'waning gibbous', nextDate: 'Waning gibbous · Jan 25' };
+    sb.sandbox.window.mountLunarPhaseWidget(slot, { data: mockData });
+    const nodes = slot.querySelectorAll('[data-bind="lunar-illumination"]');
+    t.assert(nodes.length === 3,
+      'template has 3 illumination bind targets (header meta, mini preview, hero copy) — got ' + nodes.length);
+    const allSet = nodes.every((n) => n.textContent === '98%');
+    t.assert(allSet, 'every illumination target is set to the value (no "--%" placeholder survives)');
   });
 
   await tester.group('unmountLunarPhaseWidget clears the slot', (t) => {

@@ -537,8 +537,8 @@
 
    // ─── Module-level state ────────────────────────────────────────────────
    // Single selectedPreset — both dialogs read/write this through globalSetPresetMode.
-   let selectedPreset = 'basic';
-   let wizardMaxStep = 3; // Basic = 3 steps; Pro = 4 steps
+    let selectedPreset = 'basic';
+    let wizardMaxStep = 4; // Both tiers: preset → import → gear closet → success
 
    // ─── Preset card highlight + (optional) options render ───────────────
    // Unified window.globalSetPresetMode that powers BOTH the welcome-back
@@ -547,8 +547,8 @@
    // that only exists in the wizard; the welcome-back dialog doesn't render
    // it, so the options branch is a silent no-op there.
    window.globalSetPresetMode = function (mode, isUserAction = false) {
-     selectedPreset = mode;
-     wizardMaxStep = mode === 'basic' ? 3 : 4;
+      selectedPreset = mode;
+      wizardMaxStep = 4;
      // Apply the chosen preset locally when the user clicks a card so the
      // dashboard reflects the plugin/tier differences immediately. We skip
      // this on initial render to avoid overwriting existing preferences
@@ -594,7 +594,7 @@
         // branch uses no placeholders, so just the static texts.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.basic.options.desc">The basic workspace will be configured and recommended gear setup will be automatically imported.</span></p>
+            <p><span data-i18n="onboarding.welcome.basic.options.desc">Both Basic and Pro load the same default gear optimizer rules and starter gear. Basic keeps the core experience without advanced plugins.</span></p>
             <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-basic">
               <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
             </button>
@@ -608,7 +608,7 @@
         // step, so users can import the gear optimizer + master gear library.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.pro.options.desc">The Pro workspace will be configured with all advanced plugins enabled. Gear systems and your master library will be imported automatically.</span></p>
+            <p><span data-i18n="onboarding.welcome.pro.options.desc">Both Basic and Pro load the same default gear optimizer rules and starter gear. Pro unlocks advanced plugins: Celestial, Lunar, Pack Wizard, Map, and Gear Inventory.</span></p>
             <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-pro">
               <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
             </button>
@@ -777,6 +777,31 @@
     || fallback
   );
 
+  // Per-user welcome-completion key (PR-N fix for "new user never sees
+  // the welcome dialog").
+  //
+  // `has_seen_welcome_message` was a browser-global flag: if ANY account
+  // on the browser completed the welcome (or imported gear through
+  // ImportDialog, which also set it), a NEW user registering on that same
+  // browser inherited `'true'` and handleFirstRun's hasCompletedWelcome
+  // gate silently skipped the welcome dialog. The flag is now scoped per
+  // signed-in account (`has_seen_welcome_message_<email>`).
+  //
+  // Falls back to the legacy bare key when no identity is available
+  // (early boot before /api/auth/check resolves, anonymous deep-links,
+  // test harnesses). Consumers MUST typeof-guard this window global:
+  // index-shell.html includes logicTuner (line ~402) and GearDataImporter
+  // (line ~454) BEFORE Onboarding_Welcome (line ~455), so those files may
+  // parse before this assignment runs.
+  window.getWelcomeSeenKey = function () {
+    const identity = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+      ? window.__userIdentity
+      : {};
+    const email = identity.email || '';
+    if (!email) return 'has_seen_welcome_message';
+    return 'has_seen_welcome_message_' + String(email).replace(/[^a-zA-Z0-9@._-]/g, '_');
+  };
+
   // Builds the first-run greeting at the HTML boundary. The escaped value is
   // safe in both the data attribute (for i18n interpolation) and the English
   // fallback text (when the deferred bridge is unavailable).
@@ -927,7 +952,7 @@
         <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic' : 'Pro'}</span>
         <span class="preset-card-badge ${badgeClass}">${badgeText}</span>
       </div>
-      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core features, no clutter. Good for weekend trips and casual planning.' : 'Full toolkit for serious trip design, gear optimization, and celestial planning.'}</div>
+      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core gear optimizer rules and starter gear. No advanced plugins.' : 'Same default gear rules and starter gear, plus Celestial, Lunar, Pack Wizard, Map, and Gear Inventory plugins.'}</div>
       <ul class="preset-card-features">
         ${features}
       </ul>
@@ -1075,17 +1100,9 @@
         // import the gear optimizer + master gear library.
         showStep(3);
       } else {
-        // Basic skips the Gear Closet step and lands on success directly.
-        // The gear population is deferred to the floating Gear Closet
-        // Prompt widget on the dashboard post-setup.
-        let successMsg = document.getElementById('first-run-success-msg');
-        if (successMsg) {
-          successMsg.innerHTML = 'Successfully configured workspace and imported:' +
-            '<br>• <b>' + stats.clothingCount + '</b> Clothing & Activities rules' +
-            '<br>• <b>' + stats.sleepCount + '</b> Sleep System recommendations' +
-            '<br><br><span style="color: #5dade2; font-size: 12px; font-weight: 600;">Add gear items from the <b>Fill Your Gear Closet</b> prompt on your dashboard.</span>';
-        }
-        showStep(4);
+        // Basic also continues through the Gear Closet step so the user
+        // can import default gear closet elements alongside the optimizer rules.
+        showStep(3);
       }
     } catch (error) {
       console.error("> [FIRST_RUN] Failed to import sample data:", error);
@@ -1163,7 +1180,10 @@
     document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
       applySelectedPreset();
       globalCloseTopmostModal();
-      localStorage.setItem('has_seen_welcome_message', 'true');
+      localStorage.setItem(
+        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
+        'true'
+      );
       // No mission to refresh yet; window.load restores any cached state.
       if (typeof window.globalChangeStep === 'function') {
         window.globalChangeStep(0);
@@ -1307,7 +1327,10 @@
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
       globalCloseTopmostModal();
-      localStorage.setItem('has_seen_welcome_message', 'true');
+      localStorage.setItem(
+        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
+        'true'
+      );
       // No mission to refresh yet; window.load restores any cached state.
       if (typeof window.globalChangeStep === 'function') {
         window.globalChangeStep(0);

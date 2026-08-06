@@ -2155,8 +2155,36 @@ async function runTests() {
       t.assert(shellHtml.includes('.' + cls), `Shell.html has the .${cls} sidebar-configuration rule`);
     }
     t.assert(shellHtml.includes('.sidebar-edge-tab'), 'Shell.html styles the floating edge affordance');
+    // Peek tab geometry: the auto-hide peek tab is a FULL-HEIGHT hover
+    // strip spanning the same vertical band as the rail overlay
+    // (--rail-top / --rail-bottom), so a tall, easy-to-hit strip summons
+    // the hidden sidebar. It is HOVER-ONLY — no click-to-pin: the strip
+    // stays BELOW the rail overlay (no z-index lift) and the click
+    // handler must not touch the behavior setter.
+    t.assert(/sidebar-auto-hide \.sidebar-edge-tab--peek\s*\{[^}]*top:\s*var\(--rail-top,\s*34px\)/.test(shellHtml)
+      && /sidebar-auto-hide \.sidebar-edge-tab--peek\s*\{[^}]*bottom:\s*var\(--rail-bottom,\s*28px\)/.test(shellHtml),
+      'peek tab spans the full hover band via --rail-top/--rail-bottom (no fixed 92px height)');
+    t.assert(/sidebar-auto-hide \.sidebar-edge-tab--peek\s*\{[^}]*height:\s*auto/.test(shellHtml),
+      'peek tab height: auto (stretches top→bottom within the band)');
+    t.assert(!/sidebar-auto-hide \.sidebar-edge-tab--peek\s*\{[^}]*z-index:\s*[5-9]\d{3}/.test(shellHtml),
+      'peek tab stays BELOW the rail overlay (no z-index ≥ 5000 lift) so the revealed rail slides over it and clicks reach the rail tabs');
+    t.assert(sidebarStateSrc.includes("shell.style.setProperty('--rail-top'")
+      && sidebarStateSrc.includes("shell.style.setProperty('--rail-bottom'"),
+      'SidebarState stamps the overlay bounds on #shell so rail + peek tab share the band');
+    t.assert(!sidebarStateSrc.includes("globalSetSidebarBehavior('fixed')"),
+      'peek tab click handler does NOT pin the sidebar (click-to-pin removed)');
     t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
       'Rail.html shows icon labels when .sidebar-labels is active');
+    // The rail surface must remain readable over the canvas in auto-hide
+    // mode: keep its token-aware gradient strongly opaque instead of the
+    // old 60% → 20% wash that made the sidebar look transparent.
+    const railSurfaceFallback = 'background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.78) 100%) !important;';
+    const railSurfaceToken = 'background: linear-gradient(90deg, color-mix(in srgb, var(--bg, #0b0f19) 90%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 78%, transparent) 100%) !important;';
+    t.assert(railHtml.includes(railSurfaceFallback) && railHtml.includes(railSurfaceToken),
+      'Rail.html uses the exact stronger token-aware surface gradient for sidebar readability');
+    t.assert(!railHtml.includes('rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 100%')
+      && !railHtml.includes('var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%'),
+      'Rail.html no longer uses the old low-opacity 60% → 20% surface gradient');
     t.assert(railHtml.includes('.rail-ctx-switch'), 'Rail.html styles the ⋯ menu setting switches');
     t.assert(ctxMenuSrc.includes('_appendSidebarSettings') && ctxMenuSrc.includes('rail-ctx-switch'),
       'RailContextMenu appends the sidebar settings block to the ⋯ menu');
@@ -2164,6 +2192,30 @@ async function runTests() {
       'PreferencesPanel.html renders the Sidebar tile + config switches');
     t.assert(prefsHtml.includes('renderSidebarConfigSubpanel') && prefsHtml.includes('sidebar-config'),
       'PreferencesPanel.html builds the sidebar config sub-panel');
+
+    // Regression pin (auto-hide invisible sidebar): the auto-hide/disabled
+    // GRID-column collapse must use `grid-template-columns: 0 1fr auto`, NOT
+    // `--shell-rail-w: 0px`. Custom properties inherit, so a 0px width var
+    // on #shell would also collapse the overlay's own
+    // `width: var(--shell-rail-w, 56px)` to 0px (the 56px fallback only
+    // applies when the var is UNDEFINED) — the revealed rail would be
+    // 0px wide and invisible. --shell-rail-w must stay the rail's real
+    // width (56px, or 180px with .sidebar-labels) for the overlay.
+    //
+    // Browser-level verification (2026-08, harness built from the shipped
+    // bundle CSS): auto-hide computes translateX(-56px)/hidden with a 56px
+    // rail width; hovering the peek tab reveals it at 56px (180px with
+    // labels); leaving hides it again; the grid column stays 0. These
+    // static pins only guarantee the SOURCE can't regress — rendering was
+    // confirmed separately in a real browser.
+    // The first pin is anchored to a rule block (\{[^}]*…;) so comment text
+    // (which may mention the old bug) can never false-positive it.
+    t.assert(!/\{[^}]*--shell-rail-w:\s*0px\s*;/.test(shellHtml),
+      'no rule block declares --shell-rail-w: 0px (would zero the auto-hide overlay width via inheritance)');
+    t.assert(/sidebar-auto-hide\.active-new-shell[^}]*grid-template-columns:\s*0\s+1fr\s+auto/.test(shellHtml),
+      'auto-hide collapses the GRID column (grid-template-columns: 0 1fr auto) so the canvas reclaims the space');
+    t.assert(/sidebar-auto-hide #shell-rail\s*\{[^}]*width:\s*var\(--shell-rail-w,\s*56px\)/.test(shellHtml),
+      'auto-hide overlay width keeps var(--shell-rail-w, 56px) so the revealed rail stays visible');
 
     // (b) Runtime: defaults + setters persist and re-apply shell classes.
     // Seed a pro tier: the sidebar-enabled default is tier-aware, so an
@@ -2181,8 +2233,11 @@ async function runTests() {
       return {
         type: '', id: '', className: '', textContent: '',
         _attrs: {},
+        _listeners: {},
         setAttribute(n, v) { this._attrs[n] = String(v); },
-        addEventListener() {},
+        // Capture listeners so tests can invoke the peek tab's click
+        // handler (click-to-pin: auto-hide → fixed).
+        addEventListener(ev, fn) { this._listeners[ev] = fn; },
         parentNode: null,
       };
     };
@@ -2244,6 +2299,26 @@ async function runTests() {
     t.assert(store['td_sidebar_behavior'] === 'auto-hide', 'globalSetSidebarBehavior(auto-hide) persists');
     t.assert(containers.shell._classes.has('sidebar-auto-hide'), 'applySidebarState adds .sidebar-auto-hide');
     t.assert(!!doc.getElementById('sidebar-peek-tab'), 'auto-hide creates the peek tab edge affordance');
+
+    // Clicking the peek tab must NOT pin the sidebar (click-to-pin was
+    // removed — the strip is a hover-only reveal affordance). The click
+    // handler keeps its keyboard path (focus the first rail button); the
+    // behavior stays 'auto-hide' and the peek tab stays in the DOM.
+    const peekForClick = doc.getElementById('sidebar-peek-tab');
+    t.assert(!!peekForClick && typeof peekForClick._listeners.click === 'function',
+      'peek tab click handler is wired (keyboard focus path)');
+    if (peekForClick && typeof peekForClick._listeners.click === 'function') {
+      t.assert(peekForClick._attrs['aria-label'] === 'Show sidebar',
+        'peek tab label stays "Show sidebar" (no pin affordance)');
+      peekForClick._listeners.click();
+      t.assert(store['td_sidebar_behavior'] === 'auto-hide',
+        'peek click does NOT change the behavior (auto-hide stays)');
+      t.assert(containers.shell._classes.has('sidebar-auto-hide'),
+        'peek click keeps .sidebar-auto-hide (sidebar stays auto-hide)');
+      t.assert(!!doc.getElementById('sidebar-peek-tab'),
+        'peek click keeps the peek tab in the DOM');
+    }
+
     sb.window.globalSetSidebarBehavior('fixed');
     t.assert(!containers.shell._classes.has('sidebar-auto-hide'), 'fixed behavior removes .sidebar-auto-hide');
     t.assert(doc.getElementById('sidebar-peek-tab') === null, 'fixed behavior removes the peek tab');

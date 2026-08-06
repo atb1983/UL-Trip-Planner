@@ -527,18 +527,28 @@
        .sidebar-disabled → collapse the column and hide the rail entirely
                           (td_sidebar_enabled = false)
      Labels + auto-hide can be active together (wide overlay); disabled
-     wins over everything (a rail that is off cannot auto-hide). */
+     wins over everything (a rail that is off cannot auto-hide).
+
+     Two separate levers, deliberately: `--shell-rail-w` stays the rail's
+     REAL width (56px, or 180px with labels) and is inherited by the
+     auto-hide overlay's `width: var(--shell-rail-w, 56px)`, while the
+     GRID column collapses via `grid-template-columns: 0 ...` so the
+     canvas reclaims the space. Previously the collapse was done by
+     setting `--shell-rail-w: 0px`, which inherited into the overlay and
+     made the revealed rail 0px wide — invisible (auto-hide bug). */
   #shell.sidebar-labels.active-new-shell {
     --shell-rail-w: 180px;
   }
 
   #shell.sidebar-auto-hide.active-new-shell,
   #shell.sidebar-disabled.active-new-shell {
-    --shell-rail-w: 0px;
+    grid-template-columns: 0 1fr auto;
   }
 
-  /* Auto-hide: the rail leaves the grid (column collapsed to 0) and
-     becomes a fixed overlay that slides in from the left edge. Top/bottom
+  /* Auto-hide: the rail leaves the grid (column collapsed to 0 via
+     grid-template-columns) and becomes a fixed overlay that slides in
+     from the left edge. Width inherits the rail's real width
+     (--shell-rail-w = 56px, or 180px with .sidebar-labels). Top/bottom
      are set by RailMounts (--rail-top / --rail-bottom, computed from the
      topbar/header/footer chrome heights) so it matches where the grid
      row used to be. visibility:hidden while collapsed keeps the rail's
@@ -578,7 +588,8 @@
      .sidebar-edge-tab is a slim vertical tab pinned to the left edge,
      vertically centered. Two roles share the chrome:
        - peek (auto-hide): hovering it reveals the sliding rail; shown
-         only while the rail is hidden.
+         only while the rail is hidden. Hover-only affordance — the
+         strip never changes the sidebar behavior on click.
        - reopen (disabled): opens the rail ⋯ menu (which contains the
          "Show sidebar" switch) so a disabled sidebar is never a trap.
      z-index sits BELOW the rail overlay (5000) so the revealed rail
@@ -612,6 +623,21 @@
     box-shadow: 6px 0 18px rgba(0, 0, 0, 0.3);
     transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
   }
+  /* Peek tab (auto-hide) is a FULL-HEIGHT hover strip: it spans the same
+     vertical band as the rail overlay (below topbar + header, above the
+     footer) using the --rail-top / --rail-bottom bounds that SidebarState
+     stamps on #shell. The taller strip makes the hidden sidebar much
+     easier to summon. The reopen tab (disabled state) keeps its centered
+     92px chip so it never shadows the canvas. The strip keeps the base
+     z-index (4990, BELOW the rail overlay) — a hover-only affordance;
+     the revealed rail slides over it so clicks reach the rail tabs. */
+  #shell.sidebar-auto-hide .sidebar-edge-tab--peek {
+    top: var(--rail-top, 34px);
+    bottom: var(--rail-bottom, 28px);
+    height: auto;
+    transform: none;
+  }
+
   .sidebar-edge-tab:hover,
   .sidebar-edge-tab:focus-visible {
     color: var(--text-primary, #f8fafc);

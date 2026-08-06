@@ -16,7 +16,9 @@
  *   .sidebar-disabled  → rail column collapses, rail hidden, a floating
  *                        reopen tab opens the rail ⋯ menu (never a trap)
  *   .sidebar-auto-hide → rail becomes a slide-over overlay revealed on
- *                        hover/focus via a slim peek tab at the left edge
+ *                        hover/focus via a full-height peek tab at the
+ *                        left edge (hover-only — the strip never changes
+ *                        the sidebar behavior)
  *   .sidebar-labels    → rail widens (--shell-rail-w) and tabs show icon
  *                        + label
  *
@@ -92,29 +94,33 @@ function sidebarLabels() {
  * grid (column collapses to 0) and becomes a fixed overlay that must line
  * up with where its grid row used to be: below the topbar + header, above
  * the footer. Reads the live chrome heights and stamps --rail-top /
- * --rail-bottom onto the rail element (Shell.html consumes the vars).
+ * --rail-bottom onto #shell so BOTH the rail overlay and the full-height
+ * peek tab (Shell.html consumes the vars) share the same vertical band.
+ * Custom properties inherit, so stamping once on the shell is enough.
  */
 function computeRailOverlayBounds() {
   if (typeof document === 'undefined') return;
-  const rail = document.getElementById('shell-rail');
-  if (!rail) return;
+  const shell = document.getElementById('shell');
+  if (!shell) return;
   const topbar = document.getElementById('shell-topbar');
   const header = document.getElementById('shell-header');
   const footer = document.getElementById('shell-footer');
   const top = (topbar ? topbar.offsetHeight : 0) + (header ? header.offsetHeight : 0);
   const bottom = footer ? footer.offsetHeight : 0;
   try {
-    rail.style.setProperty('--rail-top', (top || 34) + 'px');
-    rail.style.setProperty('--rail-bottom', (bottom || 28) + 'px');
+    shell.style.setProperty('--rail-top', (top || 34) + 'px');
+    shell.style.setProperty('--rail-bottom', (bottom || 28) + 'px');
   } catch (_) { /* style may be unavailable in sandboxes */ }
 }
 
 /**
  * Keep the floating edge affordances in sync with the sidebar state.
- *   - Peek tab (auto-hide): a slim tab at the left edge that reveals the
- *     sliding rail on hover, and on click moves focus into the first rail
- *     button so keyboard users can reach a hidden sidebar. Created lazily
- *     and removed when no longer needed so the DOM stays clean.
+ *   - Peek tab (auto-hide): a full-height strip at the left edge that
+ *     reveals the sliding rail on hover, and on click moves focus into
+ *     the first rail button so keyboard users can reach a hidden
+ *     sidebar (focus-within keeps the overlay open). Hover-only — the
+ *     strip never changes the sidebar behavior. Created lazily and
+ *     removed when no longer needed so the DOM stays clean.
  *   - Reopen tab (disabled): opens the rail ⋯ menu (which carries the
  *     "Show sidebar" switch) so a disabled sidebar is never a dead end.
  */
@@ -138,6 +144,8 @@ function syncSidebarEdgeTabs(enabled, behavior) {
       peek.addEventListener('click', function () {
         // Reveal + move keyboard focus into the rail (focus-within keeps
         // the overlay open until the user tabs past the last rail button).
+        // Hover-only affordance: clicking the strip does NOT change the
+        // sidebar behavior (no click-to-pin).
         const rail = document.getElementById('shell-rail');
         if (!rail) return;
         const first = rail.querySelector('.rail-tab');

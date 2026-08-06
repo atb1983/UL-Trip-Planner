@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-05T18:20:14.637Z",
+  "updated": "2026-08-06T07:15:24.288Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -410,17 +410,20 @@
       "wireExtensionsViewToggle"
     ],
     "src/components/PreferencesPanel.html": [
+      "__apiKeyStatus",
       "__phase141DoUpsell",
       "__phase141UpsellBound",
       "__phase141UpsellInit",
       "__prefConfirmDowngrade",
       "__prefCurrentSection",
       "__prefEnabledProExtensions",
+      "__prefSidebarBound",
+      "__prefSidebarFlashT",
+      "__prefSidebarInit",
       "__prefSurfaceVisBound",
       "__prefSurfaceVisInit",
       "__preferencesApiKeys",
       "__resolveAvatarUrl",
-      "currentPluginsApiKeys",
       "getCondensedMarkup",
       "getMarkup",
       "globalGetNotificationPrefs",
@@ -433,6 +436,7 @@
       "globalSetNotificationPref",
       "globalUpdatePluginTileAfterKeySave",
       "globalWirePrefTierSwitcher",
+      "renderSidebarConfigSubpanel",
       "resetPrefsScrollTop",
       "wireExtensionsViewToggle",
       "wirePreferenceHandlers",
@@ -499,6 +503,7 @@
     "src/controllers/ModalsController.html": [
       "FocusTrap",
       "FragmentLoader",
+      "__apiKeyStatus",
       "__clearClpAutoGps",
       "__clpAutoGpsTimer",
       "__developerEnvApiKeys",
@@ -629,6 +634,7 @@
     ],
     "src/onboarding/Onboarding_Welcome.html": [
       "_firstRunOpenImportDialog",
+      "getWelcomeSeenKey",
       "globalHandleGearClosetChoice",
       "globalImportMasterGearSample",
       "globalImportSampleData",
@@ -641,6 +647,7 @@
     ],
     "src/onboarding/Onboarding_Welcome.tests.js": [
       "URLSearchParams",
+      "__userIdentity",
       "document",
       "fetch",
       "globalGetAllPlugins",
@@ -1042,6 +1049,9 @@
       "globalOpenDashboardCustomize"
     ],
     "src/views/DashboardCustomizeMenu.tests.js": [
+      "globalIsSidebarEnabled",
+      "globalOpenPreferencesModal",
+      "globalSetSidebarEnabled",
       "pluginList"
     ],
     "src/views/DashboardView.html": [

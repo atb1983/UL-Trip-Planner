@@ -586,7 +586,46 @@ async function runTests() {
       'injected CSS body still contains the wizard button IDs (#begin-setup-btn :focus-visible contract for inline-styled buttons)');
   });
 
-  // ── 9. globalSetWelcomeActive guard contract ──────────────────────
+  // ── 9. getWelcomeSeenKey — per-user welcome-completion scoping ───
+  // Regression pin for "new user never sees the welcome dialog": the
+  // welcome-completion flag was browser-global (`has_seen_welcome_message`),
+  // so a NEW user on a browser where another account had completed the
+  // welcome (or imported gear) inherited 'true' and the dialog was
+  // silently skipped. The helper now scopes the key per signed-in email.
+  await tester.group('window.getWelcomeSeenKey — per-account scoping (PR-N welcome fix)', (t) => {
+    t.assert(typeof sandbox.window.getWelcomeSeenKey === 'function',
+      'window.getWelcomeSeenKey is defined by the script');
+
+    // Legacy fallback: no identity → bare key (early boot / anonymous / tests).
+    delete sandbox.window.__userIdentity;
+    t.assert(sandbox.window.getWelcomeSeenKey() === 'has_seen_welcome_message',
+      'no identity → falls back to the legacy bare key');
+
+    // Scoped key: identity present → per-account key.
+    sandbox.window.__userIdentity = { email: 'new.user@example.com' };
+    t.assert(sandbox.window.getWelcomeSeenKey() === 'has_seen_welcome_message_new.user@example.com',
+      'identity present → per-account key derived from email');
+
+    // Sanitisation: unsafe email characters are replaced so the key stays a
+    // safe flat localStorage key.
+    sandbox.window.__userIdentity = { email: 'a b<c>@example.com' };
+    const sanitised = sandbox.window.getWelcomeSeenKey();
+    t.assert(sanitised === 'has_seen_welcome_message_a_b_c_@example.com',
+      'unsafe email chars are sanitised (' + sanitised + ')');
+
+    // Restore the clean identity for later groups.
+    sandbox.window.__userIdentity = { email: 'new.user@example.com' };
+
+    // Write sites (both wizard OK buttons) must go through the helper so
+    // completion is recorded per account — static pin on the source since
+    // the harness never mounts the wizard dialog.
+    t.assert(scriptBody.includes("typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey()"),
+      'wizard OK handlers write through getWelcomeSeenKey (no bare-key write left)');
+    t.assert(!/setItem\('has_seen_welcome_message', 'true'\)/.test(scriptBody),
+      'no bare has_seen_welcome_message setItem remains in Onboarding_Welcome.html');
+  });
+
+  // ── 10. globalSetWelcomeActive guard contract ─────────────────────
   // Regression pin for the runtime crash "window.globalSetWelcomeActive is
   // not a function" (the wizard's 4 call sites landed without a definition
   // in 9f03af6). The function is the single writer for window.isWelcomeActive,
