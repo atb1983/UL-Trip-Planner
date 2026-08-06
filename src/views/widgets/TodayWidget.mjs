@@ -51,6 +51,18 @@
         '<div class="ov-today-stat"><div class="k">Est. time</div><div class="v" id="ov-today-time" data-bind="ov-today-time">--</div></div>' +
         '<div class="ov-today-stat"><div class="k">Camp</div><div class="v" id="ov-today-camp" data-bind="ov-today-camp">--</div></div>' +
       '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview today-mini">' +
+        '<span class="mp-ico" aria-hidden="true">📅</span>' +
+        '<span class="mp-k">Day</span><span class="mp-v" data-bind="ov-mp-today-day">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">🚶</span>' +
+        '<span class="mp-v" data-bind="ov-mp-today-dist">--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-ico" aria-hidden="true">⛰️</span>' +
+        '<span class="mp-v" data-bind="ov-mp-today-asc">--</span>' +
+      '</div>' +
       '<button type="button" class="ov-open-link" id="ov-today-expand">' +
         'Open today\'s plan <span class="arw" aria-hidden="true">→</span>' +
       '</button>',
@@ -99,6 +111,7 @@
     setBind(slotEl, 'ov-today-daynum', dayNum);
     setBind(slotEl, 'ov-today-dayof', 'of ' + totalDays);
     setBind(slotEl, 'ov-today-badge', 'Day ' + dayNum);
+    setBind(slotEl, 'ov-mp-today-day', dayNum + ' / ' + totalDays);
 
     // Segment + note
     var seg = draft.todaySegment || (draft.origin || '') + (draft.destination ? ' → ' + draft.destination : '');
@@ -110,6 +123,8 @@
     setBind(slotEl, 'ov-today-ascent', draft.todayAscent || (draft.ascent || '--'));
     setBind(slotEl, 'ov-today-time', draft.todayTime || (draft.estTime || '--'));
     setBind(slotEl, 'ov-today-camp', draft.todayCamp || (draft.campElev || '--'));
+    setBind(slotEl, 'ov-mp-today-dist', draft.todayDist || (draft.distance || '--'));
+    setBind(slotEl, 'ov-mp-today-asc', draft.todayAscent || (draft.ascent || '--'));
 
     // Elevation sparkline
     var spark = slotEl.querySelector('#ov-today-spark');

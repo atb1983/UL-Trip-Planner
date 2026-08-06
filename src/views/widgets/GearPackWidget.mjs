@@ -424,13 +424,24 @@
       '<span class="gp-pin-link" data-gp-action="open-gear-closet">Open Gear Closet</span> &#8594;</span>' +
       '</div>';
 
-    // Card wrapper using focus grid .at-card style (span-2 handled by slot)
-    var html = '<div class="at-card">' +
-      '<div class="gp-main-header">' +
+    // Card wrapper using focus grid .at-card style (span-2 handled by slot).
+    // The `widget` class opts into the shared mini-state contract: the
+    // registry preserves .w-h + .widget-mini-preview when collapsed.
+    var html = '<div class="at-card widget">' +
+      '<div class="gp-main-header w-h">' +
         '<div class="gp-main-left">' +
           '<h3 class="gp-main-title">&#127754; Gear Pack</h3>' +
           '<span class="gp-packed-badge">' + packedCount + ' / ' + totalItems + ' packed</span>' +
         '</div>' +
+      '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
+        '<span class="mp-ico" aria-hidden="true">' + (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;') + '</span>' +
+        '<span class="mp-k">Packed</span>' +
+        '<span class="mp-v mp-timer">' + packedCount + '<span class="mp-sep">/</span>' + totalItems + '</span>' +
+        (mustCount > 0 ? '<span class="mp-badge must">' + mustCount + ' must</span>' : '') +
+        (autoCount > 0 ? '<span class="mp-badge auto">' + autoCount + ' auto</span>' : '') +
       '</div>' +
       body +
     '</div>';

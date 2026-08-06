@@ -18,10 +18,18 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card span-2" id="ov-timer-card">' +
-      '<div class="ov-card-head">' +
+    '<div class="ov-card widget span-2" id="ov-timer-card">' +
+      '<div class="ov-card-head w-h">' +
         '<div class="ov-card-title"><span aria-hidden="true">⏱️</span> Trip Timer</div>' +
         '<span class="ov-badge accent" id="ov-day-badge" data-bind="ov-day-badge">--</span>' +
+      '</div>' +
+      // Mini version (data-widget-state="mini") — compact stat row shown
+      // when the widget is collapsed via the ⋯ menu. Hidden by default.
+      '<div class="widget-mini-preview timer-mini">' +
+        '<span class="mp-ico" aria-hidden="true">🕒</span>' +
+        '<span class="mp-v mp-timer" data-bind="ov-mp-timer">--:--</span>' +
+        '<span class="mp-sep" aria-hidden="true">·</span>' +
+        '<span class="mp-k">Day</span><span class="mp-v" data-bind="ov-mp-day">--</span>' +
       '</div>' +
       '<div class="ov-timer-row">' +
         '<div class="ov-timer-icon" aria-hidden="true">🕒</div>' +
@@ -114,6 +122,8 @@
     // Day badge
     var dayNum = draft.todayDay != null ? draft.todayDay : 0;
     setBind(slotEl, 'ov-day-badge', 'Day ' + dayNum);
+    setBind(slotEl, 'ov-mp-timer', timerText);
+    setBind(slotEl, 'ov-mp-day', String(dayNum));
 
     // Progress head
     var totalDays = draft.duration || draft.totalDays || 4;

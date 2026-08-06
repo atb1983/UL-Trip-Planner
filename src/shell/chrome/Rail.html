@@ -504,22 +504,25 @@
     border-radius: 13px !important;
     text-align: left !important;
   }
-  /* Normal two-line plugin rows must use their content height. The base
-     rail used height:100% together with flex-distributed list items; when
-     the scroll container resolved a taller track, a regular tab such as
+  /* Normal two-line plugin rows use one shared 44px track. The base rail
+     used height:100% together with flex-distributed list items; when the
+     scroll container resolved a taller track, a regular tab such as
      Celestial was stretched and its contents appeared pushed down. The
-     labels-mode override below deliberately opts normal rows out of that
-     compact-mode sizing; only the Dashboard card stays intentionally taller. */
+     labels-mode override below opts normal rows out of that compact-mode
+     sizing; only the Dashboard card stays intentionally taller. */
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
   #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
-    flex: 0 0 auto !important;
-    height: auto !important;
-    max-height: none !important;
+    flex: 0 0 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+    align-self: stretch !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) {
-    height: auto !important;
+    height: 44px !important;
     min-height: 44px !important;
-    flex: 0 0 auto !important;
+    flex: 0 0 44px !important;
+    align-self: center !important;
     box-sizing: border-box !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:hover {
@@ -790,8 +793,52 @@
     flex: 0 0 auto !important;
     width: 100% !important;
   }
+  /* The bottom group must hug its separator + Preferences row. The inner
+     .rail-tablist otherwise inherits flex:1 from the generic tablist and
+     can leave a large empty track above the 44px button in labels mode. */
+  #shell-rail .rail-bottom-pinned .rail-tablist {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-separator):not(.rail-section-label) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-separator):not(.rail-section-label) {
+    flex: 0 0 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    max-height: 44px !important;
+  }
 
-  /* Mode-dependent accent override is inherited from #shell.shell-mode-*
+  /* Keep the expanded rail a bounded grid item. Without an explicit
+     min/max-width contract, a fixed-position host control or a transient
+     intrinsic-width calculation can let the Preferences row paint across
+     the canvas and underneath that control. The width still comes from
+     Shell.html's single --shell-rail-w token (284px in labels mode). */
+  #shell.sidebar-labels #shell-rail {
+    width: var(--shell-rail-w, 284px) !important;
+    min-width: 0 !important;
+    max-width: var(--shell-rail-w, 284px) !important;
+    box-sizing: border-box !important;
+  }
+
+  /* The screenshot also shows a host-level floating sparkle control on the
+     viewport edge. It is not part of the app DOM, so it cannot be safely
+     targeted by an application selector. On narrow/zoomed labels layouts,
+     keep the pinned Preferences row inside a reserved right gutter instead
+     of allowing its hit surface to sit underneath that external control. */
+  @media (max-width: 768px) {
+    #shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist-bottom > li:not(.rail-separator):not(.rail-section-label) {
+      width: calc(100% - 56px) !important;
+      margin-right: 56px !important;
+      box-sizing: border-box !important;
+    }
+  }
+
+  /* Mode-dependent accent override is inherited from #shell.shell-mode-*"
      in Shell.html — no per-mode blocks needed here.
 
      Reduced motion respect — kill the tab transition when the user
