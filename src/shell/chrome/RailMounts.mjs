@@ -365,6 +365,24 @@ function setActiveTab(container, tabId) {
   }
 }
 
+/**
+ * Rail tabs are deliberately labelled with aria-label, not title. A title
+ * tooltip is especially disruptive in compact mode: it paints a browser
+ * black box over the neighbouring icon and can survive a hot refresh from
+ * an older rail render. Remove any stale or third-party title attribute at
+ * the rendering seam so compact mode is never dependent on browser tooltip
+ * behaviour.
+ */
+function removeRailTabTooltips(container) {
+  if (!container || typeof container.querySelectorAll !== 'function') return;
+  const buttons = container.querySelectorAll('.rail-tab');
+  for (const button of buttons) {
+    if (button && typeof button.removeAttribute === 'function') {
+      button.removeAttribute('title');
+    }
+  }
+}
+
   /**
    * Rail mount: renders mode-appropriate tabs.
    *   - deployed:  Briefing / Gear / Journal / Ready (trip-level actions)
@@ -433,8 +451,25 @@ function globalMountRail(container) {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+    // Render category text only when labels mode is active. In compact mode
+    // the category marker is a genuinely text-free separator in the DOM,
+    // rather than text that CSS must clip. This prevents a late cascade,
+    // browser zoom, or stale stylesheet from ever painting "Astronomy" over
+    // an icon.
+    const labelsMode = (typeof window.globalGetSidebarLabels === 'function')
+      ? window.globalGetSidebarLabels()
+      : (typeof document !== 'undefined' && document.getElementById('shell')
+        && document.getElementById('shell').classList
+        && document.getElementById('shell').classList.contains('sidebar-labels'));
+
     const sectionLabelHtml = (label) => {
       const safeLabel = escapeRailText(label);
+      if (!labelsMode) {
+        return `
+    <li class="rail-section-label" role="presentation" aria-hidden="true" aria-label="${safeLabel}" data-category="${safeLabel}">
+      <span class="rail-section-divider" aria-hidden="true"></span>
+    </li>`;
+      }
       const shortLabel = String(label || '').split(/[^a-z0-9]+/i)
         .filter(Boolean)
         .slice(0, 3)
@@ -446,6 +481,11 @@ function globalMountRail(container) {
       <span class="rail-section-label-full" aria-hidden="true">${safeLabel}</span>
       <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
     </li>`;
+    };
+
+    const sectionHeadingHtml = (label) => {
+      const safeLabel = escapeRailText(label);
+      return `<div class="rail-section-label rail-section-heading" role="heading" aria-level="2">${safeLabel}</div>`;
     };
 
     // Group dynamic dashboard tabs by the category declared by their owning
@@ -518,7 +558,7 @@ function globalMountRail(container) {
         ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>'
         : '';
       return sepHtml + `
-    <li role="presentation">
+    <li>
       <button
         type="button"
         role="tab"
@@ -526,7 +566,7 @@ function globalMountRail(container) {
         data-tab="${escapeRailText(tab.id)}"
         aria-selected="${tab.id === defaultTab ? 'true' : 'false'}"
         tabindex="${tab.id === defaultTab ? '0' : '-1'}"
-        title="${labelHtml}"
+        aria-label="${labelHtml}"
       >
         <span class="rail-icon-wrap">
           <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
@@ -550,6 +590,7 @@ function globalMountRail(container) {
     let pinnedTopHtml = '';
     let scrollHtml = '';
     let bottomHtml = '';
+    let dashboardNavLabel = 'Dashboard navigation';
     if (isDashboard) {
       const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
       const dashboardTab = tabList.find(function (tab) { return tab.id === 'overview'; });
@@ -558,16 +599,19 @@ function globalMountRail(container) {
         return tab.id !== 'overview' && tab.id !== 'preferences';
       });
 
-      pinnedTopHtml = dashboardTab ? tabHtmlFor(dashboardTab) : '';
+      pinnedTopHtml = (dashboardTab ? tabHtmlFor(dashboardTab) : '');
       scrollHtml = categoryGroupsHtml(middleTabs);
+      dashboardNavLabel = 'Dashboard navigation: ' + Array.from(new Set(middleTabs.map(function (tab) {
+        return tab.category || 'Other';
+      }))).join(' · ');
       bottomHtml = sepMarker
         + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
         // Build pinned top (Trip Designer)
         pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
-          return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" title="${escapeRailText(tab.label)}">
+          return `<li>
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
@@ -581,8 +625,8 @@ function globalMountRail(container) {
           if (typeof _badgeClass === 'function') {
             badgeCls = _badgeClass(tab.id);
           }
-          return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${escapeRailText(tab.label)}">
+          return `<li>
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" aria-label="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
                 <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
@@ -593,8 +637,8 @@ function globalMountRail(container) {
         }).join('');
         // Build bottom pinned (Exit to Dashboard) with separator above
         bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
-          return `<li role="presentation">
-            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" title="${escapeRailText(tab.label)}">
+          return `<li>
+            <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(tab.label)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
               </span>
@@ -606,13 +650,20 @@ function globalMountRail(container) {
     container.innerHTML = `
     <div class="rail-inner">
       ${isDashboard ? `
-      <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
+      <div class="rail-options-row">
+        <button type="button" class="rail-ctx-trigger" id="rail-ctx-trigger" aria-label="Customize sidebar buttons" title="Customize sidebar buttons" aria-haspopup="true" aria-expanded="false">⋯</button>
+      </div>
+      <div class="rail-brand-row" aria-label="Trip Dialed workspace">
+        <span class="rail-brand-mark" aria-hidden="true">🧭</span>
+        <span class="rail-brand-copy"><span class="rail-brand-name">TRIP DIALED</span><span class="rail-brand-sub">Ultralight workspace</span></span>
+      </div>
       <div class="rail-pinned-top">
+        ${isDashboard ? sectionHeadingHtml('Command center') : ''}
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard home">
           ${pinnedTopHtml}
         </ul>
       </div>
-      <ul class="rail-tablist rail-tablist-scroll" role="presentation" aria-label="Dashboard navigation">
+      <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${escapeRailText(dashboardNavLabel)}">
         ${scrollHtml}
       </ul>` : isDeployed ? `
       <div class="rail-pinned-top">
@@ -628,12 +679,16 @@ function globalMountRail(container) {
       </ul>`}
       ${(isDashboard || isDeployed) && bottomHtml ? `
       <div class="rail-bottom-pinned">
-        <ul class="rail-tablist rail-tablist-bottom" role="presentation">
+        <ul class="rail-tablist rail-tablist-bottom" role="tablist" aria-label="Sidebar footer navigation">
           ${bottomHtml}
         </ul>
       </div>` : ''}
     </div>
   `;
+
+    // Do not allow stale markup from an older bundle or another rail helper
+    // to reintroduce native title tooltips over compact-mode icons.
+    removeRailTabTooltips(container);
 
     // Wire click handlers — different per mode.
     if (isDashboard) {

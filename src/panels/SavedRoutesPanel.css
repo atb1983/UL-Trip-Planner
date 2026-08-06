@@ -13,9 +13,8 @@
    `input, select, button { width: 100%; margin-top: 25px; }` in Styles.html
    that forces every button full-width + top-margin (breaks horizontal
    flex rows like .sr-sort-row). Scoped reset per AGENTS.md guidance.
-   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar) and
-   .sr-new-course-btn (intentionally width:100%). */
-.sr-root button:not(.sr-sidebar-toggle):not(.sr-new-course-btn) {
+   Excluded via :not(): .sr-sidebar-toggle (needs width:6px grip bar). */
+.sr-root button:not(.sr-sidebar-toggle) {
   width: auto; margin-top: 0;
 }
 
@@ -287,22 +286,6 @@
 .sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border: 1px solid rgba(6,182,212,0.25); }
 .sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.25); }
 
-.sr-new-course-btn {
-  height: 32px; padding: 0 14px; border-radius: var(--radius-sm, 8px);
-  border: 1px dashed rgba(255,255,255,0.12);
-  background: rgba(255,255,255,0.04);
-  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 10px;
-  cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  font-family: inherit; text-transform: uppercase; letter-spacing: 0.4px;
-  width: 100%; margin-top: 4px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-}
-.sr-new-course-btn:hover {
-  border-color: var(--accent, #06b6d4); color: var(--accent, #06b6d4);
-  background: rgba(6,182,212,0.06);
-  box-shadow: 0 4px 12px rgba(6,182,212,0.12);
-}
-
 /* ── Main area ─────────────────────────────────────────────────────── */
 .sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
@@ -413,7 +396,7 @@
   border-color: rgba(255,255,255,0.25); transform: translateY(-1px);
 }
 .sr-btn:active { transform: translateY(0) scale(0.97); }
-.sr-btn:focus-visible, .sr-new-btn:focus-visible, .sr-new-course-btn:focus-visible {
+.sr-btn:focus-visible, .sr-new-btn:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
 .sr-btn-primary {
@@ -571,4 +554,73 @@
 :root {
   --sr-dest: #e67e22;
   --sr-mapBg: #0b0c10;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DEEPER RESKIN (2026-08) — lift the dark surfaces, add ambient light,
+   and give the full panel a livelier feel with restrained motion.
+   Later in the file ⇒ these rules win over the older dark-surface rules.
+   The map canvases (.sr-map / .sr-draw-map) intentionally stay dark —
+   they render map tiles/SVG, not panel chrome.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Ambient panel background — soft color glows instead of near-black flat */
+.sr-root{background:
+  radial-gradient(900px 520px at 88% -12%,rgba(6,182,212,0.13),transparent 62%),
+  radial-gradient(720px 440px at -8% 18%,rgba(167,139,250,0.10),transparent 58%),
+  radial-gradient(620px 420px at 55% 112%,rgba(16,185,129,0.08),transparent 62%),
+  linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015) 300px)}
+
+/* Header — brighter glass + soft cyan underline glow */
+.sr-header{background:
+  radial-gradient(420px 120px at 82% -30%,rgba(6,182,212,0.16),transparent 70%),
+  linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02));
+  border-bottom-color:rgba(6,182,212,0.22)}
+.sr-header h2{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+
+/* Sidebar — lifted glass instead of near-black */
+.sr-sidebar{background:
+  radial-gradient(520px 380px at -14% -10%,rgba(167,139,250,0.10),transparent 60%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));
+  border-right-color:rgba(255,255,255,0.10)}
+
+/* Search — lighter field */
+.sr-search-wrap{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-search-wrap:focus-within{border-color:rgba(6,182,212,0.45);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}
+
+/* Course list — lighter cards, cyan hover glow */
+.sr-course-item{background:linear-gradient(150deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));border-color:rgba(255,255,255,0.10)}
+.sr-course-item:hover{background:linear-gradient(150deg,rgba(255,255,255,0.09),rgba(255,255,255,0.04));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.12),inset 0 1px 0 rgba(255,255,255,0.07)}
+.sr-course-item.selected{background:linear-gradient(150deg,rgba(6,182,212,0.14),rgba(6,182,212,0.05));border-color:rgba(6,182,212,0.45)}
+
+/* Sort pills — match the lighter chrome */
+.sr-sort-pill{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}
+.sr-sort-pill:hover{background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.25)}
+
+/* Detail panel — ambient glow, brighter stat tiles + info group */
+.sr-detail{background:
+  radial-gradient(560px 300px at 90% -8%,rgba(6,182,212,0.10),transparent 60%),
+  radial-gradient(480px 300px at -6% 16%,rgba(167,139,250,0.08),transparent 55%),
+  linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012) 260px)}
+.sr-detail-title{text-shadow:0 1px 10px rgba(6,182,212,0.30)}
+.sr-stat{background:linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03));border-color:rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)}
+.sr-stat:hover{background:linear-gradient(160deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05));border-color:rgba(6,182,212,0.35);box-shadow:0 8px 22px rgba(6,182,212,0.14),inset 0 1px 0 rgba(255,255,255,0.10)}
+.sr-detail-group{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+
+/* Elevation chart — lighter card instead of black well */
+.sr-elev-wrap{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.12);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
+.sr-elev-wrap:hover{border-color:rgba(6,182,212,0.35)}
+
+/* Buttons — brighter glass */
+.sr-btn{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.16)}
+.sr-btn:hover{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.28)}
+
+/* Draw mode — lighter floating toolbar */
+.sr-draw-toolbar{background:rgba(10,14,24,0.85);border-top-color:rgba(255,255,255,0.10)}
+
+/* Sync with reduced-motion preference — kill the new effects too */
+@media (prefers-reduced-motion: reduce){
+  .sr-course-item,.sr-stat{transform:none!important;box-shadow:none!important}
+  .sr-course-item::before{opacity:0!important}
+  .sr-elev-chart svg{animation:none!important}
 }

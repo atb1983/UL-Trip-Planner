@@ -71,10 +71,134 @@
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    gap: 2px !important;
+    gap: 0 !important;
     width: 100% !important;
     flex: 1 !important;
     min-height: 0 !important;
+  }
+
+  /* Mockup parity: the options control is a compact top row, followed by
+     the branded workspace mark. Keeping these as explicit rows gives the
+     real rail the same hierarchy as the approved mockup without changing
+     the tab renderer's navigation contract. */
+  #shell-rail .rail-options-row {
+    position: relative;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    min-height: 34px;
+    margin: 0;
+    padding: 0 10px;
+  }
+  #shell-rail .rail-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 52px;
+    padding: 2px 12px 12px;
+    box-sizing: border-box;
+  }
+  #shell-rail .rail-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border: 1px solid rgba(85, 224, 177, .35);
+    border-radius: 13px;
+    background: linear-gradient(145deg, rgba(85, 224, 177, .24), rgba(56, 189, 248, .12));
+    box-shadow: 0 8px 22px rgba(85, 224, 177, .13), inset 0 1px rgba(255,255,255,.12);
+    font-size: 19px;
+  }
+  #shell-rail .rail-brand-copy {
+    min-width: 0;
+  }
+  #shell-rail .rail-brand-name {
+    display: block;
+    color: var(--palette-fg, #f8fafc);
+    font-size: 13px;
+    font-weight: 850;
+    letter-spacing: .3px;
+    line-height: 1.1;
+  }
+  #shell-rail .rail-brand-sub {
+    display: block;
+    margin-top: 3px;
+    color: var(--text-tertiary, #5e708a);
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 1.2px;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  #shell.sidebar-labels #shell-rail .rail-options-row {
+    padding-inline: 12px;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-options-row {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-brand-row {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-brand-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-brand-mark {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-brand-row {
+    min-height: 58px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-brand-mark {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-brand-copy {
+    display: block;
+  }
+
+  #shell-rail .rail-ctx-trigger {
+    width: 34px;
+    min-height: 34px;
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font-size: 20px;
+  }
+  #shell-rail .rail-ctx-trigger:hover,
+  #shell-rail .rail-ctx-trigger:focus-visible,
+  #shell-rail .rail-ctx-trigger[aria-expanded="true"] {
+    border-color: rgba(148, 163, 184, .16);
+    background: rgba(255, 255, 255, .07);
+  }
+  #shell.sidebar-labels #shell-rail .rail-ctx-trigger {
+    width: 34px;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-ctx-trigger {
+    width: 34px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-pinned-top {
+    margin-top: 0;
+  }
+  @media (max-width: 480px) {
+    #shell-rail .rail-ctx-trigger {
+      min-height: 44px;
+      height: 44px;
+    }
   }
 
   /* Tablist role — vertical pattern from APG tabs guidance.
@@ -134,9 +258,10 @@
   }
 
   /* Each tab button — 44×44px min touch target on MOBILE per
-     AGENTS.md §6.2 / WCAG 2.5.5. On desktop, all tabs (pinned +
-     scrollable) are reduced to 34px to save vertical space. The
-     mobile breakpoint at 480px restores 44px for touch targets.
+     AGENTS.md §6.2 / WCAG 2.5.5. The mockup's compact rows use a
+     48px track, with the button itself retaining the 44px floor.
+     The mobile breakpoint below keeps the same touch target while
+     allowing the rail to scroll.
      On desktop, tabs inherit height from the flex-distributed <li>
      so they fill the rail height evenly (capped by the <li>
      max-height so a short tab list doesn't produce oversized buttons).
@@ -471,26 +596,40 @@
      names remain visible in labels mode and remain available to assistive
      technology through the heading's aria-label. */
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 4px;
-    min-height: 4px;
-    max-height: 4px;
-    flex: 0 0 4px !important;
+    display: block;
     position: relative;
-    margin: 4px 0;
-    gap: 0;
+    width: 100%;
+    height: 1px;
+    min-height: 1px;
+    max-height: 1px;
+    flex: 0 0 1px !important;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
     color: transparent;
     font-size: 0;
-    overflow: visible;
+    line-height: 0;
+    text-indent: -9999px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-full,
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-copy,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-label,
+  #shell:not(.sidebar-labels) #shell-rail .rail-tab-subtext,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-copy,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-meta,
+  #shell:not(.sidebar-labels) #shell-rail .rail-home-chevron {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-divider {
     display: block;
     position: absolute;
-    inset: 1px 0 auto;
-    height: 2px;
+    inset: 0;
+    height: 1px;
     border-radius: 999px;
     pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .55), rgba(56, 189, 248, .38), transparent);
@@ -579,30 +718,25 @@
     font-weight: 600;
     white-space: nowrap;
   }
+  #shell.sidebar-labels #shell-rail .rail-home-copy {
+    order: 2 !important;
+  }
   #shell.sidebar-labels #shell-rail .rail-home-chevron {
     display: inline;
+    order: 3 !important;
     flex: 0 0 auto;
+    margin-left: auto;
     color: var(--shell-chroma, #06b6d4);
     font-size: 18px;
     opacity: .85;
   }
   #shell.sidebar-labels #shell-rail .rail-icon-wrap {
-    /* Keep the icon and badge as one compact inline group. This preserves
-       destination-specific wrapper colors while placing the badge directly
-       after the icon in labels mode.
-       NOTE: width/height/flex carry NO !important so the more-specific
-       overview (home) icon rule can size the Dashboard pill at 34px — the
-       historical `!important` here silently shrank it to 22px/auto. */
-    display: inline-flex !important;
-    align-self: flex-start !important;
-    margin-top: 0 !important;
-    width: auto;
-    height: 22px;
-    flex: 0 0 auto;
-    gap: 6px !important;
-    border-color: transparent !important;
-    background: transparent !important;
-    box-shadow: none !important;
+    /* Flatten the icon wrapper in labels mode so its icon and badge become
+       direct flex items of the rail button. This mirrors the mockup's
+       icon → copy → badge layout: the copy can consume the middle space and
+       the badge can anchor at the far right. Compact mode keeps the wrapper
+       as the badge's local positioning context below. */
+    display: contents !important;
   }
   /* The wrapper remains the color anchor in labels mode; the icon gets a
      visible tactile tile so the group does not flatten into plain text. */
@@ -638,11 +772,21 @@
     }
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
+    /* The badge is authored inside .rail-icon-wrap, but the wrapper is
+       display: contents in labels mode. Explicit ordering moves the badge
+       after the label/subtext instead of leaving it beside the icon. */
     position: static !important;
     right: auto !important;
     bottom: auto !important;
-    margin: 0 !important;
+    order: 3 !important;
+    margin: 0 0 0 auto !important;
     flex: 0 0 auto !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+    order: 1 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
+    order: 2 !important;
   }
   #shell-rail .rail-tab-copy,
   #shell-rail .rail-tab-subtext {
@@ -695,7 +839,8 @@
   #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-tab-subtext {
     color: var(--text-secondary, #94a3b8) !important;
   }
-  /* The badge now flows directly after the icon and before the label. */
+  /* Labels mode places the badge at the far right of the row; compact mode
+     keeps it attached to the icon corner. */
 
   /* Visual divider between content tabs and the settings (Preferences) tab.
      Rendered as an empty <li class="rail-separator"> before tabs marked
@@ -836,30 +981,31 @@
     max-height: none !important;
   }
 
-  /* Compact/icon-only rows use fixed 34px tracks. Spare height belongs to
+  /* Compact/icon-only rows use fixed 48px tracks, matching the mockup.
+     Spare height belongs to
      the scroll list, not to individual buttons or separators; this prevents
      a category divider's margin from being absorbed by flex growth and
      placing the following button over the line. */
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) {
-    flex: 0 0 34px !important;
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
+    flex: 0 0 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
     align-self: stretch !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
-    flex: 0 0 34px !important;
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
+    flex: 0 0 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
     align-self: stretch !important;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tab:not([data-tab="overview"]) {
     /* Fill the fixed row so the icon stays centered without allowing the
        button to establish a second, competing height. */
     height: 100% !important;
-    min-height: 34px !important;
-    max-height: 40px !important;
+    min-height: 44px !important;
+    max-height: 48px !important;
     padding: 0 4px !important;
     box-sizing: border-box !important;
   }
@@ -879,8 +1025,8 @@
        across the emoji. `right:-9px` placed a 24/99+ pill several pixels
        inside the icon; the near-edge anchor keeps the counter beside the
        wrapper while the fixed 14px width keeps it inside the 56px rail.
-       bottom:-2px (not -4px) keeps the pill inside the 34px compact row:
-       the 28px icon wrap is centered with 3px clearance, so -4px pushed
+       bottom:-2px (not -4px) keeps the pill inside the 48px compact row:
+       the 28px icon wrap is centered with 10px clearance, so -4px pushed
        the badge 1px past the row into the next section's gap. */
     left: calc(100% - 1px) !important;
     right: auto !important;
@@ -933,9 +1079,9 @@
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
   #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator) .rail-tab {
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
     box-sizing: border-box !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
@@ -1140,27 +1286,16 @@
      tap target (44×44px). */
   #shell-rail .rail-ctx-trigger {
     flex: 0 0 auto;
-    width: 100%;
-    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0;
     padding: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
     color: var(--text-tertiary, #64748b);
     font-family: inherit;
-    font-size: 15px;
     line-height: 1;
     cursor: pointer;
-    transition: color 0.15s ease, background 0.15s ease;
-    /* Visual separator below the ⋯ trigger — matches the rail-separator
-       line style so the customize affordance reads as its own section
-       above the pinned Dashboard tab. */
-    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    margin-bottom: 4px;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
   }
   #shell-rail .rail-ctx-trigger:hover,
   #shell-rail .rail-ctx-trigger:focus-visible {

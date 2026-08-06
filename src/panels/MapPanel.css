@@ -1022,16 +1022,17 @@
   max-width: none !important; max-height: none !important;
   border-radius: 0 !important;
 }
-/* Hide MapView's own chrome in compact/read-only previews only.
-   The full .mp-map is an editable surface and must retain Leaflet zoom,
-   locate/fit/measure/reset controls, compass, and context actions. */
+/* Hide MapView's own chrome in compact/read-only previews.
+   Compact thumbnails (.mp-cond-map — the 180px preview) hide ALL chrome.
+   The read-only full map (.map-readonly — Favourites view-only) keeps the
+   navigation kit: Leaflet zoom +/−, the scale rule, and the north compass.
+   Only the editing chrome (.map-actions-ctrl locate/fit/measure/reset and
+   the right-click context popover) is hidden there. */
 #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
 #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
 #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
 #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
-#map-inline-container.map-readonly #map-view-modal .leaflet-control-zoom,
 #map-inline-container.map-readonly #map-view-modal .map-actions-ctrl,
-#map-inline-container.map-readonly #map-view-modal .map-compass-rose,
 #map-inline-container.map-readonly #map-view-modal .map-ctx-popover { display: none !important; }
 /* Make MapView's body + container fill our map area */
 #map-inline-container #map-view-modal .map-body { flex: 1 !important; display: flex !important; }

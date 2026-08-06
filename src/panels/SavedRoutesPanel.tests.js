@@ -90,6 +90,47 @@ async function runTests() {
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
   });
 
+  await tester.group('SavedRoutesPanel: sidebar "Create New Route" button removed', (t) => {
+    // The sidebar bottom button was removed (2026-08) — the header "New
+    // Route" pill + the empty-state CTA remain the entry points to draw
+    // mode. The button, its wiring, its CSS, and the now-unused i18n key
+    // must stay gone.
+    t.assert(!/sr-new-course-btn/.test(mjsSrc), 'no sr-new-course-btn markup or wiring remains in the panel');
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(!/sr-new-course-btn/.test(cssSrc), 'no sr-new-course-btn CSS rules remain');
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(!/savedRoutes\.createNew/.test(i18nSrc), 'unused panel.savedRoutes.createNew i18n key removed');
+    // The canonical entry points that remain must still wire draw mode.
+    t.assert(/sr-new-btn/.test(mjsSrc) && /sr-empty-create/.test(mjsSrc),
+      'header New Route pill + empty-state CTA remain as draw-mode entry points');
+  });
+
+  await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const reskinIdx = cssSrc.indexOf('DEEPER RESKIN');
+    t.assert(reskinIdx !== -1, 'css contains the DEEPER RESKIN block');
+    const reskin = reskinIdx === -1 ? '' : cssSrc.slice(reskinIdx);
+    // Ambient light instead of near-black flat backgrounds.
+    t.assert(/radial-gradient\(900px 520px at 88% -12%,rgba\(6,182,212,0.13\)/.test(reskin),
+      'reskin adds an ambient cyan radial glow to .sr-root');
+    t.assert(/\.sr-root\{background:/.test(reskin) && /rgba\(167,139,250,0.10\)/.test(reskin),
+      '.sr-root background uses the ambient multi-glow gradient');
+    // Brighter surfaces across the full panel.
+    t.assert(/\.sr-header\{background:/.test(reskin) && /rgba\(255,255,255,0.06\)/.test(reskin),
+      'header gets a brighter glass surface');
+    t.assert(/\.sr-sidebar\{background:/.test(reskin) && /rgba\(255,255,255,0.045\)/.test(reskin),
+      'sidebar gets a lifted glass surface');
+    t.assert(/\.sr-course-item\{background:linear-gradient\(150deg,rgba\(255,255,255,0.05\)/.test(reskin),
+      'course items get lighter gradient cards');
+    t.assert(/\.sr-stat\{background:linear-gradient\(160deg,rgba\(255,255,255,0.08\)/.test(reskin),
+      'stat tiles get brighter gradient surfaces');
+    t.assert(/\.sr-elev-wrap\{background:rgba\(255,255,255,0.04\)/.test(reskin),
+      'elevation chart card is lifted from the black well');
+    // The map canvases stay dark (they render tiles/SVG, not panel chrome).
+    t.assert(/\.sr-map\b[^{]*\{["']?[^}]*#0b0c10/.test(cssSrc.slice(0, reskinIdx)),
+      'map canvas keeps its dark tile background outside the reskin');
+  });
+
   await tester.group('saveRoute persists the route to localStorage', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

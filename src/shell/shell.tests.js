@@ -1193,6 +1193,19 @@ async function runTests() {
     t.assert(/height:\s*var\(--setup-control-height\);/.test(taskActionBlock)
       && /box-sizing:\s*border-box;/.test(taskActionBlock),
       'setup task actions share the fixed control height without changing focus geometry');
+    // Polish contract (2026-08): the action button resets the legacy
+    // _forms.css button margin-top leak so it stays vertically centered in
+    // the row, and the task rows carry per-task accent tints + icon glow.
+    t.assert(/margin:\s*0;/.test(taskActionBlock)
+      && /display:\s*inline-flex;/.test(taskActionBlock)
+      && /align-items:\s*center;/.test(taskActionBlock)
+      && /justify-content:\s*center;/.test(taskActionBlock)
+      && /line-height:\s*1;/.test(taskActionBlock),
+      'setup task action is vertically centered (margin reset + inline-flex centering, no legacy margin-top leak)');
+    t.assert(/background: linear-gradient\(135deg, rgba\(6,182,212,0.08\)/.test(sharedUiSrc)
+      && /setup-card-task:nth-child\(1\):hover \{ border-color: rgba\(245,158,11,0.45\)/.test(sharedUiSrc)
+      && /setup-card-task:hover \.setup-card-task-icon[\s\S]*box-shadow: 0 0 12px rgba\(6,182,212,0.25\);/.test(sharedUiSrc),
+      'setup tasks carry per-task accent washes, accent hover rails, and an icon glow');
     const footerDismissBlock = cssBlock('.setup-card-footer-dismiss');
     t.assert(/height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
       && /min-height:\s*var\(--setup-control-height\);/.test(footerDismissBlock)
@@ -2098,6 +2111,11 @@ async function runTests() {
       'RailContextMenu lists ALL tabs (includeHidden=true) so hidden ones can be re-shown');
     t.assert(/rail-ctx-trigger/.test(railMountsSrc),
       'RailMounts.mjs renders the inline ⋯ top-of-rail trigger for touch users');
+    t.assert(railMountsSrc.includes('rail-options-row')
+      && railMountsSrc.includes('rail-brand-row')
+      && railMountsSrc.includes('rail-brand-mark')
+      && railMountsSrc.includes('Command center'),
+      'RailMounts renders the mockup hierarchy: options row, branded workspace row, and Command center home group');
     t.assert(/globalOpenRailContextMenu/.test(ctxMenuSrc),
       'RailContextMenu exposes globalOpenRailContextMenu for the ⋯ trigger');
     t.assert(/globalOpenRailContextMenu/.test(railMountsSrc),
@@ -2297,14 +2315,14 @@ async function runTests() {
     // Compact rows and separators use deterministic fixed tracks. Spare
     // height belongs to the scroll container, never to a row; this prevents
     // flex growth/margins from placing the next button over a category line.
-    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 34px !important[\s\S]*height: 34px !important[\s\S]*max-height: 34px !important/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 34px !important/.test(railHtml)
-      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 100% !important[\s\S]*min-height: 34px !important/.test(railHtml)
+    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 48px !important[\s\S]*height: 48px !important[\s\S]*max-height: 48px !important/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*flex: 0 0 48px !important/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 100% !important[\s\S]*min-height: 44px !important/.test(railHtml)
       && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\) \{\s*flex: 0 0 auto !important/.test(railHtml),
-      'compact buttons and separators use fixed, non-overlapping tracks instead of flex-grown rows');
-    t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
+      'compact buttons and separators use mockup-sized fixed, non-overlapping tracks instead of flex-grown rows');
+    t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*display: contents !important/.test(railHtml)
       && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
-      'labels mode uses a tighter icon/badge row without shrinking the button target');
+      'labels mode flattens the icon wrapper so the badge can align at the row edge without shrinking the button target');
     t.assert(/#shell\.sidebar-labels #shell-rail \.rail-tablist-scroll\s*\{[\s\S]*gap: 0/.test(railHtml)
       && railHtml.includes('rail-tablist-scroll > li.rail-section-label + li'),
       'labels-mode navigation gap is removed without changing compact mode rhythm');
@@ -2319,6 +2337,16 @@ async function runTests() {
       && railMountsSrc.includes('rail-tab-subtext'),
       'labels mode provides a compact top-aligned plugin-catalogue subtext line');
     t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
+      && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*display: block[\s\S]*height: 1px[\s\S]*overflow: hidden/.test(railHtml)
+      && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label-full,/.test(railHtml)
+      && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-tab-copy,/.test(railHtml)
+      && /visibility: hidden;/.test(railHtml)
+      && /aria-label="\$\{labelHtml\}"/.test(railMountsSrc)
+      && !/title="\$\{labelHtml\}"/.test(railMountsSrc)
+      && railMountsSrc.includes('removeRailTabTooltips')
+      && /removeRailTabTooltips[\s\S]*removeAttribute\('title'\)/.test(railMountsSrc)
+      && railMountsSrc.includes('genuinely text-free separator')
+      && /if \(!labelsMode\)[\s\S]*rail-section-divider/.test(railMountsSrc)
       && railHtml.includes('height: 1px;')
       && railHtml.includes('max-height: 1px;')
       && railHtml.includes('width: 100%;')
@@ -2337,9 +2365,13 @@ async function runTests() {
       && railHtml.includes('flex: 0 0 1px !important;')
       && railHtml.includes('box-sizing: border-box !important;')
       && railHtml.includes('Deterministic rail geometry')
-      && /rail-section-divider[\s\S]*position: absolute[\s\S]*inset: 1px 0 auto/.test(railHtml)
+      && /rail-section-divider[\s\S]*position: absolute[\s\S]*inset: 0/.test(railHtml)
       && !/rail-category-separator\s*\{/.test(railHtml),
       'icon-only mode uses an explicit full-width separator track without negative spacing');
+    t.assert(railMountsSrc.includes('<li>\n      <button\n        type="button"\n        role="tab"')
+      && !railMountsSrc.includes('<li role="presentation">\n      <button\n        type="button"\n        role="tab"')
+      && railMountsSrc.includes('<li>\n            <button type="button" role="tab"'),
+      'sidebar button list items do not use redundant role="presentation" wrappers');
     t.assert(railMountsSrc.includes('rail-section-label-full')
       && railMountsSrc.includes('categoryGroupsHtml')
       && railMountsSrc.includes('tab.category')
@@ -2352,9 +2384,15 @@ async function runTests() {
       'RailMounts no longer hardcodes Plan/Explore sidebar sections');
     t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
       && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
+      && railHtml.includes('display: contents !important')
+      && railHtml.includes('order: 3 !important')
+      && railHtml.includes('margin: 0 0 0 auto !important')
+      && railHtml.includes('order: 2 !important')
+      && railHtml.includes('rail-home-copy')
+      && railHtml.includes('rail-home-chevron')
       && railHtml.includes('position: static !important')
       && /rail-icon-wrap[\s\S]*rail-tab-label/.test(railMountsSrc),
-      'labels mode places badges in flow after the icon while compact mode anchors them to the icon wrapper');
+      'labels mode places badges after the label at the far right while compact mode anchors them to the icon wrapper');
     t.assert(/\.rail-badge[\s\S]*right:\s*-4px[\s\S]*bottom:\s*-3px/.test(railHtml)
       && /sidebar-labels #shell-rail[\s\S]*\.rail-badge[\s\S]*position: static/.test(railHtml)
       && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-badge[\s\S]*left: calc\(100% - 1px\) !important[\s\S]*right: auto !important/.test(railHtml),
@@ -2375,6 +2413,12 @@ async function runTests() {
       && !railHtml.includes('var(--bg, #0b0f19) 60%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 20%'),
       'Rail.html no longer uses the old low-opacity 60% → 20% surface gradient');
     t.assert(railHtml.includes('.rail-ctx-switch'), 'Rail.html styles the ⋯ menu setting switches');
+    t.assert(railHtml.includes('.rail-options-row')
+      && railHtml.includes('.rail-brand-row')
+      && railHtml.includes('.rail-brand-mark')
+      && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-brand-copy[\s\S]*clip: rect/.test(railHtml)
+      && /#shell\.sidebar-labels #shell-rail \.rail-brand-copy\s*\{[\s\S]*display: block/.test(railHtml),
+      'Rail.html matches the mockup brand hierarchy in label and icon-only modes');
     t.assert(ctxMenuSrc.includes('_appendSidebarSettings') && ctxMenuSrc.includes('rail-ctx-switch'),
       'RailContextMenu appends the sidebar settings block to the ⋯ menu');
     t.assert(prefsHtml.includes('data-sidebar-pref') && prefsHtml.includes('data-sidebar-open-config'),
