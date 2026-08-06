@@ -2469,14 +2469,14 @@ try {
     //     "missing from VM context" 500 to a real server-side impl.
     //
     //     Allowlisted in server/rpc-schemas.js line 90 as `z.tuple([])`
-    //     — i.e. no args. Called from public/index.html (~line 20184)
-    //     via `window.API.rpc('getUserProfileStats').then(stats =>
-    //     window._renderProfileStats(stats))`, with the result also
-    //     cached at `window._cachedProfileStats` for re-renders on
-    //     filter changes. The dashboard's `#stats-container` DOM is
-    //     the mount point.
+    //     — i.e. no args. Consumed by src/components/component_stats.html's
+    //     `window.ComponentStats.fetchAndRender()` (the Phase 133 canonical
+    //     stats surface, `window.API.rpc('getUserProfileStats')` fallback
+    //     path), with the result also cached at `window._cachedProfileStats`
+    //     for re-renders on filter changes. The dashboard's
+    //     `#stats-container` DOM is the mount point.
     //
-    //     The consumer (window._renderProfileStats) reads exactly
+    //     The consumer (ComponentStats.render) reads exactly
     //     FOUR fields: engineRulesCount / tripsCount / favoritesCount /
     //     gearCount. Missing fields would surface as NaN-clamped
     //     "undefined" strings in the stats badge row, so we MUST

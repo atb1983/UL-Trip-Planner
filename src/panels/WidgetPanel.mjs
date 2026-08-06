@@ -258,10 +258,14 @@ var WIDGET_PANEL_ID = 'widgets';
     // explicitly instead of making the top-level totals look like row count.
     var html = '<div class="sheet-condensed">' +
       '<div class="panel-condensed">' +
-        '<div class="panel-condensed-header">' +
-          '<div class="panel-condensed-emoji">🧩</div>' +
-          '<div class="panel-condensed-title">Widget Gallery</div>' +
-          '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +
+        '<div class="wg-hero-banner">' +
+          '<div class="panel-condensed-header">' +
+            '<div class="panel-condensed-emoji">🧩</div>' +
+            '<div class="panel-condensed-header-body">' +
+              '<div class="panel-condensed-title">Widget Gallery</div>' +
+              '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
         '<div class="panel-mini-stats">' +
           '<div class="panel-mini-stat"><div class="v v--accent">' + activeCount + '</div><div class="l">Active</div></div>' +

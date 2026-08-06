@@ -409,19 +409,29 @@ function globalMountRail(container) {
 
     // Tabs that use gray-only badges (stay gray even when selected).
     // These show informational counts without the cyan selected-state accent.
-    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'achievements', 'gear', 'gear-closet', 'gear-closet2', 'trip-history'];
+    var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'gear-closet2', 'trip-history'];
+    var _BADGE_TONE_BY_TAB = {
+      gear: 'rail-badge--green',
+      'gear-optimizer': 'rail-badge--amber',
+      map: 'rail-badge--purple',
+      'saved-routes': 'rail-badge--purple',
+      favourites: 'rail-badge--purple',
+      discovery: 'rail-badge--cyan',
+      stats: 'rail-badge--purple',
+      achievements: 'rail-badge--amber',
+    };
 
     function _badgeClass(tabId) {
-      return _GRAY_BADGE_TABS.indexOf(tabId) !== -1
-        ? 'rail-badge rail-badge--gray'
-        : 'rail-badge';
+      var tone = _BADGE_TONE_BY_TAB[tabId] || '';
+      var gray = _GRAY_BADGE_TABS.indexOf(tabId) !== -1 ? ' rail-badge--gray' : '';
+      return 'rail-badge' + (tone ? ' ' + tone : '') + gray;
     }
 
     const sectionLabelHtml = (label, shortLabel) => `
-    <div class="rail-section-label" role="heading" aria-level="2" aria-label="${label}">
+    <li class="rail-section-label" role="heading" aria-level="2" aria-label="${label}">
       <span class="rail-section-label-full" aria-hidden="true">${label}</span>
       <span class="rail-section-label-short" aria-hidden="true">${shortLabel}</span>
-    </div>`;
+    </li>`;
 
     const tabHtmlFor = (tab) => {
       // Visual divider rendered BEFORE tabs marked with separator:true.
@@ -445,7 +455,9 @@ function globalMountRail(container) {
           <span aria-hidden="true">${tab.icon}</span>
           <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
         </span>
-        <span class="rail-tab-label">${tab.label}</span>
+        ${tab.id === 'overview'
+          ? '<span class="rail-home-copy"><span class="rail-tab-label">' + tab.label + '</span><span class="rail-home-meta">Your expedition overview</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
+          : '<span class="rail-tab-label">' + tab.label + '</span>'}
       </button>
     </li>
   `;
@@ -458,7 +470,6 @@ function globalMountRail(container) {
     //   2. rail-tablist-scroll: dynamic plugin tabs (scrollable)
     //   3. rail-bottom-pinned: separator + Preferences (always visible)
     let pinnedTopHtml = '';
-    let scrollLabelHtml = '';
     let scrollHtml = '';
     let bottomHtml = '';
     if (isDashboard) {
@@ -471,15 +482,13 @@ function globalMountRail(container) {
       const planTabs = middleTabs.filter(function (tab) { return tab.section === 'plan'; });
       const exploreTabs = middleTabs.filter(function (tab) { return tab.section !== 'plan'; });
 
-      pinnedTopHtml = sectionLabelHtml('command', 'Command center', 'CC')
-        + (dashboardTab ? tabHtmlFor(dashboardTab) : '');
-      scrollLabelHtml = sectionLabelHtml('Plan & prepare', 'PP')
-        + sectionLabelHtml('Explore & review', 'ER');
+      pinnedTopHtml = dashboardTab ? tabHtmlFor(dashboardTab) : '';
       scrollHtml = sectionLabelHtml('Plan & prepare', 'PP')
         + planTabs.map(tabHtmlFor).join('')
         + sectionLabelHtml('Explore & review', 'ER')
         + exploreTabs.map(tabHtmlFor).join('');
       bottomHtml = sepMarker
+        + sectionLabelHtml('System', 'SYS')
         + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
@@ -529,12 +538,12 @@ function globalMountRail(container) {
       <div class="rail-pinned-top">
         ${sectionLabelHtml('Command center', 'CC')}
         <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
-          ${dashboardTab ? tabHtmlFor(dashboardTab) : ''}
+          ${pinnedTopHtml}
         </ul>
       </div>
-      <div class="rail-tablist-scroll" role="group" aria-label="Dashboard navigation">
+      <ul class="rail-tablist rail-tablist-scroll" role="presentation" aria-label="Dashboard navigation">
         ${scrollHtml}
-      </div>` : isDeployed ? `
+      </ul>` : isDeployed ? `
       <div class="rail-pinned-top">
         <ul class="rail-tablist" role="tablist" aria-label="Trip workspace">
           ${pinnedTopHtml}

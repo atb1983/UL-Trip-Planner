@@ -53,59 +53,60 @@
   .wg-hero {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 18px;
-    padding: 16px 18px;
-    background:
-      radial-gradient(ellipse 120% 70% at 0% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 70%),
-      var(--glass, rgba(15, 23, 42, 0.5));
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    border-left: 3px solid var(--accent, #06b6d4);
-    border-radius: var(--radius, 12px);
+    padding: 18px 20px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(15, 23, 42, 0.92) 50%, rgba(147, 51, 234, 0.22) 100%);
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    border-top: 2px solid var(--accent, #06b6d4);
+    border-radius: var(--radius-xl, 16px);
+    box-shadow: 0 8px 30px rgba(6, 182, 212, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   }
 
   .wg-hero-top {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
 
   .wg-hero-top .panel-overflow-wrap { margin-left: auto; }
 
   .wg-hero-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-sm, 8px);
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
-    background: rgba(6, 182, 212, 0.1);
-    border: 1px solid rgba(6, 182, 212, 0.2);
+    font-size: 22px;
+    background: rgba(6, 182, 212, 0.2);
+    border: 1px solid rgba(6, 182, 212, 0.5);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
     flex-shrink: 0;
   }
 
   .wg-hero-title {
     font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 15px;
-    color: var(--text-primary, #f8fafc);
-    letter-spacing: 0.2px;
+    font-weight: 850;
+    font-size: 18px;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
   }
 
   .wg-hero-desc {
-    font-size: 11.5px;
-    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.9);
     line-height: 1.5;
     margin: 0;
   }
 
   .wg-hero-stats {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
-    padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   .wg-hero-actions {
@@ -117,20 +118,21 @@
   .wg-hero-stat {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-secondary, #94a3b8);
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 11px;
+    font-weight: 700;
+    color: #e2e8f0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   }
 
   .wg-hero-stat-value {
     font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 12px;
+    font-weight: 850;
+    font-size: 13px;
     color: var(--accent, #06b6d4);
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;

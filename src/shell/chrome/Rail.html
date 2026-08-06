@@ -35,12 +35,14 @@
     align-items: center !important;
     padding: 4px 0 !important;
     gap: 2px !important;
+    position: relative !important;
     /* Tint-aware: derived from --bg so the active color-tint re-themes the
-       rail chrome (was hardcoded navy rgba(15,23,42,*) which never changed).
-       rgba() line = pre-color-mix fallback for older browsers. */
-    background: linear-gradient(90deg, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.78) 100%) !important;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--bg, #0b0f19) 90%, transparent) 0%, color-mix(in srgb, var(--bg, #0b0f19) 78%, transparent) 100%) !important;
-    border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+       rail chrome. The first declaration is the opaque browser fallback;
+       the token-aware color-mix declaration below is progressive enhancement. */
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, rgba(22, 34, 54, .99), rgba(10, 16, 29, 1)) !important;
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent)) !important;
+    border-right: 1px solid rgba(148, 163, 184, .2) !important;
+    box-shadow: 20px 0 70px rgba(0, 0, 0, .18) !important;
     color: var(--palette-fg, #f8fafc) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     overflow: hidden !important;
@@ -57,6 +59,14 @@
      flex item to shrink below its content when space is constrained,
      so the 3-section layout (pinned-top / scrollable / pinned-bottom)
      fits within the rail accounting for the shell's topbar and footer. */
+  #shell-rail::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 180px;
+    pointer-events: none;
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 68%);
+  }
   #shell-rail .rail-inner {
     display: flex !important;
     flex-direction: column !important;
@@ -188,7 +198,8 @@
   @media (hover: hover) {
     #shell-rail .rail-tab:hover {
       color: var(--palette-fg, #f8fafc) !important;
-      background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
+      background: linear-gradient(90deg, rgba(85, 224, 177, .1), rgba(56, 189, 248, .045)) !important;
+      border-left-color: rgba(85, 224, 177, .28) !important;
     }
   }
 
@@ -205,7 +216,75 @@
   #shell-rail .rail-tab[aria-selected="true"] {
     color: var(--shell-chroma, #06b6d4) !important;
     border-left-color: var(--shell-chroma, #06b6d4) !important;
-    background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
+    background: rgba(85, 224, 177, .12) !important;
+    background: linear-gradient(90deg, rgba(85, 224, 177, .17), rgba(56, 189, 248, .055)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 5px 18px rgba(56, 189, 248, .06);
+  }
+
+  /* Shared icon containers give every destination a tactile visual anchor.
+     The wrapper also owns compact badge positioning; keeping that seam
+     local prevents counters from drifting to the edge of the rail. */
+  #shell-rail .rail-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    overflow: visible;
+    border: 1px solid rgba(148, 163, 184, .14);
+    border-radius: 9px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+  }
+  @media (hover: hover) {
+    #shell-rail .rail-tab:hover .rail-icon-wrap {
+      border-color: rgba(85, 224, 177, .35);
+      background: linear-gradient(145deg, rgba(85, 224, 177, .16), rgba(56, 189, 248, .08));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .16);
+      transform: translateY(-1px);
+    }
+  }
+  #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap {
+    border-color: rgba(85, 224, 177, .5);
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 50%, transparent);
+    background: linear-gradient(145deg, rgba(85, 224, 177, .24), rgba(56, 189, 248, .12));
+    box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 0 18px rgba(85, 224, 177, .1);
+  }
+
+  /* Destination colors make the rail scannable at a glance. These are
+     deliberately attached to the local icon container, so the tab's text
+     and selection semantics remain unchanged. */
+  #shell-rail .rail-tab[data-tab="gear"] .rail-icon-wrap {
+    border-color: rgba(85, 224, 177, .28);
+    background: linear-gradient(145deg, rgba(85, 224, 177, .14), rgba(85, 224, 177, .04));
+  }
+  #shell-rail .rail-tab[data-tab="gear-optimizer"] .rail-icon-wrap {
+    border-color: rgba(251, 191, 36, .3);
+    background: linear-gradient(145deg, rgba(251, 191, 36, .14), rgba(251, 191, 36, .04));
+  }
+  #shell-rail .rail-tab[data-tab="map"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="saved-routes"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="favourites"] .rail-icon-wrap {
+    border-color: rgba(167, 139, 250, .3);
+    background: linear-gradient(145deg, rgba(167, 139, 250, .14), rgba(167, 139, 250, .04));
+  }
+  #shell-rail .rail-tab[data-tab="discovery"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="skytime"] .rail-icon-wrap {
+    border-color: rgba(56, 189, 248, .3);
+    background: linear-gradient(145deg, rgba(56, 189, 248, .14), rgba(56, 189, 248, .04));
+  }
+  #shell-rail .rail-tab[data-tab="preferences"] .rail-icon-wrap,
+  #shell-rail .rail-tab[data-tab="exit-dashboard"] .rail-icon-wrap {
+    border-color: rgba(148, 163, 184, .22);
+    background: linear-gradient(145deg, rgba(148, 163, 184, .12), rgba(148, 163, 184, .04));
+  }
+  #shell-rail .rail-home-copy,
+  #shell-rail .rail-home-meta,
+  #shell-rail .rail-home-chevron {
+    display: none;
   }
 
   /* Badge counter — a small pill attached to the icon. In compact mode it
@@ -234,17 +313,21 @@
     box-sizing: border-box;
   }
   #shell-rail .rail-tab[aria-selected="true"] .rail-badge {
-    background: rgba(6, 182, 212, 0.25);
-    color: #67e8f9;
+    background: rgba(56, 189, 248, .24);
+    color: #dff5ff;
   }
 
   /* Gray-only badge modifier — used for tabs where the badge should stay
-     gray regardless of selection state (e.g. discovery, crew, pack optimizer,
-     stats/achievements). Overrides the cyan selected-state above. */
+     gray regardless of selection state (e.g. crew and informational history
+     surfaces). Overrides the cyan selected-state above. */
   #shell-rail .rail-badge--gray {
     background: rgba(255, 255, 255, 0.15) !important;
     color: var(--text-secondary, #94a3b8) !important;
   }
+  #shell-rail .rail-badge--green { background: rgba(85, 224, 177, .18) !important; color: #dffcf4 !important; border: 1px solid rgba(85, 224, 177, .3); }
+  #shell-rail .rail-badge--amber { background: rgba(251, 191, 36, .16) !important; color: #fff5d1 !important; border: 1px solid rgba(251, 191, 36, .3); }
+  #shell-rail .rail-badge--purple { background: rgba(167, 139, 250, .16) !important; color: #eee7ff !important; border: 1px solid rgba(167, 139, 250, .3); }
+  #shell-rail .rail-badge--cyan { background: rgba(56, 189, 248, .16) !important; color: #dff5ff !important; border: 1px solid rgba(56, 189, 248, .3); }
 
   /* Inactive but tab-capable — explicit lower contrast so SR-paired
      sighted users see the inactive rail consistently. */
@@ -266,27 +349,49 @@
      each color-mix line, matching the rail's established tint pattern. */
   #shell-rail .rail-tab[data-tab="overview"] {
     width: calc(100% - 10px) !important;
+    min-height: 56px !important;
     margin: 0 auto !important;
-    border-radius: 12px !important;
-    border-left-color: transparent !important;
-    background: rgba(6, 182, 212, 0.12) !important; /* pre-color-mix fallback */
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent) !important;
+    gap: 10px !important;
+    padding: 7px 9px !important;
+    justify-content: flex-start !important;
+    border: 1px solid rgba(85, 224, 177, .35) !important;
+    border-left-color: rgba(85, 224, 177, .35) !important;
+    border-radius: 14px !important;
+    background: linear-gradient(135deg, rgba(85, 224, 177, .18), rgba(56, 189, 248, .09) 70%, rgba(255, 255, 255, .03)) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 18%, transparent), color-mix(in srgb, #38bdf8 9%, transparent) 70%, color-mix(in srgb, white 3%, transparent)) !important;
     color: var(--palette-fg, #f8fafc) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .08);
+  }
+  #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    border-color: rgba(85, 224, 177, .28);
+    border-radius: 11px;
+    background: rgba(4, 18, 30, .3);
+  }
+  #shell-rail .rail-tab[data-tab="overview"] .rail-tab-label {
+    font-weight: 800;
+    letter-spacing: .1px;
   }
   @media (hover: hover) {
     #shell-rail .rail-tab[data-tab="overview"]:hover {
-      background: rgba(6, 182, 212, 0.2) !important; /* pre-color-mix fallback */
-      background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent) !important;
+      border-color: rgba(85, 224, 177, .62) !important;
+      background: linear-gradient(135deg, rgba(85, 224, 177, .25), rgba(56, 189, 248, .12)) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent), color-mix(in srgb, #38bdf8 12%, transparent)) !important;
     }
   }
   /* Selected home pill — the default state on the dashboard canvas. The
      (1,1,2) selector beats the generic (1,1,1) selected rule so the pill
      keeps its rounded chroma fill instead of falling back to the left bar. */
   #shell-rail .rail-tab[data-tab="overview"][aria-selected="true"] {
-    background: rgba(6, 182, 212, 0.24) !important; /* pre-color-mix fallback */
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 24%, transparent) !important;
+    background: linear-gradient(135deg, rgba(85, 224, 177, .28), rgba(56, 189, 248, .14)) !important;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent), color-mix(in srgb, #38bdf8 14%, transparent)) !important;
     color: var(--shell-chroma, #06b6d4) !important;
-    border-left-color: transparent !important;
+    border-color: rgba(85, 224, 177, .48) !important;
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 48%, transparent) !important;
+    border-left-color: rgba(85, 224, 177, .48) !important;
+    border-left-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 48%, transparent) !important;
   }
   /* Focus ring follows the pill radius so keyboard focus stays tidy. */
   #shell-rail .rail-tab[data-tab="overview"]:focus-visible {
@@ -318,9 +423,10 @@
     min-height: 20px;
     margin: 7px 10px 3px;
     padding: 0;
-    color: var(--text-tertiary, #64748b);
+    color: var(--text-secondary, #90a2bc);
+    text-shadow: 0 1px rgba(0, 0, 0, .18);
     font-size: 9px;
-    font-weight: 800;
+    font-weight: 850;
     letter-spacing: 1.1px;
     line-height: 1.2;
     text-transform: uppercase;
@@ -330,7 +436,7 @@
     content: "";
     height: 1px;
     flex: 1;
-    background: linear-gradient(90deg, rgba(255,255,255,.12), transparent);
+    background: linear-gradient(90deg, rgba(85, 224, 177, .32), rgba(56, 189, 248, .08), transparent);
   }
   #shell-rail .rail-section-label-short { display: none; }
   #shell.sidebar-labels #shell-rail .rail-section-label {
@@ -339,27 +445,38 @@
   #shell.sidebar-labels #shell-rail .rail-section-label-full {
     display: inline;
   }
+  /* Compact mode keeps the grouping rhythm without showing acronym chips
+     (CC / PP / ER / SYS). The chips competed with the navigation icons and
+     made the narrow rail feel busy. A quiet divider is enough here; the full
+     names remain visible in labels mode and remain available to assistive
+     technology through the heading's aria-label. */
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
     display: flex;
     justify-content: center;
-    width: 24px;
-    margin-inline: auto;
-    color: var(--shell-chroma, #06b6d4);
+    width: 30px;
+    min-height: 8px;
+    margin: 7px auto 5px;
+    color: transparent;
     font-size: 0;
   }
+  #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before {
+    content: "";
+    width: 4px;
+    height: 4px;
+    flex: 0 0 4px;
+    border-radius: 50%;
+    background: var(--shell-chroma, #06b6d4);
+    opacity: .72;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--shell-chroma, #06b6d4) 45%, transparent);
+  }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
-    display: none;
+    display: block;
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent), transparent);
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short {
-    display: inline-grid;
-    place-items: center;
-    width: 24px;
-    height: 18px;
-    font-size: 8px;
-    letter-spacing: .5px;
-    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 8%, transparent);
+    display: none;
   }
 
   /* ── Sidebar labels mode (td_sidebar_labels) ───────────────────────
@@ -372,10 +489,70 @@
   #shell.sidebar-labels #shell-rail .rail-tab {
     justify-content: flex-start !important;
     gap: 8px !important;
+    min-height: 44px !important;
     padding: 0 10px !important;
   }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] {
+    min-height: 62px !important;
+    padding: 9px 10px !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy .rail-tab-label {
+    flex: 0 1 auto !important;
+    overflow: visible !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-home-meta {
+    display: block;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  #shell.sidebar-labels #shell-rail .rail-home-chevron {
+    display: inline;
+    flex: 0 0 auto;
+    color: var(--shell-chroma, #06b6d4);
+    font-size: 18px;
+    opacity: .85;
+  }
   #shell.sidebar-labels #shell-rail .rail-icon-wrap {
-    display: contents !important;
+    /* Keep the icon and badge as one compact inline group. This preserves
+       destination-specific wrapper colors while placing the badge directly
+       after the icon in labels mode. */
+    display: inline-flex !important;
+    width: auto !important;
+    height: 28px !important;
+    flex: 0 0 auto !important;
+    gap: 6px !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* The wrapper remains the color anchor in labels mode; the icon gets a
+     visible tactile tile so the group does not flatten into plain text. */
+  #shell.sidebar-labels #shell-rail .rail-tab [aria-hidden="true"] {
+    border: 1px solid rgba(148, 163, 184, .16) !important;
+    border-radius: 9px !important;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .08) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] [aria-hidden="true"] {
+    border-color: rgba(85, 224, 177, .42) !important;
+    background: linear-gradient(145deg, rgba(85, 224, 177, .22), rgba(56, 189, 248, .1)) !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+    display: inline-flex !important;
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
     position: static !important;
@@ -418,10 +595,11 @@
   #shell-rail .rail-separator {
     list-style: none;
     height: 1px;
-    margin: 2px 12px;
+    margin: 8px 12px;
     padding: 0;
     pointer-events: none;
-    background: var(--border-mockup, rgba(255,255,255,0.08)) !important;
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .42), rgba(56, 189, 248, .16), transparent) !important;
+    box-shadow: 0 1px rgba(255, 255, 255, .035);
   }
 
   /* Pinned-top section (Dashboard + its separator) — always visible at
@@ -460,17 +638,6 @@
   /* Icon wrapper is the local anchor for compact-mode badges. It becomes
      display:contents in labels mode so the badge can flow immediately
      after the icon and before the text label. */
-  #shell-rail .rail-icon-wrap {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    flex: 0 0 24px;
-    overflow: visible;
-  }
-
   /* Icon sizing — consistent 24×24px container on desktop for compact
      tabs. Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs
      🎒) so a fixed-size flex wrapper ensures every icon renders at the
