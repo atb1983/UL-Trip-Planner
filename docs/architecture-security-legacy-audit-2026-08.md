@@ -327,7 +327,7 @@ Evidence for the dormant classification: `ActiveTripView` is the shell-mounted a
 
 The dead `addAstroEventToCalendar` RPC allowlist entry (whose only client was `TripMainView.html`, status `missing`) was de-allowlisted from `server/rpc/legacy.js` + `server/rpc-schemas.js`. The gas-style and window-namespace baselines were regenerated, and `audit:html-orphans` now fails CI on any include target that does not resolve to a source file (this is what would have caught the stale `Tab_Briefing_v2` include).
 
-Remaining legacy result-view orchestration (`ResultDisplayView.globalDraw`, `NavigationController` tab-switch machinery, `DashboardController.process()`) still exists as a compatibility seam, but the modern shell owns `#shell-canvas` and does not render the removed `#result-view` / `#view-*-tab` DOM. PR-A6 now hardens this seam: stale `globalDraw` calls fail closed before legacy rendering, and direct result/setup DOM transitions are null-safe. Full removal of the compatibility entrypoints remains deferred until their callers are migrated.
+The legacy result-view renderer (`ResultDisplayView.html`) has now been removed from the index shell. The modern shell owns `#shell-canvas`; dashboard refresh, resume, cached-state, and process paths enter `globalEnterTripMode()` directly. The remaining `NavigationController` compatibility adapter is retained only for older tab callers and no longer contains result-tab machinery. `TripCommonCard.html` remains active and is not a deletion candidate because Dashboard, Journal, and Onboarding still use its mission-card renderer.
 
 ### 6.3 `DialogSavedLocation.html`
 
@@ -506,27 +506,27 @@ Tasks:
 
 **Priority:** P1 architecture  
 **Risk:** Medium  
-**Scope:** `NavigationController`, `ResultDisplayView`, `DashboardController`, legacy result-view CSS/tests  
+**Scope:** `NavigationController`, `DashboardController`, legacy result-view CSS/tests, and the removed `ResultDisplayView` include
 **Status:** partial — compatibility hardening slice landed 2026-08-06; full retirement remains open.
 
 Landed in the compatibility-hardening slice:
 
-- `ResultDisplayView.globalDraw` now routes callers through the modern shell's deployed-mode seam when `#shell-canvas` is present, and otherwise detects the complete legacy result surface before touching `#result-view`, `#out-briefing`, or `#out-briefing-grid`; stale callers return cleanly and hide the loader instead of reaching the crash overlay;
+- removed the legacy `ResultDisplayView.html` include and renderer after migrating its active dashboard/process/refresh callers to `globalEnterTripMode()`;
 - `_updateBasicUI` tolerates a missing legacy briefing container;
 - `NavigationController` and `DashboardController` guard optional `#result-view` / `#setup-view` transitions;
 - `globalSwitchMainTab` now delegates deployed-shell calls to `ShellMode`/`globalShowPanel`, fails closed when neither the modern shell nor a complete legacy result surface is mounted, and otherwise acts only as a small persisted-state compatibility adapter; the removed result-tab selectors, stepper helpers, and bottom-nav machinery are gone;
 - `globalReturnToDashboard` and the wizard fallback return through the modern shell mode when `#shell-canvas` is present;
-- shell regression coverage executes stale `globalDraw`, modern-shell `globalDraw → globalEnterTripMode` handoff, the real already-deployed `globalEnterTripMode` panel replay, deployed tab mapping, unsupported-surface fail-closed behavior, trip-designer entry, dashboard return, and wizard return paths; it prevents unguarded dereferences from returning and pins the canonical debrief panel root used by photo styling;
+- shell regression coverage asserts the removed renderer is not included, `DashboardController` has no `globalDraw()` callers, weather helpers remain in `UiRenderers`, and modern navigation/return paths still use the shell seams;
 - the modern shell/ActiveTrip canvas remains the owner of current trip rendering.
 
 Remaining tasks:
 
-- migrate or delete the remaining `globalDraw` callers in `DashboardController` and the refresh path; the current compatibility entrypoint now hands modern-shell calls to `globalEnterTripMode`/`ShellMode.deployed`, so the next slice is to remove duplicate caller-side trip-mode choreography and then retire the renderer;
-- remove the remaining legacy result-view renderer and callers after compatibility usage reaches zero; the obsolete result-tab selectors, stepper helpers, and bottom-nav machinery have now been removed from `NavigationController`;
-- remove legacy result-view CSS and renderer code only after generated-build and active-trip parity verification; the debrief photo styling now targets the canonical `[data-panel-name="debrief"]` root rather than assuming a `.card` descendant;
+- remove the now-obsolete historical PR-A6 runtime test block and stale documentation references to `ResultDisplayView.html`;
+- continue reducing the remaining `NavigationController` compatibility adapter once its active legacy callers are migrated;
+- remove any now-unused result-view CSS/comments and retire the compatibility adapter after active-caller migration;
 - keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
-**Exit criteria:** no live code path throws on the removed `#result-view` DOM; the legacy result-view orchestration is either retired or explicitly owned. The first criterion is covered by the null-safe and navigation-path regression suite; the second remains open.
+**Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.
 
 ### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module
 
@@ -715,7 +715,7 @@ PR-A1 (landed after the initial snapshot) changed: deleted `src/views/TripMainVi
 
 The 2026-08-06 PR-A2 follow-up changed `src/views/index-shell.html` to name `src/services/HydrationService.mjs` explicitly and added a focused include regression in `scripts/audit-html-orphans.tests.js`. It does not claim the broader PR-A2 source-to-generated mapping work is complete.
 
-The 2026-08-06 PR-A6 slice changed `src/views/ResultDisplayView.html`, `src/controllers/NavigationController.html`, and `src/controllers/DashboardController.html` to fail closed or guard optional legacy result/setup DOM, routed modern navigation and stale result draws through the shell seams, removed obsolete result-tab CSS, corrected debrief photo styling to the canonical panel root, and added shell-level regression assertions in `src/shell/shell.tests.js`. It does not claim the legacy renderer or tab machinery has been removed.
+The 2026-08-06 PR-A6 continuation removed `src/views/ResultDisplayView.html` from the application, migrated DashboardController/index-shell refresh and resume callers to `globalEnterTripMode()`, moved the surviving weather-style helpers into `src/utils/UiRenderers.html`, and added shell assertions preventing the renderer from returning. `TripCommonCard.html` remains an active shared mission-card module.
 
 ## References
 

@@ -40,13 +40,14 @@
 .lunar-hero-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
 
 /* ── Home base CTA — canonical FavouritesPanel pattern ── */
-.lunar-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0}
-.lunar-hero-home:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}
+.lunar-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28)}
+.lunar-hero-home:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
 .lunar-hero-home:active{transform:scale(0.97)}
 .lunar-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .lunar-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .lunar-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
 .lunar-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.4)}
+.lunar-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.6)}
 
 /* ── Location warning chip ── */
 .lunar-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}

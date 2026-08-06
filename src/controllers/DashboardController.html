@@ -477,7 +477,7 @@ window.addEventListener('load', function() {
         // FIX (client-side, immediate term): validate that any
         //   server-returned result actually looks like a real trip
         //   (has a `timestamp`, which every successful RPC result
-        //   carries — see src/views/ResultDisplayView.html:73 where
+        //   carries — see the mission-result persistence contract above where
         //   `Storage.mission.setLastApiResult(JSON.stringify(r))`
         //   is called right after the RPC lands). Reject the stub
         //   and keep `r = null` so the dashboard correctly shows the
@@ -833,7 +833,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   // `window.lastApiResult` returns undefined for any code path that
   // touches the lexical binding (which is most of the codebase,
   // e.g. src/controllers/DashboardController.html:203/349/359 and
-  // src/views/ResultDisplayView.html:72). Use the lexical here too.
+  // the mission-result persistence contract). Use the lexical here too.
   try {    globalThis._Logger?.info("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:", {
       lexical: typeof lastApiResult,
       present: !!lastApiResult,
@@ -1179,7 +1179,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   // into a hard stop. The new contract: warn the user that the weather
   // card will be unavailable, then proceed with the RPC. The server
   // returns r.weather === null when no key is configured, and
-  // globalRenderWeatherUnavailable turns that into a friendly warning
+  // the weather orchestration turns that into a friendly warning
   // state with a CTA into Preferences → API Keys. The user can review
   // the rest of the briefing (gear, nutrition, advice, journal) and add
   // the key any time to unlock the forecast.

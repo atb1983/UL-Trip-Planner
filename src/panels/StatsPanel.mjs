@@ -15,7 +15,14 @@
 (function () {
   'use strict';
 
-  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || {
+    t: function (_, f) { return f || ''; },
+    // Fallback for partial-shell renders where _shared-panel.mjs hasn't
+    // loaded yet (mirrors the canonical builder so getContent never throws).
+    buildOpenFullBtn: function (btnId, label, icon) {
+      return '<button type="button" class="panel-open-full-btn" id="' + btnId + '"><span aria-hidden="true">' + (icon || '\u26F6') + '</span> ' + label + '</button>';
+    }
+  };
   function _t(key, fallback) {
     if (typeof S.t === 'function') return S.t(key, fallback || key);
     return fallback || key;
@@ -183,11 +190,8 @@
         + '</div>';
     }
 
-    // CTA
-    html += '<div class="stats-cta-row">'
-      + '<button type="button" class="panel-open-full-btn" id="stats-panel-open-full">'
-      + '<span aria-hidden="true">\u26B6</span> ' + _t('panel.stats.openFull', 'Open Full Stats') + ''
-      + '</button></div>'
+    // CTA — canonical open-full button (shared builder, ⛶ icon)
+    html += S.buildOpenFullBtn('stats-panel-open-full', _t('panel.stats.openFull', 'Open Full Stats'))
       + '</div>'; // end condensed
 
     // ── Full-only view ──

@@ -18,7 +18,14 @@
 (function () {
   'use strict';
 
-  var S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+  var S = (typeof window !== 'undefined' && window._sharedPanel) || {
+    t: function (_, f) { return f || ''; },
+    // Fallback for partial-shell renders where _shared-panel.mjs hasn't
+    // loaded yet (mirrors the canonical builder so getContent never throws).
+    buildOpenFullBtn: function (btnId, label, icon) {
+      return '<button type="button" class="panel-open-full-btn" id="' + btnId + '"><span aria-hidden="true">' + (icon || '\u26F6') + '</span> ' + label + '</button>';
+    }
+  };
   function _t(key, fallback) {
     if (typeof S.t === 'function') return S.t(key, fallback || key);
     return fallback || key;
@@ -216,11 +223,9 @@
         + '</div>';
     }
 
-    // CTA
-    html += '<div class="stats-cta-row">'
-      + '<button type="button" class="panel-open-full-btn" id="achievements-panel-open-full">'
-      + '<span aria-hidden="true">\u{1F3C6}</span> ' + _t('panel.stats.openFullAch', 'Open Achievements') + ''
-      + '</button></div>'
+    // CTA — canonical open-full button (shared builder; keeps the panel's
+    // trophy identity via the builder's sanctioned custom-icon param)
+    html += S.buildOpenFullBtn('achievements-panel-open-full', _t('panel.stats.openFullAch', 'Open Achievements'), '\u{1F3C6}')
       + '</div>'; // end condensed
 
     // ── Full-only view ──

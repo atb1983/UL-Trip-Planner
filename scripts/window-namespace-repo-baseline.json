@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T10:06:01.391Z",
+  "updated": "2026-08-06T12:45:15.706Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -565,7 +565,6 @@
       "__dashboardSavedScrollTop",
       "globalBackToWizard",
       "globalChangeStep",
-      "globalCompletedTabConfettiFired",
       "globalEnterMissionReadyMode",
       "globalEnterTripMode",
       "globalExecuteMissionReady",
@@ -964,7 +963,9 @@
       "globalIconSpan"
     ],
     "src/utils/UiRenderers.html": [
+      "globalApplyWeatherStyles",
       "globalCloseWebAppModal",
+      "globalColorUtils",
       "globalCreateGearRow",
       "globalGetCategoryStats",
       "globalGetCustomTooltipHtml",
@@ -1187,21 +1188,6 @@
       "globalToggleDashboardSticky",
       "globalTogglePackItem",
       "globalUpdateProgressBar"
-    ],
-    "src/views/ResultDisplayView.html": [
-      "gearRecalculationTriggered",
-      "globalApplyWeatherStyles",
-      "globalColorUtils",
-      "globalDraw",
-      "globalDrawHeader",
-      "globalFilterEssentials",
-      "globalGetStatsValuesFromSection",
-      "globalHydrateBriefingGrid",
-      "globalRenderChecklist",
-      "globalRenderWeatherUnavailable",
-      "globalStowSitRepCards",
-      "globalUpdateGearSections",
-      "globalUpdateNutrition"
     ],
     "src/views/SituationReportView.mjs": [
       "globalUpdateBriefingAstronomy"

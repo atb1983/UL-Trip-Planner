@@ -97,7 +97,7 @@
     #weather-card-id[open] .summary-snapshot { margin-left: auto; }
 
     /* Phase 12 — "API key missing" degradation state.
-       Applied by src/views/ResultDisplayView.html → globalRenderWeatherUnavailable
+       Applied by the weather orchestration → globalRenderWeatherUnavailable
        when r.weather === null (no OpenWeather key configured). The card
        stays in the grid so the user can see WHY the data is missing,
        but the visuals communicate "disabled": desaturated, dimmed,
@@ -136,7 +136,7 @@
     #weather-card-id.api-key-missing-weather > summary {
       /* Lock the <details> toggle so the card can't be collapsed back
          into a less-informative closed state. The card is force-opened
-         programmatically by globalRenderWeatherUnavailable (otherwise
+         programmatically by the weather orchestration (otherwise
          the warning CTA in the injection pane would never be visible
          because <details> starts closed and clicks on summary are
          blocked here). */

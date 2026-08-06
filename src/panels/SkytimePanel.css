@@ -200,9 +200,8 @@
 }
 
 /* ── Home base pill (canonical — matches .disc-hero-home / .lunar-hero-home pattern) ── */
-.sky-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0}
-.sky-hero .sky-hero-home{border-left:1px solid rgba(255,255,255,0.06);padding-left:14px}
-.sky-hero-home:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}
+.sky-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28)}
+.sky-hero-home:hover{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.50)}
 .sky-hero-home:active{transform:scale(0.97)}
 .sky-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .sky-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
@@ -399,11 +398,12 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   DISPLAY FILTER — fade animation for sun/moon type elements
+   DISPLAY FILTER — SHOW Both/Moon/Day toggle
    ═══════════════════════════════════════════════════════════════════ */
-[data-sky-type]{transition:opacity 0.25s ease}
-.sky-type-hidden{opacity:0!important;pointer-events:none!important}
-@media(prefers-reduced-motion:reduce){[data-sky-type]{transition:none}.sky-type-hidden{opacity:0!important}}
+/* SHOW filter (Both/Moon/Day): hidden elements are fully removed from layout
+   so filtered-out table columns, event cards and chart groups collapse instead
+   of leaving blank cells/card slots. */
+.sky-type-hidden{display:none!important}
 
 /* ── Location warning chip ── */
 .sky-loc-warning{display:flex;align-items:center;gap:6px;padding:6px 12px;margin-bottom:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;font-size:11px;color:var(--warning,#f59e0b);font-weight:600}
