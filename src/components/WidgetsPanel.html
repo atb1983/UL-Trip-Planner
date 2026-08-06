@@ -161,18 +161,29 @@
   .wg-toolbar button,
   .wg-toolbar input,
   .wg-toolbar label { margin: 0; }
-  /* Select-all wrap inside toolbar — explicit 36px height to match search */
-  .wg-toolbar .panel-select-all-wrap {
-    display: flex;
+
+  /* Bulk visibility actions (Show all / Hide all) — always visible,
+     one-click, no selection required. Match the 36px toolbar row. */
+  .wg-vis-actions {
+    display: inline-flex;
     align-items: center;
-    height: 36px;
-    padding: 0 12px;
-    gap: 8px;
-    border-radius: var(--radius-sm, 8px);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    gap: 6px;
     flex-shrink: 0;
-    box-sizing: border-box;
+    height: 36px;
+  }
+  .wg-vis-actions .panel-btn-sm {
+    height: 36px;
+    white-space: nowrap;
+  }
+  #wg-show-all:hover {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: var(--success, #10b981);
+  }
+  #wg-hide-all:hover {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: var(--critical, #ef4444);
   }
 
   .wg-search-wrap {
@@ -690,7 +701,6 @@
   /* Table column widths (extracted from inline styles) */
   .wg-th-icon { width: 36px; }
   .wg-th-on { width: 44px; }
-  .wg-td-chk { width: 40px; text-align: center; vertical-align: middle; position: relative; }
 
   .wg-card-info {
     flex: 1;
@@ -709,25 +719,6 @@
     color: var(--text-secondary, #94a3b8);
     margin-top: 4px;
     line-height: 1.5;
-  }
-
-  /* Checkbox hover-only — hidden by default, shown on card hover/focus */
-  .wg-card .panel-card-chk {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .wg-card:hover .panel-card-chk,
-  .wg-card:focus-within .panel-card-chk {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .wg-card .panel-card-chk.checked {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .wg-card:has(.panel-card-chk.checked) {
-    border-color: var(--accent, #06b6d4);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.30), 0 16px 40px rgba(6,182,212,0.18);
   }
 
   .wg-card-toggle {
@@ -877,9 +868,12 @@
     min-width: 480px;
   }
 
+  /* Narrow screens hide the widget NAME column (nth-child(2) since the
+     select column was removed 2026-08 — previously this was nth-child(3)).
+     Icon + plugin/category + toggle remain readable. */
   @media (max-width: 700px) {
-    .wg-table th:nth-child(3),
-    .wg-table td:nth-child(3) {
+    .wg-table th:nth-child(2),
+    .wg-table td:nth-child(2) {
       display: none;
     }
   }
@@ -1718,20 +1712,30 @@
     width: 90vw;
   }
 
-  /* ── Compact (collapsed) mode — constrain body height ────────── */
+  /* ── Compact (mini) mode — shows the widget's REAL mini version ──
+     The widget is switched to data-widget-state="mini" (its designed
+     .widget-mini-preview), so no crop/mask is needed. The modal just
+     tightens to a mini-card width. */
+  .wg-preview-modal.compact {
+    max-width: 340px;
+  }
+
   .wg-preview-modal.compact .wg-preview-modal-body {
-    max-height: 90px;
-    overflow: hidden;
-    mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* Mini widget content inside the compact modal — keep the designed
+     collapsed look: header row + mini-preview, no forced sizing. */
+  .wg-preview-modal.compact .widget[data-widget-state="mini"] {
+    padding: 12px 14px;
+    min-height: 0;
   }
 
   /* ── Expanded (default) mode — full height, no constraints ───── */
   .wg-preview-modal.expanded .wg-preview-modal-body {
     max-height: none;
     overflow: visible;
-    mask-image: none;
-    -webkit-mask-image: none;
   }
 
   /* ── Full widget container (inside preview modal) ────────────── */
@@ -1799,51 +1803,6 @@
   .wg-size-mini {
     background: rgba(255, 255, 255, 0.06);
     color: var(--text-tertiary, #64748b);
-  }
-
-  /* ── Gallery bulk bar: vertical alignment + state-aware button ── */
-  /* Per AGENTS.md §4/§5 margin resets — browser default margins on
-     inline text and buttons cause vertical drift in flex rows. The
-     count row gets an explicit 36px height to match the .panel-btn-sm
-     buttons so count, Hide/Select, and Clear all center on one line. */
-  #wg-bulk-bar {
-    align-items: center;
-  }
-  #wg-bulk-bar > * {
-    margin-top: 0;
-    margin-bottom: 0;
-  }
-  #wg-bulk-bar .panel-bulk-count {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    line-height: 1;
-    margin: 0;
-    font-size: 12px;
-    color: var(--text-secondary, #94a3b8);
-  }
-  #wg-bulk-bar .panel-bulk-count .n {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 14px;
-    color: var(--accent, #06b6d4);
-    margin-right: 5px;
-  }
-  #wg-bulk-bar .panel-bulk-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-  }
-  #wg-bulk-bar .panel-bulk-actions button {
-    margin: 0;
-  }
-  #wg-bulk-bar .panel-btn-sm {
-    height: 36px;
-  }
-  #wg-bulk-bar .panel-btn:disabled {
-    opacity: 0.55;
-    cursor: default;
   }
 
 </style>
@@ -1915,6 +1874,75 @@
       if (window._sharedPanel && typeof window._sharedPanel.applyI18n === 'function') {
         window._sharedPanel.applyI18n(container);
       }
+    };
+
+    // PR-N fix (2026-08): the preview previously crashed with
+    // "_SLOT_TO_WIDGET_NAME is not defined" — these two maps were removed
+    // during the Phase 165 decomposition but _buildSlotElement still
+    // referenced them, so EVERY real-mount attempt rejected and the modal
+    // always fell back to the static preview. Restored + aligned to the
+    // current catalogue (ids match widget-catalogue.mjs; names match the
+    // data-widget attributes in DashboardView.mjs so mountSlots resolves).
+    var _SLOT_TO_WIDGET_NAME = {
+      'slot-forecast': 'Forecast',
+      'slot-saved-routes': 'SavedRoutes',
+      'slot-skyline': 'Skyline',
+      'slot-last-adventure': 'LastAdventure',
+      'slot-stats': 'LifetimeStats',
+      'slot-inspiration': 'Inspiration',
+      'slot-tips': 'Tips',
+      'slot-trip-prep': 'TripPrep',
+      'slot-history': 'TripHistory',
+      'slot-lunar-phase': 'LunarPhase',
+      // slot-gear-checklist has NO registered widget (no GearChecklistWidget
+      // implementation, not mounted on the dashboard) — its preview mount
+      // intentionally lands in result.missing and falls back to the static
+      // preview. Kept in the map for catalogue completeness.
+      'slot-gear-checklist': 'GearChecklist',
+      'slot-gear-closet': 'GearCloset',
+      'slot-pack-weight': 'PackWeightSummary',
+      'slot-elevation': 'ElevationProfile',
+      'slot-hydration': 'HydrationTracker',
+      'slot-insights': 'Insights',
+      'slot-score': 'Score',
+      'slot-mission-tips': 'MissionTips',
+      'slot-support': 'Support',
+      'slot-sponsor': 'Sponsor',
+      'slot-near-events': 'NearEvents',
+      'slot-achievements': 'Achievements',
+      'slot-map': 'DashboardMap',
+      'slot-pitch': 'Pitch',
+    };
+
+    // Dummy data seeded onto the preview slot (data-widget-props) so the
+    // real mounted widget renders meaningful content. Widgets that ignore
+    // props fall back to their normal service/repo reads (stubbed by
+    // _injectDummyServices). Aligned to the current catalogue.
+    var _WIDGET_DUMMY_PROPS = {
+      'slot-forecast': { weather: { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' }, homeLocation: { lat: 36.5, lon: -118.5 } },
+      'slot-skyline': { data: { condition: 'Clear', quality: 'Excellent', description: 'Perfect stargazing conditions tonight.' } },
+      'slot-last-adventure': { items: [{ title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
+      'slot-stats': { data: { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 } },
+      'slot-inspiration': { data: { title: 'Pacific Crest Trail', subtitle: 'Section J — 180 km', image: null, distance: '180 km', difficulty: 'Moderate', description: 'A stunning section through the Sierra Nevada with alpine lakes and granite peaks.' } },
+      'slot-tips': { data: { tips: ['Pack light, stay safe', 'Check weather before departure', 'Leave no trace'] } },
+      'slot-trip-prep': { data: { progress: 60, days: '3 / 5', gear: '12 kg' } },
+      'slot-history': { items: [{ title: 'Sierra Nevada', date: '2026-07-10', distance: 35, elevation: 900, activity: 'Hiking' }, { title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
+      'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
+      'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
+      'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
+      'slot-pack-weight': { items: [{ name: 'Tent', weight: 1200, type: 'carry' }, { name: 'Bag', weight: 900, type: 'carry' }, { name: 'Stove', weight: 300, type: 'consumable' }] },
+      'slot-mission-tips': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
+      'slot-support': { data: { title: 'Support Trip Dialed' } },
+      'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
+      'slot-near-events': { data: { events: [{ name: 'Perseid Meteor Shower', date: '2026-08-12', type: 'meteor' }] } },
+      'slot-achievements': { data: { achievements: [{ id: 'a1', name: 'First Trip', earned: true }, { id: 'a2', name: 'Century', earned: false, progress: 65 }] } },
+      'slot-map': { data: { center: { lat: 36.5, lon: -118.5 }, zoom: 10 } },
+      'slot-pitch': { data: { name: 'Bighorn Plateau', elevation: 10400, distance: 58, difficulty: 'Moderate' } },
+      'slot-elevation': { data: { gain: 850, loss: 620, distance: 18.5, name: 'PCT Section J' } },
+      'slot-hydration': { draft: { waterTarget: 3, electrolytes: 2, calories: 2200 } },
+      'slot-insights': { data: { warnings: ['High UV index midday'], advisories: ['Carry extra water'] } },
+      'slot-score': { data: { score: 82, wind: 5, rain: 10, temp: 22 } },
+      'slot-saved-routes': { routes: [{ name: 'PCT Section J', distance: 42, elevation: 1200 }] },
     };
 
     var _previewOverlayEl = null;
@@ -2105,14 +2133,21 @@
       }
     }
 
+    /** Resolve the registered widget name for a slot id (canonical map,
+     *  matching the data-widget attributes in DashboardView.mjs). */
+    function _resolveWidgetName(id) {
+      if (!id) return '';
+      if (_SLOT_TO_WIDGET_NAME[id]) return _SLOT_TO_WIDGET_NAME[id];
+      if (id.indexOf('slot-') === 0) {
+        return id.slice(5).split('-').map(function (seg) { return seg.charAt(0).toUpperCase() + seg.slice(1); }).join('');
+      }
+      return id;
+    }
+
     /** Check whether a Full version exists for this widget. */
     function _hasFullWidget(widget) {
       if (!widget) return false;
-      var wName = '';
-      var id = widget.id;
-      if (id && id.indexOf('slot-') === 0) {
-        wName = id.slice(5).split('-').map(function (seg) { return seg.charAt(0).toUpperCase() + seg.slice(1); }).join('');
-      }
+      var wName = _resolveWidgetName(widget.id);
       if (!wName) return false;
       var fullName = wName + 'Full';
 
@@ -2125,6 +2160,28 @@
 
       var mountFn = window['mount' + fullName] || window['globalMount' + fullName + 'Widget'];
       return typeof mountFn === 'function';
+    }
+
+    /**
+     * Apply the selected preview size to the mounted real widget.
+     *
+     * The widget's designed mini version is a FIRST-CLASS render state
+     * (data-widget-state="mini" on the slot; every widget ships a
+     * .widget-mini-preview subtree). So Compact does NOT crop the full
+     * widget — it switches the mounted widget to its real mini state via
+     * WidgetRegistry.setWidgetState (the same call the dashboard's own
+     * collapse action uses). Expanded restores the full render. Widgets
+     * that never mounted (static fallback) are unaffected.
+     */
+    function _applyPreviewState(size) {
+      if (!_previewOverlayEl) return;
+      var slot = _previewOverlayEl._previewMountedSlot;
+      if (!slot) return;
+      var registry = (typeof window.WidgetRegistry === 'object') ? window.WidgetRegistry : null;
+      if (!registry || typeof registry.setWidgetState !== 'function') return;
+      try {
+        registry.setWidgetState(slot, size === 'compact' ? 'mini' : 'expanded');
+      } catch (_) { /* best-effort — CSS fallback remains in place */ }
     }
 
     /** Switch the preview modal between compact, expanded, and full view. */
@@ -2143,18 +2200,32 @@
       modal.classList.remove('compact', 'expanded', 'full');
 
       if (size === 'compact') {
-        // Collapsed view — widget content constrained to peek height
+        // Mini view — the mounted widget's real mini render (not a crop).
         _unmountFullWidget();
         if (fullGrid) fullGrid.classList.remove('active');
         if (grid) { grid.style.display = ''; }
         modal.classList.add('compact');
-        if (hint) hint.textContent = 'Collapsed · Peek preview';
+        _applyPreviewState('compact');
+        // Static fallback: re-render its compact variant when coming back
+        // from Expanded.
+        var compactFallback = document.getElementById('wg-pv-fallback');
+        if (compactFallback && compactFallback.style.display !== 'none') {
+          compactFallback.innerHTML = _buildRealisticPreview(widget, 'compact');
+        }
+        if (hint) hint.textContent = 'Mini · Real widget mini version';
       } else if (size === 'expanded') {
         // Full normal view — widget at natural height, same dialog width
         _unmountFullWidget();
         if (fullGrid) fullGrid.classList.remove('active');
         if (grid) { grid.style.display = ''; }
         modal.classList.add('expanded');
+        _applyPreviewState('expanded');
+        // Static fallback has no mini state — re-render it at full size
+        // so Compact isn't a cut-off version of it either.
+        var fallbackEl = document.getElementById('wg-pv-fallback');
+        if (fallbackEl && fallbackEl.style.display !== 'none') {
+          fallbackEl.innerHTML = _buildRealisticPreview(widget, 'expanded');
+        }
         if (hint) hint.textContent = 'Expanded · Real widget mounted';
       } else if (size === 'full') {
         // Full widget version in wide dialog
@@ -2167,11 +2238,7 @@
     }
 
     function _buildSlotElement(widgetId) {
-      var widgetName = _SLOT_TO_WIDGET_NAME[widgetId];
-      if (!widgetName) {
-        widgetName = widgetId.replace(/^slot-/, '').replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
-        widgetName = widgetName.charAt(0).toUpperCase() + widgetName.slice(1);
-      }
+      var widgetName = _resolveWidgetName(widgetId);
       var dummyProps = _WIDGET_DUMMY_PROPS[widgetId] || {};
       var slot = document.createElement('div');
       slot.id = 'pv-slot-' + widgetId;
@@ -2222,9 +2289,19 @@
           if (typeof window.WidgetRegistry === 'object' && typeof window.WidgetRegistry.mountSlots === 'function') {
             var result = window.WidgetRegistry.mountSlots(gridEl, { locale: 'en' });
             clearTimeout(timeout);
+            var targetName = slot.getAttribute('data-widget');
             if (result.errored && result.errored.length > 0) {
               reject(result.errored[0].err);
+            } else if (targetName && result.mounted.indexOf(targetName) === -1) {
+              // The slot exists but no widget actually mounted for it
+              // (missing registration, plugin-gated, or a catalogue entry
+              // with no real implementation). Reject so the static preview
+              // fallback renders instead of an empty box.
+              reject(new Error('No mounted widget for ' + targetName));
             } else {
+              // Remember the mounted slot so the size toggle can drive
+              // its real mini/expanded state (data-widget-state).
+              _previewOverlayEl._previewMountedSlot = slot;
               resolve(slot);
             }
           } else {
@@ -2247,6 +2324,7 @@
       if (gridEl) gridEl.innerHTML = '';
       var fallbackEl = document.getElementById('wg-pv-fallback');
       if (fallbackEl) fallbackEl.style.display = 'none';
+      if (_previewOverlayEl) _previewOverlayEl._previewMountedSlot = null;
     }
 
     function _openPreviewModal(widget) {
@@ -2273,17 +2351,13 @@
         if (compactBtn) compactBtn.classList.add('active');
       }
 
-      // Reset modal size to compact (collapsed peek)
+      // Reset modal size to compact (mini view)
       var modal = document.getElementById('wg-preview-modal');
       if (modal) { modal.classList.remove('expanded', 'full'); modal.classList.add('compact'); }
 
-      // Convert slot ID ("slot-conditions") to widget name ("Conditions")
-      var wName = widget.id;
-      if (wName && wName.indexOf('slot-') === 0) {
-        wName = wName.slice(5).split('-').map(function (seg) {
-          return seg.charAt(0).toUpperCase() + seg.slice(1);
-        }).join('');
-      }
+      // Convert slot ID ("slot-forecast") to registered widget name
+      // ("Forecast"; canonical map handles stats→LifetimeStats etc.)
+      var wName = _resolveWidgetName(widget.id);
       if (_previewOverlayEl) _previewOverlayEl._previewWidgetName = wName;
 
       // Check if Full version exists — enable/disable Full toggle button
@@ -2310,7 +2384,11 @@
 
       // Attempt real mount, fall back to static preview
       _mountRealWidget(widget).then(function () {
-        if (hint) hint.textContent = placeHint + ' · Real widget mounted';
+        // The modal defaults to Compact — switch the freshly mounted
+        // widget to its real mini state so Compact is a designed mini
+        // version, not a crop of the full widget.
+        _applyPreviewState('compact');
+        if (hint) hint.textContent = placeHint + ' · Mini · Real widget';
       }).catch(function () {
         var gridEl = document.getElementById('wg-pv-grid');
         var fallbackEl = document.getElementById('wg-pv-fallback');
@@ -2318,9 +2396,10 @@
         if (gridEl) gridEl.style.display = 'none';
         if (fallbackEl) {
           fallbackEl.style.display = 'block';
-          fallbackEl.innerHTML = _buildRealisticPreview(widget);
+          // Compact is the default view — render the static mini variant.
+          fallbackEl.innerHTML = _buildRealisticPreview(widget, 'compact');
         }
-        if (hint) hint.textContent = placeHint + ' · Preview';
+        if (hint) hint.textContent = placeHint + ' · Mini · Preview';
       });
 
       _previewOverlayEl.classList.add('active');
@@ -2352,7 +2431,19 @@
     }
 
     /** Build a realistic mini-render based on widget data. */
-    function _buildRealisticPreview(w) {
+    function _buildRealisticPreview(w, size) {
+      // Static-fallback compact variant: when no real widget can mount,
+      // Compact must still look like a designed mini (header + one stat
+      // row), not a cut-off full version.
+      if (size === 'compact') {
+        var compactStat = '<span class="l">' + (w.category || 'Widget') + '</span><span class="v" style="color:' + w.accent + '">' + w.icon + '</span>';
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-stat-row"><span class="l">' + _escHtml(w.label) + '</span><span class="v" style="color:' + w.accent + '">Mini</span></div>'
+          + '<div class="wg-pv-stat-row">' + compactStat + '</div>'
+          + '<div class="wg-pv-desc" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
       // ── Per-widget dummy data previews (I1) ──
       var preview = _WIDGET_PREVIEWS[w.id];
       if (preview) return preview(w);
@@ -2503,36 +2594,27 @@
           + '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
           + '</div></div>';
       },
-    };    // ── Bulk bar state ───────────────────────────────────────────────
-    // Hidden entirely at 0 selected (the `show` class is toggled here);
-    // appears once the user picks widgets. Its primary button is
-    // state-aware: 0 selected → "Select" (disabled hint), ≥1 selected
-    // → "🚫 Hide" (enabled danger). Clear follows the same enablement.
-    function _updateBulkBar(container, count) {
+    };
+
+    // ── Bulk visibility: Show all / Hide all ──────────────────────
+    // Flipped every enabled, non-locked widget in the persisted visibility
+    // map in one click. Shares the _softToggle gate (isLocked /
+    // isPluginUnavailable) so bulk actions can never reveal Pro-locked or
+    // plugin-disabled widgets. A full re-render follows so card toggles,
+    // counts, and the rail badge all reconcile.
+    function _setAllVisibility(container, opts, on) {
       if (!container) return;
-      count = Number(count) || 0;
-      var hasSel = count > 0;
-      var S = window._sharedPanel;
-      var barEl = container.querySelector('#wg-bulk-bar');
-      if (barEl) barEl.classList.toggle('show', hasSel);
-      var countEl = container.querySelector('#wg-bulk-count');
-      if (countEl) countEl.textContent = String(count);
-      var hideBtn = container.querySelector('#wg-bulk-hide');
-      if (hideBtn) {
-        hideBtn.disabled = !hasSel;
-        hideBtn.classList.toggle('panel-btn-danger', hasSel);
-        hideBtn.classList.toggle('panel-btn-ghost', !hasSel);
-        var icoEl = container.querySelector('#wg-bulk-hide-ico');
-        if (icoEl) icoEl.textContent = hasSel ? '\ud83d\udeab' : '\u2705';
-        var labelEl = container.querySelector('#wg-bulk-hide-label');
-        if (labelEl) {
-          labelEl.textContent = hasSel
-            ? (S && S.t ? S.t('widget.gallery.hide', 'Hide') : 'Hide')
-            : (S && S.t ? S.t('widget.gallery.select', 'Select') : 'Select');
-        }
-      }
-      var clearBtn = container.querySelector('#wg-bulk-clear');
-      if (clearBtn) clearBtn.disabled = !hasSel;
+      var vis = _loadVis();
+      (typeof window.__wg.enabledWidgets === 'function' ? window.__wg.enabledWidgets() : []).forEach(function (w) {
+        if (typeof window.__wg.isLocked === 'function' && window.__wg.isLocked(w)) return;
+        if (typeof window.__wg.isPluginUnavailable === 'function' && window.__wg.isPluginUnavailable(w)) return;
+        vis[w.id] = on;
+      });
+      _saveVis(vis);
+      _applyFloatingVis(vis);
+      _syncDashboard();
+      _render(container, opts);
+      _scrollGalleryToTop(container);
     }
 
     // ── Event binding ───────────────────────────────────────────────
@@ -2650,7 +2732,7 @@
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn') || e.target.closest('.panel-card-chk')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2695,7 +2777,7 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn') || e.target.closest('.panel-card-chk')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2708,41 +2790,22 @@
         if (!pw) _pinnedWidget = null; // widget no longer exists
       }
 
-      // ── Selection: select-all checkbox (canonical via sharedPanel) ──
-      var S = window._sharedPanel;
-      S.wireSelectAll(container, 'wg-select-all-cb', 'panel-card-chk', null, function (count) {
-        _updateBulkBar(container, count);
-      });
-
-      // ── Bulk actions ──────────────────────────────────────────
-      // Bulk hide: hide all selected widgets
-      var bulkHideBtn = container.querySelector('#wg-bulk-hide');
-      if (bulkHideBtn) {
-        bulkHideBtn.addEventListener('click', function () {
-          var chked = container.querySelectorAll('.panel-card-chk.checked');
-          var vis = _loadVis();
-          chked.forEach(function (chk) {
-            var wid = chk.getAttribute('data-chk-id');
-            if (wid) vis[wid] = false;
-          });
-          _saveVis(vis);
-          _applyFloatingVis(vis);
-          _syncDashboard();
-          _render(container, opts);
-          _scrollGalleryToTop(container);
+      // ── Bulk visibility: Show all / Hide all ─────────────────────
+      // One-click actions that flip EVERY enabled, non-locked widget in
+      // the persisted visibility map (no selection required). Mirrors
+      // _softToggle's defense-in-depth: Pro-locked and plugin-unavailable
+      // widgets are never flipped, so a Basic user can't reveal Pro
+      // widgets by bulk action.
+      var showAllBtn = container.querySelector('#wg-show-all');
+      if (showAllBtn) {
+        showAllBtn.addEventListener('click', function () {
+          _setAllVisibility(container, opts, true);
         });
       }
-
-      // Bulk clear: deselect all
-      var bulkClearBtn = container.querySelector('#wg-bulk-clear');
-      if (bulkClearBtn) {
-        bulkClearBtn.addEventListener('click', function () {
-          container.querySelectorAll('.panel-card-chk.checked').forEach(function (chk) {
-            chk.classList.remove('checked');
-          });
-          var selectAllCb = container.querySelector('#wg-select-all-cb');
-          if (selectAllCb) selectAllCb.checked = false;
-          _updateBulkBar(container, 0);
+      var hideAllBtn = container.querySelector('#wg-hide-all');
+      if (hideAllBtn) {
+        hideAllBtn.addEventListener('click', function () {
+          _setAllVisibility(container, opts, false);
         });
       }
 

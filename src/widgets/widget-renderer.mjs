@@ -131,33 +131,16 @@
         + '<span class="wg-hero-stat">\ud83d\udfe2 <span class="wg-hero-stat-value">' + visibleCount + '</span> ' + S.t('widget.gallery.shown', 'shown') + '</span>'
         + '</div>'
         + '</div>'
-        // ── Toolbar: select-all + search ──
+        // ── Toolbar: bulk visibility actions + search ──
         + '<div class="wg-toolbar">'
-        + '<label class="panel-select-all-wrap" for="wg-select-all-cb">'
-        + '<input type="checkbox" id="wg-select-all-cb">'
-        + '<span id="wg-select-all-cb-label">' + S.t('widget.gallery.selectAll', 'Select all') + '</span>'
-        + '</label>'
+        + '<div class="wg-vis-actions" role="group" aria-label="' + S.t('widget.gallery.visibility', 'Visibility') + '">'
+        + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm wg-vis-action" id="wg-show-all" title="' + S.t('widget.gallery.showAll', 'Show all') + '"><span aria-hidden="true">\ud83d\udc41</span> ' + S.t('widget.gallery.showAll', 'Show all') + '</button>'
+        + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm wg-vis-action" id="wg-hide-all" title="' + S.t('widget.gallery.hideAll', 'Hide all') + '"><span aria-hidden="true">\ud83d\ude48</span> ' + S.t('widget.gallery.hideAll', 'Hide all') + '</button>'
+        + '</div>'
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">\ud83d\udd0d</span>'
         + '<input type="text" class="search-input-canonical" id="wg-search" placeholder="' + S.t('widget.gallery.searchPlaceholder', 'Filter widgets\u2026') + '" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '<button type="button" class="wg-search-clear is-hidden" id="wg-search-clear" aria-label="' + S.t('widget.gallery.clearSearch', 'Clear search') + '">\u2715</button>'
-        + '</div>'
-        + '</div>'
-        // ── Bulk action bar ──
-        // Hidden at 0 selected (no `show` class → .panel-bulk-bar default
-        // display:none). _updateBulkBar toggles the `show` class on the
-        // first selection; its primary button is state-aware — reads
-        // "Select" (disabled hint) at 0 selected, flips to "Hide" once
-        // the user picks widgets. Children are aligned via #wg-bulk-bar
-        // CSS in WidgetsPanel.html (36px count row matches the buttons).
-        + '<div class="panel-bulk-bar" id="wg-bulk-bar">'
-        + '<span class="panel-bulk-count"><span class="n" id="wg-bulk-count">0</span> ' + S.t('widget.gallery.selected', 'selected') + '</span>'
-        + '<div class="panel-bulk-actions">'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-hide" type="button" disabled>'
-        + '<span class="wg-bulk-ico" id="wg-bulk-hide-ico" aria-hidden="true">\u2705</span>'
-        + '<span id="wg-bulk-hide-label">' + S.t('widget.gallery.select', 'Select') + '</span>'
-        + '</button>'
-        + '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wg-bulk-clear" type="button" disabled>\u2715 ' + S.t('widget.gallery.clear', 'Clear') + '</button>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -268,8 +251,7 @@
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
 
-        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-selectable="true" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
-          + '<div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div>'
+        return '<div class="wg-card wg-card-enter' + (locked ? ' wg-card--locked' : '') + '" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" title="' + (locked ? lockHint : S.t('widget.gallery.previewHint', 'Click to preview \u2022 Toggle to show/hide')) + '">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
@@ -296,7 +278,6 @@
 
       if (activeCat !== 'all') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
-          + '<th style="width:40px"><span class="sr-only">' + S.t('widget.gallery.select', 'Select') + '</span></th>'
           + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -307,7 +288,6 @@
 
       if (groupBy === 'none') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
-          + '<th style="width:40px"><span class="sr-only">' + S.t('widget.gallery.select', 'Select') + '</span></th>'
           + '<th class="wg-th-icon" aria-label="' + S.t('widget.gallery.icon', 'Icon') + '"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">' + S.t('widget.gallery.widget', 'Widget') + '<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">' + S.t('widget.gallery.plugin', 'Plugin') + '<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -344,7 +324,9 @@
       groups.forEach(function (grp) {
         var collapsed = !!collapsedGroups[grp.cat];
         var groupCls = 'wg-group-head' + (collapsed ? ' collapsed' : '');
-        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="' + (showPluginCol ? 6 : 5) + '">'
+        // Grouped rows render exactly 4 cells (icon, name, category, on —
+        // no plugin column inside groups), so the head spans 4, not 5.
+        html += '<tr class="' + groupCls + '" data-group="' + grp.cat + '"><td colspan="4">'
           + '<span class="wg-group-ico">' + grp.icon + '</span>'
           + '<span class="wg-group-label">' + grp.label + '</span>'
           + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
@@ -375,8 +357,7 @@
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
-        return '<td class="wg-td-chk"><div class="panel-card-chk" data-chk-id="' + w.id + '"><span class="box">\u2713</span><input type="checkbox" aria-label="' + S.t('widget.gallery.select', 'Select') + ' ' + _escHtml(w.label) + ' ' + S.t('widget.gallery.widget', 'Widget') + '" ' + (locked ? 'disabled' : '') + '></div></td>'
-          + '<td class="wg-td-icon">' + w.icon + '</td>'
+        return '<td class="wg-td-icon">' + w.icon + '</td>'
           + '<td class="wg-td-name">' + w.label + proBadge + '</td>'
           + (showPluginCol ? '<td><span class="wg-plugin-label">' + (PLUGIN_LABELS[w.pluginId] || w.pluginId || '') + '</span></td>' : '')
           + '<td><span class="wg-td-cat">' + (CAT_ICONS[w.category] || '') + ' ' + (CAT_LABELS[w.category] || w.category) + '</span></td>'

@@ -77,6 +77,107 @@ function stripEsm(src) {
  *   (e.g., mocked services or window.getMarkup for PreferencesPanel).
  * @returns {{ window: object, document: object }}
  */
+function createMockElement(tagName) {
+  const el = {
+    tagName: (tagName || 'DIV').toUpperCase(),
+    _innerHTML: '',
+    _textContent: '',
+    children: [],
+    classList: {
+      _classes: new Set(),
+      add(c) { this._classes.add(c); },
+      remove(c) { this._classes.delete(c); },
+      contains(c) { return this._classes.has(c); },
+      toggle(c, v) { if (v === undefined) v = !this.contains(c); if (v) this.add(c); else this.remove(c); },
+    },
+    attributes: {},
+    setAttribute(k, v) { this.attributes[k] = String(v); },
+    getAttribute(k) { return this.attributes[k] !== undefined ? this.attributes[k] : null; },
+    removeAttribute(k) { delete this.attributes[k]; },
+    addEventListener(evt, fn) {
+      if (!this._listeners) this._listeners = {};
+      if (!this._listeners[evt]) this._listeners[evt] = [];
+      this._listeners[evt].push(fn);
+    },
+    dispatchEvent(event) {
+      const type = typeof event === 'string' ? event : (event && event.type);
+      if (this._listeners && this._listeners[type]) {
+        this._listeners[type].forEach(fn => fn.call(this, event));
+      }
+    },
+    querySelector(sel) {
+      const all = this.querySelectorAll(sel);
+      return all.length ? all[0] : null;
+    },
+    querySelectorAll(sel) {
+      // Basic selector matcher for test assertions
+      const results = [];
+      function walk(node) {
+        if (!node || !node.children) return;
+        for (const child of node.children) {
+          let match = false;
+          if (sel.startsWith('#') && child.getAttribute('id') === sel.slice(1)) match = true;
+          else if (sel.startsWith('.') && child.classList.contains(sel.slice(1))) match = true;
+          else if (sel.toLowerCase() === child.tagName.toLowerCase()) match = true;
+          if (match) results.push(child);
+          walk(child);
+        }
+      }
+      walk(this);
+      return results;
+    },
+    closest(sel) {
+      let curr = this;
+      while (curr) {
+        if (sel.startsWith('.') && curr.classList && curr.classList.contains(sel.slice(1))) return curr;
+        if (sel.startsWith('#') && curr.getAttribute && curr.getAttribute('id') === sel.slice(1)) return curr;
+        curr = curr.parentElement;
+      }
+      return null;
+    },
+    appendChild(child) {
+      if (child) { child.parentElement = this; this.children.push(child); }
+      return child;
+    },
+  };
+
+  Object.defineProperty(el, 'textContent', {
+    get() { return this._textContent || this._innerHTML; },
+    set(val) { this._textContent = String(val); this._innerHTML = String(val); }
+  });
+
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return this._innerHTML; },
+    set(val) {
+      this._innerHTML = String(val);
+      this._textContent = String(val);
+      // Parse basic HTML tags into child mock elements for querySelectorAll
+      this.children = [];
+      const tagRegex = /<([a-z0-9-]+)([^>]*)>/gi;
+      let match;
+      while ((match = tagRegex.exec(this._innerHTML)) !== null) {
+        const childTag = match[1];
+        const childAttrs = match[2];
+        const childEl = createMockElement(childTag);
+        childEl.parentElement = this;
+
+        const idMatch = /id=["']([^"']+)["']/i.exec(childAttrs);
+        if (idMatch) childEl.setAttribute('id', idMatch[1]);
+
+        const classMatch = /class=["']([^"']+)["']/i.exec(childAttrs);
+        if (classMatch) classMatch[1].split(/\s+/).forEach(c => c && childEl.classList.add(c));
+
+        const idxMatch = /data-idx=["']([^"']+)["']/i.exec(childAttrs);
+        if (idxMatch) childEl.setAttribute('data-idx', idxMatch[1]);
+
+        this.children.push(childEl);
+      }
+    }
+  });
+
+  return el;
+}
+
 function buildPanelSandbox(mockWindow) {
   const mockLocalStorage = {
     getItem: () => null,
@@ -84,21 +185,9 @@ function buildPanelSandbox(mockWindow) {
     removeItem: () => {},
   };
   const mockDocument = {
-    createElement: () => ({
-      _innerHTML: '',
-      set innerHTML(v) { this._innerHTML = v; },
-      get innerHTML() { return this._innerHTML; },
-      querySelector: () => null,
-      addEventListener: () => {},
-      appendChild: () => {},
-      setAttribute: () => {},
-      className: '',
-      textContent: '',
-    }),
-    // GearOptimizerPanel.getContent runs _injectCss() which appends a
-    // <style> to document.head (and the mount path touches body).
+    createElement: (tag) => createMockElement(tag),
     head: { appendChild: () => {} },
-    body: { appendChild: () => {} },
+    body: createMockElement('body'),
     getElementById: () => null,
     addEventListener: () => {},
   };
@@ -106,6 +195,7 @@ function buildPanelSandbox(mockWindow) {
   // throw. Panels that need richer service mocks (e.g., PreferencesPanel
   // needs window.getMarkup) pass them via the mockWindow argument.
   const defaultServiceStubs = {
+    Event: function (type) { this.type = type; },
     GearRepository: { getAll: () => [] },
     AstroEventsService: { getSunTimes: () => null },
     appDataStore: { getFavourites: () => [] },  // FavouritesPanel + DiscoveryPanel migration (data_driven_inversion_plan.md Step 4)
@@ -153,6 +243,7 @@ function loadPanel(file, mockWindow) {
     clearInterval: function () {},
     document: mock.document,
     window: mock.window,
+    Event: mock.window.Event,
     // Hoist the mock storage as a bare global too — panel mount paths
     // read `localStorage` directly (not window.localStorage), matching
     // the browser where the two are the same binding.
@@ -681,23 +772,34 @@ async function runTests() {
       'Feedback button routes through globalOpenAccountFeedbackModal');
   });
 
-  // ─── Preferences bulk actions toast keys (PR-N) ─────────────────────
-  // The Enable All / Disable All bulk actions show a confirmation toast
-  // (parity with the per-widget hide toast). The i18n keys must exist in
-  // the canonical dict with BOTH locales so the toast is never English-only.
-  await tester.group('Preferences: Enable All / Disable All toast i18n keys exist (en + es)', (t) => {
-    const canonDictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    for (const key of ['preferences.plugins.enableAll.toast', 'preferences.plugins.enableAll.toast.desc',
-      'preferences.plugins.disableAll.toast', 'preferences.plugins.disableAll.toast.desc']) {
-      const occurrences = (canonDictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "'", 'g')) || []).length;
-      t.assert(occurrences >= 2,
-        'canonical js/i18n-dict.mjs defines `' + key + '` in both en and es (found ' + occurrences + ')');
+  // ─── GearClosetPanel bulk selection deduplication (PR-GC) ─────────
+  await tester.group('GearClosetPanel: Bulk selection deduplicates items across Grid and Table views', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Carry (Stops / Static) ⛺' },
+        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Carry (Stops / Static) ⛺' },
+      ],
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    t.assert(gcObj && typeof gcObj.mount === 'function', 'GearClosetPanel exposes mount()');
+
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const selectAllBtn = slotEl.querySelector('#gc-bulk-select-all');
+    t.assert(selectAllBtn !== null, 'Bulk select-all checkbox exists in DOM');
+
+    // Simulate select-all check
+    if (selectAllBtn) {
+      selectAllBtn.checked = true;
+      selectAllBtn.dispatchEvent({ type: 'change' });
     }
-    // The bulk handler actually fires the toast through the shared helper.
-    t.assert(preferencesHtml.indexOf('globalShowToast') !== -1,
-      'PreferencesPanel bulk handler references globalShowToast');
-    t.assert(/enableAll\.toast/.test(preferencesHtml),
-      'PreferencesPanel bulk handler references the enableAll.toast key');
+
+    const bulkCountEl = slotEl.querySelector('#gc-bulk-count');
+    t.assert(bulkCountEl !== null, 'Bulk count element exists');
+    t.assert(bulkCountEl && bulkCountEl.textContent === '2',
+      `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
   });
 
   const ok = tester.report();

@@ -1857,11 +1857,11 @@ async function runTests() {
     t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    // P5.0-refresh: DEPLOYED_PINNED_TOP (td-back) + DEPLOYED_TABS (5) +
-    // DEPLOYED_PINNED_BOTTOM (exit-dashboard) = 7 rail tabs total.
-    t.assert(tabRoleMatches.length === 7,
-      `rail renders exactly 7 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'active', 'journal', 'summary', 'exit-dashboard']) {
+    // P5.0-refresh: DEPLOYED_PINNED_TOP (td-back) + DEPLOYED_TABS (6) +
+    // DEPLOYED_PINNED_BOTTOM (exit-dashboard) = 8 rail tabs total.
+    t.assert(tabRoleMatches.length === 8,
+      `rail renders exactly 8 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'map', 'active', 'journal', 'summary', 'exit-dashboard']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
@@ -1887,12 +1887,13 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    // P2.10-refresh: PINNED_TOP (overview) + FALLBACK_DASHBOARD_TABS (17) +
-    // PINNED_BOTTOM (preferences) = 19 dashboard rail tabs in fallback mode.
-    // (lifetime split: stats + achievements are separate tabs).
-    t.assert(tabRoleMatches.length === 19,
-      `dashboard rail renders exactly 19 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'saved-routes', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'achievements', 'map', 'discovery', 'skytime', 'widgets', 'gear-closet2', 'preferences']) {
+    // P2.10-refresh: PINNED_TOP (overview) + FALLBACK_DASHBOARD_TABS (16) +
+    // PINNED_BOTTOM (preferences) = 18 dashboard rail tabs in fallback mode.
+    // (lifetime split: stats + achievements are separate tabs;
+    // gear-closet2 panel removed 2026-08).
+    t.assert(tabRoleMatches.length === 18,
+      `dashboard rail renders exactly 18 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'saved-routes', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'achievements', 'map', 'discovery', 'skytime', 'widgets', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
@@ -1923,6 +1924,10 @@ async function runTests() {
       'RailMounts preserves the window.globalShowPanel contract so deployed tabs route through the inspector panel system');
     t.assert(showLog.length === 0,
       'after mounting, no clicks have happened yet (showLog should be empty)');
+    t.assert(container._innerHTML.includes('data-tab="map"'),
+      'deployed rail includes the Route Map tab');
+    t.assert(container._innerHTML.includes('data-tab="map"'),
+      'deployed rail includes the Route Map tab');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
@@ -2144,6 +2149,45 @@ async function runTests() {
       'sidebar_priority_map=5 reorders map before trip-designer in the fallback path');
     t.assert(reordered[0].id === 'overview' && reordered[reordered.length - 1].id === 'preferences',
       'pinned tabs (overview / preferences) stay at the edges after priority reorder');
+
+    // (e) Category contract: plugin metadata, not tab IDs, determines the
+    // section heading and the tabs beneath it. This runtime smoke test uses
+    // two categories with interleaved priorities so the grouping behavior is
+    // observable in generated rail markup.
+    const categoryPlugins = [
+      { id: 'alpha', category: 'Alpha Group', desc: 'Tactical alpha description', tier: 'basic', surfaces: { sidebar: [
+        { mode: 'dashboard', tab: 'alpha-tab', label: 'Alpha', priority: 20 },
+      ] } },
+      { id: 'beta', category: 'Beta Group', tier: 'basic', surfaces: { sidebar: [
+        { mode: 'dashboard', tab: 'beta-tab', label: 'Beta', priority: 10 },
+      ] } },
+    ];
+    const categorySb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
+    categorySb.window.globalGetAllPlugins = () => categoryPlugins;
+    categorySb.window.globalGetUserTier = () => 'basic';
+    categorySb.window.globalIsPluginEnabled = () => true;
+    vm.runInContext(combined, categorySb);
+    categorySb.window.globalGetAllPlugins = () => categoryPlugins;
+    categorySb.window.globalGetUserTier = () => 'basic';
+    categorySb.window.globalIsPluginEnabled = () => true;
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      categorySb
+    );
+    categorySb.globalShellMode.set('dashboard');
+    const categoryContainer = buildMockContainer('shell-rail');
+    categorySb.globalMountRail(categoryContainer);
+    const categoryHtml = categoryContainer._innerHTML;
+    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') !== -1
+      && categoryHtml.indexOf('aria-label="Beta Group"') !== -1,
+      'dashboard rail headings come from plugin.category values');
+    t.assert(categoryHtml.indexOf('aria-label="Beta Group"') < categoryHtml.indexOf('data-tab="beta-tab"'),
+      'category heading precedes its plugin tab');
+    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
+      'second category heading precedes its plugin tab');
+    t.assert(categoryHtml.includes('Tactical alpha description'),
+      'dashboard rail renders plugin description as tab subtext');
   });
 
   // ─── 24d. Configurable sidebar: state keys, classes, edge affordances ──
@@ -2177,6 +2221,8 @@ async function runTests() {
       'index-shell.html includes SidebarState.mjs before RailMounts.mjs');
     t.assert(shellHtml.includes('--shell-rail-w'),
       'Shell.html uses the --shell-rail-w rail-width single source of truth');
+    t.assert(/sidebar-labels\.active-new-shell[\s\S]*--shell-rail-w:\s*284px/.test(shellHtml),
+      'labels mode widens the rail to the mockup-sized 284px layout');
     for (const cls of ['sidebar-labels', 'sidebar-auto-hide', 'sidebar-disabled']) {
       t.assert(shellHtml.includes('.' + cls), `Shell.html has the .${cls} sidebar-configuration rule`);
     }
@@ -2201,15 +2247,49 @@ async function runTests() {
       'peek tab click handler does NOT pin the sidebar (click-to-pin removed)');
     t.assert(railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-tab-label'),
       'Rail.html shows icon labels when .sidebar-labels is active');
+    t.assert(/sidebar-labels #shell-rail \.rail-section-label[\s\S]*width: calc\(100% - 28px\)[\s\S]*margin: 7px 14px 3px/.test(railHtml),
+      'labels mode renders full-width readable category headings with tighter mockup spacing');
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml),
+      'labels mode gives two-line plugin rows a 44px readable height');
+    t.assert(/sidebar-labels #shell-rail \.rail-icon-wrap\s*\{[\s\S]*height: 22px/.test(railHtml)
+      && /rail-icon-wrap > \[aria-hidden="true"\][\s\S]*width: 20px[\s\S]*height: 20px/.test(railHtml),
+      'labels mode uses a tighter icon/badge row without shrinking the button target');
+    t.assert(/#shell\.sidebar-labels #shell-rail \.rail-tablist-scroll\s*\{[\s\S]*gap: 0/.test(railHtml)
+      && railHtml.includes('rail-tablist-scroll > li.rail-section-label + li'),
+      'labels-mode navigation gap is removed without changing compact mode rhythm');
+    t.assert(railHtml.includes('.rail-tab .rail-icon-wrap > [aria-hidden="true"]'),
+      'labels-mode icon tile styling does not accidentally style the Dashboard chevron');
+    t.assert(railHtml.includes('.rail-tab .rail-tab-copy')
+      && railHtml.includes('.rail-tab .rail-tab-subtext')
+      && railHtml.includes('justify-content: flex-start !important')
+      && railHtml.includes('align-self: flex-start !important')
+      && railHtml.includes('padding-top: 0 !important')
+      && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: flex-start !important[\s\S]*margin-top: 0 !important/.test(railHtml)
+      && railMountsSrc.includes('rail-tab-subtext'),
+      'labels mode provides a compact top-aligned plugin-catalogue subtext line');
     t.assert(railHtml.includes('.rail-section-label')
       && railHtml.includes('rail-section-label-short')
-      && railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips'),
-      'Rail.html styles expanded section labels and a subtle compact grouping marker');
+      && railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
+      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label::before[\s\S]*width: 100%[\s\S]*height: 1px[\s\S]*flex: 0 0 100%/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label::after[\s\S]*display: none/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\)[\s\S]*rail-section-label\s*\{[\s\S]*margin: 2px 8px 0/.test(railHtml)
+      && railHtml.includes('rail-tablist-scroll > .rail-section-label')
+      && railHtml.includes('margin-bottom: -2px')
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-tablist-scroll\s*\{[\s\S]*gap: 1px/.test(railHtml),
+      'Rail.html uses a subtle compact horizontal divider with tight following spacing');
+    t.assert(/#shell:not\(\.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*min-height: 4px[\s\S]*margin: 2px 8px 0/.test(railHtml)
+      && /#shell:not\(\.sidebar-labels\) #shell-rail \.rail-separator\s*\{[\s\S]*margin: 2px 12px/.test(railHtml),
+      'icon-only mode keeps category rules and separators close to adjacent buttons');
     t.assert(railMountsSrc.includes('rail-section-label-full')
-      && railMountsSrc.includes("sectionLabelHtml('Command center', 'CC'")
-      && railMountsSrc.includes("sectionLabelHtml('Plan & prepare', 'PP'")
-      && railMountsSrc.includes("sectionLabelHtml('Explore & review', 'ER'"),
-      'RailMounts renders named dashboard sections instead of empty grouping gaps');
+      && railMountsSrc.includes('categoryGroupsHtml')
+      && railMountsSrc.includes('tab.category')
+      && railMountsSrc.includes('tab.subtext')
+      && railMountsSrc.includes("sectionLabelHtml(group.category)"),
+      'RailMounts derives dashboard section headings from tab plugin categories');
+    t.assert(!railMountsSrc.includes("tab.section === 'plan'")
+      && !railMountsSrc.includes("sectionLabelHtml('Plan & prepare'")
+      && !railMountsSrc.includes("sectionLabelHtml('Explore & review'"),
+      'RailMounts no longer hardcodes Plan/Explore sidebar sections');
     t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
       && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
       && railHtml.includes('position: static !important')

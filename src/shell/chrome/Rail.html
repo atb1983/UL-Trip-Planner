@@ -441,6 +441,16 @@
   #shell-rail .rail-section-label-short { display: none; }
   #shell.sidebar-labels #shell-rail .rail-section-label {
     display: flex;
+    width: calc(100% - 28px);
+    min-height: 18px;
+    margin: 7px 14px 3px;
+    gap: 9px;
+    color: var(--text-secondary, #90a2bc);
+    font-size: 9px;
+    letter-spacing: 1.35px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-section-label::after {
+    background: linear-gradient(90deg, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent);
   }
   #shell.sidebar-labels #shell-rail .rail-section-label-full {
     display: inline;
@@ -453,48 +463,59 @@
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label {
     display: flex;
     justify-content: center;
-    width: 30px;
-    min-height: 8px;
-    margin: 7px auto 5px;
+    width: calc(100% - 16px);
+    min-height: 4px;
+    margin: 2px 8px 0;
     color: transparent;
     font-size: 0;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::before {
     content: "";
-    width: 4px;
-    height: 4px;
-    flex: 0 0 4px;
-    border-radius: 50%;
-    background: var(--shell-chroma, #06b6d4);
+    width: 100%;
+    height: 1px;
+    flex: 0 0 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .3), rgba(56, 189, 248, .16), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent), color-mix(in srgb, #38bdf8 16%, transparent), transparent);
     opacity: .72;
-    box-shadow: 0 0 8px color-mix(in srgb, var(--shell-chroma, #06b6d4) 45%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--shell-chroma, #06b6d4) 28%, transparent);
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label::after {
-    display: block;
-    height: 1px;
-    flex: 1;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent), transparent);
+    display: none;
   }
   #shell:not(.sidebar-labels) #shell-rail .rail-section-label-short {
     display: none;
   }
 
   /* ── Sidebar labels mode (td_sidebar_labels) ───────────────────────
-     When the user enables "Show labels", the rail widens (~180px via
+     When the user enables "Show labels", the rail widens (~284px via
      Shell.html --shell-rail-w) and each tab lays out icon + text instead
      of a centered icon-only pill. The base .rail-tab-label is visually
      hidden; this override restores it as real inline text and flips the
-     tab to a horizontal (icon-first) layout with a comfortable gap.
-     Tabs stay 44px min-height so the touch target contract holds. */
+     tab to a horizontal (icon-first) layout. Plugin descriptions render
+     as a second line of subtext below each label.
+     Rows use a 44px floor so both lines remain readable. */
   #shell.sidebar-labels #shell-rail .rail-tab {
     justify-content: flex-start !important;
     gap: 8px !important;
     min-height: 44px !important;
-    padding: 0 10px !important;
+    padding: 3px 12px !important;
+    border-left-color: transparent !important;
+    border-radius: 13px !important;
+    text-align: left !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab:hover {
+    border-left-color: transparent !important;
+    transform: translateX(2px);
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] {
+    border-left-color: transparent !important;
+    border: 1px solid rgba(56, 189, 248, .25) !important;
+    background: linear-gradient(90deg, rgba(56, 189, 248, .16), rgba(56, 189, 248, .045)) !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] {
-    min-height: 62px !important;
-    padding: 9px 10px !important;
+    min-height: 70px !important;
+    padding: 10px 14px !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy {
     display: flex;
@@ -528,8 +549,10 @@
        destination-specific wrapper colors while placing the badge directly
        after the icon in labels mode. */
     display: inline-flex !important;
+    align-self: flex-start !important;
+    margin-top: 0 !important;
     width: auto !important;
-    height: 28px !important;
+    height: 22px !important;
     flex: 0 0 auto !important;
     gap: 6px !important;
     border-color: transparent !important;
@@ -538,13 +561,15 @@
   }
   /* The wrapper remains the color anchor in labels mode; the icon gets a
      visible tactile tile so the group does not flatten into plain text. */
-  #shell.sidebar-labels #shell-rail .rail-tab [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+    width: 20px !important;
+    height: 20px !important;
     border: 1px solid rgba(148, 163, 184, .16) !important;
-    border-radius: 9px !important;
+    border-radius: 7px !important;
     background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035)) !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, .08) !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap > [aria-hidden="true"] {
     border-color: rgba(85, 224, 177, .42) !important;
     background: linear-gradient(145deg, rgba(85, 224, 177, .22), rgba(56, 189, 248, .1)) !important;
   }
@@ -554,12 +579,42 @@
     height: 34px;
     flex-basis: 34px;
   }
+  /* Keep the compact labels rhythm on desktop while retaining the full
+     touch target on narrow screens. The hit area is intentionally restored
+     at the mobile breakpoint below. */
+  @media (max-width: 480px) {
+    #shell.sidebar-labels #shell-rail .rail-tab {
+      min-height: 44px !important;
+      padding-block: 3px !important;
+    }
+    #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+      width: 28px !important;
+      height: 28px !important;
+    }
+  }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-badge {
     position: static !important;
     right: auto !important;
     bottom: auto !important;
     margin: 0 !important;
     flex: 0 0 auto !important;
+  }
+  #shell-rail .rail-tab-copy,
+  #shell-rail .rail-tab-subtext {
+    display: none;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    align-self: flex-start !important;
+    gap: 1px !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    overflow: hidden !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-label {
     position: static !important;
@@ -573,12 +628,27 @@
     border: 0 !important;
     font-size: 11px !important;
     font-weight: 600 !important;
-    line-height: 1 !important;
+    line-height: 1.15 !important;
     text-align: left !important;
     flex: 1 !important;
     min-width: 0 !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-subtext {
+    display: block !important;
+    width: 100% !important;
+    overflow: hidden !important;
+    color: var(--text-tertiary, #64748b) !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-tab-subtext {
+    color: var(--text-secondary, #94a3b8) !important;
   }
   /* The badge now flows directly after the icon and before the label. */
 
@@ -595,7 +665,7 @@
   #shell-rail .rail-separator {
     list-style: none;
     height: 1px;
-    margin: 8px 12px;
+    margin: 5px 12px;
     padding: 0;
     pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .42), rgba(56, 189, 248, .16), transparent) !important;
@@ -629,6 +699,40 @@
      available height. */
   #shell-rail .rail-tablist-scroll {
     gap: 6px !important;
+  }
+  /* Labels mode follows the mockup's denser navigation rhythm. Compact
+     mode uses a tight 1px rhythm, while labels mode removes the
+     inter-button gap entirely. */
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll {
+    gap: 0 !important;
+  }
+  /* Icon-only mode has no visible category title, only the horizontal rule.
+     Keep that rule close to its neighboring buttons so a category change
+     never reads as a large empty block. */
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll {
+    gap: 1px !important;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label {
+    min-height: 4px;
+    margin: 2px 8px 0;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-tablist-scroll > .rail-section-label + li {
+    margin-top: -1px;
+  }
+  #shell:not(.sidebar-labels) #shell-rail .rail-separator {
+    margin: 2px 12px;
+  }
+  /* Section headings sit closer to the first destination than ordinary
+     tabs: the flex gap is reduced at this seam without changing the
+     comfortable rhythm between navigation buttons. */
+  #shell-rail .rail-tablist-scroll > .rail-section-label {
+    margin-bottom: -2px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > .rail-section-label {
+    margin-bottom: -1px;
+  }
+  #shell.sidebar-labels #shell-rail .rail-tablist-scroll > li.rail-section-label + li {
+    margin-top: -1px;
   }
   #shell-rail .rail-tablist-scroll > li {
     flex: 0 0 auto !important;

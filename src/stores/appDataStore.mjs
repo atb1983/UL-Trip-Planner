@@ -134,11 +134,29 @@ var appDataStore = (function () {
     return preloadAppData();
   }
 
+  function getGearList() {
+    try {
+      if (typeof window !== 'undefined') {
+        if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
+        var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (Array.isArray(p)) {
+            window.cachedGearItems = p;
+            return p;
+          }
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
   // ── Frozen API ───────────────────────────────────────────────────────────
 
   return {
     preloadAppData: preloadAppData,
     getFavourites: getFavourites,
+    getGearList: getGearList,
     subscribe: subscribe,
     refresh: refresh
   };
