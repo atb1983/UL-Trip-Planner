@@ -267,9 +267,13 @@ function buildPanelSandbox(mockWindow) {
  *
  * @param {string} file - e.g., 'MapPanel.mjs'
  * @param {object} [mockWindow] - extra window properties for the sandbox
+ * @param {string[]} [preloadFiles] - source files (relative to __dirname)
+ *   to run in the same sandbox BEFORE the panel, so panels that compose
+ *   shared components (e.g. SetLocationPanel → SetLocationPicker.mjs)
+ *   have the component globals available at load time.
  * @returns {object} the populated window
  */
-function loadPanel(file, mockWindow) {
+function loadPanel(file, mockWindow, preloadFiles) {
   const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
   const mock = buildPanelSandbox(mockWindow);
   const sandbox = {
@@ -289,6 +293,11 @@ function loadPanel(file, mockWindow) {
     localStorage: mock.window.localStorage,
   };
   vm.createContext(sandbox);
+  // Preload shared components the panel composes (same sandbox window).
+  (preloadFiles || []).forEach((rel) => {
+    const compSrc = fs.readFileSync(path.join(__dirname, rel), 'utf8');
+    vm.runInContext(stripEsm(compSrc), sandbox);
+  });
   vm.runInContext(stripEsm(src), sandbox);
   return sandbox.window;
 }
@@ -337,7 +346,11 @@ async function runTests() {
       { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
       { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null },
       { file: 'ProfilePanel.mjs',          global: 'ProfilePanel',          ctaId: 'profile-panel-open-full' },
-      { file: 'SetLocationPanel.mjs',      global: 'SetLocationPanel',      ctaId: null },
+      // SetLocationPanel is a THIN ADAPTER over the canonical
+      // SetLocationPicker component — preload the component into the
+      // sandbox so getContent({}) delegates instead of failing.
+      { file: 'SetLocationPanel.mjs',      global: 'SetLocationPanel',      ctaId: null,
+        preload: ['../components/SetLocationPicker.mjs'] },
     ];
 
     // CrewPanel (07-28, cc4d7bc): refactored to an async mount-only panel
@@ -364,7 +377,7 @@ async function runTests() {
       const mockWindow = (p.file === 'PreferencesPanel.mjs')
         ? { getMarkup: () => preferencesMockMarkup }
         : undefined;
-      const win = loadPanel(p.file, mockWindow);
+      const win = loadPanel(p.file, mockWindow, p.preload);
 
       // 1. Panel object attached to window.
       const panelObj = win[p.global];
@@ -458,11 +471,15 @@ async function runTests() {
         t.assert(/mapLeaflet\.openReadOnlyLocationsMap/.test(favouritesSrc),
           'FavouritesPanel prefers the shared read-only multi-location map helper');
         t.assert(/function _startAddLocation/.test(favouritesSrc)
-          && /globalOpenSetLocationSubpanel\(\{/.test(favouritesSrc)
-          && /onConfirm:/.test(favouritesSrc)
-          && /addMode\s*:\s*true/.test(favouritesSrc),
-          'Add Location routes through the canonical globalOpenSetLocationSubpanel opener in add mode (onConfirm + addMode:true)');
-        // Set-home (hero pill) also delegates to the canonical opener — the
+          && /openSubPanel\('fav-add'/.test(favouritesSrc)
+          && /_buildAddLocationForm/.test(favouritesSrc)
+          && /_bindAddLocationForm/.test(favouritesSrc)
+          && /globalGetSetLocationPickerHtml/.test(favouritesSrc)
+          && /globalInitSetLocationPicker/.test(favouritesSrc)
+          && /_savePlace\(updated/.test(favouritesSrc)
+          && favouritesSrc.indexOf('addMode') === -1,
+          'Add Location is a ONE-PANEL Favourites flow: canonical SetLocationPicker surface + own category/notes/description fields (extraHtml), saving directly via _savePlace (no SetLocationPanel reuse, no Location Details detour)');
+        // Set-home (hero pill) delegates to the canonical opener — the
         // hand-rolled fav-setloc subpanel (inline html + direct
         // td_home_location write) and the per-panel poll copy are gone.
         t.assert(/globalOpenSetLocationSubpanel\(\{/.test(favouritesSrc)
@@ -827,9 +844,140 @@ async function runTests() {
       'Discovery bulk bar matches the colourful glass treatment (cyan/purple washes, cyan border, no flat black)');
   });
 
+  // ─── Canonical SetLocationPicker component contract ────────────────
+  // The WHOLE sl-root surface (status card, smart input, validation,
+  // chips, map preview, footer) is a shared, prefix-isolated component
+  // that panels compose with their own title/fields/actions. This is the
+  // user's canonical-component hierarchy: SetLocationPanel and the
+  // Favourites add flow both consume it; neither reuses the other panel.
+  await tester.group('SetLocationPicker: canonical shared picker surface component', (t) => {
+    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+
+    // Three-global contract, exposed on window (module include).
+    t.assert(pickerSrc.indexOf('window.globalGetSetLocationPickerHtml = globalGetSetLocationPickerHtml') !== -1
+      && pickerSrc.indexOf('window.globalInitSetLocationPicker = globalInitSetLocationPicker') !== -1
+      && pickerSrc.indexOf('window.globalDestroySetLocationPicker = globalDestroySetLocationPicker') !== -1,
+      'component exposes the three-global contract (html / init / destroy) on window');
+
+    // Full surface coverage — every sl-* block of the pasted sl-root DOM.
+    t.assert(/sl-header/.test(pickerSrc)
+      && /sl-status" id="' \+ id\('status'\)/.test(pickerSrc)
+      && /sl-input-card/.test(pickerSrc)
+      && /sl-validation-row/.test(pickerSrc)
+      && /sl-chips-section/.test(pickerSrc)
+      && /sl-map-preview/.test(pickerSrc)
+      && /sl-footer/.test(pickerSrc),
+      'component renders the full picker surface (header, status, input, validation, chips, map preview, footer)');
+
+    // Prefix isolation — every id derives from the caller's prefix.
+    t.assert(/var id = function \(suffix\) { return prefix \+ '-' \+ suffix; };/.test(pickerSrc)
+      && /var prefix = opts\.prefix \|\| 'setloc';/.test(pickerSrc),
+      'component prefixes all ids from opts.prefix (default setloc)');
+
+    // Extension seams: panels pass their own title/icon + extra fields +
+    // apply action — the component never knows about favourites or home.
+    t.assert(/extraHtml/.test(pickerSrc)
+      && /revealExtra/.test(pickerSrc)
+      && /callbacks\.onApply/.test(pickerSrc)
+      && /applyLabel/.test(pickerSrc),
+      'component exposes the composition seams (extraHtml slot, revealExtra, onApply, applyLabel)');
+
+    // GENERIC chrome: other panels can reuse the picker with their own
+    // header/footer markup, classes, or hide the chrome entirely.
+    t.assert(/headerHtml/.test(pickerSrc)
+      && /footerHtml/.test(pickerSrc)
+      && /showHeader/.test(pickerSrc)
+      && /showFooter/.test(pickerSrc)
+      && /rootClass/.test(pickerSrc)
+      && /headerClass/.test(pickerSrc)
+      && /footerClass/.test(pickerSrc),
+      'component exposes generic chrome overrides (rootClass/headerClass/footerClass + headerHtml/footerHtml + showHeader/showFooter)');
+    t.assert(/var headerClass = opts\.headerClass \|\| 'sl-header';/.test(pickerSrc)
+      && /var footerClass = opts\.footerClass \|\| 'sl-footer';/.test(pickerSrc),
+      'default chrome classes stay sl-header / sl-footer (structured path unchanged)');
+    t.assert(/if \(showHeader\) {/.test(pickerSrc)
+      && /if \(headerHtml\) {/.test(pickerSrc)
+      && /if \(showFooter\) {/.test(pickerSrc)
+      && /if \(footerHtml\) {/.test(pickerSrc),
+      'custom header/footer markup wins over the structured title/apply path, with show toggles');
+
+    // Canonical helpers moved into the component (shared by all panels).
+    t.assert(/function _statusLine/.test(pickerSrc)
+      && /function _stripGeocoderFallbackName/.test(pickerSrc)
+      && /function _isCoordLikeName/.test(pickerSrc)
+      && /function _buildChipData/.test(pickerSrc)
+      && /HISTORY_KEY = 'setloc_history'/.test(pickerSrc),
+      'canonical status-line dedup + chips/history helpers live in the component');
+
+    // destroy() cleans up (timer + map rescue + registry entry).
+    t.assert(/destroy: function \(\)/.test(pickerSrc)
+      && /clearTimeout\(previewMapTimer\)/.test(pickerSrc)
+      && /_instances\[prefix\] === api/.test(pickerSrc),
+      'api.destroy clears the preview timer and deregisters the instance');
+
+    // No favourite/home WRITE knowledge in the component (hierarchy
+    // guard). It READS favourite/discovery places for suggestion chips
+    // (canonical, read-only) but never saves favourites or home.
+    t.assert(pickerSrc.indexOf('_savePlace') === -1
+      && pickerSrc.indexOf('user_location_coords') === -1
+      && pickerSrc.indexOf('_writeHome') === -1
+      && pickerSrc.indexOf('td_home_location') === -1,
+      'component never writes favourites or home persistence (panels own the writes)');
+
+    // No dead helpers left over from the panel extraction.
+    t.assert(pickerSrc.indexOf('function _rescuePreviewMap') === -1,
+      'dead _rescuePreviewMap helper removed (mount/destroy call rescueMapModal directly)');
+
+    // The component CSS is the single source of the sl-* surface styles.
+    const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    t.assert(pickerCss.indexOf('.sl-extra-fields') !== -1
+      && pickerCss.indexOf('.sl-extra-fields.revealed') !== -1,
+      'extra-fields slot styles live in the component CSS (hidden until revealed)');
+    t.assert(pickerCss.indexOf('.sl-root') !== -1
+      && pickerCss.indexOf('.sl-map-preview') !== -1
+      && pickerCss.indexOf('.sl-apply') !== -1,
+      'component CSS owns the canonical sl-* surface (root, map preview, apply)');
+
+    // Click-to-expand read-only map overlay: the live preview is the
+    // shared #map-view-modal singleton — expanding moves the SAME modal
+    // to <body> as a fullscreen read-only overlay, collapsing moves it
+    // back. No second Leaflet boot.
+    t.assert(/sl-map-expand-btn/.test(pickerSrc)
+      && /sl-map-preview-expandable/.test(pickerSrc)
+      && /expandPreviewMap\(\)/.test(pickerSrc)
+      && /collapsePreviewMap\(\)/.test(pickerSrc)
+      && /onExpandKeydown/.test(pickerSrc)
+      && /_expandInlineMapStyles/.test(pickerSrc)
+      && /_collapseInlineMapStyles/.test(pickerSrc),
+      'component expands the shared inline map into a fullscreen read-only overlay (expand/collapse + Escape)');
+    // Expand affordance is gated by the map plugin: it renders only when
+    // mapEnabled. Verified functionally through the sandboxed generator
+    // (not a whitespace-sensitive source regex).
+    const expandGateWin = loadPanel('SetLocationPanel.mjs', undefined, ['../components/SetLocationPicker.mjs']);
+    const expandHtml = expandGateWin.globalGetSetLocationPickerHtml({ prefix: 'x', mapEnabled: true });
+    const noExpandHtml = expandGateWin.globalGetSetLocationPickerHtml({ prefix: 'x', mapEnabled: false });
+    t.assert(expandHtml.indexOf('sl-map-expand-btn') !== -1 && expandHtml.indexOf('x-map-expand') !== -1,
+      'expand affordance renders when the map plugin is enabled');
+    t.assert(noExpandHtml.indexOf('sl-map-expand-btn') === -1 && noExpandHtml.indexOf('x-map-expand') === -1,
+      'expand affordance is omitted when the map plugin is disabled');
+    t.assert(pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-actions-ctrl') !== -1
+      && pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-ctx-popover') !== -1,
+      'expanded overlay keeps the map read-only (editing chrome stays hidden outside the container)');
+    t.assert(pickerCss.indexOf('.sl-map-expand-close') !== -1
+      && pickerCss.indexOf('.sl-map-expand-btn') !== -1
+      && pickerCss.indexOf('.sl-map-preview-expandable') !== -1,
+      'expand affordance + injected close button are styled in the component CSS');
+
+    // The old panel css file is gone — no duplicate source of truth.
+    t.assert(!fs.existsSync(path.join(__dirname, 'SetLocationPanel.css')),
+      'SetLocationPanel.css is removed (styles moved to SetLocationPicker.css)');
+  });
+
   // ─── Set Location map-plugin gate regression ────────────────────────
+  // The canonical SetLocationPicker component owns the map control gate;
+  // SetLocationPanel delegates getContent to it (preloaded in the sandbox).
   await tester.group('SetLocationPanel map control follows plugin enablement', (t) => {
-    const enabledWin = loadPanel('SetLocationPanel.mjs');
+    const enabledWin = loadPanel('SetLocationPanel.mjs', undefined, ['../components/SetLocationPicker.mjs']);
     const enabledHtml = enabledWin.SetLocationPanel.getContent({});
     t.assert(enabledHtml.indexOf('id="setloc-map"') !== -1,
       'map control is rendered when the map plugin is enabled');
@@ -839,15 +987,16 @@ async function runTests() {
       setItem: () => {},
       removeItem: () => {},
     };
-    const disabledWin = loadPanel('SetLocationPanel.mjs', { localStorage: disabledStorage });
+    const disabledWin = loadPanel('SetLocationPanel.mjs', { localStorage: disabledStorage }, ['../components/SetLocationPicker.mjs']);
     const disabledHtml = disabledWin.SetLocationPanel.getContent({});
     t.assert(disabledHtml.indexOf('id="setloc-map"') === -1,
       'map control is omitted when the map plugin is disabled');
 
     // The legacy unscoped `_forms.css` rule applies `margin-top: 10px` to
     // every button, which pushes the status edit glyph off the flex center
-    // line. The panel must reset it (AGENTS.md §5.2 flex-row alignment).
-    const setLocCss = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.css'), 'utf8');
+    // line. The shared picker must reset it (AGENTS.md §5.2 flex-row
+    // alignment).
+    const setLocCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
     t.assert(/\.sl-status-edit \{[\s\S]*?margin: 0 0 0 auto;/.test(setLocCss)
       && /\.sl-status-edit \{[\s\S]*?display: inline-flex; align-items: center; justify-content: center;/.test(setLocCss),
       'status edit button is vertically centered (legacy margin-top leak reset + inline-flex)');
@@ -860,7 +1009,9 @@ async function runTests() {
   // "(no-server-geocoder) 38.9839, -3.9305" (server.js reverseGeocode
   // fallback). The status card must render the coordinate pair exactly
   // once and must not leak the internal marker — matching how
-  // FavouritesPanel treats that fallback name as non-friendly.
+  // FavouritesPanel treats that fallback name as non-friendly. The dedup
+  // logic lives in the canonical SetLocationPicker component (the panel
+  // passes the home through to it).
   await tester.group('SetLocationPanel: no-server-geocoder name never duplicates coords', (t) => {
     const storage = {
       getItem: (key) => {
@@ -871,7 +1022,7 @@ async function runTests() {
       setItem: () => {},
       removeItem: () => {},
     };
-    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage });
+    const win = loadPanel('SetLocationPanel.mjs', { localStorage: storage }, ['../components/SetLocationPicker.mjs']);
     const html = win.SetLocationPanel.getContent({});
     const coordHits = html.match(/38\.9839, -3\.9305/g) || [];
     t.assert(coordHits.length === 1,
@@ -890,7 +1041,7 @@ async function runTests() {
       setItem: () => {},
       removeItem: () => {},
     };
-    const namedWin = loadPanel('SetLocationPanel.mjs', { localStorage: namedStorage });
+    const namedWin = loadPanel('SetLocationPanel.mjs', { localStorage: namedStorage }, ['../components/SetLocationPicker.mjs']);
     const namedHtml = namedWin.SetLocationPanel.getContent({});
     t.assert(namedHtml.indexOf('Madrid &middot; 38.9839, -3.9305') !== -1,
       'a real place name still renders as "Name · coords"');
@@ -902,33 +1053,38 @@ async function runTests() {
   // editable), the CTA reads "Save as favourite" instead of the picker's
   // "Use this location", and the picked location is handed back via the
   // return-only onConfirm path — the home location is never touched.
-  await tester.group('SetLocationPanel: add mode starts blank + editable with a favourite-save CTA', (t) => {
+  // ─── SetLocationPanel stays a pure show/set-home picker ─────────────
+  // The Favourites "Add Location" flow is OWNED by Favourites (it composes
+  // the shared LocationInput component + its own fields) — the
+  // SetLocationPanel must never grow add-mode/return-only machinery or
+  // favourite fields (user directive on the shared-components hierarchy).
+  await tester.group('SetLocationPanel: pure show/set-home (no add-mode or favourite fields)', (t) => {
     const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
-    t.assert(/var addMode = !!\(props && props.addMode\);/.test(setLocSrc)
-      && /hasLocation = false;/.test(setLocSrc)
-      && /home = \{ lat: null, lon: null, name: '' \};/.test(setLocSrc),
-      'add mode never shows or seeds the stored home location (blank form)');
-    t.assert(/if \(!addMode\) \{\s*if \(hasLocation\)/.test(setLocSrc),
-      'status/empty card is skipped entirely in add mode (always-editable form)');
-    t.assert(setLocSrc.indexOf('Save as favourite') !== -1
-      && setLocSrc.indexOf("addMode ? 'Save as favourite' : 'Use this location'") !== -1,
-      'add mode CTA reads "Save as favourite" (not the picker\'s "Use this location")');
-    t.assert(/returnOnly = addMode \|\|/.test(setLocSrc)
-      && /if \(returnOnly\) \{\s*if \(props && typeof props\.onConfirm === 'function'\)/.test(setLocSrc),
-      'add mode resolves as a return-only picker that never writes the home location (mode-guarded onConfirm)');
-    t.assert(/inEditMode: addMode/.test(setLocSrc),
-      'add mode starts in edit mode so the input + recent/suggested chips are live');
-    t.assert(/Add Location' : 'Set Location'/.test(setLocSrc),
-      'add mode header reads "Add Location"');
+    t.assert(setLocSrc.indexOf('addMode') === -1
+      && setLocSrc.indexOf('returnOnly') === -1
+      && setLocSrc.indexOf('Save as favourite') === -1
+      && setLocSrc.indexOf('extraFields') === -1,
+      'SetLocationPanel has no add-mode/return-only machinery and no favourite fields');
+    // Thin adapter: delegates the whole surface to the canonical
+    // component (which owns the Set Location header + picker html).
+    t.assert(/function _getContentHtml\(hasLocation, home\)/.test(setLocSrc)
+      && /globalGetSetLocationPickerHtml\(\{/.test(setLocSrc)
+      && /prefix: 'setloc'/.test(setLocSrc),
+      'SetLocationPanel delegates getContent to the canonical SetLocationPicker component');
+    // The component renders the canonical header for every context.
+    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    t.assert(/sl-title">' \+ _esc\(title\)/.test(pickerSrc)
+      && /opts\.title \|\| 'Set Location'/.test(pickerSrc)
+      && /opts\.prefix \|\| 'setloc'/.test(pickerSrc),
+      'SetLocationPicker renders the canonical Set Location header (default title + prefix)');
   });
 
   // ─── Canonical location-picker opener regression ───────────────────
   // globalOpenSetLocationSubpanel is the one contract every panel uses
-  // (Discovery ×3, Skytime, Lunar, Favourites — set home + add location)
-  // to open the location picker and keep its surface in sync when home
-  // changes. The SetLocationPanel itself stays context-extensible (the
-  // opts.props passthrough), so this only standardizes the open + poll
-  // choreography.
+  // (Discovery ×3, Skytime, Lunar, Favourites — set home) to open the
+  // location picker and keep its surface in sync when home changes. This
+  // only standardizes the open + poll choreography; the panel itself is
+  // never reused wholesale for context-specific add flows.
   await tester.group('SetLocationPanel: canonical globalOpenSetLocationSubpanel opener', (t) => {
     const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
     t.assert(/function globalOpenSetLocationSubpanel\(opts\)/.test(setLocSrc)

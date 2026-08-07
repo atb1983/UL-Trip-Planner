@@ -1236,8 +1236,9 @@
   <style id="api-keys-css"><?!= include('src/panels/ApiKeysPanel.css'); ?></style>
   <!-- ProfilePanel.css — canonical CSS -->
   <style id="prof-css"><?!= include('src/panels/ProfilePanel.css'); ?></style>
-  <!-- SetLocationPanel.css — canonical CSS -->
-  <style id="setloc-css"><?!= include('src/panels/SetLocationPanel.css'); ?></style>
+  <!-- SetLocationPicker.css — canonical shared picker surface CSS (used by
+       SetLocationPanel + the Favourites add flow) -->
+  <style id="setloc-picker-css"><?!= include('src/components/SetLocationPicker.css'); ?></style>
   <!-- StatsPanel.css — extracted inline styles -->
   <style id="stats-css"><?!= include('src/panels/StatsPanel.css'); ?></style>
   <!-- WeatherPanel.css — canonical CSS -->
@@ -1265,6 +1266,7 @@
   <?!= include('src/panels/MapPanel.mjs'); ?>
   <?!= include('src/panels/QuickMapPanel.mjs'); ?>
   <?!= include('src/panels/SavedRoutesPanel.mjs'); ?>
+  <?!= include('src/components/SetLocationPicker.mjs'); ?>
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>

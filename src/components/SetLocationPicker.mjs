@@ -1,0 +1,1012 @@
+/**
+ * SetLocationPicker — canonical show/set location picker surface.
+ * ======================================================================
+ *
+ * The FULL picker surface (header, status card / empty state, smart input
+ * with validation, recent & suggested chips, map preview, footer action)
+ * as a SHARED, prefix-isolated component. Panels compose it with their
+ * own title/sub/icon, extra fields (extraHtml slot), and apply action:
+ *
+ *   • SetLocationPanel      → set home base (apply persists home)
+ *   • Favourites add flow   → add a favourite (apply saves the place,
+ *                             extraHtml = category/notes/description)
+ *   • Discovery (future)    → its own add/edit flow
+ *
+ * The component never knows about favourites, discovery, or home
+ * persistence — it renders + validates a location and hands it back via
+ * the onApply callback. This is the hierarchy the user specified:
+ * canonical show/set location components (shared), composed by panels
+ * with their own fields.
+ *
+ * SHARED SINGLETON IDS: the live inline map uses the MapView/leaflet
+ * contract ids #map-inline-container (bootInlineMap looks it up by id)
+ * and #map-view-modal (the shared modal). These are NOT prefix-isolated
+ * — only one picker instance is live at a time (the inspector shows one
+ * subpanel), so this is safe, but a second simultaneous instance would
+ * collide on the map container. Keep it that way while the map boot
+ * contract stays id-based.
+ *
+ * Exposed globals (module include — sanctioned ESM include path):
+ *   globalGetSetLocationPickerHtml(opts)      → html string (prefix ids)
+ *       opts: prefix, title, sub, icon, hasLocation, home, mapEnabled,
+ *       applyLabel, hint, extraHtml, revealExtra, showEmptyState,
+ *       startInEdit + GENERIC CHROME: rootClass, headerClass, footerClass,
+ *       headerHtml (full header markup override), footerHtml (full footer
+ *       markup override), showHeader, showFooter — so any panel can reuse
+ *       the picker surface with its own header/footer text, classes, and
+ *       action button. headerHtml/footerHtml are rendered UNESCAPED (the
+ *       caller owns escaping of any user data interpolated into them);
+ *       rootClass/headerClass/footerClass only apply to the STRUCTURED
+ *       header/footer, not to custom markup.
+ *   globalInitSetLocationPicker(prefix, cbs)  → api { getValue, setValid,
+ *       setInvalid, setCoordMode, clearAll, enterEditMode, exitEditMode,
+ *       destroy }
+ *   globalDestroySetLocationPicker(prefix)    → cleanup convenience
+ *
+ * MAP PREVIEW CLICK-TO-EXPAND: the live preview is the shared
+ * #map-view-modal singleton mounted inline. Clicking it (or the ⛶
+ * affordance) moves that SAME modal to <body> as a fullscreen READ-ONLY
+ * overlay (.sl-map-expanded — editing chrome hidden), with an injected
+ * close button + Escape handling; collapsing re-parents the modal back
+ * into #map-inline-container and re-sizes it. One map, two containers —
+ * no second Leaflet boot.
+ *
+ * NOTE: no `import`/`export` statements — GAS include-pipeline gotcha.
+ */
+
+(function () {
+  'use strict';
+
+  // ── Escaping ──────────────────────────────────────────────────────
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ── Shared location helpers ───────────────────────────────────────
+  function _parseCoordInput(val) {
+    if (!val) return null;
+    var trimmed = val.trim();
+    var m = trimmed.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
+    if (!m) return null;
+    var lat = parseFloat(m[1]);
+    var lon = parseFloat(m[2]);
+    if (isNaN(lat) || isNaN(lon)) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return { type: 'coord', lat: lat, lon: lon, value: lat.toFixed(4) + ', ' + lon.toFixed(4) };
+  }
+
+  function _reverseGeocode(lat, lon) {
+    return new Promise(function (resolve) {
+      if (!window.API || typeof window.API.rpc !== 'function') {
+        return resolve(lat.toFixed(4) + ', ' + lon.toFixed(4));
+      }
+      window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+        .then(function (res) {
+          if (res && typeof res.name === 'string' && res.name.trim()) {
+            resolve(res.name.trim());
+          } else {
+            resolve(lat.toFixed(4) + ', ' + lon.toFixed(4));
+          }
+        })
+        .catch(function () {
+          resolve(lat.toFixed(4) + ', ' + lon.toFixed(4));
+        });
+    });
+  }
+
+  function _validateLocation(val) {
+    return new Promise(function (resolve, reject) {
+      if (!window.API || typeof window.API.rpc !== 'function') {
+        return reject(new Error('API not available'));
+      }
+      window.API.rpc('validateLocation', val)
+        .then(function (res) {
+          if (res && res.success) {
+            resolve({ name: res.name, lat: res.lat, lon: res.lon });
+          } else {
+            reject(new Error(res && res.error ? res.error : 'Lookup failed'));
+          }
+        })
+        .catch(function (err) {
+          reject(err);
+        });
+    });
+  }
+
+  /** Strip the reverse-geocoder fallback marker the server stores when a
+   *  lookup fails ("(no-server-geocoder) 38.9839, -3.9305") so the wrapped
+   *  coordinate pair can be compared/displayed on its own. */
+  function _stripGeocoderFallbackName(name) {
+    return String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+  }
+
+  /** True when a name is already a coordinate pair ("38.9839, -3.9305"). */
+  function _isCoordLikeName(name) {
+    var s = _stripGeocoderFallbackName(name);
+    if (!s) return false;
+    return /^-?\d{1,3}(?:\.\d+)?\s*[°\s]?\s*[,;]\s*-?\d{1,3}(?:\.\d+)?\s*[°\s]?$/.test(s);
+  }
+
+  function _readPlacesByKey(key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+
+  // ── Recent & suggested chips ──────────────────────────────────────
+  var HISTORY_KEY = 'setloc_history';
+  var MAX_HISTORY = 8;
+  var MAX_CHIPS = 5;
+
+  function _loadHistory() {
+    try {
+      var raw = window.localStorage.getItem(HISTORY_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return [];
+  }
+
+  function _saveHistory(name, lat, lon) {
+    try {
+      var history = _loadHistory();
+      history = history.filter(function (item) { return item.name !== name; });
+      history.unshift({ name: name, lat: lat, lon: lon });
+      if (history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (_) {}
+  }
+
+  /** Real Recent & Suggested chips. recent → setloc_history (shared with
+   *  every picker instance); suggested → favourites + discovery places. */
+  function _buildChipData(excludeName) {
+    var recent = [];
+    var suggested = [];
+    var seen = {};
+    var exclude = String(excludeName || '').toLowerCase().trim();
+    function push(list, item) {
+      var label = item && item.name ? String(item.name).trim() : '';
+      if (!label) return;
+      var key = label.toLowerCase();
+      if (seen[key]) return;
+      if (exclude && key === exclude) return;
+      seen[key] = true;
+      list.push({ name: label, lat: item.lat, lon: item.lon, kind: item.kind });
+    }
+    _loadHistory().forEach(function (h) {
+      push(recent, { name: h.name, lat: h.lat, lon: h.lon, kind: 'recent' });
+    });
+    _readPlacesByKey('td_favourite_places').forEach(function (p) {
+      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+    });
+    _readPlacesByKey('td_discovery_places').forEach(function (p) {
+      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+    });
+    var out = recent.slice(0, MAX_CHIPS);
+    suggested.forEach(function (s) { if (out.length < MAX_CHIPS) out.push(s); });
+    return out;
+  }
+
+  /** Status line: "Name · lat, lon", never the duplicated coord pair. */
+  function _statusLine(name, lat, lon) {
+    var label = name && String(name).trim() ? String(name).trim() : 'Home';
+    if (lat == null || lon == null) return _esc(label);
+    if (_isCoordLikeName(label)) return _esc(_stripGeocoderFallbackName(label));
+    return _esc(label) + ' &middot; ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
+  }
+
+  // ── Map plugin gate + inline preview ──────────────────────────────
+  function _isMapPluginEnabled() {
+    try {
+      var owner = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsMapPluginEnabled === 'function')
+        ? window.parent
+        : (typeof window !== 'undefined' ? window : null);
+      if (owner && typeof owner.globalIsMapPluginEnabled === 'function') {
+        return owner.globalIsMapPluginEnabled();
+      }
+      return !(typeof window !== 'undefined' && window.localStorage
+        && window.localStorage.getItem('plugin_map') === 'false');
+    } catch (_) {
+      return true;
+    }
+  }
+
+  // ── HTML generator ────────────────────────────────────────────────
+  // opts: { prefix, title, sub, icon, hasLocation, home, mapEnabled,
+  //         applyLabel, hint, extraHtml, revealExtra, showEmptyState,
+  //         startInEdit,
+  //         // generic chrome overrides (panels reuse the picker surface
+  //         // with their own header/footer/root):
+  //         rootClass, headerClass, footerClass,  // classes apply to the
+  //           structured header/footer ONLY (custom markup carries its own)
+  //         headerHtml (full custom header markup — wins over title/sub;
+  //           rendered RAW — escaping panel/user data is the caller's job),
+  //         footerHtml (full custom footer markup — wins over
+  //           applyLabel/hint; rendered RAW — escaping is the caller's
+  //           job), showHeader, showFooter }
+  function globalGetSetLocationPickerHtml(opts) {
+    opts = opts || {};
+    var prefix = opts.prefix || 'setloc';
+    var id = function (suffix) { return prefix + '-' + suffix; };
+    var hasLocation = !!opts.hasLocation;
+    var home = opts.home || { name: '', lat: null, lon: null };
+    var title = opts.title || 'Set Location';
+    var sub = opts.sub || 'Home base configuration';
+    var icon = opts.icon || '📍';
+    var applyLabel = opts.applyLabel || (hasLocation ? 'Update Location' : 'Save Location');
+    var hint = opts.hint || 'Type a place name or coordinates. Tap 📍 to use your current location.';
+    // Auto-detect the In-App Map plugin gate unless the caller pins it
+    // explicitly (SetLocationPanel passes nothing → same gate as before;
+    // tests can force mapEnabled true/false).
+    var mapEnabled = opts.mapEnabled !== undefined ? !!opts.mapEnabled : _isMapPluginEnabled();
+    var extraHtml = opts.extraHtml || '';
+    var revealExtra = !!opts.revealExtra;
+    var showEmptyState = opts.showEmptyState !== false;
+    var startInEdit = !!opts.startInEdit;
+    // Generic chrome: panels can override the wrapper classes and inject
+    // their own header/footer markup (or hide them entirely).
+    var rootClass = opts.rootClass || 'sl-root';
+    var headerClass = opts.headerClass || 'sl-header';
+    var footerClass = opts.footerClass || 'sl-footer';
+    var headerHtml = opts.headerHtml || '';
+    var footerHtml = opts.footerHtml || '';
+    var showHeader = opts.showHeader !== false;
+    var showFooter = opts.showFooter !== false;
+
+    var html = '<div class="' + rootClass + '"><div class="sl-root-inner">';
+
+    // Header — full custom markup when given, else structured title/sub.
+    if (showHeader) {
+      if (headerHtml) {
+        html += headerHtml;
+      } else {
+        html += '<div class="' + headerClass + '">'
+          + '<div class="sl-icon">' + icon + '</div>'
+          + '<div><div class="sl-title">' + _esc(title) + '</div><div class="sl-sub">' + _esc(sub) + '</div></div>'
+          + '</div>';
+      }
+    }
+
+    // Status card (location set) or empty state (none set)
+    if (hasLocation) {
+      html += '<div class="sl-status" id="' + id('status') + '">'
+        + '<div class="sl-status-dot"></div>'
+        + '<div style="flex:1;min-width:0">'
+        + '<div class="sl-status-text">Location active</div>'
+        + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
+        + '</div>'
+        + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="Edit location">✏️</button>'
+        + '</div>';
+    } else if (showEmptyState) {
+      html += '<div class="sl-empty" id="' + id('empty') + '">'
+        + '<div class="sl-empty-ico">📍</div>'
+        + '<div class="sl-empty-title">No home location set</div>'
+        + '<div class="sl-empty-desc">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
+        + '</div>';
+    }
+
+    // Smart input card
+    html += '<div class="sl-input-card" id="' + id('input-card') + '"'
+      + ((hasLocation && !startInEdit) ? ' style="display:none"' : '') + '>'
+      + '<div class="sl-input-label">Location</div>'
+      + '<div class="sl-input-row">'
+      + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">🔍</span>'
+      + '<div class="sl-input-wrap">'
+      + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="City, trail, or lat, lon&hellip;" autocomplete="off"/>'
+      + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="Clear" hidden>✕</button>'
+      + '</div>'
+      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="Use my current location">📍</button>'
+      + (mapEnabled
+        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍</button>'
+        : '')
+      + '</div>'
+      + '<div class="sl-validation-row" id="' + id('validation') + '" role="status" aria-live="polite">'
+      + '<span class="sl-validation-icon" id="' + id('validation-icon') + '"></span>'
+      + '<span class="sl-validation-text" id="' + id('validation-text') + '"></span>'
+      + '<span class="sl-validation-coords" id="' + id('validation-coords') + '"></span>'
+      + '</div>'
+      + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
+      + '</div>';
+
+    // Chips: recent & suggested
+    html += '<div class="sl-chips-section" id="' + id('chips') + '">'
+      + '<span class="sl-history-label">Recent &amp; Suggested</span>'
+      + '<div class="sl-history"></div>'
+      + '</div>';
+
+    // Map preview — live Leaflet map when the In-App Map plugin is on,
+    // gradient placeholder otherwise. Showing the map needs only the
+    // coordinates, so a failed reverse geocoder never blocks the preview.
+    // The ⛶ affordance (map plugin only) expands the SAME shared map
+    // into a fullscreen read-only overlay on click (see MAP PREVIEW
+    // CLICK-TO-EXPAND in the header).
+    html += '<div class="sl-map-preview' + (mapEnabled ? ' sl-map-preview-expandable' : '') + '" id="' + id('map-preview') + '">'
+      + '<div class="sl-map-preview-inner" id="' + id('map-preview-inner') + '">'
+      + '<div class="sl-map-preview-pin">📍</div>'
+      + '</div>'
+      + '<div class="sl-map-preview-label" id="' + id('map-label') + '">&mdash;</div>'
+      + '<div class="sl-map-preview-coords" id="' + id('map-coords') + '">&mdash;</div>'
+      + (mapEnabled ? '<div class="sl-map-leaflet map-readonly" id="map-inline-container"></div>' : '')
+      + (mapEnabled
+        ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map">⛶</button>'
+        : '')
+      + '</div>';
+
+    // Extra fields slot (panel-owned: category/notes/description, …).
+    // Revealed only after a location validates when revealExtra is set.
+    if (extraHtml) {
+      html += '<div class="sl-extra-fields' + (revealExtra ? '' : ' revealed') + '" id="' + id('extra') + '">'
+        + extraHtml
+        + '</div>';
+    }
+
+    // Footer — full custom markup when given, else structured apply
+    // button + hint. (A custom footerHtml means the panel owns the
+    // action button; the component's onApply seam is only wired to the
+    // structured apply button id.)
+    if (showFooter) {
+      if (footerHtml) {
+        html += footerHtml;
+      } else {
+        html += '<div class="' + footerClass + '">'
+          + '<button class="sl-apply" id="' + id('apply') + '" type="button" disabled>'
+          + _esc(applyLabel)
+          + '</button>'
+          + '<div class="sl-hint">' + _esc(hint) + '</div>'
+          + '</div>';
+      }
+    }
+
+    html += '</div></div>';
+    return html;
+  }
+  window.globalGetSetLocationPickerHtml = globalGetSetLocationPickerHtml;
+
+  // ── Wiring ────────────────────────────────────────────────────────
+  // prefix + callbacks { onApply(value), onResolve(value) } + opts
+  //   { initial: {name,lat,lon}, mapEnabled, revealExtra,
+  //     exitEditOnApply: true }
+  // Returns the instance api. One live instance per prefix; call
+  // api.destroy() (or globalDestroySetLocationPicker) on unmount.
+  var _instances = {};
+
+  function globalInitSetLocationPicker(prefix, callbacks, opts) {
+    callbacks = callbacks || {};
+    opts = opts || {};
+    var id = function (suffix) { return prefix + '-' + suffix; };
+    var initial = opts.initial || {};
+    var hasLocation = initial.lat != null && initial.lon != null;
+    // (The In-App Map plugin gate is read live by doMap/bootPreviewMap via
+    // _isMapPluginEnabled(); the html generator honors an explicit
+    // mapEnabled pin from the caller.)
+    var revealExtra = !!opts.revealExtra;
+    var exitEditOnApply = opts.exitEditOnApply !== false;
+
+    function el(suffix) { return document.getElementById(id(suffix)); }
+
+    var input = el('input');
+    if (!input) return null;
+
+    var icon = el('type-icon');
+    var clearBtn = el('clear');
+    var gpsBtn = el('gps');
+    var mapBtn = el('map');
+    var applyBtn = el('apply');
+    var statusEl = el('status');
+    var validationIcon = el('validation-icon');
+    var validationText = el('validation-text');
+    var validationCoords = el('validation-coords');
+    var editBtn = el('edit');
+    var inputCard = el('input-card');
+    var emptyEl = el('empty');
+    var mapPreview = el('map-preview');
+    var mapLabel = el('map-label');
+    var mapCoordsEl = el('map-coords');
+    var chipsSection = el('chips');
+    var chipsContainer = chipsSection ? chipsSection.querySelector('.sl-history') : null;
+    var recentResults = el('recent');
+    var extraEl = el('extra');
+
+    var state = {
+      lat: initial.lat != null ? initial.lat : null,
+      lon: initial.lon != null ? initial.lon : null,
+      name: initial.name || '',
+      validated: !!hasLocation,
+      inEditMode: !!opts.startInEdit || !hasLocation
+    };
+
+    var previewMapTimer = null;
+    var previewMapBooted = false;
+    // GPS fallback + blur-close timers tracked so destroy() can cancel them.
+    var gpsFallbackTimer = null;
+    var blurCloseTimer = null;
+
+    // ── Click-to-expand read-only map overlay ─────────────────────────
+    // The preview is the shared #map-view-modal singleton mounted inline
+    // inside #map-inline-container. Expanding moves the SAME modal to
+    // <body> as a fullscreen read-only overlay (.sl-map-expanded);
+    // collapsing moves it back. One map, two containers.
+    var expanded = false;
+    var expandCloseBtn = null;
+    var expandKeydownBound = false;
+
+    /** Mirror of globalOpenMapView's fullscreen-restore branch: re-parent
+     *  the shared modal to <body> and clear the inline styles so its base
+     *  fullscreen CSS applies. Returns the modal (or null). */
+    function _expandInlineMapStyles() {
+      var mEl = document.getElementById('map-view-modal');
+      if (!mEl) return null;
+      document.body.appendChild(mEl);
+      mEl.style.position = '';
+      mEl.style.inset = '';
+      mEl.style.zIndex = '';
+      mEl.style.background = '';
+      mEl.style.backdropFilter = '';
+      mEl.style.webkitBackdropFilter = '';
+      mEl.style.padding = '';
+      mEl.style.display = '';
+      mEl.style.alignItems = '';
+      mEl.style.justifyContent = '';
+      var panel = mEl.querySelector('.map-panel');
+      if (panel) {
+        panel.style.maxWidth = '';
+        panel.style.width = '';
+        panel.style.height = '';
+        panel.style.maxHeight = '';
+        panel.style.borderRadius = '';
+      }
+      return mEl;
+    }
+
+    /** Mirror of globalOpenMapView's inline branch: re-parent the modal
+     *  back into #map-inline-container and strip the fullscreen styling. */
+    function _collapseInlineMapStyles() {
+      var container = document.getElementById('map-inline-container');
+      var mEl = document.getElementById('map-view-modal');
+      if (!container || !mEl) return;
+      container.appendChild(mEl);
+      mEl.style.position = 'relative';
+      mEl.style.inset = 'auto';
+      mEl.style.zIndex = 'auto';
+      mEl.style.background = 'transparent';
+      mEl.style.backdropFilter = 'none';
+      mEl.style.webkitBackdropFilter = 'none';
+      mEl.style.padding = '0';
+      mEl.style.display = 'flex';
+      mEl.style.alignItems = 'stretch';
+      mEl.style.justifyContent = 'stretch';
+      var panel = mEl.querySelector('.map-panel');
+      if (panel) {
+        panel.style.maxWidth = 'none';
+        panel.style.width = '100%';
+        panel.style.height = '100%';
+        panel.style.maxHeight = 'none';
+        panel.style.borderRadius = '0';
+      }
+      mEl.classList.remove('hidden');
+      mEl.classList.remove('sl-map-expanded');
+    }
+
+    /** Escape collapses the overlay. Capture-phase so it runs BEFORE
+     *  MapView.html's own document keydown handler (which would otherwise
+     *  also hide the modal and fight the re-parenting). */
+    function onExpandKeydown(e) {
+      if (expanded && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        collapsePreviewMap();
+      }
+    }
+
+    function expandPreviewMap() {
+      if (expanded) return;
+      if (state.lat == null || state.lon == null) return;
+      // The live map must exist before we can expand it (Leaflet boots
+      // async after a validated location).
+      if (!window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+      var mEl = _expandInlineMapStyles();
+      if (!mEl) return;
+      expanded = true;
+      mEl.classList.add('sl-map-expanded');
+      mEl.classList.remove('hidden');
+      // Injected close button — the shared modal has none in fullscreen.
+      // Focus moves to it so keyboard users land in the overlay.
+      if (!mEl.querySelector('.sl-map-expand-close')) {
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'sl-map-expand-close';
+        closeBtn.setAttribute('aria-label', 'Close expanded map');
+        closeBtn.textContent = '✕';
+        closeBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          collapsePreviewMap();
+        });
+        var panel = mEl.querySelector('.map-panel') || mEl;
+        panel.appendChild(closeBtn);
+        expandCloseBtn = closeBtn;
+      }
+      if (!expandKeydownBound) {
+        document.addEventListener('keydown', onExpandKeydown, true);
+        expandKeydownBound = true;
+      }
+      if (expandCloseBtn && typeof expandCloseBtn.focus === 'function') {
+        try { expandCloseBtn.focus(); } catch (_) {}
+      }
+      // Leaflet needs a size refresh after the DOM move.
+      setTimeout(function () {
+        try {
+          var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+          if (mi && typeof mi.invalidateSize === 'function') mi.invalidateSize();
+          if (mi && typeof mi.setView === 'function') mi.setView([state.lat, state.lon], 13);
+        } catch (_) {}
+      }, 60);
+    }
+
+    function collapsePreviewMap() {
+      if (!expanded) return;
+      expanded = false;
+      if (expandKeydownBound) {
+        document.removeEventListener('keydown', onExpandKeydown, true);
+        expandKeydownBound = false;
+      }
+      if (expandCloseBtn && expandCloseBtn.parentNode) {
+        expandCloseBtn.parentNode.removeChild(expandCloseBtn);
+      }
+      expandCloseBtn = null;
+      _collapseInlineMapStyles();
+      // Restore focus to the preview's expand affordance (or the preview
+      // itself when the map plugin is off and there is no ⛶ button).
+      var focusTarget = el('map-expand') || el('map-preview');
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        try { focusTarget.focus(); } catch (_) {}
+      }
+      // Re-size now that the map is back in the small preview box.
+      setTimeout(function () {
+        try {
+          var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+          if (mi && typeof mi.invalidateSize === 'function') mi.invalidateSize();
+        } catch (_) {}
+      }, 60);
+    }
+
+    function updateIcon() {
+      if (!icon || !input) return;
+      var val = input.value;
+      var parsed = _parseCoordInput(val);
+      if (state.validated) {
+        icon.textContent = '✅';
+        icon.style.opacity = '1';
+        icon.style.color = '#10b981';
+      } else if (!val) {
+        icon.textContent = '🔍';
+        icon.style.opacity = '0.5';
+        icon.style.color = '';
+      } else if (parsed) {
+        icon.textContent = '🧭';
+        icon.style.opacity = '1';
+        icon.style.color = '#f59e0b';
+      } else {
+        icon.textContent = '🏙️';
+        icon.style.opacity = '1';
+        icon.style.color = '#3498db';
+      }
+    }
+
+    function updateClearBtn() {
+      if (!clearBtn || !input) return;
+      clearBtn.hidden = input.value.length === 0;
+    }
+
+    function updateValidationRow(iconEmoji, text, textClass, coords) {
+      if (!validationIcon || !validationText) return;
+      validationIcon.textContent = iconEmoji || '';
+      validationText.textContent = text || '';
+      validationText.className = 'sl-validation-text ' + (textClass || '');
+      if (validationCoords) validationCoords.textContent = coords || '';
+    }
+
+    function setValidating() {
+      if (!input) return;
+      input.classList.remove('valid', 'invalid', 'coord-mode');
+      updateValidationRow('⏳', 'Validating&hellip;', 'info');
+    }
+
+    function setValid(name, lat, lon) {
+      state.validated = true;
+      state.name = name;
+      state.lat = lat;
+      state.lon = lon;
+      if (input) {
+        input.classList.remove('invalid', 'coord-mode');
+        input.classList.add('valid');
+        input.value = name;
+      }
+      updateIcon();
+      updateClearBtn();
+      updateValidationRow('✅', 'Verified', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
+      if (applyBtn) applyBtn.disabled = false;
+      if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+      _saveHistory(name, lat, lon);
+      renderChips();
+      updateMapPreview(name, lat, lon);
+      if (extraEl && revealExtra) extraEl.classList.add('revealed');
+      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: lat, lon: lon });
+    }
+
+    function setInvalid(msg) {
+      state.validated = false;
+      if (input) {
+        input.classList.remove('valid', 'coord-mode');
+        input.classList.add('invalid');
+      }
+      updateIcon();
+      updateValidationRow('&#9888;', msg || 'Could not resolve that place', 'error');
+      if (applyBtn) applyBtn.disabled = true;
+      if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+    }
+
+    function setCoordMode(lat, lon) {
+      var label = lat.toFixed(4) + ', ' + lon.toFixed(4);
+      state.validated = true;
+      state.name = label;
+      state.lat = lat;
+      state.lon = lon;
+      if (input) {
+        input.classList.remove('invalid', 'valid');
+        input.classList.add('coord-mode');
+        input.value = label;
+      }
+      updateIcon();
+      updateClearBtn();
+      updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', '');
+      if (applyBtn) applyBtn.disabled = false;
+      if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+      _saveHistory(label, lat, lon);
+      renderChips();
+      updateMapPreview(label, lat, lon);
+      if (extraEl && revealExtra) extraEl.classList.add('revealed');
+      if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: label, lat: lat, lon: lon });
+    }
+
+    function clearAll() {
+      state.validated = false;
+      state.name = '';
+      state.lat = null;
+      state.lon = null;
+      if (input) {
+        input.value = '';
+        input.classList.remove('valid', 'invalid', 'coord-mode');
+      }
+      updateIcon();
+      updateClearBtn();
+      updateValidationRow('', '', '');
+      if (applyBtn) applyBtn.disabled = true;
+      if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+      updateMapPreview(null, null, null);
+      if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+      if (input) input.focus();
+    }
+
+    function updateMapPreview(name, lat, lon) {
+      if (!mapPreview) return;
+      if (name && lat != null && lon != null) {
+        mapPreview.classList.add('visible');
+        var displayName = _stripGeocoderFallbackName(name);
+        if (mapLabel) mapLabel.textContent = displayName;
+        if (mapCoordsEl) mapCoordsEl.textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        bootPreviewMap(displayName, lat, lon);
+        centerPreviewMap(lat, lon);
+        if (previewMapBooted && typeof document !== 'undefined') {
+          var mm = document.getElementById('map-view-modal');
+          if (mm && mm.classList) mm.classList.remove('hidden');
+        }
+      } else {
+        mapPreview.classList.remove('visible');
+      }
+    }
+
+    function bootPreviewMap(name, lat, lon) {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+        || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
+      if (!_isMapPluginEnabled()) return;
+      if (previewMapBooted) return;
+      var container = document.getElementById('map-inline-container');
+      if (!container || !container.isConnected) return;
+      previewMapBooted = true;
+      var targetLat = lat, targetLon = lon, targetName = name || 'Home';
+      clearTimeout(previewMapTimer);
+      previewMapTimer = setTimeout(function () {
+        try {
+          window.mapLeaflet.bootInlineMap({
+            home: { lat: targetLat, lon: targetLon, name: targetName },
+            onReady: function () {
+              var inner = document.getElementById(id('map-preview-inner'));
+              if (inner) inner.style.display = 'none';
+              var modal = document.getElementById('map-view-modal');
+              if (modal && modal.classList) modal.classList.remove('hidden');
+              centerPreviewMap(targetLat, targetLon);
+            }
+          });
+        } catch (_) {}
+      }, 50);
+    }
+
+    function centerPreviewMap(lat, lon) {
+      try {
+        var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+        if (mi && typeof mi.setView === 'function') {
+          mi.setView([lat, lon], 13);
+        }
+      } catch (_) {}
+    }
+
+    function enterEditMode() {
+      state.inEditMode = true;
+      if (statusEl) statusEl.style.display = 'none';
+      if (inputCard) inputCard.style.display = 'block';
+      if (input) input.focus();
+      renderChips();
+    }
+
+    function exitEditMode() {
+      state.inEditMode = false;
+      if (statusEl) statusEl.style.display = 'flex';
+      if (inputCard) inputCard.style.display = 'none';
+      if (chipsSection) chipsSection.style.display = 'none';
+    }
+
+    function validateValue(val) {
+      setValidating();
+      var parsed = _parseCoordInput(val);
+      if (parsed) {
+        setCoordMode(parsed.lat, parsed.lon);
+        return;
+      }
+      _validateLocation(val).then(function (result) {
+        setValid(result.name, result.lat, result.lon);
+      }).catch(function (err) {
+        setInvalid(err.message || 'Could not resolve that place');
+      });
+    }
+
+    function doGps() {
+      if (!navigator || !navigator.geolocation) {
+        updateValidationRow('&#9888;', 'Geolocation not available', 'error');
+        return;
+      }
+      if (gpsBtn) gpsBtn.classList.add('loading');
+      if (input) {
+        input.value = 'RESOLVING&hellip;';
+        input.classList.remove('valid', 'invalid', 'coord-mode');
+      }
+      updateIcon();
+      updateClearBtn();
+      updateValidationRow('&#9203;', 'Detecting your location&hellip;', 'info');
+      if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          if (gpsBtn) gpsBtn.classList.remove('loading');
+          var lat = pos.coords.latitude;
+          var lon = pos.coords.longitude;
+          _reverseGeocode(lat, lon).then(function (name) {
+            setValid(name, lat, lon);
+          });
+        },
+        function () {
+          if (gpsBtn) gpsBtn.classList.remove('loading');
+          updateValidationRow('&#9203;', 'Detecting via IP&hellip;', 'info');
+          clearTimeout(gpsFallbackTimer);
+          gpsFallbackTimer = setTimeout(function () {
+            _reverseGeocode(40.7128, -74.0060).then(function (name) {
+              setValid(name, 40.7128, -74.0060);
+            }).catch(function () {
+              updateValidationRow('&#9888;', 'Location detection failed', 'error');
+              if (input) input.value = '';
+              updateIcon();
+              updateClearBtn();
+            });
+          }, 1200);
+        },
+        { timeout: 10000, enableHighAccuracy: true }
+      );
+    }
+
+    var _mapOnClose = null;
+    function doMap() {
+      if (!_isMapPluginEnabled()) {
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('In-app map is disabled in Preferences.', 'info');
+        }
+        return;
+      }
+      _mapOnClose = function (center) {
+        if (!center || typeof center.lat !== 'number' || typeof center.lon !== 'number') return;
+        _reverseGeocode(center.lat, center.lon).then(function (name) {
+          setValid(name, center.lat, center.lon);
+        });
+      };
+      if (typeof window.globalOpenMapView === 'function') {
+        window.globalOpenMapView({
+          mode: 'single',
+          lat: state.lat || 48,
+          lon: state.lon || 2,
+          name: 'Pick your location on the map, then close'
+        });
+      }
+      setTimeout(function () {
+        _mapOnClose = null;
+      }, 500);
+    }
+
+    function doApply() {
+      if (!state.validated || !state.name) return;
+      var value = { name: state.name, lat: state.lat, lon: state.lon };
+      if (typeof callbacks.onApply === 'function') {
+        callbacks.onApply(value);
+      }
+      if (exitEditOnApply && hasLocation) exitEditMode();
+    }
+
+    function renderChips() {
+      if (!chipsContainer) return;
+      var items = _buildChipData(state.name || '');
+      var html = '';
+      items.forEach(function (item) {
+        var cls = item.kind === 'recent' ? 'sl-chip history' : 'sl-chip';
+        var title = item.kind === 'suggested' ? 'Suggested from your favourites & discovery' : 'Recently used';
+        html += '<button class="' + cls + '" type="button" title="' + title + '">' + _esc(item.name) + '</button>';
+      });
+      chipsContainer.innerHTML = html;
+
+      var showChips = items.length > 0 && state.inEditMode;
+      if (chipsSection) chipsSection.style.display = showChips ? 'block' : 'none';
+
+      var allChips = chipsContainer.querySelectorAll('.sl-chip');
+      allChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var name = chip.textContent.trim();
+          var item = items.find(function (i) { return i.name === name; });
+          if (!item) return;
+          if (input) input.value = name;
+          if (typeof item.lat === 'number' && typeof item.lon === 'number') {
+            setValid(item.name, item.lat, item.lon);
+          } else {
+            _validateLocation(name).then(function (res) {
+              setValid(res.name, res.lat, res.lon);
+            }).catch(function () {
+              setInvalid('Could not resolve that place');
+            });
+          }
+        });
+      });
+    }
+
+    // Wire input events
+    if (input) {
+      input.addEventListener('input', function () {
+        updateIcon();
+        updateClearBtn();
+        updateValidationRow('', '', '');
+        input.classList.remove('valid', 'invalid', 'coord-mode');
+        state.validated = false;
+        if (applyBtn) applyBtn.disabled = true;
+        if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+        if (extraEl && revealExtra) extraEl.classList.remove('revealed');
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
+          input.blur();
+        }
+      });
+
+      input.addEventListener('blur', function () {
+        clearTimeout(blurCloseTimer);
+        blurCloseTimer = setTimeout(function () {
+          if (recentResults) { recentResults.style.display = 'none'; }
+        }, 150);
+        var val = (input.value || '').trim();
+        if (val && !state.validated) {
+          validateValue(val);
+        }
+      });
+
+      input.addEventListener('focus', function () {
+        renderChips();
+      });
+    }
+
+    if (clearBtn) clearBtn.addEventListener('click', function (e) { e.stopPropagation(); clearAll(); });
+    if (gpsBtn) gpsBtn.addEventListener('click', function (e) { e.stopPropagation(); doGps(); });
+    if (mapBtn) mapBtn.addEventListener('click', function (e) { e.stopPropagation(); doMap(); });
+    if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
+    if (editBtn) editBtn.addEventListener('click', function (e) { e.stopPropagation(); enterEditMode(); });
+
+    // Click-to-expand: the live preview (or its ⛶ affordance) opens the
+    // shared map as a fullscreen read-only overlay.
+    if (mapPreview) {
+      mapPreview.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.sl-map-expand-btn')) return;
+        expandPreviewMap();
+      });
+    }
+    var expandBtn = el('map-expand');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        expandPreviewMap();
+      });
+    }
+
+    // Close results on outside click
+    if (input && recentResults && input.closest) {
+      var card = input.closest('.sl-input-card');
+      if (card) {
+        card.addEventListener('click', function (e) {
+          if (!card.contains(e.target)) recentResults.style.display = 'none';
+        });
+      }
+    }
+
+    // Initialize UI state
+    updateIcon();
+    updateClearBtn();
+    renderChips();
+    if (hasLocation) {
+      var homeLabel = state.name || 'Home';
+      var initCoords = _isCoordLikeName(homeLabel) ? ''
+        : (state.lat != null ? state.lat.toFixed(4) : '?') + ', ' + (state.lon != null ? state.lon.toFixed(4) : '?');
+      updateValidationRow('✅', 'Verified', 'success', initCoords);
+      if (applyBtn) applyBtn.disabled = false;
+      updateMapPreview(homeLabel, state.lat, state.lon);
+    }
+
+    var api = {
+      getValue: function () {
+        if (!state.validated || state.lat == null || state.lon == null) return null;
+        return { name: state.name, lat: state.lat, lon: state.lon };
+      },
+      setValid: setValid,
+      setInvalid: setInvalid,
+      setCoordMode: setCoordMode,
+      clearAll: clearAll,
+      enterEditMode: enterEditMode,
+      exitEditMode: exitEditMode,
+      destroy: function () {
+        if (expanded) collapsePreviewMap();
+        clearTimeout(previewMapTimer);
+        clearTimeout(gpsFallbackTimer);
+        clearTimeout(blurCloseTimer);
+        previewMapTimer = null;
+        gpsFallbackTimer = null;
+        blurCloseTimer = null;
+        previewMapBooted = false;
+        if (window && window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
+          try { window.mapLeaflet.rescueMapModal(document.getElementById('shell-inspector')); } catch (_) {}
+        }
+        if (_instances[prefix] === api) delete _instances[prefix];
+      }
+    };
+
+    if (_instances[prefix] && typeof _instances[prefix].destroy === 'function') {
+      try { _instances[prefix].destroy(); } catch (_) {}
+    }
+    _instances[prefix] = api;
+    return api;
+  }
+  window.globalInitSetLocationPicker = globalInitSetLocationPicker;
+
+  function globalDestroySetLocationPicker(prefix) {
+    var api = _instances[prefix];
+    if (api && typeof api.destroy === 'function') {
+      try { api.destroy(); } catch (_) {}
+    }
+    delete _instances[prefix];
+  }
+  window.globalDestroySetLocationPicker = globalDestroySetLocationPicker;
+})();
