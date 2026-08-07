@@ -207,8 +207,29 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         const [itemName] = args;
         const name = String(itemName || '').trim();
         if (!name) throw Object.assign(new Error('Item name is required'), { code: 'VALIDATION_ERROR' });
-        const result = await collection.deleteOne({ userId, name });
-        return { success: true, persisted: true, name, deletedCount: result.deletedCount || 0 };
+
+        // Primary match: exact name
+        let result = await collection.deleteOne(userId ? { userId, name } : { name });
+        if (result && result.deletedCount > 0) {
+          return { success: true, persisted: true, name, deletedCount: result.deletedCount };
+        }
+
+        // Secondary match: case-insensitive or alternative field names (item, displayName, listSubtitle)
+        const escaped = name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+        const nameRegex = new RegExp('^' + escaped + '$', 'i');
+        const nameFilter = {
+          $or: [
+            { name: nameRegex },
+            { item: name },
+            { item: nameRegex },
+            { displayName: name },
+            { displayName: nameRegex },
+            { listSubtitle: name },
+          ],
+        };
+        const filter = userId ? { userId, ...nameFilter } : nameFilter;
+        result = await collection.deleteOne(filter);
+        return { success: true, persisted: true, name, deletedCount: (result && result.deletedCount) || 0 };
       }
 
       if (method === 'seedCategoryServer') {

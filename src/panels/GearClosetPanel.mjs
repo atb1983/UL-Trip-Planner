@@ -697,14 +697,43 @@
     }
 
     var bulkDel = slotEl.querySelector('.gc-bulk-delete');
+  function _getItemName(it) {
+    if (!it) return '';
+    if (typeof it === 'string') return it.trim();
+    if (Array.isArray(it)) return (it[0] || '').toString().trim();
+    var nm = it.name || it.item || it.displayName || it.Item || it['Item Name'] || it.title || it.label || '';
+    return String(nm || '').trim();
+  }
+
     if (bulkDel) {
       bulkDel.addEventListener('click', function () {
         var items = _readItems();
         var toDeleteIndices = _getSelectedIndices();
-        if (!toDeleteIndices.length) return;
+        console.warn('[GearCloset] Bulk delete clicked. Selected indices:', toDeleteIndices);
+        if (!toDeleteIndices.length) {
+          console.warn('[GearCloset] Bulk delete aborted: no items selected');
+          return;
+        }
 
         var targetItems = toDeleteIndices.map(function (idx) { return items[idx]; }).filter(Boolean);
+        console.warn('[GearCloset] Target items for bulk delete count:', targetItems.length);
+
         var executeDelete = function () {
+          console.warn('[GearCloset] Starting bulk delete execution for', targetItems.length, 'items');
+
+          // Progress overlay
+          var progressEl = document.createElement('div');
+          progressEl.className = 'gc-delete-progress-overlay';
+          progressEl.style.cssText = 'position:absolute;inset:0;background:rgba(15,23,42,0.92);backdrop-filter:blur(8px);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f8fafc;font-weight:600;font-size:14px;';
+          progressEl.innerHTML = '<div style="width:32px;height:32px;border:3px solid rgba(255,255,255,0.2);border-top-color:#38bdf8;border-radius:50%;animation:gcSpin 0.8s linear infinite;"></div>'
+            + '<style>@keyframes gcSpin { to { transform: rotate(360deg); } }</style>'
+            + '<div class="gc-progress-text" style="letter-spacing:0.02em;">Deleting 0 / ' + targetItems.length + ' items...</div>'
+            + '<div style="width:220px;height:6px;background:rgba(255,255,255,0.12);border-radius:3px;overflow:hidden;"><div class="gc-progress-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);transition:width 0.15s ease;"></div></div>';
+          if (getComputedStyle(slotEl).position === 'static') {
+            slotEl.style.position = 'relative';
+          }
+          slotEl.appendChild(progressEl);
+
           // 1. Remove from in-memory cache & localStorage
           var remaining = items.filter(function (it, idx) { return toDeleteIndices.indexOf(idx) === -1; });
           window.cachedGearItems = remaining;
@@ -712,10 +741,13 @@
             if (window.localStorage) {
               window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
               window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
+              console.warn('[GearCloset] LocalStorage updated with remaining count:', remaining.length);
             }
-          } catch (_) {}
+          } catch (e) {
+            console.warn('[GearCloset] LocalStorage error:', e);
+          }
 
-          // 2. Remove from global functions / repository / RPC if available
+          // 2. Remove from GearRepository
           if (window.GearRepository) {
             targetItems.forEach(function (it) {
               if (it && it.id && typeof window.GearRepository.deleteItem === 'function') {
@@ -724,30 +756,84 @@
             });
             if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
           }
-          if (typeof window.globalDeleteGearItems === 'function') {
-            window.globalDeleteGearItems(targetItems).catch(function () {});
-          } else if (window.API && typeof window.API.rpc === 'function') {
-            var ids = targetItems.map(function (it) { return it.id || it._id; }).filter(Boolean);
-            if (ids.length) window.API.rpc('deleteGearItems', { ids: ids }).catch(function () {});
+
+          // 3. Clear browser AppCache for gear library
+          try {
+            if (window.AppCache) {
+              if (typeof window.AppCache.invalidate === 'function') window.AppCache.invalidate('gear-import');
+              if (typeof window.AppCache.clear === 'function') window.AppCache.clear('getGearLibraryFull');
+            }
+            if (window.parent && window.parent.AppCache) {
+              if (typeof window.parent.AppCache.invalidate === 'function') window.parent.AppCache.invalidate('gear-import');
+              if (typeof window.parent.AppCache.clear === 'function') window.parent.AppCache.clear('getGearLibraryFull');
+            }
+          } catch (_) {}
+
+          // 4. Resolve API instance & extract item names
+          var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+          console.warn('[GearCloset] Resolved API object:', !!api);
+
+          var itemNames = targetItems.map(_getItemName).filter(Boolean);
+          console.warn('[GearCloset] Extracted target item names count:', itemNames.length, 'Sample:', itemNames.slice(0, 3));
+
+          var completed = 0;
+          var total = itemNames.length || 1;
+
+          function updateProgress() {
+            completed++;
+            var pct = Math.min(100, Math.round((completed / total) * 100));
+            var txt = progressEl.querySelector('.gc-progress-text');
+            var bar = progressEl.querySelector('.gc-progress-bar');
+            if (txt) txt.textContent = 'Deleting ' + completed + ' / ' + total + ' items...';
+            if (bar) bar.style.width = pct + '%';
           }
 
-          // 3. Re-mount panel with updated local state
-          slotEl._gearFetched = true;
-          mount(slotEl);
+          var promises = [];
+          if (api && itemNames.length) {
+            itemNames.forEach(function (nm) {
+              console.warn('[GearCloset] Calling deleteGearItemServer RPC for name:', nm);
+              var p = api.rpc('deleteGearItemServer', nm)
+                .then(function (res) {
+                  console.warn('[GearCloset] Server delete success for:', nm, res);
+                  updateProgress();
+                })
+                .catch(function (err) {
+                  console.warn('[GearCloset] Server delete error for:', nm, err);
+                  updateProgress();
+                });
+              promises.push(p);
+            });
+          } else {
+            console.warn('[GearCloset] API unavailable or no item names found. Direct local deletion complete.');
+          }
+
+          Promise.all(promises).finally(function () {
+            console.warn('[GearCloset] All server RPC delete operations finished.');
+            if (progressEl.parentNode) progressEl.parentNode.removeChild(progressEl);
+            slotEl._gearFetched = true;
+            mount(slotEl);
+          });
+        };
+
+        var confirmOpts = {
+          title: 'Delete ' + targetItems.length + ' Item' + (targetItems.length > 1 ? 's' : '') + '?',
+          message: 'Selected gear items will be permanently removed from your Gear Closet.',
+          confirmLabel: 'Delete',
+          cancelLabel: 'Cancel',
+          onConfirm: executeDelete
         };
 
         if (typeof window.globalShowDeleteConfirmModal === 'function') {
-          window.globalShowDeleteConfirmModal({
-            title: 'Delete ' + targetItems.length + ' Item' + (targetItems.length > 1 ? 's' : '') + '?',
-            message: 'Selected gear items will be permanently removed from your Gear Closet.',
-            confirmLabel: 'Delete',
-            onConfirm: executeDelete
-          });
+          console.warn('[GearCloset] Showing globalShowDeleteConfirmModal for bulk delete');
+          window.globalShowDeleteConfirmModal(confirmOpts);
+        } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          console.warn('[GearCloset] Showing globalShowConfirmDialogV2 for bulk delete');
+          window.globalShowConfirmDialogV2(confirmOpts);
         } else if (typeof window.globalShowConfirmDialog === 'function') {
-          window.globalShowConfirmDialog('Delete ' + targetItems.length + ' item(s)?', 'This action cannot be undone.', 'Delete', 'Cancel', function (confirmed) {
-            if (confirmed) executeDelete();
-          });
+          console.warn('[GearCloset] Showing globalShowConfirmDialog for bulk delete');
+          window.globalShowConfirmDialog(confirmOpts);
         } else {
+          console.warn('[GearCloset] Executing bulk delete directly (no modal)');
           executeDelete();
         }
       });
@@ -936,43 +1022,89 @@
     window.globalDeleteGearItemFromDetail = function (idx) {
       var items = _readItems();
       var item = items[idx];
+      console.warn('[GearCloset] globalDeleteGearItemFromDetail triggered for index:', idx, 'item:', item);
       if (!item) return;
+
       var runDelete = function () {
+        console.warn('[GearCloset] Executing single item deletion for:', item.name || item.id);
         var remaining = items.filter(function (it, i) { return i !== idx; });
         window.cachedGearItems = remaining;
         try {
           if (window.localStorage) {
             window.localStorage.setItem('td_gear_closet', JSON.stringify(remaining));
             window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(remaining));
+            console.warn('[GearCloset] Updated local storage on single delete, remaining:', remaining.length);
           }
-        } catch (_) {}
+        } catch (e) {
+          console.warn('[GearCloset] LocalStorage error on single delete:', e);
+        }
         if (window.GearRepository) {
           if (item.id && typeof window.GearRepository.deleteItem === 'function') {
             window.GearRepository.deleteItem(item.id);
+            console.warn('[GearCloset] Called GearRepository.deleteItem:', item.id);
           }
           if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
         }
-        if (typeof window.globalDeleteGearItems === 'function') {
-          window.globalDeleteGearItems([item]).catch(function () {});
-        } else if (window.API && typeof window.API.rpc === 'function') {
-          var id = item.id || item._id;
-          if (id) window.API.rpc('deleteGearItems', { ids: [id] }).catch(function () {});
-        }
-        if (window.globalRightInspector) window.globalRightInspector.close();
-        var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
-        if (slotEl) {
-          slotEl._gearFetched = true;
-          mount(slotEl);
+
+        // Clear AppCache
+        try {
+          if (window.AppCache) {
+            if (typeof window.AppCache.invalidate === 'function') window.AppCache.invalidate('gear-import');
+            if (typeof window.AppCache.clear === 'function') window.AppCache.clear('getGearLibraryFull');
+          }
+          if (window.parent && window.parent.AppCache) {
+            if (typeof window.parent.AppCache.invalidate === 'function') window.parent.AppCache.invalidate('gear-import');
+            if (typeof window.parent.AppCache.clear === 'function') window.parent.AppCache.clear('getGearLibraryFull');
+          }
+        } catch (_) {}
+
+        var finishDelete = function () {
+          if (window.globalRightInspector) window.globalRightInspector.close();
+          var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
+          if (slotEl) {
+            slotEl._gearFetched = true;
+            mount(slotEl);
+          }
+        };
+
+        var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
+        var nm = _getItemName(item);
+        if (api && nm) {
+          console.warn('[GearCloset] Dispatching RPC deleteGearItemServer for single item:', nm);
+          api.rpc('deleteGearItemServer', nm)
+            .then(function (res) {
+              console.warn('[GearCloset] RPC delete success for single item:', nm, res);
+              finishDelete();
+            })
+            .catch(function (err) {
+              console.warn('[GearCloset] RPC delete error for single item:', nm, err);
+              finishDelete();
+            });
+        } else {
+          console.warn('[GearCloset] Single delete fallback (no API or no name):', nm);
+          finishDelete();
         }
       };
+
+      var singleConfirmOpts = {
+        title: 'Delete this item?',
+        message: '"' + (item.name || item.displayName || 'Item') + '" will be permanently removed from your Gear Closet.',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        onConfirm: runDelete
+      };
+
       if (typeof window.globalShowDeleteConfirmModal === 'function') {
-        window.globalShowDeleteConfirmModal({
-          title: 'Delete this item?',
-          message: '"' + (item.name || item.displayName || 'Item') + '" will be permanently removed from your Gear Closet.',
-          confirmLabel: 'Delete',
-          onConfirm: runDelete
-        });
+        console.warn('[GearCloset] Showing globalShowDeleteConfirmModal for single delete');
+        window.globalShowDeleteConfirmModal(singleConfirmOpts);
+      } else if (typeof window.globalShowConfirmDialogV2 === 'function') {
+        console.warn('[GearCloset] Showing globalShowConfirmDialogV2 for single delete');
+        window.globalShowConfirmDialogV2(singleConfirmOpts);
+      } else if (typeof window.globalShowConfirmDialog === 'function') {
+        console.warn('[GearCloset] Showing globalShowConfirmDialog for single delete');
+        window.globalShowConfirmDialog(singleConfirmOpts);
       } else {
+        console.warn('[GearCloset] Running single delete directly (no modal)');
         runDelete();
       }
     };

@@ -264,13 +264,17 @@
     var exitSection = document.getElementById('sidebar-exit-designer-section');
     if (exitSection) { exitSection.classList.remove('hidden'); exitSection.style.display = 'block'; }
 
-    // Ensure TimeOfDayBackdrop stays visible in trip mode. Without this,
-    // the 'setup' tab path triggers globalChangeStep(1) via
-    // globalSwitchMainTab, which hides the backdrop; the 'briefing' path
-    // does not, creating an inconsistent background between Create New Trip
-    // and Return to Trip.
+    // Re-apply the TimeOfDayBackdrop so trip-mode transitions keep the
+    // background consistent between Create New Trip and Return to Trip.
+    // Visibility follows the saved backdrop preference (pref_backdrop_mode):
+    // the backdrop renders only when the user selected Dynamic ToD — never
+    // forced on via a hard-coded boolean.
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
-      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+      try {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+      } catch (_) {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
+      }
     }
 
     // Activate the requested trip tab through the compatibility seam.
@@ -788,14 +792,18 @@
     if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(stepNumber);
 
     // Phase 92 NAMING-LITE RENAME (was NAMING IMPROVEMENTS in prior Phases):
-    // re-applies the time-of-day backdrop helper. The wrapper fades in when
-    // stepNumber === 0 (dashboard active) and fades out for the wizard steps
-    // (1/2/3) and any other step. The helper also re-evaluates the active
-    // bucket from the current hour, so every step transition keeps the
-    // backdrop aligned with the user's clock — no setInterval poll needed.
+    // re-applies the time-of-day backdrop helper on every step transition so
+    // the active bucket stays aligned with the user's clock — no setInterval
+    // poll needed. Visibility is gated by the saved backdrop preference
+    // (pref_backdrop_mode === 'tod'); the backdrop is never force-shown when
+    // the user has not selected Dynamic ToD mode.
     // Reference: ARCHITECTURE.md §17.4 Phase 92 PROPOSAL ✅ DONE — locked (2026-07-12).
     if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
-      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+      try {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+      } catch (_) {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
+      }
     }
   }
   window.globalChangeStep = globalChangeStep;

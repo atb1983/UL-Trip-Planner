@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" data-color-tint="forest" data-backdrop="tod" data-render-mode="pixel">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Trip Dialed - Advanced Visual Customization Mockup</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@500;700&family=VT323&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
-  
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@500;700&family=VT323&family=Fira+Code:wght@400;600&display=swap"
+    rel="stylesheet">
+
   <style>
     :root {
       /* Base Theme Variables */
@@ -19,21 +22,52 @@
       --text-dim: rgba(255, 255, 255, 0.6);
       --font-main: 'Inter', system-ui, sans-serif;
       --radius: 12px;
-      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+      --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
       --border-style: 1px solid var(--surface-border);
       --scanline-display: none;
       --dither-display: none;
     }
 
     /* Color Tints */
-    html[data-color-tint="navy"] { --bg: #0b0f19; --accent: #3498db; }
-    html[data-color-tint="forest"] { --bg: #0d1b0f; --accent: #2ecc71; }
-    html[data-color-tint="ocean"] { --bg: #08101a; --accent: #1abc9c; }
-    html[data-color-tint="violet"] { --bg: #0f0a1a; --accent: #a29bfe; }
-    html[data-color-tint="sunset"] { --bg: #1a0e0a; --accent: #e67e22; }
-    html[data-color-tint="ember"] { --bg: #1a0e08; --accent: #ff7675; }
-    html[data-color-tint="golden"] { --bg: #1a1408; --accent: #f1c40f; }
-    html[data-color-tint="slate"] { --bg: #0f1215; --accent: #bdc3c7; }
+    html[data-color-tint="navy"] {
+      --bg: #0b0f19;
+      --accent: #3498db;
+    }
+
+    html[data-color-tint="forest"] {
+      --bg: #0d1b0f;
+      --accent: #2ecc71;
+    }
+
+    html[data-color-tint="ocean"] {
+      --bg: #08101a;
+      --accent: #1abc9c;
+    }
+
+    html[data-color-tint="violet"] {
+      --bg: #0f0a1a;
+      --accent: #a29bfe;
+    }
+
+    html[data-color-tint="sunset"] {
+      --bg: #1a0e0a;
+      --accent: #e67e22;
+    }
+
+    html[data-color-tint="ember"] {
+      --bg: #1a0e08;
+      --accent: #ff7675;
+    }
+
+    html[data-color-tint="golden"] {
+      --bg: #1a1408;
+      --accent: #f1c40f;
+    }
+
+    html[data-color-tint="slate"] {
+      --bg: #0f1215;
+      --accent: #bdc3c7;
+    }
 
     /* Render Modes */
     html[data-render-mode="pixel"] {
@@ -64,7 +98,7 @@
       --surface-border: rgba(51, 255, 51, 0.3);
       --font-main: 'VT323', monospace;
       --radius: 0px;
-      --shadow: 0 0 10px rgba(51,255,51,0.2);
+      --shadow: 0 0 10px rgba(51, 255, 51, 0.2);
       --border-style: 2px solid #33ff33;
       --scanline-display: block;
     }
@@ -78,13 +112,17 @@
       --surface-border: rgba(255, 176, 0, 0.3);
       --font-main: 'VT323', monospace;
       --radius: 0px;
-      --shadow: 0 0 10px rgba(255,176,0,0.2);
+      --shadow: 0 0 10px rgba(255, 176, 0, 0.2);
       --border-style: 2px solid #ffb000;
       --scanline-display: block;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
       font-family: var(--font-main);
       background-color: var(--bg);
@@ -102,26 +140,34 @@
     /* SVG Backdrops */
     .bg-layer {
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       z-index: 0;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.5s ease;
     }
 
-    .bg-layer.active { opacity: 1; }
+    .bg-layer.active {
+      opacity: 1;
+    }
 
     /* Time of Day Gradient */
     #tod-bg {
       background: radial-gradient(circle at 20% 20%, rgba(255, 215, 0, 0.3), transparent 40%),
-                  radial-gradient(circle at 80% 80%, rgba(230, 126, 34, 0.2), transparent 50%),
-                  linear-gradient(135deg, #0b1021 0%, #1a0e24 100%);
+        radial-gradient(circle at 80% 80%, rgba(230, 126, 34, 0.2), transparent 50%),
+        linear-gradient(135deg, #0b1021 0%, #1a0e24 100%);
     }
 
     /* Scanline effect for CRT modes */
     .crt-scanlines {
       position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
       background-size: 100% 4px;
       z-index: 99;
@@ -132,8 +178,11 @@
     /* Pixel Dither Overlay */
     .pixel-dither {
       position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
-      background-image: radial-gradient(rgba(0,0,0,0.4) 15%, transparent 16%);
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: radial-gradient(rgba(0, 0, 0, 0.4) 15%, transparent 16%);
       background-size: 4px 4px;
       z-index: 1;
       pointer-events: none;
@@ -269,7 +318,7 @@
     .preview-box {
       margin-top: 2rem;
       padding: 1.2rem;
-      background: rgba(0,0,0,0.4);
+      background: rgba(0, 0, 0, 0.4);
       border: var(--border-style);
       border-radius: var(--radius);
     }
@@ -305,9 +354,17 @@
 
     /* SVG Animations */
     @keyframes topo-move {
-      0% { transform: translateY(0); }
-      50% { transform: translateY(-10px); }
-      100% { transform: translateY(0); }
+      0% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(-10px);
+      }
+
+      100% {
+        transform: translateY(0);
+      }
     }
 
     .topo-lines path {
@@ -315,15 +372,31 @@
     }
 
     @keyframes star-twinkle {
-      0%, 100% { opacity: 0.3; }
-      50% { opacity: 1; }
+
+      0%,
+      100% {
+        opacity: 0.3;
+      }
+
+      50% {
+        opacity: 1;
+      }
     }
 
-    .star { animation: star-twinkle 2s infinite ease-in-out; }
-    .star:nth-child(2n) { animation-delay: 0.7s; }
-    .star:nth-child(3n) { animation-delay: 1.3s; }
+    .star {
+      animation: star-twinkle 2s infinite ease-in-out;
+    }
+
+    .star:nth-child(2n) {
+      animation-delay: 0.7s;
+    }
+
+    .star:nth-child(3n) {
+      animation-delay: 1.3s;
+    }
   </style>
 </head>
+
 <body>
 
   <div class="crt-scanlines"></div>
@@ -333,7 +406,8 @@
   <div id="tod-bg" class="bg-layer active"></div>
 
   <!-- Topo Map Lines SVG -->
-  <svg id="topo-bg" class="bg-layer topo-lines" viewBox="0 0 800 600" width="100%" height="100%" preserveAspectRatio="none">
+  <svg id="topo-bg" class="bg-layer topo-lines" viewBox="0 0 800 600" width="100%" height="100%"
+    preserveAspectRatio="none">
     <g fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="2">
       <path d="M-100,100 Q200,50 400,200 T900,100" />
       <path d="M-100,200 Q150,180 450,300 T900,250" />
@@ -344,16 +418,16 @@
 
   <!-- Animated Starfield SVG -->
   <svg id="stars-bg" class="bg-layer" viewBox="0 0 800 600" width="100%" height="100%">
-    <rect width="100%" height="100%" fill="#050811"/>
+    <rect width="100%" height="100%" fill="#050811" />
     <g fill="var(--accent)">
-      <rect class="star" x="100" y="80" width="4" height="4"/>
-      <rect class="star" x="250" y="140" width="6" height="6"/>
-      <rect class="star" x="400" y="60" width="4" height="4"/>
-      <rect class="star" x="650" y="180" width="5" height="5"/>
-      <rect class="star" x="720" y="90" width="4" height="4"/>
-      <rect class="star" x="180" y="350" width="4" height="4"/>
-      <rect class="star" x="520" y="420" width="6" height="6"/>
-      <rect class="star" x="310" y="480" width="4" height="4"/>
+      <rect class="star" x="100" y="80" width="4" height="4" />
+      <rect class="star" x="250" y="140" width="6" height="6" />
+      <rect class="star" x="400" y="60" width="4" height="4" />
+      <rect class="star" x="650" y="180" width="5" height="5" />
+      <rect class="star" x="720" y="90" width="4" height="4" />
+      <rect class="star" x="180" y="350" width="4" height="4" />
+      <rect class="star" x="520" y="420" width="6" height="6" />
+      <rect class="star" x="310" y="480" width="4" height="4" />
     </g>
   </svg>
 
@@ -361,32 +435,32 @@
   <svg id="cyber-bg" class="bg-layer" viewBox="0 0 800 600" width="100%" height="100%">
     <defs>
       <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
       </pattern>
     </defs>
-    <rect width="100%" height="100%" fill="url(#grid)"/>
+    <rect width="100%" height="100%" fill="url(#grid)" />
   </svg>
 
   <!-- Main Preferences Card Mockup -->
   <div class="container">
     <div class="header">
       <div>
-        <h1>🎨 Appearance & Visual Engine</h1>
+        <h1>🖼️ Appearance & Visual Engine</h1>
         <div class="subtitle">Customize UI themes, ambient backdrops, and visual rendering modes</div>
       </div>
     </div>
 
     <!-- Section 1: Color Tint -->
     <div class="section-title">🎨 1. Accent Color Tint</div>
-    <div class="options-grid" id="tint-grid">
-      <div class="card-option" onclick="setTint('navy', this)"><span class="swatch-icon">🌑</span><div class="option-label">Deep Navy</div></div>
-      <div class="card-option active" onclick="setTint('forest', this)"><span class="swatch-icon">🌲</span><div class="option-label">Forest</div></div>
-      <div class="card-option" onclick="setTint('ocean', this)"><span class="swatch-icon">🌊</span><div class="option-label">Ocean</div></div>
-      <div class="card-option" onclick="setTint('violet', this)"><span class="swatch-icon">💜</span><div class="option-label">Violet</div></div>
-      <div class="card-option" onclick="setTint('sunset', this)"><span class="swatch-icon">🌅</span><div class="option-label">Sunset</div></div>
-      <div class="card-option" onclick="setTint('ember', this)"><span class="swatch-icon">🔥</span><div class="option-label">Ember</div></div>
-      <div class="card-option" onclick="setTint('golden', this)"><span class="swatch-icon">🌟</span><div class="option-label">Golden</div></div>
-      <div class="card-option" onclick="setTint('slate', this)"><span class="swatch-icon">🪨</span><div class="option-label">Slate</div></div>
+    <div class="mode-pills" id="tint-pills">
+      <button class="pill-btn" onclick="setTint('navy', this)">🌑 Deep Navy (Default)</button>
+      <button class="pill-btn active" onclick="setTint('forest', this)">🌲 Forest</button>
+      <button class="pill-btn" onclick="setTint('ocean', this)">🌊 Ocean</button>
+      <button class="pill-btn" onclick="setTint('violet', this)">💜 Violet</button>
+      <button class="pill-btn" onclick="setTint('sunset', this)">🌅 Sunset</button>
+      <button class="pill-btn" onclick="setTint('ember', this)">🔥 Ember</button>
+      <button class="pill-btn" onclick="setTint('golden', this)">🌟 Golden</button>
+      <button class="pill-btn" onclick="setTint('slate', this)">🪨 Slate</button>
     </div>
 
     <!-- Section 2: Backdrop Atmosphere -->
@@ -448,4 +522,5 @@
     }
   </script>
 </body>
+
 </html>
