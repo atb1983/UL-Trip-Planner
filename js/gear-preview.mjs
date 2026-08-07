@@ -273,6 +273,12 @@ function globalShowGearPreview(params) {
 
   const targetDoc = document;
 
+  // Pill selection state — function-scoped so the save handler and
+  // updateSvgAndHotspots (which run on every open, including read-only and
+  // edit-existing flows) can read it even when the new-rule controls row
+  // wasn't built.
+  const pillState = { act: '', temp: '', loadout: '' };
+
   const getStylesForTemp = (temp) => {
     const tempRanges = window.UNIFIED_TEMP_RANGES || window.parent?.UNIFIED_TEMP_RANGES || [];
     const normLabel = (temp || '').toString().toLowerCase().replace(/°c|°|º|c/g, '').replace(/–|-/g, '_').replace(/\s+/g, '').trim();
@@ -386,6 +392,29 @@ function globalShowGearPreview(params) {
       .preview-icon-label:hover {
         font-size: 19px !important;
         filter: drop-shadow(0 0 4px rgba(241,196,15,0.8));
+      }
+      .glm-preview-pill {
+        min-height: 40px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        cursor: pointer;
+        white-space: nowrap;
+        text-align: center;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+      }
+      .glm-preview-pill:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.08);
+      }
+      .glm-preview-pill:active {
+        transform: translateY(0);
+      }
+      .glm-preview-pill:focus-visible {
+        outline: 2px solid #f1c40f;
+        outline-offset: 2px;
       }
       .preview-tooltip {
         position: absolute;
@@ -551,31 +580,39 @@ function globalShowGearPreview(params) {
       }
     }
 
-    const actSelectHtml = !isSleep ? `
-      <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
-        <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Activity</label>
-        <select id="glm-preview-edit-act" style="background:#34495e; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-          ${currentFilteredActivities.map(a => {
-            const isSelected = (a.value === 'all' && isAll) ||
-                               (a.value === 'walk' && isWalk) ||
-                               (a.value === 'hike' && isHike) ||
-                               (a.value === 'cycle' && isCycle) ||
-                               (a.value === 'run' && isRun) ? 'selected' : '';
-            let dbValue = a.value;
-            if (a.value === 'all') {
-              dbValue = 'All';
-            } else {
-              const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
-              if (found) {
-                dbValue = found.planningLabel;
-              }
-            }
-            return `<option value="${dbValue}" ${isSelected}>${a.label}</option>`;
-          }).join('')}
-        </select>
+    // Pill-button controls (Phase 51 PR-N7): the four new-rule dropdowns
+    // (Rule Category / Activity / Temperature Range / Sleep Mode) are
+    // rendered as single-select pill rows. Each pill is a real <button>
+    // (native keyboard + focus-visible) with role="radio" inside an
+    // aria-labelledby radio group; the selected pill carries aria-checked
+    // + an accent fill. The old `<select>` DOM ids are kept as hidden
+    // inputs (state mirrors) so sibling code paths keep working.
+    const PILL_ACCENT = {
+      category: '#e67e22',
+      activity: '#34495e',
+      temp: null, // per-option temperature styling applied at render time
+      loadout: '#9b59b6'
+    };
+    const buildPill = (groupId, value, label, opts) => {
+      const selected = !!opts.selected;
+      const accent = opts.accent !== undefined ? opts.accent : (PILL_ACCENT[opts.accentKey || groupId] || '#34495e');
+      const extraStyle = opts.extraStyle || '';
+      return `<button type="button" role="radio" aria-checked="${selected}" aria-label="${label}" class="glm-preview-pill" data-group="${groupId}" data-value="${value}" style="background:${selected ? accent : 'rgba(255,255,255,0.06)'}; border:1px solid ${selected ? accent : 'rgba(255,255,255,0.14)'}; color:${selected ? '#fff' : 'rgba(255,255,255,0.75)'}; box-shadow:${selected ? '0 2px 10px rgba(0,0,0,0.35)' : 'none'};${extraStyle}">${label}</button>`;
+    };
+    const pillRowHtml = (groupId, label, pillsHtml, accentKey) => `
+      <div role="radiogroup" aria-labelledby="glm-preview-lbl-${groupId}" class="glm-preview-pill-row" style="display:flex; flex-direction:column; gap:6px; width:100%;">
+        <label id="glm-preview-lbl-${groupId}" style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left; letter-spacing:0.3px;">${label}</label>
+        <div data-pills="${groupId}" style="display:flex; flex-wrap:wrap; gap:6px;">${pillsHtml}</div>
       </div>
-    ` : '';
+    `;
 
+    // Hidden state mirrors keep every code path that still reads the old
+    // dropdown values (updateSvgAndHotspots, save handler, sibling
+    // controls) working unchanged. (pillState itself is function-scoped.)
+
+    // Temps already consumed by existing rules for the initially selected
+    // activity/loadout — computed BEFORE the temp pill row so its filter
+    // callback can reference it (no temporal-dead-zone access).
     let initialUsedTemps = new Set();
     if (isNew) {
       const activeRules = isSleep
@@ -604,112 +641,217 @@ function globalShowGearPreview(params) {
       initialUsedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
     }
 
-    const initialSelectTempStyles = getStylesForTemp(tempVal);
-    const initialSelectStyleStr = `background:${initialSelectTempStyles.bg}; border:1px solid ${initialSelectTempStyles.border}; color:${initialSelectTempStyles.text};`;
-
-    const tempSelectHtml = `
-      <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
-        <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Temperature Range</label>
-        <select id="glm-preview-edit-temp" style="${initialSelectStyleStr} padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-          ${libraryTemps.filter(t => {
-            const dbValue = t.val === 'any' ? 'any' : t.label;
-            return !initialUsedTemps.has(dbValue.toLowerCase().trim());
-          }).map(t => {
-            const isSelected = (tempVal === t.val) ? 'selected' : '';
-            const dbValue = t.val === 'any' ? 'any' : t.label;
-            const optStyles = getStylesForTemp(t.val);
-            const optStyleStr = `background-color:#181c2e; color:${optStyles.text};`;
-            return `<option value="${dbValue}" ${isSelected} style="${optStyleStr}">${t.i} ${t.label}</option>`;
-          }).join('')}
-        </select>
-      </div>
-    `;
-
-    const loadoutSelectHtml = isSleep ? `
-      <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
-        <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Sleep Mode</label>
-        <select id="glm-preview-edit-loadout" style="background:#9b59b6; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-          ${currentFilteredSleepModes.map(m => {
-            const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
-            return `<option value="${m}" ${loadoutVal === m ? 'selected' : ''}>${label}</option>`;
-          }).join('')}
-        </select>
-      </div>
-    ` : '';
-
-    const categorySelectHtml = isNew ? `
-      <div style="display:flex; flex-direction:column; gap:4px; width:100%;">
-        <label style="color:#aaa; font-size:10px; font-weight:800; text-transform:uppercase; text-align:left;">Rule Category</label>
-        <select id="glm-preview-edit-category" style="background:#e67e22; color:#fff; border:1px solid rgba(255,255,255,0.1); padding:0 12px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer; outline:none; width:100%; box-sizing:border-box; height:36px; line-height:36px; align-items:center; display:flex;">
-          <option value="clothing" ${!isSleep ? 'selected' : ''}>👕 Clothing</option>
-          <option value="sleep" ${isSleep ? 'selected' : ''}>🛌 Sleep System</option>
-        </select>
-      </div>
-    ` : '';
-
-    controlsRow.innerHTML = categorySelectHtml + actSelectHtml + tempSelectHtml + loadoutSelectHtml;
-
-    const categorySelect = controlsRow.querySelector('#glm-preview-edit-category');
-    if (categorySelect) {
-      categorySelect.onchange = () => {
-        const newIsSleep = categorySelect.value === 'sleep';
-        closePreview();
-        const newGear = newIsSleep
-          ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
-          : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
-        window.globalShowGearPreview({
-          ...params,
-          isSleep: newIsSleep,
-          gear: newGear,
-          loadout: newIsSleep ? 'comfort' : 'comfort'
-        });
-      };
-    }
-
-    const actSelect = controlsRow.querySelector('#glm-preview-edit-act');
-    if (actSelect) {
-      actSelect.onchange = () => {
-        const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
-        if (actBadge) actBadge.textContent = actSelect.value;
-        updateSvgAndHotspots();
-      };
-    }
-
-    const tempSelect = controlsRow.querySelector('#glm-preview-edit-temp');
-    let updateTempSelectStyle = () => {};
-    if (tempSelect) {
-      updateTempSelectStyle = () => {
-        const selectedVal = tempSelect.value;
-        const styles = getStylesForTemp(selectedVal);
-        tempSelect.style.background = styles.bg;
-        tempSelect.style.borderColor = styles.border;
-        tempSelect.style.color = styles.text;
-      };
-
-      tempSelect.onchange = () => {
-        const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
-        if (tempBadge) {
-          const selectedText = tempSelect.options[tempSelect.selectedIndex].text;
-          tempBadge.textContent = selectedText;
-          const resolvedStyles = getStylesForTemp(tempSelect.value);
-          tempBadge.style.cssText = `background:${resolvedStyles.bg}; border:1px solid ${resolvedStyles.border}; color:${resolvedStyles.text}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;`;
+    const actPillsHtml = !isSleep ? pillRowHtml(
+      'act',
+      'Activity',
+      currentFilteredActivities.map(a => {
+        let dbValue = a.value;
+        if (a.value === 'all') {
+          dbValue = 'All';
+        } else {
+          const found = (window.parent.UNIFIED_ACTIVITIES || window.UNIFIED_ACTIVITIES || []).find(ua => ua.value === a.value);
+          if (found) {
+            dbValue = found.planningLabel;
+          }
         }
-        updateTempSelectStyle();
-        updateSvgAndHotspots();
-      };
-      updateTempSelectStyle();
-    }
+        const isSelected = (a.value === 'all' && isAll) ||
+                           (a.value === 'walk' && isWalk) ||
+                           (a.value === 'hike' && isHike) ||
+                           (a.value === 'cycle' && isCycle) ||
+                           (a.value === 'run' && isRun);
+        if (isSelected) pillState.act = dbValue;
+        return buildPill('act', dbValue, a.label, { selected: isSelected, accentKey: 'activity' });
+      }).join(''),
+      'activity'
+    ) : '';
 
+    const tempPillsHtml = pillRowHtml(
+      'temp',
+      'Temperature Range',
+      libraryTemps.filter(t => {
+        const dbValue = t.val === 'any' ? 'any' : t.label;
+        return !initialUsedTemps.has(dbValue.toLowerCase().trim());
+      }).map(t => {
+        const dbValue = t.val === 'any' ? 'any' : t.label;
+        const isSelected = (tempVal === t.val);
+        if (isSelected) pillState.temp = dbValue;
+        const optStyles = getStylesForTemp(t.val);
+        return buildPill('temp', dbValue, `${t.i} ${t.label}`, {
+          selected: isSelected,
+          accent: '#2c3e50',
+          accentKey: 'temp',
+          extraStyle: isSelected ? `color:${optStyles.text};` : ''
+        });
+      }).join(''),
+      'temp'
+    );
+
+    const loadoutPillsHtml = isSleep ? pillRowHtml(
+      'loadout',
+      'Sleep Mode',
+      currentFilteredSleepModes.map(m => {
+        const isSelected = (loadoutVal === m);
+        if (isSelected) pillState.loadout = m;
+        const label = m === 'comfort' ? '🛋️ Comfort' : '⚡ Ultralight';
+        return buildPill('loadout', m, label, { selected: isSelected, accentKey: 'loadout' });
+      }).join(''),
+      'loadout'
+    ) : '';
+
+    const categoryPillsHtml = isNew ? pillRowHtml(
+      'category',
+      'Rule Category',
+      [
+        buildPill('category', 'clothing', '👕 Clothing', { selected: !isSleep, accentKey: 'category' }),
+        buildPill('category', 'sleep', '🛌 Sleep System', { selected: isSleep, accentKey: 'category' })
+      ].join(''),
+      'category'
+    ) : '';
+
+    controlsRow.innerHTML = categoryPillsHtml + actPillsHtml + tempPillsHtml + loadoutPillsHtml
+      + '<input type="hidden" id="glm-preview-edit-category" value="' + (isSleep ? 'sleep' : 'clothing') + '">'
+      + '<input type="hidden" id="glm-preview-edit-act">'
+      + '<input type="hidden" id="glm-preview-edit-temp">'
+      + '<input type="hidden" id="glm-preview-edit-loadout">';
+
+    // (No standalone select builders — the new-rule controls render as
+    // pill rows above, and the legacy `<select>` DOM element ids are kept
+    // as hidden inputs for state mirrors.)
+
+    // ── Pill interaction wiring (Phase 51 PR-N7) ──────────────────────
+    // Each pill row is a single-select group: clicking a pill marks it
+    // selected (aria-checked + accent style), keeps the hidden mirror
+    // input in sync, and fires the same refresh chain the old dropdowns
+    // did (badge + silhouette + available-option gating).
+    const pillButtons = controlsRow.querySelectorAll('.glm-preview-pill');
+    const pillStyleRestore = (p) => {
+      const accent = p.dataset.accent || PILL_ACCENT[p.dataset.group] || '#34495e';
+      p.style.background = accent;
+      p.style.borderColor = accent;
+      p.style.color = '#fff';
+      p.style.boxShadow = '0 2px 10px rgba(0,0,0,0.35)';
+    };
+    const pillStyleDim = (p) => {
+      p.style.background = 'rgba(255,255,255,0.06)';
+      p.style.borderColor = 'rgba(255,255,255,0.14)';
+      p.style.color = 'rgba(255,255,255,0.75)';
+      p.style.boxShadow = 'none';
+    };
+    const selectPill = (group, value) => {
+      let selectedPill = null;
+      controlsRow.querySelectorAll('[data-pills="' + group + '"] .glm-preview-pill').forEach(p => {
+        const on = p.dataset.value === value;
+        p.setAttribute('aria-checked', String(on));
+        if (on) { selectedPill = p; pillStyleRestore(p); } else { pillStyleDim(p); }
+      });
+      const mirror = controlsRow.querySelector('#glm-preview-edit-' + group);
+      if (mirror) mirror.value = value;
+      if (group === 'act') pillState.act = value;
+      if (group === 'temp') pillState.temp = value;
+      if (group === 'loadout') pillState.loadout = value;
+    };
+    // Store each pill's accent so selectPill can restore it (temp pills
+    // carry a per-option accent derived from their temperature style).
+    pillButtons.forEach(p => { p.dataset.accent = p.style.background; });
+
+    // Keep only the selected pill of a group in the tab order (radio
+    // group convention: arrow keys move selection, Tab enters the group).
+    const syncGroupTabIndex = (group) => {
+      let checked = null;
+      controlsRow.querySelectorAll('[data-pills="' + group + '"] .glm-preview-pill').forEach(p => {
+        const on = p.getAttribute('aria-checked') === 'true';
+        if (on) checked = p;
+        p.tabIndex = on ? 0 : -1;
+      });
+      return checked;
+    };
+
+    // Shared temp selection handler — used by both the initial wiring and
+    // the post-filter re-render so the behavior can't drift.
+    const onTempPillSelect = (value) => {
+      selectPill('temp', value);
+      syncGroupTabIndex('temp');
+      const tempBadge = header.querySelector('#glm-preview-hdr-temp-badge');
+      if (tempBadge) {
+        const selectedPill = controlsRow.querySelector('[data-pills="temp"] .glm-preview-pill[aria-checked="true"]');
+        tempBadge.textContent = selectedPill ? selectedPill.textContent : value;
+        const resolvedStyles = getStylesForTemp(value);
+        tempBadge.style.cssText = `background:${resolvedStyles.bg}; border:1px solid ${resolvedStyles.border}; color:${resolvedStyles.text}; display:inline-block; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px; white-space:nowrap;`;
+      }
+      updateSvgAndHotspots();
+      updateAvailableOptions();
+    };
+
+    pillButtons.forEach(pill => {
+      pill.dataset.accent = pill.style.background;
+      pill.tabIndex = pill.getAttribute('aria-checked') === 'true' ? 0 : -1;
+      pill.onclick = () => {
+        const group = pill.dataset.group;
+        const value = pill.dataset.value;
+        selectPill(group, value);
+        syncGroupTabIndex(group);
+
+        if (group === 'category') {
+          // Full re-render with a fresh gear skeleton, as before.
+          const newIsSleep = value === 'sleep';
+          closePreview();
+          const newGear = newIsSleep
+            ? { pad: '-', tent: '-', bag: '-', base: '-', accessories: '-', dog: '-' }
+            : { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', dog: '-' };
+          window.globalShowGearPreview({
+            ...params,
+            isSleep: newIsSleep,
+            gear: newGear,
+            loadout: newIsSleep ? 'comfort' : 'comfort'
+          });
+        } else if (group === 'act') {
+          const actBadge = header.querySelector('#glm-preview-hdr-act-badge');
+          if (actBadge) actBadge.textContent = value;
+          updateSvgAndHotspots();
+          updateAvailableOptions();
+        } else if (group === 'temp') {
+          onTempPillSelect(value);
+        } else if (group === 'loadout') {
+          updateAvailableOptions();
+        }
+      };
+    });
+
+    // Arrow-key navigation within each radio group (Left/Right cycle,
+    // Home/End jump). Enter/Space are handled natively by the buttons.
+    controlsRow.querySelectorAll('[data-pills]').forEach(groupEl => {
+      groupEl.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        const group = groupEl.getAttribute('data-pills');
+        const pills = Array.from(groupEl.querySelectorAll('.glm-preview-pill'));
+        if (pills.length === 0) return;
+        e.preventDefault();
+        const idx = pills.findIndex(p => p.getAttribute('aria-checked') === 'true');
+        const cur = idx >= 0 ? idx : 0;
+        let next = cur;
+        if (e.key === 'ArrowLeft') next = (cur - 1 + pills.length) % pills.length;
+        else if (e.key === 'ArrowRight') next = (cur + 1) % pills.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = pills.length - 1;
+        const target = pills[next];
+        target.onclick();
+        target.focus();
+      });
+    });
+
+    let updateAvailableOptions = () => {};
     if (isNew) {
-      const updateAvailableOptions = () => {
-        const currentIsSleep = categorySelect ? categorySelect.value === 'sleep' : isSleep;
+      updateAvailableOptions = () => {
+        const categoryInput = controlsRow.querySelector('#glm-preview-edit-category');
+        const currentIsSleep = categoryInput ? categoryInput.value === 'sleep' : isSleep;
         const activeRules = currentIsSleep
           ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
           : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
 
-        const selectedAct = actSelect ? actSelect.value : 'All';
-        const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
-        const selectedLoadout = loadoutSelect ? loadoutSelect.value : 'comfort';
+        const actInput = controlsRow.querySelector('#glm-preview-edit-act');
+        const loadoutInput = controlsRow.querySelector('#glm-preview-edit-loadout');
+        const selectedAct = actInput ? actInput.value : (pillState.act || 'All');
+        const selectedLoadout = loadoutInput ? loadoutInput.value : (pillState.loadout || 'comfort');
 
         const matchingRules = activeRules.filter(r => {
           if (currentIsSleep) {
@@ -721,29 +863,50 @@ function globalShowGearPreview(params) {
 
         const usedTemps = new Set(matchingRules.map(r => (r.temp || '').toLowerCase().trim()));
 
-        const tempValBefore = tempSelect.value;
-        tempSelect.innerHTML = '';
-        libraryTemps.forEach(t => {
-          const dbValue = t.val === 'any' ? 'any' : t.label;
-          if (!usedTemps.has(dbValue.toLowerCase().trim())) {
-            const opt = targetDoc.createElement('option');
-            opt.value = dbValue;
-            opt.textContent = `${t.i} ${t.label}`;
-            const optStyles = getStylesForTemp(t.val);
-            opt.style.backgroundColor = '#181c2e';
-            opt.style.color = optStyles.text;
-            if (dbValue === tempValBefore) opt.selected = true;
-            tempSelect.appendChild(opt);
+        // Re-render the temperature pills with the used ranges removed.
+        const tempWrap = controlsRow.querySelector('[data-pills="temp"]');
+        if (tempWrap) {
+          const availableTemps = libraryTemps.filter(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            return !usedTemps.has(dbValue.toLowerCase().trim());
+          });
+          // If the currently selected temp was consumed by an existing
+          // rule (filtered out), fall back to the first available range
+          // instead of leaving the group with no selection.
+          let tempValBefore = pillState.temp;
+          const stillAvailable = availableTemps.some(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            return dbValue === tempValBefore;
+          });
+          if (!stillAvailable && availableTemps.length > 0) {
+            tempValBefore = availableTemps[0].val === 'any' ? 'any' : availableTemps[0].label;
+            selectPill('temp', tempValBefore);
           }
-        });
-
-        updateTempSelectStyle();
+          tempWrap.innerHTML = availableTemps.map(t => {
+            const dbValue = t.val === 'any' ? 'any' : t.label;
+            const isSelected = (dbValue === tempValBefore);
+            if (isSelected) pillState.temp = dbValue;
+            const optStyles = getStylesForTemp(t.val);
+            return buildPill('temp', dbValue, `${t.i} ${t.label}`, {
+              selected: isSelected,
+              accent: '#2c3e50',
+              accentKey: 'temp',
+              extraStyle: isSelected ? `color:${optStyles.text};` : ''
+            });
+          }).join('');
+          // Re-wire the re-rendered pills through the shared handler.
+          tempWrap.querySelectorAll('.glm-preview-pill').forEach(p => {
+            p.dataset.accent = p.style.background;
+            p.tabIndex = p.getAttribute('aria-checked') === 'true' ? 0 : -1;
+            p.onclick = () => onTempPillSelect(p.dataset.value);
+          });
+        }
 
         const saveBtn = targetDoc.getElementById('glm-preview-save-btn');
-        const hasActOptions = !actSelect || actSelect.options.length > 0;
-        const hasLoadoutOptions = !loadoutSelect || loadoutSelect.options.length > 0;
-        const hasTempOptions = tempSelect && tempSelect.options.length > 0;
-        const hasOptions = (hasActOptions && hasLoadoutOptions && hasTempOptions);
+        const hasActPills = !actInput || controlsRow.querySelectorAll('[data-pills="act"] .glm-preview-pill').length > 0;
+        const hasLoadoutPills = !loadoutInput || controlsRow.querySelectorAll('[data-pills="loadout"] .glm-preview-pill').length > 0;
+        const hasTempPills = tempWrap && tempWrap.querySelectorAll('.glm-preview-pill').length > 0;
+        const hasOptions = (hasActPills && hasLoadoutPills && hasTempPills);
 
         if (saveBtn) {
           saveBtn.disabled = !hasOptions;
@@ -751,11 +914,6 @@ function globalShowGearPreview(params) {
           saveBtn.style.pointerEvents = hasOptions ? 'auto' : 'none';
         }
       };
-
-      if (categorySelect) categorySelect.addEventListener('change', updateAvailableOptions);
-      if (actSelect) actSelect.addEventListener('change', updateAvailableOptions);
-      const loadoutSelect = controlsRow.querySelector('#glm-preview-edit-loadout');
-      if (loadoutSelect) loadoutSelect.addEventListener('change', updateAvailableOptions);
 
       setTimeout(updateAvailableOptions, 0);
     }
@@ -784,9 +942,9 @@ function globalShowGearPreview(params) {
 
     saveBtn.onclick = (e) => {
       if (e) e.preventDefault();
-      const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
-      const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || tempText;
-      const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || loadout;
+      const actVal = targetDoc.getElementById('glm-preview-edit-act')?.value || pillState.act || activityText;
+      const tempVal = targetDoc.getElementById('glm-preview-edit-temp')?.value || pillState.temp || tempText;
+      const loadoutVal = targetDoc.getElementById('glm-preview-edit-loadout')?.value || pillState.loadout || loadout;
       closePreview();
       if (onSave) {
         onSave(gear, actVal, tempVal, loadoutVal, isSleep);
@@ -950,7 +1108,7 @@ function globalShowGearPreview(params) {
   }
 
   function updateSvgAndHotspots() {
-    const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || activityText;
+    const actText = targetDoc.getElementById('glm-preview-edit-act')?.value || pillState.act || activityText;
     sceneCol.innerHTML = getPreviewSvg(actText, isSleep, gear, hasDog);
 
     const hotspots = sceneCol.querySelectorAll('.preview-hotspot');

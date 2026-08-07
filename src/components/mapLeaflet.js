@@ -293,18 +293,29 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
       var onReady = (opts && opts.onReady) || function () {};
-      if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return null;
+      if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') {
+        console.warn('[mapLeaflet] bootInlineMap bailed — window.globalOpenMapView not available');
+        return null;
+      }
       var inlineContainer = document.getElementById('map-inline-container');
-      if (!inlineContainer || !document.body.contains(inlineContainer)) return null;
+      if (!inlineContainer || !document.body.contains(inlineContainer)) {
+        console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');
+        return null;
+      }
       try {
         var p = window.globalOpenMapView(home.lat, home.lon, home.name);
         if (p && typeof p.then === 'function') {
-          p.then(onReady).catch(function () {});
+          p.then(onReady).catch(function (err) {
+            console.warn('[mapLeaflet] bootInlineMap open rejected:', err && err.message ? err.message : err);
+          });
         } else {
           onReady();
         }
         return p || true;
-      } catch (_) { return null; }
+      } catch (err) {
+        console.warn('[mapLeaflet] bootInlineMap threw:', err && err.message ? err.message : err);
+        return null;
+      }
     }
 
     /**

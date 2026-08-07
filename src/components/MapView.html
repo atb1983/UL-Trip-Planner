@@ -319,6 +319,27 @@
     var isInline = !!(inlineContainer && document.body.contains(inlineContainer));
     _mapIsInline = isInline;  // sync module-level var so ensureMap() can see it
     var mEl = document.getElementById('map-view-modal');
+    // Self-heal: the singleton modal can be destroyed when a panel that
+    // mounted it inline (MapPanel / SavedRoutesPanel full view) has its
+    // slot's innerHTML wiped without the rescueMapModal handshake. In that
+    // case the IIFE is still live (window.globalOpenMapView exists) but
+    // #map-view-modal is gone. Remount the fragment BEFORE the inline /
+    // fullscreen reposition branch so that branch operates on the restored
+    // modal — otherwise a null mEl would silently skip repositioning and the
+    // modal would render fullscreen even in inline contexts.
+    if (!mEl && window.FragmentLoader && typeof window.FragmentLoader.remount === 'function') {
+      try {
+        await window.FragmentLoader.remount('map-view', 'map-view-mount');
+        mEl = document.getElementById('map-view-modal');
+      } catch (_) { /* remount failed — fall through to the toast below */ }
+    }
+    if (!mEl) {
+      console.warn('[MapView] #map-view-modal missing after remount attempt');
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Map is unavailable right now — please try again.', 'error');
+      }
+      return;
+    }
     if (isInline) {
       // Move the modal into the inline container and strip fullscreen CSS
       if (mEl && mEl.parentNode !== inlineContainer) {
@@ -503,9 +524,9 @@
 
     // The legacy mode classes (mode-single/route/multi) had their last CSS
     // consumers removed with the map sidebar; the modal is shown bare now.
-    const modalEl = document.getElementById('map-view-modal');
-
-    modalEl.classList.remove('hidden');
+    // mEl is guaranteed non-null here — the self-heal remount above either
+    // restored #map-view-modal or returned early with a toast.
+    mEl.classList.remove('hidden');
     // If we're in inline mode, the modal was already moved + shown above;
     // skip the redundant classList.remove (idempotent, safe either way).
     showLoading('Loading map…');
@@ -535,7 +556,19 @@
     if (typeof window.__mapViewOnClose === 'function') {
       var cb = window.__mapViewOnClose;
       window.__mapViewOnClose = null;
-      var center = mapInstance ? mapInstance.getCenter() : null;
+      // Resolve the LIVE map instance through the shared window.mapLeaflet
+      // accessor rather than this IIFE's closure var. After a
+      // FragmentLoader.remount self-heal the IIFE re-runs, so the modal's
+      // freshly-bound close/X handler lives in a scope whose `mapInstance`
+      // is still null while the actual map sits in the earlier scope's
+      // closure. window.mapLeaflet.mapInstance is synced on every map
+      // creation (ensureMap), so it is authoritative in both scopes —
+      // without this, pick-on-map after a self-heal delivered a null
+      // center and silently no-op'd in the caller.
+      var live = (window.mapLeaflet && typeof window.mapLeaflet.mapInstance !== 'undefined')
+        ? window.mapLeaflet.mapInstance
+        : mapInstance;
+      var center = live ? live.getCenter() : null;
       try { cb(center ? { lat: center.lat, lon: center.lng } : null); } catch (_) {}
     }
   }
@@ -553,19 +586,28 @@
     });
   }
   // ESC closes the modal (or returns to dashboard in inline mode)
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      var modalEl = document.getElementById('map-view-modal');
-      if (!modalEl || modalEl.classList.contains('hidden')) return;
-      if (modalEl.closest('#step-map')) {
-        _fireMapPickCallback();
-        if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
-      } else {
-        _fireMapPickCallback();
-        modalEl.classList.add('hidden');
+  // Bind-once guard: the fragment can be remounted (FragmentLoader.remount
+  // self-heal in globalOpenMapView) which re-executes this IIFE — without
+  // the flag every remount would stack another document keydown listener.
+  // The flag lives on the allowlisted window.mapLeaflet namespace (not a new
+  // window.* global) so it survives the IIFE re-run AND stays inside the
+  // documented window surface.
+  if (!window.mapLeaflet || !window.mapLeaflet._escKeydownBound) {
+    if (window.mapLeaflet) window.mapLeaflet._escKeydownBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        var modalEl = document.getElementById('map-view-modal');
+        if (!modalEl || modalEl.classList.contains('hidden')) return;
+        if (modalEl.closest('#step-map')) {
+          _fireMapPickCallback();
+          if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
+        } else {
+          _fireMapPickCallback();
+          modalEl.classList.add('hidden');
+        }
       }
-    }
-  });
+    });
+  }
 
   var ensureLeaflet = window.mapLeaflet.ensureLeaflet;
 
@@ -1347,7 +1389,12 @@
   // Expose for debugging / future programmatic use.
   window.MapService = {
     open: window.globalOpenMapView,
-    close: () => document.getElementById('map-view-modal').classList.add('hidden'),
+    close: () => {
+      // Null-safe: the modal can be absent after a slot teardown (the same
+      // blank-map failure mode the globalOpenMapView remount self-heals).
+      var m = document.getElementById('map-view-modal');
+      if (m) m.classList.add('hidden');
+    },
     toggleOverlay,
     refreshEnabledOverlays,
     getMode: () => currentMode,

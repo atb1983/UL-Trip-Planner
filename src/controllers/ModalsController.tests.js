@@ -319,4 +319,68 @@ function clickEvent(target) {
   assert(docKeydownCount === 0, 'document keydown listener removed on close');
 }
 
-console.log('ModalsController.tests.js: confirm-dialog lifecycle contracts passed');
+// ── 7. FragmentLoader.remount bypasses the _mounted guard ─────────
+// Regression for the "modalEl is null" unhandled rejection: a panel
+// teardown can destroy the already-mounted #map-view-modal. globalOpenMapView
+// self-heals via FragmentLoader.remount — which MUST re-mount even though
+// mount()'s _mounted guard would skip. Extract the real FragmentLoader
+// source (window.FragmentLoader = { ... }; closing at the `preload` method)
+// and drive it with a stubbed fetch + DOM.
+{
+  // Anchor to the `preload` method (the literal's last member) instead of
+  // stopping at the first 2-space-indented `};` — a future inner line at
+  // that indent would otherwise silently truncate the extracted object.
+  const loaderSource = controllerSource.match(/window\.FragmentLoader = \{[\s\S]*?\n    preload\(fragmentId\) \{[\s\S]*?\n  \};/);
+  assert(!!loaderSource, 'could not extract FragmentLoader source');
+
+  const doc = makeDoc();
+  const mountNode = makeEl('div', doc);
+  mountNode.id = 'map-view-mount';
+  doc.body.appendChild(mountNode);
+
+  let mountImplCalls = 0;
+  const win = {};
+  const sandbox = {
+    window: win,
+    document: doc,
+    fetch: async () => ({ ok: true, text: async () => '<div id="map-view-modal" class="hidden"><div class="map-panel"></div></div>' }),
+    DOMParser: function () {
+      return { parseFromString: () => ({ querySelectorAll: () => [] }) };
+    },
+    console,
+    setTimeout: (fn) => 0,
+    clearTimeout: () => {},
+  };
+  vm.createContext(sandbox);
+  vm.runInContext('window.FragmentLoader = ' + loaderSource[0].replace(/^window\.FragmentLoader = /, ''), sandbox);
+  const FL = win.FragmentLoader;
+  // Stub the private impl so we can count re-mounts without a real DOM.
+  // Mirror the real _mountImpl's `this._mounted.add(mountNodeId)` side
+  // effect so the idempotent-mount guard behaves like production.
+  FL._mountImpl = async (fragmentId, mountNodeId) => {
+    mountImplCalls++;
+    FL._mounted.add(mountNodeId);
+  };
+
+  (async () => {
+    await FL.mount('map-view', 'map-view-mount');
+    const afterFirstMount = mountImplCalls;
+    await FL.mount('map-view', 'map-view-mount');
+    assert(mountImplCalls === afterFirstMount, 'mount() is idempotent (second call skipped by _mounted guard)');
+
+    // Destroy the modal, then remount — must re-run _mountImpl.
+    FL._mounted.add('map-view-mount'); // already marked mounted
+    await FL.remount('map-view', 'map-view-mount');
+    assert(mountImplCalls === afterFirstMount + 1,
+      'remount() re-executes _mountImpl even when _mounted already has the node');
+
+    // Concurrent-call safety: overlapping remounts share one in-flight op.
+    const p1 = FL.remount('map-view', 'map-view-mount');
+    const p2 = FL.remount('map-view', 'map-view-mount');
+    await Promise.all([p1, p2]);
+    assert(mountImplCalls === afterFirstMount + 2,
+      'concurrent remount() calls share a single in-flight op (no double mount)');
+
+    console.log('ModalsController.tests.js: confirm-dialog lifecycle + FragmentLoader.remount contracts passed');
+  })().catch((e) => { console.error(e); process.exit(1); });
+}

@@ -130,9 +130,11 @@ async function run() {
     name: 'Tent', brand: 'Acme', weight: 900, tags: 'shelter, three-season',
     userId: 'attacker', createdAt: 'attacker-time',
   }], 'user-a');
-  // No 'sheets' Master Gear doc exists yet, so the mirror no-ops and reports
-  // sheetPersisted false — the response contract still succeeds locally.
-  assert.deepEqual(added, { success: true, persisted: true, name: 'Tent', sheetPersisted: false });
+  // No 'sheets' Master Gear doc exists yet: the mirror CREATES it with the
+  // canonical header (regression fix) so the added item is readable by
+  // getGearLibraryFull — without this, a fresh account's first save would
+  // never appear in the Gear Closet.
+  assert.deepEqual(added, { success: true, persisted: true, name: 'Tent', sheetPersisted: true });
   assert.equal(docs.get('user-a:Tent').userId, 'user-a');
   assert.equal(calls.find(([name]) => name === 'updateOne')[1].userId, 'user-a');
   assert.deepEqual(docs.get('user-a:Tent').tags, ['shelter', 'three-season']);
@@ -319,6 +321,30 @@ async function run() {
     repoCalls.filter((call) => call[0] === 'invalidateCache' && call[1] === 'Master Gear').length >= 5,
     'add/edit/weight-type mirrors invalidate the GearRepository cache so the next fetch is fresh'
   );
+
+  // ── Regression: add on a user with NO sheets Master Gear doc must create
+  // the doc (with the canonical readable header) instead of silently
+  // dropping the mirrored row — otherwise a fresh account's first save
+  // would never appear in the Gear Closet (getGearLibraryFull reads the
+  // sheets library, not 'gear_items').
+  const freshUser = 'user-fresh';
+  assert.equal(sheetsDocs.has(`${freshUser}:Master Gear`), false, 'precondition: fresh user has no sheets doc');
+  const freshAdd = await handler.execute('addGearItemServer', [
+    { name: 'First Item', brand: 'Zpacks', weight: 120, markedAsWeightType: 0 },
+  ], freshUser);
+  assert.equal(freshAdd.sheetPersisted, true, 'add on a fresh user reports the sheets mirror write');
+  const freshDoc = sheetsDocs.get(`${freshUser}:Master Gear`);
+  assert.ok(freshDoc && Array.isArray(freshDoc.rows), 'missing sheets doc is created');
+  assert.equal(freshDoc.rows.length, 2, 'created doc has header + 1 data row');
+  assert.equal(String(freshDoc.rows[0][0]).toLowerCase(), 'brand', 'created doc uses the canonical header row');
+  const freshNameIdx = freshDoc.rows[0].map((h) => String(h).toLowerCase()).indexOf('item');
+  assert.notEqual(freshNameIdx, -1, 'created doc has an item/name column');
+  assert.equal(freshDoc.rows[1][freshNameIdx], 'First Item', 'mirrored row carries the new item name');
+  assert.ok(
+    repoCalls.some((call) => call[0] === 'invalidateCache' && call[1] === 'Master Gear'),
+    'fresh-user add invalidates the GearRepository cache so the next fetch is fresh'
+  );
+
   console.log('gear-items.tests.js: all assertions passed');
 }
 

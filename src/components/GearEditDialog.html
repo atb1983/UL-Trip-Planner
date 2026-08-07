@@ -286,6 +286,58 @@
     color: var(--accent-green, #10b981);
   }
 
+  /* Valid link state: distinct green ring + ↗ mark signalling the chip is
+     now a real "open link" button (AGENTS.md §5.2 — never color-only: the
+     mark + aria-label carry the state). */
+  .edit-modal-card .link-attach-chip.is-link {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.65);
+    color: var(--accent-green, #10b981);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+  }
+  .edit-modal-card .link-attach-chip.is-link:hover {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: rgba(16, 185, 129, 0.85);
+    color: #d1fae5;
+  }
+  .edit-modal-card .link-open-mark {
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  /* Chip + ✎ sit side by side inside the link anchor (the popover-box stays
+     absolute, so flex only lays out the two visible buttons with a gap). */
+  .edit-modal-card .sleek-spec-bar .popover-anchor {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ✎ edit affordance, visible only while a valid link exists — keeps the
+     link editable now that the chip itself opens it. */
+  .edit-modal-card .link-edit-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    color: var(--text-secondary, #94a3b8);
+    height: 44px;
+    width: 44px;
+    border-radius: var(--radius, 12px);
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    transition: all 0.2s ease;
+  }
+  .edit-modal-card .link-edit-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+
   .edit-modal-card .unit-btn {
     background: transparent;
     border: none;
@@ -570,6 +622,46 @@
     color: var(--critical, #ef4444);
   }
 
+  /* Suggested-tag chips — a full-width row inside the tag box, below the
+     input. Compact inline chips are a documented touch-target exception
+     (same rationale as .cat-pill, AGENTS.md §5.2). */
+  .edit-modal-card .tag-suggestions {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  }
+  .edit-modal-card .tag-suggestions[hidden] { display: none; }
+
+  .edit-modal-card .tag-suggest-btn {
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    padding: 4px 10px;
+    min-height: 24px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .edit-modal-card .tag-suggest-btn:hover {
+    border-style: solid;
+    border-color: var(--accent-purple, #a78bfa);
+    background: rgba(167, 139, 250, 0.14);
+    color: var(--accent-purple, #a78bfa);
+    transform: translateY(-1px);
+  }
+  .edit-modal-card .tag-suggest-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
   .edit-modal-card .tag-inline-input {
     background: none;
     border: none;
@@ -650,11 +742,13 @@
     .edit-modal-card .weight-popover-chip,
     .edit-modal-card .advanced-toggle-bar,
     .edit-modal-card .std-input,
+    .edit-modal-card .tag-suggest-btn,
     .edit-modal-card .btn-primary { transition-duration: 0.01ms !important; }
     .edit-modal-card .cat-pill:hover,
     .edit-modal-card .wt-option:hover,
     .edit-modal-card .temp-pill:hover,
     .edit-modal-card .act-pill:hover,
+    .edit-modal-card .tag-suggest-btn:hover,
     .edit-modal-card .btn-primary:hover:not(:disabled) { transform: none; }
     .edit-modal-card .temp-pill.active { transform: none; }
     .edit-modal-card .popover-box,
@@ -706,6 +800,93 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   };
 
+  /**
+   * Return a URL that can actually render inside the avatar's <img>, or ''
+   * when the stored value is a photo *search* page (Google Images) rather
+   * than an image — rendering an HTML page in <img> shows a broken-image
+   * glyph, so those keep the 📷 icon (clicking still opens the search).
+   * Every avatar-preview code path goes through this so the trigger shows
+   * the image whenever a real image is available (AGENTS.md §5.2).
+   */
+  window.globalDisplayablePhotoUrl = function (url) {
+    const u = String(url || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\/(www\.)?google\.[a-z.]+\//i.test(u) && u.indexOf('/search') !== -1) return '';
+    return u;
+  };
+
+  /**
+   * Reflect the current image URL on the avatar trigger: direct image URLs
+   * show the <img> preview, photo-search pages / empty values keep the 📷
+   * icon. Used by the Auto-Fill path and the photo popover input handler.
+   */
+  window.globalApplyAvatarPreview = function (url) {
+    const topDoc = window.parent?.document || document;
+    const avatarIcon = topDoc.getElementById('avatar-icon');
+    const avatarImg = topDoc.getElementById('avatar-img-preview');
+    const displayUrl = window.globalDisplayablePhotoUrl(url);
+    if (displayUrl && avatarImg) {
+      avatarImg.src = displayUrl;
+      avatarImg.style.display = 'block';
+      if (avatarIcon) avatarIcon.style.display = 'none';
+    } else {
+      if (avatarImg) { avatarImg.removeAttribute('src'); avatarImg.style.display = 'none'; }
+      if (avatarIcon) avatarIcon.style.display = 'inline';
+    }
+  };
+
+  /**
+   * Normalize a user-supplied product URL to a clickable http(s) URL, or ''
+   * when it is empty or unsafe (javascript:, data:, no real host…). Bare
+   * hosts ("store.com/product") get https:// prepended. The link chip only
+   * turns into a real "open" link when this returns a value.
+   */
+  window.globalValidProductUrl = function (url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    let candidate = raw;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) candidate = 'https://' + candidate;
+    try {
+      const parsed = new URL(candidate);
+      const scheme = parsed.protocol.toLowerCase();
+      if (scheme !== 'http:' && scheme !== 'https:') return '';
+      if (!parsed.hostname || parsed.hostname.indexOf('.') === -1) return '';
+      return parsed.href;
+    } catch (_) {
+      return '';
+    }
+  };
+
+  /**
+   * Sync the link chip's visual state + a11y attrs to the current URL value:
+   * a VALID http(s) link gets the distinct "is-link" look (green + ↗ mark),
+   * the "Open product link" role, and reveals the ✎ edit button; anything
+   * else keeps the plain 🔗 "Attach product link" state. Shared by the
+   * photo/link popover input handler and the Auto-Fill path.
+   * @returns {string} the normalized valid URL, or '' when not valid.
+   */
+  window.globalSyncUrlChipState = function (url) {
+    const topDoc = window.parent?.document || document;
+    const valid = window.globalValidProductUrl(url);
+    const chip = topDoc.getElementById('url-chip-btn');
+    const editBtn = topDoc.getElementById('url-edit-btn');
+    if (chip) {
+      chip.classList.toggle('has-url', !!valid);
+      chip.classList.toggle('is-link', !!valid);
+      chip.setAttribute('title', valid ? 'Open product link' : 'Attach product link');
+      chip.setAttribute('aria-label', valid ? 'Open product link' : 'Attach product link');
+      if (valid) {
+        chip.removeAttribute('aria-haspopup');
+        chip.removeAttribute('aria-expanded');
+      } else {
+        chip.setAttribute('aria-haspopup', 'dialog');
+        chip.setAttribute('aria-expanded', 'false');
+      }
+    }
+    if (editBtn) editBtn.style.display = valid ? '' : 'none';
+    return valid;
+  };
+
   window.globalRenderEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const tagDisplay = topDoc.getElementById('edit-gear-tags-display');
@@ -736,6 +917,7 @@
     if (!window._editingGearItemData.tags.includes(tagText)) {
       window._editingGearItemData.tags.push(tagText);
       window.globalRenderEditGearTags();
+      window.globalRenderEditGearTagSuggestions();
       return true;
     }
     return false;
@@ -754,7 +936,55 @@
     if (window._editingGearItemData?.tags) {
       window._editingGearItemData.tags = window._editingGearItemData.tags.filter(t => t !== tagText);
       window.globalRenderEditGearTags();
+      window.globalRenderEditGearTagSuggestions();
     }
+  };
+
+  // ── Tag suggestion pool ────────────────────────────────────────────
+  // Clickable suggestion chips below the tag input. Category-specific
+  // suggestions come first (most relevant), then tags/brands seen in the
+  // user's gear library, then a small generic fallback. Already-added tags
+  // are always excluded so a chip never suggests what's already there.
+  const EDIT_GEAR_CATEGORY_TAG_POOL = {
+    pack: ['ultralight', 'lightweight', 'packable', 'hiking'],
+    shelter: ['ultralight', 'tarp', 'trekking', 'waterproof'],
+    sleep: ['insulation', 'down', 'quilt', 'sleep', 'packable'],
+    clothing: ['apparel', 'insulation', 'waterproof', 'merino', 'warm'],
+    cook: ['cooking', 'ultralight', 'kitchen', 'camping'],
+    hydration: ['hydration', 'water', 'filter', 'lightweight'],
+    essentials: ['first-aid', 'safety', 'hygiene', 'repair'],
+    electronics: ['electronics', 'power', 'charging', 'gadget'],
+    tools: ['tools', 'repair', 'multitool'],
+    navigation: ['navigation', 'gps', 'maps', 'safety'],
+    other: ['misc', 'accessory', 'camping']
+  };
+  const EDIT_GEAR_GENERIC_TAGS = ['ultralight', 'lightweight', 'camping', 'hiking', 'packable', 'waterproof', 'insulation', 'repair', 'accessory'];
+  const EDIT_GEAR_MAX_SUGGESTIONS = 8;
+
+  window.globalRenderEditGearTagSuggestions = function () {
+    const topDoc = window.parent?.document || document;
+    const box = topDoc.getElementById('edit-gear-tag-suggestions');
+    if (!box) return;
+    const current = new Set((window._editingGearItemData?.tags || []).map(t => String(t).toLowerCase().trim()));
+    const pool = [];
+    const pushUnique = (tag) => {
+      const key = String(tag || '').trim().toLowerCase();
+      if (!key || key === '-' || current.has(key)) return;
+      if (!pool.some(t => t.toLowerCase() === key)) pool.push(String(tag).trim());
+    };
+    // 1. Category-relevant first (the hidden input mirrors the selected pill).
+    const catKey = String(topDoc.getElementById('edit-gear-category')?.value || '').trim().toLowerCase().split(' ')[0];
+    (EDIT_GEAR_CATEGORY_TAG_POOL[catKey] || []).forEach(pushUnique);
+    // 2. Tags/brands seen in the user's gear library (set when the modal opens).
+    (window._allAvailableGearTags || []).forEach(pushUnique);
+    // 3. Generic fallback.
+    EDIT_GEAR_GENERIC_TAGS.forEach(pushUnique);
+    const shown = pool.slice(0, EDIT_GEAR_MAX_SUGGESTIONS);
+    if (!shown.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = shown.map(tag =>
+      '<button type="button" class="tag-suggest-btn" data-suggest="' + window.globalEscapeEditGearTag(tag) + '" aria-label="Add tag ' + window.globalEscapeEditGearTag(tag) + '">+ ' + window.globalEscapeEditGearTag(tag) + '</button>'
+    ).join('');
   };
 
   /**
@@ -956,18 +1186,18 @@
         const hiddenImg = topDoc.getElementById('edit-gear-img');
         imgInput.value = det.photoUrl;
         if (hiddenImg) hiddenImg.value = det.photoUrl;
-        // A Google Images *search* URL is a page, not an image — the avatar
-        // preview stays on the 📷 icon until the user pastes a real photo
-        // URL; the stored value still opens the image search for them.
-        filled.push('Photo search');
+        // Show the detected photo in the avatar when it is a DIRECT image
+        // URL. A Google Images *search* URL is a page, not an image, so the
+        // 📷 icon stays for it — the stored value still opens the search.
+        window.globalApplyAvatarPreview(det.photoUrl);
+        filled.push(window.globalDisplayablePhotoUrl(det.photoUrl) ? 'Photo' : 'Photo search');
       }
       const urlInput = topDoc.getElementById('popover-prod-url');
       if (det.productUrl && urlInput && !String(urlInput.value || '').trim()) {
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
-        const chip = topDoc.getElementById('url-chip-btn');
         urlInput.value = det.productUrl;
         if (hiddenUrl) hiddenUrl.value = det.productUrl;
-        if (chip) chip.classList.add('has-url');
+        window.globalSyncUrlChipState(det.productUrl);
         filled.push('Link');
       }
       if (filled.length) window._gearFieldsTouched = true;
@@ -1000,8 +1230,14 @@
     const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage?.agm?.getWeightUnit?.()) || 'g';
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
     const currentDesc = itemData.desc || itemData.description || '';
-    const currentImg = itemData.imgUrl || itemData.imageUrl || '';
+    const currentImg = itemData.imgUrl || itemData.imageUrl || itemData.image || itemData.photoUrl || '';
+    // The avatar shows the image whenever a DIRECT image URL is available;
+    // photo-search pages (Google Images) are not images and keep the 📷 icon.
+    const avatarPreviewUrl = window.globalDisplayablePhotoUrl(currentImg);
     const currentUrl = itemData.url || '';
+    // Valid product link → the chip becomes a real "open" link (green + ↗
+    // mark); otherwise it stays the plain 🔗 attach/edit trigger.
+    const linkActive = !!window.globalValidProductUrl(currentUrl);
     const currentBestForTemp = itemData.bestForTemp || 'any';
     const currentBestForActivity = itemData.bestForActivity || 'any';
     const currentWeightType = parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
@@ -1019,6 +1255,16 @@
     });
     const presets = ['ultralight', 'coldweather', 'waterproof', 'cooking', 'sleep-system', 'shelter', 'first-aid', 'apparel', 'electronics'];
     presets.forEach(p => tagsSet.add(p));
+    // In the shell there are no AllGearManager rows to read tags from —
+    // fall back to the cached gear library so suggestions still reflect
+    // the user's own items (brands + existing tags).
+    if (allRows.length === 0 && Array.isArray(window.cachedGearItems)) {
+      window.cachedGearItems.forEach(g => {
+        const gTags = Array.isArray(g.tags) ? g.tags : (g.tags ? String(g.tags).split(/[\s,;]+/) : []);
+        gTags.forEach(t => { if (t && t !== '-') tagsSet.add(String(t).trim()); });
+        if (g.brand && g.brand !== '-') tagsSet.add(String(g.brand).trim());
+      });
+    }
     window._allAvailableGearTags = tagsSet;
 
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
@@ -1098,8 +1344,8 @@
             <div class="item-name-row">
               <div class="popover-anchor">
                 <button type="button" class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo" aria-haspopup="dialog" aria-expanded="false">
-                  <span id="avatar-icon" style="font-size: 18px; ${currentImg ? 'display:none;' : ''}">📷</span>
-                  <img id="avatar-img-preview" src="${currentImg}" style="${currentImg ? 'display:block;' : 'display:none;'}" alt="Preview">
+                  <span id="avatar-icon" style="font-size: 18px; ${avatarPreviewUrl ? 'display:none;' : ''}">📷</span>
+                  <img id="avatar-img-preview" src="${avatarPreviewUrl}" style="${avatarPreviewUrl ? 'display:block;' : 'display:none;'}" alt="Preview">
                 </button>
 
                 <div class="popover-box" id="img-popover" style="left: 0; top: 52px;">
@@ -1126,9 +1372,10 @@
           <!-- 3. Spec Bar: Product Link (Left), Brand (Middle), Weight Popover Chip (Right) -->
           <div class="sleek-spec-bar">
             <div class="popover-anchor">
-              <button type="button" class="link-attach-chip ${currentUrl ? 'has-url' : ''}" id="url-chip-btn" title="Attach product link" aria-label="Attach product link" aria-haspopup="dialog" aria-expanded="false">
-                <span aria-hidden="true">🔗</span>
+              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? 'Open product link' : 'Attach product link'}" aria-label="${linkActive ? 'Open product link' : 'Attach product link'}" ${linkActive ? '' : 'aria-haspopup="dialog" aria-expanded="false"'}>
+                <span aria-hidden="true">🔗</span>${linkActive ? '<span class="link-open-mark" aria-hidden="true">↗</span>' : ''}
               </button>
+              <button type="button" class="link-edit-btn" id="url-edit-btn" title="Edit product link" aria-label="Edit product link" aria-haspopup="dialog" aria-expanded="false" style="${linkActive ? '' : 'display:none;'}">✎</button>
 
               <div class="popover-box" id="url-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
@@ -1220,6 +1467,7 @@
               <div class="tag-bubbles-container" id="tag-container">
                 <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;"></div>
                 <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="+ Type tag and press Enter" aria-label="Add a tag">
+                <div class="tag-suggestions" id="edit-gear-tag-suggestions" hidden aria-label="Suggested tags"></div>
               </div>
             </div>
 
@@ -1282,7 +1530,24 @@
     if (avatarBtn) avatarBtn.addEventListener('click', (e) => togglePopover('img-popover', e));
 
     const urlChipBtn = topDoc.getElementById('url-chip-btn');
-    if (urlChipBtn) urlChipBtn.addEventListener('click', (e) => togglePopover('url-popover', e));
+    if (urlChipBtn) {
+      urlChipBtn.addEventListener('click', (e) => {
+        const hiddenUrl = topDoc.getElementById('edit-gear-url');
+        const validUrl = window.globalValidProductUrl(hiddenUrl ? hiddenUrl.value : '');
+        if (validUrl) {
+          // Valid product link → the chip is a real link: open it in a new
+          // tab with noopener/noreferrer (user-controlled URL — never
+          // same-window navigation). Editing stays on the ✎ button.
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof window.open === 'function') window.open(validUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        togglePopover('url-popover', e);
+      });
+    }
+    const urlEditBtn = topDoc.getElementById('url-edit-btn');
+    if (urlEditBtn) urlEditBtn.addEventListener('click', (e) => togglePopover('url-popover', e));
 
     const weightChip = topDoc.getElementById('weight-chip');
     if (weightChip) weightChip.addEventListener('click', (e) => togglePopover('weight-popover', e));
@@ -1338,16 +1603,8 @@
       popoverImgUrl.addEventListener('input', (e) => {
         const url = e.target.value;
         const hiddenImg = topDoc.getElementById('edit-gear-img');
-        const avatarIcon = topDoc.getElementById('avatar-icon');
-        const avatarImg = topDoc.getElementById('avatar-img-preview');
         if (hiddenImg) hiddenImg.value = url;
-        if (url && url.trim().length > 5) {
-          if (avatarIcon) avatarIcon.style.display = 'none';
-          if (avatarImg) { avatarImg.style.display = 'block'; avatarImg.src = url; }
-        } else {
-          if (avatarIcon) avatarIcon.style.display = 'inline';
-          if (avatarImg) avatarImg.style.display = 'none';
-        }
+        window.globalApplyAvatarPreview(url);
         window._gearFieldsTouched = true;
       });
     }
@@ -1357,12 +1614,8 @@
       popoverProdUrl.addEventListener('input', (e) => {
         const url = e.target.value;
         const hiddenUrl = topDoc.getElementById('edit-gear-url');
-        const chip = topDoc.getElementById('url-chip-btn');
         if (hiddenUrl) hiddenUrl.value = url;
-        if (chip) {
-          if (url && url.trim().length > 5) chip.classList.add('has-url');
-          else chip.classList.remove('has-url');
-        }
+        window.globalSyncUrlChipState(url);
         window._gearFieldsTouched = true;
       });
     }
@@ -1418,6 +1671,8 @@
         if (catInput) catInput.value = catName;
         window._gearFieldsTouched = true;
         window._gearManualCategory = true;
+        // Category-aware tag suggestions follow the selected pill.
+        window.globalRenderEditGearTagSuggestions();
       });
     });
 
@@ -1551,9 +1806,19 @@
           window.globalRemoveEditGearTag(removeBtn.getAttribute('data-tag'));
         }
       });
+
+      // Tag suggestion chips use delegation too — clicking one adds the tag
+      // (the chip disappears, since added tags are excluded from the pool).
+      topDoc.addEventListener('click', (e) => {
+        const suggestBtn = e.target.closest('.tag-suggest-btn');
+        if (suggestBtn && suggestBtn.getAttribute('data-suggest') != null) {
+          window.globalAddEditGearTag(suggestBtn.getAttribute('data-suggest').toLowerCase());
+        }
+      });
     }
 
     window.globalRenderEditGearTags();
+    window.globalRenderEditGearTagSuggestions();
     window.globalUpdateEditGearSaveButton();
 
     setTimeout(() => {
@@ -1649,23 +1914,28 @@
     };
 
     const isEdit = !!originalName;
+    const rpcMethod = isEdit ? 'editGearItemServer' : 'addGearItemServer';
     const _gearLog = (level, msg, data) => {
       try {
-        // Guard BOTH the logger and the level method explicitly — calling
-        // .[level] on an undefined logger would throw, and logging must
-        // never break the save flow (AGENTS.md §4.5: _Logger is the
-        // sanctioned browser seam; audit:console stays clean).
-        if (typeof globalThis !== 'undefined' && globalThis._Logger &&
-            typeof globalThis._Logger[level] === 'function') {
-          globalThis._Logger[level]('[GearEdit] ' + msg, data);
-        }
+        // _Logger is the sanctioned browser seam (AGENTS.md §4.5), but it may
+        // not be loaded in every host context (iframe srcdoc, early boot) —
+        // in that case fall back to console.warn/error so save-flow
+        // diagnostics ALWAYS reach the console. console.warn/error are the
+        // accepted operational channels (the audit-console gate blocks only
+        // console.log/debug in production source), and logging must never
+        // break the save flow either way.
+        const logger = (typeof globalThis !== 'undefined' && globalThis._Logger &&
+          typeof globalThis._Logger[level] === 'function') ? globalThis._Logger : null;
+        if (logger) { logger[level]('[GearEdit] ' + msg, data); return; }
+        const fallback = (level === 'error') ? console.error : console.warn;
+        if (typeof fallback === 'function') fallback('[GearEdit] ' + msg, data);
       } catch (_) { /* logging must never break the save flow */ }
     };
 
     const handleSuccess = (result) => {
       const itemLabel = updatedItem.item || updatedItem.name || 'Item';
-      _gearLog('info', (isEdit ? 'editGearItemServer' : 'addGearItemServer') + ' resolved', {
-        name: itemLabel, category: updatedItem.category, result
+      _gearLog('info', rpcMethod + ' resolved — the refresh callback will re-fetch via getGearLibraryFull', {
+        name: itemLabel, category: updatedItem.category, weight: updatedItem.weight, result
       });
       // Toast BEFORE the save callback: the callback remounts the hosting
       // panel (its HTML may be rebuilt) — the toast is app-level, but firing
@@ -1692,7 +1962,9 @@
     const handleFailure = (err) => {
       restoreSaveButton();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
-      _gearLog('error', (isEdit ? 'editGearItemServer' : 'addGearItemServer') + ' failed', { error: msg });
+      _gearLog('error', rpcMethod + ' failed', {
+        error: msg, code: (err && err.code) || null, issues: (err && err.issues) || null
+      });
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
       }
@@ -1709,21 +1981,32 @@
       }
     };
 
-    _gearLog('debug', 'saving ' + (isEdit ? 'edit' : 'add'), {
-      name: updatedItem.item || updatedItem.name,
-      category: updatedItem.category,
-      weight: updatedItem.weight
+    _gearLog('info', 'save flow entered — RPC method: ' + rpcMethod + ' (window.API: ' + (window.API ? 'present' : 'MISSING') + ')', {
+      isEdit,
+      originalName: originalName || null,
+      payload: {
+        name: updatedItem.item || updatedItem.name,
+        category: updatedItem.category,
+        weight: updatedItem.weight,
+        weightType: updatedItem.markedAsWeightType,
+        quantity: updatedItem.quantity,
+        unit: updatedItem.unit
+      }
     });
     if (!window.API || typeof window.API.rpc !== 'function') {
-      _gearLog('error', 'window.API.rpc unavailable — nothing was saved', { hasApi: !!window.API });
+      _gearLog('error', 'window.API.rpc unavailable — nothing was saved (is js/api.service.mjs loaded?)', {
+        hasApi: !!window.API, hasRpc: !!(window.API && typeof window.API.rpc === 'function')
+      });
       handleFailure(Object.assign(new Error('Gear API not loaded — please refresh the app.'), { code: 'API_UNAVAILABLE' }));
       return;
     }
     if (!originalName) {
+      _gearLog('info', 'calling API.rpc("addGearItemServer", updatedItem) → POST /api/rpc', { name: updatedItem.item });
       window.API.rpc('addGearItemServer', updatedItem)
         .then(handleSuccess)
         .catch(handleFailure);
     } else {
+      _gearLog('info', 'calling API.rpc("editGearItemServer", originalName, updatedItem) → POST /api/rpc', { originalName });
       window.API.rpc('editGearItemServer', originalName, updatedItem)
         .then(handleSuccess)
         .catch(handleFailure);

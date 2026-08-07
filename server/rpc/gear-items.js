@@ -124,20 +124,36 @@ function itemToSheetRow(item, itemName, idx, columnCount) {
   return row;
 }
 
+// Canonical Master Gear header ROW used when a user has no sheets doc yet —
+// mirrors the fallback header GearRepository.addGearItem creates so a
+// mirrored row stays readable by getGearLibraryFull (which locates columns
+// by name). It is a 2D array (rows[0] = header row), matching the shape
+// sheetHeaderIndexes expects.
+const MASTER_GEAR_HEADERS = [[
+  'brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle',
+  'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url',
+  'bestForTemp', 'bestForActivity', 'weight', 'tags',
+]];
+
 // Upsert a row for addGearItemServer / editGearItemServer: update the row
 // whose name matches originalName (case-insensitive), or append a new row.
 // Returns { changed, added, updated } so callers can report the outcome.
 async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName, item) {
   if (!sheetsCollection) return { changed: false };
   const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
-  if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1) return { changed: false };
-  const idx = sheetHeaderIndexes(doc.rows);
+  // Fresh account / never-seeded user: the Gear Closet reads the sheets
+  // Master Gear library (getGearLibraryFull → GearRepository), so an add
+  // that only landed in 'gear_items' would silently vanish from the closet.
+  // Create the doc with the canonical header instead of dropping the row.
+  const rows = (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1)
+    ? MASTER_GEAR_HEADERS.map((headerRow) => headerRow.slice())
+    : doc.rows;
+  const idx = sheetHeaderIndexes(rows);
   if (idx.name < 0) return { changed: false };
   const itemName = String((item && (item.name || item.item)) || '').toString().trim();
   const newName = itemName || String(originalName || '').trim();
   const matchKey = String(originalName || newName || '').toLowerCase().trim();
-  const columnCount = doc.rows[0].length;
-  const rows = doc.rows;
+  const columnCount = rows[0].length;
   let updated = false;
   for (let i = 1; i < rows.length; i += 1) {
     const row = rows[i];
@@ -153,6 +169,7 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
   await sheetsCollection.updateOne(
     { category: MASTER_GEAR_SHEET, userId },
     { $set: { rows, updatedAt: new Date().toISOString() } },
+    { upsert: true },
   );
   return { changed: true, added: !updated, updated };
 }
@@ -354,6 +371,7 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         } catch (error) {
           logger.warn('[gear_items] addGearItemServer sheets upsert failed:', error.message);
         }
+        logger.info(`[gear_items] addGearItemServer persisted "${itemName}" (gear_items write + sheets mirror: ${sheetPersisted})`);
         return { success: true, persisted: true, name: itemName, sheetPersisted };
       }
 

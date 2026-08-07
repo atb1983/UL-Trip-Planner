@@ -1315,11 +1315,12 @@ async function runTests() {
     t.assert(/\.dashboard-hero-card\.dashboard-hero-active \{[\s\S]*color-mix\(in srgb, var\(--warning, #f59e0b\) 10%, transparent\)/.test(dashHtml),
       'active-trip hero washes use semantic tokens so they re-tint with the theme');
     // Setup card (progressive-setup-card) — card surface + task identity accents token driven.
-    // NOTE: the gradient percentages (18%/96%) are deliberately more opaque
+    // NOTE: the gradient percentages (20%/99%) are deliberately more opaque
     // than the original mockup wash — the card sits over the dashboard canvas
-    // and read as too transparent (user-requested TODO fix, 2026-08-07). The
-    // assertion tracks the current design intent, keep it in sync.
-    t.assert(/\.setup-card \{[\s\S]*color-mix\(in srgb, var\(--accent, #06b6d4\) 18%, transparent\) 0%, color-mix\(in srgb, var\(--card, #111a2e\) 96%, transparent\)/.test(sharedUi),
+    // and read as too transparent (user-requested TODO fix, 2026-08-07, then
+    // pushed to near-solid 99% on a follow-up opacity pass). The assertion
+    // tracks the current design intent, keep it in sync.
+    t.assert(/\.setup-card \{[\s\S]*color-mix\(in srgb, var\(--accent, #06b6d4\) 20%, transparent\) 0%, color-mix\(in srgb, var\(--card, #111a2e\) 99%, transparent\)/.test(sharedUi),
       'setup card gradient rides the per-tint accent + card tokens');
     t.assert(/\.setup-card-task:nth-child\(3\) \{[\s\S]*border-left-color: color-mix\(in srgb, var\(--accent, #06b6d4\) 65%, transparent\)/.test(sharedUi),
       'setup task identity rails are theme-token driven');

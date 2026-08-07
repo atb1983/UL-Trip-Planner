@@ -97,9 +97,14 @@ function run() {
     assert.equal(det.detect('Deuce of Spades Trowel').category, 'Tools 🔧', 'spades does not trip the pad matcher');
     assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep System 🛌', 'quilt → sleep');
     assert.equal(det.detect('Zpacks Duplex Tent').category, 'Shelter ⛺', 'duplex → shelter');
+    assert.equal(det.detect('Hyperlite Mountain Gear Southwest 3400').brand, 'Hyperlite Mountain Gear', 'HMG multi-word brand');
+    assert.equal(det.detect('Mountain Laurel Designs Grace Tarp').brand, 'Mountain Laurel Designs', 'MLD brand');
+    assert.equal(det.detect('Ursack Major Bear Bag').category, 'Essentials 🧰', 'Ursack bear protection category');
+    assert.equal(det.detect('Titanium Spork').brand, null, 'Titanium is not guessed as a brand');
   }
 
-  console.log('gear-detection.tests.js: 38 assertions passed');
+  console.log('gear-detection.tests.js: 42 assertions passed');
 }
 
 if (require.main === module) run();
+

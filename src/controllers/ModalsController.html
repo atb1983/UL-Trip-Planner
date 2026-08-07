@@ -2550,6 +2550,26 @@
       return promise;
     },
 
+    /**
+     * Force re-mount an HTML+JS fragment even if it was already mounted.
+     * Used as a self-heal when a previously-mounted fragment's DOM was
+     * destroyed after mount — e.g. the singleton #map-view-modal is moved
+     * into a panel's inline container and wiped with the slot's innerHTML
+     * (the blank-map failure mode the mapLeaflet.rescueMapModal comments
+     * document). mount() skips via its _mounted guard in that case, so
+     * globalOpenMapView calls remount() to rebuild the modal markup +
+     * re-execute the IIFE instead of crashing on a null modalEl.
+     */
+    async remount(fragmentId, mountNodeId) {
+      const opKey = 'remount:' + fragmentId + ':' + mountNodeId;
+      if (this._inflight.has(opKey)) return this._inflight.get(opKey);
+      const promise = this._mountImpl(fragmentId, mountNodeId).finally(() => {
+        this._inflight.delete(opKey);
+      });
+      this._inflight.set(opKey, promise);
+      return promise;
+    },
+
     async _mountImpl(fragmentId, mountNodeId) {
       const html = await this.fetch(fragmentId);
       const container = document.getElementById(mountNodeId);

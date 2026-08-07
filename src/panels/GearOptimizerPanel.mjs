@@ -504,39 +504,80 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // ═══ FULL VIEW ═════════════════════════════════════════════════════════
     html += '<div class="sheet-full-only">';
 
-    // Header bar
-    html += '<div class="gop-full-header">' +
-      '<div class="gop-fh-left">' +
-        '<div class="gop-fh-icon">⚙️</div>' +
-        '<div>' +
-          '<div class="gop-fh-title">Gear Logic &amp; Rules Engine</div>' +
-          '<div class="gop-fh-sub">' + (_weatherCtx && _weatherCtx.hasLive
-            ? 'Weather-driven rules for <strong>' + _esc(_weatherCtx.nightTemp) + '</strong> night temps'
-            : 'Temperature-based clothing &amp; sleep system rules') + '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="gop-fh-actions">' +
-        '<div class="panel-view-toggle" id="gop-view-toggle">' +
-          '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-gop-view="table">📋 Table</button>' +
-          '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-gop-view="grid">🃏 Grid</button>' +
-        '</div>' +
-        '<div class="gop-more-wrap">' +
-          '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
-          '<div class="gop-more-menu" id="gop-more-menu">' +
-            '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import CSV</button>' +
-            '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export CSV</button>' +
-            '<div class="gop-more-sep"></div>' +
-            '<label style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
-            '<input type="checkbox" class="gop-ov-clear" style="accent-color:var(--accent,#06b6d4);">' +
-            'Remove existing data first' +
-            '</label>' +
-            '<div class="gop-more-sep"></div>' +
-            '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
-            '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
+    // Hero banner — canonical shared builder (same pattern as the Celestial /
+    // Discovery / Achievements full views). Rule-count stats are clickable
+    // and jump to the matching tab; a live-weather side pill shows the
+    // forecast low. The view toggle + ⋯ menu sit beside the hero (siblings,
+    // not children) so the more-menu popover is never clipped.
+    var S = (typeof window !== 'undefined' && window._sharedPanel) || null;
+    var gopMatchCount = 0;
+    if (_weatherCtx && _weatherCtx.hasLive) {
+      for (var wci = 0; wci < _clothingRules.length; wci++) { if (_matchesWeather(_clothingRules[wci])) gopMatchCount++; }
+      for (var wsi = 0; wsi < _sleepRules.length; wsi++) { if (_matchesWeather(_sleepRules[wsi])) gopMatchCount++; }
+    }
+    var gopHeroStats = [
+      { icon: '🧥', value: cTotal, label: 'Clothing rules', accent: true, filter: 'clothing' },
+      { icon: '🛌', value: sTotal, label: 'Sleep rules', filter: 'sleep' }
+    ];
+    if (_weatherCtx && _weatherCtx.hasLive) {
+      gopHeroStats.push({ icon: '🎯', value: gopMatchCount, label: 'match forecast', warning: true });
+    }
+    html += '<div class="gop-hero-zone">';
+    if (S && typeof S.buildHeroBanner === 'function') {
+      html += S.buildHeroBanner({
+        classPrefix: 'gop',
+        icon: '⚙️',
+        title: 'Gear Logic &amp; Rules Engine',
+        stats: gopHeroStats,
+        sidePill: (_weatherCtx && _weatherCtx.hasLive)
+          ? { label: '🌙 Night', value: (_weatherCtx.nightTemp || '--') }
+          : null
+      });
+    } else {
+      // Fallback when _sharedPanel isn't loaded (partial shells / tests)
+      html += '<div class="gop-hero">' +
+        '<div class="gop-hero-ico" aria-hidden="true">⚙️</div>' +
+        '<div class="gop-hero-body">' +
+          '<div class="gop-hero-title">Gear Logic &amp; Rules Engine</div>' +
+          '<div class="gop-hero-stats">' +
+            '<span>🧥 <strong class="gop-hero-accent">' + cTotal + '</strong> Clothing rules</span>' +
+            '<span>🛌 <strong>' + sTotal + '</strong> Sleep rules</span>' +
+            (_weatherCtx && _weatherCtx.hasLive ? '<span>🎯 <strong class="gop-hero-warning">' + gopMatchCount + '</strong> match forecast</span>' : '') +
           '</div>' +
+        '</div>' +
+        (_weatherCtx && _weatherCtx.hasLive
+          ? '<div class="gop-hero-pills"><div class="gop-hero-pill"><div class="gop-hero-pill-label">🌙 Night</div><b class="gop-hero-pill-val">' + _esc(_weatherCtx.nightTemp || '--') + '</b></div></div>'
+          : '') +
+      '</div>';
+    }
+    // Actions (view toggle + ⋯ menu) — siblings of the hero so the popover
+    // never gets clipped. The Table/Grid toggle is the canonical shared
+    // builder (same as HistoryPanel / DiscoveryPanel / Preferences full
+    // panel), with a hand-rolled fallback when _sharedPanel isn't loaded.
+    html += '<div class="gop-fh-actions">' +
+      (S && typeof S.buildViewToggle === 'function'
+        ? S.buildViewToggle('🃏 Grid', '📋 Table', _viewMode)
+        : '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
+            '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">🃏 Grid</button>' +
+            '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">📋 Table</button>' +
+          '</div>') +
+      '<div class="gop-more-wrap">' +
+        '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
+        '<div class="gop-more-menu" id="gop-more-menu">' +
+          '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import CSV</button>' +
+          '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export CSV</button>' +
+          '<div class="gop-more-sep"></div>' +
+          '<label style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
+          '<input type="checkbox" class="gop-ov-clear" style="accent-color:var(--accent,#06b6d4);">' +
+          'Remove existing data first' +
+          '</label>' +
+          '<div class="gop-more-sep"></div>' +
+          '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
+          '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
         '</div>' +
       '</div>' +
       '</div>';
+    html += '</div>'; // .gop-hero-zone
 
     // Tabs
     html += '<div class="gop-tab-bar">' +
@@ -735,6 +776,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   }
 
   function _bindEvents(container, props) {
+    // Shared panel helpers (canonical builders/wiring) with fallback.
+    var S = (typeof window !== 'undefined' && window._sharedPanel) || null;
+
     // ── Open Full button ──────────────────────────────────────────
     var openFullBtn = container.querySelector('#gop-open-full');
     if (openFullBtn) {
@@ -776,16 +820,52 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       })(tabs[t]);
     }
 
-    // ── View toggle ──────────────────────────────────────────────
-    var viewBtns = container.querySelectorAll('[data-gop-view]');
-    for (var v = 0; v < viewBtns.length; v++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          _viewMode = btn.getAttribute('data-gop-view');
-          _saveViewState();
-          _softRefresh(container, props);
+    // ── Hero stat buttons → jump to tab (canonical buildHeroBanner filter) ──
+    var heroStats = container.querySelectorAll('.gop-hero-stat');
+    for (var hs = 0; hs < heroStats.length; hs++) {
+      (function (statBtn) {
+        statBtn.addEventListener('click', function () {
+          var target = statBtn.getAttribute('data-filter');
+          if (target === 'clothing' || target === 'sleep') {
+            _activeTab = target;
+            _selectedKeys = {};
+            _saveViewState();
+            _softRefresh(container, props);
+          }
         });
-      })(viewBtns[v]);
+      })(heroStats[hs]);
+    }
+
+    // The shared builder renders side pills as role=button; the 🌙 Night
+    // pill here is purely informational, so drop the fake-button semantics
+    // (keeps it out of the tab order and off screen-reader button lists).
+    var gopPills = container.querySelectorAll('.gop-hero-pill');
+    for (var gp = 0; gp < gopPills.length; gp++) {
+      gopPills[gp].removeAttribute('role');
+      gopPills[gp].removeAttribute('tabindex');
+    }
+
+    // ── View toggle ──────────────────────────────────────────────
+    // Canonical shared wiring (S.wireViewToggle reads data-view chips and
+    // toggles .active + aria-pressed); falls back to manual wiring when
+    // _sharedPanel isn't loaded (partial shells / tests).
+    if (S && typeof S.wireViewToggle === 'function') {
+      S.wireViewToggle(container, function (view) {
+        _viewMode = view === 'table' ? 'table' : 'grid';
+        _saveViewState();
+        _softRefresh(container, props);
+      });
+    } else {
+      var viewBtns = container.querySelectorAll('[data-view]');
+      for (var v = 0; v < viewBtns.length; v++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            _viewMode = btn.getAttribute('data-view');
+            _saveViewState();
+            _softRefresh(container, props);
+          });
+        })(viewBtns[v]);
+      }
     }
 
     // ── More menu ────────────────────────────────────────────────
@@ -1240,15 +1320,27 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       /* ── Root ──────────────────────────────── */
       '.gop-root { font-family: \'Inter\', -apple-system, BlinkMacSystemFont, sans-serif; }',
 
-      /* ── Full Header ──────────────────────── */
-      '.gop-full-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; position: relative; }',
-      '.gop-full-header::after { content: \'\'; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gop-grad1, #22d3ee) 0%, var(--gop-grad2, #60a5fa) 35%, var(--gop-grad3, #c084fc) 65%, var(--gop-r15, #fbbf24) 100%); opacity: 0.85; }',
-      '.gop-fh-left { display: flex; align-items: center; gap: 12px; }',
-      '.gop-fh-icon { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15)); border: 1.5px solid rgba(6,182,212,0.3); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; box-shadow: 0 0 20px rgba(6,182,212,0.15); }',
-      '.gop-fh-title { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 18px; color: var(--text-primary, #f8fafc); }',
-      '.gop-fh-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }',
-      '.gop-fh-sub strong { color: var(--text-primary, #e2e8f0); }',
-      '.gop-fh-actions { display: flex; gap: 8px; align-items: center; }',
+      /* ── Hero zone + banner (canonical buildHeroBanner, classPrefix 'gop') ── */
+      '.gop-hero-zone { display: flex; align-items: center; gap: 14px; padding: 18px 22px 12px; position: relative; flex-wrap: wrap; }',
+      '.gop-hero-zone > .gop-hero { flex: 1; min-width: 260px; margin-bottom: 0; }',
+      '.gop-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(59,130,246,0.06)); border: 1px solid rgba(6,182,212,0.18); border-radius: var(--radius-lg, 16px); padding: 14px 18px; box-shadow: 0 0 24px rgba(6,182,212,0.06); }',
+      '.gop-hero::before { content: \'\'; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gop-grad1, #22d3ee) 0%, var(--gop-grad2, #60a5fa) 35%, var(--gop-grad3, #c084fc) 65%, var(--gop-r15, #fbbf24) 100%); opacity: 0.85; box-shadow: 0 0 14px rgba(6,182,212,0.25); }',
+      '.gop-hero-ico { width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(96,165,250,0.12)); display: grid; place-items: center; font-size: 26px; flex-shrink: 0; box-shadow: 0 0 24px rgba(6,182,212,0.12); }',
+      '.gop-hero-body { flex: 1; min-width: 0; }',
+      '.gop-hero-title { font-family: \'Outfit\', sans-serif; font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }',
+      '.gop-hero-stats { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 16px; font-size: 12px; color: var(--text-secondary, #94a3b8); }',
+      '.gop-hero-stats strong { font-weight: 800; font-family: \'Outfit\', sans-serif; color: var(--text-primary, #f8fafc); }',
+      '.gop-hero-accent { color: var(--accent, #06b6d4) !important; }',
+      '.gop-hero-warning { color: var(--warning, #f59e0b) !important; }',
+      '.gop-hero-stat { background: transparent; border: 0; padding: 4px 8px; margin: -4px -4px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 0; white-space: nowrap; transition: background 0.15s ease, transform 0.15s ease; min-height: 32px; }',
+      '.gop-hero-stat:hover { background: rgba(6,182,212,0.10); }',
+      '.gop-hero-stat:active { transform: translateY(1px); }',
+      '.gop-hero-stat:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }',
+      '.gop-hero-pills { display: flex; gap: 8px; flex-shrink: 0; }',
+      '.gop-hero-pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; border-radius: 8px; background: rgba(15,20,35,0.6); border: 1px solid rgba(255,255,255,0.07); }',
+      '.gop-hero-pill-label { font-size: 7px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary, #64748b); }',
+      '.gop-hero-pill-val { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 13px; color: var(--gop-r8, #67e8f9); }',
+      '.gop-fh-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }',
 
       /* ── View toggle ──────────────────────── */
       // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css

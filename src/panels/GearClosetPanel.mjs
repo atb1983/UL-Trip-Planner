@@ -223,6 +223,11 @@
     // ═══════════════════════════════════════════════════════════════
     html += '<div class="sheet-full-only gc-v2-full">';
 
+    // Inner scroll region: everything except the shortcuts footer scrolls
+    // here, so the footer stays pinned at the bottom of the SCREEN (the
+    // full sheet is a flex column filling the panel height).
+    html += '<div class="gc-v2-scroll">';
+
     // Toolbar — only when the closet has items (the empty state owns its CTAs).
     if (totalItems > 0) {
       html += '<div class="gc-toolbar">'
@@ -259,7 +264,7 @@
       // ONE data entry point: opens the import dialog, which offers both the
       // CSV file picker AND the pre-populated defaults (Load Data covers both
       // — the old separate Import CSV / Load Defaults buttons are gone).
-      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Load Data</button>'
+      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
       + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
       + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'      + '</div>'
       + '</div>'
@@ -393,18 +398,6 @@
         html += '<button type="button" class="gc-show-more" id="gc-show-more">↓ Show More · ' + (items.length - 12) + ' remaining</button>';
       }
 
-      // Keyboard shortcuts
-      html += '<div style="padding:0 20px 20px;">'
-        + '<div style="font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Keyboard Shortcuts</div>'
-        + '<div class="kbd-grid">'
-        +   '<div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div>'
-        +   '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
-        +   '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete Selected</div>'
-        +   '<div class="kbd-item"><span class="kbd-key">⏎</span> View Details</div>'
-        +   '<div class="kbd-item"><span class="kbd-key">Esc</span> Close Panel</div>'
-        +   '<div class="kbd-item"><span class="kbd-key">G</span> / <span class="kbd-key">T</span> Grid / Table</div>'
-        + '</div></div>';
-
     } else {
       // Empty full view
       html += '<div class="gc-empty">'
@@ -414,9 +407,26 @@
         + '<div class="gc-empty-actions">'
         +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
         +   '<div class="gc-empty-actions-row">'
-        +     '<button type="button" class="btn-can gc-ov-import">📥 Load Data</button>'
+        +     '<button type="button" class="btn-can gc-ov-import">📥 Import Data</button>'
         +   '</div>'
         + '</div></div>';
+    }
+
+    html += '</div>'; // close gc-v2-scroll (content scrolls above the footer)
+
+    // Keyboard shortcuts — pinned footer bar. The full sheet is a flex
+    // column, so this sits at the flex end: always visible at the bottom
+    // of the screen while the grid/table scrolls in gc-v2-scroll above.
+    if (totalItems > 0) {
+      html += '<div class="gc-kbd-footer">'
+        + '<span class="gc-kbd-footer-hdr">⌨️ Shortcuts</span>'
+        + '<div class="kbd-item"><span class="kbd-key">⌘</span> K Search</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete</div>'
+        + '<div class="kbd-item"><span class="kbd-key">⏎</span> Details</div>'
+        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span> Grid/Table</div>'
+        + '<div class="kbd-item"><span class="kbd-key">Esc</span> Close</div>'
+        + '</div>';
     }
 
     html += '</div>'; // close sheet-full-only
@@ -513,8 +523,18 @@
       // fallback when the server call fails, so a stale client cache can
       // never clobber a fresh server response (and no double re-render).
       if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('getGearLibraryFull').then(updateWithItems).catch(fetchFromImporter);
+        window.API.rpc('getGearLibraryFull')
+          .then(updateWithItems)
+          .catch(function (err) {
+            // Server library fetch failed (auth/session, offline, or a server
+            // error) — fall back to the local importer cache and say so
+            // loudly so "saved item never appears" is diagnosable from the
+            // console (console.warn is the accepted operational channel).
+            console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
+            fetchFromImporter();
+          });
       } else {
+        console.warn('[GearCloset] window.API.rpc unavailable — using local importer cache only');
         fetchFromImporter();
       }
     }

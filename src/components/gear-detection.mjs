@@ -49,57 +49,62 @@
     {
       category: 'Sleep System 🛌', weightType: 0, bestForTemp: 'range0_2',
       tags: ['sleep', 'insulation'],
-      regex: /sleeping bag|mummy|quilt|down bag/i
+      regex: /sleeping bag|mummy|quilt|down bag|topquilt|underquilt|sleep sack|liner bag/i
     },
     {
       category: 'Sleep System 🛌', weightType: 0,
       tags: ['sleep', 'pad'],
-      regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow/i
+      regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
       category: 'Shelter ⛺', weightType: 0,
       tags: ['shelter', 'ultralight'],
-      regex: /tent|tarp|bivy|hubba|duplex|palace|fly creek|copper spur|zpacks|shelter/i
-    },
-    {
-      category: 'Pack 🎒', weightType: 0,
-      tags: ['pack', 'carry'],
-      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|bag/i
-    },
-    {
-      category: 'Clothing 🧥', weightType: 1, bestForTemp: 'range8_12',
-      tags: ['clothing', 'insulation'],
-      regex: /jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell/i
-    },
-    {
-      category: 'Cook System 🍳', weightType: 0,
-      tags: ['cooking', 'kitchen'],
-      regex: /stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup/i
-    },
-    {
-      category: 'Hydration 💧', weightType: 0,
-      tags: ['hydration', 'water'],
-      regex: /bottle|filter|flask|hydration|reservoir|bladder|straw|canteen/i
-    },
-    {
-      category: 'Electronics ⚡', weightType: 0,
-      tags: ['electronics', 'power'],
-      regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|lamp/i
+      regex: /tent|tarp|bivy|bivvy|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|shelter|pyramid|\bmid\b|tarptent|tarp tent|footprint|groundsheet|ground sheet|polycro|tyvek|tent pole|stake/i
     },
     {
       category: 'Essentials 🧰', weightType: 0,
       tags: ['essentials', 'safety'],
-      regex: /first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b/i
+      regex: /bear canister|bear bag|ursack|bearvault|bear vault|garcia/i
+    },
+    {
+      category: 'Pack 🎒', weightType: 0,
+      tags: ['pack', 'carry'],
+      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|pack liner|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
+    },
+    {
+      category: 'Clothing 🧥', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell|shorts|tights|leggings|underwear|boxers|briefs|bra|sun hoody|wind jacket|rain pants|gaiters|balaclava|buff|neck gaiter|mittens|vest|parka|pant|pullover|t-shirt|tee/i
+    },
+    {
+      category: 'Cook System 🍳', weightType: 0,
+      tags: ['cooking', 'kitchen'],
+      regex: /stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup|spoon|spork|cutlery|bowl|pot stand|igniter|lighter|cozy|pot lifter|jetboil|windmaster|pocket rocket/i
+    },
+    {
+      category: 'Hydration 💧', weightType: 0,
+      tags: ['hydration', 'water'],
+      regex: /bottle|filter|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|katadyn|befree|sawyer squeeze|sawyer mini|sawyer micro|quickdraw|aquatabs|purification|water pouch|water bag/i
+    },
+    {
+      category: 'Electronics ⚡', weightType: 0,
+      tags: ['electronics', 'power'],
+      regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|nitecore|lamp|cable|plug|action cam|gopro/i
+    },
+    {
+      category: 'Essentials 🧰', weightType: 0,
+      tags: ['essentials', 'safety'],
+      regex: /first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|culoclean|lip balm|body glide|sanitizer|tenacious tape/i
     },
     {
       category: 'Tools 🔧', weightType: 0,
       tags: ['tools', 'repair'],
-      regex: /knife|tool|spork|multi.?tool|repair|trowel|stake|saw|shovel|plier|pole|trekking/i
+      regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner/i
     },
     {
       category: 'Navigation 🧭', weightType: 0,
       tags: ['navigation'],
-      regex: /compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter/i
+      regex: /compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter|watch|coros|suunto/i
     }
   ];
 
@@ -108,6 +113,13 @@
   //    array order). regex is matched anywhere in the name.
   // ─────────────────────────────────────────────────────────────────────
   var BRANDS = [
+    { name: 'Hyperlite Mountain Gear', regex: /hyperlite mountain gear|hyperlite|hmg\b/i },
+    { name: 'Mountain Laurel Designs', regex: /mountain laurel designs|mld\b/i },
+    { name: 'Superior Wilderness Designs', regex: /superior wilderness designs|swd\b/i },
+    { name: 'Enlightened Equipment', regex: /enlightened equipment/i },
+    { name: 'Katabatic Gear', regex: /katabatic gear|katabatic/i },
+    { name: 'Western Mountaineering', regex: /western mountaineering/i },
+    { name: 'Feathered Friends', regex: /feathered friends/i },
     { name: 'The North Face', regex: /the north face|north face/i },
     { name: 'Outdoor Research', regex: /outdoor research/i },
     { name: 'Mountain Hardwear', regex: /mountain hardwear|mhw\b/i },
@@ -118,7 +130,6 @@
     { name: 'Black Diamond', regex: /black diamond/i },
     { name: 'Granite Gear', regex: /granite gear/i },
     { name: 'Therm-a-Rest', regex: /therm-a-rest|thermarest|neoair|xtherm|xlite/i },
-    { name: 'Enlightened Equipment', regex: /enlightened equipment/i },
     { name: 'Helly Hansen', regex: /helly hansen/i },
     { name: 'Under Armour', regex: /under armour|under armor/i },
     { name: 'Jack Wolfskin', regex: /jack wolfskin/i },
@@ -173,6 +184,7 @@
     { name: 'Coros', regex: /coros/i },
     { name: 'Casio', regex: /casio/i },
     { name: 'Anker', regex: /anker/i },
+    { name: 'Nitecore', regex: /nitecore/i },
     { name: 'BioLite', regex: /biolite|bio lite/i },
     { name: 'Leki', regex: /leki/i },
     { name: 'Cotopaxi', regex: /cotopaxi/i },
@@ -198,9 +210,16 @@
     { name: 'Topo', regex: /topo/i },
     { name: 'Adidas', regex: /adidas/i },
     { name: 'Nike', regex: /nike/i },
-    { name: 'Salomon', regex: /salomon/i },
     { name: 'Rei', regex: /\brei\b|rei co.?op/i },
-    { name: 'Marmot', regex: /marmot/i }
+    { name: 'Marmot', regex: /marmot/i },
+    { name: 'Ursack', regex: /ursack/i },
+    { name: 'BearVault', regex: /bearvault|bear vault/i },
+    { name: 'Toaks', regex: /toaks/i },
+    { name: 'Evernew', regex: /evernew/i },
+    { name: 'Vargo', regex: /vargo/i },
+    { name: 'CNOC', regex: /cnoc/i },
+    { name: 'Hydrapak', regex: /hydrapak/i },
+    { name: 'Injinji', regex: /injinji/i }
   ];
 
   // Words that must never be guessed as a brand (first-word heuristic).
@@ -208,7 +227,8 @@
     'a', 'an', 'the', 'my', 'new', 'best', 'cheap', 'light', 'lightweight',
     'ultralight', 'camping', 'hiking', 'backpacking', 'trekking', 'outdoor',
     'outdoors', 'something', 'totally', 'unknown', 'generic', 'random',
-    'brandless', 'no', 'name', 'item', 'gear', 'equipment', 'great',    'ultra', 'mini', 'micro', 'super', 'extra', 'small', 'medium', 'large', 'men',
+    'brandless', 'no', 'name', 'item', 'gear', 'equipment', 'great', 'ultra',
+    'mini', 'micro', 'super', 'extra', 'small', 'medium', 'large', 'men',
     'women', 'womens', 'kids', 'unisex', 'plus', 'deluxe', 'premium', 'pro',
     'basic', 'first', 'big', 'mountain', 'river', 'lake', 'trail', 'summit',
     // Generic product descriptors that must never be guessed as a brand
@@ -216,8 +236,11 @@
     'insulated', 'waterproof', 'windproof', 'breathable', 'convertible',
     'compression', 'thermal', 'fleece', 'down', 'merino', 'wool', 'nylon',
     'polyester', 'quick', 'dry', 'warm', 'soft', 'hard', 'treated',
-    'adjustable', 'foldable', 'collapsible', 'stretch', 'recycled', 'insulated',
-    'synthetic', 'canvas', 'leather', 'light', 'lightweight'
+    'adjustable', 'foldable', 'collapsible', 'stretch', 'recycled',
+    'synthetic', 'canvas', 'leather', 'titanium', 'carbon', 'dcf', 'dyneema',
+    'cuben', 'silnylon', 'silpoly', 'aluminum', 'stainless', 'steel', 'mesh',
+    'inflatable', 'foam', 'packable', 'tactical', 'compact', 'heavyweight',
+    'midweight', 'heavy', 'lite', 'nano', 'max', 'v1', 'v2', 'v3', 'nxt'
   ]);
 
   // ─────────────────────────────────────────────────────────────────────
@@ -241,7 +264,14 @@
     { regex: /hiking pant|\bpants?\b/i,      grams: 380 },
     { regex: /headlamp/i,                    grams: 80 },
     { regex: /powerbank|power bank|powercore|battery pack/i, grams: 250 },
-    { regex: /trekking pole|hiking pole|walking stick/i, grams: 250 }
+    { regex: /trekking pole|hiking pole|walking stick/i, grams: 250 },
+    { regex: /trowel/i,                      grams: 20 },
+    { regex: /bear canister|bearvault|garcia/i, grams: 900 },
+    { regex: /ursack/i,                      grams: 220 },
+    { regex: /wind jacket|windbreaker/i,     grams: 100 },
+    { regex: /sun hoody/i,                   grams: 180 },
+    { regex: /umbrella/i,                    grams: 190 },
+    { regex: /microspikes|crampons/i,        grams: 330 }
   ];
 
   var CATEGORY_FALLBACK_G = {
@@ -263,7 +293,7 @@
     'yellow', 'purple', 'brown', 'navy', 'teal', 'pink', 'olive', 'tan',
     'small', 'medium', 'large', 'xs', 'xl', 'xxl', 'xxxl', 's', 'm', 'l',
     'men', 'men\'s', 'women', 'women\'s', 'womens', 'unisex', 'kids',
-    'new', 'with', 'and', 'the', 'a', 'an', 'for', 'of', 'plus'
+    'new', 'with', 'and', 'the', 'a', 'an', 'for', 'of', 'plus', 'v1', 'v2', 'v3', 'nxt'
   ]);
 
   // ─────────────────────────────────────────────────────────────────────
@@ -403,3 +433,4 @@
 
   window.globalGearDetection = { detect: detect };
 })();
+
