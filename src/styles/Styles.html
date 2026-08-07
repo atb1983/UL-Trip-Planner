@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-08-06T19:41:41.037Z
+  Generated: 2026-08-07T04:27:00.496Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -131,12 +131,13 @@ button, input, select, textarea, label, form { margin: 0; }
            so the app never paints with a transparent body bg.
        (b) `src/components/TimeOfDayBackdrop.html#tod-backdrop` (position:fixed,
            inset:0, z-index:-1, pointer-events:none) paints viewport-spanning
-           time-of-day gradients. `globalRenderTimeOfDayBackdrop(hour, true)`
+           time-of-day gradients. `globalRenderTimeOfDayBackdrop(hour, visible)`
            toggles the matching `.tod-layer.tod-active` (dawn/morning/
-           midday/sunset/night buckets) — visibility gated by globalChangeStep
-           on the dashboard view. ToD backdrop's z-index:-1 lands BEHIND
-           the body content but ABOVE html bg, so the body's transparent
-           box lets the ToD backdrop bleed through correctly.
+           midday/sunset/night buckets) — visibility is gated by the saved
+           `pref_backdrop_mode === 'tod'` preference; the backdrop is never
+           shown when the user has not selected Dynamic ToD. ToD backdrop's
+           z-index:-1 lands BEHIND the body content but ABOVE html bg, so the
+           body's transparent box lets the ToD backdrop bleed through correctly.
    • display:flex / column / center / min-height:100% / box-sizing:border-box
      retained so #main-content-wrapper + #bottom-nav stay correctly centered
      in the viewport.

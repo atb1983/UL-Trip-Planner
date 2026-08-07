@@ -177,8 +177,8 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var pageOffset = (props && typeof props.pageOffset === 'number') ? props.pageOffset : _getLunarPageOffset();
 
   // ── Condensed view ──
-  var html = '<div class="sheet-condensed">';
-  html += '<div style="padding:14px 16px 8px;position:relative;">'
+  var html = '<div class="sheet-condensed" style="padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box;">';
+  html += '<div style="position:relative;">'
     + '<div style="font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite">🌙</div>'
     + '<div class="panel-condensed-title">Lunar Forecast</div>'
     + '<div class="panel-condensed-sub">' + lunarDays + '-day moon phases, illumination & dark-sky windows</div>'
@@ -186,10 +186,10 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   html += heroPhaseCard();
 
-  html += '<div style="padding:0 16px 8px;"><div class="lunar-section-title"><span>Next 10 Nights</span></div>'
+  html += '<div><div class="lunar-section-title"><span>Next 10 Nights</span></div>'
     + illumStrip(10) + '</div>';
 
-  html += '<div style="padding:0 16px 8px;"><div class="lunar-section-title"><span>Dark-Sky Windows</span></div>'
+  html += '<div><div class="lunar-section-title"><span>Dark-Sky Windows</span></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+ '<div class="lunar-dark-sky-card lunar-dark-sky-card-clickable" data-newmoon="' + newMoons[0].getTime() + '" style="flex:1;min-width:140px;animation-delay:0.1s">'
     + '<div class="lunar-dark-sky-label">🌑 New Moon</div>'
     + '<div class="lunar-dark-sky-range">' + L.lunarWindowLabel(newMoons[0]) + '</div>'

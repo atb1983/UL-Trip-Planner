@@ -491,6 +491,19 @@
               document.documentElement.setAttribute('data-color-tint', savedColorTint);
             }
           }
+          var savedBackdrop = localStorage.getItem('pref_backdrop_mode');
+          if (savedBackdrop) document.documentElement.setAttribute('data-backdrop', savedBackdrop);
+          var savedRender = localStorage.getItem('pref_render_mode');
+          if (savedRender) document.documentElement.setAttribute('data-render-mode', savedRender);
+          if (savedRender === 'pixel' || savedRender === 'crt-green') {
+            if (!document.getElementById('td-custom-render-fonts')) {
+              var lk = document.createElement('link');
+              lk.id = 'td-custom-render-fonts';
+              lk.rel = 'stylesheet';
+              lk.href = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap';
+              document.head.appendChild(lk);
+            }
+          }
         } catch (_) {}
       })();
 

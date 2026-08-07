@@ -1382,20 +1382,26 @@ function updateActiveMissionSummaryCard(r) {
   }
 
   // Phase 92 defensive mirror-call: if the dashboard is currently visible,
-  // ensure the time-of-day backdrop is showing too. The primary hook lives
-  // in globalChangeStep (src/controllers/NavigationController.html), but this function fires
+  // ensure the time-of-day backdrop state matches the saved preference. The
+  // primary hook lives in globalChangeStep
+  // (src/controllers/NavigationController.html), but this function fires
   // from many bootup paths AFTER globalChangeStep(0) has run — so the
-  // backdrop's `isVisible` state is already correct in 99% of cases.
-  // This defensive line exists for the 1% bootup sequence where
+  // backdrop state is already correct in 99% of cases. This defensive line
+  // exists for the 1% bootup sequence where
   // `updateActiveMissionSummaryCard` is called BEFORE the next
   // `globalChangeStep` tick (e.g. middleware-replay RPC paths added in
   // a future Phase). Idempotent — calling again on an already-visible
-  // backdrop is a no-op CSS class toggle. Reference: ARCHITECTURE.md
-  // §17.4 Phase 92 Reviewer finding (a).
+  // backdrop is a no-op CSS class toggle. Visibility is gated by the saved
+  // backdrop preference (pref_backdrop_mode === 'tod'); it is never forced
+  // on. Reference: ARCHITECTURE.md §17.4 Phase 92 Reviewer finding (a).
   if (typeof window.globalRenderTimeOfDayBackdrop === 'function' && typeof document !== 'undefined') {
     const dash = document.getElementById('dashboard');
     if (dash && !dash.classList.contains('hidden')) {
-      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+      try {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), localStorage.getItem('pref_backdrop_mode') === 'tod');
+      } catch (_) {
+        window.globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
+      }
     }
   }
 

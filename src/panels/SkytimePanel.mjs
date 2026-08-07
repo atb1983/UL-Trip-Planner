@@ -195,15 +195,25 @@
       }
     }
 
-    // ── LAST-RESORT: compute sunrise/sunset from day-of-year ──
+    // ── LAST-RESORT: compute sunrise/sunset from astronomical declination math & latitude ──
     // Runs BEFORE daylight/derived computation so derived fields are also populated.
     if (out.sunrise === '—' || out.sunset === '—') {
       var doyNow = new Date();
       var doyStart = new Date(doyNow.getFullYear(), 0, 0);
       var doy = Math.floor((doyNow - doyStart) / 86400000);
-      var dlHrs = 12 + 3 * Math.sin(2 * Math.PI * (doy - 81) / 365);
-      var riseDec = 12 - dlHrs / 2;
-      var setDec = 12 + dlHrs / 2;
+
+      var homeLoc = _readHomeLocation();
+      var userLat = (homeLoc && homeLoc.lat != null) ? homeLoc.lat : 40.0;
+      var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
+      var latRad = userLat * (Math.PI / 180);
+
+      var cosH = -Math.tan(latRad) * Math.tan(declination);
+      cosH = Math.max(-1, Math.min(1, cosH));
+      var hourAngle = Math.acos(cosH) * (180 / Math.PI);
+      var dlHrs = (2 * hourAngle) / 15;
+
+      var riseDec = 12 - (dlHrs / 2);
+      var setDec = 12 + (dlHrs / 2);
       if (out.sunrise === '—') out.sunrise = _formatTimeFromHours(riseDec);
       if (out.sunset === '—') out.sunset = _formatTimeFromHours(setDec);
     }

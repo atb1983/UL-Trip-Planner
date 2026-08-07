@@ -58,7 +58,7 @@
     text-transform: uppercase;
   }
 
-  .pref-plugin-category-title > span:first-child {
+  .pref-plugin-category-title>span:first-child {
     color: var(--text-tertiary, #64748b);
     font-size: 12px;
   }
@@ -71,7 +71,7 @@
     min-width: 18px;
     margin-left: auto;
     padding: 2px 6px;
-    border: 1px solid var(--border-mockup, rgba(148,163,184,.18));
+    border: 1px solid var(--border-mockup, rgba(148, 163, 184, .18));
     border-radius: 999px;
     color: var(--text-tertiary, #64748b);
     font-size: 9px;
@@ -92,29 +92,41 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 12px;
+    padding: 11px 14px;
     margin-bottom: 8px;
-    border: 1px solid var(--border-mockup, rgba(148, 163, 184, 0.18));
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(6, 182, 212, 0.22);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.05) 0%, rgba(15, 23, 42, 0.6) 100%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
   }
+
+  .pref-sidebar-setting:hover {
+    border-color: rgba(6, 182, 212, 0.45);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.09) 0%, rgba(15, 23, 42, 0.7) 100%);
+  }
+
   .pref-sidebar-setting-copy {
     min-width: 0;
   }
+
   .pref-sidebar-setting-title {
     font-size: 12px;
     font-weight: 700;
     color: var(--text-primary, #f8fafc);
   }
+
   .pref-sidebar-setting-desc {
     font-size: 10.5px;
     line-height: 1.45;
     margin-top: 2px;
     color: var(--text-tertiary, #64748b);
   }
+
   .pref-sidebar-config .pref-surface-row {
     margin-top: 14px;
   }
+
   .pref-sidebar-config .pref-surface-row:first-of-type {
     margin-top: 8px;
   }
@@ -179,7 +191,7 @@
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' }
-}
+    }
   ];
 
   /**
@@ -322,21 +334,21 @@
         return fallback || key;
       };
 
-       var counts = opts.counts || {};
-       var chipsHtml = (navArray || []).map(function (it) {
-         var label = _t(it.i18nKey || '', it.label || it.id);
-         var targetId = it.section || it.id;
-         var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
-         var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
-         var lockGlyph = it.proOnly && proLocked
-           ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
-           : '';
-         var count = counts[targetId] || counts[it.id] || 0;
-         var countBadge = count > 0 ? '<span class="pref-chip-count" aria-label="' + count + ' items">' + count + '</span>' : '';
-         return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + countBadge + '</button>';
-       }).join('');
+      var counts = opts.counts || {};
+      var chipsHtml = (navArray || []).map(function (it) {
+        var label = _t(it.i18nKey || '', it.label || it.id);
+        var targetId = it.section || it.id;
+        var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
+        var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
+        var lockGlyph = it.proOnly && proLocked
+          ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
+          : '';
+        var count = counts[targetId] || counts[it.id] || 0;
+        var countBadge = count > 0 ? '<span class="pref-chip-count" aria-label="' + count + ' items">' + count + '</span>' : '';
+        return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + countBadge + '</button>';
+      }).join('');
 
-       var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
+      var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
       var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
       var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
       var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
@@ -470,14 +482,14 @@
           var visViaAdapter = false;
           try {
             if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
-                typeof window.WidgetPersistence.load === 'function' &&
-                typeof window.WidgetPersistence.save === 'function') {
+              typeof window.WidgetPersistence.load === 'function' &&
+              typeof window.WidgetPersistence.save === 'function') {
               vis = window.WidgetPersistence.load();
               vis[key] = next;
               window.WidgetPersistence.save(vis);
               visViaAdapter = true;
             }
-          } catch (_) {}
+          } catch (_) { }
           if (!visViaAdapter) {
             var rawVis = localStorage.getItem('td_widget_visibility');
             vis = rawVis ? JSON.parse(rawVis) : {};
@@ -485,19 +497,19 @@
             localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
           }
           if (typeof window.globalArrangeDashboardWidgets === 'function') {
-            try { window.globalArrangeDashboardWidgets(); } catch (_) {}
+            try { window.globalArrangeDashboardWidgets(); } catch (_) { }
           }
           // Keep the rail's widgets-tab badge count in sync with the grid.
           if (typeof window.globalRefreshSidebarBadges === 'function') {
-            try { window.globalRefreshSidebarBadges(); } catch (_) {}
+            try { window.globalRefreshSidebarBadges(); } catch (_) { }
           }
         } else if (type === 'badge') {
           localStorage.setItem('badge_hide_' + key, next ? 'false' : 'true');
           if (typeof window.globalUpdateStatusBadges === 'function') {
-            try { window.globalUpdateStatusBadges(); } catch (_) {}
+            try { window.globalUpdateStatusBadges(); } catch (_) { }
           }
         }
-      } catch (_) {}
+      } catch (_) { }
       // Reflect the new state on the chip in place. The tooltip label comes
       // from the render-time data-surface-label (NOT a regex strip of
       // textContent — a character-class regex like [\ud83d\udc41\ud83d\ude48]
@@ -637,7 +649,7 @@
       e.stopPropagation();
       var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
       if (typeof window.globalRightInspector !== 'undefined' &&
-          typeof window.globalRightInspector.openSubPanel === 'function') {
+        typeof window.globalRightInspector.openSubPanel === 'function') {
         var html = (typeof window.renderSidebarConfigSubpanel === 'function')
           ? window.renderSidebarConfigSubpanel() : '';
         window.globalRightInspector.openSubPanel('sidebar-config', {
@@ -880,9 +892,9 @@
         </div>
       `;
     }      // Apply the server-provided tier overrides onto each catalog entry, then
-      // split into Basic / Pro buckets sorted alphabetically by label so both
-      // subsections read top-to-bottom in name order (per user spec). Within
-      // each tier, entries are grouped by the canonical catalog category.
+    // split into Basic / Pro buckets sorted alphabetically by label so both
+    // subsections read top-to-bottom in name order (per user spec). Within
+    // each tier, entries are grouped by the canonical catalog category.
 
     const withTier = _catalogAll.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
     const basicEntry = withTier.filter(e => e.tier !== 'pro')
@@ -947,14 +959,14 @@
             <span class="pref-plugin-subsection-count">${entries.length}</span>
           </h4>
           ${categoryGroups.map(function (group) {
-            var categoryId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-            var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
-            return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
-              + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
-              + '<div class="pref-card-grid">'
-              + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
-              + '</div></section>';
-          }).join('')}
+        var categoryId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
+        return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
+          + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
+          + '<div class="pref-card-grid">'
+          + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
+          + '</div></section>';
+      }).join('')}
           <div class="pref-plugin-table" ${tableId ? 'id="' + tableId + '"' : ''}>
             <div class="pref-plugin-table-header">
               <div></div>
@@ -1052,32 +1064,32 @@
         <div class="pref-section-body">
           <div class="pref-api-overview-grid">
             ${API_KEY_INFO.map(function (info) {
-              var configured = !!(status[info.keyName] && status[info.keyName].configured);
-              var cardState = _apiKeyCardState(info);
-              var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
-              var proBadge = cardState.pro
-                ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable">👑 Pro</span>'
-                : '';
-              // Missing-key state: use a clear '!' warning glyph instead of
-              // an ambiguous bullet — the badge reads as "attention needed"
-              // and the title/aria-label carry the full message.
-              var statusText = configured ? '✓' : '!';
-              var statusTitle = configured ? 'API key configured' : 'API key missing';
-              var statusCls = configured ? 'is-configured' : 'is-missing';
-              if (!cardState.enabled) {
-                statusText = '🔒';
-                statusTitle = 'Extension disabled — enable the plugin to configure this key';
-                statusCls = 'is-locked';
-              }
-              return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" aria-disabled="' + (!cardState.enabled) + '">'
-                + '<div class="pref-api-overview-identity">'
-                + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
-                + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
-                + '</div>'
-                + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusText + '</span>'
-                + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? '' : ' disabled aria-disabled="true"') + '><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
-                + '</article>';
-            }).join('')}
+      var configured = !!(status[info.keyName] && status[info.keyName].configured);
+      var cardState = _apiKeyCardState(info);
+      var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
+      var proBadge = cardState.pro
+        ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable">👑 Pro</span>'
+        : '';
+      // Missing-key state: use a clear '!' warning glyph instead of
+      // an ambiguous bullet — the badge reads as "attention needed"
+      // and the title/aria-label carry the full message.
+      var statusText = configured ? '✓' : '!';
+      var statusTitle = configured ? 'API key configured' : 'API key missing';
+      var statusCls = configured ? 'is-configured' : 'is-missing';
+      if (!cardState.enabled) {
+        statusText = '🔒';
+        statusTitle = 'Extension disabled — enable the plugin to configure this key';
+        statusCls = 'is-locked';
+      }
+      return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" aria-disabled="' + (!cardState.enabled) + '">'
+        + '<div class="pref-api-overview-identity">'
+        + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
+        + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
+        + '</div>'
+        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusText + '</span>'
+        + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? '' : ' disabled aria-disabled="true"') + '><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
+        + '</article>';
+    }).join('')}
           </div>
         </div>
       </div>
@@ -1203,7 +1215,7 @@
       icon: '🎨',
       title: '<span data-i18n="preferences.colorTint">Theme</span>',
       desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint"><span data-i18n="preferences.colorTint.open">🎨 Choose Theme</span></button>'
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint"><span data-i18n="preferences.colorTint.open">🖼️ Choose Theme</span></button>'
     })}
           ${renderPrefTile({
       icon: '📜',
@@ -1350,7 +1362,7 @@
     var apiKeysCount = '0/4';
     try {
       var kk = (typeof window.__apiKeyStatus === 'object' && window.__apiKeyStatus) || {};
-      var configured = API_KEY_INFO.filter(function(info){ return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
+      var configured = API_KEY_INFO.filter(function (info) { return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
       apiKeysCount = configured + '/' + API_KEY_INFO.length;
     } catch (e) { apiKeysCount = '0/' + API_KEY_INFO.length; }
     return `
@@ -1592,85 +1604,85 @@
             const enabledPro = (typeof window.__prefEnabledProExtensions === 'function')
               ? window.__prefEnabledProExtensions() : [];
             if (enabledPro.length > 0 &&
-                typeof window.__prefConfirmDowngrade === 'function' &&
-                window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
+              typeof window.__prefConfirmDowngrade === 'function' &&
+              window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
               return;
             }
           }
           _runTierSwitch();
 
           function _runTierSwitch() {
-          if (typeof window.globalSetUserTierPersist === 'function') {
-            window.globalSetUserTierPersist(newTier);
-          }
-          // Phase 13.7+: Immediately update all visible Pro-tier plugin
-          // toggle switches on the current DOM so the user gets instant
-          // visual feedback — even before the soft refresh completes.
-          // For Basic switch: force all Pro plugin toggles OFF + disabled.
-          // For Pro switch: restore plugin toggles (remove disabled).
-          var prefRoot = document.querySelector('[data-pref-root]');
-          if (prefRoot) {
-            prefRoot.querySelectorAll('button[data-plugin-id]').forEach(function (sw) {
-              var ptier = sw.getAttribute('data-plugin-tier');
-              if (newTier === 'basic' && ptier === 'pro') {
-                sw.setAttribute('aria-checked', 'false');
-                sw.setAttribute('disabled', '');
-              } else if (newTier === 'pro') {
-                // Remove disabled from ALL switches that were tier-locked,
-                // then let the soft refresh resolve the final state.
-                sw.removeAttribute('disabled');
-              }
-            });
-          }
+            if (typeof window.globalSetUserTierPersist === 'function') {
+              window.globalSetUserTierPersist(newTier);
+            }
+            // Phase 13.7+: Immediately update all visible Pro-tier plugin
+            // toggle switches on the current DOM so the user gets instant
+            // visual feedback — even before the soft refresh completes.
+            // For Basic switch: force all Pro plugin toggles OFF + disabled.
+            // For Pro switch: restore plugin toggles (remove disabled).
+            var prefRoot = document.querySelector('[data-pref-root]');
+            if (prefRoot) {
+              prefRoot.querySelectorAll('button[data-plugin-id]').forEach(function (sw) {
+                var ptier = sw.getAttribute('data-plugin-tier');
+                if (newTier === 'basic' && ptier === 'pro') {
+                  sw.setAttribute('aria-checked', 'false');
+                  sw.setAttribute('disabled', '');
+                } else if (newTier === 'pro') {
+                  // Remove disabled from ALL switches that were tier-locked,
+                  // then let the soft refresh resolve the final state.
+                  sw.removeAttribute('disabled');
+                }
+              });
+            }
 
-          // Toast feedback so the user gets immediate confirmation
-          // that the tier switch was applied (server sync is best-effort,
-          // but the localStorage + UI update is synchronous).
-          if (typeof globalShowToast === 'function') {
-            var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-            var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
-            globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
-          }
-          if (typeof window.globalApplyProBadgeToAvatars === 'function') {
-            window.globalApplyProBadgeToAvatars();
-          }
-          if (typeof window.globalApplyPlugins === 'function') {
-            window.globalApplyPlugins();
-          }
-          // Soft refresh: re-render the .pref-root in place so the user
-          // stays in the dialog (no close+reopen flicker) and the
-          // fullscreen button in the OUTER modal-header persists across
-          // the tier switch. modal-body.innerHTML replaces the pref-root
-          // and its <style> block atomically; the modal-header is not
-          // touched. In inline mode (new dashboard), target the
-          // preferences-inline-container instead of modal-body.
-          const mb = document.getElementById('modal-body');
-          if (mb) {
-            mb.innerHTML = getMarkup();
-          } else {
-            // Inline mode fallback: the new TRAILFLOW dashboard mounts
-            // preferences into #preferences-inline-container instead of
-            // the shared-modal's modal-body.
-            const inline = document.getElementById('preferences-inline-container');
-            if (inline) {
-              inline.innerHTML = getMarkup();
-              // Re-sync the dashboard sidebar subnav PRO-lock state after tier switch
-              if (typeof window.globalSyncPreferencesSubnav === 'function') {
-                window.globalSyncPreferencesSubnav(true);
+            // Toast feedback so the user gets immediate confirmation
+            // that the tier switch was applied (server sync is best-effort,
+            // but the localStorage + UI update is synchronous).
+            if (typeof globalShowToast === 'function') {
+              var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+              var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
+              globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+            }
+            if (typeof window.globalApplyProBadgeToAvatars === 'function') {
+              window.globalApplyProBadgeToAvatars();
+            }
+            if (typeof window.globalApplyPlugins === 'function') {
+              window.globalApplyPlugins();
+            }
+            // Soft refresh: re-render the .pref-root in place so the user
+            // stays in the dialog (no close+reopen flicker) and the
+            // fullscreen button in the OUTER modal-header persists across
+            // the tier switch. modal-body.innerHTML replaces the pref-root
+            // and its <style> block atomically; the modal-header is not
+            // touched. In inline mode (new dashboard), target the
+            // preferences-inline-container instead of modal-body.
+            const mb = document.getElementById('modal-body');
+            if (mb) {
+              mb.innerHTML = getMarkup();
+            } else {
+              // Inline mode fallback: the new TRAILFLOW dashboard mounts
+              // preferences into #preferences-inline-container instead of
+              // the shared-modal's modal-body.
+              const inline = document.getElementById('preferences-inline-container');
+              if (inline) {
+                inline.innerHTML = getMarkup();
+                // Re-sync the dashboard sidebar subnav PRO-lock state after tier switch
+                if (typeof window.globalSyncPreferencesSubnav === 'function') {
+                  window.globalSyncPreferencesSubnav(true);
+                }
               }
             }
-          }
-          // Re-establish DOM bindings on the new pref-root.
-          wireTierSwitcher();
-          applyPrefsFullscreenStyles(fullscreenInitial);
-          // Focus reset: soft refresh wipes modal-body, dropping keyboard
-          // focus on document.body. Pull focus onto the new prefMain
-          // (set tabindex="-1" in getMarkup) so screen-reader users land
-          // back inside the dialog without re-tabbing from the top.
-          loadContent().then(() => {
-            const newMain = document.querySelector('[data-pref-main]');
-            if (newMain) newMain.focus({ preventScroll: true });
-          });
+            // Re-establish DOM bindings on the new pref-root.
+            wireTierSwitcher();
+            applyPrefsFullscreenStyles(fullscreenInitial);
+            // Focus reset: soft refresh wipes modal-body, dropping keyboard
+            // focus on document.body. Pull focus onto the new prefMain
+            // (set tabindex="-1" in getMarkup) so screen-reader users land
+            // back inside the dialog without re-tabbing from the top.
+            loadContent().then(() => {
+              const newMain = document.querySelector('[data-pref-main]');
+              if (newMain) newMain.focus({ preventScroll: true });
+            });
           }
         });
       });
@@ -2006,11 +2018,11 @@
           // PR-R3.1: prefer the canonical WidgetPersistence adapter.
           try {
             if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
-                typeof window.WidgetPersistence.load === 'function') {
+              typeof window.WidgetPersistence.load === 'function') {
               var visFull = window.WidgetPersistence.load();
               if (Object.prototype.hasOwnProperty.call(visFull, key)) return !!visFull[key];
             }
-          } catch (_) {}
+          } catch (_) { }
           var raw = localStorage.getItem('td_widget_visibility');
           var vis = raw ? JSON.parse(raw) : {};
           if (Object.prototype.hasOwnProperty.call(vis, key)) return !!vis[key];
@@ -2021,7 +2033,7 @@
           }
           return true;
         }
-      } catch (_) {}
+      } catch (_) { }
       return true;
     }
 
@@ -2096,7 +2108,7 @@
       + '</div>';
 
     if (typeof window !== 'undefined' && window.globalRightInspector &&
-        typeof window.globalRightInspector.openSubPanel === 'function') {
+      typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('plugin-detail', {
         title: title,
         icon: ico,
@@ -2118,8 +2130,8 @@
     // switching / section hiding — every section is always visible.
 
     // Collapsible sections
-    root.querySelectorAll('.pref-collapse-btn').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+    root.querySelectorAll('.pref-collapse-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
         var section = btn.closest('.pref-section');
         if (!section) return;
         var isCollapsed = section.classList.toggle('collapsed');
@@ -2250,19 +2262,19 @@
 
     // Open-inspector buttons — open the right panel for Font Size, Language, Color Tint, etc.
     root.querySelectorAll('[data-open-inspector]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var panelId = btn.getAttribute('data-open-inspector');
-          if (panelId) {
-            if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
-              var icon = SUBPANEL_ICONS[panelId] || '⚙️';
-              window.globalRightInspector.openSubPanel(panelId, { icon: icon });
-            } else if (typeof window.globalShowToast === 'function') {
-              var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-              window.globalShowToast(t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
-            }
+      btn.addEventListener('click', function () {
+        var panelId = btn.getAttribute('data-open-inspector');
+        if (panelId) {
+          if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
+            var icon = SUBPANEL_ICONS[panelId] || '⚙️';
+            window.globalRightInspector.openSubPanel(panelId, { icon: icon });
+          } else if (typeof window.globalShowToast === 'function') {
+            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+            window.globalShowToast(t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
           }
-        });
+        }
       });
+    });
 
     // Language Switcher — toggles localStorage.td_locale and re-walks the
     // entire document so every data-i18n element reflects the new locale.
@@ -2937,7 +2949,7 @@
       card.addEventListener('click', function (ev) {
         // Don't fire when clicking the toggle switch or configure button
         if (ev.target.closest('.pref-switch') || ev.target.closest('[data-plugin-configure]') ||
-            ev.target.closest('[data-configure-key]')) return;
+          ev.target.closest('[data-configure-key]')) return;
         ev.preventDefault();
         var pluginId = card.getAttribute('data-plugin-card-click');
         if (!pluginId) return;
@@ -3692,21 +3704,21 @@
         .pref-card-active-note { font-size: 9px; color: var(--text-tertiary, #64748b); }
         .pref-tile {
           position: relative;
-          background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
-          border: 1px solid rgba(255,255,255,0.08);
+          background: linear-gradient(135deg, rgba(6, 182, 212, 0.04) 0%, rgba(15, 23, 42, 0.6) 100%);
+          border: 1px solid rgba(6, 182, 212, 0.18);
           padding: 16px;
           border-radius: 14px;
           display: flex;
           flex-direction: column;
           gap: 8px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+          box-shadow: 0 4px 20px rgba(0,0,0,0.28);
           backdrop-filter: blur(10px);
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         }
         .pref-tile:hover {
-          background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
+          background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.75) 100%);
           border-color: rgba(6, 182, 212, 0.45);
-          box-shadow: 0 10px 30px rgba(6, 182, 212, 0.08);
+          box-shadow: 0 10px 30px rgba(6, 182, 212, 0.14);
           transform: translateY(-2px);
         }
         .pref-toolbar-btn {
@@ -3735,7 +3747,7 @@
           transform: translateY(0);
         }
         .pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }
-        .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
+        .pref-tile-icon { font-size: 20px; padding: 6px 8px; background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(139, 92, 246, 0.15)); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 8px; flex-shrink: 0; line-height: 1; box-shadow: 0 2px 8px rgba(6, 182, 212, 0.15); }
         .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .pref-tile-name { font-family: 'Sora', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
@@ -6334,7 +6346,7 @@
       + '</div>';
   }
 
-    window.getMarkup = getMarkup;
+  window.getMarkup = getMarkup;
   window.getCondensedMarkup = getCondensedMarkup;
   window.wirePreferenceHandlers = wirePreferenceHandlers;
   window.__resolveAvatarUrl = __resolveAvatarUrl;
@@ -6427,14 +6439,14 @@
           content.innerHTML = renderSectionPanels(tiers || {}, userApiKeys || {});
           var main = root.querySelector('[data-pref-main]');
           if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);
-           if (typeof requestAnimationFrame === 'function') {
-             requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
-           } else {
-             wirePreferenceHandlers(root, section);
-           }
-  if (typeof window.wirePreferencesViewToggle === 'function') {
-    window.wirePreferencesViewToggle(root);
-  }
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
+          } else {
+            wirePreferenceHandlers(root, section);
+          }
+          if (typeof window.wirePreferencesViewToggle === 'function') {
+            window.wirePreferencesViewToggle(root);
+          }
           if (typeof window.globalReapplyI18n === 'function') {
             window.globalReapplyI18n();
           }
@@ -6481,25 +6493,25 @@
         if (btn.getAttribute('data-tier-active') === '1') return;
         btn.style.background = 'transparent';
         btn.style.color = '#888';
-      });        btn.addEventListener('click', function () {
-          var newTier = btn.getAttribute('data-set-tier');
-          // No-op if already on this tier (avoids a needless re-render).
-          if (btn.getAttribute('data-tier-active') === '1') return;
+      }); btn.addEventListener('click', function () {
+        var newTier = btn.getAttribute('data-set-tier');
+        // No-op if already on this tier (avoids a needless re-render).
+        if (btn.getAttribute('data-tier-active') === '1') return;
 
-          // Downgrade guard: switching to Basic force-disables every enabled
-          // Pro extension. Warn first — the switch only runs on confirm.
-          if (newTier === 'basic') {
-            const enabledPro = (typeof window.__prefEnabledProExtensions === 'function')
-              ? window.__prefEnabledProExtensions() : [];
-            if (enabledPro.length > 0 &&
-                typeof window.__prefConfirmDowngrade === 'function' &&
-                window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
-              return;
-            }
+        // Downgrade guard: switching to Basic force-disables every enabled
+        // Pro extension. Warn first — the switch only runs on confirm.
+        if (newTier === 'basic') {
+          const enabledPro = (typeof window.__prefEnabledProExtensions === 'function')
+            ? window.__prefEnabledProExtensions() : [];
+          if (enabledPro.length > 0 &&
+            typeof window.__prefConfirmDowngrade === 'function' &&
+            window.__prefConfirmDowngrade(enabledPro, _runTierSwitch)) {
+            return;
           }
-          _runTierSwitch();
+        }
+        _runTierSwitch();
 
-          function _runTierSwitch() {
+        function _runTierSwitch() {
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
           }
@@ -6532,31 +6544,31 @@
           var activeLink = root.querySelector('.pref-sidenav-item.active[data-section-target]');
           var section = (activeLink && activeLink.getAttribute('data-section-target')) || 'sec-preferences';
 
-        // Re-render the pref-root IN PLACE within its parent container.
-        // getMarkup() rebuilds the shell (side-nav proOnly locks, tier
-        // segment state, tab visibility) atomically with its <style> block.
-        var parent = root.parentNode;
-        if (!parent) return;
-        var placeholder = document.createElement('div');
-        placeholder.innerHTML = getMarkup(section);
-        var newRoot = placeholder.querySelector('[data-pref-root]');
-        if (!newRoot) return;
-        // Preserve the fullscreen sizing class the panel adapter stamps on.
-        if (root.classList.contains('pref-root--fullscreen')) {
-          newRoot.classList.add('pref-root--fullscreen');
-        }
-        // Swap: replace old root, then move any trailing <style> sibling
-        // getMarkup() emits (it lives as a sibling of pref-root in the
-        // template string, captured in the placeholder wrapper).
-        parent.replaceChild(newRoot, root);
-        // Move over the <style> block (sibling of pref-root inside getMarkup).
-        placeholder.querySelectorAll('style').forEach(function (styleEl) {
-          newRoot.appendChild(styleEl);
-        });
-
-        window.globalWirePrefTierSwitcher(newRoot);
-        window.globalLoadPreferencesContent(newRoot, section);
+          // Re-render the pref-root IN PLACE within its parent container.
+          // getMarkup() rebuilds the shell (side-nav proOnly locks, tier
+          // segment state, tab visibility) atomically with its <style> block.
+          var parent = root.parentNode;
+          if (!parent) return;
+          var placeholder = document.createElement('div');
+          placeholder.innerHTML = getMarkup(section);
+          var newRoot = placeholder.querySelector('[data-pref-root]');
+          if (!newRoot) return;
+          // Preserve the fullscreen sizing class the panel adapter stamps on.
+          if (root.classList.contains('pref-root--fullscreen')) {
+            newRoot.classList.add('pref-root--fullscreen');
           }
+          // Swap: replace old root, then move any trailing <style> sibling
+          // getMarkup() emits (it lives as a sibling of pref-root in the
+          // template string, captured in the placeholder wrapper).
+          parent.replaceChild(newRoot, root);
+          // Move over the <style> block (sibling of pref-root inside getMarkup).
+          placeholder.querySelectorAll('style').forEach(function (styleEl) {
+            newRoot.appendChild(styleEl);
+          });
+
+          window.globalWirePrefTierSwitcher(newRoot);
+          window.globalLoadPreferencesContent(newRoot, section);
+        }
       });
     });
   };

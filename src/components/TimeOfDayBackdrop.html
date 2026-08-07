@@ -10,6 +10,10 @@
        - Real moon phase glyph from LunarUtils (Nighttime - no text labels)
        - Twinkling stars & subtle shooting meteor effect
      ──────────────────────────────────────────────────────────────────── */
+  html[data-backdrop="tod"],
+  html[data-backdrop="tod"] body,
+  html[data-backdrop="tod"] #shell,
+  html[data-backdrop="tod"] #shell-canvas,
   html[data-color-tint="tod"],
   html[data-color-tint="tod"] body,
   html[data-color-tint="tod"] #shell,
@@ -344,6 +348,44 @@
 </div>
 
 <script>
+  function _getCachedSunriseSunset() {
+    try {
+      let raw = null;
+      if (typeof window.Storage === 'object' && window.Storage.mission && typeof window.Storage.mission.getLastApiResult === 'function') {
+        raw = window.Storage.mission.getLastApiResult();
+      }
+      if (!raw) {
+        raw = localStorage.getItem('last_api_result') || localStorage.getItem('last_mission_result') || localStorage.getItem('trip_dialed_last_api_result');
+      }
+      if (!raw) return null;
+      const data = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+      if (!data) return null;
+
+      let sunriseHr = null;
+      let sunsetHr = null;
+
+      if (data.days && data.days[0]) {
+        if (data.days[0].sunriseRaw) {
+          const parts = data.days[0].sunriseRaw.split(':');
+          sunriseHr = parseFloat(parts[0]) + parseFloat(parts[1]) / 60;
+        }
+        if (data.days[0].sunsetRaw) {
+          const parts = data.days[0].sunsetRaw.split(':');
+          sunsetHr = parseFloat(parts[0]) + parseFloat(parts[1]) / 60;
+        }
+      }
+
+      if ((!sunriseHr || !sunsetHr) && data.sys && data.sys.sunrise && data.sys.sunset) {
+        const srDate = new Date(data.sys.sunrise * 1000);
+        const ssDate = new Date(data.sys.sunset * 1000);
+        sunriseHr = srDate.getHours() + srDate.getMinutes() / 60;
+        sunsetHr = ssDate.getHours() + ssDate.getMinutes() / 60;
+      }
+
+      return { sunriseHr, sunsetHr };
+    } catch (_) { return null; }
+  }
+
   /**
    * Phase 92+: Render time-of-day backdrop with dynamic sun position & moon phase.
    */
@@ -351,12 +393,17 @@
     const wrapper = document.getElementById('tod-backdrop');
     if (!wrapper) return;
 
-    const savedTint = (function() {
-      try { return localStorage.getItem('pref_color_tint'); } catch(_) { return null; }
+    const backdropMode = (function() {
+      try { return localStorage.getItem('pref_backdrop_mode'); } catch(_) { return null; }
     })();
 
-    // If pref_color_tint is set to a static tint (not 'tod'), hide tod-backdrop
-    if (savedTint && savedTint !== 'tod') {
+    // The saved backdrop preference is the master switch: the ToD backdrop
+    // only ever renders when the user selected "Dynamic ToD". The optional
+    // `isVisible` argument can only narrow that (per-screen gating); it must
+    // never force the backdrop on against the user's preference.
+    const isToDActive = (backdropMode === 'tod') && (typeof isVisible === 'boolean' ? isVisible : true);
+
+    if (!isToDActive) {
       wrapper.classList.remove('tod-visible');
       document.body.classList.remove('tod-active-bg');
       document.documentElement.classList.remove('tod-active-bg');
@@ -370,18 +417,28 @@
     const mins = now.getMinutes();
     const hFrac = h + mins / 60;
 
+    const cachedTimes = _getCachedSunriseSunset();
+    const sunrise = (cachedTimes && cachedTimes.sunriseHr != null) ? cachedTimes.sunriseHr : 6.5;
+    const sunset = (cachedTimes && cachedTimes.sunsetHr != null) ? cachedTimes.sunsetHr : 19.5;
+
     let bucket;
-    if (h >= 5 && h < 7) bucket = 'dawn';
-    else if (h >= 7 && h < 12) bucket = 'morning';
-    else if (h >= 12 && h < 17) bucket = 'midday';
-    else if (h >= 17 && h < 20) bucket = 'sunset';
-    else bucket = 'night';
+    if (hFrac >= (sunrise - 1.0) && hFrac < (sunrise + 1.0)) {
+      bucket = 'dawn';
+    } else if (hFrac >= (sunrise + 1.0) && hFrac < 12.0) {
+      bucket = 'morning';
+    } else if (hFrac >= 12.0 && hFrac < (sunset - 1.5)) {
+      bucket = 'midday';
+    } else if (hFrac >= (sunset - 1.5) && hFrac < (sunset + 1.0)) {
+      bucket = 'sunset';
+    } else {
+      bucket = 'night';
+    }
 
     wrapper.querySelectorAll('.tod-layer').forEach(layer => {
       layer.classList.toggle('tod-active', layer.dataset.bucket === bucket);
     });
 
-    const isDay = (h >= 5 && h < 20);
+    const isDay = (hFrac >= (sunrise + 1.0) && hFrac < (sunset - 1.5));
     wrapper.setAttribute('data-is-day', isDay ? 'true' : 'false');
 
     if (isDay) {
@@ -425,8 +482,7 @@
 
     const shellEl = document.getElementById('shell');
 
-    if (isVisible) {
-      document.documentElement.setAttribute('data-color-tint', 'tod');
+    if (isToDActive) {
       document.body.classList.add('tod-active-bg');
       document.documentElement.classList.add('tod-active-bg');
       if (shellEl) shellEl.classList.add('tod-active-bg');
@@ -436,15 +492,23 @@
       if (shellEl) shellEl.classList.remove('tod-active-bg');
     }
 
-    wrapper.classList.toggle('tod-visible', !!isVisible);
+    wrapper.classList.toggle('tod-visible', !!isToDActive);
   }
   window.globalRenderTimeOfDayBackdrop = globalRenderTimeOfDayBackdrop;
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
+  function _initToDBackdropBoot() {
+    try {
+      var savedBackdrop = localStorage.getItem('pref_backdrop_mode');
+      var shouldBeVisible = (savedBackdrop === 'tod');
+      globalRenderTimeOfDayBackdrop(new Date().getHours(), shouldBeVisible);
+    } catch (_) {
       globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
-    });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _initToDBackdropBoot);
   } else {
-    globalRenderTimeOfDayBackdrop(new Date().getHours(), false);
+    _initToDBackdropBoot();
   }
 </script>
