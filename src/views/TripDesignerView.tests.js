@@ -360,6 +360,12 @@ function buildSandbox(opts) {
   const canvas = buildMockCanvas();
   const mockDoc = {
     getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
+    // querySelector/querySelectorAll stubs — tdFetchRealForecast resolves
+    // #td-canvas-env from the document and tdWireCustomPackPanel scans
+    // #td-custom-* controls; the sandbox has none of these, so return
+    // null/[] (the real functions treat missing elements as no-ops).
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
     // createElement stub — tdRenderSuggestedPresets (deferred mount init)
     // builds suggested-trip chips via document.createElement('button'|'span').
     createElement(tag) {
@@ -378,6 +384,19 @@ function buildSandbox(opts) {
         addEventListener(type, fn) {
           if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
           this._clickHandlers[type].push(fn);
+        },
+        // tdSetActive (suggested-chip click path) toggles classList on the
+        // created chip — mirror the canvas-node classList mock.
+        classList: {
+          _set: {},
+          add(c) { this._set[c] = true; },
+          remove(c) { delete this._set[c]; },
+          toggle(c, on) {
+            const enable = (on !== undefined) ? !!on : !this._set[c];
+            if (enable) this._set[c] = true; else delete this._set[c];
+            return enable;
+          },
+          contains(c) { return !!this._set[c]; },
         },
         set textContent(v) { this._text = String(v); },
         get textContent() { return this._text; },
@@ -509,6 +528,12 @@ async function runTests() {
       'designer.picker.hint',
       'designer.picker.close.aria',
       'designer.picker.close.title',
+      // Preset-first starting-point gate.
+      'designer.gate.title',
+      'designer.gate.sub',
+      // Conditions Preview remaining-daylight suffix + per-day context.
+      'designer.env.afterSunset',
+      'designer.env.perDay',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -646,12 +671,18 @@ async function runTests() {
       && pin2.getAttribute('aria-pressed') === 'false',
       'fresh mount with td_sticky_deploy=false renders the bar unpinned');
 
-    // (e) Progress hint: empty form (refresh is synchronous) shows a
-    // non-ready progress message.
+    // (e) Progress hint: no starting point yet → the gate message; after
+    // choosing Custom, an incomplete form shows the required-field progress.
     t.assert(hint.textContent.length > 0 && !hint.classList.contains('ready'),
       'incomplete form: hint populated and not in ready state (got: ' + hint.textContent + ')');
+    t.assert(hint.textContent.indexOf('starting point') !== -1,
+      'no starting point yet: hint asks to pick one (got: ' + hint.textContent + ')');
+    const gateChip = sb.canvas.querySelector('[data-preset="custom"]');
+    if (gateChip) {
+      (gateChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
     t.assert(hint.textContent.indexOf('required fields') !== -1,
-      'incomplete form: hint explains required-field progress (got: ' + hint.textContent + ')');
+      'after choosing Custom: hint explains required-field progress (got: ' + hint.textContent + ')');
 
     // (f) Ready state: all required filled → hint flips to ready.
     const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -881,17 +912,29 @@ async function runTests() {
     const custom  = findChip('custom');
     t.assert(ai && custom, 'both preset chips (ai, custom) resolvable by [data-preset="…"]');
 
-    // (b) Default: ai unpressed, custom active.
+    // (b) Default (preset-first): NO chip is active, the starting-point
+    // gate is shown, and the form sections are hidden behind it.
     t.assert(ai.getAttribute('aria-pressed') === 'false',      'ai starts aria-pressed=false');
-    t.assert(custom.getAttribute('aria-pressed') === 'true',   'custom starts aria-pressed=true (default)');
+    t.assert(custom.getAttribute('aria-pressed') === 'false',  'custom starts aria-pressed=false (no default selection)');
+    const gate = sb.canvas.querySelector('#td-preset-gate');
+    t.assert(gate !== null && gate.hidden === false,
+      'starting-point gate is visible by default');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    t.assert(whenSec && whenSec.hidden === true,
+      'form sections hidden behind the gate until a starting point is chosen');
 
-    // (c) Click "custom" → no-op return; state is preserved.
+    // (c) Click "custom" → reveals the form, expands sections, marks
+    // custom active; form data is preserved (scratch, not destructive).
     (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const stc = sb.sandbox.window.__tripDesignerState;
     t.assert(!stc.activity || stc.activity !== 'unknown',
-      'custom click → state.activity unchanged');
+      'custom click → state.activity unchanged (scratch form preserved)');
     t.assert(custom.getAttribute('aria-pressed') === 'true',
-      'after custom click: custom aria-pressed=true (default selection)');
+      'after custom click: custom aria-pressed=true (starting point chosen)');
+    t.assert(gate.hidden === true, 'gate hidden after choosing Custom');
+    t.assert(whenSec.hidden === false, 'sections revealed after choosing Custom');
+    t.assert(!whenSec.classList.contains('collapsed'),
+      'custom click expands the sections (full manual control)');
   });
 
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
@@ -941,13 +984,20 @@ async function runTests() {
     sb13.sandbox.window.TripDesignerView.resetDraft(sb13.canvas);
     t.assert(sb13.sandbox.window.localStorage.getItem('td_shell_designer_draft') === null,
       'resetDraft() removed td_shell_designer_draft from localStorage');
+    // (4) Preset-first: resetDraft returns to the starting-point gate with
+    // NO chip active (no default selection after a reset).
     const customChip = sb13.canvas.querySelector('.td-preset[aria-label="Custom preset"]');
     if (customChip) {
-      t.assert(customChip.classList.contains('active') ||
-               customChip.getAttribute('aria-pressed') === 'true',
-        'Custom preset chip is marked active after resetDraft()');
+      t.assert(!customChip.classList.contains('active') &&
+               customChip.getAttribute('aria-pressed') !== 'true',
+        'resetDraft() leaves no preset chip active (preset-first gate)');
     } else {
       t.assert(true, 'Custom chip selector not matched in this build — skipped (covered by T.11)');
+    }
+    const gate13 = sb13.canvas.querySelector('#td-preset-gate');
+    if (gate13) {
+      t.assert(gate13.hidden === false,
+        'resetDraft() returns to the starting-point gate');
     }
 
     // (5) Idempotency: calling resetDraft twice leaves the key cleared AND
@@ -965,6 +1015,119 @@ async function runTests() {
     } else {
       t.assert(true, '__tripDesignerState not exposed on sandbox window — idempotency check skipped');
     }
+  });
+
+  // Group 22 — Preset-first gate: full starting-point lifecycle.
+  // Covers the preset-first guided flow (landed 2026-08-07): on a fresh
+  // mount NO preset is selected, the form sections are hidden behind the
+  // "Pick a starting point" gate, and the gate only lifts when the user
+  // chooses a starting point (Custom click) or a draft is restored.
+  // Reset returns to the gate.
+  await tester.group('Preset-first gate: starting-point lifecycle (mount → custom → reset)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // (a) Static contract: gate template + i18n hook exist in source.
+    t.assert(/id="td-preset-gate"/.test(mjsSrc), 'source renders #td-preset-gate markup');
+    t.assert(/data-i18n="designer.gate.title"/.test(mjsSrc),
+      'gate title carries the designer.gate.title i18n hook');
+
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const gate = sb.canvas.querySelector('#td-preset-gate');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
+    const custom = sb.canvas.querySelector('[data-preset="custom"]');
+    const ai = sb.canvas.querySelector('[data-preset="ai"]');
+
+    // (b) Fresh mount: gate visible, sections hidden, NO chip active.
+    t.assert(gate !== null && gate.hidden === false, 'fresh mount: gate is visible');
+    t.assert(whenSec && whenSec.hidden === true, 'fresh mount: When section hidden behind gate');
+    t.assert(whereSec && whereSec.hidden === true, 'fresh mount: Where section hidden behind gate');
+    t.assert(ai && ai.getAttribute('aria-pressed') === 'false' &&
+             custom && custom.getAttribute('aria-pressed') === 'false',
+      'fresh mount: NO preset chip active (preset-first, no default selection)');
+
+    // (c) Custom click: starting point chosen → gate lifts, sections
+    //     reveal, custom active, sticky hint asks for required fields.
+    (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(gate.hidden === true, 'custom click: gate hidden');
+    t.assert(whenSec.hidden === false, 'custom click: When section revealed');
+    t.assert(whereSec.hidden === false, 'custom click: Where section revealed');
+    t.assert(custom.getAttribute('aria-pressed') === 'true', 'custom click: custom chip active');
+    const hint = sb.canvas.querySelector('#td-sticky-hint');
+    t.assert(hint.textContent.indexOf('required fields') !== -1,
+      'custom click: sticky hint explains required-field progress (got: ' + hint.textContent + ')');
+
+    // (d) Reset: returns to the gate, no chip active, sections hidden again.
+    sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
+    t.assert(gate.hidden === false, 'reset: gate visible again');
+    t.assert(whenSec.hidden === true, 'reset: When section hidden again');
+    t.assert(custom.getAttribute('aria-pressed') === 'false', 'reset: custom chip deactivated');
+  });
+
+  // Group 23 — Preset-first gate: restored-draft bypass + suggested-chip reveal.
+  // (a) A persisted draft (in-progress work) must NEVER be hidden behind
+  //     the gate on mount — the form renders with the draft visible.
+  // (b) A suggested chip is a starting point: clicking one reveals the
+  //     form and fills state.
+  await tester.group('Preset-first gate: restored draft bypasses + suggested chip reveals', async (t) => {
+    const i18n = minimalI18nDict();
+
+    // (a) Draft bypass on mount.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ destination: 'Lakeside Trail', activity: 'hike', tripName: 'Peak Trip' }));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const gate = sb.canvas.querySelector('#td-preset-gate');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    t.assert(gate && gate.hidden === true, 'draft restored: gate NOT shown (in-progress work revealed)');
+    t.assert(whenSec && whenSec.hidden === false, 'draft restored: sections visible');
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && st.destination === 'Lakeside Trail', 'draft restored: destination carried into state');
+
+    // (b) Suggested chip reveal. Chips render in the mount's deferred
+    //     init — flush a macrotask, then click the first rendered chip.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container = sb2.canvas.querySelector('#td-suggested-presets');
+    // Select by data-suggested attribute (robust to suggestion reordering
+    // from tdReadTripHistory — the stub records attrs via setAttribute).
+    const chip = container && container._children && container._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'deferred init rendered the Relaxing Getaway suggestion chip');
+    if (chip) {
+      (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
+    const gate2 = sb2.canvas.querySelector('#td-preset-gate');
+    const when2 = sb2.canvas.querySelector('#td-sec-when');
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    t.assert(gate2 && gate2.hidden === true, 'suggested click: gate hidden');
+    t.assert(when2 && when2.hidden === false, 'suggested click: sections revealed');
+    t.assert(st2 && st2.destination === 'Scenic River Trail',
+      'suggested click: Relaxing Getaway filled destination');
+
+    // (c) Resume path (tdLoadMostRecentDraft) must also lift the gate — a
+    //     draft saved after mount reveals the form when resumed. Uses a
+    //     duration-only draft to prove the When-section heuristic works
+    //     (durationDays 2 ≠ the 0.25d mount seed).
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const gate3 = sb3.canvas.querySelector('#td-preset-gate');
+    t.assert(gate3 && gate3.hidden === false, 'resume precondition: fresh mount shows the gate');
+    sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ durationDays: 2 }));
+    sb3.sandbox.tdLoadMostRecentDraft(sb3.canvas);
+    const st3 = sb3.sandbox.window.__tripDesignerState;
+    t.assert(st3 && st3.durationDays === 2, 'resume: duration-only draft applied to state');
+    t.assert(gate3.hidden === true, 'resume: gate lifted after loading a draft');
+    const when3 = sb3.canvas.querySelector('#td-sec-when');
+    t.assert(when3 && when3.hidden === false, 'resume: sections revealed');
   });
 
   // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
@@ -1205,6 +1368,401 @@ async function runTests() {
     (closeBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(menu.getAttribute('hidden') !== null,
       'closing the timing panel also closes the picker menu');
+  });
+
+  // Group 18 — Details section: compact 2-col grid (Trip Name | Distance)
+  // + a full-width Notes textarea. Notes wire to state.notes and are
+  // included in the CREATE TRIP draft shape.
+  await tester.group('Details: 2-col grid (name + distance) + notes textarea', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // (a) Markup: grid wraps name + distance; notes is a textarea below.
+    t.assert(sb.canvas._innerHTML.indexOf('td-details-grid') !== -1,
+      'details body uses the compact .td-details-grid wrapper');
+    const notes = sb.canvas.querySelector('#td-notes');
+    t.assert(notes !== null, 'notes textarea (#td-notes) present');
+    t.assert(sb.canvas._innerHTML.indexOf('class="td-form-input td-notes-field"') !== -1,
+      'notes textarea uses the td-notes-field class');
+    t.assert(sb.canvas._innerHTML.indexOf('maxlength="500"') !== -1,
+      'notes textarea bounds input to 500 chars');
+
+    // (b) Wiring: typing notes updates state.notes.
+    const st = sb.sandbox.window.__tripDesignerState;
+    notes.value = 'Resupply at White Pass, start before 6am';
+    (notes._clickHandlers.input || []).forEach(function (fn) { fn({}); });
+    t.assert(st.notes === 'Resupply at White Pass, start before 6am',
+      'notes input writes state.notes');
+
+    // (c) CREATE TRIP draft includes notes.
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    const deploy = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    (deploy._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const rawDraft = sb.sandbox.window.localStorage.getItem('td_shell_designer_draft');
+    const draft = rawDraft ? JSON.parse(rawDraft) : null;
+    t.assert(draft !== null, 'CREATE TRIP stores a draft');
+    t.assert(draft.notes === 'Resupply at White Pass, start before 6am',
+      'draft persists notes');
+  });
+
+  // Group 19 — Conditions Preview: when the trip start equals the user's
+  // home location (by name or coords), the weather RPC receives the exact
+  // home coordinates so the preview shows the correct weather.
+  await tester.group('Conditions Preview: home-location weather resolution', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // (a) Pure resolver — name match resolves to home coords.
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
+    };
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    const resolved = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(resolved && typeof resolved === 'object',
+      'name match: resolves to a coords object, not the raw name string');
+    t.assert(resolved.lat === 40.4168 && resolved.lon === -3.7038,
+      'name match: uses the exact home coordinates');
+
+    // (b) Coords match — origin coords within 1 km of home resolve to home.
+    st.origin = '40.417, -3.704';
+    st.originName = '';
+    st.originLat = 40.417;
+    st.originLon = -3.704;
+    const resolved2 = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(resolved2 && resolved2.lat === 40.4168,
+      'coords match (~0.03 km): uses the exact home coordinates');
+
+    // (c) Far away — does NOT resolve to home; falls back to origin coords.
+    st.origin = 'Barcelona';
+    st.originName = 'Barcelona';
+    st.originLat = 41.3874;
+    st.originLon = 2.1686;
+    const resolved3 = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(resolved3 && typeof resolved3 === 'object' && resolved3.lat === 41.3874,
+      'different city: uses the origin coords, not home');
+
+    // (d) Name-only, no coords, no home match — raw string passthrough.
+    delete st.originLat;
+    delete st.originLon;
+    delete st.originObj;
+    st.origin = 'Some Trailhead';
+    st.originName = 'Some Trailhead';
+    t.assert(sb.sandbox.tdResolveForecastLocation(st) === 'Some Trailhead',
+      'name-only origin: raw string passthrough (provider geocodes)');
+
+    // (e) No home location set — origin coords still used as an object.
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return null; },
+    };
+    st.origin = '40.417, -3.704';
+    st.originLat = 40.417;
+    st.originLon = -3.704;
+    const resolved4 = sb.sandbox.tdResolveForecastLocation(st);
+    t.assert(resolved4 && typeof resolved4 === 'object' && resolved4.lat === 40.417,
+      'no home set: origin coords passed as an object (provider skips geocoding)');
+
+    // (f) tdFetchRealForecast sends the home coords object to the RPC when
+    //     origin matches home, and keys the throttle on the resolved coords.
+    const rpcCalls = [];
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
+    };
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ ok: true }); } };
+    sb.sandbox.window.cachedRpc = function (method) {
+      rpcCalls.push(Array.prototype.slice.call(arguments));
+      return Promise.resolve({ temp: 21, wind: 12 });
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    const inspStub = { querySelector: function () { return null; } };
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    // Wait for the async RPC to resolve before asserting.
+    return Promise.resolve(sb.sandbox.tdFetchRealForecast(inspStub, st)).then(function () {
+      const call = rpcCalls[0];
+      t.assert(call && call[0] === 'getCurrentWeather', 'RPC fired for getCurrentWeather');
+      t.assert(call && typeof call[1] === 'object' && call[1].lat === 40.4168 && call[1].lon === -3.7038,
+        'origin == home: RPC receives the exact home coords object');
+      t.assert(sb.sandbox.window.__tdForecastOrigin === (40.4168 + ',' + -3.7038).toLowerCase(),
+        'throttle key is the resolved home coords, not the name string');
+    });
+  });
+
+  // Group 20 — Conditions Preview pre-fill: when the trip start equals the
+  // user's home location, weather is read synchronously (client cache or
+  // AppCache) so the env card fills instantly without the RPC round-trip.
+  await tester.group('Conditions Preview: instant home-weather pre-fill', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    sb.sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: function () { return { lat: 40.4168, lon: -3.7038, name: 'Madrid' }; },
+    };
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+
+    // (a) Pure pre-fill from the warm client WeatherService cache.
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc, refresh, mode) {
+        return {
+          location: 'Madrid',
+          current: { temp: 21, wind: 12, feel: '21°C', humidity: 40, condition: 'Clear' },
+          days: [{ sunrise: '07:02', sunset: '21:19' }],
+          isNight: false,
+        };
+      },
+    };
+    const prefilled = sb.sandbox.tdPrefillHomeWeather(st);
+    t.assert(prefilled && typeof prefilled.temp === 'number' && prefilled.temp === 21,
+      'client cache pre-fill: returns temp from the warm service cache');
+    t.assert(prefilled && prefilled.sunrise === '07:02',
+      'client cache pre-fill: maps sunrise from the full payload');
+
+    // (b) Pre-fill falls back to the shared AppCache when the client
+    //     service has no warm data.
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return null; },
+    };
+    sb.sandbox.window.AppCache = {
+      get: function (method, params) {
+        if (method === 'getCurrentWeather' && params && params.lat === 40.4168) {
+          return { temp: 18, wind: 8, sunrise: '07:10', sunset: '21:10', location: 'Madrid' };
+        }
+        return null;
+      },
+      put: function () {},
+    };
+    const fromAppCache = sb.sandbox.tdPrefillHomeWeather(st);
+    t.assert(fromAppCache && fromAppCache.temp === 18 && fromAppCache.wind === 8,
+      'AppCache fallback: returns the previously-fetched getCurrentWeather payload');
+
+    // (c) No home match → null (no pre-fill, RPC handles it).
+    st.origin = 'Barcelona';
+    st.originName = 'Barcelona';
+    st.originLat = 41.3874;
+    st.originLon = 2.1686;
+    delete st.originObj;
+    t.assert(sb.sandbox.tdPrefillHomeWeather(st) === null,
+      'non-home origin: no pre-fill attempted');
+
+    // (d) tdFetchRealForecast pre-fills __tdLastWeatherData synchronously
+    //     before the RPC resolves (instant env-card fill).
+    st.origin = 'Madrid';
+    st.originName = 'Madrid';
+    st.originLat = 40.4168;
+    st.originLon = -3.7038;
+    delete st.originObj;
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function (loc, refresh, mode) {
+        return {
+          location: 'Madrid',
+          current: { temp: 21, wind: 12, feel: '21°C', humidity: 40, condition: 'Clear' },
+          days: [{ sunrise: '07:02', sunset: '21:19' }],
+          isNight: false,
+        };
+      },
+    };
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({ temp: 22, wind: 13 }); } };
+    sb.sandbox.window.cachedRpc = function () { return Promise.resolve({ temp: 22, wind: 13 }); };
+    sb.sandbox.window.AppCache = { get: function () { return null; }, put: function () {} };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    sb.sandbox.window.__tdLastWeatherData = null;
+    const inspStub2 = { querySelector: function () { return null; } };
+    sb.sandbox.tdFetchRealForecast(inspStub2, st);
+    t.assert(sb.sandbox.window.__tdLastWeatherData !== null
+      && sb.sandbox.window.__tdLastWeatherData.temp === 21,
+      'fetch path: __tdLastWeatherData pre-filled synchronously (temp 21) before RPC resolves');
+  });
+
+  // Group 24 — Conditions Preview + Daylight Outlook: the Daylight value is
+  // the daylight REMAINING after the trip's start time (clamped at 0), not
+  // the full sunrise→sunset span. Starting "now" after sunset must show 0h.
+  await tester.group('Daylight reflects remaining time from trip start (after-sunset clamp)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Aug 7 sun times: 05:39 (339m) → 20:31 (1231m); full day 14h 52m.
+    const sun = { sunrise: 339, sunset: 1231 };
+
+    // (a) Pure helper: remaining = sunset − max(start, sunrise), clamped ≥ 0.
+    t.assert(sb.sandbox.tdRemainingDaylightMinutes(sun, '2026-08-07T06:00') === 1231 - 360,
+      '06:00 start → remaining = sunset − start (871m)');
+    t.assert(sb.sandbox.tdRemainingDaylightMinutes(sun, '2026-08-07T12:00') === 511,
+      '12:00 start → 511m remaining (8h 31m)');
+    t.assert(sb.sandbox.tdRemainingDaylightMinutes(sun, '2026-08-07T05:00') === 1231 - 339,
+      '05:00 start (before sunrise) → full daylight ahead (892m)');
+    t.assert(sb.sandbox.tdRemainingDaylightMinutes(sun, '2026-08-07T21:44') === 0,
+      '21:44 start (after sunset) → clamped to 0m remaining');
+    t.assert(sb.sandbox.tdRemainingDaylightMinutes(sun, null) === null,
+      'no start date → null (not epoch)');
+
+    // (b) Formatter: 0 remaining carries an explicit "after sunset" marker.
+    t.assert(sb.sandbox.tdFormatRemainingDaylight(sun, '2026-08-07T21:44') === '0h 0m · after sunset',
+      'after-sunset start formats as "0h 0m · after sunset"');
+    t.assert(sb.sandbox.tdFormatRemainingDaylight(sun, '2026-08-07T12:00') === '8h 31m',
+      'midday start formats remaining hours only');
+
+    // (c) Env card (Conditions Preview) reflects remaining daylight.
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-08-07T21:44';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const envDaylight = sb.canvas.querySelector('[data-bind="env-daylight"]');
+    t.assert(envDaylight && envDaylight.textContent === '0h 0m · after sunset',
+      'env card: start after sunset → "0h 0m · after sunset" (got: ' + (envDaylight && envDaylight.textContent) + ')');
+    const envSunrise = sb.canvas.querySelector('[data-bind="env-sunrise"]');
+    t.assert(envSunrise && envSunrise.textContent === '05:39',
+      'env card: sunrise still shows the day sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
+
+    // (d) Timing-panel Daylight Outlook uses the same remaining logic.
+    st.startDate = '2026-08-07T12:00';
+    sb.sandbox.tdRefreshDaylight(sb.canvas);
+    const dlDur = sb.canvas.querySelector('[data-bind="daylight-duration"]');
+    t.assert(dlDur && dlDur.textContent === '8h 31m',
+      'timing panel: 12:00 start → "8h 31m" remaining (got: ' + (dlDur && dlDur.textContent) + ')');
+    st.startDate = '2026-08-07T21:44';
+    sb.sandbox.tdRefreshDaylight(sb.canvas);
+    t.assert(dlDur && dlDur.textContent === '0h 0m · after sunset',
+      'timing panel: after-sunset start → "0h 0m · after sunset" (got: ' + (dlDur && dlDur.textContent) + ')');
+
+    // (e) Multi-day trips: a per-day context sub-line appears under the
+    //     remaining value ("≈ 14h 52m/day") so a night start doesn't read
+    //     as "the whole trip is dark". Short trips (< 1 day) keep it hidden.
+    st.durationDays = 2;
+    st.startDate = '2026-08-07T21:44';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const subEl = sb.canvas.querySelector('[data-bind="env-daylight-sub"]');
+    t.assert(subEl !== null, 'env card: daylight sub-line element exists');
+    t.assert(subEl && subEl.hidden === false, 'env card: sub-line visible for a 2-day trip');
+    t.assert(subEl && subEl.textContent === '≈ 14h 52m/day',
+      'env card: sub-line reads "≈ 14h 52m/day" (got: ' + (subEl && subEl.textContent) + ')');
+    t.assert(envDaylight && envDaylight.textContent === '0h 0m · after sunset',
+      'env card: main value still shows remaining-on-start-day');
+    st.durationDays = 0.25;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(subEl && subEl.hidden === true,
+      'env card: sub-line hidden for a quick (< 1 day) trip');
+  });
+
+  // Group 25 — Preset-first gate: the mount auto-prefills origin from the
+  // home location (coords or a named place). That auto-fill must NOT count
+  // as user work — the gate stays up on a fresh mount even with a home set.
+  await tester.group('Preset-first gate: home-location origin prefill stays gated', (t) => {
+    const i18n = minimalI18nDict();
+
+    // (a) Named home (e.g. 'Madrid', no coords): prefill sets origin to the
+    //     name — a regression once bypassed the gate ("I see all the
+    //     sections displayed by default").
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.userlocation = { name: 'Madrid' };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const gate = sb.canvas.querySelector('#td-preset-gate');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && st.origin === 'Madrid', 'named home: origin prefilled to the home name');
+    t.assert(gate && gate.hidden === false, 'named home: gate still visible (prefill ≠ user work)');
+    t.assert(whenSec && whenSec.hidden === true, 'named home: sections stay hidden behind the gate');
+
+    // (b) Coords home: prefill sets coords origin — already excluded, gated.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb2.sandbox.window.userlocation = { lat: 40.4168, lon: -3.7038, name: 'Madrid' };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const gate2 = sb2.canvas.querySelector('#td-preset-gate');
+    t.assert(gate2 && gate2.hidden === false, 'coords home: gate still visible');
+
+    // (c) A real draft on top of the home prefill still bypasses the gate
+    //     (in-progress work is never hidden).
+    const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb3.sandbox.window.userlocation = { name: 'Madrid' };
+    sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ destination: 'Lakeside Trail' }));
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const gate3 = sb3.canvas.querySelector('#td-preset-gate');
+    t.assert(gate3 && gate3.hidden === true,
+      'named home + draft: gate bypassed (draft is real user work)');
+  });
+
+  // Group 21 — Trip Summary Crew row shows a mini avatar preview of the
+  // selected crew instead of raw member ids ("__self__" / "alex,sam").
+  await tester.group('Trip Summary: crew row renders avatar preview', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.canvas.innerHTML =
+      '<div class="td-insp-summary" id="td-insp-summary">' +
+        '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-crew">Pending</span></div>' +
+      '</div>';
+    const state = { crew: '' };
+
+    // Seed a roster so crew ids resolve to real members (image + gradient).
+    sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: '__self__', name: 'Alex', emoji: 'A', weight: 75, imgUrl: 'https://example.com/alex.png' },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72, bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' },
+    ]));
+    sb.sandbox.window.localStorage.setItem('crew_partners_list', JSON.stringify([
+      { memberId: 'rex', name: 'Rex', emoji: '🐕', weight: 9, bg: 'linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)' },
+    ]));
+
+    // (a) Avatar stack HTML built from crew ids, with image avatar + gradient + emoji.
+    state.crew = '__self__,sam,rex';
+    const stack = sb.sandbox.tdCrewAvatarStackHtml(state);
+    t.assert(stack && stack.indexOf('td-crew-mini') !== -1,
+      'crew ids render mini avatar tiles');
+    t.assert(stack.indexOf('background-image:url(https://example.com/alex.png)') !== -1,
+      '__self__ resolves to the user image avatar');
+    t.assert(stack.indexOf('linear-gradient') !== -1,
+      'members with bg render gradient tiles');
+    t.assert(stack.indexOf('🐕') !== -1,
+      'emoji members render their emoji');
+    t.assert(stack.indexOf('__self__') === -1,
+      'raw member id __self__ never shown in the stack');
+
+    // (b) Overflow: more than 5 crew shows a +N chip.
+    state.crew = 'a,b,c,d,e,f,g';
+    const overflow = sb.sandbox.tdCrewAvatarStackHtml(state);
+    t.assert(overflow && /td-crew-more/.test(overflow) && /\+2/.test(overflow),
+      '6+ crew shows a +N overflow chip (5 shown + 2 extra)');
+
+    // (c) Empty / no crew → empty string.
+    state.crew = '';
+    t.assert(sb.sandbox.tdCrewAvatarStackHtml(state) === '',
+      'no crew → no stack html');
+
+    // (d) tdRefreshTripSummary writes the stack into the crew row; the
+    //     'solo' trip mode keeps the text label.
+    state.crew = '__self__,sam';
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, state);
+    const crewNode = sb.canvas.querySelector('[data-bind="insp-sum-crew"]');
+    t.assert(crewNode && crewNode.innerHTML.indexOf('td-crew-mini') !== -1
+      && crewNode.innerHTML.indexOf('__self__') === -1,
+      'summary crew row populated with avatar stack (no raw ids)');
+
+    state.crew = 'solo';
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, state);
+    const soloNode = sb.canvas.querySelector('[data-bind="insp-sum-crew"]');
+    t.assert(soloNode && soloNode.textContent === 'Solo',
+      'solo trip mode keeps the text label (not an avatar stack)');
   });
 
   return tester.report();

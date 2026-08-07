@@ -4742,13 +4742,34 @@
      ACTIVE TRIP HERO (mockup-aligned)
      Source: proposal/active_trip_layout_mockup.html
      ═══════════════════════════════════════════════════════════════ */
+  /* ── Canvas head — "Active Trip" title above the hero (matches the
+     Trip Designer / Dashboard .canvas-title pattern) ─────────────── */
+  .at-canvas-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 6px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  }
+  .at-canvas-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    padding-left: 6px;
+    margin: 0;
+  }
+
   /* ═══════════════════════════════════════════════════════════════
      COMPACT HERO (Option A) — ~132px vs 212px
      ═══════════════════════════════════════════════════════════════ */
   .at-hero {
     background:
-      radial-gradient(circle at 90% -10%, rgba(167,139,250,0.10), transparent 45%),
-      linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(59,130,246,0.04) 100%);
+      radial-gradient(circle at 90% -10%, rgba(167,139,250,0.16), transparent 45%),
+      linear-gradient(135deg, rgba(6,182,212,0.20) 0%, rgba(59,130,246,0.10) 100%),
+      linear-gradient(180deg, rgba(7, 10, 19, 0.94), rgba(7, 10, 19, 0.97));
     border: 1px solid rgba(6,182,212,0.2);
     border-radius: var(--radius-xl, 20px);
     padding: 16px 20px 14px;
@@ -4931,9 +4952,15 @@
     border-color: rgba(6,182,212,0.18);
     box-shadow: 0 0 8px rgba(6,182,212,0.06);
   }
+  /* Confirmed step — clear green confirmation: wash, border, glow.
+     atHydrateStepper sets .done + a '✓' badge, and .ha-sb renders that
+     as a solid circular check chip below. */
   .ha-step.done {
-    background: rgba(16,185,129,0.04);
-    border-color: rgba(16,185,129,0.1);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--success, #10b981) 12%, transparent) 0%,
+      color-mix(in srgb, var(--success, #10b981) 4%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--success, #10b981) 38%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--success, #10b981) 14%, transparent);
   }
   .ha-step.locked { opacity: 0.4; }
   .ha-step:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
@@ -4953,6 +4980,10 @@
   }
   .ha-step.active .ha-sl { color: var(--accent, #06b6d4); }
   .ha-step.done .ha-sl { color: var(--success, #10b981); }
+  /* Confirmation glow on the step icon when it's done. */
+  .ha-step.done .ha-si {
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--success, #10b981) 55%, transparent));
+  }
 
   .ha-sb {
     margin-left: auto;
@@ -4969,9 +5000,46 @@
     background: rgba(6,182,212,0.15);
     color: var(--accent, #06b6d4);
   }
+  /* Done-but-textual badge (e.g. gear 'Packed' while the trip is live). */
   .ha-step.done .ha-sb {
-    background: rgba(16,185,129,0.12);
+    background: color-mix(in srgb, var(--success, #10b981) 14%, transparent);
     color: var(--success, #10b981);
+  }
+  /* Real confirmation — the '✓' badge becomes a solid green check chip. */
+  .ha-step.rm-confirmed .ha-sb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--success, #10b981);
+    color: #04140c;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--success, #10b981) 55%, transparent);
+  }
+  /* ✓ pop-in — plays only when a step flips to confirmed mid-session
+     (JS adds .rm-pop on transition; static confirmations never animate).
+     Springy scale overshoot + a one-shot green glow ring. */
+  @keyframes ha-rm-pop {
+    0%   { transform: scale(0.4); opacity: 0; }
+    60%  { transform: scale(1.22); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes ha-rm-glow {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success, #10b981) 55%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+  .ha-step.rm-confirmed .ha-sb.rm-pop {
+    animation:
+      ha-rm-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+      ha-rm-glow 0.5s ease-out 0.05s both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ha-step.rm-confirmed .ha-sb.rm-pop { animation: none; }
   }
   .ha-step.locked .ha-sb {
     background: rgba(255,255,255,0.03);

@@ -139,15 +139,13 @@ html[data-render-mode="monochrome"] {
   filter: grayscale(100%) contrast(115%);
 }
 
-html[data-render-mode="sepia"],
-html[data-render-mode="sepia"] body,
-html[data-render-mode="sepia"] button,
-html[data-render-mode="sepia"] input,
-html[data-render-mode="sepia"] select,
-html[data-render-mode="sepia"] textarea,
-html[data-render-mode="sepia"] h1,
-html[data-render-mode="sepia"] h2,
-html[data-render-mode="sepia"] h3 {
+html[data-render-mode="sepia"] {
+  /* Root-level filter ONLY — mirrors the working monochrome pattern.
+     Filtering `body` (or individual elements) on top of `html` makes
+     body a backdrop root + containing block for the fixed glass shell,
+     which black-outs every backdrop-filter surface and re-anchors the
+     fixed chrome (the "all black" sepia bug). One filter on the root
+     applies to the whole page; font-family inherits. */
   filter: sepia(80%) hue-rotate(-15deg) contrast(110%);
   font-family: 'Georgia', serif !important;
 }

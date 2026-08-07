@@ -203,7 +203,9 @@ var AT_SECONDARY_GRID_TEMPLATE = `
   </div>
 `;
 // 2-column grid: hero full-width above, card grid + side panel below.
-var AT_CANVAS_TEMPLATE = AT_HERO_TEMPLATE +
+var AT_CANVAS_TEMPLATE =
+  '<div class="at-canvas-head"><h2 class="at-canvas-title">Active Trip</h2></div>' +
+  AT_HERO_TEMPLATE +
   '<div class="at-canvas-grid" id="at-canvas-grid">' +
     '<div class="at-canvas-main" id="at-canvas-main">' +
 
@@ -1016,8 +1018,21 @@ function atWireHeaderMore(canvas) {
 }
 
 // ── Mission stepper (rm-step pattern): populate step states from trip data ──
+// Confirmation pop-in: atPrevStepConfirmed records the last-seen confirmed
+// state per step so a mid-session false→true flip (weather ack, packing,
+// deploy) plays a subtle pop on the ✓ chip, while steps already confirmed
+// on initial mount stay still — no replay on every load.
+var atPrevStepConfirmed = null;
+var atPrevStepCanvas = null;
+
 function atHydrateStepper(canvas) {
   if (!canvas) return;
+  // Reset the transition memory when a fresh canvas mounts (navigation
+  // away and back) so already-confirmed steps never replay their pop.
+  if (atPrevStepCanvas !== canvas) {
+    atPrevStepCanvas = canvas;
+    atPrevStepConfirmed = null;
+  }
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
   var wxConfirmed = cs && cs.weatherConfirmed;
@@ -1034,10 +1049,42 @@ function atHydrateStepper(canvas) {
     var s = steps[i];
     var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
     if (rm) {
-      rm.className = 'ha-step' + (s.cls ? ' ' + s.cls : '');
+      var confirmed = s.badge === '✓';
+      // 'rm-confirmed' marks steps whose badge is a solid ✓ chip. A step
+      // can be .done with a text badge (gear shows 'Packed' while active) —
+      // those keep the plain text chip, only real ✓ confirmations pop.
+      var cls = (s.cls ? ' ' + s.cls : '') + (confirmed ? ' rm-confirmed' : '');
+      rm.className = 'ha-step' + cls;
       atSetBind(canvas, 'rm-step-badge-' + s.key, s.badge);
+      var chip = rm.querySelector('.ha-sb');
+      if (!confirmed) {
+        // Clear any leftover pop from an interrupted animation so a later
+        // transition replays cleanly (re-adding a present class would not
+        // restart the animation).
+        if (chip && chip.classList.contains('rm-pop')) chip.classList.remove('rm-pop');
+        continue;
+      }
+      // Pop the ✓ chip only on an in-session transition to confirmed —
+      // never on the first hydrate (mount) so existing trips stay still.
+      if (atPrevStepConfirmed && !atPrevStepConfirmed[s.key]) {
+        if (chip) {
+          var reduceMotion = typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (!reduceMotion) {
+            chip.classList.add('rm-pop');
+            // Two animations share animationend; wait for the trailing
+            // glow ring (0.5s) so the 0.35s scale end doesn't cut it short.
+            chip.addEventListener('animationend', function (ev) {
+              if (ev.animationName === 'ha-rm-glow') this.classList.remove('rm-pop');
+            }.bind(chip), { once: true });
+          }
+        }
+      }
     }
   }
+  var next = {};
+  for (var j = 0; j < steps.length; j++) next[steps[j].key] = steps[j].badge === '✓';
+  atPrevStepConfirmed = next;
 }
 
 // ── Mission stepper: wire rm-step click handlers ────────────────────
