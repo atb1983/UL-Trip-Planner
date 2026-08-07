@@ -349,8 +349,8 @@
     margin-bottom: 14px;
   }
   .presets-banner {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.13);
     border-radius: var(--td-radius-lg);
     padding: 6px 10px 8px;
     margin-bottom: 12px;
@@ -1608,7 +1608,9 @@
     justify-content: center;
     box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 50%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
     border: 2px solid rgba(15, 23, 42, 0.95);
-    z-index: 3;
+    /* Above the pinned sticky-deploy bar (z-index 10) + section content so
+       the number badge never falls behind them (TODO). */
+    z-index: 30;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
 
@@ -4090,6 +4092,12 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      /* Fit-to-content + zero margin: the unscoped _forms.css leak
+         (width:100%, margin-top:25px) otherwise stretches the pin and
+         breaks the single-row head (AGENTS.md §5.2). */
+      width: auto;
+      flex: 0 0 auto;
+      margin: 0;
       min-width: 44px;
       min-height: 44px;
       padding: 0;
@@ -4798,6 +4806,29 @@
     'designer.where.dest.ph': { en: 'Add a destination to compute route', es: 'Añade un destino para calcular la ruta' },
     'designer.where.dest.note': { en: 'optional — add to enable route planning & distance', es: 'opcional — añade para habilitar planificación de ruta y distancia' }, 'designer.where.favourites': { en: 'Favourite locations', es: 'Ubicaciones favoritas' },
     'designer.where.validate': { en: '✓ Validate', es: '✓ Validar' },
+
+    // ── Where: location pills + canonical picker surface ───────────
+    // Pill empty-state text (also used by tdRenderLocationPills resets).
+    'designer.where.origin.empty': { en: 'Set starting point', es: 'Fijar punto de partida' },
+    'designer.where.origin.aria': { en: 'Set origin location', es: 'Fijar ubicación de origen' },
+    'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
+    'designer.where.dest.aria': { en: 'Set destination location', es: 'Fijar ubicación de destino' },
+    // Extra stop pills ('Stop 1', 'Stop 2', …). {n} is substituted in JS.
+    'designer.where.stop.empty': { en: 'Stop {n}', es: 'Parada {n}' },
+    'designer.where.stop.remove': { en: 'Remove stop', es: 'Eliminar parada' },
+    // SetLocationPicker surface passed by tdOpenLocationPicker.
+    'designer.picker.origin.title': { en: 'Set starting point', es: 'Fijar punto de partida' },
+    'designer.picker.origin.sub': { en: 'Where does your trip begin? Search, use your current location, or pick on the map.', es: '¿Dónde empieza tu viaje? Busca, usa tu ubicación actual o elige en el mapa.' },
+    'designer.picker.origin.apply': { en: 'Set as start', es: 'Fijar como inicio' },
+    'designer.picker.dest.title': { en: 'Set destination', es: 'Fijar destino' },
+    'designer.picker.dest.sub': { en: 'Where are you headed? Search, use your current location, or pick on the map.', es: '¿Hacia dónde vas? Busca, usa tu ubicación actual o elige en el mapa.' },
+    'designer.picker.dest.apply': { en: 'Set as destination', es: 'Fijar como destino' },
+    'designer.picker.stop.title': { en: 'Set stop', es: 'Fijar parada' },
+    'designer.picker.stop.sub': { en: 'Add a stop along the way. Search, use your current location, or pick on the map.', es: 'Añade una parada en el camino. Busca, usa tu ubicación actual o elige en el mapa.' },
+    'designer.picker.stop.apply': { en: 'Set stop', es: 'Fijar parada' },
+    'designer.picker.hint': { en: 'Type a place name or coordinates. Tap 📍 to use your current location.', es: 'Escribe un nombre de lugar o coordenadas. Toca 📍 para usar tu ubicación actual.' },
+    'designer.picker.close.aria': { en: 'Close picker', es: 'Cerrar selector' },
+    'designer.picker.close.title': { en: 'Close', es: 'Cerrar' },
     'designer.a11y.skipLink': { en: 'Skip to trip form', es: 'Ir al formulario' },
 
     // ── Section 2: What ───────────────────────────────────────────

@@ -24,6 +24,21 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Display-friendly location name: strip the internal no-server-geocoder
+   *  marker prefix ("(no-server-geocoder) 38.9839, -3.9305") so the UI shows
+   *  just the plain name, per the app-wide naming TODO. */
+  function _friendlyName(name) {
+    return String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+  }
+
+  /** Display-friendly location name: strip the internal no-server-geocoder
+   *  marker prefix ("(no-server-geocoder) 38.9839, -3.9305") so the UI shows
+   *  just the plain name, per the app-wide naming TODO. Mirrors the shared
+   *  SetLocationPicker cleanup. */
+  function _friendlyName(name) {
+    return String(name || '').trim().replace(/^\(no-server-geocoder\)\s*/i, '').trim();
+  }
+
   /** Resolve an i18n key; falls back to key when dict is unavailable. */
   function _t(key, fallback) {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
@@ -93,12 +108,13 @@
   function _buildCondensedHtml(home) {
     var h = '<div class="mp-condensed' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
 
-    // Hero card with location name + coords
+    // Hero card with the clean location name (no internal marker, no fake
+    // elevation — the coordinates live inside the map itself).
     h += '<div class="mp-cond-hero">'
       + '<div class="mp-cond-hero-ico" aria-hidden="true">📍</div>'
       + '<div class="mp-cond-hero-body">'
-      + '<div class="mp-cond-hero-title">' + _escM(home.name) + '</div>'
-      + '<div class="mp-cond-hero-sub">' + home.lat.toFixed(4) + '°, ' + home.lon.toFixed(4) + '° · ~627 m</div>'
+      + '<div class="mp-cond-hero-title">' + _escM(_friendlyName(home.name)) + '</div>'
+      + '<div class="mp-cond-hero-sub">' + _escM(home.lat.toFixed(4)) + ', ' + _escM(home.lon.toFixed(4)) + '</div>'
       + '</div></div>';
 
     // Small inline map preview (reuses map-inline-container ID for MapView inline-mode detection)
@@ -121,7 +137,7 @@
     h += '<div class="mp-header">'
       + '<div class="mp-header-title">'
       + '<span aria-hidden="true">🌍</span> <span data-i18n="panel.map.title">MAP</span>'
-      + '<span class="mp-header-sub">' + _escM(_geocodedName || home.name) + '</span>'
+      + '<span class="mp-header-sub">' + _escM(_friendlyName(_geocodedName || home.name)) + '</span>'
       + '</div>'
       + '<div class="mp-header-toolbar">'
 
@@ -991,15 +1007,15 @@
     if (!_slotEl) return;
     if (_panelState.view === 'full') {
       var subEl = _slotEl.querySelector('.mp-header-sub');
-      if (subEl) subEl.textContent = home.name;
+      if (subEl) subEl.textContent = _friendlyName(home.name);
       _renderWaypointList();
       _updateStats();
     } else {
       // Condensed view: update hero-card location name + coords
       var titleEl = _slotEl.querySelector('.mp-cond-hero-title');
-      if (titleEl) titleEl.textContent = home.name;
+      if (titleEl) titleEl.textContent = _friendlyName(home.name);
       var subEl = _slotEl.querySelector('.mp-cond-hero-sub');
-      if (subEl) subEl.textContent = home.lat.toFixed(4) + '°, ' + home.lon.toFixed(4) + '° · ~627 m';
+      if (subEl) subEl.textContent = home.lat.toFixed(4) + ', ' + home.lon.toFixed(4);
     }
   }
 

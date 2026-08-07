@@ -43,8 +43,11 @@ export function globalClickSelectFile() {
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 2. globalImportDefaultGear — fetch and import the sample Gear Closet
+//    options: { clearFirst: boolean } — true (default) REPLACES the Master
+//    Gear category with the defaults (legacy behavior); false MERGES the
+//    defaults into the user's existing gear rows so nothing is deleted.
 // ═══════════════════════════════════════════════════════════════════════════
-export async function globalImportDefaultGear() {
+export async function globalImportDefaultGear(options = {}) {
   try {
     if (typeof globalShowToast === 'function') globalShowToast("Fetching sample Gear Closet...", "info");
     const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
@@ -57,10 +60,50 @@ export async function globalImportDefaultGear() {
     const safeMasterData = typeof prepareDefaultGearRows === 'function'
       ? prepareDefaultGearRows(masterData)
       : null;
-    const seedRows = typeof prepareDefaultGearRows === 'function'
+    let seedRows = typeof prepareDefaultGearRows === 'function'
       ? prepareDefaultGearRows(master2D)
       : null;
     if (!safeMasterData || !seedRows) throw new Error('Default gear sanitizer is unavailable. Reload and try again.');
+
+    const clearFirst = options.clearFirst !== false;  // omitted = legacy replace
+    if (clearFirst) {
+      // Replace mode: drop stale local gear caches FIRST so the freshly
+      // imported defaults are exactly what the panel shows (mirrors the Gear
+      // Closet overflow-menu checkbox path). The server category is fully
+      // replaced by the seed below either way.
+      try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
+      try { window.localStorage.removeItem('trip_dialed_master_gear_cache'); } catch (_) {}
+      window.cachedGearItems = undefined;
+    } else {
+      // Merge mode: keep the user's current gear — fetch the existing Master
+      // Gear rows and append the NON-DUPLICATE defaults to them (same
+      // column-reorder merge + DB-dup skip the CSV dialog uses), so the seed
+      // below REPLACES the category with the combined set instead of wiping
+      // the user's items. Also drop stale in-memory/local caches so the
+      // refresh chain refetches the MERGED set from the server (the
+      // cacheData call below writes the defaults-only object list, mirroring
+      // the CSV merge path).
+      window.cachedGearItems = undefined;
+      try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
+      try { window.localStorage.removeItem('trip_dialed_master_gear_cache'); } catch (_) {}
+      try {
+        const existing = await window.API.rpc('getCategoryValuesServer', 'Master Gear');
+        if (existing && existing.length > 1) {
+          const headers = seedRows[0].map(h => String(h).trim().toLowerCase());
+          const nameIdx = headers.indexOf('item') !== -1 ? headers.indexOf('item') : headers.indexOf('name');
+          let newRows = seedRows.slice(1);
+          if (nameIdx !== -1) {
+            const existingKeys = _existingItemKeys(existing);
+            if (existingKeys.size) {
+              newRows = newRows.filter(row => !existingKeys.has(String(row[nameIdx] || '').toLowerCase().trim()));
+            }
+          }
+          seedRows = _mergeIntoDbRows(existing, seedRows[0], newRows);
+        }
+      } catch (e) {
+        console.warn('Could not fetch existing gear for merge — importing defaults alone:', (e && e.message) || e);
+      }
+    }
 
     if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
     try {
@@ -94,6 +137,43 @@ export async function globalImportDefaultGear() {
     console.error(err);
     if (typeof globalShowToast === 'function') globalShowToast("Failed to import default gear: " + err.message, "error");
   }
+}
+
+/** Lowercased item names already present in the DB (from the 'item'/'name'
+ *  column) — used to skip defaults rows that would duplicate existing gear,
+ *  mirroring the CSV import preview's DB-duplicate skipping. */
+function _existingItemKeys(dbRows) {
+  const keys = new Set();
+  if (!dbRows || dbRows.length < 2) return keys;
+  const headers = dbRows[0].map(h => String(h).trim().toLowerCase());
+  let nameIdx = headers.indexOf('item');
+  if (nameIdx === -1) nameIdx = headers.indexOf('name');
+  if (nameIdx === -1) return keys;
+  for (let i = 1; i < dbRows.length; i++) {
+    const name = String(dbRows[i][nameIdx] || '').toLowerCase().trim();
+    if (name) keys.add(name);
+  }
+  return keys;
+}
+
+/** Merge new CSV rows into existing DB rows (column reorder by header name),
+ *  returning [dbHeaders, ...existingRows, ...reorderedNewRows]. Mirrors the
+ *  CSV-import merge in ImportDialog so defaults and CSV share semantics. */
+function _mergeIntoDbRows(dbRows, csvHeaders, newRows) {
+  if (!dbRows || dbRows.length < 1) return [csvHeaders, ...newRows];
+  const dbHeaders = dbRows[0];
+  const existingRows = dbRows.slice(1);
+  const lowerCsvHeaders = csvHeaders.map(h => String(h).trim().toLowerCase());
+  const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
+  const reorderedNewRows = newRows.map(row => {
+    const newRow = new Array(lowerDbHeaders.length).fill('');
+    lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
+      const dbIndex = lowerDbHeaders.indexOf(csvHeader);
+      if (dbIndex !== -1) newRow[dbIndex] = row[csvIndex];
+    });
+    return newRow;
+  });
+  return [dbHeaders, ...existingRows, ...reorderedNewRows];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

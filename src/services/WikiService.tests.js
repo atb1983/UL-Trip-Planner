@@ -53,6 +53,34 @@ async function run() {
     assert.strictEqual(await WikiService.getSummary('NEO: 2020 BK13'), null, 'negative cache returns null');
     assert.strictEqual(fetchCalls, 1, 'negative cache prevents repeated 404 requests');
 
+    // Language-aware summary: getSummary(title, 'es') must hit the Spanish
+    // REST API (and cache under a lang-scoped key, not the en key).
+    let lastUrl = null;
+    global.fetch = function (url) {
+      fetchCalls += 1;
+      lastUrl = String(url);
+      return Promise.resolve({
+        ok: true,
+        json() { return Promise.resolve({ extract: 'Resumen de prueba', thumbnail: { source: 'https://upload.wikimedia.org/es-thumb.jpg' }, content_urls: { desktop: { page: 'https://es.wikipedia.org/wiki/Prueba' } } }); }
+      });
+    };
+    const es = await WikiService.getSummary('Prueba', 'es');
+    assert.ok(lastUrl.indexOf('https://es.wikipedia.org/api/rest_v1/page/summary/') === 0,
+      'lang summary targets es.wikipedia.org (got: ' + lastUrl + ')');
+    assert.strictEqual(es.summary, 'Resumen de prueba', 'es summary extract returned');
+    assert.ok(es.thumbnail.indexOf('es-thumb') !== -1, 'es thumbnail returned');
+
+    // Same title, English default → separate cache entry (2nd request).
+    const en = await WikiService.getSummary('Prueba');
+    assert.ok(lastUrl.indexOf('https://en.wikipedia.org/api/rest_v1/page/summary/') === 0,
+      'default lang summary targets en.wikipedia.org (got: ' + lastUrl + ')');
+    assert.strictEqual(en.summary, 'Resumen de prueba', 'en summary extract returned (shared mock body)');
+
+    // Invalid lang falls back to en.
+    await WikiService.getSummary('Prueba', 'xx-invalid!');
+    assert.ok(lastUrl.indexOf('https://en.wikipedia.org/api/rest_v1/') === 0,
+      'invalid lang falls back to en.wikipedia.org');
+
     console.log('WikiService tests passed');
   } finally {
     global.window = previousWindow;

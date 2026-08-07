@@ -21,11 +21,12 @@
     color: var(--text-main, #f8fafc);
   }
   .edit-modal-card {
-    background: linear-gradient(135deg, #131a2e 0%, #0b0f19 100%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    /* Design-system surfaces: card gradient over the dark shell, token border/radius. */
+    background: linear-gradient(135deg, var(--bg-card, hsl(210, 12%, 15%)) 0%, var(--bg-dark, hsl(210, 10%, 8%)) 100%);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     width: 720px;
     max-width: 100%;
-    border-radius: 16px;
+    border-radius: var(--radius-lg, 16px);
     padding: 20px;
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.15);
     color: var(--text-main, #f8fafc);
@@ -36,6 +37,21 @@
     font-family: var(--font-main, 'Inter', system-ui, sans-serif);
     overflow: visible;
     position: relative;
+  }
+
+  /* Buttons inside the card are custom-styled — inherit the dialog font and
+     never leak browser default borders/padding. `:focus-visible` rings use the
+     canonical accent (AGENTS.md §5.2). */
+  .edit-modal-card button {
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  /* Every interactive control in the card is a native <button> — one
+     canonical focus ring covers all of them (AGENTS.md §5.2). */
+  .edit-modal-card button:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .edit-modal-card .field-group {
@@ -63,34 +79,47 @@
     gap: 6px;
   }
 
+  /* Legacy _forms.css leak (Styles.html → forms section): the unscoped
+     `input, select, button { width: 100%; padding: 20px; … }` stretches
+     every control that doesn't opt out — that's why the category pills
+     stacked vertically and the Auto-Fill button blew out to full width
+     instead of hugging its label (AGENTS.md §5.2). Content-fit dialog
+     controls opt out here; explicit per-control widths (.image-avatar-
+     trigger 44px, .link-attach-chip 44px, .advanced-toggle-bar 100%)
+     still win via higher specificity. */
+  .edit-modal-card button { width: auto; margin: 0; }
+
   .edit-modal-card .cat-pill {
+    /* Native button (keyboard + focus for free). Compact pill rows are a
+       documented touch-target exception (AGENTS.md §5.2): height ~32px. */
     background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    padding: 5px 12px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: 999px;
+    padding: 7px 14px;
     font-size: 11px;
     font-weight: 500;
-    color: var(--text-muted, #94a3b8);
+    color: var(--text-secondary, #94a3b8);
     cursor: pointer;
     transition: all 0.15s ease;
     user-select: none;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 5px;
+    line-height: 1.2;
   }
 
   .edit-modal-card .cat-pill:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    color: var(--text-primary, #f8fafc);
     transform: translateY(-1px);
   }
 
   .edit-modal-card .cat-pill.active {
-    background: rgba(52, 152, 219, 0.2);
-    border-color: var(--accent-blue, #3498db);
-    color: var(--accent-blue, #3498db);
+    background: rgba(6, 182, 212, 0.16);
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
     font-weight: 700;
-    box-shadow: 0 0 10px rgba(52, 152, 219, 0.25);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
   }
 
   .edit-modal-card .item-name-row {
@@ -101,12 +130,12 @@
   }
 
   .edit-modal-card .image-avatar-trigger {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius, 12px);
     background: rgba(255, 255, 255, 0.04);
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    display: flex;
+    border: 1px dashed var(--border-strong, rgba(255, 255, 255, 0.12));
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
@@ -114,12 +143,13 @@
     position: relative;
     overflow: hidden;
     transition: all 0.2s ease;
+    padding: 0;
   }
 
   .edit-modal-card .image-avatar-trigger:hover {
-    border-color: var(--accent-purple, #a29bfe);
-    background: rgba(162, 155, 254, 0.1);
-    box-shadow: 0 0 10px rgba(162, 155, 254, 0.25);
+    border-color: var(--accent-purple, #a78bfa);
+    background: rgba(167, 139, 250, 0.1);
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
   }
 
   .edit-modal-card .image-avatar-trigger img {
@@ -130,13 +160,13 @@
 
   .edit-modal-card .std-input {
     background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: var(--radius, 12px);
     padding: 0 14px;
-    color: var(--text-main, #f8fafc);
+    color: var(--text-primary, #f8fafc);
     font-size: 14px;
     outline: none;
-    height: 42px;
+    height: 44px;
     width: 100%;
     font-family: inherit;
     transition: all 0.2s ease;
@@ -144,22 +174,22 @@
   }
 
   .edit-modal-card .std-input:focus {
-    border-color: var(--accent-blue, #3498db);
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.25);
+    border-color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.22);
     background: rgba(0, 0, 0, 0.6);
   }
 
   .edit-modal-card .magic-wand-btn {
-    background: linear-gradient(135deg, rgba(162, 155, 254, 0.15) 0%, rgba(108, 92, 231, 0.15) 100%);
-    border: 1px solid rgba(162, 155, 254, 0.3);
-    color: var(--accent-purple, #a29bfe);
-    height: 42px;
-    padding: 0 12px;
-    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.16) 0%, rgba(139, 92, 246, 0.14) 100%);
+    border: 1px solid rgba(167, 139, 250, 0.32);
+    color: var(--accent-purple, #a78bfa);
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius, 12px);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 5px;
     white-space: nowrap;
@@ -169,9 +199,9 @@
   }
 
   .edit-modal-card .magic-wand-btn:hover {
-    background: linear-gradient(135deg, rgba(162, 155, 254, 0.3) 0%, rgba(108, 92, 231, 0.3) 100%);
-    border-color: rgba(162, 155, 254, 0.6);
-    box-shadow: 0 0 10px rgba(162, 155, 254, 0.25);
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.3) 0%, rgba(139, 92, 246, 0.28) 100%);
+    border-color: rgba(167, 139, 250, 0.6);
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.25);
   }
 
   .edit-modal-card .sleek-spec-bar {
@@ -179,6 +209,18 @@
     align-items: center;
     gap: 10px;
     position: relative;
+  }
+
+  /* Vertical-centering guard: the unscoped legacy _forms.css applies
+     `button { margin-top: 10px }` to every button, shoving the avatar,
+     Auto-Fill, link and weight chips off the flex center line. Reset all
+     margins inside the input rows so controls sit exactly on the 44px
+     center axis (AGENTS.md §5.2). */
+  .edit-modal-card .item-name-row > button,
+  .edit-modal-card .sleek-spec-bar > button,
+  .edit-modal-card .item-name-row > .popover-anchor > button,
+  .edit-modal-card .sleek-spec-bar > .popover-anchor > button {
+    margin: 0;
   }
 
   .edit-modal-card .popover-anchor {
@@ -192,15 +234,15 @@
   }
 
   .edit-modal-card .weight-popover-chip {
-    background: rgba(52, 152, 219, 0.12);
-    border: 1px solid rgba(52, 152, 219, 0.35);
-    color: var(--accent-blue, #3498db);
-    height: 40px;
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+    height: 44px;
     padding: 0 14px;
-    border-radius: 10px;
+    border-radius: var(--radius, 12px);
     font-size: 13px;
     font-weight: 700;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
@@ -211,68 +253,80 @@
   }
 
   .edit-modal-card .weight-popover-chip:hover {
-    background: rgba(52, 152, 219, 0.22);
-    border-color: var(--accent-blue, #3498db);
-    box-shadow: 0 0 12px rgba(52, 152, 219, 0.25);
+    background: rgba(6, 182, 212, 0.22);
+    border-color: var(--accent, #06b6d4);
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
   }
 
   .edit-modal-card .link-attach-chip {
     background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: var(--text-muted, #94a3b8);
-    height: 40px;
-    width: 40px;
-    border-radius: 10px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    color: var(--text-secondary, #94a3b8);
+    height: 44px;
+    width: 44px;
+    border-radius: var(--radius, 12px);
     font-size: 14px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     transition: all 0.2s ease;
     flex-shrink: 0;
+    padding: 0;
   }
 
   .edit-modal-card .link-attach-chip:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    color: var(--text-primary, #f8fafc);
   }
 
   .edit-modal-card .link-attach-chip.has-url {
-    background: rgba(46, 204, 113, 0.12);
-    border-color: rgba(46, 204, 113, 0.4);
-    color: var(--accent-green, #2ecc71);
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: var(--accent-green, #10b981);
   }
 
   .edit-modal-card .unit-btn {
     background: transparent;
     border: none;
-    color: var(--text-muted, #94a3b8);
-    border-radius: 4px;
-    padding: 4px 8px;
+    color: var(--text-secondary, #94a3b8);
+    border-radius: 6px;
+    padding: 6px 10px;
     font-size: 11px;
     cursor: pointer;
     font-family: var(--font-mono, 'Fira Code', monospace);
     transition: all 0.15s ease;
   }
-  .edit-modal-card .unit-btn:hover { color: #fff; }
+  .edit-modal-card .unit-btn:hover { color: var(--text-primary, #f8fafc); }
   .edit-modal-card .unit-btn.active {
-    background: var(--accent-blue, #3498db);
+    background: var(--accent, #06b6d4);
     color: #fff;
     font-weight: 700;
+  }
+
+  /* Segmented g/oz toggle — uniform height with the weight input beside it. */
+  .edit-modal-card .unit-toggle-group {
+    display: flex;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: 8px;
+    padding: 3px;
+    align-items: center;
+    flex-shrink: 0;
   }
 
   .edit-modal-card .weight-type-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 8px;
   }
 
   .edit-modal-card .wt-option {
     background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 6px;
-    display: flex;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: var(--radius, 12px);
+    padding: 10px 8px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
@@ -281,7 +335,7 @@
     user-select: none;
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-muted, #94a3b8);
+    color: var(--text-secondary, #94a3b8);
   }
 
   .edit-modal-card .wt-option:hover {
@@ -289,43 +343,45 @@
   }
 
   .edit-modal-card .wt-option.active[data-wt="0"] {
-    background: rgba(52, 152, 219, 0.15);
-    border-color: var(--accent-blue, #3498db);
-    color: var(--accent-blue, #3498db);
+    background: rgba(6, 182, 212, 0.15);
+    border-color: var(--accent, #06b6d4);
+    color: var(--accent, #06b6d4);
   }
 
   .edit-modal-card .wt-option.active[data-wt="1"] {
-    background: rgba(46, 204, 113, 0.15);
-    border-color: var(--accent-green, #2ecc71);
-    color: var(--accent-green, #2ecc71);
+    background: rgba(16, 185, 129, 0.15);
+    border-color: var(--accent-green, #10b981);
+    color: var(--accent-green, #10b981);
   }
 
   .edit-modal-card .wt-option.active[data-wt="2"] {
-    background: rgba(230, 126, 34, 0.15);
-    border-color: var(--accent-orange, #e67e22);
-    color: var(--accent-orange, #e67e22);
+    background: rgba(245, 158, 11, 0.15);
+    border-color: var(--warning, #f59e0b);
+    color: var(--warning, #f59e0b);
   }
 
   .edit-modal-card .advanced-toggle-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 10px 12px;
     background: rgba(255, 255, 255, 0.02);
-    border: 1px dashed rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+    border: 1px dashed var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius, 12px);
     cursor: pointer;
     transition: all 0.2s ease;
     font-size: 11px;
     font-weight: 600;
-    color: var(--text-muted, #94a3b8);
+    color: var(--text-secondary, #94a3b8);
     user-select: none;
+    width: 100%;
+    text-align: left;
   }
 
   .edit-modal-card .advanced-toggle-bar:hover {
     background: rgba(255, 255, 255, 0.05);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
   }
 
   .edit-modal-card .advanced-drawer {
@@ -341,10 +397,10 @@
 
   .edit-modal-card .popover-box {
     position: absolute;
-    background: #0f1628;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: var(--bg-mid, hsl(210, 15%, 12%));
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
+    border-radius: var(--radius, 12px);
     padding: 14px;
     z-index: 9999;
     width: 300px;
@@ -361,10 +417,31 @@
   .edit-modal-card .popover-header {
     font-size: 12px;
     font-weight: 700;
-    color: var(--accent-purple, #a29bfe);
+    color: var(--accent-purple, #a78bfa);
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+
+  /* ✕ close inside popovers — real button with a decent hit area. */
+  .edit-modal-card .popover-close-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: all 0.15s ease;
+  }
+  .edit-modal-card .popover-close-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
   }
 
   .edit-modal-card .temp-pills-grid {
@@ -374,17 +451,18 @@
   }
 
   .edit-modal-card .temp-pill {
-    border-radius: 10px;
-    padding: 4px 8px;
+    border-radius: var(--radius-sm, 8px);
+    padding: 6px 10px;
     font-size: 10px;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     user-select: none;
-    opacity: 0.7;
+    opacity: 0.75;
+    border: 1px solid transparent;
   }
 
   .edit-modal-card .temp-pill:hover {
@@ -401,31 +479,34 @@
   .edit-modal-card .activity-pills-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
   }
 
   .edit-modal-card .act-pill {
     background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    padding: 4px 10px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 8px);
+    padding: 7px 12px;
     font-size: 11px;
     font-weight: 500;
-    color: var(--text-muted, #94a3b8);
+    color: var(--text-secondary, #94a3b8);
     cursor: pointer;
     transition: all 0.15s ease;
     user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
 
   .edit-modal-card .act-pill:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    color: var(--text-primary, #f8fafc);
   }
 
   .edit-modal-card .act-pill.active {
-    background: rgba(162, 155, 254, 0.2);
-    border-color: var(--accent-purple, #a29bfe);
-    color: var(--accent-purple, #a29bfe);
+    background: rgba(167, 139, 250, 0.18);
+    border-color: var(--accent-purple, #a78bfa);
+    color: var(--accent-purple, #a78bfa);
     font-weight: 700;
   }
 
@@ -433,19 +514,22 @@
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    min-height: 36px;
+    /* Match the 44px std-input height exactly (box-sizing: border-box so
+       the 5px 8px padding + 1px borders are included in the 44px). */
+    min-height: 44px;
+    box-sizing: border-box;
     align-items: center;
     background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: var(--radius, 12px);
     padding: 5px 8px;
   }
 
   .edit-modal-card .tag-bubble {
-    background: rgba(162, 155, 254, 0.15);
-    color: var(--accent-purple, #a29bfe);
-    border: 1px solid rgba(162, 155, 254, 0.3);
-    padding: 2px 7px;
+    background: rgba(167, 139, 250, 0.15);
+    color: var(--accent-purple, #a78bfa);
+    border: 1px solid rgba(167, 139, 250, 0.3);
+    padding: 3px 8px;
     border-radius: 10px;
     font-size: 10px;
     display: inline-flex;
@@ -455,19 +539,25 @@
 
   .edit-modal-card .tag-remove-btn {
     cursor: pointer;
-    font-size: 9px;
+    font-size: 10px;
     opacity: 0.7;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    padding: 2px 4px;
+    line-height: 1;
   }
 
   .edit-modal-card .tag-remove-btn:hover {
     opacity: 1;
-    color: var(--accent-red, #ff7675);
+    color: var(--critical, #ef4444);
   }
 
   .edit-modal-card .tag-inline-input {
     background: none;
     border: none;
-    color: #fff;
+    color: var(--text-primary, #f8fafc);
     font-size: 11px;
     outline: none;
     flex: 1;
@@ -477,7 +567,7 @@
 
   .edit-modal-card .emc-field-error {
     font-size: 10px;
-    color: var(--accent-red, #ff7675);
+    color: var(--critical, #ef4444);
     margin-top: 2px;
     display: none;
   }
@@ -494,26 +584,71 @@
   }
 
   .edit-modal-card .btn-primary {
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+    background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, #0891b2 100%);
     border: none;
     color: #fff;
-    padding: 9px 20px;
-    border-radius: 10px;
+    padding: 11px 20px;
+    border-radius: var(--radius, 12px);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
-    display: flex;
+    box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
+    display: inline-flex;
     align-items: center;
     gap: 6px;
     transition: all 0.2s ease;
     font-family: inherit;
   }
 
-  .edit-modal-card .btn-primary:hover {
-    background: linear-gradient(135deg, #2980b9 0%, #1f618d 100%);
-    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+  .edit-modal-card .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(8, 145, 178, 0.95) 0%, rgba(14, 116, 144, 0.95) 100%);
+    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
     transform: translateY(-1px);
+  }
+
+  .edit-modal-card .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes popoverFade {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Motion + small screens (AGENTS.md §5.2 / §5.4). */
+  @media (prefers-reduced-motion: reduce) {
+    .edit-modal-card .cat-pill,
+    .edit-modal-card .wt-option,
+    .edit-modal-card .temp-pill,
+    .edit-modal-card .act-pill,
+    .edit-modal-card .magic-wand-btn,
+    .edit-modal-card .image-avatar-trigger,
+    .edit-modal-card .link-attach-chip,
+    .edit-modal-card .weight-popover-chip,
+    .edit-modal-card .advanced-toggle-bar,
+    .edit-modal-card .std-input,
+    .edit-modal-card .btn-primary { transition-duration: 0.01ms !important; }
+    .edit-modal-card .cat-pill:hover,
+    .edit-modal-card .wt-option:hover,
+    .edit-modal-card .temp-pill:hover,
+    .edit-modal-card .act-pill:hover,
+    .edit-modal-card .btn-primary:hover:not(:disabled) { transform: none; }
+    .edit-modal-card .popover-box,
+    .edit-modal-card .advanced-drawer { animation: none !important; }
+  }
+  @media (max-width: 560px) {
+    .edit-modal-card .sleek-spec-bar,
+    .edit-modal-card .item-name-row { flex-wrap: wrap; }
+    .edit-modal-card .sleek-spec-bar .std-input,
+    .edit-modal-card .item-name-row .std-input { flex: 1 1 100%; }
+    .edit-modal-card .weight-type-grid { grid-template-columns: 1fr; }
   }
 </style>
 
@@ -522,14 +657,17 @@
   window._releaseGearModalFocusTrap = function (_overlay) {};
 
   const GEAR_EDIT_CATEGORIES = [
-    "Sleep System 🛌",
+    "Pack 🎒",
     "Shelter ⛺",
-    "Packs & Bags 🎒",
+    "Sleep System 🛌",
     "Clothing 🧥",
-    "Kitchen 🍳",
+    "Cook System 🍳",
     "Hydration 💧",
+    "Essentials 🧰",
     "Electronics ⚡",
-    "Safety 🩹",
+    "Tools 🔧",
+    "Navigation 🧭",
+    "Other 📦",
     "Active Layer (Moving) 🏃",
     "Carry (Stops / Static) ⛺",
     "Shell 🛡️",
@@ -544,14 +682,24 @@
 
   window.globalFilterEditGearTags = function () {};
 
+  /** Escape a user-supplied tag for safe interpolation into innerHTML. */
+  window.globalEscapeEditGearTag = function (tag) {
+    return String(tag == null ? '' : tag)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+
   window.globalRenderEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const tagDisplay = topDoc.getElementById('edit-gear-tags-display');
     if (!tagDisplay) return;
     const currentTags = window._editingGearItemData?.tags || [];
+    // Tags are user input — escape the text AND the data-tag attribute; the
+    // remove action is wired by event delegation (no inline onclick with a
+    // user-controlled value, AGENTS.md §5.3).
     tagDisplay.innerHTML = currentTags.map(tag => `
       <div class="tag-bubble">
-        ${tag} <span class="tag-remove-btn" onclick="window.globalRemoveEditGearTag('${tag.replace(/'/g, "\\'")}')">✕</span>
+        ${window.globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${window.globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${window.globalEscapeEditGearTag(tag)}">✕</button>
       </div>
     `).join('');
   };
@@ -585,7 +733,7 @@
       brand: '',
       name: '',
       displayName: '',
-      category: 'Sleep System 🛌',
+      category: 'Pack 🎒',
       weight: 0,
       price: '',
       desc: '',
@@ -614,7 +762,7 @@
       brand: '',
       name: '',
       displayName: '',
-      category: category || 'Sleep System 🛌',
+      category: category || 'Pack 🎒',
       weight: 0,
       price: '',
       desc: '',
@@ -638,6 +786,29 @@
     window.globalShowEditGearModal(newItemData, onSaveCallback);
   };
 
+  // Human-readable labels for the Auto-Fill summary toast. These mirror the
+  // exact vocabulary of the weight-type options and temperature pills in the
+  // form so the toast reads the same as what the user sees on screen.
+  const WT_LABELS = { 0: 'Base Weight', 1: 'Worn on Body', 2: 'Consumed' };
+  const TEMP_LABELS = {
+    any: 'Any temp', range_gt18: '>18°C', range15_18: '15–18°C', range12_15: '12–15°C',
+    range8_12: '8–12°C', range5_8: '5–8°C', range2_5: '2–5°C', range0_2: '0–2°C', range_lt0: '<0°C'
+  };
+
+  /**
+   * Auto-detect gear specs from a product name.
+   *
+   * The vocabulary is deliberately BROAD: real product names rarely contain
+   * the canonical keyword (e.g. 'Therm-a-Rest NeoAir XLite NXT' is a sleeping
+   * pad — 'pad'/'mat'/'neoair'/'xlite' all catch it). Brand tokens are
+   * included for the biggest makers so flagship lines resolve correctly.
+   * Order matters: the most specific patterns run first (sleeping bags before
+   * bare 'bag', sleep pads before tents, etc.).
+   *
+   * Only category ids that exist in the modal's pill row (mainCats) are ever
+   * returned — a recommendation that has no matching pill would silently do
+   * nothing (AGENTS.md §4.4: no dead-end UI states).
+   */
   window.detectRecommendations = function (name) {
     const n = name.toLowerCase();
     let category = "";
@@ -646,36 +817,52 @@
     let bestForActivity = "any";
     let tags = [];
 
-    if (/tent|tarp|bivy|shelter/i.test(n)) {
-      category = "Shelter ⛺";
-      weightType = 0;
-      tags = ["shelter", "ultralight"];
-    } else if (/sleeping bag|quilt/i.test(n)) {
+    if (/sleeping bag|mummy|quilt|down bag/i.test(n)) {
       category = "Sleep System 🛌";
       weightType = 0;
       bestForTemp = "range0_2";
       tags = ["sleep", "insulation"];
-    } else if (/sleeping pad|mat/i.test(n)) {
+    } else if (/\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|sleeping pad/i.test(n)) {
       category = "Sleep System 🛌";
       weightType = 0;
       tags = ["sleep", "pad"];
-    } else if (/jacket|hoodie|fleece|puffy/i.test(n)) {
+    } else if (/tent|tarp|bivy|hubba|duplex|palace|fly creek|copper spur|zpacks|shelter/i.test(n)) {
+      category = "Shelter ⛺";
+      weightType = 0;
+      tags = ["shelter", "ultralight"];
+    } else if (/backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|bag/i.test(n)) {
+      category = "Pack 🎒";
+      weightType = 0;
+      tags = ["pack", "carry"];
+    } else if (/jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell/i.test(n)) {
       category = "Clothing 🧥";
       weightType = 1;
       bestForTemp = "range8_12";
       tags = ["clothing", "insulation"];
-    } else if (/stove|pot|cup|cook/i.test(n)) {
-      category = "Kitchen 🍳";
+    } else if (/stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup/i.test(n)) {
+      category = "Cook System 🍳";
       weightType = 0;
-      tags = ["kitchen", "cooking"];
-    } else if (/bottle|filter|flask|hydration/i.test(n)) {
+      tags = ["cooking", "kitchen"];
+    } else if (/bottle|filter|flask|hydration|reservoir|bladder|straw|canteen/i.test(n)) {
       category = "Hydration 💧";
       weightType = 0;
       tags = ["hydration", "water"];
-    } else if (/headlamp|powerbank|battery|charger/i.test(n)) {
+    } else if (/headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|lamp/i.test(n)) {
       category = "Electronics ⚡";
       weightType = 0;
       tags = ["electronics", "power"];
+    } else if (/first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b/i.test(n)) {
+      category = "Essentials 🧰";
+      weightType = 0;
+      tags = ["essentials", "safety"];
+    } else if (/knife|tool|spork|multi.?tool|repair|trowel|stake|saw|shovel|plier|pole|trekking/i.test(n)) {
+      category = "Tools 🔧";
+      weightType = 0;
+      tags = ["tools", "repair"];
+    } else if (/compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter/i.test(n)) {
+      category = "Navigation 🧭";
+      weightType = 0;
+      tags = ["navigation"];
     }
     return { category, weightType, bestForTemp, bestForActivity, tags };
   };
@@ -683,27 +870,65 @@
   window.globalAutoRecommendGearFields = function (force = false) {
     const topDoc = window.parent?.document || document;
     const nameInput = topDoc.getElementById('edit-gear-name');
+    const toast = (msg, type) => {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, type || 'info');
+    };
     if (!nameInput) return;
     const name = nameInput.value.trim();
-    if (!name) return;
+    if (!name) {
+      if (force) toast('🪄 Type an item name first, then hit Auto-Fill.', 'warning');
+      return;
+    }
 
     const rec = window.detectRecommendations(name);
     if (!rec) return;
 
+    const filled = [];
+
+    // Only touch a field when the recommendation is meaningful: clicking the
+    // 'any' temp pill or Base-Weight option for an unmatched name would
+    // silently wipe a user's earlier selection (AGENTS.md §5.2).
     if (rec.category) {
       const catPill = topDoc.querySelector(`.category-pills-row .cat-pill[data-cat="${rec.category}"]`);
-      if (catPill) catPill.click();
+      if (catPill) {
+        catPill.click();
+        filled.push('Category: ' + rec.category);
+      }
     }
-    if (rec.weightType !== undefined) {
+    if (rec.category && rec.weightType !== undefined) {
       const wtOpt = topDoc.querySelector(`.wt-option[data-wt="${rec.weightType}"]`);
-      if (wtOpt) wtOpt.click();
+      if (wtOpt) {
+        wtOpt.click();
+        filled.push('Counts as: ' + (WT_LABELS[rec.weightType] || rec.weightType));
+      }
     }
-    if (rec.bestForTemp) {
+    if (rec.bestForTemp && rec.bestForTemp !== 'any') {
       const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${rec.bestForTemp}"]`);
-      if (tempPill) tempPill.click();
+      if (tempPill) {
+        tempPill.click();
+        filled.push('Temp: ' + (TEMP_LABELS[rec.bestForTemp] || rec.bestForTemp));
+      }
+    }
+    if (rec.bestForActivity && rec.bestForActivity !== 'any') {
+      const actPill = topDoc.querySelector(`.activity-pills-row .act-pill[data-act="${rec.bestForActivity}"]`);
+      if (actPill) {
+        actPill.click();
+        filled.push('Activity: ' + rec.bestForActivity);
+      }
     }
     if (rec.tags && rec.tags.length > 0) {
       rec.tags.forEach(t => window.globalAddEditGearTag(t));
+      filled.push('Tags: ' + rec.tags.join(', '));
+    }
+
+    // The toast only fires on an explicit Auto-Fill click (force=true); the
+    // blur auto-recommend stays silent so tabbing out never spams the user.
+    if (force) {
+      if (filled.length) {
+        toast('🪄 Auto-filled: ' + filled.join(' · '), 'success');
+      } else {
+        toast('🪄 Couldn\'t auto-detect "' + name + '" — try adding a keyword (tent, pad, jacket…).', 'info');
+      }
     }
   };
 
@@ -714,7 +939,7 @@
 
     const currentBrand = itemData.brand || '';
     const currentName = itemData.name || itemData.item || '';
-    const currentCategory = itemData.category || 'Sleep System 🛌';
+    const currentCategory = itemData.category || 'Pack 🎒';
     const currentWeight = parseFloat(itemData.weight) || 0;
     const currentWeightUnit = (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function' && Storage?.agm?.getWeightUnit?.()) || 'g';
     const displayWeight = currentWeightUnit === 'oz' ? (currentWeight * 0.035274).toFixed(2) : currentWeight;
@@ -742,20 +967,54 @@
 
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
 
+    // Unified gear categories — mirrors the app-wide canonical set + order
+    // (SummaryFullWidget catOrder: Pack, Shelter, Sleep System, Clothing,
+    // Cook System, Hydration, Essentials, Electronics, Tools, Navigation)
+    // plus the 'Other' fallback bucket. The id carries the emoji suffix so
+    // detectRecommendations / prefilled categories stay self-consistent.
     const mainCats = [
-      { id: "Sleep System 🛌", label: "🛌 Sleep System" },
+      { id: "Pack 🎒", label: "🎒 Pack" },
       { id: "Shelter ⛺", label: "⛺ Shelter" },
-      { id: "Packs & Bags 🎒", label: "🎒 Packs & Bags" },
+      { id: "Sleep System 🛌", label: "🛌 Sleep System" },
       { id: "Clothing 🧥", label: "🧥 Clothing" },
-      { id: "Kitchen 🍳", label: "🍳 Kitchen" },
+      { id: "Cook System 🍳", label: "🍳 Cook System" },
       { id: "Hydration 💧", label: "💧 Hydration" },
+      { id: "Essentials 🧰", label: "🧰 Essentials" },
       { id: "Electronics ⚡", label: "⚡ Electronics" },
-      { id: "Safety 🩹", label: "🩹 Safety" }
+      { id: "Tools 🔧", label: "🔧 Tools" },
+      { id: "Navigation 🧭", label: "🧭 Navigation" },
+      { id: "Other 📦", label: "📦 Other" }
     ];
 
+    // Alias old stored category names onto the unified set so editing a
+    // pre-unification item still shows the right pill active (no migration
+    // pass: 'Kitchen 🍳' → 'Cook System 🍳', 'Packs & Bags 🎒' → 'Pack 🎒',
+    // 'Water' → 'Hydration'). The id is matched on the first word of the
+    // canonical id (e.g. 'cook' matches 'Cook System 🍳').
+    const CATEGORY_ALIASES = {
+      'kitchen': 'Cook System',
+      'cooking': 'Cook System',
+      'cookware': 'Cook System',
+      'stove': 'Cook System',
+      'packs & bags': 'Pack',
+      'backpack': 'Pack',
+      'water': 'Hydration',
+      'sleep': 'Sleep System',
+      'sleeping bag': 'Sleep System',
+      'apparel': 'Clothing',
+      'first aid': 'Essentials'
+    };
+    const _canonicalCatFor = (raw) => {
+      const rawCat = String(raw || '').trim().toLowerCase();
+      const noEmoji = rawCat.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+      if (CATEGORY_ALIASES[noEmoji]) return CATEGORY_ALIASES[noEmoji];
+      return String(raw || '').trim();
+    };
+    const canonicalCategory = _canonicalCatFor(currentCategory);
     const categoryPillsHtml = mainCats.map(c => {
-      const isActive = currentCategory.toLowerCase().includes(c.id.toLowerCase().split(' ')[0]);
-      return `<div class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}">${c.label}</div>`;
+      const pillKey = c.id.toLowerCase().split(' ')[0];
+      const isActive = canonicalCategory.toLowerCase().indexOf(pillKey) !== -1;
+      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
 
     const bodyHtml = `
@@ -763,7 +1022,7 @@
         <form id="gear-edit-form" style="display: flex; flex-direction: column; gap: 16px;">
           <datalist id="edit-brand-suggestions">${brandDatalistOptions}</datalist>
 
-          <input type="hidden" id="edit-gear-category" value="${currentCategory}">
+          <input type="hidden" id="edit-gear-category" value="${canonicalCategory === currentCategory ? currentCategory : (mainCats.find(c => c.id.toLowerCase().startsWith(canonicalCategory.toLowerCase())) || {}).id || currentCategory}">
           <input type="hidden" id="edit-gear-weight" value="${displayWeight}">
           <input type="hidden" id="edit-gear-weight-type" value="${currentWeightType}">
           <input type="hidden" id="edit-gear-best-temp" value="${currentBestForTemp}">
@@ -782,19 +1041,19 @@
           <div class="field-group">
             <div class="item-name-row">
               <div class="popover-anchor">
-                <div class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo">
+                <button type="button" class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo" aria-haspopup="dialog" aria-expanded="false">
                   <span id="avatar-icon" style="font-size: 18px; ${currentImg ? 'display:none;' : ''}">📷</span>
                   <img id="avatar-img-preview" src="${currentImg}" style="${currentImg ? 'display:block;' : 'display:none;'}" alt="Preview">
-                </div>
+                </button>
 
-                <div class="popover-box" id="img-popover" style="left: 0; top: 48px;">
+                <div class="popover-box" id="img-popover" style="left: 0; top: 52px;">
                   <div class="popover-header">
                     <span>📷 Item Photo URL</span>
-                    <span class="popover-close-btn" style="cursor: pointer; color: #94a3b8;">✕</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close photo URL popover">✕</button>
                   </div>
-                  <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="height: 36px; font-size: 12px;">
+                  <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="font-size: 12px;">
                   <div style="display: flex; gap: 6px; justify-content: flex-end;">
-                    <button type="button" class="btn-primary popover-done-btn" style="padding: 4px 10px; font-size: 11px;">Done</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
                   </div>
                 </div>
               </div>
@@ -811,43 +1070,43 @@
           <!-- 3. Spec Bar: Product Link (Left), Brand (Middle), Weight Popover Chip (Right) -->
           <div class="sleek-spec-bar">
             <div class="popover-anchor">
-              <div class="link-attach-chip ${currentUrl ? 'has-url' : ''}" id="url-chip-btn" title="Attach product link">
-                <span>🔗</span>
-              </div>
+              <button type="button" class="link-attach-chip ${currentUrl ? 'has-url' : ''}" id="url-chip-btn" title="Attach product link" aria-label="Attach product link" aria-haspopup="dialog" aria-expanded="false">
+                <span aria-hidden="true">🔗</span>
+              </button>
 
-              <div class="popover-box" id="url-popover" style="left: 0; top: 44px; width: 300px;">
+              <div class="popover-box" id="url-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
                   <span>🌐 Product Page Link</span>
-                  <span class="popover-close-btn" style="cursor: pointer; color: #94a3b8;">✕</span>
+                  <button type="button" class="popover-close-btn" aria-label="Close product link popover">✕</button>
                 </div>
-                <input type="url" class="std-input" id="popover-prod-url" value="${currentUrl}" placeholder="https://store.com/product" style="height: 36px; font-size: 12px;">
+                <input type="url" class="std-input" id="popover-prod-url" value="${currentUrl}" placeholder="https://store.com/product" style="font-size: 12px;">
                 <div style="display: flex; gap: 6px; justify-content: flex-end;">
-                  <button type="button" class="btn-primary popover-done-btn" style="padding: 4px 10px; font-size: 11px;">Done</button>
+                  <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
                 </div>
               </div>
             </div>
 
-            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}" style="height: 40px; font-size: 13px; flex: 1;">
+            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}" style="font-size: 13px; flex: 1;">
 
             <div class="popover-anchor">
-              <div class="weight-popover-chip" id="weight-chip" title="Click to tune weight or unit">
+              <button type="button" class="weight-popover-chip" id="weight-chip" title="Click to tune weight or unit" aria-haspopup="dialog" aria-expanded="false">
                 <span>⚖️ <span id="weight-display-val">${displayWeight}</span> <span id="weight-display-unit">${currentWeightUnit}</span></span>
-              </div>
+              </button>
 
-              <div class="popover-box" id="weight-popover" style="right: 0; top: 44px; width: 280px;">
+              <div class="popover-box" id="weight-popover" style="right: 0; top: 52px; width: 280px;">
                 <div class="popover-header">
                   <span>⚖️ Fine-Tune Weight</span>
-                  <span class="popover-close-btn" style="cursor: pointer; color: #94a3b8;">✕</span>
+                  <button type="button" class="popover-close-btn" aria-label="Close weight popover">✕</button>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <input type="number" class="std-input" id="popover-weight-input" value="${displayWeight}" style="height: 36px; font-family: 'Fira Code', monospace; font-weight: 700;">
-                  <div style="display: flex; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 2px;">
-                    <button type="button" class="unit-btn ${currentWeightUnit === 'g' ? 'active' : ''}" id="pop-unit-g" style="padding: 4px 8px; font-size: 11px;">g</button>
-                    <button type="button" class="unit-btn ${currentWeightUnit === 'oz' ? 'active' : ''}" id="pop-unit-oz" style="padding: 4px 8px; font-size: 11px;">oz</button>
+                  <input type="number" class="std-input" id="popover-weight-input" value="${displayWeight}" style="font-family: 'Fira Code', monospace; font-weight: 700;">
+                  <div class="unit-toggle-group">
+                    <button type="button" class="unit-btn ${currentWeightUnit === 'g' ? 'active' : ''}" id="pop-unit-g" aria-pressed="${currentWeightUnit === 'g' ? 'true' : 'false'}">g</button>
+                    <button type="button" class="unit-btn ${currentWeightUnit === 'oz' ? 'active' : ''}" id="pop-unit-oz" aria-pressed="${currentWeightUnit === 'oz' ? 'true' : 'false'}">oz</button>
                   </div>
                 </div>
-                <input type="range" id="weight-slider" min="0" max="2000" step="1" value="${displayWeight}" style="accent-color: #3498db; cursor: pointer;">
-                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #64748b;">
+                <input type="range" id="weight-slider" min="0" max="2000" step="1" value="${displayWeight}" style="accent-color: var(--accent, #06b6d4); cursor: pointer;">
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-tertiary, #64748b);">
                   <span>0</span>
                   <span>1000</span>
                   <span>2000</span>
@@ -857,45 +1116,45 @@
           </div>
 
           <!-- 4. Counts As Segmented Control -->
-          <div class="weight-type-grid">
-            <div class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0">🎒 Base Weight (Carry)</div>
-            <div class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1">👕 Worn on Body</div>
-            <div class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2">🍏 Consumed</div>
+          <div class="weight-type-grid" role="group" aria-label="Weight type">
+            <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
+            <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
+            <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
           </div>
 
           <!-- 5. Advanced / Optional Specs Drawer Toggle -->
-          <div class="advanced-toggle-bar" id="advanced-toggle-trigger">
+          <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger" aria-expanded="false">
             <span id="adv-toggle-text">✨ Optional Specs (Temp, Activity, Tags, Notes)</span>
-            <span id="adv-toggle-arrow">▼</span>
-          </div>
+            <span id="adv-toggle-arrow" aria-hidden="true">▼</span>
+          </button>
 
           <div class="advanced-drawer" id="advanced-drawer">
 
             <!-- Temperature Pills -->
             <div class="field-group">
               <div class="field-label">Best For Temp</div>
-              <div class="temp-pills-grid">
-                <div class="temp-pill ${currentBestForTemp === 'any' ? 'active' : ''}" data-temp="any" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); color: #eee;">🌡️ ANY TEMP</div>
-                <div class="temp-pill ${currentBestForTemp === 'range_gt18' ? 'active' : ''}" data-temp="range_gt18" style="background: rgba(230,126,34,0.12); border: 1px solid rgba(230,126,34,0.4); color: #e67e22;">🔥 &gt;18º</div>
-                <div class="temp-pill ${currentBestForTemp === 'range15_18' ? 'active' : ''}" data-temp="range15_18" style="background: rgba(241,196,15,0.12); border: 1px solid rgba(241,196,15,0.4); color: #f1c40f;">☀️ 15–18°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range12_15' ? 'active' : ''}" data-temp="range12_15" style="background: rgba(46,204,113,0.15); border: 1px solid rgba(46,204,113,0.4); color: #2ecc71;">🍃 12–15°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range8_12' ? 'active' : ''}" data-temp="range8_12" style="background: rgba(26,188,156,0.15); border: 1px solid rgba(26,188,156,0.4); color: #1abc9c;">🌤️ 8–12°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range5_8' ? 'active' : ''}" data-temp="range5_8" style="background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.4); color: #5dade2;">🥶 5–8°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range2_5' ? 'active' : ''}" data-temp="range2_5" style="background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.4); color: #a29bfe;">❄️ 2–5°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range0_2' ? 'active' : ''}" data-temp="range0_2" style="background: rgba(155,89,182,0.15); border: 1px solid rgba(155,89,182,0.4); color: #d284f6;">🧊 0–2°C</div>
-                <div class="temp-pill ${currentBestForTemp === 'range_lt0' ? 'active' : ''}" data-temp="range_lt0" style="background: rgba(76,29,149,0.25); border: 1px solid rgba(124,58,237,0.5); color: #c084fc;">🏔️ &lt;0°C</div>
+              <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
+                <button type="button" class="temp-pill ${currentBestForTemp === 'any' ? 'active' : ''}" data-temp="any" aria-pressed="${currentBestForTemp === 'any' ? 'true' : 'false'}" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc);">🌡️ ANY TEMP</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range_gt18' ? 'active' : ''}" data-temp="range_gt18" aria-pressed="${currentBestForTemp === 'range_gt18' ? 'true' : 'false'}" style="background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); color: var(--text-warning, #fbbf24);">🔥 &gt;18º</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range15_18' ? 'active' : ''}" data-temp="range15_18" aria-pressed="${currentBestForTemp === 'range15_18' ? 'true' : 'false'}" style="background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); color: var(--text-warning, #fbbf24);">☀️ 15–18°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range12_15' ? 'active' : ''}" data-temp="range12_15" aria-pressed="${currentBestForTemp === 'range12_15' ? 'true' : 'false'}" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-success, #34d399);">🍃 12–15°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range8_12' ? 'active' : ''}" data-temp="range8_12" aria-pressed="${currentBestForTemp === 'range8_12' ? 'true' : 'false'}" style="background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--text-success, #34d399);">🌤️ 8–12°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range5_8' ? 'active' : ''}" data-temp="range5_8" aria-pressed="${currentBestForTemp === 'range5_8' ? 'true' : 'false'}" style="background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: var(--accent, #06b6d4);">🥶 5–8°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range2_5' ? 'active' : ''}" data-temp="range2_5" aria-pressed="${currentBestForTemp === 'range2_5' ? 'true' : 'false'}" style="background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: var(--accent-purple, #a78bfa);">❄️ 2–5°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range0_2' ? 'active' : ''}" data-temp="range0_2" aria-pressed="${currentBestForTemp === 'range0_2' ? 'true' : 'false'}" style="background: rgba(167,139,250,0.22); border-color: rgba(167,139,250,0.55); color: var(--accent-purple, #a78bfa);">🧊 0–2°C</button>
+                <button type="button" class="temp-pill ${currentBestForTemp === 'range_lt0' ? 'active' : ''}" data-temp="range_lt0" aria-pressed="${currentBestForTemp === 'range_lt0' ? 'true' : 'false'}" style="background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.5); color: var(--accent-purple, #a78bfa);">🏔️ &lt;0°C</button>
               </div>
             </div>
 
             <!-- Best For Activity Pills -->
             <div class="field-group">
               <div class="field-label">Best For Activity</div>
-              <div class="activity-pills-row">
-                <div class="act-pill ${currentBestForActivity === 'any' ? 'active' : ''}" data-act="any">🌟 Any Activity</div>
-                <div class="act-pill ${currentBestForActivity === 'hiking' ? 'active' : ''}" data-act="hiking">🏔️ Hiking</div>
-                <div class="act-pill ${currentBestForActivity === 'walk' ? 'active' : ''}" data-act="walk">🚶 Walk</div>
-                <div class="act-pill ${currentBestForActivity === 'cycling' ? 'active' : ''}" data-act="cycling">🚴 Cycling</div>
-                <div class="act-pill ${currentBestForActivity === 'running' ? 'active' : ''}" data-act="running">🏃 Running</div>
+              <div class="activity-pills-row" role="group" aria-label="Best for activity">
+                <button type="button" class="act-pill ${currentBestForActivity === 'any' ? 'active' : ''}" data-act="any" aria-pressed="${currentBestForActivity === 'any' ? 'true' : 'false'}">🌟 Any Activity</button>
+                <button type="button" class="act-pill ${currentBestForActivity === 'hiking' ? 'active' : ''}" data-act="hiking" aria-pressed="${currentBestForActivity === 'hiking' ? 'true' : 'false'}">🏔️ Hiking</button>
+                <button type="button" class="act-pill ${currentBestForActivity === 'walk' ? 'active' : ''}" data-act="walk" aria-pressed="${currentBestForActivity === 'walk' ? 'true' : 'false'}">🚶 Walk</button>
+                <button type="button" class="act-pill ${currentBestForActivity === 'cycling' ? 'active' : ''}" data-act="cycling" aria-pressed="${currentBestForActivity === 'cycling' ? 'true' : 'false'}">🚴 Cycling</button>
+                <button type="button" class="act-pill ${currentBestForActivity === 'running' ? 'active' : ''}" data-act="running" aria-pressed="${currentBestForActivity === 'running' ? 'true' : 'false'}">🏃 Running</button>
               </div>
             </div>
 
@@ -904,14 +1163,14 @@
               <div class="field-label">Tags</div>
               <div class="tag-bubbles-container" id="tag-container">
                 <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;"></div>
-                <input type="text" class="tag-inline-input" placeholder="+ Type tag and press Enter" onkeydown="window.globalHandleEditGearTagInput(event)">
+                <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="+ Type tag and press Enter" aria-label="Add a tag">
               </div>
             </div>
 
             <!-- Notes -->
             <div class="field-group">
               <div class="field-label">Notes & Specs</div>
-              <input type="text" class="std-input" id="edit-gear-desc" placeholder="R-value 4.5, includes pump sack and repair kit" value="${currentDesc.replace(/"/g, '&quot;')}" style="height: 38px; font-size: 12px;">
+              <input type="text" class="std-input" id="edit-gear-desc" placeholder="R-value 4.5, includes pump sack and repair kit" value="${currentDesc.replace(/"/g, '&quot;')}" style="font-size: 12px;">
             </div>
 
           </div>
@@ -919,7 +1178,7 @@
 
         <!-- Footer -->
         <div class="emc-footer">
-          <button type="button" id="edit-gear-save-btn" class="btn-primary" onclick="window.globalSaveGearEdit()">
+          <button type="button" id="edit-gear-save-btn" class="btn-primary">
             <span id="edit-gear-save-label">💾 ${itemData.name || itemData.item ? 'Save Changes' : 'Create Item'}</span>
           </button>
         </div>
@@ -950,11 +1209,14 @@
 
       topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
       topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
+      topDoc.querySelectorAll('[aria-expanded][aria-haspopup]').forEach(el => el.setAttribute('aria-expanded', 'false'));
 
       if (!isCurrentlyOpen) {
         popover.classList.add('open');
         const anchor = popover.closest('.popover-anchor');
         if (anchor) anchor.style.zIndex = '1000';
+        const trigger = anchor ? anchor.querySelector('[aria-haspopup]') : null;
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
         const input = popover.querySelector('input');
         if (input) setTimeout(() => input.focus(), 50);
       }
@@ -968,6 +1230,45 @@
 
     const weightChip = topDoc.getElementById('weight-chip');
     if (weightChip) weightChip.addEventListener('click', (e) => togglePopover('weight-popover', e));
+
+    // Popover UX: click outside any open popover closes it; Escape closes
+    // the open popover and returns focus to its trigger (AGENTS.md §5.2).
+    // The handlers live at document level and are attached ONCE per page
+    // (dataset guard) — the dialog body is rebuilt fresh on every open, so
+    // per-open listeners would accumulate and leak (AGENTS.md §6.2). The
+    // shared-modal's own Escape-close also lives on topDoc (document level,
+    // js/shared-modal/core.mjs), so it fires independently — no stopPropagation.
+    // NOTE: the guard hangs off topDoc.documentElement — a Document has NO
+    // .dataset property (only elements do), so topDoc.dataset would throw
+    // on open. The <html> element's dataset survives across dialog opens
+    // AND across iframe-srcdoc recreation (globalShowWebAppModal).
+    const topDocEl = topDoc.documentElement;
+    const _closeOpenPopovers = () => {
+      const openPop = topDoc.querySelector('.popover-box.open');
+      if (!openPop) return;
+      openPop.classList.remove('open');
+      topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
+      topDoc.querySelectorAll('[aria-expanded][aria-haspopup]').forEach(el => el.setAttribute('aria-expanded', 'false'));
+    };
+    if (topDocEl && !topDocEl.dataset.editDialogPopoverWired) {
+      topDocEl.dataset.editDialogPopoverWired = '1';
+      topDoc.addEventListener('mousedown', (e) => {
+        if (e.target.closest && e.target.closest('.popover-anchor, .popover-box')) return;
+        _closeOpenPopovers();
+      });
+      topDoc.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const openPop = topDoc.querySelector('.popover-box.open');
+        if (!openPop) return;
+        const anchor = openPop.closest('.popover-anchor');
+        _closeOpenPopovers();
+        const trigger = anchor ? anchor.querySelector('[aria-haspopup]') : null;
+        if (trigger) {
+          trigger.setAttribute('aria-expanded', 'false');
+          trigger.focus();
+        }
+      });
+    }
 
     topDoc.querySelectorAll('.popover-close-btn, .popover-done-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -1040,8 +1341,8 @@
     const displayUnit = topDoc.getElementById('weight-display-unit');
     const setUnit = (unit) => {
       if (displayUnit) displayUnit.innerText = unit;
-      if (btnG) btnG.classList.toggle('active', unit === 'g');
-      if (btnOz) btnOz.classList.toggle('active', unit === 'oz');
+      if (btnG) { btnG.classList.toggle('active', unit === 'g'); btnG.setAttribute('aria-pressed', unit === 'g' ? 'true' : 'false'); }
+      if (btnOz) { btnOz.classList.toggle('active', unit === 'oz'); btnOz.setAttribute('aria-pressed', unit === 'oz' ? 'true' : 'false'); }
       if (window._editingGearItemData) window._editingGearItemData.unit = unit;
       window._gearFieldsTouched = true;
     };
@@ -1050,19 +1351,28 @@
 
     topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(p => p.classList.remove('active'));
+        topDoc.querySelectorAll('.category-pills-row .cat-pill').forEach(p => {
+          p.classList.remove('active');
+          p.setAttribute('aria-pressed', 'false');
+        });
         pill.classList.add('active');
+        pill.setAttribute('aria-pressed', 'true');
         const catName = pill.getAttribute('data-cat');
         const catInput = topDoc.getElementById('edit-gear-category');
         if (catInput) catInput.value = catName;
         window._gearFieldsTouched = true;
+        window._gearManualCategory = true;
       });
     });
 
     topDoc.querySelectorAll('.wt-option').forEach(wt => {
       wt.addEventListener('click', () => {
-        topDoc.querySelectorAll('.wt-option').forEach(o => o.classList.remove('active'));
+        topDoc.querySelectorAll('.wt-option').forEach(o => {
+          o.classList.remove('active');
+          o.setAttribute('aria-pressed', 'false');
+        });
         wt.classList.add('active');
+        wt.setAttribute('aria-pressed', 'true');
         const wtCode = wt.getAttribute('data-wt');
         const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
         if (hiddenWt) hiddenWt.value = wtCode;
@@ -1072,8 +1382,12 @@
 
     topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(p => p.classList.remove('active'));
+        topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(p => {
+          p.classList.remove('active');
+          p.setAttribute('aria-pressed', 'false');
+        });
         pill.classList.add('active');
+        pill.setAttribute('aria-pressed', 'true');
         const tempVal = pill.getAttribute('data-temp');
         const tempInput = topDoc.getElementById('edit-gear-best-temp');
         if (tempInput) tempInput.value = tempVal;
@@ -1083,8 +1397,12 @@
 
     topDoc.querySelectorAll('.activity-pills-row .act-pill').forEach(pill => {
       pill.addEventListener('click', () => {
-        topDoc.querySelectorAll('.activity-pills-row .act-pill').forEach(p => p.classList.remove('active'));
+        topDoc.querySelectorAll('.activity-pills-row .act-pill').forEach(p => {
+          p.classList.remove('active');
+          p.setAttribute('aria-pressed', 'false');
+        });
         pill.classList.add('active');
+        pill.setAttribute('aria-pressed', 'true');
         const actVal = pill.getAttribute('data-act');
         const actInput = topDoc.getElementById('edit-gear-best-activity');
         if (actInput) actInput.value = actVal;
@@ -1099,6 +1417,7 @@
         const arrow = topDoc.getElementById('adv-toggle-arrow');
         if (drawer) {
           drawer.classList.toggle('open');
+          advToggle.setAttribute('aria-expanded', drawer.classList.contains('open') ? 'true' : 'false');
           if (arrow) arrow.innerText = drawer.classList.contains('open') ? '▲' : '▼';
         }
       });
@@ -1115,7 +1434,25 @@
         window._gearFieldsTouched = true;
         window.globalUpdateEditGearSaveButton();
       });
-      nameInputEl.addEventListener('blur', () => window.globalAutoRecommendGearFields());
+      // Blur auto-recommend stays SILENT (no toast) and only fires when the
+      // user hasn't manually picked a category — with the broadened matcher,
+      // tabbing out of the name field must never silently overwrite a
+      // deliberate category choice (AGENTS.md §5.2). The explicit Auto-Fill
+      // button always applies + toasts.
+      nameInputEl.addEventListener('blur', () => {
+        if (!window._gearManualCategory) window.globalAutoRecommendGearFields();
+      });
+    }
+
+    const saveBtnEl = topDoc.getElementById('edit-gear-save-btn');
+    if (saveBtnEl) saveBtnEl.addEventListener('click', () => window.globalSaveGearEdit());
+
+    // Tags: the inline input is wired here (no inline onkeydown handler).
+    const tagInputEl = topDoc.getElementById('edit-gear-tag-input');
+    if (tagInputEl) {
+      tagInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') window.globalHandleEditGearTagInput(e);
+      });
     }
 
     const form = topDoc.getElementById('gear-edit-form');
@@ -1133,19 +1470,34 @@
       });
     }
 
-    topDoc.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
-        topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
-      }
-    });
+    // Document-level listeners are bound ONCE (the modal re-renders its body
+    // on every open, so element-level listeners re-bind to fresh nodes, but
+    // topDoc listeners would otherwise accumulate per open — review follow-up).
+    if (!window._gearEditDocListenersBound) {
+      window._gearEditDocListenersBound = true;
+      topDoc.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
+          topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
+        }
+      });
 
-    topDoc.addEventListener('click', (e) => {
-      if (!e.target.closest('.popover-box') && !e.target.closest('.image-avatar-trigger') && !e.target.closest('.weight-popover-chip') && !e.target.closest('.link-attach-chip')) {
-        topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
-        topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
-      }
-    });
+      topDoc.addEventListener('click', (e) => {
+        if (!e.target.closest('.popover-box') && !e.target.closest('.image-avatar-trigger') && !e.target.closest('.weight-popover-chip') && !e.target.closest('.link-attach-chip')) {
+          topDoc.querySelectorAll('.popover-box').forEach(p => p.classList.remove('open'));
+          topDoc.querySelectorAll('.popover-anchor').forEach(a => a.style.zIndex = '');
+        }
+      });
+
+      // Tag ✕ buttons use delegation — the tag value travels in data-tag
+      // (never inside an inline handler, AGENTS.md §5.3).
+      topDoc.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('.tag-remove-btn');
+        if (removeBtn && removeBtn.getAttribute('data-tag') != null) {
+          window.globalRemoveEditGearTag(removeBtn.getAttribute('data-tag'));
+        }
+      });
+    }
 
     window.globalRenderEditGearTags();
     window.globalUpdateEditGearSaveButton();
@@ -1188,8 +1540,8 @@
       if (nameError) nameError.classList.add('visible');
       if (nameInput) {
         nameInput.focus();
-        nameInput.style.borderColor = 'var(--accent-red, #ff7675)';
-        setTimeout(() => { nameInput.style.borderColor = 'rgba(255,255,255,0.12)'; }, 1200);
+        nameInput.style.borderColor = 'var(--critical, #ef4444)';
+        setTimeout(() => { nameInput.style.borderColor = 'var(--border-strong, rgba(255,255,255,0.12))'; }, 1200);
       }
       return;
     }
@@ -1264,7 +1616,8 @@
         if (existing) existing.remove();
         const errEl = topDoc.createElement('div');
         errEl.id = 'emc-save-err';
-        errEl.style.cssText = 'flex: 1; font-size: 12px; color: var(--accent-red, #ff7675); align-self: center; line-height: 1.3;';
+        errEl.style.cssText = 'flex: 1; font-size: 12px; color: var(--critical, #ef4444); align-self: center; line-height: 1.3;';
+        errEl.setAttribute('role', 'alert');
         errEl.textContent = '⚠️ ' + msg;
         footer.insertBefore(errEl, footer.firstChild);
       }

@@ -172,7 +172,29 @@ export async function fetchNearbyLocations(
         }
 
         // Enrich first 5 items with wiki data for real images & descriptions
-        await _enrichWithWikipedia(items, 20);
+        await _enrichWithWikipedia(items, 20, lat, lon);
+
+        // Diagnostic (redacted): what the UI actually receives — raw count +
+        // per-item enrichment flags, never image URLs or wiki text bodies.
+        var wikiTagged = 0, withImage = 0, withDesc = 0;
+        for (var di = 0; di < items.length; di++) {
+          if (items[di].wiki) wikiTagged++;
+          if (items[di].image) withImage++;
+          if (items[di].desc) withDesc++;
+        }
+        logOperationalEvent({
+          event: 'discovery_fetch_ok',
+          code: 'OK',
+          data: {
+            category: category,
+            radius,
+            total: items.length,
+            wikiTagged,
+            withImage,
+            withDesc,
+            cached: false
+          }
+        });
 
         _cachePut(cacheKey, items);
         return items;
@@ -204,6 +226,11 @@ export {
   selectTagsForCategory,
   categorizeElement,
   mapElementToItem,
+  _regionLangFor,
+  _wikiLangFromUrl,
+  _wikiTitleFromUrl,
+  _searchWikipediaTitle,
+  _enrichWithWikipedia,
   _resetCacheForTesting,
   _cacheSize
 };
@@ -391,38 +418,95 @@ function categorizeElement(el) {
  * For items WITH a `wiki` URL and no existing `image`: calls getSummary().
  * For items WITHOUT a `wiki` URL: searches Wikipedia by location name.
  * Uses WikiService which has a 24h in-process cache.
+ *
+ * LANGUAGE-AWARE (2026-08 fix): every lookup resolves against the item's
+ * language Wikipedia — the wiki URL's lang when present (en.wikipedia.org,
+ * es.wikipedia.org, …), 'en' otherwise. Before this fix the search was
+ * hardcoded to en.wikipedia.org, so non-English POIs (e.g. Spanish molinos
+ * / lagunas) silently got NO image + NO description.
  */
-async function _enrichWithWikipedia(items, limit) {
+async function _enrichWithWikipedia(items, limit, scanLat, scanLon) {
   if (!items || !items.length) return;
+  // Region hint: when an item has no wiki URL we still know the scan
+  // center, so infer the likely language from the country (no extra
+  // network call). Non-English regions were previously searched only on
+  // en.wikipedia.org and silently produced NO image + NO description.
+  var regionLang = _regionLangFor(scanLat, scanLon) || 'en';
   var enriched = 0;
   for (var i = 0; i < items.length && enriched < limit; i++) {
     var item = items[i];
     if (item.image) continue;
     try {
+      var lang = regionLang;
       var title = null;
       if (item.wiki) {
         title = await _wikiTitleFromUrl(item.wiki);
+        lang = _wikiLangFromUrl(item.wiki) || lang;
       }
-      // No wiki tag → try searching Wikipedia by the location name
+      // No wiki tag → try searching Wikipedia by the location name in the
+      // region's language (the name comes from OSM data in the local tongue).
       if (!title && item.name) {
-        title = await _searchWikipediaTitle(item.name);
+        title = await _searchWikipediaTitle(item.name, lang);
+        // Cheap coverage fallback: a region-language miss retries English
+        // before giving up (e.g. an English-named trail in Spain).
+        if (!title && lang !== 'en') {
+          title = await _searchWikipediaTitle(item.name, 'en');
+        }
       }
       if (!title) continue;
-      var summary = await WikiService.getSummary(title);
+      var summary = await WikiService.getSummary(title, lang);
       if (summary) {
         if (summary.thumbnail) item.image = summary.thumbnail;
         if (summary.summary) item.desc = summary.summary;
         enriched++;
       }
     } catch (_) { /* best-effort per item */ }
+    // Wikipedia rate-limits the public APIs aggressively (verified live:
+    // "You are making too many requests to the API"). Space the calls out
+    // PER ATTEMPT (each attempt can issue 2–3 sequential requests:
+    // opensearch + summary, + a Wikidata fetch for Q-id wiki URLs).
+    if ((i + 1) % 3 === 0) {
+      await _sleep(600);
+    }
   }
 }
 
-/** Searches Wikipedia by name and returns the best-matching page title. */
-async function _searchWikipediaTitle(name) {
+/**
+ * Coarse country → language guess from coordinates (bounding boxes, no
+ * network). Only covers the most common hiking destinations so a wrong
+ * guess can't be harmful — English remains the global fallback.
+ */
+function _regionLangFor(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  // Switzerland first — it overlaps France/Germany/Italy boxes below.
+  if (lat >= 46.3 && lat <= 48.8 && lon >= 6.2 && lon <= 10.5) return 'de';
+  // Portugal before Spain (Spain's box starts at -6.9 so Porto/Galicia
+  // don't fall into it).
+  if (lat >= 36.9 && lat <= 42.2 && lon >= -9.5 && lon <= -6.9) return 'pt';
+  if (lat >= 36 && lat <= 43.8 && lon >= -6.9 && lon <= 3.3) return 'es';   // Spain
+  if (lat >= 41.3 && lat <= 51.1 && lon >= -5.1 && lon <= 8.2) return 'fr';  // France
+  if (lat >= 47.2 && lat <= 55.1 && lon >= 5.8 && lon <= 15.1) return 'de';  // Germany
+  if (lat >= 36.6 && lat <= 47.1 && lon >= 6.6 && lon <= 18.5) return 'it';  // Italy
+  return null;
+}
+
+function _sleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+/** Extracts the language code from a Wikipedia URL (en.wikipedia.org → 'en'). */
+function _wikiLangFromUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  var m = url.match(/^https?:\/\/([a-z]{2,3}(?:-[a-z]{2,4})?)\.wikipedia\.org\//i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** Searches Wikipedia (lang.wikipedia.org) by name → best-matching title. */
+async function _searchWikipediaTitle(name, lang) {
   try {
+    var language = (lang && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
     var encoded = encodeURIComponent(name);
-    var url = 'https://en.wikipedia.org/w/api.php?action=opensearch&search=' + encoded + '&limit=1&format=json&origin=*';
+    var url = 'https://' + language + '.wikipedia.org/w/api.php?action=opensearch&search=' + encoded + '&limit=1&format=json&origin=*';
     var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
     var resp = await fetchFn(url);
     if (!resp.ok) return null;
@@ -451,8 +535,12 @@ async function _wikiTitleFromUrl(url) {
       if (resp.ok) {
         var data = await resp.json();
         var entity = data && data.entities && data.entities[raw];
-        if (entity && entity.sitelinks && entity.sitelinks.enwiki) {
-          return entity.sitelinks.enwiki.title.replace(/ /g, '_');
+        if (entity && entity.sitelinks) {
+          // Prefer the language-matching sitelink; fall back to enwiki.
+          var lang = _wikiLangFromUrl(url);
+          var key = (lang && lang !== 'en') ? lang + 'wiki' : 'enwiki';
+          var link = entity.sitelinks[key] || entity.sitelinks.enwiki;
+          if (link) return link.title.replace(/ /g, '_');
         }
       }
     } catch (_) { /* fall through */ }

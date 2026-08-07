@@ -380,6 +380,12 @@ function minimalI18nDict() {
     'designer.when.title':       { en: 'When', es: 'Cuándo' },
     'designer.cond.title':       { en: 'Conditions', es: 'Condiciones' },
     'designer.strip.origin':     { en: 'Origin set', es: 'Origen fijado' },
+    'designer.where.origin.empty': { en: 'Set starting point', es: 'Fijar punto de partida' },
+    'designer.where.origin.aria': { en: 'Set origin location', es: 'Fijar ubicación de origen' },
+    'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
+    'designer.picker.origin.title': { en: 'Set starting point', es: 'Fijar punto de partida' },
+    'designer.picker.dest.title': { en: 'Set destination', es: 'Fijar destino' },
+    'designer.picker.stop.title': { en: 'Set stop', es: 'Fijar parada' },
   };
 }
 
@@ -456,6 +462,25 @@ async function runTests() {
       'designer.sticky.ready',
       'designer.sticky.toastPin',
       'designer.sticky.toastUnpin',
+      // Location pills + canonical picker surface (en/es for every key).
+      'designer.where.origin.empty',
+      'designer.where.origin.aria',
+      'designer.where.dest.empty',
+      'designer.where.dest.aria',
+      'designer.where.stop.empty',
+      'designer.where.stop.remove',
+      'designer.picker.origin.title',
+      'designer.picker.origin.sub',
+      'designer.picker.origin.apply',
+      'designer.picker.dest.title',
+      'designer.picker.dest.sub',
+      'designer.picker.dest.apply',
+      'designer.picker.stop.title',
+      'designer.picker.stop.sub',
+      'designer.picker.stop.apply',
+      'designer.picker.hint',
+      'designer.picker.close.aria',
+      'designer.picker.close.title',
     ];
     for (const key of requiredKeys) {
       const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
@@ -499,6 +524,16 @@ async function runTests() {
     t.assert(sb.canvas._innerHTML.includes('TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
     t.assert(sb.canvas._innerHTML.includes('CREAR VIAJE'), 'locale=es: action.create renders Spanish');
     t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP') === -1, 'locale=es does NOT leak English action.create');
+    // Where-section pills translate via data-i18n + tdResolveBadgeText resets.
+    const originPill = sb.canvas.querySelector('#td-pill-origin-text');
+    const destPill = sb.canvas.querySelector('#td-pill-dest-text');
+    t.assert(originPill && originPill.textContent === 'Fijar punto de partida',
+      'locale=es: origin pill empty label renders Spanish');
+    t.assert(destPill && destPill.textContent === 'Añadir destino (opcional)',
+      'locale=es: destination pill empty label renders Spanish');
+    const originBtn = sb.canvas.querySelector('#td-pill-origin');
+    t.assert(originBtn && originBtn.getAttribute('aria-label') === 'Fijar ubicación de origen',
+      'locale=es: origin pill aria-label renders Spanish');
   });
 
   // Group 5 — Completion gates CREATE TRIP aria-disabled.

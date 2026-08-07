@@ -243,6 +243,32 @@
 @keyframes discSpin{to{transform:rotate(360deg)}}
 .disc-search-overlay-text{font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--text-secondary,#94a3b8);text-align:center;line-height:1.5}
 .disc-search-overlay-sub{font-family:'Inter',sans-serif;font-size:11px;font-weight:500;color:var(--text-tertiary,#64748b)}
+/* Cancel (✕) button — top-right corner of the overlay (absolute, so it
+   escapes the centered flex column). 44×44px touch target; explicit
+   width/min-width/margin overrides neutralize the legacy unscoped
+   _forms.css `button { width:100%; margin-top:10px }` leak (AGENTS.md §5.2). */
+.disc-search-overlay-cancel{
+  position:absolute;top:12px;right:12px;
+  width:44px;height:44px;min-width:0;min-height:44px;margin:0;padding:0;
+  border:1px solid var(--border-mockup,rgba(255,255,255,0.12));
+  border-radius:12px;background:rgba(255,255,255,0.04);
+  color:var(--text-secondary,#94a3b8);font-size:15px;line-height:1;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  font-family:inherit;flex-shrink:0;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.disc-search-overlay-cancel:hover{
+  background:rgba(239,68,68,0.14);border-color:rgba(239,68,68,0.4);color:#fca5a5;
+}
+.disc-search-overlay-cancel:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.disc-search-overlay-cancel{transition-duration:.01ms}}
+/* Full-window variant — JS reparents the overlay to document.body on show
+   (the full panel lives inside the inspector sheet, whose transform +
+   backdrop-filter ancestors create a containing block that would trap a
+   position:fixed child inside the sheet). position:fixed + inset:0 covers
+   the whole viewport from the body context; radius dropped; z-index above
+   the inspector sheets (9000/9500) and shared modals, below toasts. */
+.disc-search-overlay--fullwindow{position:fixed;inset:0;border-radius:0;z-index:100000}
 
 /* ═══════════════════════════════════════════════════════════════════
    BULK BAR
@@ -253,7 +279,20 @@
   radial-gradient(140% 180% at 0% 0%,rgba(6,182,212,0.10),transparent 55%),
   radial-gradient(140% 180% at 100% 100%,rgba(167,139,250,0.12),transparent 55%),
   rgba(7,10,19,0.82);border:1px solid rgba(6,182,212,0.25);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.45),0 0 26px rgba(6,182,212,0.10);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}
-.disc-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800;flex:1}
+/* Bulk bar — uniform heights, vertical centering, ALWAYS one horizontal
+   row (mirrors the .fav-v2-full .panel-bulk-bar contract in
+   FavouritesPanel.css — see AGENTS.md §5.2 flex-row alignment). Browser
+   default margins on buttons push them off the flex center line, so every
+   child gets margin resets + explicit align-self centering. */
+.disc-full .panel-bulk-bar{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+.disc-full .panel-bulk-bar > *{margin-top:0;margin-bottom:0}
+.disc-full .panel-bulk-bar button,
+.disc-full .panel-bulk-bar select{margin:0}
+.disc-full .panel-bulk-bar .panel-bulk-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto}
+.disc-full .panel-bulk-bar .panel-bulk-actions > *{margin-top:0;margin-bottom:0}
+.disc-full .panel-bulk-bar .panel-btn{flex:0 0 auto;flex-shrink:0;width:auto;align-self:center;height:34px;min-height:34px;max-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;white-space:nowrap;box-sizing:border-box}
+.disc-full .panel-bulk-bar .panel-bulk-count{display:inline-flex;align-items:center;align-self:center;gap:6px;min-height:34px;flex:0 0 auto;white-space:nowrap;line-height:1}
+.disc-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800}
 .disc-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;font-size:14px}
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -291,6 +330,8 @@
 .disc-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:8px;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
 .disc-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
 .disc-detail-notes strong{color:var(--text-primary,#f8fafc)}
+.disc-detail-wiki-link{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;padding:8px 12px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;text-decoration:none;transition:all .15s ease;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.disc-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
 .disc-detail-actions{display:flex;flex-direction:column;gap:0;position:sticky;bottom:0;margin-top:auto;flex-shrink:0;background:rgba(7,10,19,0.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0;z-index:2;border-top:1px solid rgba(255,255,255,0.06)}
 .disc-detail-actions-primary{display:flex;flex-wrap:nowrap;gap:8px;padding:0 20px}
 /* Match Plan trip button (panel-btn-sm) to 42px icon-btn height */
@@ -365,10 +406,12 @@
 /* Description + notes — brighter cyan / white cards */
 .disc-detail-description{background:rgba(6,182,212,0.09);border-color:rgba(6,182,212,0.24);box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
 
-/* Description with image thumbnail — matches the grid-card imagery */
-.disc-detail-description--thumb{display:flex;align-items:flex-start;gap:12px;font-style:normal}
-.disc-detail-description--thumb p{flex:1;min-width:0;margin:0}
-.disc-detail-desc-thumb{width:56px;height:56px;border-radius:10px;flex-shrink:0;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,0.14);box-shadow:0 2px 10px rgba(0,0,0,0.25),inset 0 1px 0 rgba(255,255,255,0.08)}
+/* Category badge overlaid on the detail image — replaces the separate
+   description thumbnail (TODO: keep the category on the image itself and
+   save vertical space). Positioned bottom-left with a soft scrim so the
+   pill stays readable over any photo. */
+.disc-detail-img{position:relative}
+.disc-detail-img-cat{position:absolute;left:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;max-width:calc(100% - 20px);padding:5px 11px;border-radius:999px;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,0.35)}
 .disc-detail-notes{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);padding:12px 14px;margin-bottom:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.06)}
 .disc-detail-notes strong{color:var(--accent,#06b6d4)}
 
