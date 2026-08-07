@@ -319,11 +319,25 @@ var WHO_TEMPLATE = `
   </section>
   `;
 
+  // 15-min step options for the custom start-time picker (00:00 → 23:45).
+  var TD_TIME_OPTIONS_HTML = (function () {
+    var parts = [];
+    for (var h = 0; h < 24; h++) {
+      for (var m = 0; m < 60; m += 15) {
+        var hh = h < 10 ? '0' + h : '' + h;
+        var mm = m === 0 ? '00' : '' + m;
+        parts.push('<button type="button" class="td-time-picker-opt" role="option" data-time="' + hh + ':' + mm + '">' + hh + ':' + mm + '</button>');
+      }
+    }
+    return parts.join('');
+  })();
+
   // Timing panel — single-scroll right drawer for date + duration customization.
   var TIMING_PANEL_TEMPLATE = `
   <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true" hidden>
     <header class="td-picker-head">
-      <button type="button" class="td-picker-back-btn" id="td-timing-back" aria-label="Close timing panel">← Trip Timing</button>
+      <span class="td-picker-title">Trip Timing</span>
+      <button type="button" class="td-picker-close" aria-label="Close timing panel" title="Close">✕</button>
     </header>
 
     <div class="td-picker-body">
@@ -344,7 +358,20 @@ var WHO_TEMPLATE = `
           <button type="button" class="td-time-chip td-time-custom" data-time="custom" role="radio" aria-checked="false">⌨️ Custom</button>
         </div>
         <div class="td-time-custom-wrap" id="td-time-custom-wrap" hidden>
-          <input type="time" id="td-panel-start-time" class="td-form-input td-datetime-input" step="900" value="08:00">
+          <div class="td-time-picker" id="td-time-picker">
+            <button type="button" class="td-time-picker-btn" id="td-time-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Pick a start time">
+              <span class="td-time-picker-ico" aria-hidden="true">🕐</span>
+              <span class="td-time-picker-val" id="td-time-picker-val">08:00</span>
+              <span class="td-time-picker-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="td-time-picker-menu" id="td-time-picker-menu" role="listbox" aria-label="Start time" hidden="hidden">
+              <div class="td-time-picker-grid" id="td-time-picker-grid">${TD_TIME_OPTIONS_HTML}</div>
+              <div class="td-time-picker-free">
+                <span class="td-time-picker-free-ico" aria-hidden="true">⌨️</span>
+                <input type="time" id="td-panel-start-time" class="td-time-picker-native" step="900" value="08:00" aria-label="Enter a custom start time">
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Hidden combined ISO input for backward JS compat -->
@@ -1517,17 +1544,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
   canvasEl.innerHTML = localized;
 
-  // Wire the timing panel back button to close the panel.
-  var _tdTimingBack = canvasEl.querySelector('#td-timing-back');
-  if (_tdTimingBack) {
-    _tdTimingBack.addEventListener('click', function () {
-      var panel = document.getElementById('td-timing-panel');
-      if (panel) {
-        panel.setAttribute('hidden', '');
-        panel.setAttribute('aria-hidden', 'true');
-      }
-    });
-  }
+  // The timing panel's canonical ✕ close button is wired by
+  // tdWireTimingPanel (#td-timing-panel .td-picker-close → tdCloseTimingPanel).
 
   // Wire time chips: activate clicked chip, show custom time input only
   // when the "Custom" chip is selected.
@@ -1819,6 +1837,11 @@ function globalMountTripDesignerView(canvasEl, props) {
   var _unsub = tdStateStore.onChange(function () {
     tdScheduleInspectorRefresh(canvasEl);
     tdRefreshCompletion(canvasEl, tdGetState());
+    // The When chips are derived read-only from state, so EVERY state
+    // mutation (click, slider, preset, draft restore, Reset — current or
+    // future write paths) re-syncs them here: each group always keeps
+    // exactly one selected chip and can never drift to zero selection.
+    tdSyncWhenChips(canvasEl);
   });
   canvasEl._tdStateUnsub = _unsub;
 
@@ -1846,10 +1869,12 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Defer heavy init (localStorage reads, draft restoration, preset loading)
   // so the page renders first without freezing.
   setTimeout(function () {
-    // Set default start segment to NOW and refresh the summary.
-    if (state && !state.startDate) {
-      tdSetStartSegment(canvasEl, 'now');
-    } else if (state) {
+    // Always exactly one selected chip per When group, derived read-only
+    // from state (NOW for a fresh plan; the matching preset or CUSTOM for
+    // a restored draft — tdSetStartSegment would clobber a restored
+    // startDate, so the chips are synced without mutating state here).
+    if (state) {
+      tdSyncWhenChips(canvasEl);
       tdRefreshWhenSummary(canvasEl);
     }
 
@@ -3284,13 +3309,11 @@ function tdSaveTimingPanel(canvasEl) {
     var startInput = panel.querySelector('#td-panel-start');
     if (startInput && startInput.value) {
       tdSetField(canvasEl, 'startDate', startInput.value);
-      // Deactivate all preset start chips — user chose a custom date.
-      var startChips = canvasEl.querySelectorAll('[data-start-segment]');
-      for (var i = 0; i < startChips.length; i++) {
-        startChips[i].setAttribute('aria-pressed', 'false');
-      }
-      var customChip = canvasEl.querySelector('[data-start-segment="custom"]');
-      if (customChip) customChip.setAttribute('aria-pressed', 'true');
+      // Derive the start chip from the applied date instead of hard-coding
+      // CUSTOM: a preset time gets its own chip and the timing panel's
+      // NOW/Today/Tomorrow quick buttons map to their chips — the group is
+      // never left with zero selection (tdSyncWhenChips guarantees one).
+      tdSyncWhenChips(canvasEl);
     }
   }
 
@@ -3310,6 +3333,113 @@ function tdSaveTimingPanel(canvasEl) {
   tdRefreshWhenSummary(canvasEl);
   tdScheduleInspectorRefresh(canvasEl);
   tdCloseTimingPanel(canvasEl);
+}
+
+/**
+ * Canonical When-chip sync — every group ALWAYS has exactly one selected
+ * chip, derived read-only from state (never mutates state). This closes the
+ * "When section shows without selected elements" class of bugs: chips were
+ * only highlighted on click or on a fresh-plan mount, so a restored draft
+ * (startDate set), a non-preset duration (slider 1.5/4/14…), the timing
+ * panel's NOW/Today/Tomorrow quick buttons, and Reset all left one or both
+ * groups with zero selection.
+ *
+ * Start group: exact preset match (TODAY/TOMORROW/+2 carry canonical 08:00
+ * times) wins; a start pinned to "right about now" (within ±45 min — e.g.
+ * the NOW chip's now+5min value, or a draft that started moments ago) keeps
+ * NOW highlighted; an empty start means a fresh plan → NOW (the default);
+ * any other concrete date/time → CUSTOM.
+ *
+ * Duration group: exact preset match (0.25/1/2/3) wins; anything else
+ * (6h→0.25 is Quick; 1.5, 4, 5, 14 → no preset) → CUSTOM.
+ */
+function tdSyncWhenChips(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+
+  var startSegment = 'custom';
+  if (!state.startDate) {
+    startSegment = 'now';
+  } else {
+    // 1) "Right about now" first: a fresh plan / NOW click stores
+    //    now+5min, and TODAY's canonical 08:00 clamps to the same value
+    //    once 08:00 has passed — exact-matching today first would
+    //    mislabel a NOW start as TODAY after 08:00.
+    var storedMs = new Date(state.startDate).getTime();
+    if (!isNaN(storedMs) && Math.abs(Date.now() - storedMs) <= 45 * 60 * 1000) {
+      startSegment = 'now';
+    }
+    // 2) Exact preset match for date-pinned starts (TODAY/TOMORROW/+2
+    //    carry canonical 08:00 times).
+    if (startSegment === 'custom') {
+      var segChips = ['today', 'tomorrow', '+2'];
+      for (var s = 0; s < segChips.length; s++) {
+        if (state.startDate === tdStartISOForSegment(segChips[s])) {
+          startSegment = segChips[s];
+          break;
+        }
+      }
+    }
+  }
+  var startButtons = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
+  for (var b = 0; b < startButtons.length; b++) {
+    startButtons[b].setAttribute('aria-pressed',
+      startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
+  }
+
+  var dur = state.durationDays;
+  var durButtons = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  var presetMatched = false;
+  for (var d = 0; d < durButtons.length; d++) {
+    var chipVal = durButtons[d].getAttribute('data-duration-days');
+    var isPresetMatch = chipVal !== 'custom' && String(dur) === chipVal;
+    durButtons[d].setAttribute('aria-pressed', isPresetMatch ? 'true' : 'false');
+    if (isPresetMatch) presetMatched = true;
+  }
+  if (!presetMatched) {
+    for (var c2 = 0; c2 < durButtons.length; c2++) {
+      if (durButtons[c2].getAttribute('data-duration-days') === 'custom') {
+        durButtons[c2].setAttribute('aria-pressed', 'true');
+      }
+    }
+  }
+}
+
+// ── Custom start-time picker helpers ──────────────────────────────────
+// 15-min dropdown (00:00 → 23:45) + free-text input in the timing panel.
+// Menu visibility is tracked with the `hidden` attribute so it works in
+// every browser / embedded webview (AGENTS.md §5.2 keyboard operation).
+function tdPickerMenuOpen(canvasEl) {
+  var menu = canvasEl.querySelector('#td-time-picker-menu');
+  if (!menu) return false;
+  return menu.getAttribute('hidden') === null;
+}
+function tdOpenTimePicker(canvasEl) {
+  var menu = canvasEl.querySelector('#td-time-picker-menu');
+  var btn = canvasEl.querySelector('#td-time-picker-btn');
+  if (menu) menu.removeAttribute('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+}
+function tdCloseTimePicker(canvasEl) {
+  var menu = canvasEl.querySelector('#td-time-picker-menu');
+  var btn = canvasEl.querySelector('#td-time-picker-btn');
+  // hidden="hidden" (not the bare attribute) so the closed state is
+  // observable via getAttribute('hidden') in every DOM/mock (AGENTS.md).
+  if (menu) menu.setAttribute('hidden', 'hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function tdSetPickerValue(canvasEl, timeVal) {
+  var timeInput = canvasEl.querySelector('#td-panel-start-time');
+  if (timeInput) timeInput.value = timeVal;
+  var grid = canvasEl.querySelector('#td-time-picker-grid');
+  if (grid && typeof grid.querySelectorAll === 'function') {
+    var opts = grid.querySelectorAll('.td-time-picker-opt');
+    for (var oi = 0; oi < opts.length; oi++) {
+      var on = opts[oi].getAttribute('data-time') === timeVal;
+      opts[oi].setAttribute('aria-selected', on ? 'true' : 'false');
+      opts[oi].classList.toggle('active', on);
+    }
+  }
 }
 
 function tdSyncPanelFromState(canvasEl) {
@@ -3341,9 +3471,12 @@ function tdSyncPanelFromState(canvasEl) {
     if (customWrap) {
       if (matched) {
         customWrap.hidden = true;
+        tdCloseTimePicker(canvasEl);
       } else {
         customWrap.hidden = false;
         if (timeInput) timeInput.value = timeVal;
+        var pv = canvasEl.querySelector('#td-time-picker-val');
+        if (pv && timeVal) pv.textContent = timeVal;
       }
     }
   } else {
@@ -3356,6 +3489,9 @@ function tdSyncPanelFromState(canvasEl) {
     }
     var cw = canvasEl.querySelector('#td-time-custom-wrap');
     if (cw) cw.hidden = true;
+    var pv0 = canvasEl.querySelector('#td-time-picker-val');
+    if (pv0) pv0.textContent = '08:00';
+    tdCloseTimePicker(canvasEl);
   }
 
   var valEl = canvasEl.querySelector('#td-panel-duration-val');
@@ -3381,6 +3517,10 @@ function tdSyncPanelFromState(canvasEl) {
     var tickVal = parseFloat(ticks[k].getAttribute('data-val'));
     ticks[k].classList.toggle('active', tickVal === days);
   }
+
+  // Every state-sync pass also re-derives the When chips so the form's
+  // start/duration groups always show exactly one selected element.
+  tdSyncWhenChips(canvasEl);
 }
 
 function tdWireTimingPanel(canvasEl) {
@@ -3422,6 +3562,9 @@ function tdWireTimingPanel(canvasEl) {
     }
     var state = tdGetState();
     state.startDate = iso;
+    // Keep the form's start chips in sync (NOW/Today/Tomorrow from the
+    // timing panel must light their form chip, not leave it unselected).
+    tdSyncWhenChips(canvasEl);
     tdRefreshWhenSummary(canvasEl);
     tdRefreshDaylight(canvasEl);
     tdRefreshCompletion(canvasEl, state);
@@ -3498,14 +3641,14 @@ function tdWireTimingPanel(canvasEl) {
         // Activate clicked chip.
         chip.setAttribute('aria-checked', 'true');
         chip.classList.add('active');
-        // Show/hide custom time input.
+        // Show/hide custom time picker.
         var customWrap = canvasEl.querySelector('#td-time-custom-wrap');
-        var timeInput = canvasEl.querySelector('#td-panel-start-time');
         if (chip.classList.contains('td-time-custom')) {
           if (customWrap) customWrap.hidden = false;
-          if (timeInput) timeInput.focus();
+          tdOpenTimePicker(canvasEl);
         } else {
           if (customWrap) customWrap.hidden = true;
+          tdCloseTimePicker(canvasEl);
         }
         // Sync the combined input.
         if (typeof tdSyncDateInputs === 'function') tdSyncDateInputs();
@@ -3513,21 +3656,60 @@ function tdWireTimingPanel(canvasEl) {
     })(timeChips[tc]);
   }
 
-  // Wire the custom time input change.
+  // Wire the custom time input change (also drives the picker button label).
   var timeInput = canvasEl.querySelector('#td-panel-start-time');
-  if (timeInput) {
-    timeInput.addEventListener('change', function () {
-      // Ensure Custom chip is active when manual time is entered.
-      for (var tci = 0; tci < timeChips.length; tci++) {
-        timeChips[tci].setAttribute('aria-checked', 'false');
-        timeChips[tci].classList.remove('active');
-      }
-      var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
-      if (customChip) {
-        customChip.setAttribute('aria-checked', 'true');
-        customChip.classList.add('active');
-      }
-      tdSyncDateInputs();
+  function tdOnCustomTimeChange() {
+    // Ensure Custom chip is active when a manual time is entered/picked.
+    for (var tci = 0; tci < timeChips.length; tci++) {
+      timeChips[tci].setAttribute('aria-checked', 'false');
+      timeChips[tci].classList.remove('active');
+    }
+    var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
+    if (customChip) {
+      customChip.setAttribute('aria-checked', 'true');
+      customChip.classList.add('active');
+    }
+    // Reflect the value in the picker button label.
+    var pv = canvasEl.querySelector('#td-time-picker-val');
+    if (pv && timeInput && timeInput.value) pv.textContent = timeInput.value;
+    tdSyncDateInputs();
+  }
+  if (timeInput) timeInput.addEventListener('change', tdOnCustomTimeChange);
+
+  // ── Custom start-time picker (15-min step dropdown + free text) ─────
+  var pickerBtn = canvasEl.querySelector('#td-time-picker-btn');
+  var pickerMenu = canvasEl.querySelector('#td-time-picker-menu');
+  if (pickerBtn) {
+    pickerBtn.addEventListener('click', function () {
+      if (tdPickerMenuOpen(canvasEl)) tdCloseTimePicker(canvasEl);
+      else tdOpenTimePicker(canvasEl);
+    });
+    pickerBtn.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape') tdCloseTimePicker(canvasEl);
+    });
+  }
+  if (pickerMenu) {
+    // Option pick (delegated): every grid button carries data-time.
+    pickerMenu.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (!t || typeof t.getAttribute !== 'function') return;
+      var timeVal = t.getAttribute('data-time');
+      if (!timeVal) return;
+      tdSetPickerValue(canvasEl, timeVal);
+      tdOnCustomTimeChange();
+      tdCloseTimePicker(canvasEl);
+    });
+  }
+  if (canvasEl) {
+    // Close the dropdown when the user clicks anywhere outside it.
+    canvasEl.addEventListener('click', function (ev) {
+      if (!tdPickerMenuOpen(canvasEl)) return;
+      var t = ev && ev.target;
+      var inside = t && typeof t.closest === 'function' && t.closest('#td-time-picker');
+      if (!inside) tdCloseTimePicker(canvasEl);
+    });
+    canvasEl.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape') tdCloseTimePicker(canvasEl);
     });
   }
 
@@ -3702,9 +3884,22 @@ function tdSetDuration(canvasEl, days) {
   state.durationDays = days;
   // Sync aria-pressed on duration chips so all paths (click, slider, preset) highlight correctly
   var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  var presetMatched = false;
   for (var c = 0; c < chips.length; c++) {
     var chipDays = chips[c].getAttribute('data-duration-days');
-    chips[c].setAttribute('aria-pressed', String(days) === chipDays ? 'true' : 'false');
+    var isPresetMatch = chipDays !== 'custom' && String(days) === chipDays;
+    chips[c].setAttribute('aria-pressed', isPresetMatch ? 'true' : 'false');
+    if (isPresetMatch) presetMatched = true;
+  }
+  // Non-preset durations (slider values like 1.5 / 4 / 14, or Reset's 4d)
+  // always leave the CUSTOM chip selected — the duration group must never
+  // be left with no selection.
+  if (!presetMatched) {
+    for (var c2 = 0; c2 < chips.length; c2++) {
+      if (chips[c2].getAttribute('data-duration-days') === 'custom') {
+        chips[c2].setAttribute('aria-pressed', 'true');
+      }
+    }
   }
   const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
   const fill = canvasEl.querySelector('#td-duration-fill');
@@ -5302,6 +5497,11 @@ function tdClearForm(canvasEl) {
   for (let i = 0; i < presets.length; i++) presets[i].setAttribute('aria-pressed', 'false');
   const customPreset = canvasEl.querySelector('#td-presets [data-preset="custom"]');
   if (customPreset) customPreset.setAttribute('aria-pressed', 'true');
+
+  // Re-derive the When chips from the reset state (startDate '' → NOW;
+  // durationDays 4 matches no preset → CUSTOM) so the Reset never leaves
+  // a group unselected.
+  if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(canvasEl);
 
   // Refresh completion UI.
   tdRefreshCompletion(canvasEl, state);

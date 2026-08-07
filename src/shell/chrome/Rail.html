@@ -41,7 +41,8 @@
        the token-aware color-mix declaration below is progressive enhancement. */
     background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .13), transparent 34%), linear-gradient(180deg, rgba(22, 34, 54, .99), rgba(10, 16, 29, 1)) !important;
     background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent), transparent 34%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 98%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 99%, transparent)) !important;
-    border-right: 1px solid rgba(148, 163, 184, .2) !important;
+    border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    border-right: 1px solid color-mix(in srgb, var(--text-secondary, #94a3b8) 12%, transparent) !important;
     box-shadow: 20px 0 70px rgba(0, 0, 0, .18) !important;
     color: var(--palette-fg, #f8fafc) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
@@ -510,7 +511,9 @@
     padding: 12px 9px 12px !important;
     justify-content: flex-start !important;
     border: 1px solid rgba(85, 224, 177, .35) !important;
+    border-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 35%, transparent) !important;
     border-left-color: rgba(85, 224, 177, .35) !important;
+    border-left-color: color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 35%, transparent) !important;
     border-radius: 14px !important;
     background: linear-gradient(135deg, rgba(85, 224, 177, .18), rgba(56, 189, 248, .09) 70%, rgba(255, 255, 255, .03)) !important;
     background: linear-gradient(135deg, color-mix(in srgb, var(--shell-chroma, var(--accent, #06b6d4)) 18%, transparent), color-mix(in srgb, var(--accent-blue, #3b82f6) 9%, transparent) 70%, color-mix(in srgb, white 3%, transparent)) !important;

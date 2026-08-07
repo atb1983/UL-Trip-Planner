@@ -118,6 +118,18 @@ function buildMockCanvas() {
         this._nodeCache[attrFingerprint] = node;
         return node;
       }
+      // Timing-panel time chips: the active chip ([aria-checked="true"]) —
+      // used by tdSyncDateInputs to combine the date + picked start time.
+      if (/^#td-time-chips\s+\.td-time-chip\[aria-checked="true"\]$/i.test(selector)) {
+        const chipRe = /data-time="([^"]+)"[^>]*aria-checked="true"/g;
+        const cm = chipRe.exec(html);
+        if (!cm) return null;
+        const fp = 'data-time="' + cm[1] + '"';
+        if (this._nodeCache[fp]) return this._nodeCache[fp];
+        const node = makeMockNode(canvas, fp);
+        this._nodeCache[fp] = node;
+        return node;
+      }
       // Class selectors: .class or #id .class (return canvas-bound node).
       if (selector.indexOf('.') !== -1) {
         const cls = selector.replace(/.*\.([a-z0-9-]+)$/i, '$1');
@@ -168,6 +180,21 @@ function buildMockCanvas() {
           if (canvas._nodeCache[fp]) results.push(canvas._nodeCache[fp]);
           else { const n = makeMockNode(canvas, fp); canvas._nodeCache[fp] = n; results.push(n); }
         }
+      } else if (/^\.td-when-chip\[data-start-segment\]$/.test(selector)) {
+        // When-section Trip Start chips (NOW/TODAY/TOMORROW/+2/CUSTOM) —
+        // used by tdSetStartSegment + tdSyncWhenChips.
+        const re = /data-start-segment="(custom|now|today|tomorrow|\+2)"/g;
+        pushAll(re, function (m) { return 'data-start-segment="' + m[1] + '"'; });
+      } else if (/^#td-time-chips\s+\.td-time-chip$/.test(selector)) {
+        // Timing-panel Start Time chips (06:00 Dawn … 18:00 Sunset + Custom) —
+        // used by tdWireTimingPanel wiring + tdSyncPanelFromState.
+        const re = /data-time="(06:00|08:00|12:00|15:00|18:00|custom)"/g;
+        pushAll(re, function (m) { return 'data-time="' + m[1] + '"'; });
+      } else if (/^\.td-when-chip\[data-duration-days\]$/.test(selector)) {
+        // When-section Trip Duration chips (0.25/1/2/3/CUSTOM) —
+        // used by tdSetDuration + tdSyncWhenChips.
+        const re = /data-duration-days="(custom|0\.25|1|2|3)"/g;
+        pushAll(re, function (m) { return 'data-duration-days="' + m[1] + '"'; });
       }
       results.forEach = Array.prototype.forEach.bind(results);
       return results;
@@ -201,6 +228,7 @@ function makeMockNode(canvas, fingerprint) {
     _attrs: _attrs,
     _clickHandlers: {},
     _children: [],
+    dataset: {},  // tdOpenTimingPanel stamps _tdTimingWired on #td-timing-panel
     _style: {
       setProperty: function (name, value) { this[name] = value; },
     },
@@ -1019,6 +1047,156 @@ async function runTests() {
       'no hardcoded brand washes remain in the designer CSS');
     t.assert(!mjsSrc.includes('style.borderColor'),
       'no legacy JS-set search border — validation styling moved to the canonical SetLocationPicker (token-based .sl-loc-input.valid in SetLocationPicker.css)');
+  });
+
+  // Group 15 — When chips: every group ALWAYS has exactly one selected chip.
+  // Regression for "the When section sometimes shows without selected
+  // elements": chips were only highlighted on click or on a fresh-plan
+  // mount, so a restored draft (startDate set), a non-preset duration
+  // (e.g. 4d or 1.5d from the slider), and Reset all left one or both
+  // groups with zero selection. tdSyncWhenChips(canvasEl) now derives both
+  // groups read-only from state (never mutates it), and tdSetDuration falls
+  // back to the CUSTOM chip for non-preset values.
+  await tester.group('When chips: always exactly one selected per group', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const startChips = () => sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
+    const durChips = () => sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]');
+    const pressedCount = (list) => list.filter((n) => n.getAttribute('aria-pressed') === 'true').length;
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+
+    // (a) Fresh plan: exactly one selected per group — NOW + Quick (0.25).
+    t.assert(pressedCount(startChips()) === 1,
+      'fresh plan: exactly one start chip selected (got ' + pressedCount(startChips()) + ')');
+    t.assert(pressedCount(durChips()) === 1,
+      'fresh plan: exactly one duration chip selected (got ' + pressedCount(durChips()) + ')');
+    const nowChip = sb.canvas.querySelector('[data-start-segment="now"]');
+    const quickChip = sb.canvas.querySelector('[data-duration-days="0.25"]');
+    t.assert(nowChip && nowChip.getAttribute('aria-pressed') === 'true',
+      'fresh plan: NOW chip is the selected start (user: starts now ⇒ NOW pill selected)');
+    t.assert(quickChip && quickChip.getAttribute('aria-pressed') === 'true',
+      'fresh plan: Quick (2-3h) chip is the selected duration');
+
+    // (b) Restored draft — custom future start date + non-preset duration
+    //     (4d matches no preset chip). Open the timing panel via the CUSTOM
+    //     start chip click (tdSetStartSegment → tdOpenTimingPanel →
+    //     tdSyncPanelFromState → tdSyncWhenChips): both groups must settle
+    //     on exactly one chip, CUSTOM in both.
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2026-12-25T08:00';
+    st.durationDays = 4;
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    t.assert(pressedCount(startChips()) === 1,
+      'restored custom start: exactly one start chip selected (got ' + pressedCount(startChips()) + ')');
+    t.assert(sb.canvas.querySelector('[data-start-segment="custom"]').getAttribute('aria-pressed') === 'true',
+      'restored custom start date → CUSTOM start chip selected');
+    t.assert(pressedCount(durChips()) === 1,
+      'non-preset duration: exactly one duration chip selected (got ' + pressedCount(durChips()) + ')');
+    t.assert(sb.canvas.querySelector('[data-duration-days="custom"]').getAttribute('aria-pressed') === 'true',
+      'non-preset duration (4d) → CUSTOM duration chip selected');
+    t.assert(st.startDate === '2026-12-25T08:00',
+      'tdSyncWhenChips is read-only — restored startDate not clobbered');
+
+    // (c) Clicking a preset duration chip re-selects it (single-select).
+    const dayTrip = sb.canvas.querySelector('[data-duration-days="1"]');
+    click(dayTrip);
+    t.assert(pressedCount(durChips()) === 1,
+      'clicking Day Trip: exactly one duration chip selected');
+    t.assert(dayTrip.getAttribute('aria-pressed') === 'true',
+      'Day Trip chip selected after click');
+    t.assert(st.durationDays === 1, 'state.durationDays = 1 after Day Trip click');
+  });
+
+  // Group 16 — Timing panel header is canonical: a title + a right-aligned
+  // ✕ close button, NOT the legacy "← Trip Timing" back button. The close
+  // is wired by tdWireTimingPanel (#td-timing-panel .td-picker-close →
+  // tdCloseTimingPanel), so clicking it must close the panel.
+  await tester.group('Timing panel: canonical header (title + ✕ close)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const panel = sb.canvas.querySelector('#td-timing-panel');
+    t.assert(panel !== null, 'timing panel exists');
+
+    // (a) Legacy left-arrow back button is gone; canonical chrome present.
+    t.assert(!sb.canvas.querySelector('#td-timing-back'),
+      'legacy ← Trip Timing back button removed');
+    t.assert(sb.canvas.querySelector('.td-picker-title') !== null
+      && sb.canvas._innerHTML.indexOf('Trip Timing') !== -1,
+      'header shows the canonical Trip Timing title');
+    const close = sb.canvas.querySelector('#td-timing-panel .td-picker-close');
+    t.assert(close !== null, 'canonical ✕ close button present in the header');
+
+    // (b) Clicking ✕ closes the panel (tdCloseTimingPanel → aria-hidden).
+    (close._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(panel.getAttribute('aria-hidden') === 'true',
+      '✕ close marks the timing panel aria-hidden=true');
+  });
+
+  // Group 17 — Custom start-time picker: a 15-min step dropdown (00:00 →
+  // 23:45) with free-text entry preserved, replacing the bare type=time
+  // field. #td-panel-start-time keeps its value/change contract.
+  await tester.group('Timing panel: custom start-time picker (15-min dropdown + free text)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const menu = sb.canvas.querySelector('#td-time-picker-menu');
+    const btn = sb.canvas.querySelector('#td-time-picker-btn');
+    const pickerVal = sb.canvas.querySelector('#td-time-picker-val');
+    const timeInput = sb.canvas.querySelector('#td-panel-start-time');
+    const customChip = sb.canvas.querySelector('#td-time-chips .td-time-custom');
+
+    t.assert(btn && menu && pickerVal && timeInput && customChip,
+      'picker button/menu/value/time-input/custom-chip all mounted');
+    t.assert(btn.getAttribute('aria-haspopup') === 'listbox',
+      'picker button declares listbox popup (ARIA)');
+
+    // (a) The grid renders all 96 fifteen-minute options (00:00 → 23:45).
+    const menuHtml = menu ? (menu.innerHTML || '') : '';
+    const optCount = (menuHtml.match(/td-time-picker-opt/g) || []).length;
+    t.assert(optCount === 96, 'picker grid renders 96 fifteen-minute options (got ' + optCount + ')');
+    t.assert(menuHtml.indexOf('00:00') !== -1 && menuHtml.indexOf('23:45') !== -1,
+      'grid spans 00:00 through 23:45');
+    t.assert(sb.canvas._innerHTML.indexOf('td-time-picker-native') !== -1
+      && sb.canvas._innerHTML.indexOf('id="td-panel-start-time"') !== -1,
+      'free-text native time input preserved in the picker markup');
+
+    // (b) Menu starts closed; button toggles it open (hidden attr + ARIA).
+    t.assert(menu.getAttribute('hidden') !== null, 'picker menu starts closed');
+    btn._clickHandlers.click[0]();
+    t.assert(menu.getAttribute('hidden') === null, 'button click opens the picker menu');
+    t.assert(btn.getAttribute('aria-expanded') === 'true', 'aria-expanded reflects open state');
+
+    // (c) Picking an option applies the value, activates the Custom chip,
+    //     updates the button label, and closes the menu.
+    menu._clickHandlers.click[0]({
+      target: { getAttribute: function (name) { return name === 'data-time' ? '10:15' : null; } },
+    });
+    t.assert(timeInput.value === '10:15', 'option pick writes 10:15 into #td-panel-start-time');
+    t.assert(pickerVal.textContent === '10:15', 'option pick updates the picker button label');
+    t.assert(customChip.getAttribute('aria-checked') === 'true',
+      'option pick activates the Custom time chip');
+    t.assert(menu.getAttribute('hidden') !== null, 'option pick closes the menu');
+
+    // (d) Free text: typing a time syncs the label and keeps Custom active.
+    timeInput.value = '22:30';
+    timeInput._clickHandlers.change[0]();
+    t.assert(pickerVal.textContent === '22:30', 'free-text change updates the button label');
+    t.assert(customChip.getAttribute('aria-checked') === 'true',
+      'free-text entry keeps the Custom chip active');
+
+    // (e) Toggle closes again.
+    menu.removeAttribute('hidden');
+    btn._clickHandlers.click[0]();
+    t.assert(menu.getAttribute('hidden') !== null, 'button toggles the menu closed');
+    t.assert(btn.getAttribute('aria-expanded') === 'false', 'aria-expanded reflects closed state');
   });
 
   return tester.report();
