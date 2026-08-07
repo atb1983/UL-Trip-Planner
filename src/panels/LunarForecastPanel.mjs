@@ -28,7 +28,7 @@ var LU = function () { return window.LunarUtils; };
 // ── Pagination state (60-day window, persisted) ────────────────────
 var _lunarPageKey = 'lunar_page_offset';
 var _lunarDaysKey = 'lunar_page_days';
-var _homePollTimer = null;
+var _setlocStop = null;  // stop() from the canonical location-picker opener
 function _getLunarPageOffset() {
   try { return parseInt(localStorage.getItem(_lunarPageKey), 10) || 0; } catch (_) { return 0; }
 }
@@ -41,8 +41,8 @@ function _getLunarDays() {
 function _setLunarDays(v) {
   try { localStorage.setItem(_lunarDaysKey, String(v)); } catch (_) {}
 }
-function _clearHomePoll() {
-  if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
+function _stopSetlocPoll() {
+  if (_setlocStop) { _setlocStop(); _setlocStop = null; }
 }
 
 function _esc(s) {
@@ -177,7 +177,11 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var pageOffset = (props && typeof props.pageOffset === 'number') ? props.pageOffset : _getLunarPageOffset();
 
   // ── Condensed view ──
-  var html = '<div class="sheet-condensed" style="padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box;">';
+  // Layout lives in .lunar-sheet-condensed (CSS), NOT inline — an inline
+  // display:flex would beat the shell's fullscreen rule
+  // (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none })
+  // and show BOTH panes when the panel is expanded.
+  var html = '<div class="sheet-condensed lunar-sheet-condensed">';
   html += '<div style="position:relative;">'
     + '<div style="font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite">🌙</div>'
     + '<div class="panel-condensed-title">Lunar Forecast</div>'
@@ -552,21 +556,13 @@ function lunarForecastPanelMount(slotEl, props) {
   if (homeCta) {
     homeCta.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-        window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-        _clearHomePoll();
-        var prevHome = JSON.stringify(_readHomeLocation());
-        _homePollTimer = setInterval(function () {
-          var curHome = JSON.stringify(_readHomeLocation());
-          if (curHome !== prevHome) {
-            _clearHomePoll();
+      if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
+        if (_setlocStop) _setlocStop();
+        _setlocStop = window.globalOpenSetLocationSubpanel({
+          onHomeChange: function () {
             if (slotEl && slotEl.isConnected) lunarForecastPanelMount(slotEl, props);
-            return;
           }
-          if (!document.querySelector('[data-subpanel="set-location"]')) {
-            _clearHomePoll();
-          }
-        }, 500);
+        });
       }
     });
     homeCta.addEventListener('keydown', function (ev) {
@@ -876,7 +872,7 @@ function lunarForecastPanelMount(slotEl, props) {
   }
 }
 
-function lunarForecastPanelUnmount() { _clearHomePoll(); }
+function lunarForecastPanelUnmount() { _stopSetlocPoll(); }
 function lunarForecastPanelRefresh(slotEl, props) { lunarForecastPanelMount(slotEl, props); }
 
 var LunarForecastPanel = {

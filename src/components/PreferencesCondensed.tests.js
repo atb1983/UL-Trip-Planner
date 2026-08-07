@@ -102,7 +102,7 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['.pref-global-actions {\n          flex-wrap: wrap;', 'view rail flex wrapping contract'],
   ['align-content: center;', 'view rail centered flex lines'],
   ['--pref-search-control-height: 52px;', 'search row shared control height contract'],
-  ['.pref-search-row > .pref-search-input-wrap {', 'search row direct control sizing'],
+  ['.pref-search-row > .pref-search-input-wrap,', 'search row direct control sizing'],
   ['height: var(--pref-search-control-height);', 'search row control explicit height'],
   ['.pref-search-row .search-input-canonical {', 'search input row-scoped sizing'],
   ['height: 100%;', 'search input fills shared control height'],
@@ -224,19 +224,26 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
   ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid)']
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
-// Table view (the Grid/Table switcher + per-tier extension tables) was
-// removed entirely per user request — the extensions section is grid-only
-// now. Assert the whole surface (markup, renderer, CSS, persistence, and
-// wiring) stays gone.
-checkAbsent(component, 'pref-plugin-table', 'extension table markup/CSS fully removed');
-checkAbsent(component, 'data-pref-view-option', 'view option buttons fully removed');
-checkAbsent(component, 'pref-view-switcher', 'view switcher container fully removed');
-checkAbsent(component, 'data-view-mode=', 'view-mode attribute fully removed');
-checkAbsent(component, 'pref_view_mode', 'view-mode localStorage persistence fully removed');
-checkAbsent(component, 'wirePreferencesViewToggle', 'view toggle wiring fully removed');
-checkAbsent(component, 'wireExtensionsViewToggle', 'view toggle alias fully removed');
-checkAbsent(component, 'pref-plugin-table-status', 'extension table Status column never returns');
-checkAbsent(component, 'pref-plugin-table-status-heading', 'extension table Status heading never returns');
+// Grid/Table view switcher (rebuilt from scratch): a segmented control in
+// the search bar drives data-view-mode on .pref-root; table view renders
+// per-tier extension tables (icon | extension | category | tier | key | on)
+// and flattens the other sections into record rows. Pin the whole surface
+// (markup, renderer, CSS, persistence, and wiring).
+checkPresent(component, 'data-pref-view-switcher', 'top-level Preferences view switcher');
+checkPresent(component, 'data-pref-view-option="grid"', 'grid view option');
+checkPresent(component, 'data-pref-view-option="table"', 'table view option');
+checkPresent(component, 'data-view-mode="${__initialViewMode}"', 'persisted initial view mode');
+checkPresent(component, 'pref-view-switcher', 'view switcher chrome + CSS');
+checkPresent(component, 'pref_view_mode', 'view-mode localStorage persistence');
+checkPresent(component, 'wirePreferencesViewToggle', 'view toggle wiring');
+checkPresent(component, 'wireExtensionsViewToggle', 'legacy view handler alias');
+checkPresent(component, 'renderPluginTableRow', 'extension table-row renderer');
+checkPresent(component, 'pref-plugin-table-head', 'extension table header row');
+checkPresent(component, 'pref-plugin-table-row', 'extension table data rows');
+checkPresent(component, 'ext-table-pro', 'per-tier extension table id (Pro)');
+checkPresent(component, 'pref-plugin-table-configure', 'table-row Configure action');
+checkPresent(component, '.pref-root[data-view-mode="table"] .pref-plugin-category', 'table mode replaces category cards');
+checkPresent(component, 'role="columnheader"', 'table headers use columnheader semantics');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
@@ -309,17 +316,12 @@ checkAbsent(apiOverviewRenderer, 'data-copy-key=', 'inline API copy controls rem
   '.pref-root[data-view-mode="table"] .pref-card-grid',
   '.pref-root[data-view-mode="table"] .pref-api-key-grid',
   '.pref-root[data-view-mode="table"] .pref-tile-top',
-  '.pref-root[data-view-mode="table"] .pref-api-card',
-  '.pref-root[data-view-mode="table"] .pref-support-row',
-  '.pref-root[data-view-mode="table"] .pref-dev-actions',
-  '.pref-root[data-view-mode="table"] #ext-table',
   '.pref-root[data-view-mode="table"] .pref-api-overview-grid',
   '.pref-root[data-view-mode="table"] .pref-api-overview-card',
-  '.pref-root[data-view-mode="table"] [data-plugin-card]',
-  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top',
-  '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-actions',
-  '.pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-tile-footer'
-].forEach((marker) => checkAbsent(component, marker, 'global Table mode section layout (removed)'));
+  '.pref-root[data-view-mode="table"] .pref-support-row',
+  '.pref-root[data-view-mode="table"] .pref-dev-actions',
+  '.pref-root[data-view-mode="table"] .pref-dev-btn'
+].forEach((marker) => checkPresent(component, marker, 'global Table mode record-row layout'));
 
 const supportRendererStart = component.indexOf('function renderSupportPanel()');
 const supportRendererEnd = component.indexOf('\n  function renderSectionPanels(', supportRendererStart);
@@ -375,14 +377,12 @@ checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
   "'preferences.condensed.partial':",
   "'preferences.condensed.add':",
   "'preferences.units.open':",
-  "'preferences.apiKey.configure':"
+  "'preferences.apiKey.configure':",
+  "'preferences.view.grid':",
+  "'preferences.view.table':"
 ].forEach((marker) => {
   checkPresent(englishDictionary, marker, 'English compact Preferences translations');
   checkPresent(spanishDictionary, marker, 'Spanish compact Preferences translations');
 });
-checkAbsent(englishDictionary, "'preferences.view.grid':", 'removed Grid i18n key (en)');
-checkAbsent(englishDictionary, "'preferences.view.table':", 'removed Table i18n key (en)');
-checkAbsent(spanishDictionary, "'preferences.view.grid':", 'removed Grid i18n key (es)');
-checkAbsent(spanishDictionary, "'preferences.view.table':", 'removed Table i18n key (es)');
 
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

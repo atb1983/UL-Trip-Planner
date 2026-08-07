@@ -74,20 +74,6 @@
 .panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(6,182,212,0.30);padding-left:14px}
 
 
-/* ── Sync status badge ────────────────────────────────────────────── */
-.fav-v2-sync-badge{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;cursor:pointer;transition:all .2s ease;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-left:8px}
-.fav-v2-sync-badge:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18)}
-.fav-v2-sync-badge:active{transform:scale(0.93)}
-.fav-v2-sync-badge-inner{font-size:13px;font-weight:800;font-family:'Outfit',sans-serif;white-space:nowrap}
-.fav-v2-sync-badge--ok .fav-v2-sync-badge-inner{font-size:16px}
-.fav-v2-sync-badge--pending{background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.30);animation:syncBadgePulse 2s ease-in-out infinite}
-.fav-v2-sync-badge--pending .fav-v2-sync-badge-inner{color:var(--warning,#f59e0b);font-size:12px}
-.fav-v2-sync-badge--pending:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.45)}
-
-@keyframes syncBadgePulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0.20)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0.04)}}
-
-.fav-v2-layout-condensed .fav-v2-sync-badge{display:none}
-.fav-v2-layout-inspector .fav-v2-sync-badge{display:none}
 
 
 
@@ -105,7 +91,11 @@
 
 
 
-.fav-v2-full .panel-bulk-bar{position:sticky;bottom:16px;margin-top:16px;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}
+.fav-v2-full .panel-bulk-bar{position:sticky;bottom:16px;margin-top:16px;background:
+  linear-gradient(135deg,rgba(6,182,212,0.16),rgba(10,15,28,0.55) 45%,rgba(167,139,250,0.16)),
+  radial-gradient(140% 180% at 0% 0%,rgba(6,182,212,0.10),transparent 55%),
+  radial-gradient(140% 180% at 100% 100%,rgba(167,139,250,0.12),transparent 55%),
+  rgba(7,10,19,0.82);border:1px solid rgba(6,182,212,0.25);border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45),0 0 26px rgba(6,182,212,0.10);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}
 .fav-v2-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800;flex:1}
 .fav-v2-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:'Outfit',sans-serif;font-size:14px}
 
@@ -205,8 +195,7 @@
    own padding (fav-v2-detail has its own).  Do NOT set overflow:
    hidden — .fav-v2-detail's overflow-y:auto handles scrolling. */
 .insp-subpanel-overlay[data-subpanel="fav-detail"] .insp-subpanel-body,
-.insp-subpanel-overlay[data-subpanel="fav-edit"] .insp-subpanel-body,
-.insp-subpanel-overlay[data-subpanel="fav-setloc"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
+.insp-subpanel-overlay[data-subpanel="fav-edit"] .insp-subpanel-body{display:flex;flex-direction:column;padding:0}
 .fav-v2-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}
 .fav-v2-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}
 .fav-v2-detail-title{font-family:'Outfit',sans-serif;font-size:18px;font-weight:800}
@@ -214,7 +203,7 @@
 .fav-v2-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
 .fav-v2-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}
 .fav-v2-detail-stat-v{font-size:16px;font-weight:800;font-family:'Outfit',sans-serif}
-.fav-v2-detail-stat-v--accent{color:var(--accent,#06b6d4)}
+.fav-v2-detail-stat-v--coords{font-size:12px;line-height:1.4;font-family:'SF Mono','Fira Code','Consolas',monospace;color:var(--accent,#67e8f9)}
 .fav-v2-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}
 .fav-v2-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
 .fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
@@ -233,7 +222,7 @@
 .fav-v2-detail-map-preview:hover{border-color:rgba(6,182,212,0.45);box-shadow:0 8px 22px rgba(6,182,212,0.15)}
 .fav-v2-detail-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5));pointer-events:none;z-index:2}
 .fav-v2-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(transparent,rgba(7,10,19,0.85));border-radius:0 0 12px 12px;z-index:1}
-.fav-v2-detail-map-preview-coords{font-family:'Outfit',sans-serif;font-weight:800;font-size:13px;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
+.fav-v2-detail-map-preview-hint{font-family:'Outfit',sans-serif;font-weight:800;font-size:12px;letter-spacing:0.02em;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
 
 
 
@@ -435,8 +424,6 @@
    could collapse in the detail scroll view) */
 .fav-v2-detail-map-preview{min-height:200px;flex-shrink:0}
 
-/* Sync badge — matching lighter chrome */
-.fav-v2-sync-badge{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12)}
 
 /* ═══ Motion respect — kill the new effects too ═══ */
 @media (prefers-reduced-motion: reduce){

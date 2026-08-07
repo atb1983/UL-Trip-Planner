@@ -1127,7 +1127,7 @@
   var _locationUnsub = function() {};
   var _currentDayOffset = 0;
   var _currentView = 'full';
-  var _homePollTimer = null;
+  var _setlocStop = null;  // stop() from the canonical location-picker opener
 
   function _applyDisplayFilter(slotEl, display) {
     if (!slotEl || !display) return;
@@ -1148,25 +1148,13 @@
   }
 
   function _openSetLocationSubpanel(slotEl, props) {
-    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-      _clearHomePoll();
-      var prevHome = JSON.stringify(_readHomeLocation());
-      _homePollTimer = setInterval(function () {
-        var curHome = JSON.stringify(_readHomeLocation());
-        if (curHome !== prevHome) {
-          _clearHomePoll();
-          if (slotEl && slotEl.isConnected) mount(slotEl, props);
-          return;
-        }
-        if (!document.querySelector('[data-subpanel="set-location"]')) {
-          _clearHomePoll();
-        }
-      }, 500);
-    }
-  }
-  function _clearHomePoll() {
-    if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
+    if (typeof window === 'undefined' || typeof window.globalOpenSetLocationSubpanel !== 'function') return;
+    if (_setlocStop) _setlocStop();
+    _setlocStop = window.globalOpenSetLocationSubpanel({
+      onHomeChange: function () {
+        if (slotEl && slotEl.isConnected) mount(slotEl, props);
+      }
+    });
   }
   function mount(slotEl, props) {
     if (!slotEl) return;
@@ -1437,7 +1425,7 @@
 
   var SkytimePanel = {
     mount: mount,
-    unmount: function () { _locationUnsub(); _clearHomePoll(); _hideHourlyTooltip(); },
+    unmount: function () { _locationUnsub(); if (_setlocStop) { _setlocStop(); _setlocStop = null; } _hideHourlyTooltip(); },
     refresh: mount,
     getContent: function (props) { return _buildHtml(props); }
   };

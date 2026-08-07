@@ -172,6 +172,10 @@
 .lunar-condensed-emoji{font-size:24px;margin-bottom:3px;animation:lunarFloat 4s ease-in-out infinite}
 .lunar-dark-sky-row{display:flex;gap:8px;flex-wrap:wrap}
 .lunar-dark-sky-card-clickable{cursor:pointer}
+/* Condensed sheet layout — class-based so the shell's fullscreen rule
+   (.rail-sheet-wrapper.fullscreen .sheet-condensed { display:none }) can
+   hide this pane when the panel is expanded. NEVER set display inline. */
+.lunar-sheet-condensed{padding:16px 18px 20px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 
 /* ═════════════════════════════════════════════════════════════════════
    Full view root
