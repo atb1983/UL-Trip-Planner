@@ -323,6 +323,16 @@
     if (typeof globalShowToast === 'function') globalShowToast('⭐ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' unsaved.', 'info');
   }
 
+  /** Remove discovery places by id (bulk delete). Returns the remaining list. */
+  function _bulkDelete(ids) {
+    var idMap = {};
+    for (var di = 0; di < ids.length; di++) { idMap[ids[di]] = true; }
+    var places = _readPlaces().filter(function (p) { return !idMap[p.id]; });
+    _savePlaces(places);
+    if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+    return places;
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Build functions (canonical, using shared builders)
   // ═════════════════════════════════════════════════════════════════════
@@ -525,7 +535,16 @@
         '</div>' +
       '</div>';
 
-    var searchOverlayHtml = '<div class="disc-search-overlay" id="disc-search-overlay" role="status" aria-live="polite"><div class="disc-search-overlay-spinner" aria-hidden="true"></div><div class="disc-search-overlay-text" id="disc-search-overlay-text">Discovering nearby spots…</div><div class="disc-search-overlay-sub" id="disc-search-overlay-sub">Scanning peaks, lakes, campsites &amp; more</div></div>';
+    // Cancel (✕) button lets the user dismiss the scan overlay while the
+    // search runs. role="status"/aria-live live on the TEXT element (the
+    // only node whose content changes) so the button is not announced as
+    // part of a live region (AGENTS.md §5.2).
+    var searchOverlayHtml = '<div class="disc-search-overlay" id="disc-search-overlay">' +
+        '<button type="button" class="disc-search-overlay-cancel" id="disc-search-overlay-cancel" aria-label="Cancel discovery search" title="Cancel discovery search"><span aria-hidden="true">✕</span></button>' +
+        '<div class="disc-search-overlay-spinner" aria-hidden="true"></div>' +
+        '<div class="disc-search-overlay-text" id="disc-search-overlay-text" role="status" aria-live="polite">Discovering nearby spots…</div>' +
+        '<div class="disc-search-overlay-sub" id="disc-search-overlay-sub">Scanning peaks, lakes, campsites &amp; more</div>' +
+      '</div>';
 
     // No home base set — show a dedicated prompt to set one.
     if (!hasHome) {
@@ -633,6 +652,7 @@
       // ── Bulk bar ────────────────────────────────────────
       S.buildBulkBar('disc-bulk', '<button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ Save</button>' +
         '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ Unsave</button>' +
+        '<button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-delete-btn" id="disc-bulk-delete" type="button">🗑️ Delete</button>' +
         '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ Clear</button>') +
 
     '</div>';
@@ -753,10 +773,13 @@
     var imgSrc = place.image || _catImage(place.category, 0);
     var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
 
-    // Landscape image (uses Unsplash fallback if no explicit image)
+    // Landscape image (uses Unsplash fallback if no explicit image). The
+    // category badge overlays the image (per TODO: drop the separate
+    // description thumbnail and keep the category on the image itself).
+    var catBadgeHtml = '<div class="disc-detail-img-cat">' + ico + ' ' + _esc(place.category || 'Other') + '</div>';
     var imgHtml = hasImg
-      ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')"></div>'
-      : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + '</div>';
+      ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')">' + catBadgeHtml + '</div>'
+      : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + catBadgeHtml + '</div>';
 
     var detailHtml = '<div class="disc-detail">' +
       imgHtml +
@@ -781,17 +804,19 @@
         '<div class="disc-detail-map-overlay">' +
           '<span class="disc-detail-map-preview-coords">' + (place.lat != null ? place.lat.toFixed(4) : '—') + ', ' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</span>' +
         '</div>' +
-      '</a>' +
-      // ── Description (with image thumbnail when available, like grid cards) ──
-      (place.desc || place.description ? '<div class="disc-detail-description' + (hasImg ? ' disc-detail-description--thumb' : '') + '">'
-        + (hasImg ? '<span class="disc-detail-desc-thumb" style="background-image:url(\'' + _escUrl(imgSrc) + '\')" aria-hidden="true"></span>' : '')
+      '</a>' +      // ── Description (plain paragraph — the category lives on the image
+      //    badge and in the stats row, so no duplicated thumbnail / meta) ──
+      (place.desc || place.description ? '<div class="disc-detail-description">'
         + '<p>' + _esc(place.desc || place.description || '') + '</p>'
         + '</div>' : '') +
-      // ── Notes + meta ──
-      '<div class="disc-detail-notes">' +
-        '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +
-        (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
-      '</div>' +
+      // ── Notes ──
+      (place.notes ? '<div class="disc-detail-notes">'
+        + '<p>' + _esc(place.notes) + '</p>'
+        + '</div>' : '') +
+      // ── Wikipedia link (when the backend enrichment found a page) ──
+      (place.wikipedia && String(place.wikipedia).indexOf('http') === 0
+        ? '<a href="' + _esc(place.wikipedia) + '" target="_blank" rel="noopener noreferrer" class="disc-detail-wiki-link">📖 Wikipedia: ' + _esc(place.name || 'this location') + '</a>'
+        : '') +
       // ── Sticky actions bar (2 rows like Favourites) ──
       '<div class="disc-detail-actions">' +
         // Row 1: Plan trip + icon-only actions
@@ -968,18 +993,40 @@
         });
       }
 
-      // Map button → open MapView panel
+      // Map button → canonical read-only MapPanel (same route as the
+      // Favourites detail view and Discovery's own "Map all" — the legacy
+      // globalOpenMapView modal was unreliable here because the singleton
+      // modal can be parked inside a hidden inline container).
       var mapBtn = container.querySelector('.disc-detail-map-btn');
       if (mapBtn) {
         mapBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           var lat = parseFloat(mapBtn.getAttribute('data-lat'));
           var lon = parseFloat(mapBtn.getAttribute('data-lon'));
-          var name = mapBtn.getAttribute('data-name');
-          if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
-            window.globalOpenMapView(lat, lon, name);
-          } else if (typeof globalShowToast === 'function') {
-            globalShowToast('🌍 Opening ' + (name || 'location') + ' on map…', 'info');
+          var name = mapBtn.getAttribute('data-name') || '';
+          if (isNaN(lat) || isNaN(lon)) {
+            if (typeof globalShowToast === 'function') globalShowToast('No valid coordinates for this location.', 'warning');
+            return;
+          }
+          var points = [{ lat: lat, lon: lon, name: name, type: 'origin' }];
+          var mapProps = { lat: lat, lon: lon, name: name, waypoints: points, readOnly: true };
+          var opened = false;
+          try {
+            if (window.mapLeaflet && typeof window.mapLeaflet.openReadOnlyLocationsMap === 'function') {
+              opened = window.mapLeaflet.openReadOnlyLocationsMap(points, mapProps);
+            }
+          } catch (_) {}
+          // Defensive early-boot fallback: keep the same canonical Inspector
+          // route if mapLeaflet has not finished registering its helper.
+          if (!opened) {
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+                opened = window.globalRightInspector.mountPanel('map', mapProps, { push: true }) !== false;
+              }
+            } catch (_) {}
+          }
+          if (!opened && typeof globalShowToast === 'function') {
+            globalShowToast('Map view is not available.', 'warning');
           }
         });
       }
@@ -1377,6 +1424,7 @@
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
         .then(function (landmarks) {
+          _logDiscoveryResult('[DiscoveryPanel] refresh fetchNearbyLocations →', landmarks);
           if (!landmarks || !landmarks.length) {
             if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
             return;
@@ -1424,6 +1472,50 @@
   // ═════════════════════════════════════════════════════════════════════
   // mount / unmount / refresh
   // ═════════════════════════════════════════════════════════════════════
+
+  /** Redacted diagnostic for the server-side overpass-discovery response:
+   *  logs the raw count + per-item enrichment flags (image / description /
+   *  wiki link) WITHOUT leaking image URLs or wiki text bodies. Uses the
+   *  accepted console.warn channel so it's visible in the devtools console
+   *  while keeping user content out of logs. */
+  function _logDiscoveryResult(prefix, landmarks) {
+    if (!landmarks || !landmarks.length) {
+      console.warn(prefix + ' empty array (server returned nothing).');
+      return;
+    }
+    var withImage = 0, withDesc = 0, withWiki = 0;
+    for (var i = 0; i < landmarks.length; i++) {
+      if (landmarks[i].image) withImage++;
+      if (landmarks[i].desc) withDesc++;
+      if (landmarks[i].wiki) withWiki++;
+    }
+    var sample = landmarks.slice(0, 3).map(function (l) {
+      return l.name + ' [cat=' + l.category + ' image=' + (l.image ? 'yes' : 'no') + ' desc=' + (l.desc ? 'yes' : 'no') + ']';
+    }).join(' | ');
+    console.warn(prefix + ' ' + landmarks.length + ' item(s) — image:' + withImage + ' desc:' + withDesc + ' wiki:' + withWiki + ' | ' + sample);
+  }
+
+  /** Hide the search overlay and undo the full-window reparent. When shown,
+   *  the overlay is moved to document.body (+ .disc-search-overlay--fullwindow)
+   *  so it covers the whole window instead of the inspector sheet. On hide:
+   *   • if mount() re-rendered the panel, the slot holds a fresh overlay node
+   *     — drop the stale reparented one;
+   *   • otherwise (empty/error/offline path, no re-render) return it to its
+   *     original slot parent so the DOM stays consistent. */
+  function _hideSearchOverlay(overlay, slotEl) {
+    if (!overlay) return;
+    overlay.style.display = 'none';
+    overlay.classList.remove('disc-search-overlay--fullwindow');
+    if (typeof document === 'undefined' || !document.body || overlay.parentNode !== document.body) return;
+    if (slotEl && slotEl.isConnected && slotEl.querySelector('#disc-search-overlay')) {
+      overlay.remove();
+    } else if (overlay._discOriginalParent && overlay._discOriginalParent.isConnected) {
+      overlay._discOriginalParent.appendChild(overlay);
+      overlay._discOriginalParent = null;  // hygiene — don't retain the ref until the next show
+    } else {
+      overlay.remove();
+    }
+  }
 
   function mount(slotEl, props) {
     if (_setlocStop) { _setlocStop(); _setlocStop = null; }  // clean up orphaned polling from previous mounts
@@ -1540,7 +1632,9 @@
     // ── Select all + bulk ops ──────────────────────────────────
     S.wireSelectAll(slotEl, 'disc-select-all-cb', 'panel-card-chk', null, function (count, ids) {
       var bulkBar = slotEl.querySelector('#disc-bulk-bar');
-      var countEl = slotEl.querySelector('#disc-bulk-count');
+      // buildBulkBar('disc-bulk', …) emits the count span as #disc-bulk
+      // (NOT #disc-bulk-count) — matching id so the counter actually updates.
+      var countEl = slotEl.querySelector('#disc-bulk');
       if (bulkBar) bulkBar.style.display = count > 0 ? '' : 'none';
       if (bulkBar) bulkBar.classList.toggle('show', count > 0);
       if (countEl) countEl.textContent = String(count);
@@ -1584,8 +1678,36 @@
         if (bulkBar) { bulkBar.style.display = 'none'; bulkBar.classList.remove('show'); }
         var selectAll = slotEl.querySelector('#disc-select-all-cb');
         if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
-        var countEl = slotEl.querySelector('#disc-bulk-count');
+        var countEl = slotEl.querySelector('#disc-bulk');
         if (countEl) countEl.textContent = '0';
+      });
+    }
+
+    // Bulk delete (confirm dialog, then remove the selected places)
+    var bulkDeleteBtn = slotEl.querySelector('#disc-bulk-delete');
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.addEventListener('click', function () {
+        var chks = slotEl.querySelectorAll('.panel-card-chk.checked');
+        var ids = [];
+        for (var ci = 0; ci < chks.length; ci++) { ids.push(chks[ci].getAttribute('data-chk-id')); }
+        if (!ids.length) return;
+        function _doDelete() {
+          _bulkDelete(ids);
+          mount(slotEl, props);
+        }
+        if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: 'Delete ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '?',
+            message: 'These locations will be removed from your saved places.',
+            confirmLabel: 'Delete',
+            cancelLabel: 'Cancel',
+            iconHtml: '🗑️',
+            type: 'danger',
+            onConfirm: _doDelete
+          });
+        } else {
+          _doDelete();
+        }
       });
     }
 
@@ -1675,9 +1797,26 @@
         var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
         var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
 
-        // Show loading overlay — blocks all panel interaction
+        // Show loading overlay — blocks all panel interaction. Reparent to
+        // document.body + .disc-search-overlay--fullwindow so the overlay
+        // covers the WHOLE window: the full panel sits inside the inspector
+        // sheet, whose transform/backdrop-filter ancestors create a
+        // containing block that would otherwise trap a position:fixed child.
         var overlay = slotEl.querySelector('#disc-search-overlay');
-        if (overlay) overlay.style.display = 'flex';
+        if (overlay) {
+          overlay._discOriginalParent = overlay.parentNode;
+          if (document.body && overlay.parentNode !== document.body) {
+            document.body.appendChild(overlay);
+          }
+          overlay.classList.add('disc-search-overlay--fullwindow');
+          overlay.style.display = 'flex';
+          // Per-search cancel state lives on the NODE (not a closure) so the
+          // once-attached cancel listener (dataset.discCancelWired guard)
+          // always reads the CURRENT search's flag/timer — repeated
+          // cancel→search cycles reuse this node without a re-render.
+          overlay._discCancelled = false;
+          overlay._discProgressTimer = null;
+        }
         var overlayText = slotEl.querySelector('#disc-search-overlay-text');
         var overlaySub = slotEl.querySelector('#disc-search-overlay-sub');
 
@@ -1695,15 +1834,42 @@
           if (overlaySub) overlaySub.textContent = step.s;
           _progressIdx++;
         }, 1800);
+        if (overlay) overlay._discProgressTimer = _progressTimer;
 
         addBtn.disabled = true;
+
+        // Cancel (✕): dismiss the overlay, stop the progress messages, and
+        // abandon the scan. The in-flight RPC cannot be aborted from outside
+        // (API.rpc owns its AbortController), so once the node's _discCancelled
+        // flips any eventual result is DROPPED — no merge, no toast, no
+        // remount — and retries stop. Attach ONCE per node (dataset guard):
+        // cancelled searches don't re-render, so the same overlay node is
+        // reused by later searches and must not stack listeners.
+        var cancelBtn = overlay ? overlay.querySelector('#disc-search-overlay-cancel') : null;
+        if (cancelBtn && !cancelBtn.dataset.discCancelWired) {
+          cancelBtn.dataset.discCancelWired = '1';
+          cancelBtn.addEventListener('click', function () {
+            if (!overlay || overlay._discCancelled) return;
+            overlay._discCancelled = true;
+            if (overlay._discProgressTimer) { clearInterval(overlay._discProgressTimer); overlay._discProgressTimer = null; }
+            _hideSearchOverlay(overlay, slotEl);
+            addBtn.disabled = false;
+            if (typeof globalShowToast === 'function') globalShowToast('Search cancelled.', 'info');
+          });
+        }
 
         if (window.API && typeof window.API.rpc === 'function') {
           // Retry wrapper — intermittent NetworkErrors from Vite HMR or
           // server restart shouldn't kill the entire discovery scan.
           function _rpcWithRetry(attempt) {
+            if (overlay && overlay._discCancelled) {
+              // Cancelled — reject immediately instead of firing a fresh
+              // request (also covers cancel during the 1200ms retry backoff).
+              return Promise.reject(new Error('Discovery search cancelled'));
+            }
             return window.API.rpc('fetchNearbyLocations', home.lat, home.lon, false, radiusM, 'all')
               .catch(function (err) {
+                if (overlay && overlay._discCancelled) { throw err; }  // user cancelled — stop retrying, outer catch drops silently
                 if (attempt < 2 && err && err.name === 'TypeError' && err.message && err.message.indexOf('NetworkError') !== -1) {
                   // Clear progress timer so the retry message isn't overwritten
                   if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
@@ -1716,9 +1882,11 @@
           }
           _rpcWithRetry(0)
             .then(function (landmarks) {
+              if (overlay && overlay._discCancelled) return;  // user cancelled — drop the result
+              _logDiscoveryResult('[DiscoveryPanel] search fetchNearbyLocations →', landmarks);
               if (!landmarks || !landmarks.length) {
                 if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
-                if (overlay) overlay.style.display = 'none';
+                _hideSearchOverlay(overlay, slotEl);
                 addBtn.disabled = false;
                 return;
               }
@@ -1767,18 +1935,19 @@
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
+              if (overlay && overlay._discCancelled) return;  // user cancelled — no failure toast after dismissal
               console.warn('[DiscoveryPanel] Search failed:', err && err.message || err);
               if (typeof globalShowToast === 'function') globalShowToast('⚠️ Discovery failed — check your connection.', 'warning');
             })
             .finally(function () {
               if (_progressTimer) clearInterval(_progressTimer);
-              if (overlay) overlay.style.display = 'none';
+              _hideSearchOverlay(overlay, slotEl);
               addBtn.disabled = false;
             });
         } else {
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
           if (_progressTimer) clearInterval(_progressTimer);
-          if (overlay) overlay.style.display = 'none';
+          _hideSearchOverlay(overlay, slotEl);
           addBtn.disabled = false;
         }
       });

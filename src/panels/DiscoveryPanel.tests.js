@@ -80,6 +80,8 @@ function run() {
   t.assert(html.indexOf('30</strong>') !== -1, 'condensed radius reflects the persisted Discovery radius');
   t.assert(html.indexOf('role="button" tabindex="0" data-id="peak-1"') === -1, 'place rows do not create nested button semantics');
   t.assert(html.indexOf('panel.discovery.nearbyExplorer') === -1, 'translation keys are resolved before rendering');
+  t.assert(html.indexOf('disc-search-overlay-cancel') !== -1, 'search overlay includes a cancel (✕) button');
+  t.assert(html.indexOf('aria-label="Cancel discovery search"') !== -1, 'cancel button carries an accessible name');
 
   if (!t.report()) process.exit(1);
 }

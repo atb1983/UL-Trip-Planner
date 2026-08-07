@@ -36,6 +36,12 @@
   var STORAGE_KEY_PARTNERS = 'crew_partners_list';
   var USER_MEMBER_ID = '__self__';
 
+  // Editor callback hook: the Trip Designer (and any other caller) opens
+  // this panel's full add/edit form through window.globalOpenCrewMemberEditor
+  // and registers an onSaved callback so it can refresh after the member is
+  // persisted. Cleared once consumed (a member added, not per keystroke).
+  var _pendingEditorCallback = null;
+
   var PET_SIZES = ['small', 'medium', 'large'];
   var PET_WEIGHT_PRESETS = { small: 8, medium: 25, large: 50 };
   function _derivePetSize(weight) {
@@ -727,11 +733,12 @@
     return html;
   }
 
-  function _openEditPanel(member, preferredType) {
+  function _openEditPanel(member, preferredType, onSaved) {
     if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') {
       if (typeof window !== 'undefined' && window.globalShowToast) window.globalShowToast('Edit panel unavailable.', 'error');
       return;
     }
+    _pendingEditorCallback = (typeof onSaved === 'function') ? onSaved : null;
     var isNew = !member;
     if (isNew) {
       // Pre-fill new member data so adding is quicker: random image,
@@ -1332,6 +1339,13 @@
             }
           }
           _softRefresh();
+          // Fire the caller hook (e.g. Trip Designer refresh) once the member
+          // is persisted, then clear it — the callback is a one-shot.
+          if (_pendingEditorCallback) {
+            var cb = _pendingEditorCallback;
+            _pendingEditorCallback = null;
+            try { cb(saved); } catch (_) {}
+          }
           // Close the edit subpanel after save/add and show a brief toast
           if (window.globalShowToast) {
             window.globalShowToast(isNew ? '＋ ' + (saved.name || 'Member') + ' added to crew!' : '✓ Member updated.', 'success');
@@ -1647,6 +1661,18 @@
     });
   }
 
+  // ═══ Shared editor entry point ═══════════════════════════════════════
+  // The Trip Designer's "Add" tile and any other surface reuse THIS panel's
+  // full add/edit form (role, image, pet size, notes) so every writer emits
+  // the same member shape ({ memberId, type, name, role, emoji, imgUrl,
+  // weight, petSize, notes, isActive, sortOrder }) into the same stores
+  // (crew_explorers_list / crew_partners_list + saveCrewMember RPC).
+  // opts.onSaved(member) fires once after the member is persisted.
+  function globalOpenCrewMemberEditor(preferredType, opts) {
+    opts = opts || {};
+    _openEditPanel(null, preferredType || 'explorer', opts.onSaved);
+  }
+
   // ═══ Mount / Unmount ═══════════════════════════════════════════════════
 
   function mount(slotEl, props) {
@@ -1670,5 +1696,8 @@
   }
 
   var CrewPanel = { mount: mount, unmount: unmount };
-  if (typeof window !== 'undefined') window.CrewPanel = CrewPanel;
+  if (typeof window !== 'undefined') {
+    window.CrewPanel = CrewPanel;
+    window.globalOpenCrewMemberEditor = globalOpenCrewMemberEditor;
+  }
 })();

@@ -439,6 +439,12 @@ async function runTests() {
           'DiscoveryPanel exposes the show-all-on-map action');
         t.assert(/openReadOnlyLocationsMap/.test(discoverySrc),
           'DiscoveryPanel routes show-all-on-map through the shared helper');
+        // The detail-view map button must use the canonical read-only MapPanel
+        // route (not the legacy modal) — same pattern as Favourites + Map all.
+        t.assert(/disc-detail-map-btn/.test(discoverySrc)
+          && /mapLeaflet\.openReadOnlyLocationsMap/.test(discoverySrc)
+          && /globalRightInspector\.mountPanel\('map'/.test(discoverySrc),
+          'Discovery detail map button uses the canonical read-only MapPanel route');
         // DiscoveryPanel retains a guarded legacy fallback for environments
         // without the canonical helper (e.g. isolated/test contexts). The
         // contract is that any globalOpenMapView call must sit behind a
@@ -792,9 +798,16 @@ async function runTests() {
       && dataHtml.indexOf('stats-yearly-card') !== -1
       && dataHtml.indexOf('stats-longest-card') !== -1,
       'data path: charts grid, yearly totals and longest trips render');
-    t.assert(dataHtml.indexOf('nights') !== -1
-      && dataHtml.indexOf('>4</strong>') !== -1,
-      'data path: nights out (4) appear in the hero stats');
+    // The hero ring card is the level/progress anchor — the trips/km/elev
+    // numbers live in the 4-across mini tiles below it (no duplicated hero
+    // stats row). Nights out move to a 5th chip in the highlights strip so
+    // the metric is not lost.
+    t.assert(dataHtml.indexOf('stats-hero-stats') === -1,
+      'data path: hero no longer renders a duplicate stats row (mini tiles own the numbers)');
+    t.assert(dataHtml.indexOf('stats-mini-tiles') !== -1
+      && dataHtml.indexOf('Nights out') !== -1
+      && dataHtml.indexOf('>4</b>') !== -1,
+      'data path: mini tiles render; nights out surface in the highlights strip');
     t.assert(dataHtml.indexOf('88 km') !== -1 && dataHtml.indexOf('Alta Via') !== -1,
       'data path: longest trip surfaces in the highlights + longest list');
     t.assert(dataHtml.indexOf('stats-year-row') !== -1
@@ -827,14 +840,33 @@ async function runTests() {
       'notes card is lifted with an accent label');
     t.assert(/\.disc-detail-ico\{[^}]*background:linear-gradient\(135deg,rgba\(6,182,212,0.34\)/.test(reskin),
       'detail icon gets the stronger gradient + glow');
-    // Description thumbnail: when the place has an image, the description
-    // block shows a 56px rounded thumbnail beside the text (grid-card look).
-    t.assert(/\.disc-detail-desc-thumb\{[^}]*width:56px;height:56px/.test(reskin),
-      'description thumbnail rule exists (56px rounded, image-backed)');
+    // Category on the image: the detail photo carries an overlaid category
+    // badge (replaces the separate description thumbnail — saves height and
+    // keeps the category on the image itself, per the panel TODO).
+    t.assert(/\.disc-detail-img-cat\{[^}]*position:absolute/.test(reskin)
+      && /disc-detail-img\{position:relative\}/.test(discCss),
+      'category badge overlays the detail image (absolute, bottom-left)');
+    t.assert(/disc-detail-description--thumb/.test(discCss) === false
+      && /disc-detail-desc-thumb/.test(discCss) === false,
+      'the separate description thumbnail CSS was removed');
     const discSrc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
-    t.assert(/disc-detail-description' \+ \(hasImg \? ' disc-detail-description--thumb'/.test(discSrc)
-      && /disc-detail-desc-thumb/.test(discSrc),
-      'detail builder renders the description thumbnail only when an image is available');
+    t.assert(/disc-detail-img-cat/.test(discSrc)
+      && /' \+ _esc\(place\.category \|\| 'Other'\) \+ '<\/div>'/.test(discSrc),
+      'detail builder overlays the category badge on the image');
+    t.assert(discSrc.indexOf('disc-detail-description--thumb') === -1
+      && discSrc.indexOf('disc-detail-desc-thumb') === -1,
+      'detail builder no longer renders a description thumbnail');
+    t.assert(/\/\/ ── Notes ──/.test(discSrc)
+      && discSrc.indexOf('Category:</strong>') === -1,
+      'detail notes drop the duplicated Category line (already on the image + stats)');
+    // Wikipedia: the backend enrichment stores a real wiki URL; the detail
+    // view surfaces it as an explicit link (was only carried on the share
+    // button before — the TODO wanted the wiki info visible in the panel).
+    t.assert(/disc-detail-wiki-link/.test(discSrc)
+      && discSrc.indexOf('rel=\"noopener noreferrer\" class=\"disc-detail-wiki-link\"') !== -1,
+      'detail view renders a Wikipedia link when the place has a wiki URL');
+    t.assert(/\.disc-detail-wiki-link\{/.test(discCss),
+      'wiki link has a styled chip surface (accent border + glow hover)');
     // Bulk bar surface: same colorful glass as the Favourites bar — accent
     // washes over the glass base + cyan border + accent glow, never flat
     // near-black (parity with .fav-v2-full .panel-bulk-bar).
@@ -842,6 +874,19 @@ async function runTests() {
       && /\.disc-full \.panel-bulk-bar\{[^}]*border:1px solid rgba\(6,182,212,0\.25\)/.test(discCss)
       && !/\.disc-full \.panel-bulk-bar\{[^}]*background:rgba\(7,10,19,0\.78\)/.test(discCss),
       'Discovery bulk bar matches the colourful glass treatment (cyan/purple washes, cyan border, no flat black)');
+    // Bulk bar alignment: Favourites-style uniform heights + vertical
+    // centering for every child (buttons are pushed off the flex center
+    // line by legacy form margin leaks — AGENTS.md §5.2).
+    t.assert(/disc-full \.panel-bulk-bar\{flex-direction:row;align-items:center;justify-content:space-between/.test(discCss)
+      && /disc-full \.panel-bulk-bar \> \*\{margin-top:0;margin-bottom:0\}/.test(discCss)
+      && /disc-full \.panel-bulk-bar \.panel-btn\{[^}]*height:34px[^}]*align-items:center[^}]*justify-content:center/.test(discCss),
+      'Discovery bulk bar children are vertically centered with uniform heights');
+    // Bulk delete: the bar has a delete action wired to the shared confirm
+    // dialog, and the panel implements the _bulkDelete removal helper.
+    t.assert(/disc-bulk-delete/.test(discSrc)
+      && /function _bulkDelete\(ids\)/.test(discSrc)
+      && /globalShowConfirmDialogV2/.test(discSrc),
+      'Discovery supports bulk delete (bar button + helper + confirm dialog)');
   });
 
   // ─── Canonical SetLocationPicker component contract ────────────────
@@ -1045,6 +1090,34 @@ async function runTests() {
     const namedHtml = namedWin.SetLocationPanel.getContent({});
     t.assert(namedHtml.indexOf('Madrid &middot; 38.9839, -3.9305') !== -1,
       'a real place name still renders as "Name · coords"');
+  });
+
+  // ─── MapPanel home-name cleanup regression ─────────────────────────
+  // The map panel's condensed hero used to show the raw stored name plus a
+  // fake elevation ("(no-server-geocoder) 38.9839, -3.9305° · ~627 m").
+  // It must now strip the internal marker from the displayed name, show
+  // the clean coords (no elevation guess), and keep real names untouched.
+  await tester.group('MapPanel: no-server-geocoder name cleaned, no fake elevation', (t) => {
+    const readHome = (props) => ({
+      lat: typeof (props && props.lat) === 'number' ? props.lat : 38.9839,
+      lon: typeof (props && props.lon) === 'number' ? props.lon : -3.9305,
+      name: (props && props.name) || 'Ciudad Real, ES',
+    });
+    const win = loadPanel('MapPanel.mjs', {
+      mapLeaflet: { readHomeLocation: readHome, rescueMapModal: () => {} },
+    });
+    const html = win.MapPanel.getContent({
+      lat: 38.9839, lon: -3.9305, name: '(no-server-geocoder) 38.9839, -3.9305'
+    });
+    t.assert(html.indexOf('(no-server-geocoder)') === -1,
+      'MapPanel hero does not leak the internal (no-server-geocoder) marker');
+    t.assert(html.indexOf('~627') === -1 && html.indexOf('·') === -1,
+      'MapPanel hero no longer shows a fake elevation or degree-pair separator');
+    t.assert(html.indexOf('38.9839') !== -1 && html.indexOf('-3.9305') !== -1,
+      'MapPanel hero still shows the clean coordinate pair');
+    const namedHtml = win.MapPanel.getContent({ lat: 40.4, lon: -3.7, name: 'Madrid' });
+    t.assert(namedHtml.indexOf('Madrid') !== -1 && namedHtml.indexOf('40.4000') !== -1,
+      'a real place name renders unchanged with its coordinates');
   });
 
   // ─── Set Location add-mode regression ──────────────────────────────
@@ -1509,6 +1582,68 @@ async function runTests() {
     t.assert(bulkCountEl !== null, 'Bulk count element exists');
     t.assert(bulkCountEl && bulkCountEl.textContent === '2',
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
+  });
+
+  // ─── GearClosetPanel item detail panel mirrors the Add Gear dialog ────
+  // Clicking a gear card opens the inspector subpanel detail view. It must
+  // expose the SAME fields the Add Gear dialog (GearEditDialog) collects —
+  // product link, best-for-temp/activity, tags, notes & specs (desc) — plus
+  // the Edit action wired to that shared dialog.
+  await tester.group('GearClosetPanel: item detail panel mirrors the Add Gear dialog fields', (t) => {
+    let captured = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        {
+          id: '1', name: 'Tent', weight: 1200, category: 'Shelter', brand: 'Big Agnes',
+          url: 'https://store.example.com/tent', imgUrl: 'https://img.example.com/tent.jpg',
+          bestForTemp: 'range0_2', bestForActivity: 'hiking', tags: ['ultralight', 'waterproof'],
+          desc: 'R-value 4.5, includes pump sack', notes: 'pitch inner-first'
+        }
+      ],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { captured = { id: id, opts: opts }; }
+      }
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const card = slotEl.querySelector('.gc-card');
+    t.assert(card !== null, 'gear card rendered in the full view');
+    if (card) card.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+
+    t.assert(captured !== null, 'card click opens the inspector detail subpanel');
+    if (!captured) return;
+    t.assert(captured.id === 'gear-detail', 'detail opens under the gear-detail subpanel id');
+    const html = captured.opts.props.html;
+    t.assert(html.indexOf('Open product page') !== -1 && html.indexOf('rel="noopener noreferrer"') !== -1,
+      'detail shows a safe product-page link (http(s) only, rel noopener)');
+    t.assert(html.indexOf('🧊 0–2°C') !== -1, 'detail shows the best-for-temp label');
+    t.assert(html.indexOf('🏔️ Hiking') !== -1, 'detail shows the best-for-activity label');
+    t.assert(html.indexOf('sp-detail-tag') !== -1 && html.indexOf('ultralight') !== -1,
+      'detail renders tag chips');
+    t.assert(html.indexOf('Notes &amp; Specs') !== -1 && html.indexOf('includes pump sack') !== -1,
+      'detail shows desc as Notes & Specs (Add Gear dialog parity)');
+    t.assert(html.indexOf('data-gc-detail="edit"') !== -1, 'detail keeps the Edit action wired to the shared dialog');
+
+    // Negative path: a bare item (no url/tags/specs/desc) renders NO product
+    // link, NO tag chips, NO spec row and NO empty notes blocks.
+    let bare = null;
+    const bareWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '2', name: 'Stove', weight: 300, category: 'Cook System' }],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { bare = opts.props.html; }
+      }
+    });
+    const bareSlot = bareWin.document.createElement('div');
+    bareWin.document.body.appendChild(bareSlot);
+    bareWin.GearClosetPanel.mount(bareSlot);
+    const bareCard = bareSlot.querySelector('.gc-card');
+    if (bareCard) bareCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(bare !== null && bare.indexOf('Open product page') === -1 &&
+      bare.indexOf('sp-detail-tag') === -1 && bare.indexOf('Best For Temp') === -1 &&
+      bare.indexOf('Notes &amp; Specs') === -1,
+      'bare item renders no empty product-link / tags / spec / notes rows');
   });
 
   // ─── GearClosetPanel condensed read-only digest (2026-08) ─────────

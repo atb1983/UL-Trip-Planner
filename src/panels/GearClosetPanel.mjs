@@ -67,6 +67,28 @@
   // visible label; icon lookup stays tolerant of both spellings above.
   function _catLabel(cat) { var k = String(cat || '').trim(); return k === 'Water' ? 'Hydration' : k; }
 
+  // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
+  // (GearEditDialog) pill values so the item detail panel shows the SAME
+  // vocabulary the form uses.
+  var TEMP_LABELS = {
+    'any': '🌡️ Any Temp',
+    'range_gt18': '🔥 >18°C',
+    'range15_18': '☀️ 15–18°C',
+    'range12_15': '🍃 12–15°C',
+    'range8_12': '🌤️ 8–12°C',
+    'range5_8': '🥶 5–8°C',
+    'range2_5': '❄️ 2–5°C',
+    'range0_2': '🧊 0–2°C',
+    'range_lt0': '🏔️ <0°C'
+  };
+  var ACT_LABELS = {
+    'any': '🌟 Any Activity',
+    'hiking': '🏔️ Hiking',
+    'walk': '🚶 Walk',
+    'cycling': '🚴 Cycling',
+    'running': '🏃 Running'
+  };
+
   /* ── HTML builder ─────────────────────────────────────────────── */
   function _buildHtml() {
     var items = _readItems();
@@ -201,8 +223,9 @@
     // ═══════════════════════════════════════════════════════════════
     html += '<div class="sheet-full-only gc-v2-full">';
 
-    // Toolbar
-    html += '<div class="gc-toolbar">'
+    // Toolbar — only when the closet has items (the empty state owns its CTAs).
+    if (totalItems > 0) {
+      html += '<div class="gc-toolbar">'
       + '<div class="gc-toolbar-left">'
       +   '<div class="gc-toolbar-title">📦 Gear Closet</div>'
       +   '<div class="gc-toolbar-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
@@ -236,11 +259,11 @@
       + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
       + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
       + '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
-      + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
-      +     '</div>'
-      +   '</div>'
+      + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'      + '</div>'
+      + '</div>'
       + '</div>'
       + '</div>';
+    }
 
     if (totalItems > 0) {
       // Stat tiles
@@ -998,7 +1021,38 @@
     var imageVal = item.imgUrl
       ? '<button type="button" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" style="background:none;border:none;padding:0;font:inherit;color:var(--accent,#06b6d4);cursor:pointer;font-weight:700;">View Image</button>'
       : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>';
-    
+
+    // ── Add Gear dialog parity fields ──────────────────────────────────
+    // Product link: only http(s) URLs are rendered (never javascript:/data:)
+    // and the href/text are escaped (AGENTS.md §3.6).
+    var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
+    // Best-for-temp / activity — same pill vocabulary as the dialog. The row
+    // is hidden when BOTH carry the dialog default ('any') so a full
+    // 'Any Temp / Any Activity' row doesn't add height for every item that
+    // never set a specific spec.
+    var tempVal = item.bestForTemp ? (TEMP_LABELS[item.bestForTemp] || item.bestForTemp) : '';
+    var actVal = item.bestForActivity ? (ACT_LABELS[item.bestForActivity] || item.bestForActivity) : '';
+    var hasSpec = !!((item.bestForTemp && item.bestForTemp !== 'any') ||
+                     (item.bestForActivity && item.bestForActivity !== 'any'));
+    // Tags: stored as an array, or as a ';'/','-separated string (CSV export).
+    // Falsy entries are filtered in BOTH shapes so a stray '' never renders
+    // an empty chip.
+    var tagList = [];
+    if (Array.isArray(item.tags)) tagList = item.tags.filter(Boolean);
+    else if (typeof item.tags === 'string' && item.tags.trim()) tagList = item.tags.split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    // Notes & Specs (the dialog's desc field) + legacy separate notes.
+    var descVal = item.desc || item.description || '';
+    var notesVal = (item.notes && item.notes !== descVal) ? item.notes : '';
+
+    var tagsHtml = '';
+    if (tagList.length) {
+      var tagChips = '';
+      for (var tg = 0; tg < tagList.length; tg++) {
+        tagChips += '<span class="sp-detail-tag">' + _esc(tagList[tg]) + '</span>';
+      }
+      tagsHtml = '<div class="sp-detail-cell pp-mb12"><label>#️⃣ Tags</label><div class="val"><div class="sp-detail-tags">' + tagChips + '</div></div></div>';
+    }
+
     var html = '<div class="sp-detail-wrap">'
       + '<div class="sp-detail-hero">'
       +   '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
@@ -1013,10 +1067,17 @@
       +     '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
       +   '</div>'
       +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>📂 Category</label><div class="val">' + _esc(_catLabel(item.category || 'Other')) + '</div></div>'
       +     '<div class="sp-detail-cell"><label>🖼️ Image</label><div class="val">' + imageVal + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>🔗 Product Link</label><div class="val">' + (urlVal ? '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer">Open product page ↗</a>' : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>') + '</div></div>'
       +   '</div>'
-      +   (item.notes ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.4;">' + _esc(item.notes) + '</div></div>' : '')
+      // Best-for-temp + activity — mirrors the Add Gear dialog advanced specs
+      +   (hasSpec ? '<div class="sp-detail-row">'
+      +     '<div class="sp-detail-cell"><label>🌡️ Best For Temp</label><div class="val">' + _esc(tempVal || '—') + '</div></div>'
+      +     '<div class="sp-detail-cell"><label>🏃 Best For Activity</label><div class="val">' + _esc(actVal || '—') + '</div></div>'
+      +   '</div>' : '')
+      +   tagsHtml
+      +   (descVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
+      +   (notesVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
       +   '<div class="sp-detail-actions">'
       +     '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
       +     '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'

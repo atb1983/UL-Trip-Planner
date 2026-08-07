@@ -63,6 +63,21 @@
             </div>
           </div>
 
+          <!-- Replace-mode checkbox (Gear Closet import only) — sits at card
+               level so it stays visible on BOTH the upload view and the CSV
+               preview view. Pre-fills from the Gear Closet overflow-menu
+               checkbox (activeOptions.clearFirst) when that path opened the
+               dialog; applies to CSV imports AND Load Defaults. -->
+          <div id="onboarding-clear-first-wrap" style="display:none; margin:16px 0 0; padding:12px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px;">
+            <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:12px; color:#e8eef8; line-height:1.4;">
+              <input type="checkbox" id="onboarding-clear-first" style="width:16px; height:16px; accent-color:#e74c3c; flex-shrink:0; margin:2px 0 0; cursor:pointer;" />
+              <span>
+                <strong>🗑️ Delete current gear data after a successful import</strong>
+                <span style="display:block; font-size:11px; color:#a2b6d5; margin-top:2px;">Your existing gear items are removed and replaced by the imported data.</span>
+              </span>
+            </label>
+          </div>
+
           <!-- Preview & Verification View (Hidden initially) -->
           <div id="onboarding-import-preview-view" style="display:none;">
             <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center;">🔍 Verify Import Data</h3>
@@ -130,6 +145,24 @@
     document.body.insertAdjacentHTML('beforeend', overlayHTML);
     setupDragAndDropHandlers();
 
+    // Replace-mode checkbox — only the Gear Closet import gets it; the
+    // checked state pre-fills from activeOptions.clearFirst (the Gear Closet
+    // overflow-menu checkbox) when that path opened the dialog.
+    const clearFirstWrap = document.getElementById('onboarding-clear-first-wrap');
+    const clearFirstCb = document.getElementById('onboarding-clear-first');
+    if (clearFirstWrap) clearFirstWrap.style.display = (expectedType === 'gear') ? 'block' : 'none';
+    if (clearFirstCb) {
+      clearFirstCb.checked = !!(activeOptions && activeOptions.clearFirst);
+      // The checkbox stays visible on the CSV preview view — re-run the
+      // duplicate check when it changes so the summary matches the current
+      // replace-mode choice (the actual import re-reads it live regardless).
+      clearFirstCb.addEventListener('change', function () {
+        if (!currentParsed2D || !currentDbRows) return;
+        const previewView = document.getElementById('onboarding-import-preview-view');
+        if (previewView && previewView.style.display === 'block') verifyAndRenderPreview(currentDbRows);
+      });
+    }
+
     // TASK3: Esc-to-close + autofocus on Cancel so Enter dismisses (#task3 — onboarding-import-card UX).
     const overlay = document.getElementById('onboarding-import-overlay');
     if (overlay) {
@@ -158,6 +191,15 @@
     const cancelBtn = document.getElementById('onboarding-import-close-btn');
     if (cancelBtn) cancelBtn.style.display = '';
   };
+
+  /** Live read of the replace-mode checkbox. Falls back to the option the
+   *  Gear Closet overflow menu passed when it opened the dialog (the dialog
+   *  checkbox is initialized from it). Reading the live element lets the
+   *  user toggle the choice up until Import Now / Load Defaults runs. */
+  function isClearFirst() {
+    const cb = document.getElementById('onboarding-clear-first');
+    return cb ? cb.checked : !!(activeOptions && activeOptions.clearFirst);
+  }
 
   function setupDragAndDropHandlers() {
     const zone = document.getElementById('onboarding-drag-zone');
@@ -261,10 +303,10 @@
   }
 
   function verifyAndRenderPreview(dbRows) {
-    // "Remove existing data first" (replace mode): the category will be
+    // "Delete current gear data" (replace mode): the category will be
     // replaced by the uploaded file, so rows that match current DB entries
     // are NOT duplicates — only inside-file duplicates are skipped.
-    if (activeOptions && activeOptions.clearFirst) dbRows = [];
+    if (isClearFirst()) dbRows = [];
     const rawRows = currentParsed2D.slice(1);
     const headers = currentParsed2D[0].map(h => h.trim().toLowerCase());
 
@@ -411,6 +453,11 @@
     document.getElementById('onboarding-import-preview-view').style.display = 'none';
     if (progressContainer) progressContainer.style.display = 'block';
 
+    // The replace-mode choice is already captured above — hide the checkbox
+    // during the import so it can't be toggled mid-flight (restored on error).
+    const startClearWrap = document.getElementById('onboarding-clear-first-wrap');
+    if (startClearWrap) startClearWrap.style.display = 'none';
+
     const updateProgress = (percent, status) => {
       if (progressBar) progressBar.style.width = percent + "%";
       if (progressPercent) progressPercent.innerText = percent + "%";
@@ -425,10 +472,10 @@
       const uniqueNewRows = window._uniqueRowsToImport;
       let finalImportRows;
 
-      // "Remove existing data first" (Gear Closet overflow menu checkbox):
-      // skip the merge and replace the category entirely with the uploaded
-      // rows. Mirrors the Load Defaults path, which also wipes first.
-      const clearFirst = !!(activeOptions && activeOptions.clearFirst);
+      // "Delete current gear data" (replace mode, in-dialog checkbox): skip
+      // the merge and replace the category entirely with the uploaded rows.
+      // Mirrors the Load Defaults path, which also wipes first.
+      const clearFirst = isClearFirst();
 
       // If there is existing data in the database, merge it with the new unique rows.
       if (!clearFirst && currentDbRows && currentDbRows.length > 1) {
@@ -493,7 +540,7 @@
         // already routes through globalCloseOnboardingImportDialog via globalFinishImportFlow.
         const cancelBtn = document.getElementById('onboarding-import-close-btn');
         if (cancelBtn) cancelBtn.style.display = 'none';
-        const replaceMode = !!(activeOptions && activeOptions.clearFirst);
+        const replaceMode = clearFirst;
         document.getElementById('onboarding-results-text').innerHTML = replaceMode
           ? `Successfully replaced the category with <b>${window._successCount}</b> entries from the file.`
           : `
@@ -509,6 +556,9 @@
       // Fallback show upload screen again
       document.getElementById('onboarding-import-initial-view').style.display = 'block';
       if (progressContainer) progressContainer.style.display = 'none';
+      // Restore the replace-mode checkbox so the user can retry/change it.
+      const errClearWrap = document.getElementById('onboarding-clear-first-wrap');
+      if (errClearWrap) errClearWrap.style.display = (activeOptions && activeOptions.expectedType === 'gear') ? 'block' : 'none';
     }
   };
 
@@ -546,6 +596,9 @@
 
   window.globalHandleOnboardingDefault = async function() {
     const expectedType = activeOptions.expectedType || 'any';
+    // Capture the replace-mode choice BEFORE dismissing the dialog — the
+    // checkbox element is removed together with the overlay.
+    const clearFirst = isClearFirst();
     // Dismiss the dialog immediately as soon as we click the button
     window.globalCloseOnboardingImportDialog();
     if (typeof globalShowToast === 'function') globalShowToast("Loading default recommended data in the background...", "info");
@@ -554,8 +607,12 @@
     (async () => {
       try {
         if (expectedType === 'gear') {
+          // clearFirst (checked = replace, unchecked = merge) is handled
+          // inside globalImportDefaultGear — it clears the stale local caches
+          // in replace mode and merges into the existing Master Gear rows in
+          // merge mode, so the user's current gear survives an unchecked load.
           if (typeof window.globalImportDefaultGear === 'function') {
-            await window.globalImportDefaultGear();
+            await window.globalImportDefaultGear({ clearFirst: clearFirst });
           } else {
             // Fallback fetch. CSVs live in <project>/fixtures/, served at /fixtures/ via
             // express.static in server/server.js. Keep this path in lockstep with the

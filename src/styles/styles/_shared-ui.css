@@ -432,7 +432,9 @@
   display: block;
   box-sizing: border-box;
   padding: 12px 14px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent) 0%, color-mix(in srgb, var(--card, #111a2e) 85%, transparent) 40%, color-mix(in srgb, var(--accent-green, #10b981) 9%, transparent) 100%);
+  /* Deliberately more opaque than the mockup's translucent wash — the card
+     sits over the dashboard canvas and read as too transparent (TODO). */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent) 0%, color-mix(in srgb, var(--card, #111a2e) 96%, transparent) 40%, color-mix(in srgb, var(--accent-green, #10b981) 12%, transparent) 100%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);

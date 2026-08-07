@@ -501,13 +501,9 @@
       +       '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + prog.pct + '%;"></span></span></div>'
       :     '<div class="stats-hero-next stats-hero-next-max">\u{1F3C6} ' + _t('panel.stats.maxLevel', 'Max level reached') + '</div>')
       + '</div>'
-      + '<div class="stats-hero-stats">'
-      +   '<span>\u{1F389} <strong>' + stats.tripsCount + '</strong> ' + _t('panel.stats.trips', 'trips') + '</span>'
-      +   '<span>\u{1F4CF} <strong>' + stats.totalDistance + '</strong> km</span>'
-      +   '<span>\u26F0 <strong>' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> m</span>'
-      +   (stats.totalNights > 0 ? '<span>\u{1F3D5} <strong>' + stats.totalNights + '</strong> ' + _t('panel.stats.nights', 'nights') + '</span>' : '')
-      +   '<span>\u2696 <strong>' + stats.avgBaseWeight.toFixed(1) + '</strong> kg</span>'
-      + '</div>'
+      // NOTE: no stats row inside the hero — the 4-across mini tiles below
+      // already carry trips / km / elevation / weight (avoids duplicated
+      // numbers between the hero ring and the tile grid).
       + '</div>';
 
     // Mini tiles (4-across)
@@ -525,6 +521,7 @@
         + '<div class="stats-summary-item stats-ss-green"><span class="stats-ss-ico" aria-hidden="true">\u26F0</span><div class="stats-ss-body"><b>' + stats.avgElevPerTrip + ' m</b><span class="stats-ss-lbl">' + _t('panel.stats.avgElevPerTrip', 'Avg climb / trip') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-amber"><span class="stats-ss-ico" aria-hidden="true">\u{1F3C5}</span><div class="stats-ss-body"><b>' + (stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.bestMonth', 'Best month') + (stats.bestMonthKm > 0 ? ' \u00b7 ' + stats.bestMonthKm + ' km' : '') + '</span></div></div>'
         + '<div class="stats-summary-item stats-ss-purple"><span class="stats-ss-ico" aria-hidden="true">\u{1F97E}</span><div class="stats-ss-body"><b>' + (stats.longestTrip ? stats.longestTrip + ' km' : '\u2014') + '</b><span class="stats-ss-lbl">' + _t('panel.stats.longestTrip', 'Longest trip') + '</span></div></div>'
+        + (stats.totalNights > 0 ? '<div class="stats-summary-item stats-ss-cyan"><span class="stats-ss-ico" aria-hidden="true">\u{1F3D5}</span><div class="stats-ss-body"><b>' + stats.totalNights + '</b><span class="stats-ss-lbl">' + _t('panel.stats.nights', 'Nights out') + '</span></div></div>' : '')
         + '</div>';
     }
 

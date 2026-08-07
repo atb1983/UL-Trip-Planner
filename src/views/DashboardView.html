@@ -650,10 +650,20 @@
   }
 
   .pill.on {
-    background: rgba(6, 182, 212, 0.45);
+    /* Active filter — solid dark-glass surface like the inactive pills (the
+       bar reads as one control family) with a subtle cyan cast on top so
+       selection still pops; the accent border + white text + glow complete
+       the active signal (three non-color cues, not fill-only). */
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.18) 0%, rgba(6, 182, 212, 0.05) 100%), rgba(15, 23, 42, 0.85);
     border-color: var(--accent, #06b6d4);
     color: #ffffff;
     box-shadow: 0 0 16px rgba(6, 182, 212, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+
+  .pill.on:hover {
+    /* .pill:hover's 0.90 lift loses to .pill.on (later in cascade), so give
+       the active pill its own subtle hover bump. */
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.22) 0%, rgba(6, 182, 212, 0.08) 100%), rgba(15, 23, 42, 0.90);
   }
 
   .pill.on .cat-count {
@@ -694,6 +704,26 @@
     /* Bulletproof against the global button{width:100%} reset + flex
        shrink on tight bars (same defensive pattern as .pref-btn). */
     flex: 0 0 auto;
+    /* Match the filter pills' surface — the bar reads as one control family.
+       Solid dark glass + blur + border + pill radius, with the cyan accent
+       text keeping the CTA affordance. Higher specificity + later in the
+       cascade beats .ul-cta--primary's translucent 14% tint. */
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 99px;
+    color: var(--accent, #06b6d4);
+  }
+
+  .canvas-tools .ul-cta:hover {
+    background: rgba(15, 23, 42, 0.90);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    /* Filter pills don't lift on hover — keep the Customize pill in the
+       same family (base .ul-cta:hover's translateY is overridden here). */
+    transform: none;
   }
 
   /* Dense desktop controls use the 36px visual contract. On coarse

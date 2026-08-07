@@ -163,12 +163,12 @@ function tdRestorePresetsBannerState(canvasEl) {
       <div class="td-route-pills-row">
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
-          <span class="td-pill-text" id="td-pill-origin-text">Set starting point</span>
+          <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set starting point</span>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set destination location">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
-          <span class="td-pill-text" id="td-pill-dest-text">Add destination (optional)</span>
+          <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add destination (optional)</span>
         </div>
       </div>
       <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
@@ -630,52 +630,6 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
 </aside>
 `;
 
-var CREW_PACK_PANEL_TEMPLATE = `
-<aside id="td-crew-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Add Crew Member" hidden>
-  <header class="td-picker-head">
-    <div class="td-custom-head-title">
-      <span class="emoji">👥</span>
-      <span class="title">Add Explorer or Companion</span>
-    </div>
-  </header>
-  <div class="td-picker-body td-custom-pack-body">
-    <div class="td-custom-pack-card">
-      <div class="td-custom-field-group">
-        <label class="td-field-label" for="td-crew-name-input">Explorer Name</label>
-        <div class="td-custom-input-wrapper">
-          <span class="td-custom-input-icon" aria-hidden="true">👤</span>
-          <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
-        </div>
-      </div>
-
-      <div class="td-custom-field-group">
-        <label class="td-field-label" for="td-crew-weight-input">Body Weight (kg)</label>
-        <div class="td-custom-input-wrapper">
-          <span class="td-custom-input-icon" aria-hidden="true">⚖️</span>
-          <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
-        </div>
-      </div>
-
-      <div class="td-custom-field-group">
-        <label class="td-field-label">Avatar Emoji</label>
-        <div class="td-crew-emoji-chips" id="td-crew-emoji-selector">
-          <button type="button" class="active" data-emoji="🧑"><span class="ce-emoji">🧑</span> Explorer</button>
-          <button type="button" data-emoji="👩"><span class="ce-emoji">👩</span> Guide</button>
-          <button type="button" data-emoji="🏃"><span class="ce-emoji">🏃</span> Runner</button>
-          <button type="button" data-emoji="🧗"><span class="ce-emoji">🧗</span> Climber</button>
-          <button type="button" data-emoji="🐶"><span class="ce-emoji">🐶</span> Dog</button>
-          <button type="button" data-emoji="🐱"><span class="ce-emoji">🐱</span> Companion</button>
-          <button type="button" data-emoji="🎒"><span class="ce-emoji">🎒</span> Porter</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <footer class="td-custom-pack-actions">
-    <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-crew-pack-cancel">Cancel</button>
-    <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-crew-pack-save">✨ Add Member</button>
-  </footer>
-</aside>
-`;
 
 var    TRIPDESIGNER_TEMPLATE =
       '<div class="tripdesigner-view" id="tripdesigner-view">' +
@@ -710,8 +664,7 @@ var    TRIPDESIGNER_TEMPLATE =
   '</div>' +
   LOCATION_PICKER_TEMPLATE +
   TIMING_PANEL_TEMPLATE +
-  CUSTOM_PACK_PANEL_TEMPLATE +
-  CREW_PACK_PANEL_TEMPLATE;
+  CUSTOM_PACK_PANEL_TEMPLATE;
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
@@ -2309,7 +2262,7 @@ function tdRenderLocationPills(canvasEl, state) {
       originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
       pillOrigin.classList.add('filled');
     } else {
-      originText.textContent = 'Set starting point';
+      originText.textContent = tdResolveBadgeText('designer.where.origin.empty', 'Set starting point');
       pillOrigin.classList.remove('filled');
     }
   }
@@ -2325,7 +2278,7 @@ function tdRenderLocationPills(canvasEl, state) {
       destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
       pillDest.classList.add('filled');
     } else {
-      destText.textContent = 'Add destination (optional)';
+      destText.textContent = tdResolveBadgeText('designer.where.dest.empty', 'Add destination (optional)');
       pillDest.classList.remove('filled');
     }
   }
@@ -2351,7 +2304,7 @@ function tdRenderLocationPills(canvasEl, state) {
         epText.textContent = epDisplay.length > 22 ? epDisplay.substring(0, 21) + '…' : epDisplay;
         extraPills[ep].classList.add('filled');
       } else {
-        epText.textContent = 'Stop ' + (epIdx + 1);
+        epText.textContent = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(epIdx + 1));
         extraPills[ep].classList.remove('filled');
       }
     }
@@ -2370,10 +2323,12 @@ function tdAddExtraDestination(canvasEl) {
   pill.setAttribute('data-field', 'destination-' + idx);
   pill.setAttribute('tabindex', '0');
   pill.setAttribute('role', 'button');
+  var stopLabel = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(idx));
+  var removeStopLabel = tdResolveBadgeText('designer.where.stop.remove', 'Remove stop');
   pill.innerHTML =
     '<span class="td-pill-ico" aria-hidden="true">📍</span>' +
-    '<span class="td-pill-text">Stop ' + idx + '</span>' +
-    '<button type="button" class="td-pill-remove" aria-label="Remove stop" data-remove="' + destId + '">✕</button>' +
+    '<span class="td-pill-text">' + stopLabel + '</span>' +
+    '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
     '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
     '<input type="hidden" id="' + destId + '" />';
   container.appendChild(pill);
@@ -2416,7 +2371,7 @@ function tdRenumberExtraDestinations(canvasEl) {
   for (var i = 0; i < pills.length; i++) {
     var num = i + 1;
     var textEl = pills[i].querySelector('.td-pill-text');
-    if (textEl) textEl.textContent = 'Stop ' + num;
+    if (textEl) textEl.textContent = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(num));
     pills[i].setAttribute('data-field', 'destination-' + num);
     var input = pills[i].querySelector('input[type="hidden"]');
     if (input) {
@@ -2438,6 +2393,7 @@ function tdWireLocationPills(canvasEl) {
   // Origin pill: tap to open picker.
   var originPill = canvasEl.querySelector('#td-pill-origin');
   if (originPill) {
+    originPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.origin.aria', 'Set origin location'));
     originPill.addEventListener('click', function () {
       if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'origin');
     });
@@ -2452,6 +2408,7 @@ function tdWireLocationPills(canvasEl) {
   // Destination pill: tap to open picker.
   var destPill = canvasEl.querySelector('#td-pill-dest');
   if (destPill) {
+    destPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.aria', 'Set destination location'));
     destPill.addEventListener('click', function () {
       if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
     });
@@ -2524,13 +2481,17 @@ function _tdBuildLocationPickerHtml(field) {
   }
   var isOrigin = field === 'origin';
   var isDest = field === 'destination';
-  var title = isOrigin ? 'Set starting point' : (isDest ? 'Set destination' : 'Set stop');
+  var title = isOrigin
+    ? tdResolveBadgeText('designer.picker.origin.title', 'Set starting point')
+    : (isDest
+      ? tdResolveBadgeText('designer.picker.dest.title', 'Set destination')
+      : tdResolveBadgeText('designer.picker.stop.title', 'Set stop'));
   var icon = isOrigin ? '📍' : (isDest ? '🏁' : '🛤️');
   var sub = isOrigin
-    ? 'Where does your trip begin? Search, use your current location, or pick on the map.'
+    ? tdResolveBadgeText('designer.picker.origin.sub', 'Where does your trip begin? Search, use your current location, or pick on the map.')
     : (isDest
-      ? 'Where are you headed? Search, use your current location, or pick on the map.'
-      : 'Add a stop along the way. Search, use your current location, or pick on the map.');
+      ? tdResolveBadgeText('designer.picker.dest.sub', 'Where are you headed? Search, use your current location, or pick on the map.')
+      : tdResolveBadgeText('designer.picker.stop.sub', 'Add a stop along the way. Search, use your current location, or pick on the map.'));
   // Custom header: component header chrome + a close affordance (Escape also
   // closes the drawer). The old "← Pick Location" header is removed.
   var headerHtml =
@@ -2540,7 +2501,7 @@ function _tdBuildLocationPickerHtml(field) {
         '<div class="sl-title">' + title + '</div>' +
         '<div class="sl-sub">' + sub + '</div>' +
       '</div>' +
-      '<button type="button" class="td-loc-close" id="td-loc-close" aria-label="Close picker" title="Close">✕</button>' +
+      '<button type="button" class="td-loc-close" id="td-loc-close" aria-label="' + tdResolveBadgeText('designer.picker.close.aria', 'Close picker') + '" title="' + tdResolveBadgeText('designer.picker.close.title', 'Close') + '">✕</button>' +
     '</div>';
   return window.globalGetSetLocationPickerHtml({
     prefix: 'td-loc',
@@ -2550,8 +2511,12 @@ function _tdBuildLocationPickerHtml(field) {
     hasLocation: false,
     showEmptyState: false,
     startInEdit: true,
-    applyLabel: isOrigin ? 'Set as start' : (isDest ? 'Set as destination' : 'Set stop'),
-    hint: 'Type a place name or coordinates. Tap 📍 to use your current location.',
+    applyLabel: isOrigin
+      ? tdResolveBadgeText('designer.picker.origin.apply', 'Set as start')
+      : (isDest
+        ? tdResolveBadgeText('designer.picker.dest.apply', 'Set as destination')
+        : tdResolveBadgeText('designer.picker.stop.apply', 'Set stop')),
+    hint: tdResolveBadgeText('designer.picker.hint', 'Type a place name or coordinates. Tap 📍 to use your current location.'),
     rootClass: 'sl-root td-loc-root',
     headerHtml: headerHtml
   });
@@ -2817,16 +2782,48 @@ function tdWireCustomPackPanel(canvasEl) {
   }
 }
 
+function _tdMemberId(m) {
+  // Normalize the member id across shapes: CrewPanel members carry
+  // memberId (exp-*/prt-*), legacy designer entries carried id. Name is the
+  // last-resort key (self entry: '__self__' → name).
+  return m.memberId || m.id || m.name;
+}
+
+function _tdEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// Attribute-safe background for the avatar tile. CrewPanel members carry no
+// bg field, but legacy/self entries may — only allow a CSS gradient string
+// (the shape all writer code emits) and never raw quotes or url() injection.
+function _tdSafeBg(bg) {
+  if (typeof bg !== 'string') return '';
+  var trimmed = bg.trim();
+  if (!trimmed) return '';
+  if (trimmed.indexOf('linear-gradient(') !== 0 && trimmed.indexOf('radial-gradient(') !== 0) return '';
+  if (/["'\\<]/.test(trimmed)) return '';
+  return trimmed;
+}
+
 function tdRenderCrewMembers(canvasEl) {
   const container = canvasEl.querySelector('#td-crew-members-list');
   if (!container) return;
 
+  // Single source of truth = the same stores the Crew panel writes:
+  // crew_explorers_list + crew_partners_list (explorers first).
   var members = [];
   try {
-    var raw = window.localStorage && window.localStorage.getItem('crew_explorers_list');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) members = parsed;
+    var rawExp = window.localStorage && window.localStorage.getItem('crew_explorers_list');
+    if (rawExp) {
+      var exp = JSON.parse(rawExp);
+      if (Array.isArray(exp)) members = members.concat(exp);
+    }
+    var rawPrt = window.localStorage && window.localStorage.getItem('crew_partners_list');
+    if (rawPrt) {
+      var prt = JSON.parse(rawPrt);
+      if (Array.isArray(prt)) members = members.concat(prt);
     }
   } catch (_) {}
 
@@ -2837,32 +2834,51 @@ function tdRenderCrewMembers(canvasEl) {
     ];
   }
 
+  // Dedupe the self-entry: ModalsController seeds crew_explorers_list with
+  // the user under the placeholder id 'explorer_0', while CrewPanel also
+  // inserts the user as memberId '__self__' (which renders as id → name).
+  // Both are the same person, so the list would show them twice. Keep the
+  // first-seen real entry and drop the placeholder copy.
+  var seenNames = {};
+  members = members.filter(function (m) {
+    var nm = (m.name || '').trim();
+    if (!nm) return true;
+    var isPlaceholder = m.id === 'explorer_0' || m.memberId === 'explorer_0' || m.id === '__self__' || m.memberId === '__self__';
+    if (seenNames[nm] && isPlaceholder) return false;
+    seenNames[nm] = true;
+    return true;
+  });
+
   const state = tdGetState();
   const selectedIds = new Set();
-  if (state.crew) {
+  if (state.crew && state.crew.trim()) {
     state.crew.split(',').forEach(function (id) {
       if (id.trim()) selectedIds.add(id.trim());
     });
-  } else {
-    if (members[0]) {
-      var firstId = members[0].id || members[0].name;
-      selectedIds.add(firstId);
-      state.crew = firstId;
-    }
+  } else if (!state.crew && members[0]) {
+    // First mount: seed with the first member — unless the trip is a solo
+    // trip (crew='solo'), which is a mode, not a member id.
+    var firstId = _tdMemberId(members[0]);
+    selectedIds.add(firstId);
+    state.crew = firstId;
   }
 
   var html = '';
+  var fallbackBg = 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)';
   for (var i = 0; i < members.length; i++) {
     var m = members[i];
-    var id = m.id || m.name;
+    var id = _tdMemberId(m);
     var isSelected = selectedIds.has(id);
-    var bg = m.bg || 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)';
+    var bg = _tdSafeBg(m.bg) || fallbackBg;
     var weight = m.weight || 70;
     var emoji = m.emoji || (m.name ? m.name.charAt(0).toUpperCase() : '?');
+    var safeName = _tdEsc(m.name);
+    var safeId = _tdEsc(id);
+    var label = _tdEsc(m.name + ' - ' + weight + 'kg');
 
-    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + id + '" aria-label="' + m.name + ' - ' + weight + 'kg">'
+    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + safeId + '" aria-label="' + label + '">'
       + '<div class="avatar" style="background: ' + bg + ';">' + emoji + '</div>'
-      + '<div class="name">' + m.name + '</div>'
+      + '<div class="name">' + safeName + '</div>'
       + '<div class="weight">' + weight + 'kg</div>'
       + (isSelected ? '<div class="check">✓</div>' : '')
       + '</div>';
@@ -2883,7 +2899,7 @@ function tdRenderCrewMembers(canvasEl) {
 
   // Wire avatar click handlers
   members.forEach(function (m) {
-    const memberId = m.id || m.name;
+    const memberId = _tdMemberId(m);
     const el = canvasEl.querySelector('[data-id="' + memberId + '"]');
     if (el && typeof el.addEventListener === 'function') {
       el.addEventListener('click', function () {
@@ -2903,116 +2919,36 @@ function tdRenderCrewMembers(canvasEl) {
   const addBtn = canvasEl.querySelector('#td-add-crew-member');
   if (addBtn && typeof addBtn.addEventListener === 'function') {
     addBtn.addEventListener('click', function () {
-      tdOpenCrewPackPanel(canvasEl);
-    });
-  }
-}
-
-function tdOpenCrewPackPanel(canvasEl) {
-  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
-  if (!root) return;
-  var backdrop = root.querySelector('#td-custom-pack-backdrop');
-  var panel = root.querySelector('#td-crew-pack-panel');
-  if (!panel) return;
-  var nameInput = panel.querySelector('#td-crew-name-input');
-  if (nameInput) nameInput.value = '';
-  if (backdrop) backdrop.hidden = false;
-  panel.hidden = false;
-  panel.classList.add('open');
-  panel.setAttribute('aria-hidden', 'false');
-  if (nameInput) setTimeout(function () { try { nameInput.focus(); } catch (_) {} }, 100);
-}
-
-function tdCloseCrewPackPanel(canvasEl) {
-  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
-  if (!root) return;
-  var backdrop = root.querySelector('#td-custom-pack-backdrop');
-  var panel = root.querySelector('#td-crew-pack-panel');
-  if (panel) {
-    panel.classList.remove('open');
-    panel.setAttribute('aria-hidden', 'true');
-    setTimeout(function () { panel.hidden = true; }, 300);
-  }
-  if (backdrop) backdrop.hidden = true;
-}
-
-function tdWireCrewPackPanel(canvasEl) {
-  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
-  if (!root) return;
-  var closeBtn = root.querySelector('#td-crew-pack-close');
-  var cancelBtn = root.querySelector('#td-crew-pack-cancel');
-  var saveBtn = root.querySelector('#td-crew-pack-save');
-
-  if (closeBtn) closeBtn.addEventListener('click', function () { tdCloseCrewPackPanel(canvasEl); });
-  if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCrewPackPanel(canvasEl); });          var emojiOpts = root.querySelectorAll('#td-crew-emoji-selector button[data-emoji]');
-  for (var i = 0; i < emojiOpts.length; i++) {
-    (function (btn) {
-      btn.addEventListener('click', function () {
-        for (var j = 0; j < emojiOpts.length; j++) emojiOpts[j].classList.remove('active');
-        btn.classList.add('active');
-      });
-    })(emojiOpts[i]);
-  }
-
-  if (saveBtn) {
-    saveBtn.addEventListener('click', function () {
-      var nameInput = root.querySelector('#td-crew-name-input');
-      var weightInput = root.querySelector('#td-crew-weight-input');          var activeEmojiBtn = root.querySelector('#td-crew-emoji-selector button[data-emoji].active');
-
-      var name = nameInput ? nameInput.value.trim() : '';
-      if (!name) name = 'Explorer';
-      var weight = weightInput ? parseInt(weightInput.value, 10) : 70;
-      var emoji = activeEmojiBtn ? activeEmojiBtn.getAttribute('data-emoji') : '🧑';
-      var id = name.toLowerCase().replace(/[^a-z0-9]/g, '') || ('m_' + Date.now());
-
-      var gradients = [
-        'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)',
-        'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-        'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-        'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)'
-      ];
-      var bg = gradients[Math.floor(Math.random() * gradients.length)];
-
-      var newMember = { id: id, name: name, weight: weight, emoji: emoji, bg: bg };
-
-      var members = [];
-      try {
-        var raw = window.localStorage && window.localStorage.getItem('crew_explorers_list');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) members = parsed;
-        }
-      } catch (_) {}
-
-      members.push(newMember);
-      try {
-        if (window.localStorage) {
-          window.localStorage.setItem('crew_explorers_list', JSON.stringify(members));
-        }
-      } catch (_) {}
-
-      var state = tdGetState();
-      var selectedIds = new Set();
-      if (state.crew) {
-        state.crew.split(',').forEach(function (sid) { if (sid.trim()) selectedIds.add(sid.trim()); });
+      // Reuse the Crew panel's full add-member form (role, image, pet size,
+      // notes) so both surfaces write the same member shape to the same
+      // stores. On save, refresh the picker + state and select the member.
+      if (typeof window !== 'undefined' && typeof window.globalOpenCrewMemberEditor === 'function') {
+        window.globalOpenCrewMemberEditor('explorer', {
+          onSaved: function (saved) {
+            if (!saved) return;
+            var st2 = tdGetState();
+            var ids2 = new Set();
+            if (st2.crew) {
+              st2.crew.split(',').forEach(function (sid) { if (sid.trim()) ids2.add(sid.trim()); });
+            }
+            ids2.add(_tdMemberId(saved));
+            st2.crew = Array.from(ids2).join(',');
+            if (canvasEl) {
+              tdRenderCrewMembers(canvasEl);
+              tdRefreshCompletion(canvasEl, st2);
+              tdScheduleInspectorRefresh(canvasEl);
+            }
+          }
+        });
+        return;
       }
-      selectedIds.add(id);
-      state.crew = Array.from(selectedIds).join(',');
-
-      tdCloseCrewPackPanel(canvasEl);
-      if (canvasEl) {
-        tdRenderCrewMembers(canvasEl);
-        tdRefreshCompletion(canvasEl, state);
-        tdScheduleInspectorRefresh(canvasEl);
-      }
+      // No shared editor (isolated/legacy context) — nothing to open.
     });
   }
 }
 
 function tdWireWho(canvasEl) {
   tdRenderCrewMembers(canvasEl);
-  tdWireCrewPackPanel(canvasEl);
 }
 
 function tdSetupAiModal(canvasEl) {

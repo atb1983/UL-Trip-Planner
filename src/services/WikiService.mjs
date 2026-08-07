@@ -39,12 +39,12 @@ var wikiCache = _createTtlCache ? _createTtlCache() : {
 };
 var wikiSummaryInFlight = Object.create(null);
 
-function _cacheKeySearch(query) {
-  return 'wiki:search:' + String(query).toLowerCase().trim();
+function _cacheKeySearch(query, lang) {
+  return 'wiki:search:' + String(lang || 'en') + ':' + String(query).toLowerCase().trim();
 }
 
-function _cacheKeySummary(title) {
-  return 'wiki:summary:' + String(title).toLowerCase().trim();
+function _cacheKeySummary(title, lang) {
+  return 'wiki:summary:' + String(lang || 'en') + ':' + String(title).toLowerCase().trim();
 }
 
 export const WikiService = {
@@ -54,16 +54,19 @@ export const WikiService = {
    * Returns the first result URL string, or empty string on miss/failure.
    *
    * @param {string} query
+   * @param {string} [lang='en'] - Wikipedia language code; the opensearch
+   *   API is queried against lang.wikipedia.org.
    * @returns {string}
    */
-  search(query) {
+  search(query, lang) {
+    const language = (lang && typeof lang === 'string' && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
     if (!query || typeof query !== 'string') return '';
-    const cacheKey = _cacheKeySearch(query);
+    const cacheKey = _cacheKeySearch(query, language);
     const cached = wikiCache.get(cacheKey);
     if (cached !== null) return cached;
 
     const encodedQuery = encodeURIComponent(query);
-    const url = 'https://en.wikipedia.org/w/api.php?action=opensearch&search='
+    const url = 'https://' + language + '.wikipedia.org/w/api.php?action=opensearch&search='
       + encodedQuery + '&limit=1&format=json';
 
     try {
@@ -92,18 +95,22 @@ export const WikiService = {
    * Returns { summary, thumbnail, url } or null on miss/failure.
    *
    * @param {string} title
+   * @param {string} [lang='en'] - Wikipedia language code (e.g. 'es'). The
+   *   summary + thumbnail are fetched from lang.wikipedia.org; cache keys
+   *   include the language so en/es summaries never collide.
    * @returns {Promise<{summary: string, thumbnail: string, url: string}|null>}
    */
-  getSummary(title) {
+  getSummary(title, lang) {
+    const language = (lang && typeof lang === 'string' && /^[a-z]{2,3}(-[a-z]{2,4})?$/i.test(lang)) ? lang.toLowerCase() : 'en';
     if (!title || typeof title !== 'string') return Promise.resolve(null);
-    const cacheKey = _cacheKeySummary(title);
+    const cacheKey = _cacheKeySummary(title, language);
     const cached = wikiCache.get(cacheKey);
     if (cached === WIKI_SUMMARY_MISS) return Promise.resolve(null);
     if (cached !== null) return Promise.resolve(cached);
     if (wikiSummaryInFlight[cacheKey]) return wikiSummaryInFlight[cacheKey];
 
     const encoded = encodeURIComponent(title.replace(/\s+/g, '_'));
-    const url = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + encoded;
+    const url = 'https://' + language + '.wikipedia.org/api/rest_v1/page/summary/' + encoded;
 
     const doFetch = () => {
       // httpFetch server-side path (guarded — import was removed
