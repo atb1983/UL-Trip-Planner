@@ -420,6 +420,7 @@
 
     var previewMapTimer = null;
     var previewMapBooted = false;
+    var previewMapBootAttempts = 0;
     // GPS fallback + blur-close timers tracked so destroy() can cancel them.
     var gpsFallbackTimer = null;
     var blurCloseTimer = null;
@@ -708,30 +709,80 @@
       }
     }
 
+    // Bounded retry: the cold-start boot chain has several async hops
+    // (globalOpenMapView wrapper → FragmentLoader.mount → Leaflet CDN),
+    // and bootInlineMap returns null when a prerequisite isn't ready
+    // (e.g. the lazy map-view fragment hasn't mounted yet). We used to
+    // latch previewMapBooted BEFORE the boot fired, so a transient cold-
+    // start miss permanently dead-ended the preview — the 📍 placeholder
+    // rendered but the map never appeared, with no console trace. Now we
+    // only latch on a successful boot and retry a couple of times with
+    // backoff, logging every bail reason so a real failure is visible.
     function bootPreviewMap(name, lat, lon) {
       if (typeof window === 'undefined' || !window.mapLeaflet
-        || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
-      if (!_isMapPluginEnabled()) return;
+        || typeof window.mapLeaflet.bootInlineMap !== 'function') {
+        console.warn('[SetLocationPicker] map preview skipped — window.mapLeaflet.bootInlineMap unavailable');
+        return;
+      }
+      if (!_isMapPluginEnabled()) {
+        console.warn('[SetLocationPicker] map preview skipped — In-App Map plugin disabled');
+        return;
+      }
       if (previewMapBooted) return;
       var container = document.getElementById('map-inline-container');
-      if (!container || !container.isConnected) return;
-      previewMapBooted = true;
+      if (!container || !container.isConnected) {
+        console.warn('[SetLocationPicker] map preview deferred — #map-inline-container not in the DOM yet');
+        _retryPreviewMap(name, lat, lon);
+        return;
+      }
       var targetLat = lat, targetLon = lon, targetName = name || 'Home';
       clearTimeout(previewMapTimer);
       previewMapTimer = setTimeout(function () {
+        var fired = false;
         try {
-          window.mapLeaflet.bootInlineMap({
+          var p = window.mapLeaflet.bootInlineMap({
             home: { lat: targetLat, lon: targetLon, name: targetName },
             onReady: function () {
               var inner = document.getElementById(id('map-preview-inner'));
               if (inner) inner.style.display = 'none';
               var modal = document.getElementById('map-view-modal');
-              if (modal && modal.classList) modal.classList.remove('hidden');
+              if (!modal) {
+                // The shared modal can be missing if a panel teardown
+                // destroyed it without the rescue handshake — the next
+                // globalOpenMapView self-heals via FragmentLoader.remount.
+                console.warn('[SetLocationPicker] map boot completed but #map-view-modal missing');
+                return;
+              }
+              modal.classList.remove('hidden');
               centerPreviewMap(targetLat, targetLon);
             }
           });
-        } catch (_) {}
+          fired = !!p;
+        } catch (err) {
+          console.warn('[SetLocationPicker] map boot threw:', err && err.message ? err.message : err);
+        }
+        if (fired) {
+          previewMapBooted = true;
+          previewMapBootAttempts = 0;
+        } else {
+          // Boot bailed (prereq not ready / fragment cold-start miss) —
+          // retry with backoff instead of giving up silently.
+          _retryPreviewMap(targetName, targetLat, targetLon);
+        }
       }, 50);
+    }
+
+    function _retryPreviewMap(name, lat, lon) {
+      previewMapBootAttempts += 1;
+      if (previewMapBootAttempts > 2) {
+        console.warn('[SetLocationPicker] map preview gave up after ' + previewMapBootAttempts
+          + ' attempts — check the In-App Map plugin / connection');
+        return;
+      }
+      clearTimeout(previewMapTimer);
+      previewMapTimer = setTimeout(function () {
+        bootPreviewMap(name, lat, lon);
+      }, previewMapBootAttempts === 1 ? 400 : 900);
     }
 
     function centerPreviewMap(lat, lon) {
@@ -986,8 +1037,23 @@
         gpsFallbackTimer = null;
         blurCloseTimer = null;
         previewMapBooted = false;
+        previewMapBootAttempts = 0;
         if (window && window.mapLeaflet && typeof window.mapLeaflet.rescueMapModal === 'function') {
-          try { window.mapLeaflet.rescueMapModal(document.getElementById('shell-inspector')); } catch (_) {}
+          try {
+            // Rescue the shared modal from the picker's OWN inline
+            // container first: the owner tears this surface down by
+            // wiping the drawer's innerHTML (tdOpenLocationPicker), and
+            // when the preview booted the modal lives inside OUR
+            // #map-inline-container — NOT #shell-inspector, so the old
+            // single rescue call was a no-op here and the modal got
+            // destroyed with the drawer (only recovered later by the
+            // globalOpenMapView remount self-heal). rescueMapModal only
+            // moves the modal when container.contains(modal), so the
+            // inspector fallback stays harmless for other pickers.
+            var ownContainer = document.getElementById('map-inline-container');
+            if (ownContainer) window.mapLeaflet.rescueMapModal(ownContainer);
+            window.mapLeaflet.rescueMapModal(document.getElementById('shell-inspector'));
+          } catch (_) {}
         }
         if (_instances[prefix] === api) delete _instances[prefix];
       }

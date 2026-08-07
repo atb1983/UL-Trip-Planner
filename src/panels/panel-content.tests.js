@@ -960,6 +960,31 @@ async function runTests() {
       && /_instances\[prefix\] === api/.test(pickerSrc),
       'api.destroy clears the preview timer and deregisters the instance');
 
+    // Map-preview boot hardening (the "destination picker shows no map"
+    // fixes): the boot must retry with backoff instead of latching
+    // previewMapBooted before the boot fires (a transient cold-start miss
+    // used to permanently dead-end the preview), must log every bail
+    // reason, and destroy() must rescue the shared modal from the picker's
+    // OWN #map-inline-container before the owner wipes the drawer's
+    // innerHTML (rescue from #shell-inspector alone is a no-op there and
+    // lost the modal between drawer opens).
+    t.assert(/previewMapBootAttempts/.test(pickerSrc)
+      && /function _retryPreviewMap/.test(pickerSrc)
+      && /previewMapBooted = true;/.test(pickerSrc)
+      && /previewMapBootAttempts = 0;/.test(pickerSrc)
+      && /console\.warn\('\[SetLocationPicker\] map preview/.test(pickerSrc),
+      'bootPreviewMap logs bail reasons and only latches previewMapBooted after a successful boot (bounded retry)');
+    t.assert(/var ownContainer = document\.getElementById\('map-inline-container'\);/.test(pickerSrc)
+      && /window\.mapLeaflet\.rescueMapModal\(ownContainer\)/.test(pickerSrc),
+      'destroy rescues the shared modal from the picker own inline container (drawer-wipe safe)');
+
+    // mapLeaflet.bootInlineMap bails loudly instead of failing silently.
+    const leafletSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+    t.assert(/bootInlineMap bailed — window\.globalOpenMapView not available/.test(leafletSrc)
+      && /bootInlineMap bailed — #map-inline-container not in the DOM/.test(leafletSrc)
+      && /bootInlineMap threw:/.test(leafletSrc),
+      'bootInlineMap logs reason-aware warnings when it returns null');
+
     // No favourite/home WRITE knowledge in the component (hierarchy
     // guard). It READS favourite/discovery places for suggestion chips
     // (canonical, read-only) but never saves favourites or home.
@@ -1749,12 +1774,12 @@ async function runTests() {
     t.assert(fullHtml.indexOf('gc-ov-clear') !== -1, 'full view keeps the clear-first import checkbox');
   });
 
-  // ─── GearClosetPanel single Load Data entry point (2026-08) ───────
-  // The old pair (📥 Import CSV + ✨ Load Defaults) is now ONE 📥 Load Data
+  // ─── GearClosetPanel single Import Data entry point (2026-08) ─────
+  // The old pair (📥 Import CSV + ✨ Load Defaults) is now ONE 📥 Import Data
   // button that opens the import dialog (which offers CSV AND defaults). No
   // dead .gc-ov-defaults wiring remains, and both the ⋯ menu and the empty
-  // state render exactly one load button.
-  await tester.group('GearClosetPanel: single Load Data button replaces Import CSV + Load Defaults', (t) => {
+  // state render exactly one import button.
+  await tester.group('GearClosetPanel: single Import Data button replaces Import CSV + Load Defaults', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
     });
@@ -1768,8 +1793,8 @@ async function runTests() {
 
     t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'no separate Load Defaults button remains');
     t.assert((fullHtml.match(/gc-ov-import/g) || []).length === 1,
-      'exactly one Load Data button in the ⋯ overflow menu (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
-    t.assert(fullHtml.indexOf('📥 Load Data') !== -1, 'the menu button is labelled Load Data');
+      'exactly one Import Data button in the ⋯ overflow menu (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
+    t.assert(fullHtml.indexOf('📥 Import Data') !== -1, 'the menu button is labelled Import Data');
     t.assert(fullHtml.indexOf('✨ Load Defaults') === -1, 'no old ✨ Load Defaults label remains');
 
     // The panel source no longer wires a one-shot .gc-ov-defaults handler.
@@ -1778,8 +1803,8 @@ async function runTests() {
       'the one-shot defaults handler is removed (defaults live inside the import dialog)');
   });
 
-  // Empty state: exactly one Load Data action in the actions row.
-  await tester.group('GearClosetPanel: empty state offers a single Load Data action', (t) => {
+  // Empty state: exactly one Import Data action in the actions row.
+  await tester.group('GearClosetPanel: empty state offers a single Import Data action', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
@@ -1788,7 +1813,7 @@ async function runTests() {
     const fullStart = html.indexOf('class="sheet-full-only');
     const fullHtml = html.slice(fullStart);
     t.assert((fullHtml.match(/gc-ov-import/g) || []).length === 1,
-      'empty state has one Load Data button (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
+      'empty state has one Import Data button (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
     t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'empty state has no Load Defaults button');
   });
 
@@ -1828,7 +1853,7 @@ async function runTests() {
     t.assert(fullHtml.indexOf('gc-empty-accent') !== -1 && fullHtml.indexOf('>ultralight<') !== -1,
       'full empty state accents the "ultralight" keyword');
     t.assert(fullHtml.indexOf('gc-empty-add') !== -1, 'full empty state keeps Add New Item CTA');
-    t.assert(fullHtml.indexOf('gc-ov-import') !== -1, 'full empty state keeps Load Data CTA');
+    t.assert(fullHtml.indexOf('gc-ov-import') !== -1, 'full empty state keeps Import Data CTA');
     t.assert(fullHtml.indexOf('📦') !== -1, 'full empty state keeps the icon');
 
     // CSS source-wiring guard (same pattern as other source assertions):
