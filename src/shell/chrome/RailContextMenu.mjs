@@ -201,10 +201,28 @@ function _openRailContextMenuAt(clientX, clientY) {
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', 'Sidebar buttons');
 
+  // Header row: title + an explicit ✕ close button (outside-click /
+  // Escape already dismiss; the ✕ gives pointer users an in-menu affordance,
+  // matching the close-glyph convention used by InspectorSlot.mjs).
+  const header = document.createElement('div');
+  header.className = 'rail-ctx-header';
+
   const title = document.createElement('div');
   title.className = 'rail-ctx-title';
   title.textContent = 'Sidebar buttons';
-  menu.appendChild(title);
+  header.appendChild(title);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'rail-ctx-close';
+  closeBtn.setAttribute('aria-label', _t('sidebar.menu.close', 'Close sidebar buttons menu'));
+  closeBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    dismiss();
+  });
+  header.appendChild(closeBtn);
+
+  menu.appendChild(header);
 
   // ── Sidebar settings block ───────────────────────────────────────
   // Three switches (Show sidebar / Auto-hide / Show labels) that drive the

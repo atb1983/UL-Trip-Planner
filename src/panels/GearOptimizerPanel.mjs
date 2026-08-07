@@ -295,7 +295,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       parts.push(
         '<span class="gop-gear-item" data-gop-key="' + _escAttr(rule.key) + '" data-gop-layer="' + _escAttr(colKey) + '" title="Tap to swap ' + _escAttr(itemName) + '">' +
         '<span class="gop-gi-ico">' + ico + '</span>' +
-        '<span class="gop-gi-name">' + _esc(itemName) + '</span>' + +
+        '<span class="gop-gi-name">' + _esc(itemName) + '</span>' +
         '</span>'
       );
     }

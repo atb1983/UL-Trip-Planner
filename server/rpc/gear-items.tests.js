@@ -6,9 +6,23 @@ const { GEAR_METHODS, createGearItemsHandler } = require('./gear-items');
 async function run() {
   const docs = new Map();
   const calls = [];
+  const sheetsDocs = new Map(); // `${userId}:${category}` → { category, userId, rows }
   const keyFor = (userId, name) => `${userId}:${name}`;
   const db = {
     collection(name) {
+      if (name === 'sheets') {
+        return {
+          async findOne(filter) {
+            return sheetsDocs.get(`${filter.userId}:${filter.category}`) || null;
+          },
+          async updateOne(filter, update) {
+            const key = `${filter.userId}:${filter.category}`;
+            const current = sheetsDocs.get(key) || {};
+            sheetsDocs.set(key, { ...current, ...(update.$set || {}) });
+            return { modifiedCount: 1 };
+          },
+        };
+      }
       assert.equal(name, 'gear_items');
       return {
         async createIndex(spec, options) { calls.push(['createIndex', spec, options]); },
@@ -91,7 +105,18 @@ async function run() {
     },
   };
   let tick = 1700000000000;
-  const handler = createGearItemsHandler({ getDb: () => db, now: () => new Date(++tick) });
+  const repoCalls = [];
+  const gearRepository = {
+    invalidateCache(sheetName) {
+      repoCalls.push(['invalidateCache', sheetName]);
+      return { invalidated: true, sheets: [sheetName] };
+    },
+  };
+  const handler = createGearItemsHandler({
+    getDb: () => db,
+    now: () => new Date(++tick),
+    getGearRepository: () => gearRepository,
+  });
 
   assert.deepEqual([...GEAR_METHODS].sort(), [
     'addGearItemServer', 'bulkModifyGearLibraryCsvServer', 'deleteGearItemServer',
@@ -105,7 +130,9 @@ async function run() {
     name: 'Tent', brand: 'Acme', weight: 900, tags: 'shelter, three-season',
     userId: 'attacker', createdAt: 'attacker-time',
   }], 'user-a');
-  assert.deepEqual(added, { success: true, persisted: true, name: 'Tent' });
+  // No 'sheets' Master Gear doc exists yet, so the mirror no-ops and reports
+  // sheetPersisted false — the response contract still succeeds locally.
+  assert.deepEqual(added, { success: true, persisted: true, name: 'Tent', sheetPersisted: false });
   assert.equal(docs.get('user-a:Tent').userId, 'user-a');
   assert.equal(calls.find(([name]) => name === 'updateOne')[1].userId, 'user-a');
   assert.deepEqual(docs.get('user-a:Tent').tags, ['shelter', 'three-season']);
@@ -197,6 +224,101 @@ async function run() {
   const dtoPad = list.find((i) => i.name === 'DtoPad');
   assert.deepEqual(dtoPad.tags, ['sleep'], 'DTO normalizes comma-string tags');
   assert.equal(list.some((i) => i.userId !== undefined), false, 'no item in the list leaks userId');
+
+  // ── Regression: delete paths must ALSO remove rows from the sheets-based
+  // Master Gear library the Gear Closet reads (getGearLibraryFull →
+  // GearRepository → 'sheets', not the 'gear_items' store), and invalidate
+  // the repository cache so the item cannot resurrect on the next fetch.
+  const sheetKey = 'user-a:Master Gear';
+  sheetsDocs.set(sheetKey, {
+    category: 'Master Gear', userId: 'user-a',
+    rows: [['Item', 'Weight'], ['Camo Foldable Mat', '210'], ['Trail Runners', '380']],
+  });
+
+  const singleDel = await handler.execute('deleteGearItemServer', ['Camo Foldable Mat'], 'user-a');
+  assert.equal(singleDel.deletedCount, 1, 'delete reports the sheets-row removal');
+  assert.equal(singleDel.sheetRemoved, true, 'delete reports the sheets-row was removed');
+  assert.deepEqual(
+    sheetsDocs.get(sheetKey).rows,
+    [['Item', 'Weight'], ['Trail Runners', '380']],
+    'deleteGearItemServer removes the row from the sheets Master Gear library'
+  );
+  assert.ok(
+    repoCalls.some((call) => call[0] === 'invalidateCache' && call[1] === 'Master Gear'),
+    'deleteGearItemServer invalidates the GearRepository cache'
+  );
+
+  sheetsDocs.set(sheetKey, {
+    category: 'Master Gear', userId: 'user-a',
+    rows: [['Item', 'Weight'], ['Bivy', '500'], ['Pad', '300'], ['Socks', '50']],
+  });
+  const bulkDel2 = await handler.execute('bulkModifyGearLibraryCsvServer', [['Bivy', 'Pad'], 'delete'], 'user-a');
+  assert.equal(bulkDel2.deletedCount, 2, 'bulk delete reports the sheets-row removals (gear_items copies were already deleted)');
+  assert.equal(bulkDel2.sheetRemoved, true, 'bulk delete reports the sheets rows were removed');
+  assert.deepEqual(
+    sheetsDocs.get(sheetKey).rows,
+    [['Item', 'Weight'], ['Socks', '50']],
+    'bulk delete removes matching rows from the sheets Master Gear library'
+  );
+
+  // Edge cases: no matching sheets doc, header-only doc, and a missing
+  // item/name column must all no-op without throwing and report
+  // sheetRemoved false (the item may legitimately live only in gear_items
+  // or only in the client-side cache).
+  const noMatch = await handler.execute('deleteGearItemServer', ['Ghost Item'], 'user-a');
+  assert.equal(noMatch.deletedCount, 0, 'no matching sheets row → deletedCount 0');
+  assert.equal(noMatch.sheetRemoved, false, 'no matching sheets row → sheetRemoved false');
+  sheetsDocs.set(sheetKey, { category: 'Master Gear', userId: 'user-a', rows: [['Weight', 'Brand']] });
+  const missingCol = await handler.execute('deleteGearItemServer', ['Whatever'], 'user-a');
+  assert.equal(missingCol.sheetRemoved, false, 'missing item/name column → no removal, no throw');
+  sheetsDocs.set(sheetKey, { category: 'Master Gear', userId: 'user-a', rows: [['Item', 'Weight']] });
+  const headerOnly = await handler.execute('deleteGearItemServer', ['Whatever'], 'user-a');
+  assert.equal(headerOnly.sheetRemoved, false, 'header-only sheets doc → no removal');
+
+  // ── Regression: add/edit/weight-type must ALSO mirror into the sheets
+  // Master Gear library (the dual-store contract the Gear Closet reads via
+  // getGearLibraryFull → GearRepository → 'sheets'). Without the mirror,
+  // an added item, a renamed item, or a Worn/Consumable flip would revert
+  // on the next server fetch — the sibling of the delete resurrection bug.
+  sheetsDocs.set(sheetKey, {
+    category: 'Master Gear', userId: 'user-a',
+    rows: [['Item', 'Brand', 'Weight', 'markedAsWeightType'], ['Trail Runners', 'Altra', '380', '0']],
+  });
+
+  const addedMirror = await handler.execute('addGearItemServer', [
+    { name: 'New Stove', brand: 'Jetboil', weight: 240, isWorn: false },
+  ], 'user-a');
+  assert.equal(addedMirror.sheetPersisted, true, 'add reports the sheets mirror write');
+  let sheetRows = sheetsDocs.get(sheetKey).rows;
+  assert.equal(sheetRows.length, 3, 'add appends a new Master Gear row (header + 2 data rows)');
+  assert.equal(sheetRows[2][0], 'New Stove', 'mirrored row carries the new item name');
+  assert.equal(sheetRows[2][1], 'Jetboil', 'mirrored row carries the brand');
+  assert.equal(sheetRows[2][3], 0, 'mirrored row derives markedAsWeightType from isWorn/isConsumable');
+
+  const editedMirror = await handler.execute('editGearItemServer', [
+    'New Stove', { name: 'Rocket Stove', weight: 190 },
+  ], 'user-a');
+  assert.equal(editedMirror.sheetPersisted, true, 'edit reports the sheets mirror write');
+  sheetRows = sheetsDocs.get(sheetKey).rows;
+  assert.equal(sheetRows.length, 3, 'edit updates in place, does not append a duplicate');
+  assert.equal(sheetRows[2][0], 'Rocket Stove', 'edit renames the Master Gear row (case-insensitive match)');
+
+  const wornFlip = await handler.execute('setGearWeightTypeServer', ['Rocket Stove', 'worn'], 'user-a');
+  assert.equal(wornFlip.sheetModified, 1, 'single weight-type flip updates the Master Gear row');
+  sheetRows = sheetsDocs.get(sheetKey).rows;
+  assert.equal(sheetRows[2][3], 1, 'markedAsWeightType column stores the flipped Worn value');
+
+  const bulkFlip = await handler.execute('bulkModifyGearLibraryCsvServer', [
+    ['Rocket Stove', 'Trail Runners'], 'setWeightType:consumable',
+  ], 'user-a');
+  assert.equal(bulkFlip.sheetModified, 2, 'bulk weight-type flip updates both Master Gear rows');
+  sheetRows = sheetsDocs.get(sheetKey).rows;
+  assert.equal(sheetRows[1][3], 2, 'Trail Runners row marked Consumable');
+  assert.equal(sheetRows[2][3], 2, 'Rocket Stove row marked Consumable');
+  assert.ok(
+    repoCalls.filter((call) => call[0] === 'invalidateCache' && call[1] === 'Master Gear').length >= 5,
+    'add/edit/weight-type mirrors invalidate the GearRepository cache so the next fetch is fresh'
+  );
   console.log('gear-items.tests.js: all assertions passed');
 }
 

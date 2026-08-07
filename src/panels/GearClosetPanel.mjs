@@ -421,6 +421,46 @@
     return html;
   }
 
+  function _triggerAddItem() {
+    if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal();
+    else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('');
+    else if (typeof window.globalOpenGearClosetInline === 'function') window.globalOpenGearClosetInline();
+  }
+
+  /* ── Module-level document listeners ──────────────────────────────
+   * Registered exactly once per page load (guarded by _docListenersBound)
+   * and reading the active slot from GearClosetPanel._slotEl. Keeps the
+   * popover outside-click close and the keyboard shortcuts working across
+   * remounts without stacking a fresh document listener on every mount.
+   */
+  var _docListenersBound = false;
+  function _bindDocumentListeners() {
+    if (_docListenersBound || typeof document === 'undefined') return;
+    _docListenersBound = true;
+
+    document.addEventListener('click', function (e) {
+      var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
+      if (!slotEl || !slotEl.isConnected) return;
+      var wraps = slotEl.querySelectorAll('.ov-pos');
+      for (var i = 0; i < wraps.length; i++) {
+        var pop = wraps[i].querySelector('.gc-ov-popover');
+        if (pop && !pop.hidden && !wraps[i].contains(e.target)) pop.hidden = true;
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
+      if (!slotEl || !slotEl.isConnected) return;
+      var tag = (e.target.tagName || '').toUpperCase();
+      var inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable;
+      var meta = e.metaKey || e.ctrlKey;
+      if (meta && e.key === 'k') { e.preventDefault(); var si = slotEl.querySelector('#gc-panel-search'); if (si) si.focus(); }
+      if (meta && e.key === 'n') { e.preventDefault(); _triggerAddItem(); }
+      if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
+      if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
+    });
+  }
+
   /* ── Mount ────────────────────────────────────────────────────── */
   function mount(slotEl) {
     if (!slotEl) return;
@@ -437,16 +477,26 @@
       }
     };
 
-    if (!slotEl._gearFetched) {
-      slotEl._gearFetched = true;
-      if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('getGearLibraryFull').then(updateWithItems).catch(function () { });
-      }
+    var fetchFromImporter = function () {
       if (window.GearDataImporter && typeof window.GearDataImporter.getCachedData === 'function') {
         window.GearDataImporter.getCachedData('Master Gear').then(updateWithItems).catch(function () { });
       }
+    };
+
+    if (!slotEl._gearFetched) {
+      slotEl._gearFetched = true;
+      // One authoritative fetch, not two racing sources: the per-user server
+      // library (getGearLibraryFull) wins; GearDataImporter is only a
+      // fallback when the server call fails, so a stale client cache can
+      // never clobber a fresh server response (and no double re-render).
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('getGearLibraryFull').then(updateWithItems).catch(fetchFromImporter);
+      } else {
+        fetchFromImporter();
+      }
     }
 
+    _bindDocumentListeners();
     bindEvents(slotEl);
   }
 
@@ -472,10 +522,7 @@
           e.stopPropagation();
           ovPopover.hidden = !ovPopover.hidden;
         });
-        document.addEventListener('click', function closePopover(e) {
-          if (ovPopover.hidden) return;
-          if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
-        });
+        // Outside-click close is handled by the module-level document listener.
         var actions = ovPopover.querySelectorAll('[role^="menuitem"]');
         for (var a = 0; a < actions.length; a++) {
           actions[a].addEventListener('click', function () { ovPopover.hidden = true; });
@@ -592,11 +639,6 @@
     }
 
     // ── Add item button ─────────────────────────────────────────
-    function _triggerAddItem() {
-      if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal();
-      else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('');
-      else if (typeof window.globalOpenGearClosetInline === 'function') window.globalOpenGearClosetInline();
-    }
     var addBtn = slotEl.querySelector('#gc-add-item-full');
     if (addBtn) addBtn.addEventListener('click', _triggerAddItem);
     // Empty-state add buttons
@@ -941,17 +983,8 @@
       });
     }
 
-    // ── Keyboard shortcuts ─────────────────────────────────────
-    document.addEventListener('keydown', function (e) {
-      if (!slotEl.isConnected) return;
-      var tag = (e.target.tagName || '').toUpperCase();
-      var inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable;
-      var meta = e.metaKey || e.ctrlKey;
-      if (meta && e.key === 'k') { e.preventDefault(); var si = slotEl.querySelector('#gc-panel-search'); if (si) si.focus(); }
-      if (meta && e.key === 'n') { e.preventDefault(); _triggerAddItem(); }
-      if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
-      if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
-    });
+    // Keyboard shortcuts live on the module-level document listener (see
+    // _bindDocumentListeners) so remounts never stack duplicate handlers.
   }
 
   function _openEditForm(item, idx, slotEl) {
@@ -972,8 +1005,11 @@
     var formattedWeight = itemW >= 1000
       ? (itemW / 1000).toFixed(1) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">kg</span>'
       : Math.round(itemW) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">g</span>';
+    // User-controlled URLs/names are NEVER interpolated into an inline
+    // event handler (single-quote breakout). Route through data attributes;
+    // the delegated document listener below reads them.
     var imageVal = item.imgUrl
-      ? '<span style="color:var(--accent,#06b6d4);cursor:pointer;font-weight:700;" onclick="window.globalShowImagePreview(\'' + _esc(item.imgUrl) + '\',\'' + _esc(item.name) + '\',event)">View Image</span>'
+      ? '<button type="button" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" style="background:none;border:none;padding:0;font:inherit;color:var(--accent,#06b6d4);cursor:pointer;font-weight:700;">View Image</button>'
       : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>';
     
     var html = '<div class="sp-detail-wrap">'
@@ -995,13 +1031,13 @@
       +   '</div>'
       +   (item.notes ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.4;">' + _esc(item.notes) + '</div></div>' : '')
       +   '<div class="sp-detail-actions">'
-      +     '<button type="button" class="sp-btn sp-btn--primary" onclick="window.globalEditGearItemFromDetail(' + idx + ')">✏️ Edit</button>'
-      +     '<button type="button" class="sp-btn sp-btn--danger" onclick="window.globalDeleteGearItemFromDetail(' + idx + ')">🗑 Delete</button>'
+      +     '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      +     '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'
       +   '</div>'
       +   '<div class="sp-detail-links">'
-      +     '<button type="button" class="sp-detail-link" onclick="window.globalAddGearToTripFromDetail(' + idx + ')">📋 Add to Current Trip</button>'
-      +     '<button type="button" class="sp-detail-link" onclick="window.globalViewGearInOptimizerFromDetail(' + idx + ')">📊 View in Optimizer</button>'
-      +     '<button type="button" class="sp-detail-link" onclick="window.globalDuplicateGearFromDetail(' + idx + ')">🔄 Duplicate Item</button>'
+      +     '<button type="button" class="sp-detail-link" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
+      +     '<button type="button" class="sp-detail-link" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
+      +     '<button type="button" class="sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate Item</button>'
       +   '</div>'
       + '</div></div>';
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -1131,7 +1167,10 @@
         if (typeof window.GearRepository.save === 'function') window.GearRepository.save();
       }
       if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('saveGearItem', dup).catch(function () {});
+        // 'saveGearItem' is NOT an allowlisted RPC — it rejected silently and
+        // the copy resurrected on the next server fetch. addGearItemServer is
+        // the allowlisted write and mirrors into the sheets Master Gear.
+        window.API.rpc('addGearItemServer', dup).catch(function () {});
       }
       
       var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
@@ -1175,12 +1214,41 @@
   /* ── Panel export ──────────────────────────────────────────────── */
   var GearClosetPanel = {
     mount: mount,
-    unmount: function () { },
+    unmount: function (slotEl) {
+      // Detach the active-slot reference so the module-level listeners stop
+      // acting on a removed slot (they are registered once per page load).
+      if (slotEl && window.GearClosetPanel && window.GearClosetPanel._slotEl === slotEl) {
+        window.GearClosetPanel._slotEl = null;
+      }
+    },
     refresh: mount,
     getContent: function () { return _buildHtml(); }
   };
 
   if (typeof window !== 'undefined') {
     window.GearClosetPanel = GearClosetPanel;
+
+    // Delegated click handling for the inspector subpanel detail actions
+    // (registered once per page load). Data-attribute routed so no
+    // user-controlled value is interpolated into an inline handler.
+    if (typeof document !== 'undefined' && !window._gcDetailDelegated) {
+      window._gcDetailDelegated = true;
+      document.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-gc-detail]') : null;
+        if (!btn) return;
+        var action = btn.getAttribute('data-gc-detail');
+        var idx = parseInt(btn.getAttribute('data-gc-idx'), 10);
+        if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
+        else if (action === 'delete') { if (window.globalDeleteGearItemFromDetail) window.globalDeleteGearItemFromDetail(idx); }
+        else if (action === 'trip') { if (window.globalAddGearToTripFromDetail) window.globalAddGearToTripFromDetail(idx); }
+        else if (action === 'optimizer') { if (window.globalViewGearInOptimizerFromDetail) window.globalViewGearInOptimizerFromDetail(idx); }
+        else if (action === 'duplicate') { if (window.globalDuplicateGearFromDetail) window.globalDuplicateGearFromDetail(idx); }
+        else if (action === 'image') {
+          var imgUrl = btn.getAttribute('data-gc-img');
+          var imgName = btn.getAttribute('data-gc-img-name') || '';
+          if (window.globalShowImagePreview) window.globalShowImagePreview(imgUrl, imgName, e);
+        }
+      }, true);
+    }
   }
 })();

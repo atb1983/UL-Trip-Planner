@@ -114,7 +114,7 @@
     width: 34px;
     min-height: 34px;
     height: 34px;
-    padding: 0;
+    padding-bottom: 5px;
     border: 1px solid rgba(148, 163, 184, .14);
     border-radius: 11px;
     background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035));
@@ -499,10 +499,15 @@
      each color-mix line, matching the rail's established tint pattern. */
   #shell-rail .rail-tab[data-tab="overview"] {
     width: calc(100% - 10px) !important;
-    min-height: 56px !important;
+    min-height: 61px !important;
     margin: 0 auto !important;
     gap: 10px !important;
-    padding: 7px 9px !important;
+    /* Top air (12px) for the Dashboard pill under the rail's ⋯ customize
+       row. The bottom padding matches it so the icon stays perfectly
+       vertically centered inside the pill; the min-height absorbs the
+       padding so the pill's outer footprint (and its position relative to
+       the tabs below) stays put. */
+    padding: 12px 9px 12px !important;
     justify-content: flex-start !important;
     border: 1px solid rgba(85, 224, 177, .35) !important;
     border-left-color: rgba(85, 224, 177, .35) !important;
@@ -711,11 +716,12 @@
     min-height: 52px !important;
     flex: 0 0 52px !important;
     align-self: center !important;
-    /* The two-line row is a top-aligned composition: centering the
-       direct children (made direct by display:contents) leaves the icon,
-       badge, and copy visibly pushed down inside the fixed track. Keep the
-       content anchored to the same 3px inset as the row padding. */
-    align-items: flex-start !important;
+    /* The track is pinned to exactly 52px (flex: 0 0 52px above), so the
+       two-line row can be truly centered: icon, badge, and copy all align
+       to the row's vertical midline. (Top-anchoring was a workaround for
+       the old stretchy-track layout, where centering left the content
+       pushed down inside a taller track.) */
+    align-items: center !important;
     box-sizing: border-box !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab:hover {
@@ -728,8 +734,11 @@
     background: linear-gradient(90deg, rgba(56, 189, 248, .16), rgba(56, 189, 248, .045)) !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] {
-    min-height: 70px !important;
-    padding: 10px 14px !important;
+    min-height: 75px !important;
+    /* Same 15px vertical padding as the compact pill so the labels-mode
+       card keeps its top air while the icon + copy stay vertically
+       centered (symmetric top/bottom). */
+    padding: 15px 14px 15px !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-home-copy {
     display: flex;
@@ -773,7 +782,11 @@
   }
   /* The wrapper remains the color anchor in labels mode; the icon gets a
      visible tactile tile so the group does not flatten into plain text. */
-  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+  /* Flattened plugin rows only — the Dashboard card keeps its own 34px
+     icon tile (overridden below), so it must be excluded from these
+     glyph-as-tile rules or its icon would shrink, gain a nested border,
+     and be top-aligned inside the tile. */
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
     width: 20px !important;
     height: 20px !important;
     border: 1px solid rgba(148, 163, 184, .16) !important;
@@ -781,7 +794,7 @@
     background: linear-gradient(145deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .035)) !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, .08) !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"] .rail-icon-wrap > [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab[aria-selected="true"]:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
     border-color: rgba(85, 224, 177, .42) !important;
     background: linear-gradient(145deg, rgba(85, 224, 177, .22), rgba(56, 189, 248, .1)) !important;
   }
@@ -790,6 +803,13 @@
     width: 34px;
     height: 34px;
     flex-basis: 34px;
+  }
+  /* Dashboard glyph stays centered inside its 34px tile — the
+     flattened-row top-alignment rules are scoped to :not([data-tab=
+     "overview"]) above. */
+  #shell.sidebar-labels #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap > [aria-hidden="true"] {
+    align-self: center !important;
+    margin-top: 0 !important;
   }
   /* Keep the compact labels rhythm on desktop while retaining the full
      touch target on narrow screens. The hit area is intentionally restored
@@ -808,22 +828,21 @@
     /* The badge is authored inside .rail-icon-wrap, but the wrapper is
        display: contents in labels mode. Explicit ordering moves the badge
        after the label/subtext instead of leaving it beside the icon.
-       Align it to the same top edge as the icon and copy; otherwise the
-       button's center alignment makes the whole composition look pushed
-       down in a 52px two-line track. */
+       It anchors at the row's far right and is vertically centered with
+       the icon + copy (the row is a centered composition). */
     position: static !important;
     right: auto !important;
     bottom: auto !important;
     order: 3 !important;
-    align-self: flex-start !important;
+    align-self: center !important;
     margin: 0 0 0 auto !important;
     flex: 0 0 auto !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
-    align-self: flex-start !important;
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
+    align-self: center !important;
     margin-top: 0 !important;
   }
-  #shell.sidebar-labels #shell-rail .rail-tab .rail-icon-wrap > [aria-hidden="true"] {
+  #shell.sidebar-labels #shell-rail .rail-tab:not([data-tab="overview"]) .rail-icon-wrap > [aria-hidden="true"] {
     order: 1 !important;
   }
   #shell.sidebar-labels #shell-rail .rail-tab .rail-tab-copy {
@@ -840,7 +859,7 @@
     flex-direction: column !important;
     align-items: flex-start !important;
     justify-content: flex-start !important;
-    align-self: flex-start !important;
+    align-self: center !important;
     margin-block-start: 0 !important;
     gap: 1px !important;
     margin-top: 0 !important;
@@ -1235,6 +1254,52 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     margin-bottom: 4px;
   }
+  /* Header row (RailContextMenu.mjs): title + ✕ close button on one line.
+     The title keeps its uppercase micro-label look; the divider moves to
+     the header row itself so title and button share one baseline. */
+  .rail-ctx-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .rail-ctx-header .rail-ctx-title {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+    border-bottom: none;
+    padding-bottom: 6px;
+  }
+  .rail-ctx-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    margin: 0 4px 0 0;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-tertiary, #64748b);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .rail-ctx-close:hover,
+  .rail-ctx-close:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+  }
+  .rail-ctx-close:focus-visible {
+    outline: 2px solid var(--shell-chroma, var(--accent, #06b6d4));
+    outline-offset: -2px;
+  }
   .rail-ctx-item {
     display: flex;
     align-items: center;
@@ -1332,7 +1397,12 @@
     align-items: center;
     justify-content: center;
     margin: 0;
-    padding: 0;
+    /* Bottom padding lives HERE, not in the earlier #shell-rail
+       .rail-ctx-trigger block: this rule comes later in the cascade and
+       previously reset padding to 0, silently cancelling the first
+       block's padding-bottom (the dots sat flush against the Dashboard
+       pill below). */
+    padding: 0 0 5px;
     color: var(--text-tertiary, #64748b);
     font-family: inherit;
     line-height: 1;

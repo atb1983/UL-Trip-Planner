@@ -1339,8 +1339,12 @@
           _closeOverflow();
         }
       });
-      // View chips
-      var viewChips = overflowPopover.querySelectorAll('[data-view]');
+      // View chips. Scoped to the SLOT rather than the popover: the only
+      // [data-view] elements live inside this popover, so the scopes are
+      // identical in the browser, while the flattened DOM of the
+      // panel-content test harness still finds them (the popover element
+      // has no nested children there).
+      var viewChips = slotEl.querySelectorAll('[data-view]');
       for (var vc = 0; vc < viewChips.length; vc++) {
         (function (chip) {
           chip.addEventListener('click', function (ev) {
@@ -1370,8 +1374,10 @@
           });
         })(viewChips[vc]);
       }
-      // Display filter chips
-      var displayChips = overflowPopover.querySelectorAll('[data-display]');
+      // Display filter chips. Same slot-scoped rationale as the view chips
+      // above: identical browser semantics, but the flat mock DOM of the
+      // panel-content harness can bind + click them (SHOW-filter test).
+      var displayChips = slotEl.querySelectorAll('[data-display]');
       for (var dc = 0; dc < displayChips.length; dc++) {
         (function (chip) {
           chip.addEventListener('click', function (ev) {

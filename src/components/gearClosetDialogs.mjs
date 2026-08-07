@@ -387,8 +387,12 @@ export function globalOpenGcDrawer(rowEl) {
   if (gcdPrice) gcdPrice.textContent = price ? '$' + parseFloat(price).toFixed(2) : '--';
   if (gcdDesc) gcdDesc.textContent = desc || 'No description available.';
   if (gcdImg) {
-    if (imgUrl) {
-      gcdImg.innerHTML = '<img src=\"' + imgUrl + '\" style=\"max-width:100%; max-height:100%; border-radius:8px;\">';
+    if (_isSafeImageUrl(imgUrl)) {
+      // Attribute-escape the value too: a double quote in the URL must not
+      // break out of the src attribute (protocol guard above rejects the
+      // rest of the schemes).
+      var safeImgSrc = String(imgUrl).replace(/"/g, '&quot;');
+      gcdImg.innerHTML = '<img src="' + safeImgSrc + '" style="max-width:100%; max-height:100%; border-radius:8px;">';
     } else {
       gcdImg.innerHTML = '\uD83D\uDCE6';
     }
@@ -571,11 +575,27 @@ export function globalBulkAction(action) {
   }
 }
 
+// Only http(s) and inline data:image URLs may reach the image output
+// surfaces (AGENTS.md §3.6 — validate URL protocols at output boundaries).
+// A crafted gear image URL (javascript:, file:, vbscript:, …) is rejected
+// before it can hit an <img> sink.
+function _isSafeImageUrl(url) {
+  if (!url) return false;
+  var s = String(url).trim().toLowerCase();
+  return s.indexOf('http://') === 0
+    || s.indexOf('https://') === 0
+    || s.indexOf('data:image/') === 0;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 9. globalShowImagePreview — fullscreen image viewer overlay
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalShowImagePreview(url, name, event) {
   if (event) event.stopPropagation();
+  // Protocol guard at the entry point: a crafted/non-image URL must never
+  // open the viewer (a rejected URL would otherwise show a broken image
+  // behind the overlay). http(s) + data:image only (see _isSafeImageUrl).
+  if (!_isSafeImageUrl(url)) return;
 
   const topDoc = window.parent?.document || document;
   let overlay = topDoc.getElementById('gear-image-preview-overlay');
