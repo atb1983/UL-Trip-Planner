@@ -137,6 +137,11 @@ const logicRulesHandler = createLogicRulesHandler({
 
 const gearItemsHandler = createGearItemsHandler({
   getDb: () => db,
+  // Lazy accessor: context.GearRepositoryInstance is populated during boot
+  // (after this handler is constructed). Used to invalidate the repository's
+  // in-memory TTL cache after a direct 'sheets' write so the Gear Closet's
+  // delete cannot resurrect on the next getGearLibraryFull fetch.
+  getGearRepository: () => context.GearRepositoryInstance,
   logger: console,
 });
 

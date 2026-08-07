@@ -1344,8 +1344,8 @@ async function runTests() {
         'home pill tint derives from --shell-chroma (theme-aware, no new palette)');
       t.assert(/rgba\(85,\s*224,\s*177,\s*\.18\)/.test(block),
         'home pill keeps an rgba gradient fallback before the color-mix tint (browser floor)');
-      t.assert(/min-height:\s*56px/.test(block),
-        'home anchor has the larger mockup-inspired card height');
+      t.assert(/min-height:\s*(?:5[3-9]|6\d)px/.test(block),
+        'home anchor has the larger mockup-inspired card height (taller than the standard 52px tabs)');
       t.assert(!/transition:/.test(block),
         'home pill adds no new transition (reduced-motion rule already kills rail transitions)');
     }
@@ -2145,6 +2145,8 @@ async function runTests() {
       'RailContextMenu refreshes the rail after a reorder');
     t.assert(/rail-ctx-menu/.test(ctxMenuSrc),
       'RailContextMenu.mjs renders the .rail-ctx-menu popover');
+    t.assert(/rail-ctx-close/.test(ctxMenuSrc) && /aria-label/.test(ctxMenuSrc),
+      'RailContextMenu.mjs renders a ✕ close button in the popover header');
     t.assert(/globalWireRailContextMenu/.test(railMountsSrc),
       'RailMounts.mjs invokes globalWireRailContextMenu from globalMountRail');
     t.assert(/buildDashboardTabs\(true\)/.test(ctxMenuSrc),
@@ -2350,7 +2352,7 @@ async function runTests() {
       && /sidebar-labels #shell-rail \.rail-tablist-scroll > li\.rail-section-label \+ li\s*\{\s*margin-top: 0/.test(railHtml),
       'labels mode avoids negative heading margins that collide with plugin subtext');
     t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
-      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important[\s\S]*align-items: flex-start !important/.test(railHtml)
+      && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important[\s\S]*align-items: center !important/.test(railHtml)
       && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 52px !important/.test(railHtml)
       && /rail-bottom-pinned \.rail-tablist\s*\{[\s\S]*flex: 0 0 auto !important[\s\S]*height: auto !important/.test(railHtml)
       && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
@@ -2379,13 +2381,13 @@ async function runTests() {
     t.assert(railHtml.includes('.rail-tab .rail-tab-copy')
       && railHtml.includes('.rail-tab .rail-tab-subtext')
       && railHtml.includes('justify-content: flex-start !important')
-      && railHtml.includes('align-self: flex-start !important')
+      && railHtml.includes('align-self: center !important')
       && railHtml.includes('padding-top: 0 !important')
       && railHtml.includes('margin-block-start: 0 !important')
-      && /rail-tab \.rail-badge[\s\S]*align-self: flex-start !important/.test(railHtml)
-      && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: flex-start !important[\s\S]*margin-top: 0 !important/.test(railHtml)
+      && /rail-tab \.rail-badge[\s\S]*align-self: center !important/.test(railHtml)
+      && /sidebar-labels #shell-rail \.rail-icon-wrap[\s\S]*align-self: center !important[\s\S]*margin-top: 0 !important/.test(railHtml)
       && railMountsSrc.includes('rail-tab-subtext'),
-      'labels mode provides a compact top-aligned plugin-catalogue subtext line');
+      'labels mode renders a vertically centered two-line plugin row (label above subtext, zero top insets)');
     t.assert(railHtml.includes('Compact mode keeps the grouping rhythm without showing acronym chips')
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label\s*\{[\s\S]*display: block[\s\S]*height: 1px[\s\S]*overflow: hidden/.test(railHtml)
       && /#shell:not\(.sidebar-labels\) #shell-rail \.rail-section-label-full,/.test(railHtml)

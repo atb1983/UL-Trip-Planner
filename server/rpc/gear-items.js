@@ -19,11 +19,199 @@ const GEAR_METHODS = new Set([
   'importGearItemsBulk',
 ]);
 
-function createGearItemsHandler({ getDb, now = () => new Date(), logger = console }) {
+// The Gear Closet panel + getGearLibraryFull read the per-user Master Gear
+// CSV rows stored in the 'sheets' collection via GearRepository — NOT the
+// 'gear_items' store this handler's CRUD writes. Deleting a row from
+// 'gear_items' alone reported deletedCount 0 and let the item resurrect on
+// the next server fetch (getGearLibraryFull → GearRepository → 'sheets').
+// This helper removes the matching row(s) from the sheets-based Master Gear
+// document so single + bulk deletes actually stick.
+const MASTER_GEAR_SHEET = 'Master Gear';
+
+async function removeRowsFromMasterGearSheet(sheetsCollection, userId, names) {
+  if (!sheetsCollection) return 0;
+  const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
+  if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1) return 0;
+  const headers = doc.rows[0].map((header) => String(header == null ? '' : header).toLowerCase().trim());
+  let nameIdx = headers.indexOf('item');
+  if (nameIdx === -1) nameIdx = headers.indexOf('name');
+  if (nameIdx === -1) return 0;
+  const targets = new Set(
+    (Array.isArray(names) ? names : [names]).map((name) => String(name == null ? '' : name).toLowerCase().trim())
+  );
+  let removed = 0;
+  const rows = doc.rows.filter((row, rowIndex) => {
+    if (rowIndex === 0) return true; // keep the header row
+    const value = String(row[nameIdx] == null ? '' : row[nameIdx]).toLowerCase().trim();
+    if (targets.has(value)) { removed += 1; return false; }
+    return true;
+  });
+  if (removed > 0) {
+    await sheetsCollection.updateOne(
+      { category: MASTER_GEAR_SHEET, userId },
+      { $set: { rows, updatedAt: new Date().toISOString() } },
+    );
+  }
+  return removed;
+}
+
+// ── Sheets Master Gear mirror helpers ─────────────────────────────────────
+// The same dual-store contract as the delete path: the Gear Closet reads
+// getGearLibraryFull → GearRepository → the 'sheets' collection, so adds,
+// edits, and Worn/Consumable flips must land there too or they only survive
+// until the next server fetch. Rows are CSV arrays aligned to the doc's
+// header row; missing columns stay blank (mirroring GearRepository's own
+// row-aligned writes).
+
+function sheetHeaderIndexes(rows) {
+  const headers = rows[0].map((header) => String(header == null ? '' : header).toLowerCase().trim());
+  const find = (keys) => headers.findIndex((header) => keys.includes(header));
+  return {
+    name: find(['item', 'name']),
+    brand: find(['brand']),
+    category: find(['category']),
+    description: find(['description', 'desc']),
+    imageUrl: find(['imageurl', 'img', 'image']),
+    listSubtitle: find(['listsubtitle', 'displayname', 'display']),
+    listTitle: find(['listtitle']),
+    markedAsWeightType: find(['markedasweighttype']),
+    price: find(['price']),
+    quantity: find(['quantity']),
+    unit: find(['unit']),
+    url: find(['url']),
+    bestForTemp: find(['bestfortemp', 'temperature']),
+    bestForActivity: find(['bestforactivity', 'activity']),
+    weight: find(['weight']),
+    tags: find(['tags', 'tag']),
+  };
+}
+
+function normalizeSheetWeightType(item) {
+  if (item && item.markedAsWeightType != null) return item.markedAsWeightType;
+  if (item && item.isWorn) return 1;
+  if (item && item.isConsumable) return 2;
+  return 0;
+}
+
+function parseSheetWeightType(value) {
+  const numeric = parseInt(String(value == null ? '' : value), 10);
+  if (!isNaN(numeric)) return numeric;
+  const s = String(value == null ? '' : value).toLowerCase().trim();
+  if (s === 'worn') return 1;
+  if (s === 'consumable') return 2;
+  return 0;
+}
+
+function itemToSheetRow(item, itemName, idx, columnCount) {
+  const row = new Array(columnCount).fill('');
+  const set = (col, value) => { if (col >= 0) row[col] = value; };
+  set(idx.name, itemName);
+  set(idx.brand, item.brand || '');
+  set(idx.category, item.category || '');
+  set(idx.description, item.description || item.desc || '');
+  set(idx.imageUrl, item.imageUrl || item.imgUrl || '');
+  set(idx.listSubtitle, item.listSubtitle || item.displayName || '');
+  set(idx.listTitle, item.listTitle || '');
+  set(idx.markedAsWeightType, normalizeSheetWeightType(item));
+  set(idx.price, item.price || '');
+  set(idx.quantity, item.quantity != null ? item.quantity : 1);
+  set(idx.unit, item.unit || 'g');
+  set(idx.url, item.url || '');
+  set(idx.bestForTemp, item.bestForTemp || 'any');
+  set(idx.bestForActivity, item.bestForActivity || 'any');
+  set(idx.weight, item.weight != null ? item.weight : 0);
+  set(idx.tags, Array.isArray(item.tags) ? item.tags.join(';') : (item.tags ? String(item.tags) : ''));
+  return row;
+}
+
+// Upsert a row for addGearItemServer / editGearItemServer: update the row
+// whose name matches originalName (case-insensitive), or append a new row.
+// Returns { changed, added, updated } so callers can report the outcome.
+async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName, item) {
+  if (!sheetsCollection) return { changed: false };
+  const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
+  if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1) return { changed: false };
+  const idx = sheetHeaderIndexes(doc.rows);
+  if (idx.name < 0) return { changed: false };
+  const itemName = String((item && (item.name || item.item)) || '').toString().trim();
+  const newName = itemName || String(originalName || '').trim();
+  const matchKey = String(originalName || newName || '').toLowerCase().trim();
+  const columnCount = doc.rows[0].length;
+  const rows = doc.rows;
+  let updated = false;
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    while (row.length < columnCount) row.push('');
+    const rowName = String(row[idx.name] == null ? '' : row[idx.name]).toLowerCase().trim();
+    if (rowName === matchKey) {
+      rows[i] = itemToSheetRow(item, newName, idx, columnCount);
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) rows.push(itemToSheetRow(item, newName, idx, columnCount));
+  await sheetsCollection.updateOne(
+    { category: MASTER_GEAR_SHEET, userId },
+    { $set: { rows, updatedAt: new Date().toISOString() } },
+  );
+  return { changed: true, added: !updated, updated };
+}
+
+// Set markedAsWeightType on every sheets row whose name matches one of
+// `names` (case-insensitive). Returns the number of rows updated.
+async function setWeightTypeInMasterGearSheet(sheetsCollection, userId, names, weightType) {
+  if (!sheetsCollection) return 0;
+  const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
+  if (!doc || !Array.isArray(doc.rows) || doc.rows.length < 2) return 0;
+  const idx = sheetHeaderIndexes(doc.rows);
+  if (idx.name < 0 || idx.markedAsWeightType < 0) return 0;
+  const numericWeightType = parseSheetWeightType(weightType);
+  const targets = new Set(
+    (Array.isArray(names) ? names : [names]).map((name) => String(name == null ? '' : name).toLowerCase().trim())
+  );
+  let updated = 0;
+  for (let i = 1; i < doc.rows.length; i += 1) {
+    const row = doc.rows[i];
+    // Pad short rows to the header width before assigning so the flip never
+    // creates a sparse-array hole (serialized as null) in MongoDB.
+    while (row.length < doc.rows[0].length) row.push('');
+    const rowName = String(row[idx.name] == null ? '' : row[idx.name]).toLowerCase().trim();
+    if (targets.has(rowName)) {
+      row[idx.markedAsWeightType] = numericWeightType;
+      updated += 1;
+    }
+  }
+  if (updated > 0) {
+    await sheetsCollection.updateOne(
+      { category: MASTER_GEAR_SHEET, userId },
+      { $set: { rows: doc.rows, updatedAt: new Date().toISOString() } },
+    );
+  }
+  return updated;
+}
+
+function createGearItemsHandler({ getDb, now = () => new Date(), logger = console, getGearRepository }) {
   if (typeof getDb !== 'function') throw new Error('createGearItemsHandler requires getDb().');
   if (typeof now !== 'function') throw new Error('createGearItemsHandler requires now().');
 
   const timestamp = () => now();
+
+  // Best-effort hook to the boot-time GearRepository instance so a direct
+  // 'sheets' write can invalidate its in-memory TTL cache. Without this,
+  // getGearLibraryFull would keep serving the deleted row for up to an hour.
+  // Note: GearRepository._getValues is a read-through cache, so a concurrent
+  // read that captured the doc before this write committed can still re-cache
+  // the stale rows for its TTL — an inherent, low-probability race of the
+  // existing cache design, not introduced by this write path.
+  const gearRepoAccessor = (typeof getGearRepository === 'function') ? getGearRepository : null;
+
+  function invalidateGearRepoCache(sheetName) {
+    if (!gearRepoAccessor) return;
+    const repo = gearRepoAccessor();
+    if (repo && typeof repo.invalidateCache === 'function') {
+      try { repo.invalidateCache(sheetName); } catch (_) { /* best-effort */ }
+    }
+  }
 
   async function ensureGearIndex(collection, strict = false) {
     try {
@@ -156,7 +344,17 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
           { $set: doc, $setOnInsert: { userId, createdAt: timestamp() } },
           { upsert: true },
         );
-        return { success: true, persisted: true, name: itemName };
+        // Mirror into the sheets-based Master Gear library the Gear Closet
+        // reads, so an added item does not vanish on the next server fetch.
+        let sheetPersisted = false;
+        try {
+          const sheetResult = await upsertRowToMasterGearSheet(db.collection('sheets'), userId, '', item);
+          sheetPersisted = sheetResult.changed;
+          if (sheetResult.changed) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+        } catch (error) {
+          logger.warn('[gear_items] addGearItemServer sheets upsert failed:', error.message);
+        }
+        return { success: true, persisted: true, name: itemName, sheetPersisted };
       }
 
       if (method === 'editGearItemServer') {
@@ -166,6 +364,21 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         let newName = (updatedItem.name || updatedItem.item || '').toString().trim();
         if (!newName) newName = origName;
         await ensureGearIndex(collection);
+
+        // Sheets mirror for every edit outcome (rename, merge, or plain
+        // update) — the Gear Closet reads the sheets Master Gear library.
+        const finishEdit = async (extra) => {
+          let sheetPersisted = false;
+          try {
+            const sheetResult = await upsertRowToMasterGearSheet(db.collection('sheets'), userId, origName, updatedItem);
+            sheetPersisted = sheetResult.changed;
+            if (sheetResult.changed) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+          } catch (error) {
+            logger.warn('[gear_items] editGearItemServer sheets upsert failed:', error.message);
+          }
+          return Object.assign({ success: true, persisted: true }, extra, { sheetPersisted });
+        };
+
         const existing = await collection.findOne({ userId, name: origName });
         const setFields = {
           name: newName,
@@ -181,9 +394,9 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
           } catch (error) {
             if (error.code !== 11000) throw error;
             await collection.updateOne({ userId, name: newName }, { $set: setFields });
-            return { success: true, persisted: true, name: newName, note: 'original not found, name already exists — updated existing' };
+            return finishEdit({ name: newName, note: 'original not found, name already exists — updated existing' });
           }
-          return { success: true, persisted: true, name: newName, note: 'original not found — inserted as new' };
+          return finishEdit({ name: newName, note: 'original not found — inserted as new' });
         }
 
         if (newName.toLowerCase() !== origName.toLowerCase()) {
@@ -194,13 +407,13 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
             if (error.code !== 11000) throw error;
             await collection.updateOne({ userId, name: newName }, { $set: setFields });
             await collection.deleteOne({ userId, name: origName });
-            return { success: true, persisted: true, name: newName, originalName: origName, note: 'name already exists — merged into existing' };
+            return finishEdit({ name: newName, originalName: origName, note: 'name already exists — merged into existing' });
           }
           await collection.deleteOne({ userId, name: origName });
         } else {
           await collection.updateOne({ userId, name: origName }, { $set: setFields });
         }
-        return { success: true, persisted: true, name: newName, originalName: origName };
+        return finishEdit({ name: newName, originalName: origName });
       }
 
       if (method === 'deleteGearItemServer') {
@@ -208,28 +421,48 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         const name = String(itemName || '').trim();
         if (!name) throw Object.assign(new Error('Item name is required'), { code: 'VALIDATION_ERROR' });
 
+        let deletedCount = 0;
+
         // Primary match: exact name
         let result = await collection.deleteOne(userId ? { userId, name } : { name });
-        if (result && result.deletedCount > 0) {
-          return { success: true, persisted: true, name, deletedCount: result.deletedCount };
+        deletedCount += (result && result.deletedCount) || 0;
+
+        if (deletedCount === 0) {
+          // Secondary match: case-insensitive or alternative field names (item, displayName, listSubtitle)
+          const escaped = name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+          const nameRegex = new RegExp('^' + escaped + '$', 'i');
+          const nameFilter = {
+            $or: [
+              { name: nameRegex },
+              { item: name },
+              { item: nameRegex },
+              { displayName: name },
+              { displayName: nameRegex },
+              { listSubtitle: name },
+            ],
+          };
+          const filter = userId ? { userId, ...nameFilter } : nameFilter;
+          result = await collection.deleteOne(filter);
+          deletedCount += (result && result.deletedCount) || 0;
         }
 
-        // Secondary match: case-insensitive or alternative field names (item, displayName, listSubtitle)
-        const escaped = name.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-        const nameRegex = new RegExp('^' + escaped + '$', 'i');
-        const nameFilter = {
-          $or: [
-            { name: nameRegex },
-            { item: name },
-            { item: nameRegex },
-            { displayName: name },
-            { displayName: nameRegex },
-            { listSubtitle: name },
-          ],
-        };
-        const filter = userId ? { userId, ...nameFilter } : nameFilter;
-        result = await collection.deleteOne(filter);
-        return { success: true, persisted: true, name, deletedCount: (result && result.deletedCount) || 0 };
+        // The Gear Closet reads getGearLibraryFull → GearRepository → the
+        // 'sheets' collection, not 'gear_items'. Remove the row from the
+        // sheets Master Gear library too and invalidate the repo cache so
+        // the item cannot resurrect on the next server fetch. A sheets
+        // failure must not be silent — sheetRemoved lets a future client
+        // reconcile detect the partial delete (the client today treats any
+        // resolved promise as done and reconciles from its local cache).
+        let sheetRemoved = false;
+        try {
+          const removedFromSheet = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, [name]);
+          deletedCount += removedFromSheet;
+          sheetRemoved = removedFromSheet > 0;
+          invalidateGearRepoCache(MASTER_GEAR_SHEET);
+        } catch (error) {
+          logger.warn(`[gear_items] deleteGearItemServer sheets removal failed for "${name}":`, error.message);
+        }
+        return { success: true, persisted: true, name, deletedCount, sheetRemoved };
       }
 
       if (method === 'seedCategoryServer') {
@@ -283,7 +516,20 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         if (names.length === 0) return { success: true, persisted: true, count: 0, action: cleanAction, note: 'empty name list' };
         if (cleanAction === 'delete') {
           const result = await collection.deleteMany({ userId, name: { $in: names } });
-          return { success: true, persisted: true, count: names.length, action: cleanAction, deletedCount: result.deletedCount || 0 };
+          let deletedCount = (result && result.deletedCount) || 0;
+          // Mirror the deleteGearItemServer fix: the Gear Closet reads the
+          // sheets-based Master Gear library, so remove the rows there too
+          // and invalidate the repo cache.
+          let sheetRemoved = false;
+          try {
+            const removedFromSheet = await removeRowsFromMasterGearSheet(db.collection('sheets'), userId, names);
+            deletedCount += removedFromSheet;
+            sheetRemoved = removedFromSheet > 0;
+            invalidateGearRepoCache(MASTER_GEAR_SHEET);
+          } catch (error) {
+            logger.warn('[gear_items] bulkModifyGearLibraryCsvServer sheets removal failed:', error.message);
+          }
+          return { success: true, persisted: true, count: names.length, action: cleanAction, deletedCount, sheetRemoved };
         }
         if (cleanAction.indexOf('setWeightType:') === 0) {
           const weightType = cleanAction.split(':')[1] || 'g';
@@ -291,7 +537,17 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
             { userId, name: { $in: names } },
             { $set: { weightType, updatedAt: timestamp() } },
           );
-          return { success: true, persisted: true, count: names.length, action: cleanAction, modifiedCount: result.modifiedCount || 0 };
+          // Mirror the weight-type flip into the sheets Master Gear rows the
+          // Gear Closet reads (markedAsWeightType column), else Worn/Cons.
+          // changes revert on the next server fetch.
+          let sheetModified = 0;
+          try {
+            sheetModified = await setWeightTypeInMasterGearSheet(db.collection('sheets'), userId, names, weightType);
+            if (sheetModified > 0) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+          } catch (error) {
+            logger.warn('[gear_items] bulkModifyGearLibraryCsvServer sheets weight-type update failed:', error.message);
+          }
+          return { success: true, persisted: true, count: names.length, action: cleanAction, modifiedCount: result.modifiedCount || 0, sheetModified };
         }
         return { success: true, persisted: false, count: names.length, action: cleanAction, note: 'unknown action — no-op' };
       }
@@ -304,7 +560,16 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         { userId, name },
         { $set: { weightType: cleanWeightType, updatedAt: timestamp() } },
       );
-      return { success: true, persisted: true, item: name, weightType: cleanWeightType, modifiedCount: result.modifiedCount || 0 };
+      // Mirror the flip into the sheets Master Gear row's
+      // markedAsWeightType column so it survives the next server fetch.
+      let sheetModified = 0;
+      try {
+        sheetModified = await setWeightTypeInMasterGearSheet(db.collection('sheets'), userId, [name], cleanWeightType);
+        if (sheetModified > 0) invalidateGearRepoCache(MASTER_GEAR_SHEET);
+      } catch (error) {
+        logger.warn('[gear_items] setGearWeightTypeServer sheets update failed:', error.message);
+      }
+      return { success: true, persisted: true, item: name, weightType: cleanWeightType, modifiedCount: result.modifiedCount || 0, sheetModified };
     },
   };
 }
