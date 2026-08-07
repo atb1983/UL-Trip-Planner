@@ -1155,8 +1155,8 @@ async function runTests() {
 
     t.assert(btn && menu && pickerVal && timeInput && customChip,
       'picker button/menu/value/time-input/custom-chip all mounted');
-    t.assert(btn.getAttribute('aria-haspopup') === 'listbox',
-      'picker button declares listbox popup (ARIA)');
+    t.assert(btn.getAttribute('aria-haspopup') === 'true',
+      'picker button declares a popup (ARIA)');
 
     // (a) The grid renders all 96 fifteen-minute options (00:00 → 23:45).
     const menuHtml = menu ? (menu.innerHTML || '') : '';
@@ -1197,6 +1197,14 @@ async function runTests() {
     btn._clickHandlers.click[0]();
     t.assert(menu.getAttribute('hidden') !== null, 'button toggles the menu closed');
     t.assert(btn.getAttribute('aria-expanded') === 'false', 'aria-expanded reflects closed state');
+
+    // (f) Closing the timing panel closes the picker menu too (no stale
+    //     open dropdown when the drawer is reopened with a custom time).
+    menu.removeAttribute('hidden');
+    const closeBtn = sb.canvas.querySelector('#td-timing-panel .td-picker-close');
+    (closeBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(menu.getAttribute('hidden') !== null,
+      'closing the timing panel also closes the picker menu');
   });
 
   return tester.report();

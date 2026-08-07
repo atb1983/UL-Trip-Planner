@@ -76,6 +76,33 @@
     background: transparent !important;
   }
 
+  /* Full-bleed backdrops (tod/topo/summit/…) — the rail keeps its
+     green-blue identity but must NOT stay an opaque slab over the sky.
+     The topbar/footer already use translucent --bg glass (50%/20%) and
+     the canvas goes fully transparent, so the rail was the only chrome
+     blocking the backdrop. Mirror that language: the same accent radial
+     + navy base, dropped to ~60%/52% opacity so the ToD sky tints
+     through while the nav icons stay legible. Specificity (attr + id)
+     + !important beats the base #shell-rail rule. */
+  html[data-color-tint="tod"] #shell-rail,
+  html[data-backdrop="tod"] #shell-rail,
+  html[data-backdrop="topo"] #shell-rail,
+  html[data-backdrop="summit"] #shell-rail,
+  html[data-backdrop="compass"] #shell-rail,
+  html[data-backdrop="aurora"] #shell-rail,
+  html[data-backdrop="dunes"] #shell-rail,
+  html[data-backdrop="stars"] #shell-rail,
+  html[data-backdrop="cyber"] #shell-rail,
+  #shell.tod-active-bg #shell-rail {
+    background: radial-gradient(circle at 18% 0, rgba(85, 224, 177, .15), transparent 36%), linear-gradient(180deg, rgba(22, 34, 54, .60), rgba(10, 16, 29, .52)) !important;
+    background: radial-gradient(circle at 18% 0, color-mix(in srgb, var(--accent, #06b6d4) 15%, transparent), transparent 36%), linear-gradient(180deg, color-mix(in srgb, var(--surface-2, #152238) 60%, transparent), color-mix(in srgb, var(--bg, #0b0f19) 52%, transparent)) !important;
+    /* Frost the sky behind the rail glass (same language as the sheet
+       panels' blur(20px), dialed to 12px for the narrow 56px strip so
+       sun/clouds/star detail stays softly visible instead of smearing). */
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+
   /* ── Active grid layout — mirrors proposal/active_trip_workspace_mockup.html */
   /* When globalMountShell adds `.active-new-shell`, the grid flips on
      and the chrome claims the FULL VIEWPORT (no max-width, no auto

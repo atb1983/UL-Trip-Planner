@@ -159,10 +159,51 @@
   background: rgba(6,182,212,0.06);
   border: 1px solid rgba(6,182,212,0.18);
 }
+/* Condensed drawer: .sheet-condensed has no horizontal padding, so every
+   section self-pads 16px (hero/donut/spark). Inset the badge box to match
+   that rhythm instead of running flush against the drawer edges. */
+.sheet-condensed .stats-next-badge {
+  margin-left: 16px;
+  margin-right: 16px;
+}
 .stats-next-label { font-size: 9px; font-weight: 800; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px; }
 .stats-next-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 8px; }
-.stats-next-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
-.stats-next-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent, #06b6d4), var(--warning, #f59e0b)); transition: width .6s ease; }
+.stats-next-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  /* No overflow:hidden — lets the fill's glow bloom outward; the fill
+     clips its own shimmer to its rounded shape. At 100% the fill's
+     999px cap aligns with the track's, so nothing pokes out. */
+}
+.stats-next-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--warning, #f59e0b));
+  box-shadow:
+    0 0 10px rgba(6, 182, 212, 0.45),
+    0 0 22px rgba(6, 182, 212, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  transition: width .6s ease;
+}
+/* Sweeping shine across the fill (clipped to the fill shape) */
+.stats-next-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,0.45) 45%, rgba(255,255,255,0.12) 55%, transparent);
+  transform: translateX(-130%);
+  animation: statsNextShimmer 3s ease-in-out infinite;
+}
+@keyframes statsNextShimmer {
+  0% { transform: translateX(-130%); }
+  55%, 100% { transform: translateX(340%); }
+}
 
 /* ── Badge grid (3-column) ──────────────────────────────────────── */
 .stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
@@ -666,5 +707,7 @@
   .stats-hero-fill,
   .stats-cd-fill,
   .stats-year-bar i,
-  .stats-hero-ring svg circle{ transition: none; }
+  .stats-hero-ring svg circle,
+  .stats-next-fill{ transition: none; }
+  .stats-next-fill::after{ animation: none; }
 }

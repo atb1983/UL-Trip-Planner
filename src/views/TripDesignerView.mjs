@@ -326,7 +326,7 @@ var WHO_TEMPLATE = `
       for (var m = 0; m < 60; m += 15) {
         var hh = h < 10 ? '0' + h : '' + h;
         var mm = m === 0 ? '00' : '' + m;
-        parts.push('<button type="button" class="td-time-picker-opt" role="option" data-time="' + hh + ':' + mm + '">' + hh + ':' + mm + '</button>');
+        parts.push('<button type="button" class="td-time-picker-opt" data-time="' + hh + ':' + mm + '">' + hh + ':' + mm + '</button>');
       }
     }
     return parts.join('');
@@ -359,12 +359,12 @@ var WHO_TEMPLATE = `
         </div>
         <div class="td-time-custom-wrap" id="td-time-custom-wrap" hidden>
           <div class="td-time-picker" id="td-time-picker">
-            <button type="button" class="td-time-picker-btn" id="td-time-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Pick a start time">
+            <button type="button" class="td-time-picker-btn" id="td-time-picker-btn" aria-haspopup="true" aria-expanded="false" aria-label="Pick a start time">
               <span class="td-time-picker-ico" aria-hidden="true">🕐</span>
               <span class="td-time-picker-val" id="td-time-picker-val">08:00</span>
               <span class="td-time-picker-caret" aria-hidden="true">▾</span>
             </button>
-            <div class="td-time-picker-menu" id="td-time-picker-menu" role="listbox" aria-label="Start time" hidden="hidden">
+            <div class="td-time-picker-menu" id="td-time-picker-menu" hidden="hidden">
               <div class="td-time-picker-grid" id="td-time-picker-grid">${TD_TIME_OPTIONS_HTML}</div>
               <div class="td-time-picker-free">
                 <span class="td-time-picker-free-ico" aria-hidden="true">⌨️</span>
@@ -3281,6 +3281,9 @@ function tdOpenTimingPanel(canvasEl, mode) {
 
 function tdCloseTimingPanel(canvasEl) {
   if (!canvasEl) return;
+  // Close the custom time picker's dropdown too — otherwise reopening the
+  // drawer with a custom time shows the menu already open.
+  tdCloseTimePicker(canvasEl);
   var panel = canvasEl.querySelector('#td-timing-panel');
   if (panel) {
     panel.classList.remove('open', 'mode-start', 'mode-duration');
@@ -3436,7 +3439,7 @@ function tdSetPickerValue(canvasEl, timeVal) {
     var opts = grid.querySelectorAll('.td-time-picker-opt');
     for (var oi = 0; oi < opts.length; oi++) {
       var on = opts[oi].getAttribute('data-time') === timeVal;
-      opts[oi].setAttribute('aria-selected', on ? 'true' : 'false');
+      opts[oi].setAttribute('aria-pressed', on ? 'true' : 'false');
       opts[oi].classList.toggle('active', on);
     }
   }
