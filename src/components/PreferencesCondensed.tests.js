@@ -98,25 +98,18 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['data-pref-identity-image', 'delegated avatar fallback hook'],
   ['data-open-inspector="units"', 'Unit Preferences inspector CTA'],
   ['data-i18n="preferences.units.open"', 'Unit Preferences CTA i18n hook'],
-  ['data-pref-view-switcher', 'top-level Preferences view switcher'],
-  ['data-pref-view-option="grid"', 'global Grid view option'],
-  ['data-pref-view-option="table"', 'global Table view option'],
-  ['data-view-mode="${__initialViewMode}"', 'persisted initial view mode'],
   ['.pref-global-actions > * { margin-top: 0; margin-bottom: 0; }', 'view rail direct-child margin reset'],
   ['.pref-global-actions {\n          flex-wrap: wrap;', 'view rail flex wrapping contract'],
   ['align-content: center;', 'view rail centered flex lines'],
-  ['.pref-view-switcher > * { margin-top: 0; margin-bottom: 0; }', 'view switcher direct-child margin reset'],
   ['--pref-search-control-height: 52px;', 'search row shared control height contract'],
-  ['.pref-search-row > .pref-search-input-wrap,\n        .pref-search-row > .pref-view-switcher {', 'search row direct control sizing'],
+  ['.pref-search-row > .pref-search-input-wrap {', 'search row direct control sizing'],
   ['height: var(--pref-search-control-height);', 'search row control explicit height'],
   ['.pref-search-row .search-input-canonical {', 'search input row-scoped sizing'],
   ['height: 100%;', 'search input fills shared control height'],
   ['.pref-search-row .pref-search-icon {\n          line-height: 1;', 'search icon baseline normalization'],
   ['height: 100%;\n          display: inline-flex;\n          align-items: center;', 'search icon fills and centers in wrapper'],
   ['width: 44px; height: 44px; display: none;', 'search clear control touch target'],
-  ['.pref-view-switcher button {\n          width: auto;', 'view switcher button width reset'],
-  ['height: 100%;\n          min-width: 44px;', 'view options fill shared switcher height'],
-  ['min-height: 44px;', 'accessible view option touch target'],
+  ['min-height: 44px;', 'accessible control touch target'],
   ['grid-template-columns: repeat(2, minmax(0, 1fr)) !important;', 'fixed desktop two-column Preferences grid'],
   ['grid-auto-rows: auto;', 'content-sized Preferences grid rows'],
   ['grid-template-rows: none;', 'mobile natural card rows'],
@@ -125,8 +118,6 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['.pref-card-grid--2col > .pref-tile .pref-tile-open-btn {', 'compact Preferences actions'],
   ['margin-top: 8px !important;', 'compact CTA spacing'],
   ['width: auto;\n          min-height: 44px;', 'content-width accessible tile CTA'],
-  ['.pref-root[data-view-mode="table"] .pref-tile-open-btn', 'Table mode action alignment'],
-  ['.pref-root[data-view-mode="table"] .pref-tile-body {', 'Table mode stretched tile body'],
   ['align-self: flex-start;', 'consistent action alignment'],
   ['.pref-section-actions--plugins {', 'horizontal Extensions action rail'],
   ['flex-wrap: nowrap;', 'single-line Extensions action rail'],
@@ -231,20 +222,21 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['display: inline-flex;\n          align-items: center;\n          justify-content: center;\n          width: fit-content;', 'base .pref-btn inline-flex centered fit-content rule (legacy button stretch override)'],
   ["renderSubsection('preferences.plugins.basicTitle'", 'basic Extensions subsection reuses renderSubsection with count badge'],
   ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
-  ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid view toggle)']
+  ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid)']
 ].forEach(([marker, label]) => checkPresent(component, marker, label));
-checkPresent(component, 'pref-plugin-table-row pref-plugin-table-row--in', 'Basic extension table rows render in the visible animation state (optional pro-locked suffix)');
-checkPresent(component, '.pref-plugin-table-row { opacity: 0;', 'table-row initial animation state remains explicit');
-checkPresent(component, '.pref-plugin-table-row--in { opacity: 1;', 'table-row visible animation state remains explicit');
-
-// Table view revision: the Status column duplicated the on/off switch, so
-// it was dropped. Rows now use a compact 4-column template (icon, name,
-// tier, On) and single-line descriptions for uniform row height.
-checkAbsent(component, 'pref-plugin-table-status', 'extension table rows no longer ship the duplicate Status column');
-checkAbsent(component, 'pref-plugin-table-status-heading', 'table header no longer ships a Status heading');
-checkPresent(component, 'grid-template-columns: 32px minmax(0, 1fr) 96px auto;', 'extension table uses the compact 4-column layout');
-checkPresent(component, 'padding: 6px 10px;', 'extension table rows use tighter vertical padding');
-checkPresent(component, 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;', 'extension table descriptions stay single-line with ellipsis');
+// Table view (the Grid/Table switcher + per-tier extension tables) was
+// removed entirely per user request — the extensions section is grid-only
+// now. Assert the whole surface (markup, renderer, CSS, persistence, and
+// wiring) stays gone.
+checkAbsent(component, 'pref-plugin-table', 'extension table markup/CSS fully removed');
+checkAbsent(component, 'data-pref-view-option', 'view option buttons fully removed');
+checkAbsent(component, 'pref-view-switcher', 'view switcher container fully removed');
+checkAbsent(component, 'data-view-mode=', 'view-mode attribute fully removed');
+checkAbsent(component, 'pref_view_mode', 'view-mode localStorage persistence fully removed');
+checkAbsent(component, 'wirePreferencesViewToggle', 'view toggle wiring fully removed');
+checkAbsent(component, 'wireExtensionsViewToggle', 'view toggle alias fully removed');
+checkAbsent(component, 'pref-plugin-table-status', 'extension table Status column never returns');
+checkAbsent(component, 'pref-plugin-table-status-heading', 'extension table Status heading never returns');
 checkPresent(englishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (en)');
 checkPresent(englishDictionary, "preferences.tier.downgrade.confirm", 'downgrade confirm label i18n key (en)');
 checkPresent(spanishDictionary, "preferences.tier.downgrade.title", 'downgrade title i18n key (es)');
@@ -257,19 +249,9 @@ checkAbsent(component, 'VALIDATION_INPUT_BORDER', 'obsolete inline validation bo
 checkAbsent(component, 'currentSettingsUnit', 'obsolete inline unit state read');
 checkAbsent(component, 'id="ext-view-toggle"', 'Extensions-only view toggle');
 checkAbsent(component, 'id="ext-view-toggle"', 'duplicate local view toggle');
-checkPresent(component, "localStorage.getItem('pref_view_mode')", 'shared view mode persistence read');
-checkPresent(component, "localStorage.setItem('pref_view_mode', viewMode)", 'shared view mode persistence write');
-checkPresent(component, 'window.wirePreferencesViewToggle', 'shared view mode handler');
-checkPresent(component, 'grid-template-columns: minmax(0, 1fr) auto auto;', 'table-mode API/plugin record columns');
-checkPresent(component, 'grid-template-columns: 36px minmax(0, 1fr);', 'narrow table-mode record columns');
 checkPresent(component, '.pref-switch::before {', 'compact switch visual track');
 checkPresent(component, 'width: 44px; height: 44px;', '44px switch hit area');
 checkPresent(component, 'top: 10px; left: 0;', 'centered compact switch track');
-checkPresent(component, '.pref-root[data-view-mode="table"] .pref-dev-actions {', 'distinct Developer table action list');
-checkPresent(component, 'overflow: hidden;', 'Developer table row grouping');
-checkPresent(component, 'border-bottom: 1px solid var(--border-mockup', 'Developer table row separators');
-checkPresent(component, '.pref-root[data-view-mode="table"] .pref-dev-btn:last-child', 'Developer final row separator reset');
-checkPresent(component, 'window.wireExtensionsViewToggle = window.wirePreferencesViewToggle', 'legacy view handler alias');
 checkPresent(shell, "include('src/panels/UnitsPanel.css')", 'Units inspector stylesheet include');
 checkPresent(shell, "include('src/panels/UnitsPanel.mjs')", 'Units inspector script include');
 checkPresent(shell, "registerPanel('units', window.UnitsPanel)", 'Units inspector registration');
@@ -337,7 +319,7 @@ checkAbsent(apiOverviewRenderer, 'data-copy-key=', 'inline API copy controls rem
   '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-top',
   '.pref-root[data-view-mode="table"] [data-plugin-card] > .pref-tile-actions',
   '.pref-root[data-view-mode="table"] [data-plugin-card] .pref-tile-actions .pref-tile-footer'
-].forEach((marker) => checkPresent(component, marker, 'global Table mode section layout'));
+].forEach((marker) => checkAbsent(component, marker, 'global Table mode section layout (removed)'));
 
 const supportRendererStart = component.indexOf('function renderSupportPanel()');
 const supportRendererEnd = component.indexOf('\n  function renderSectionPanels(', supportRendererStart);
@@ -393,12 +375,14 @@ checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
   "'preferences.condensed.partial':",
   "'preferences.condensed.add':",
   "'preferences.units.open':",
-  "'preferences.apiKey.configure':",
-  "'preferences.view.grid':",
-  "'preferences.view.table':"
+  "'preferences.apiKey.configure':"
 ].forEach((marker) => {
   checkPresent(englishDictionary, marker, 'English compact Preferences translations');
   checkPresent(spanishDictionary, marker, 'Spanish compact Preferences translations');
 });
+checkAbsent(englishDictionary, "'preferences.view.grid':", 'removed Grid i18n key (en)');
+checkAbsent(englishDictionary, "'preferences.view.table':", 'removed Table i18n key (en)');
+checkAbsent(spanishDictionary, "'preferences.view.grid':", 'removed Grid i18n key (es)');
+checkAbsent(spanishDictionary, "'preferences.view.table':", 'removed Table i18n key (es)');
 
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');
