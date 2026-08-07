@@ -100,7 +100,7 @@ var PRESETS_BANNER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
     </button>
-    <button type="button" class="td-preset td-active" data-preset="custom" aria-pressed="true">
+    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
@@ -109,6 +109,19 @@ var PRESETS_BANNER_TEMPLATE = `
       </div>
     </section>
     `;
+
+// Preset-first starting-point gate — shown above the form sections until
+// the user picks a starting point (Surprise Me / a suggested trip / Custom).
+// tdSetStartingPoint() toggles gate.hidden + the sections' hidden attribute.
+var TD_PRESET_GATE_TEMPLATE = `
+<div class="td-preset-gate" id="td-preset-gate" role="status" aria-live="polite">
+  <span class="td-preset-gate-icon" aria-hidden="true">🎯</span>
+  <div class="td-preset-gate-text">
+    <span class="td-preset-gate-title" data-i18n="designer.gate.title">Pick a starting point</span>
+    <span class="td-preset-gate-sub" data-i18n="designer.gate.sub">Choose a quick trip above, get a surprise idea, or build from scratch with Custom.</span>
+  </div>
+</div>
+`;
 
 // Collapse/expand the presets banner chip row. Updates the chevron,
 // persists the state to localStorage, and sets the banner's collapsed
@@ -274,7 +287,10 @@ var WHO_TEMPLATE = `
   </section>
   `;
 
-  // Section 5 — Details (optional: trip name + distance). Collapsed by default.
+  // Section 5 — Details (optional: trip name + distance + notes).
+  // Collapsed by default. Name + distance sit in a compact 2-col grid;
+  // notes span the full width below. IDs are stable (td-trip-name /
+  // td-distance-* / td-notes) so tdWireDetails + preset fill paths work.
   var DETAILS_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-details-title" id="td-sec-details">
     <div class="sec-h">
@@ -285,34 +301,43 @@ var WHO_TEMPLATE = `
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
-      <div class="td-details-group">
-        <label class="td-field-label" for="td-trip-name">Trip Name</label>
-        <div class="td-input-wrap">
-          <span class="td-input-icon" aria-hidden="true">📛</span>
-          <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+      <div class="td-details-grid">
+        <div class="td-details-group">
+          <label class="td-field-label" for="td-trip-name" data-i18n="designer.details.name">Trip Name</label>
+          <div class="td-input-wrap">
+            <span class="td-input-icon" aria-hidden="true">📛</span>
+            <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+          </div>
+        </div>
+        <div class="td-details-group">
+          <label class="td-field-label" for="td-distance-slider" data-i18n="designer.details.distance">Distance</label>
+          <div class="td-slider-box">
+            <div class="td-slider-row">
+              <span class="td-distance-hero-val" id="td-distance-val">0 km</span>
+              <span class="td-distance-hero-lbl" id="td-distance-lbl">No distance set</span>
+            </div>
+            <div class="td-slider-range-wrap">
+              <input type="range" id="td-distance-slider" class="td-native-slider-range" min="0" max="100" step="1" value="0" aria-label="Trip distance slider (km)" />
+              <div id="td-distance-slider-visual" class="td-slider td-slider-visual" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Trip distance in km" tabindex="0">
+                <div class="fill" id="td-distance-fill" style="width: 0%;"></div>
+                <div class="thumb" id="td-distance-thumb" style="left: 0%;"></div>
+              </div>
+            </div>
+            <div class="slider-range-ticks">
+              <span class="tick" data-val="0">0</span>
+              <span class="tick" data-val="10">10</span>
+              <span class="tick" data-val="25">25</span>
+              <span class="tick" data-val="50">50</span>
+              <span class="tick" data-val="100">100 km</span>
+            </div>
+          </div>
         </div>
       </div>
       <div class="td-details-group">
-        <label class="td-field-label" for="td-distance-slider">Distance</label>
-        <div class="td-slider-box">
-          <div class="td-slider-row">
-            <span class="td-distance-hero-val" id="td-distance-val">0 km</span>
-            <span class="td-distance-hero-lbl" id="td-distance-lbl">No distance set</span>
-          </div>
-          <div class="td-slider-range-wrap">
-            <input type="range" id="td-distance-slider" class="td-native-slider-range" min="0" max="100" step="1" value="0" aria-label="Trip distance slider (km)" />
-            <div id="td-distance-slider-visual" class="td-slider td-slider-visual" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Trip distance in km" tabindex="0">
-              <div class="fill" id="td-distance-fill" style="width: 0%;"></div>
-              <div class="thumb" id="td-distance-thumb" style="left: 0%;"></div>
-            </div>
-          </div>
-          <div class="slider-range-ticks">
-            <span class="tick" data-val="0">0</span>
-            <span class="tick" data-val="10">10</span>
-            <span class="tick" data-val="25">25</span>
-            <span class="tick" data-val="50">50</span>
-            <span class="tick" data-val="100">100 km</span>
-          </div>
+        <label class="td-field-label" for="td-notes" data-i18n="designer.details.notes">Notes</label>
+        <div class="td-input-wrap td-notes-wrap">
+          <span class="td-input-icon" aria-hidden="true">📝</span>
+          <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
         </div>
       </div>
     </div>
@@ -383,7 +408,7 @@ var WHO_TEMPLATE = `
         <div class="dg-grid">
           <div class="dg-item"><span class="lbl">Sunrise</span><span class="val" data-bind="daylight-sunrise">—</span></div>
           <div class="dg-item"><span class="lbl">Sunset</span><span class="val" data-bind="daylight-sunset">—</span></div>
-          <div class="dg-item full"><span class="lbl">Daylight Hours</span><span class="val accent" data-bind="daylight-duration">—</span></div>
+          <div class="dg-item full"><span class="lbl">Daylight left</span><span class="val accent" data-bind="daylight-duration">—</span></div>
         </div>
       </div>
 
@@ -578,10 +603,13 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
       <span class="td-env-val" data-bind="env-sunset">—</span>
     </div>
-    <div class="td-env-row">
+    <div class="td-env-row td-env-row-daylight">
       <span class="td-env-icon" aria-hidden="true">☀️</span>
       <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
-      <span class="td-env-val" data-bind="env-daylight">—</span>
+      <span class="td-env-val-col">
+        <span class="td-env-val" data-bind="env-daylight">—</span>
+        <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
+      </span>
     </div>
     <div class="td-env-row">
       <span class="td-env-icon" aria-hidden="true">🌡️</span>
@@ -668,6 +696,7 @@ var    TRIPDESIGNER_TEMPLATE =
         '<div class="td-canvas-grid">' +
           PRESETS_BANNER_TEMPLATE +
           '<div class="td-canvas-forms">' +
+        TD_PRESET_GATE_TEMPLATE +
         WHERE_TEMPLATE +
         WHAT_TEMPLATE +
         WHO_TEMPLATE +
@@ -867,8 +896,71 @@ function tdFilterPresets(canvasEl) {
     var customBtn = canvasEl.querySelector('#td-presets .td-preset[data-preset="custom"]');
     if (customBtn) {
       tdSetActive(customBtn, true);
+      // Preset-first: reverting to Custom reveals the form for full control.
+      tdSetStartingPoint(canvasEl, true, {
+        expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+      });
     }
   }
+}
+
+// ── Preset-first starting-point gate ──────────────────────────────────
+// The form sections are hidden behind a "Pick a starting point" gate until
+// the user chooses a preset (Surprise Me / suggested) or Custom. The gate
+// re-appears on Reset. A restored draft (mid-creation) bypasses the gate
+// on mount so in-progress work is never hidden.
+var tdStartingPointChosen = false;
+// The five collapsible form sections hidden behind the gate. Queried by id
+// (not by class) so the gate works in the sandboxed test DOM too.
+var TD_GATE_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+
+/**
+ * Content heuristic for the preset-first gate. True when the form holds
+ * explicit user work — NOT the mount's auto-seeded defaults (activity
+ * 'walk', crew 'solo'/'alex', tripName 'Outing', home-location origin,
+ * 'now' start date, 0.25d duration). Used on mount (a restored draft
+ * bypasses the gate) and by tdLoadMostRecentDraft (Resume lifts it).
+ */
+function tdHasFormContent(state) {
+  if (!state) return false;
+  // The mount auto-prefills origin from the home location (coords or a
+  // named place) — that auto-fill must NOT count as user work.
+  var homeName = null;
+  var userLoc = tdGetAvailableUserLocation();
+  if (userLoc) homeName = userLoc.name || userLoc.locationName || null;
+  return !!(state.destination ||
+    state.notes ||
+    (typeof state.distance === 'number' && state.distance > 0) ||
+    (state.destinations && state.destinations.length) ||
+    (state.activity && state.activity !== 'walk') ||
+    (state.tripName && state.tripName !== 'Outing') ||
+    (state.crew && state.crew !== 'solo' && state.crew !== 'alex') ||
+    (state.origin && state.origin !== 'My Location' &&
+      !tdLooksLikeCoords(state.origin) &&
+      (!homeName || state.origin !== homeName)) ||
+    // When-section-only drafts: a duration ≠ the 0.25d seed or a start
+    // ≠ the 'now' seed is explicit user work.
+    (typeof state.durationDays === 'number' && state.durationDays !== 0.25) ||
+    (state.startDate && state.startDate !== tdStartISOForSegment('now')));
+}
+
+function tdSetStartingPoint(canvasEl, chosen, opts) {
+  if (!canvasEl) return;
+  tdStartingPointChosen = !!chosen;
+  var gate = canvasEl.querySelector('#td-preset-gate');
+  if (gate) gate.hidden = tdStartingPointChosen;
+  for (var i = 0; i < TD_GATE_SECTION_IDS.length; i++) {
+    var sec = canvasEl.querySelector(TD_GATE_SECTION_IDS[i]);
+    if (sec) sec.hidden = !tdStartingPointChosen;
+  }
+  if (tdStartingPointChosen && opts && opts.expand) {
+    for (var j = 0; j < opts.expand.length; j++) {
+      var secEl = canvasEl.querySelector(opts.expand[j]);
+      if (secEl) secEl.classList.remove('collapsed');
+    }
+  }
+  // Keep the sticky deploy-bar hint honest about the gate state.
+  tdRefreshCompletion(canvasEl, tdGetState());
 }
 
 /**
@@ -905,11 +997,11 @@ function tdRestoreLastPreset(canvasEl) {
   btn.classList.add('td-preset-restored');
   tdApplyPreset(canvasEl, savedId);
 
-  // Collapse form sections (preset provides defaults).
-  var allFormSections = canvasEl.querySelectorAll('#td-sec-where, #td-sec-what, #td-sec-who, #td-sec-when');
-  for (var s = 0; s < allFormSections.length; s++) {
-    allFormSections[s].classList.add('collapsed');
-  }
+  // Preset-first: a restored preset is a starting point — reveal the form
+  // and expand the sections it touches so the defaults are visible.
+  tdSetStartingPoint(canvasEl, true, {
+    expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+  });
   return true;
 }
 
@@ -1065,6 +1157,11 @@ function tdRenderSuggestedPresets(canvasEl) {
         if (typeof tdScheduleInspectorRefresh === 'function') {
           tdScheduleInspectorRefresh(canvasEl);
         }
+        // Preset-first: a suggested trip is a starting point — reveal the
+        // form and expand the sections it filled so defaults are visible.
+        tdSetStartingPoint(canvasEl, true, {
+          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+        });
 
         // Show a brief confirmation toast.
         if (typeof window.globalShowToast === 'function') {
@@ -1204,6 +1301,179 @@ function tdComputeHaversineDistance(lat1, lon1, lat2, lon2) {
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
   var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+/**
+ * Resolve the user's home location { lat, lon, name } | null.
+ * Reads the canonical globalLocationStore (getHomeLocationFlat), falling
+ * back to the legacy td_home_location localStorage shape. Never throws.
+ */
+function tdResolveHomeLocation() {
+  var home = null;
+  try {
+    if (typeof window !== 'undefined' && window.globalLocationStore
+        && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+      home = window.globalLocationStore.getHomeLocationFlat();
+    }
+  } catch (_) { /* best-effort */ }
+  if (!home && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      var raw = window.localStorage.getItem('td_home_location');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.lat === 'number') {
+          home = { lat: parsed.lat, lon: parsed.lon || parsed.lng, name: parsed.city || parsed.name || '' };
+        }
+      }
+    } catch (_) { /* swallow */ }
+  }
+  return (home && typeof home.lat === 'number' && typeof home.lon === 'number') ? home : null;
+}
+
+/**
+ * Best-known coordinates for the trip start (origin), as { lat, lon } | null.
+ * Priority: picker-resolved originLat/Lon → originObj (set at prefill) →
+ * raw "lat, lon" coords string. Used by both the home-match check and the
+ * weather RPC payload so the fallback chain stays in one place.
+ */
+function tdResolveOriginCoords(state) {
+  if (!state) return null;
+  var lat = null, lon = null;
+  if (typeof state.originLat === 'number') lat = state.originLat;
+  if (typeof state.originLon === 'number') lon = state.originLon;
+  if ((lat == null || lon == null) && state.originObj
+      && typeof state.originObj.lat === 'number' && typeof state.originObj.lon === 'number') {
+    lat = state.originObj.lat; lon = state.originObj.lon;
+  }
+  if ((lat == null || lon == null) && typeof state.origin === 'string') {
+    var cm = state.origin.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    if (cm) { lat = parseFloat(cm[1]); lon = parseFloat(cm[2]); }
+  }
+  return (lat != null && lon != null) ? { lat: lat, lon: lon } : null;
+}
+
+/**
+ * Does the trip's start (origin) match the user's home location?
+ * Matches by exact name (case-insensitive) OR by coordinates within ~1 km
+ * (haversine). Returns the home location object when matched, else null.
+ */
+function tdResolveHomeMatch(state) {
+  if (!state || !state.origin) return null;
+  var home = tdResolveHomeLocation();
+  if (!home) return null;
+
+  // Name match — exact, case-insensitive.
+  var hName = String(home.name || '').trim().toLowerCase();
+  var oName = String(state.originName || '').trim().toLowerCase();
+  if (oName && hName && oName === hName) return home;
+
+  // Coords match — within ~1 km counts as the same place.
+  var coords = tdResolveOriginCoords(state);
+  if (coords && tdComputeHaversineDistance(coords.lat, coords.lon, home.lat, home.lon) <= 1) return home;
+  return null;
+}
+
+/**
+ * Resolve the location payload for the weather RPC.
+ * Returns:
+ *   - An object { lat, lon, name } when precise coordinates are known —
+ *     preferring the user's home coordinates when the trip start matches
+ *     the home location (so the forecast is correct even when origin is a
+ *     bare label like "My Location" that the provider cannot geocode).
+ *   - The raw origin string otherwise (provider geocodes the name).
+ */
+function tdResolveForecastLocation(state) {
+  if (!state || !state.origin) return null;
+
+  var homeMatch = tdResolveHomeMatch(state);
+  if (homeMatch) {
+    return { lat: homeMatch.lat, lon: homeMatch.lon, name: homeMatch.name || state.originName || 'Home' };
+  }
+
+  // Any known coords → send the object so the provider skips geocoding.
+  var coords = tdResolveOriginCoords(state);
+  if (coords) {
+    return { lat: coords.lat, lon: coords.lon, name: state.originName || String(state.origin) };
+  }
+  return state.origin;
+}
+
+/**
+ * Map a full normalized weather payload (client WeatherService shape:
+ * { current: { temp, wind, ... }, days, sunrise, sunset, ... }) onto the
+ * slim shape the Conditions Preview + forecast glance consume — the same
+ * mapping the server's getCurrentWeather RPC produces, so the pre-fill and
+ * the RPC path render identically.
+ */
+function tdMapWeatherToPreviewShape(data, locName) {
+  if (!data || typeof data !== 'object') return null;
+  var cur = (data.current && typeof data.current === 'object') ? data.current : {};
+  if (typeof cur.temp !== 'number') return null;
+  var firstDay = (data.days && data.days[0] && typeof data.days[0] === 'object') ? data.days[0] : {};
+  return {
+    location: data.location || locName || 'Current Location',
+    dt: cur.dt || data.dt,
+    temp: cur.temp,
+    feel: cur.feel,
+    wind: cur.wind,
+    windDeg: cur.windDeg,
+    humidity: cur.humidity,
+    rain: cur.rain != null ? cur.rain : 0,
+    uvi: cur.uvi,
+    condition: cur.condition,
+    clouds: cur.clouds,
+    thermalIcon: cur.thermalIcon,
+    sunrise: data.sunrise || firstDay.sunrise,
+    sunset: data.sunset || firstDay.sunset,
+    moonrise: data.moonrise || firstDay.moonrise,
+    moonset: data.moonset || firstDay.moonset,
+    isNight: !!data.isNight,
+    lastUpdatedRaw: data.lastUpdatedRaw || (cur.dt ? cur.dt * 1000 : Date.now()),
+    lastUpdated: data.lastUpdated || 'N/A'
+  };
+}
+
+/**
+ * Pre-fill home weather for the Conditions Preview — synchronous, no RPC.
+ * When the trip start is the user's home location, the app already knows
+ * the exact home coords, and the home weather may already be cached:
+ *   1. The client WeatherService keeps a warm in-memory TTL cache that the
+ *      dashboard widgets populate whenever they fetch home weather.
+ *   2. cachedRpc('getCurrentWeather') persists a previous fetch for the
+ *      same coords in the shared AppCache (localStorage).
+ * Reads both synchronously so the env card fills instantly; the RPC still
+ * runs afterward to refresh. Returns the preview-shape payload or null.
+ */
+function tdPrefillHomeWeather(state) {
+  if (typeof window === 'undefined') return null;
+  var homeMatch = tdResolveHomeMatch(state);
+  if (!homeMatch) return null;
+  var locName = homeMatch.name || state.originName || 'Home';
+  var locPayload = { lat: homeMatch.lat, lon: homeMatch.lon, name: locName };
+
+  // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for these
+  //    exact coords (earlier designer session, or the same fetch today).
+  //    Pure synchronous localStorage read: zero network, never blocks.
+  try {
+    if (window.AppCache && typeof window.AppCache.get === 'function') {
+      var cached = window.AppCache.get('getCurrentWeather', locPayload);
+      if (cached && typeof cached === 'object' && typeof cached.temp === 'number') {
+        return cached;
+      }
+    }
+  } catch (_) { /* cache unavailable — continue */ }
+
+  // 2) Warm client WeatherService cache (sync; same service the dashboard
+  //    widgets use). forceRefresh=false so it only reads cached data — on a
+  //    cold cache the provider may not short-circuit, so this stays last.
+  try {
+    if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var clientData = window.__tdWeatherService.getWeatherData(locPayload, false, 'live');
+      var shaped = tdMapWeatherToPreviewShape(clientData, locName);
+      if (shaped) return shaped;
+    }
+  } catch (_) { /* provider unavailable in this env — fall through to RPC */ }
+  return null;
 }
 
 /**
@@ -1348,6 +1618,7 @@ function _createTdStateStore() {
       forecastSource: '',
       tripName: '',
       distance: 0,
+      notes: '',
       completeFields: {},
     };
     if (typeof window !== 'undefined') {
@@ -1859,6 +2130,14 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Wire Trip Summary row clicks (tap to expand form sections).
   tdWireSummaryRowClicks(canvasEl);
 
+  // Preset-first gate — synchronous so the first paint already shows the
+  // starting-point gate (or the form for an in-progress draft). The mount
+  // auto-seeds defaults (activity 'walk', crew 'solo', 'now' startDate,
+  // auto-generated tripName 'Outing', home-location origin coords) that must
+  // NOT count as user work — only explicit choices reveal the form.
+  var hasFormContent = tdHasFormContent(tdGetState());
+  tdSetStartingPoint(canvasEl, hasFormContent);
+
   // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;
@@ -1972,6 +2251,7 @@ function tdWireHeader(canvasEl) {
           origin: state.origin,
           originName: state.originName || '',
           tripName: state.tripName || '',
+          notes: state.notes || '',
           destination: state.destination || '',
           destinationName: state.destinationName || '',
           destinations: state.destinations || [],
@@ -2120,14 +2400,13 @@ function tdWireHeader(canvasEl) {
       tdApplyPreset(canvasEl, presetId);
       // Persist selected preset for next session.
       try { if (typeof localStorage !== 'undefined') { localStorage.setItem('td_last_preset', presetId); } } catch (_) {}
-      // Collapse Where, What, Who, When sections unless Custom is selected.
-      var allFormSections = canvasEl.querySelectorAll('#td-sec-where, #td-sec-what, #td-sec-who, #td-sec-when');
-      for (let s = 0; s < allFormSections.length; s++) {
-        if (presetId === 'custom') {
-          allFormSections[s].classList.remove('collapsed');
-        } else {
-          allFormSections[s].classList.add('collapsed');
-        }
+      // Preset-first: choosing Custom reveals the form and expands all
+      // sections (full manual control). Other presets reveal through their
+      // own fill paths (suggested click / AI completion / restore).
+      if (presetId === 'custom') {
+        tdSetStartingPoint(canvasEl, true, {
+          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+        });
       }
       tdRenumberSections(canvasEl);
       // Full-width side panel only for non-Custom presets.
@@ -2832,12 +3111,13 @@ function _tdSafeBg(bg) {
   return trimmed;
 }
 
-function tdRenderCrewMembers(canvasEl) {
-  const container = canvasEl.querySelector('#td-crew-members-list');
-  if (!container) return;
-
-  // Single source of truth = the same stores the Crew panel writes:
-  // crew_explorers_list + crew_partners_list (explorers first).
+/**
+ * Read the crew member roster — the same stores the Crew panel writes:
+ * crew_explorers_list + crew_partners_list (explorers first). Falls back
+ * to the two hardcoded legacy members when no roster exists yet. Used by
+ * both tdRenderCrewMembers (avatar grid) and the summary avatar stack.
+ */
+function tdReadCrewMembers() {
   var members = [];
   try {
     var rawExp = window.localStorage && window.localStorage.getItem('crew_explorers_list');
@@ -2851,13 +3131,76 @@ function tdRenderCrewMembers(canvasEl) {
       if (Array.isArray(prt)) members = members.concat(prt);
     }
   } catch (_) {}
-
   if (!members.length) {
     members = [
       { id: 'alex', name: 'Alex', weight: 68, emoji: 'A', bg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
       { id: 'sam', name: 'Sam', weight: 72, emoji: 'S', bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' }
     ];
   }
+  return members;
+}
+
+/**
+ * Small overlapping avatar preview for the Trip Summary crew row — instead
+ * of raw member ids like "__self__" or "alex,sam", show one mini avatar
+ * per selected crew member (image avatars, gradient tiles, or emoji), plus
+ * a "+N" overflow chip past 5. Escapes every interpolated value; image
+ * URLs are stripped of quotes/parens so they can never break out of the
+ * background-image shorthand. Returns '' when no crew is selected.
+ */
+function tdCrewAvatarStackHtml(state) {
+  if (!state || !state.crew) return '';
+  var selected = [];
+  String(state.crew).split(',').forEach(function (id) {
+    if (id && id.trim()) selected.push(id.trim());
+  });
+  if (!selected.length) return '';
+  var members = tdReadCrewMembers();
+  var byId = {};
+  for (var i = 0; i < members.length; i++) byId[_tdMemberId(members[i])] = members[i];
+  var MAX_SHOWN = 5;
+  var shown = selected.slice(0, MAX_SHOWN);
+  var extra = selected.length - shown.length;
+  var labelNames = [];
+  for (var k = 0; k < selected.length; k++) {
+    var mk = byId[selected[k]] || {};
+    labelNames.push(mk.name || selected[k]);
+  }
+  var html = '<span class="td-crew-stack" role="img" aria-label="' + _tdEsc(labelNames.join(', ')) + '">';
+  for (var j = 0; j < shown.length; j++) {
+    var m = byId[shown[j]] || {};
+    var name = m.name || shown[j];
+    var emoji = m.emoji || (m.name ? String(m.name).charAt(0).toUpperCase() : '?');
+    var bg = _tdSafeBg(m.bg);
+    var img = (m.imgUrl && typeof m.imgUrl === 'string' && m.imgUrl.trim()) ? m.imgUrl.trim() : '';
+    var style;
+    var content;
+    if (img) {
+      // Strip quotes/parens/backslash so the URL can't escape the shorthand.
+      var safeUrl = img.replace(/["'()\\]/g, '');
+      style = 'background-image:url(' + safeUrl + ');background-size:cover;background-position:center';
+      content = '';
+    } else if (bg) {
+      style = 'background:' + bg;
+      content = _tdEsc(emoji);
+    } else {
+      style = 'background:linear-gradient(135deg, var(--td-accent, #06b6d4) 0%, var(--td-accent-blue, #3b82f6) 100%)';
+      content = _tdEsc(emoji);
+    }
+    html += '<span class="td-crew-mini" style="' + style + '" title="' + _tdEsc(name) + '">' + content + '</span>';
+  }
+  if (extra > 0) {
+    html += '<span class="td-crew-mini td-crew-more" title="' + selected.length + ' ' + _tdEsc(tdResolveBadgeText('designer.insp.summary.crew', 'Crew')) + '">+' + extra + '</span>';
+  }
+  html += '</span>';
+  return html;
+}
+
+function tdRenderCrewMembers(canvasEl) {
+  const container = canvasEl.querySelector('#td-crew-members-list');
+  if (!container) return;
+
+  var members = tdReadCrewMembers();
 
   // Dedupe the self-entry: ModalsController seeds crew_explorers_list with
   // the user under the placeholder id 'explorer_0', while CrewPanel also
@@ -3098,6 +3441,11 @@ function tdSetupAiModal(canvasEl) {
         tdSetWeatherService('live');
         tdRefreshCompletion(el, state);
         tdScheduleInspectorRefresh(el);
+        // Preset-first: the AI-generated trip is a starting point — reveal
+        // the form and expand the sections it filled.
+        tdSetStartingPoint(el, true, {
+          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+        });
 
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('✨ Surprise trip generated!', 'success', 2500);
@@ -3245,10 +3593,7 @@ function tdRefreshDaylight(canvasEl) {
   };
   if (sunriseEl) sunriseEl.textContent = fmt(sun.sunrise);
   if (sunsetEl) sunsetEl.textContent = fmt(sun.sunset);
-  var daylightMin = sun.sunset - sun.sunrise;
-  var hrs = Math.floor(daylightMin / 60);
-  var mins = daylightMin % 60;
-  if (durEl) durEl.textContent = hrs + 'h ' + mins + 'm';
+  if (durEl) durEl.textContent = tdFormatRemainingDaylight(sun, state.startDate);
 }
 
 function tdOpenTimingPanel(canvasEl, mode) {
@@ -3845,6 +4190,17 @@ function tdWireDetails(canvasEl) {
     if (state.tripName) nameInput.value = state.tripName;
     nameInput.addEventListener('input', function () {
       state.tripName = nameInput.value.trim();
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+
+  // Notes textarea — update state.notes on input
+  var notesInput = canvasEl.querySelector('#td-notes');
+  if (notesInput) {
+    var state = tdGetState();
+    if (state.notes) notesInput.value = state.notes;
+    notesInput.addEventListener('input', function () {
+      state.notes = notesInput.value.trim();
       tdScheduleInspectorRefresh(canvasEl);
     });
   }
@@ -4529,15 +4885,21 @@ function tdRefreshCompletion(canvasEl, state) {
     // with the visible progress UI.
     var stickyHint = canvasEl.querySelector('#td-sticky-hint');
     if (stickyHint) {
-      var hint = allDone
-        ? tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip')
-        : tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
-            .replace('{done}', String(complete))
-            .replace('{total}', String(total));
+      var hint;
+      if (!tdStartingPointChosen) {
+        // Preset-first: no starting point yet — guide the first decision.
+        hint = tdResolveBadgeText('designer.sticky.gate', 'Pick a starting point to begin');
+      } else {
+        hint = allDone
+          ? tdResolveBadgeText('designer.sticky.ready', 'All set — launch your trip')
+          : tdResolveBadgeText('designer.sticky.hint', '{done} of {total} required fields to go')
+              .replace('{done}', String(complete))
+              .replace('{total}', String(total));
+      }
       // Idempotent write — avoids pointless live-region churn + DOM
       // mutations when the refresh runs on every form change.
       if (stickyHint.textContent !== hint) stickyHint.textContent = hint;
-      stickyHint.classList.toggle('ready', allDone);
+      stickyHint.classList.toggle('ready', allDone && tdStartingPointChosen);
     }
   }
   // Auto-generate trip name when empty (activity, duration, location)
@@ -4750,17 +5112,30 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     if (el) el.textContent = val;
   };
 
+  var daylightSubEl = card.querySelector('[data-bind="env-daylight-sub"]');
   if (sun) {
     setText('env-sunrise', fmt(sun.sunrise));
     setText('env-sunset', fmt(sun.sunset));
-    var daylightMin = sun.sunset - sun.sunrise;
-    var hrs = Math.floor(daylightMin / 60);
-    var mins = daylightMin % 60;
-    setText('env-daylight', hrs + 'h ' + mins + 'm');
+    setText('env-daylight', tdFormatRemainingDaylight(sun, state.startDate));
+    // Multi-day trips: under the remaining value, show the full daylight
+    // per day as context (e.g. "≈ 14h 52m/day") so a night start doesn't
+    // read as "the whole trip is dark".
+    if (daylightSubEl) {
+      var dayMin = sun.sunset - sun.sunrise;
+      var days = typeof state.durationDays === 'number' ? state.durationDays : 0;
+      if (days >= 1) {
+        daylightSubEl.textContent = '\u2248 ' + Math.floor(dayMin / 60) + 'h ' + (dayMin % 60) + 'm'
+          + tdResolveBadgeText('designer.env.perDay', '/day');
+        daylightSubEl.hidden = false;
+      } else {
+        daylightSubEl.hidden = true;
+      }
+    }
   } else {
     setText('env-sunrise', '\u2014');
     setText('env-sunset', '\u2014');
     setText('env-daylight', '\u2014');
+    if (daylightSubEl) daylightSubEl.hidden = true;
   }
 
   // Temperature + wind — read from the last weather fetch.
@@ -5025,6 +5400,16 @@ function tdRefreshTripSummary(rootEl, state) {
     var text = field.val;
     if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
     else if (!text)             text = tdResolveBadgeText('designer.insp.summary.pending',  'Pending');
+    // Crew row — show a mini avatar preview of the people coming on the
+    // trip instead of raw member ids like "__self__" or "alex,sam".
+    // 'solo' is a trip mode (not a member id) so it keeps the text label.
+    if (field.key === 'crew' && field.val && String(field.val).trim().toLowerCase() !== 'solo') {
+      var crewStack = tdCrewAvatarStackHtml(state);
+      if (crewStack) {
+        el.innerHTML = crewStack;
+        continue;
+      }
+    }
     el.textContent = text;
   }
   // Counter pill at the top of the summary card.
@@ -5058,8 +5443,17 @@ function tdFetchRealForecast(inspRoot, state) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
 
+  // Resolve the exact location payload — when the trip start is the user's
+  // home location (by name or by coords), send the known home coordinates
+  // so the provider returns the correct weather instead of failing to
+  // geocode a bare label like "My Location".
+  var locPayload = tdResolveForecastLocation(state);
+  if (!locPayload) return;
+
   // ── Throttle: only fetch if location changed OR data is stale (>5h) ──
-  var locKey = String(state.origin).trim().toLowerCase();
+  var locKey = (typeof locPayload === 'string')
+    ? String(locPayload).trim().toLowerCase()
+    : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
   var now = Date.now();
   var STALE_MS = 5 * 60 * 60 * 1000; // 5 hours in milliseconds
   if (locKey === window.__tdForecastOrigin && window.__tdForecastFetchTime && (now - window.__tdForecastFetchTime) < STALE_MS) {
@@ -5080,13 +5474,23 @@ function tdFetchRealForecast(inspRoot, state) {
   window.__tdLastWeatherData = null;
   var envCard = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
   if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state); }
+  // Pre-fill home weather synchronously (AppCache / client cache) so the
+  // Conditions Preview fills instantly when the trip starts at home. The RPC
+  // below still fires on purpose: it refreshes __tdLastWeatherData, populates
+  // the inspector forecast-glance cells (tdSetRealForecastCells), and sets
+  // the throttle keys — skipping it would leave those surfaces stale.
+  var prefill = tdPrefillHomeWeather(state);
+  if (prefill) {
+    window.__tdLastWeatherData = prefill;
+    tdRefreshEnvironmentPreview(null, state);
+  }
   // Guard: API must be available (not all envs have the RPC bridge).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
     window.__tdForecastFetched = true;
     return;
   }
   // Fire the RPC — same signature as FloatingWeatherWidget._fetch().
-  window.cachedRpc('getCurrentWeather', state.origin, 'live', false, { ttl: 900 })
+  window.cachedRpc('getCurrentWeather', locPayload, 'live', false, { ttl: 900 })
     .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
@@ -5242,6 +5646,31 @@ function tdComputeSunTimes(date) {
   } catch (_) {
     return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
   }
+}
+
+// Minutes of daylight remaining AFTER the trip's start time on the start
+// day (clamped at 0 — a start after sunset means no daylight left that
+// day). Returns null when the sun times or start date are unusable.
+function tdRemainingDaylightMinutes(sun, startDate) {
+  if (!sun || !startDate) return null;
+  var d = new Date(startDate);
+  if (isNaN(d.getTime())) return null;
+  var startMin = d.getHours() * 60 + d.getMinutes();
+  return Math.max(0, sun.sunset - Math.max(startMin, sun.sunrise));
+}
+
+// Format the daylight remaining after the trip start as "Xh Ym", with an
+// "· after sunset" marker when the start is after sunset (0 remaining).
+// Reuses tdResolveBadgeText (locale-aware runtime lookup) for the suffix.
+function tdFormatRemainingDaylight(sun, startDate) {
+  var mins = tdRemainingDaylightMinutes(sun, startDate);
+  if (mins === null) return '\u2014';
+  var hrs = Math.floor(mins / 60);
+  var m = mins % 60;
+  var base = hrs + 'h ' + m + 'm';
+  return mins === 0
+    ? base + ' \u00b7 ' + tdResolveBadgeText('designer.env.afterSunset', 'after sunset')
+    : base;
 }
 
 /** Estimate carry weight from trip profile. */
@@ -5495,11 +5924,13 @@ function tdClearForm(canvasEl) {
   state.forecastSource = 'live';
   tdSetWeatherService('live');
 
-  // Reset presets — deselect all, then re-select Custom (default).
+  // Reset presets — deselect all. Preset-first: no chip is default-active;
+  // the starting-point gate asks the user to choose one again.
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
-  for (let i = 0; i < presets.length; i++) presets[i].setAttribute('aria-pressed', 'false');
-  const customPreset = canvasEl.querySelector('#td-presets [data-preset="custom"]');
-  if (customPreset) customPreset.setAttribute('aria-pressed', 'true');
+  for (let i = 0; i < presets.length; i++) {
+    presets[i].setAttribute('aria-pressed', 'false');
+    presets[i].classList.remove('active');
+  }
 
   // Re-derive the When chips from the reset state (startDate '' → NOW;
   // durationDays 4 matches no preset → CUSTOM) so the Reset never leaves
@@ -5538,6 +5969,8 @@ function resetDraft(canvasEl) {
     var state = tdGetState();
     if (state && typeof state === 'object') state.activePreset = null;
   }
+  // Preset-first: reset returns to the starting-point gate.
+  tdSetStartingPoint(canvasEl, false);
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
@@ -5816,6 +6249,10 @@ function tdLoadMostRecentDraft(canvasEl) {
     // Completion refresh.
     tdRefreshCompletion(canvasEl, st);
     tdScheduleInspectorRefresh(canvasEl);
+    // Preset-first: a resumed draft is in-progress work — lift the
+    // starting-point gate so the form is visible (no fill path may leave
+    // the form hidden behind the gate).
+    tdSetStartingPoint(canvasEl, tdHasFormContent(tdGetState()));
 
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');

@@ -303,9 +303,9 @@ function _brBuildOverview(draft) {
     + '<div id="briefing-overview">'
 
     // 1) Route Map
-    + '<div class="br-card">'
+    + '<div class="br-card br-card--route">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">🌍 Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🌍</span> Route Map' + (durStr ? '<span class="br-card-sub">' + durStr + '</span>' : '') + '</span>'
     +     '<span class="br-card-action" onclick="if(window.globalRightInspector)window.globalRightInspector.mountPanel(\'map\')">Full map →</span>'
     +   '</div>'
     +   '<div class="br-route-mini">'
@@ -316,9 +316,9 @@ function _brBuildOverview(draft) {
     + '</div>'
 
     // 2) Sun
-    + '<div class="br-card">'
+    + '<div class="br-card br-card--sun">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">☀️ Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">☀️</span> Sun' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
     +   '</div>'
     +   '<div class="br-sun-grid">'
     +     '<div class="br-sun-box sunrise">'
@@ -334,9 +334,9 @@ function _brBuildOverview(draft) {
     + '</div>'
 
     // 3) Start Conditions
-    + '<div class="br-card br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
+    + '<div class="br-card br-card--conditions br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">⛅ Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">⛅</span> Start Conditions' + (startDateStr ? '<span class="br-card-sub"> · ' + startDateStr + '</span>' : '') + '</span>'
     +     '<span class="br-card-action">Forecast →</span>'
     +   '</div>'
     +   '<div class="br-cond-grid">'
@@ -353,9 +353,9 @@ function _brBuildOverview(draft) {
     + '</div>'
 
     // 4) Lunar & Celestial
-    + '<div class="br-card br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
+    + '<div class="br-card br-card--lunar br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'lunar\')">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">🌙 Lunar & Celestial</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🌙</span> Lunar & Celestial</span>'
     +     '<span class="br-card-action">View details →</span>'
     +   '</div>'
     +   '<div class="br-lunar-row">'
@@ -371,10 +371,10 @@ function _brBuildOverview(draft) {
     + '</div>'
 
     // 5) Quick Risks
-    + '<div class="br-card br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
+    + '<div class="br-card br-card--risks br-clickable" onclick="if(window.globalShowPanel)window.globalShowPanel(\'weather\')">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title">🚩 Quick Risks</span>'
-    +     '<span class="br-card-action" style="color:var(--critical, #ef4444);">View details →</span>'
+    +     '<span class="br-card-title"><span class="br-chip">🚩</span> Quick Risks</span>'
+    +     '<span class="br-card-action">View details →</span>'
     +   '</div>'
     +   '<div class="br-risks-list">'
     +     (risks.length > 0
@@ -396,53 +396,9 @@ function _brBuildOverview(draft) {
 function _brMount(slotEl) {
   if (!slotEl) return;
 
-  slotEl.innerHTML = ''
-    + '<div class="br-panel">'
-    +   '<style>'
-    +     '.br-panel { color: var(--text-primary,#f8fafc); }'
-    +     '.br-card { background: var(--glass-strong,rgba(7,10,19,0.75)); border: 1px solid var(--border-mockup,rgba(255,255,255,0.08)); border-radius: var(--radius-lg,16px); padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow-card,0 8px 32px rgba(0,0,0,0.3)); backdrop-filter: blur(12px); }'
-    +     '.br-card.br-clickable { cursor: pointer; transition: all 0.15s ease; }'
-    +     '.br-card.br-clickable:hover { border-color: rgba(6,182,212,0.2); }'
-    +     '.br-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }'
-    +     '.br-card-title { font-size: 9px; font-weight: 800; color: var(--text-tertiary,#64748b); text-transform: uppercase; letter-spacing: 0.8px; display: flex; align-items: center; gap: 6px; }'
-    +     '.br-card-sub { font-weight: 700; color: var(--text-secondary,#94a3b8); letter-spacing: 0.5px; }'
-    +     '.br-card-action { font-size: 10px; color: var(--accent,#06b6d4); cursor: pointer; font-weight: 600; }'
-    +     '.br-card-action:hover { text-decoration: underline; }'
-    +     '.br-route-mini { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: rgba(0,0,0,0.15); border-radius: 10px; }'
-    +     '.br-route-from, .br-route-to { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }'
-    +     '.br-route-dot { font-size: 14px; }'
-    +     '.br-route-line { display: flex; align-items: center; padding-left: 0; }'
-    +     '.br-route-arrow { color: var(--accent,#06b6d4); font-size: 14px; margin-left: 1px; }'
-    +     '.br-sun-grid { display: flex; gap: 8px; }'
-    +     '.br-sun-box { flex: 1; text-align: center; padding: 10px 8px; border-radius: 8px; }'
-    +     '.br-sun-box.sunrise { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); }'
-    +     '.br-sun-box.sunset { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); }'
-    +     '.br-sun-label { font-size: 8px; font-weight: 800; color: var(--text-tertiary,#64748b); text-transform: uppercase; letter-spacing: 0.5px; }'
-    +     '.br-sun-value { font-family: \'Outfit\',sans-serif; font-weight: 850; font-size: 18px; }'
-    +     '.br-sun-value.amber { color: var(--warning, #f59e0b); }'
-    +     '.br-sun-value.purple { color: var(--accent-purple, #a78bfa); }'
-    +     '.br-sun-daylight { font-size: 10px; color: var(--text-secondary,#94a3b8); margin-top: 8px; text-align: center; }'
-    +     '.br-cond-grid { display: flex; gap: 8px; }'
-    +     '.br-cond-box { flex: 1; text-align: center; padding: 10px 8px; border-radius: 8px; }'
-    +     '.br-cond-box.hot { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); }'
-    +     '.br-cond-box.cool { background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); }'
-    +     '.br-cond-label { font-size: 8px; font-weight: 800; color: var(--text-tertiary,#64748b); text-transform: uppercase; letter-spacing: 0.5px; }'
-    +     '.br-cond-value { font-family: \'Outfit\',sans-serif; font-weight: 850; font-size: 20px; }'
-    +     '.br-cond-value.hot { color: var(--critical, #ef4444); }'
-    +     '.br-cond-value.cool { color: var(--accent,#06b6d4); }'
-    +     '.br-cond-desc { font-size: 10px; color: var(--text-secondary,#94a3b8); margin-top: 8px; }'
-    +     '.br-lunar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }'
-    +     '.br-moon-icon { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }'
-    +     '.br-lunar-name { font-size: 12px; font-weight: 800; color: var(--text-primary,#f8fafc); }'
-    +     '.br-lunar-illum { font-size: 10px; color: var(--text-secondary,#94a3b8); }'
-    +     '.br-lunar-tip { font-size: 10px; color: var(--text-secondary,#94a3b8); line-height: 1.5; padding: 6px 8px; background: rgba(6,182,212,0.06); border-radius: 6px; border-left: 2px solid var(--accent,#06b6d4); }'
-    +     '.br-lunar-tip strong { color: var(--text-primary,#f8fafc); }'
-    +     '.br-risks-list { display: flex; flex-direction: column; gap: 6px; }'
-    +     '.br-risk-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 12px; }'
-    +     '.br-risk-badge { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-left: auto; }'
-    +   '</style>'
-    +   _brBuildOverview()
-    + '</div>';
+  // Styles live in src/panels/BriefingPanel.css (included globally via
+  // index-shell.html) so both mount() and getContent() render styled.
+  slotEl.innerHTML = '<div class="br-panel">' + _brBuildOverview() + '</div>';
 
   // Wire detail-view clicks if needed
 }

@@ -94,6 +94,7 @@
     }
   }
 
+
   .td-env-grid {
     display: flex;
     flex-direction: column;
@@ -143,6 +144,23 @@
     flex-shrink: 0;
     text-align: right;
     min-width: 52px;
+  }
+
+  /* Daylight row: value + optional per-day sub-line stacked right-aligned */
+  .td-env-row-daylight .td-env-val-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+
+  .td-env-sub {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #64748b);
+    margin-top: 2px;
+    white-space: nowrap;
   }
 
   /* Weather rows fade in when real data arrives */
@@ -432,7 +450,8 @@
        margin/width leaks otherwise push them down and stretch them to
        equal widths (AGENTS.md §5.2). */
     align-items: center;
-    padding-bottom: 2px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 
   .presets-banner .td-presets::-webkit-scrollbar {
@@ -1475,6 +1494,41 @@
   @keyframes tdPresetBadgeFade {
     0%, 50% { opacity: 1; }
     100%     { opacity: 0; }
+  }
+
+  /* ── Preset-first starting-point gate ────────────────────────────── */
+  .td-preset-gate {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 18px;
+    margin: 12px 0 14px;
+    border: 1px dashed color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
+    border-radius: var(--td-radius-lg, 16px);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 5%, rgba(7, 10, 19, 0.45));
+    color: var(--td-text-secondary, #94a3b8);
+  }
+  .td-preset-gate[hidden] { display: none; }
+  .td-form-section[hidden] { display: none !important; }
+  .td-preset-gate-icon {
+    font-size: 26px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .td-preset-gate-text { display: block; }
+  .td-preset-gate-title {
+    display: block;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-preset-gate-sub {
+    display: block;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 3px;
   }
 
   /* ── Vertical Roadmap Styling (.td-canvas-forms & .td-form-section) ─ */
@@ -3219,7 +3273,7 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-    padding-bottom: 2px;
+    padding: 4px 0 6px;
   }
 
   .td-activity-scroll::-webkit-scrollbar {
@@ -3257,7 +3311,7 @@
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
-    padding: 10px 8px;
+    padding: 14px 8px;
     cursor: pointer;
     transition: all 0.18s ease;
     color: var(--td-text-primary);
@@ -3288,7 +3342,7 @@
   /* Standardized active state via .td-active (removed accent bar + checkmark) */
 
   .td-activity-opt .ai {
-    font-size: 18px;
+    font-size: 20px;
     line-height: 1;
     flex-shrink: 0;
   }
@@ -3769,6 +3823,40 @@
   .td-insp-summary-row.complete .sr-status {
     color: #34d399;
     font-weight: 800;
+  }
+
+  /* Mini crew avatar preview in the Trip Summary Crew row */
+  .td-crew-stack {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 0 2px 6px;
+  }
+
+  .td-crew-stack .td-crew-mini {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: #fff;
+    border: 1.5px solid var(--td-surface, #0f1624);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    margin-left: -6px;
+    flex-shrink: 0;
+  }
+
+  .td-crew-stack .td-crew-mini:first-child {
+    margin-left: 0;
+  }
+
+  .td-crew-stack .td-crew-more {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, var(--td-surface, #0f1624));
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    color: var(--td-accent, #06b6d4);
+    font-size: 8px;
   }
 
   /* ── Forecast glance grid + cells ──────────────────────── */
@@ -4256,14 +4344,22 @@
       z-index: 10;
       margin-top: 16px;
       padding: 10px 12px;
-      background: var(--td-glass-strong, rgba(7, 10, 19, 0.82));
-      border: 1px solid var(--td-border-strong, rgba(255, 255, 255, 0.12));
+      /* Warm amber glass — the deploy bar is the finale of the form, so it
+         stands apart from the cyan-tinted canvas with a sunset tint. The
+         green CTA still pops against it (complementary contrast). */
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--td-warning, #f59e0b) 16%, rgba(7, 10, 19, 0.82)) 0%,
+        color-mix(in srgb, var(--td-warning, #f59e0b) 6%, rgba(7, 10, 19, 0.9)) 100%
+      );
+      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 30%, var(--td-border-strong, rgba(255, 255, 255, 0.12)));
       border-radius: var(--td-radius-lg, 16px);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+        0 0 0 1px color-mix(in srgb, var(--td-warning, #f59e0b) 16%, transparent),
+        inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
     }
 
     /* Unpinned — the bar stays at the bottom of the form and scrolls
@@ -4325,10 +4421,10 @@
       outline-offset: 2px;
     }
     .td-sticky-pin[aria-pressed="true"] {
-      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-      color: var(--td-accent, #06b6d4);
-      box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
+      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 45%, transparent);
+      color: var(--td-warning, #f59e0b);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--td-warning, #f59e0b) 18%, transparent);
     }
 
     .td-sticky-deploy .td-deploy-btn {
@@ -4388,10 +4484,10 @@
     /* Ready-state glow — the bar signals "launchable" when all required
        fields are complete (:has is already established in the repo). */
     .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
-      border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
+      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 48%, transparent);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 24px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
+        0 0 24px color-mix(in srgb, var(--td-warning, #f59e0b) 22%, transparent);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -4527,9 +4623,18 @@
       margin-bottom: 3px;
     }
 
-    /* ── Details section (optional: trip name + distance) ─────── */
+    /* ── Details section (optional: trip name + distance + notes) ── */
+    /* Compact 2-col grid: name + distance side by side, notes full-width. */
+    .td-details-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
     .td-details-group {
       margin-bottom: 14px;
+      min-width: 0;
     }
 
     .td-details-group:last-child {
@@ -4558,6 +4663,33 @@
     .td-distance-hero-lbl {
       font-size: 12px;
       color: var(--td-text-secondary, #94a3b8);
+    }
+
+    /* Notes — icon top-aligned with the textarea; the textarea keeps the
+       .td-form-input surface but needs a taller multi-line box. */
+    .td-notes-wrap {
+      align-items: flex-start;
+    }
+
+    .td-notes-wrap .td-input-icon {
+      margin-top: 12px;
+    }
+
+    .td-notes-field {
+      height: auto;
+      min-height: 84px;
+      padding: 10px 14px;
+      resize: vertical;
+      line-height: 1.5;
+      font-family: 'Sora', sans-serif;
+    }
+
+    /* Narrow screens: details fields stack full-width. */
+    @media (max-width: 560px) {
+      .td-details-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
     }
 
     /* ── When-section segments ─────── */
@@ -4804,7 +4936,10 @@
      but muted so it reads as "navigate back", not "primary action". */
   .td-qa-btn-back {
     color: var(--td-text-secondary);
-    padding: 6px 8px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, rgba(255, 255, 255, 0.04));
+    border-color: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    padding: 6px 10px;
     font-size: 9px;
     min-width: auto;
     width: fit-content;
@@ -4812,11 +4947,14 @@
     /* Negative margins counteract .canvas-head padding (4px top + 6px bottom)
        so the button visually fills the full canvas-head height. */
     margin: -4px 0 -6px 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
     .td-qa-btn-back:hover {
       color: var(--td-text-primary);
-      border-color: rgba(255, 255, 255, 0.18);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, rgba(255, 255, 255, 0.05));
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
 
@@ -4966,6 +5104,9 @@
     'designer.sticky.label': { en: 'Create your trip', es: 'Crea tu viaje' },
     'designer.sticky.pin': { en: 'Keep the Create Trip bar pinned', es: 'Mantener fijada la barra de Crear viaje' },
     'designer.sticky.hint': { en: '{done} of {total} required fields to go', es: '{done} de {total} campos obligatorios pendientes' },
+    'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
+    'designer.gate.title': { en: 'Pick a starting point', es: 'Elige un punto de partida' },
+    'designer.gate.sub': { en: 'Choose a quick trip above, get a surprise idea, or build from scratch with Custom.', es: 'Elige un viaje rápido arriba, recibe una idea sorpresa o empieza desde cero con Personalizado.' },
     'designer.sticky.ready': { en: 'All set — launch your trip', es: 'Todo listo — lanza tu viaje' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
@@ -4980,7 +5121,9 @@
     'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
     'designer.env.sunrise': { en: 'Sunrise', es: 'Amanecer' },
     'designer.env.sunset': { en: 'Sunset', es: 'Atardecer' },
-    'designer.env.daylight': { en: 'Daylight', es: 'Luz diurna' },
+    'designer.env.daylight': { en: 'Daylight left', es: 'Luz diurna restante' },
+    'designer.env.afterSunset': { en: 'after sunset', es: 'después de la puesta de sol' },
+    'designer.env.perDay': { en: '/day', es: '/día' },
     'designer.env.temp': { en: 'Avg Temp', es: 'Temp media' },
     'designer.env.wind': { en: 'Wind', es: 'Viento' },
 
@@ -5057,6 +5200,13 @@
     'designer.what.crew.solo': { en: 'Solo', es: 'Solo' },
     'designer.what.crew.team': { en: 'Team', es: 'Equipo' },
     'designer.what.crew.config': { en: 'Crew configuration', es: 'Configuración del equipo' },
+
+    // ── Section 5: Details (optional: name + distance + notes) ────
+    'designer.details.title': { en: 'Details', es: 'Detalles' },
+    'designer.details.name': { en: 'Trip Name', es: 'Nombre del viaje' },
+    'designer.details.distance': { en: 'Distance', es: 'Distancia' },
+    'designer.details.notes': { en: 'Notes', es: 'Notas' },
+    'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
 
     // ── Section 3: When ───────────────────────────────────────────
     'designer.when.title': { en: 'When', es: 'Cuándo' },
