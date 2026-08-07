@@ -1843,6 +1843,67 @@ async function runTests() {
     t.assert(/SALE EN 3 MINUTOS/.test(gEs.greeting), 'es: "SALE EN 3 MINUTOS" (got: ' + gEs.greeting + ')');
   });
 
+  await tester.group('_friendlyTripName strips no-server-geocoder markers', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const fn = sb.sandbox.window._friendlyTripName || sb.sandbox._friendlyTripName;
+    t.assert(typeof fn === 'function', '_friendlyTripName reachable from the vm sandbox');
+    if (typeof fn !== 'function') return;
+    t.assert(fn('Outing in (no-server-geocoder)') === 'Outing in',
+      'strips suffix marker → "Outing in" (got: `' + fn('Outing in (no-server-geocoder)') + '`)');
+    t.assert(fn('(no-server-geocoder) 38.9839, -3.9305') === '38.9839, -3.9305',
+      'strips prefix marker → coords only (got: `' + fn('(no-server-geocoder) 38.9839, -3.9305') + '`)');
+    t.assert(fn('(no-server-geocoder)') === '', 'marker-only name strips to empty');
+    t.assert(fn(' Sierra  Nevada ') === 'Sierra Nevada', 'no marker → whitespace collapsed (got: `' + fn(' Sierra  Nevada ') + '`)');
+  });
+
+  await tester.group('_pickHeroSubQuote rotates the hero sub-quote by day', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.i18nDict = {
+      'dashboard.hero.subquote.standard': { en: 'Q1', es: 'Q1es' },
+      'dashboard.hero.subquote.alt2': { en: 'Q2', es: 'Q2es' },
+      'dashboard.hero.subquote.alt3': { en: 'Q3', es: 'Q3es' },
+      'dashboard.hero.subquote.alt4': { en: 'Q4', es: 'Q4es' },
+      'dashboard.hero.subquote.alt5': { en: 'Q5', es: 'Q5es' }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const fn = sb.sandbox.window._pickHeroSubQuote || sb.sandbox._pickHeroSubQuote;
+    t.assert(typeof fn === 'function', '_pickHeroSubQuote reachable from the vm sandbox');
+    if (typeof fn !== 'function') return;
+    const expected = 'Q' + ((new Date().getDate() % 5) + 1);
+    const en = fn('en');
+    const enAgain = fn('en');
+    const es = fn('es');
+    t.assert(en === expected, 'day-of-month pick is the expected quote (got: ' + en + ', expected: ' + expected + ')');
+    t.assert(enAgain === en, 'deterministic within the same day (got: ' + enAgain + ')');
+    t.assert(es === en + 'es', 'es variant matches the picked quote (got: ' + es + ')');
+  });
+
+  await tester.group('buildActiveTripHero: sub-day trips show hours in TODAY greeting', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const heroFn = sb.sandbox.window.buildActiveTripHero || sb.sandbox.buildActiveTripHero;
+    t.assert(typeof heroFn === 'function', 'buildActiveTripHero reachable from the vm sandbox');
+    if (typeof heroFn !== 'function') return;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const g = heroFn({ startDate: today.toISOString(), durationDays: 0.25, activity: 'Hike' }, 'en');
+    t.assert(/TODAY · HIKE \(6h\)/.test(g.greeting), '0.25-day trip → "TODAY · HIKE (6h)" (got: ' + g.greeting + ')');
+    t.assert(/6h trip/.test(g.sub), 'sub shows "⏱️ 6h trip" (got: ' + g.sub + ')');
+  });
+
+  await tester.group('DashboardView source: active-duration chip formats sub-day trips in hours', (t) => {
+    // Source-wiring guard (mirrors the file's other source assertions): the
+    // chip branch must keep the hours conversion for days < 1 so a regression
+    // back to "0.25 Days" is caught even without a DOM harness.
+    const mjs = fs.readFileSync(path.join(__dirname, '..', 'views', 'DashboardView.mjs'), 'utf8');
+    t.assert(mjs.indexOf('Math.max(1, Math.round(days * 24)) + \'h\'') !== -1,
+      'chip converts sub-day durations to hours via Math.round(days*24)');
+    t.assert(mjs.indexOf("days + ' Day'") !== -1,
+      'multi-day durations still render "X Days"');
+    t.assert(mjs.indexOf('days < 1') !== -1,
+      'chip branches on days < 1 before the Day label');
+  });
+
   await tester.group('_applyWidgetOrderToGrid reorders slot children by persisted order', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

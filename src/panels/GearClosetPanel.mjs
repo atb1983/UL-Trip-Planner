@@ -208,7 +208,7 @@
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
         + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-desc">Start building your ultralight Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.</p>'
+        + '<p class="gc-empty-desc">Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.</p>'
         + '</div>';
     }
 
@@ -256,9 +256,11 @@
       + 'Remove existing data first'
       + '</label>'
       + '<div class="ov-divider"></div>'
-      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      // ONE data entry point: opens the import dialog, which offers both the
+      // CSV file picker AND the pre-populated defaults (Load Data covers both
+      // — the old separate Import CSV / Load Defaults buttons are gone).
+      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Load Data</button>'
       + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      + '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
       + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'      + '</div>'
       + '</div>'
       + '</div>'
@@ -408,12 +410,11 @@
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
         + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-desc">Start building your ultralight Gear Closet. Add items manually, import a CSV, or load pre-populated defaults.</p>'
+        + '<p class="gc-empty-desc">Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.</p>'
         + '<div class="gc-empty-actions">'
         +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
         +   '<div class="gc-empty-actions-row">'
-        +     '<button type="button" class="btn-can gc-ov-import">📥 Import CSV</button>'
-        +     '<button type="button" class="btn-can gc-ov-defaults">✨ Load Defaults</button>'
+        +     '<button type="button" class="btn-can gc-ov-import">📥 Load Data</button>'
         +   '</div>'
         + '</div></div>';
     }
@@ -422,9 +423,21 @@
     return html;
   }
 
+  // After a successful add the panel must re-fetch — slotEl._gearFetched
+  // guards mount()'s server call, so without resetting it the newly added
+  // item would never appear (the dialog only refreshes AllGearManager).
+  // Shared by every add entry point (toolbar button, keyboard shortcut,
+  // detail-panel fallback) so no path leaves the panel stale.
+  function _refreshAfterAdd() {
+    var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
+    if (!slotEl) return;
+    slotEl._gearFetched = false;
+    mount(slotEl);
+  }
+
   function _triggerAddItem() {
-    if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal();
-    else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('');
+    if (typeof window.globalShowAddGearModal === 'function') window.globalShowAddGearModal(_refreshAfterAdd);
+    else if (typeof window.globalShowAddGearModalWithPrefilledCategory === 'function') window.globalShowAddGearModalWithPrefilledCategory('', _refreshAfterAdd);
     else if (typeof window.globalOpenGearClosetInline === 'function') window.globalOpenGearClosetInline();
   }
 
@@ -546,13 +559,20 @@
       for (var e = 0; e < els.length; e++) els[e].addEventListener('click', fn);
     }
 
-    // Import
+    // Load Data — ONE entry point for CSV import AND pre-populated defaults
+    // (the dialog offers both). Pass onComplete so the panel re-fetches after
+    // either path finishes; the old separate Import CSV / Load Defaults
+    // buttons (and their one-shot defaults handler) are gone.
     _onAll('.gc-ov-import', function () {
-      // The "Remove existing data first" checkbox applies to CSV import too:
-      // pass it through so ImportDialog replaces the category instead of
-      // merging with existing rows (mirrors the Load Defaults path below).
+      // The "Remove existing data first" checkbox applies to both CSV and
+      // defaults: pass it through so ImportDialog replaces instead of merges.
       var clearFirst = slotEl.querySelector('.gc-ov-clear');
-      var importOpts = { expectedType: 'gear' };
+      var importOpts = {
+        expectedType: 'gear',
+        // Same panel-refresh contract the add-item path uses — one shared
+        // helper so add/import refresh behavior stays in lockstep.
+        onComplete: _refreshAfterAdd
+      };
       if (clearFirst && clearFirst.checked) importOpts.clearFirst = true;
       if (typeof window.globalOpenOnboardingImportDialog === 'function') window.globalOpenOnboardingImportDialog(importOpts);
       else if (typeof window.globalShowImportDialog === 'function') window.globalShowImportDialog();
@@ -562,18 +582,6 @@
     // Export
     _onAll('.gc-ov-export', function () {
       if (typeof window.globalExportGearLibraryToCsv === 'function') window.globalExportGearLibraryToCsv();
-    });
-
-    // Load defaults
-    _onAll('.gc-ov-defaults', function () {
-      if (typeof window.globalImportDefaultGear === 'function') {
-        var clearFirst = slotEl.querySelector('.gc-ov-clear');
-        if (clearFirst && clearFirst.checked) {
-          try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
-          window.cachedGearItems = undefined;
-        }
-        window.globalImportDefaultGear().then(function () { slotEl._gearFetched = false; mount(slotEl); });
-      }
     });
 
     // Refresh
@@ -1001,7 +1009,7 @@
     if (item && typeof window.globalShowEditGearModal === 'function') {
       window.globalShowEditGearModal(item, function () { slotEl._gearFetched = false; mount(slotEl); });
     } else if (typeof window.globalShowAddGearModal === 'function') {
-      window.globalShowAddGearModal();
+      window.globalShowAddGearModal(_refreshAfterAdd);
     }
   }
 

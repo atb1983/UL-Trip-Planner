@@ -19,6 +19,9 @@ function loadDialog() {
   const source = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
   const scriptMatch = source.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'GearEditDialog.html has an inline <script> block');
+  // The Gear Detection Service ships first (same order as index-shell.html)
+  // — detectRecommendations now delegates to it.
+  const serviceSrc = fs.readFileSync(path.join(__dirname, 'gear-detection.mjs'), 'utf8');
 
   const fakeDoc = {
     getElementById: () => null,
@@ -37,6 +40,7 @@ function loadDialog() {
   window.window = window;
   const sandbox = { window, console, document: fakeDoc, localStorage: undefined, Storage: undefined };
   vm.createContext(sandbox);
+  vm.runInContext(serviceSrc, sandbox, { filename: 'gear-detection.mjs' });
   vm.runInContext(scriptMatch[1], sandbox, { filename: 'GearEditDialog.html' });
   return { window, sandbox, fakeDoc };
 }
@@ -161,7 +165,101 @@ function run() {
     assert.ok(toasts[0].msg.includes("Couldn't auto-detect"), 'no-match toast explains');
   }
 
-  console.log('gearAutofill.tests.js: ' + (21 + 4 + 2 + 2 + 2) + ' assertions passed');
+  {
+    // Blur gate: a manual category pick disables silent blur auto-fill.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    const catPill = makeClickable();
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    window._editingGearItemData = { tags: [] };
+    fakeDoc.getElementById = () => ({ value: 'MSR Hubba Hubba 2 Tent' });
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? catPill : null);
+
+    window._gearManualCategory = true;   // user clicked a category pill earlier
+    window.globalMaybeAutoRecommendOnBlur();
+    assert.equal(catPill.clicked, 0, 'blur auto-fill suppressed after manual category pick');
+    assert.equal(toasts.length, 0, 'no toast when blur auto-fill is suppressed');
+
+    window._gearManualCategory = false;  // fresh modal (reset by globalShowEditGearModal)
+    window.globalMaybeAutoRecommendOnBlur();
+    assert.equal(catPill.clicked, 1, 'blur auto-fill fires when no manual category pick');
+    assert.equal(toasts.length, 0, 'blur auto-fill stays silent (no toast)');
+  }
+
+  {
+    // Tag dedupe: already-present tags are not reported in the toast.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    const addedTags = [];
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    // Stub dedupes like the real globalAddEditGearTag (returns true only when new).
+    window.globalAddEditGearTag = (t) => {
+      if (window._editingGearItemData.tags.includes(t)) return false;
+      window._editingGearItemData.tags.push(t);
+      return true;
+    };
+    fakeDoc.getElementById = () => ({ value: 'Osprey Exos 58 Backpack' });
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    window._editingGearItemData = { tags: ['pack'] }; // 'carry' not present yet
+    window.globalAutoRecommendGearFields(true);
+    assert.equal(toasts.length, 1, 'dedupe toast fires');
+    assert.ok(toasts[0].msg.includes('Tags: carry'), 'only newly-added tags are reported');
+    assert.ok(!toasts[0].msg.includes('Tags: pack, carry'), 'existing tags are not over-reported');
+  }
+
+  {
+    // Rich detection extras (brand / weight / photo search / product link)
+    // from the Gear Detection Service. The fake doc returns per-id field
+    // mocks so the extras apply; only untouched fields are filled.
+    const { window, fakeDoc } = loadDialog();
+    const toasts = [];
+    const fields = {};
+    window.globalShowToast = (msg, type) => toasts.push({ msg, type });
+    window.globalAddEditGearTag = () => true;
+    fakeDoc.getElementById = (id) => {
+      if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
+      if (!fields[id]) fields[id] = { value: '', innerText: '', classList: { add() {}, remove() {} } };
+      return fields[id];
+    };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    window.globalAutoRecommendGearFields(true);
+
+    assert.equal(fields['edit-gear-brand'].value, 'Adidas', 'brand is auto-filled');
+    assert.equal(fields['edit-gear-weight'].value, '150', 'weight estimate auto-filled in g');
+    assert.equal(fields['weight-display-val'].innerText, '150', 'weight display shows the estimate');
+    assert.ok(fields['popover-img-url'].value.startsWith('https://www.google.com/search?q='), 'photo search URL filled');
+    assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'photo URL is a Google Images search');
+    assert.ok(fields['popover-prod-url'].value.startsWith('https://www.google.com/search?q='), 'product link filled');
+    assert.ok(!fields['popover-img-url'].value.includes(' '), 'photo URL is URL-encoded (no raw spaces)');
+    assert.ok(toasts[0].msg.includes('Brand: Adidas'), 'toast lists the brand');
+    assert.ok(toasts[0].msg.includes('Weight: ~150 g'), 'toast lists the weight estimate');
+    assert.ok(toasts[0].msg.includes('Photo search'), 'toast lists the photo search');
+    assert.ok(toasts[0].msg.includes('Link'), 'toast lists the product link');
+  }
+
+  {
+    // Extras never clobber fields the user already filled.
+    const { window, fakeDoc } = loadDialog();
+    const fields = {};
+    window.globalShowToast = () => {};
+    window.globalAddEditGearTag = () => true;
+    fakeDoc.getElementById = (id) => {
+      if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
+      if (id === 'edit-gear-brand') return { value: 'My Own Brand' };
+      if (id === 'edit-gear-weight') return { value: '320' };
+      if (!fields[id]) fields[id] = { value: '', innerText: '', classList: { add() {}, remove() {} } };
+      return fields[id];
+    };
+    fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
+    window.globalAutoRecommendGearFields(true);
+
+    assert.equal(fields['edit-gear-brand'], undefined, 'existing brand is never overwritten');
+    assert.equal(fields['edit-gear-weight'], undefined, 'existing weight is never overwritten');
+    assert.ok(fields['popover-img-url'].value.includes('tbm=isch'), 'empty photo field still receives the search URL');
+  }
+
+  console.log('gearAutofill.tests.js: 81 assertions passed');
 }
 
 if (require.main === module) run();
