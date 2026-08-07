@@ -108,33 +108,7 @@
       +   '<div class="gc-hero-stats">'
       +     '<span class="gc-hero-stat">🎒 <span class="num">' + totalItems + '</span> items</span>'
       +     '<span class="gc-hero-stat">⚖️ <span class="num">' + _fmtWeight(totalWeight) + '</span> total</span>'
-      +     '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>'
-      +   '</div>'
-      + '</div>'
-      + '<div class="gc-hero-actions">'
-      +   '<button class="btn-can btn-can--primary gc-open-full-btn" type="button">⛶ Open Full</button>'
-      +   '<div class="ov-pos">'
-      +     '<button class="ov-btn gc-ov-trigger" type="button" title="Options" aria-haspopup="true" aria-expanded="false">⋯</button>'
-      +     '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
-      +       '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
-      +         '<div class="ov-row">'
-      +           '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
-      +           '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
-      +           '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
-      +         '</div>'
-      +       '</div>'
-      +       '<div class="ov-divider"></div>'
-      +       '<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">'
-      +       '<input type="checkbox" class="gc-ov-clear" style="accent-color:var(--accent,#06b6d4);">'
-      +       'Remove existing data first'
-      +       '</label>'
-      +       '<div class="ov-divider"></div>'
-      +       '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
-      +       '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      +       '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
-      +       '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
-      +     '</div>'
-      +   '</div>'
+      +     '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>'      + '</div>'
       + '</div>'
       + '</div>';
 
@@ -206,19 +180,19 @@
       html += '</tbody></table></div>';
 
     } else {
-      // Empty state
+      // Condensed empty state — read-only digest: no add/import actions here.
+      // The canonical bottom CTA (#gc-open-full) opens the full panel where
+      // adding/importing lives.
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
         + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
-        + '<p class="gc-empty-desc">Start building your ultralight Gear Closet. Add items manually, import a CSV, or load pre-populated defaults.</p>'
-        + '<div class="gc-empty-actions">'
-        +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
-        +   '<div class="gc-empty-actions-row">'
-        +     '<button type="button" class="btn-can gc-ov-import">📥 Import CSV</button>'
-        +     '<button type="button" class="btn-can gc-ov-defaults">✨ Load Defaults</button>'
-        +   '</div>'
-        + '</div></div>';
+        + '<p class="gc-empty-desc">Start building your ultralight Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.</p>'
+        + '</div>';
     }
+
+    // Canonical bottom "Open Full" CTA (matches LunarForecastPanel/SavedRoutesPanel
+    // panel-open-full-btn pattern) — the only action the condensed digest exposes.
+    html += '<button type="button" class="panel-open-full-btn" id="gc-open-full"><span aria-hidden="true">⛶</span> Open Full Gear Closet</button>';
 
     html += '</div>'; // close sheet-condensed
 
@@ -253,12 +227,16 @@
       +       '</div>'
       +       '<div class="ov-section">'
       +         '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
-      +       '</div>'
-      +       '<div class="ov-divider"></div>'
-      +       '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
-      +       '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      +       '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
-      +       '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
+      +       '</div>'      + '<div class="ov-divider"></div>'
+      + '<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">'
+      + '<input type="checkbox" class="gc-ov-clear" style="accent-color:var(--accent,#06b6d4);">'
+      + 'Remove existing data first'
+      + '</label>'
+      + '<div class="ov-divider"></div>'
+      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import CSV</button>'
+      + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
+      + '<button class="ov-action gc-ov-defaults" role="menuitem">✨ Load Defaults</button>'
+      + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'
       +     '</div>'
       +   '</div>'
       + '</div>'
@@ -455,7 +433,16 @@
       var inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable;
       var meta = e.metaKey || e.ctrlKey;
       if (meta && e.key === 'k') { e.preventDefault(); var si = slotEl.querySelector('#gc-panel-search'); if (si) si.focus(); }
-      if (meta && e.key === 'n') { e.preventDefault(); _triggerAddItem(); }
+      // ⌘N (new item) is a FULL-VIEW-only shortcut: the condensed digest is
+      // read-only and must not open the add-item modal (same rule as the
+      // hidden add/import affordances). Tradeoff: if a host context ever
+      // rendered the full view without a .rail-sheet-wrapper carrying the
+      // fullscreen class, the shortcut would stay off — conservatively
+      // safe, since the toolbar Add Item button always works in full view.
+      if (meta && e.key === 'n') {
+        var fullWrap = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (fullWrap && fullWrap.classList.contains('fullscreen')) { e.preventDefault(); _triggerAddItem(); }
+      }
       if (!inInput && e.key === 'g') { var gb = slotEl.querySelector('.gc-ov-view-grid'); if (gb) gb.click(); }
       if (!inInput && e.key === 't') { var tb = slotEl.querySelector('.gc-ov-view-table'); if (tb) tb.click(); }
     });
@@ -502,10 +489,10 @@
 
   /* ── Event binding ─────────────────────────────────────────────── */
   function bindEvents(slotEl) {
-    // Open full button (condensed)
-    var openFullBtns = slotEl.querySelectorAll('.gc-open-full-btn');
-    for (var i = 0; i < openFullBtns.length; i++) {
-      openFullBtns[i].addEventListener('click', function () {
+    // Open full button (condensed) — canonical bottom CTA
+    var openFullBtn = slotEl.querySelector('#gc-open-full');
+    if (openFullBtn) {
+      openFullBtn.addEventListener('click', function () {
         var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
         if (wrapper) wrapper.classList.add('fullscreen');
       });

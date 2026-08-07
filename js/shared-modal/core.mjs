@@ -387,6 +387,13 @@ function globalShowSharedModal(opts) {
   // gate, neither of which make sense for a panel.
   const noClose = !!opts.noClose || panel;
   const noBackdropClose = !!opts.noBackdropClose || noClose;
+  // Cache the `fullscreen` flag as a local const so the delegated
+  // toggle-fullscreen click handler (line ~448) can gate its localStorage
+  // persistence write. The flag is a local of globalRenderSharedModal —
+  // referencing it here without caching would throw
+  // `ReferenceError: fullscreen is not defined` at runtime (same bug
+  // class as the noClose fix above).
+  const fullscreen = !!opts.fullscreen;
   // Remove any prior overlay with the same id (idempotent re-open).
   const prior = topDoc.getElementById(id);
   if (prior) { try { _releaseSharedModalFocusTrap(prior); prior.remove(); } catch (_) {} }

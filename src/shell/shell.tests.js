@@ -1620,6 +1620,29 @@ async function runTests() {
     );
   });
 
+  // ─── Rail-sheet panel: ambient accent washes over the glass base ──
+  // The inspector sheet (and its sub-panel twin) layer subtle accent
+  // radial washes over --glass-strong so the panel isn't a near-black
+  // slab. Pin the wash layer + the glass base INSIDE each rule block so
+  // a revert to the flat dark background fails here.
+  await tester.group('rail-sheet-panel + sub-panel: accent washes over the glass base', (t) => {
+    const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    const wash = 'radial-gradient(circle at 15% 12%, color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent) 0%, transparent 55%)';
+    // Line-anchored match: 2-space-indented selectors pick the TOP-LEVEL
+    // rules only — the mobile @media block re-indents its sub-panel rule
+    // at 4 spaces, and a bare indexOf would match that one first.
+    const selectors = ['  .rail-sheet-panel {', '  #shell-inspector .insp-subpanel-panel {'];
+    selectors.forEach((sel, i) => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp('^' + esc + '[\\s\\S]*?\\n  }', 'm').exec(shellHtml);
+      const block = m ? m[0] : '';
+      t.assert(block.length > 0, `panel rule ${i} (${sel.trim()}) block found in Shell.html`);
+      t.assert(block.indexOf(wash) !== -1, `panel rule ${i} carries the accent wash layer`);
+      t.assert(block.indexOf('var(--glass-strong, rgba(7, 10, 19, 0.75))') !== -1,
+        `panel rule ${i} keeps the dark glass base layer`);
+    });
+  });
+
   await tester.group('ChromeMounts: topbar + footer register + render via registry', (t) => {
     const containers = {
       'shell':           buildMockContainer('shell'),

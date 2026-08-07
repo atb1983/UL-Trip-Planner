@@ -213,6 +213,7 @@
 
   var _unsub = function() {};
   var _mapOnClose = null;
+  var _addFocusTimer = null;
   // Preview-map boot state (per mount). The shared inline Leaflet map
   // (#map-inline-container → globalOpenMapView) must be booted at most once
   // per render and rescued before innerHTML is cleared, mirroring MapPanel.
@@ -281,7 +282,7 @@
     }
   }
 
-  function _getContentHtml(hasLocation, home) {
+  function _getContentHtml(hasLocation, home, addMode) {
     var mapEnabled = _isMapPluginEnabled();
     var html = '<div class="sl-root">'
       + '<div class="sl-root-inner">'
@@ -289,25 +290,29 @@
       // Header
       + '<div class="sl-header">'
       + '<div class="sl-icon">📍</div>'
-      + '<div><div class="sl-title">Set Location</div><div class="sl-sub">Home base configuration</div></div>'
+      + '<div><div class="sl-title">' + (addMode ? 'Add Location' : 'Set Location') + '</div><div class="sl-sub">' + (addMode ? 'Save a new favourite location' : 'Home base configuration') + '</div></div>'
       + '</div>';
 
-    // Status card (location set) or empty state (none set)
-    if (hasLocation) {
-      html += '<div class="sl-status" id="status">'
-        + '<div class="sl-status-dot"></div>'
-        + '<div style="flex:1;min-width:0">'
-        + '<div class="sl-status-text">Location active</div>'
-        + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
-        + '</div>'
-        + '<button class="sl-status-edit" id="edit-location-btn" type="button" aria-label="Edit location">✏️</button>'
-        + '</div>';
-    } else {
-      html += '<div class="sl-empty" id="empty">'
-        + '<div class="sl-empty-ico">📍</div>'
-        + '<div class="sl-empty-title">No home location set</div>'
-        + '<div class="sl-empty-desc">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
-        + '</div>';
+    // Status card (location set) or empty state (none set). Skipped in
+    // add mode, where the form starts fresh and editable instead — no
+    // stored home location is shown or seeded.
+    if (!addMode) {
+      if (hasLocation) {
+        html += '<div class="sl-status" id="status">'
+          + '<div class="sl-status-dot"></div>'
+          + '<div style="flex:1;min-width:0">'
+          + '<div class="sl-status-text">Location active</div>'
+          + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
+          + '</div>'
+          + '<button class="sl-status-edit" id="edit-location-btn" type="button" aria-label="Edit location">✏️</button>'
+          + '</div>';
+      } else {
+        html += '<div class="sl-empty" id="empty">'
+          + '<div class="sl-empty-ico">📍</div>'
+          + '<div class="sl-empty-title">No home location set</div>'
+          + '<div class="sl-empty-desc">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
+          + '</div>';
+      }
     }
 
     // Unified smart input
@@ -356,7 +361,7 @@
     // Footer
     html += '<div class="sl-footer">'
       + '<button class="sl-apply" id="apply-btn" type="button" disabled>'
-      + (hasLocation ? 'Update Location' : 'Save Location')
+      + (addMode ? 'Save as favourite' : (hasLocation ? 'Update Location' : 'Save Location'))
       + '</button>'
       + '<div class="sl-hint">Type a place name or coordinates. Tap 📍 to use your current location.</div>'
       + '</div>';
@@ -373,12 +378,21 @@
     }
     _rescuePreviewMap(slotEl);
     clearTimeout(_previewMapTimer);
+    clearTimeout(_addFocusTimer);
     _previewMapBooted = false;
 
     var home = _readHome();
     var hasLocation = home.lat !== null;
+    // Add mode: another panel (e.g. Favourites "＋ Add Location") opened
+    // this picker to add a NEW location. Never show or seed the stored
+    // home location — the form starts blank and editable.
+    var addMode = !!(props && props.addMode);
+    if (addMode) {
+      hasLocation = false;
+      home = { lat: null, lon: null, name: '' };
+    }
 
-    slotEl.innerHTML = _getContentHtml(hasLocation, home);
+    slotEl.innerHTML = _getContentHtml(hasLocation, home, addMode);
 
     // DOM refs
     var input = slotEl.querySelector('#setloc-input');
@@ -404,17 +418,26 @@
     // Return-only mode: another panel (e.g. Favourites "Add Location")
     // opened this panel to PICK a location without touching the home
     // location. The apply button reads as a picker and hands the
-    // location back via props.onConfirm.
-    var returnOnly = !!(props && typeof props.onConfirm === 'function');
-    if (returnOnly && applyBtn) applyBtn.textContent = 'Use this location';
+    // location back via props.onConfirm. Add mode is a return-only
+    // variant whose CTA reads as a favourite-save action.
+    var returnOnly = addMode || !!(props && typeof props.onConfirm === 'function');
+    if (returnOnly && applyBtn) applyBtn.textContent = addMode ? 'Save as favourite' : 'Use this location';
 
     var state = {
       lat: home.lat,
       lon: home.lon,
       name: home.name,
       validated: hasLocation,
-      inEditMode: false
+      inEditMode: addMode
     };
+
+    // Add mode starts focused so the new-location form is immediately
+    // editable (the recent & suggested chips are live via inEditMode).
+    if (addMode && input) {
+      _addFocusTimer = setTimeout(function () {
+        if (input && input.focus) input.focus();
+      }, 150);
+    }
 
     function updateIcon() {
       if (!icon || !input) return;
@@ -660,8 +683,14 @@
 
     function doApply() {
       if (!state.validated || !state.name) return;
-      if (returnOnly && props && typeof props.onConfirm === 'function') {
-        props.onConfirm({ name: state.name, lat: state.lat, lon: state.lon });
+      // Add/return-only mode NEVER touches the home location — the picked
+      // spot is handed back to the caller (onConfirm). Guard on the mode,
+      // not on the callback, so a future addMode caller without onConfirm
+      // cannot silently overwrite the user's home.
+      if (returnOnly) {
+        if (props && typeof props.onConfirm === 'function') {
+          props.onConfirm({ name: state.name, lat: state.lat, lon: state.lon });
+        }
         return;
       }
       _writeHome(state.lat, state.lon, state.name);
@@ -828,12 +857,62 @@
       _mapOnClose = null;
     }
     clearTimeout(_previewMapTimer);
+    clearTimeout(_addFocusTimer);
+    _addFocusTimer = null;
     _previewMapTimer = null;
     _previewMapBooted = false;
     if (typeof window !== 'undefined' && window.mapLeaflet
       && typeof window.mapLeaflet.rescueMapModal === 'function') {
       try { window.mapLeaflet.rescueMapModal(document.getElementById('shell-inspector')); } catch (_) {}
     }
+  }
+
+  // ── Canonical opener (shared by every panel) ───────────────────────
+  // globalOpenSetLocationSubpanel(opts) standardizes how the location
+  // picker is opened AND how panels stay in sync when the user saves a
+  // new home. The SetLocationPanel itself is NOT shared wholesale —
+  // contexts may extend it with extra fields later via opts.props — but
+  // the open + poll choreography is one contract. Consumers:
+  //   Discovery ×3, Skytime, Lunar, Favourites (set home + add location).
+  //   opts.title / opts.icon   → subpanel title/icon (defaults below)
+  //   opts.props               → passthrough to the panel (addMode,
+  //                              onConfirm, future extra-field config, …)
+  //   opts.onHomeChange        → called after the user saves a new home
+  //                              (starts the 500ms poll)
+  // returns a stop() function to cancel the poll early (call on unmount).
+  function globalOpenSetLocationSubpanel(opts) {
+    opts = opts || {};
+    var inspector = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (!inspector || typeof inspector.openSubPanel !== 'function') {
+      return function () {};
+    }
+    inspector.openSubPanel('set-location', {
+      title: opts.title || 'Set Home Location',
+      icon: opts.icon || '📍',
+      props: opts.props || {}
+    });
+    var timer = null;
+    function stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    if (typeof opts.onHomeChange === 'function') {
+      // Poll _readHome() (the same canonical read the panel itself uses)
+      // to detect a saved home; stop on change or when the subpanel
+      // closes. Add mode passes no onHomeChange, so no poll is started.
+      var prevHome = JSON.stringify(_readHome());
+      timer = setInterval(function () {
+        var curHome = JSON.stringify(_readHome());
+        if (curHome !== prevHome) {
+          stop();
+          opts.onHomeChange();
+          return;
+        }
+        if (typeof document !== 'undefined' && !document.querySelector('[data-subpanel="set-location"]')) {
+          stop();
+        }
+      }, 500);
+    }
+    return stop;
   }
 
   var SetLocationPanel = {
@@ -848,5 +927,6 @@
 
   if (typeof window !== 'undefined') {
     window.SetLocationPanel = SetLocationPanel;
+    window.globalOpenSetLocationSubpanel = globalOpenSetLocationSubpanel;
   }
 })();

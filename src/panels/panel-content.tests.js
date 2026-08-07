@@ -91,6 +91,7 @@ function createMockElement(tagName) {
       toggle(c, v) { if (v === undefined) v = !this.contains(c); if (v) this.add(c); else this.remove(c); },
     },
     attributes: {},
+    style: {},  // panel handlers set el.style.display directly (e.g. Discovery search overlay)
     setAttribute(k, v) { this.attributes[k] = String(v); },
     getAttribute(k) { return this.attributes[k] !== undefined ? this.attributes[k] : null; },
     removeAttribute(k) { delete this.attributes[k]; },
@@ -228,6 +229,22 @@ function buildPanelSandbox(mockWindow) {
       // AchievementsPanel render their open-full CTA through the shared
       // builder). Kept in sync so the sandbox matches the real helper.
       buildOpenFullBtn: (btnId, label, icon) => '<button type="button" class="panel-open-full-btn" id="' + btnId + '"><span aria-hidden="true">' + (icon || '\u26F6') + '</span> ' + (label || '') + '</button>',
+      // DiscoveryPanel (and FavouritesPanel) render their full view through
+      // these canonical shared builders; stub them so the full view can
+      // render in the sandbox (mirrors DiscoveryPanel.tests.js stubs).
+      buildPanelToolbar: () => '<div class="disc-toolbar"></div>',
+      buildCatChips: () => '<div class="disc-cat-chips"></div>',
+      buildCardWrapper: () => '<div class="disc-card-item"></div>',
+      buildBulkBar: () => '<div class="panel-bulk-bar"></div>',
+      buildEditFormLayout: () => '<div class="disc-edit-form"></div>',
+      applyI18n: () => {},
+      applyLayout: () => {},
+      wireOpenFullBtn: () => {},
+      wireCardClicks: () => {},
+      wireCatChips: () => {},
+      wireEditFormActions: () => {},
+      wireSearch: () => {},
+      wireSelectAll: () => {},
     },
   };
   return {
@@ -306,9 +323,10 @@ async function runTests() {
       // members then renders + binds. Asserted separately below.
       { file: 'CelestialOutlookPanel.mjs', global: 'CelestialOutlookPanel', ctaId: 'celestial-panel-open-full' },
       // LunarForecastPanel / GearClosetPanel getContent build the condensed
-      // body — the open-full CTA lives in their mount path, and the shared
-      // modal's sheet chrome provides the fullscreen toggle (same contract
-      // as FavouritesPanel), so no CTA is expected in getContent output.
+      // body — their bottom open-full CTA is part of that body (pinned by the
+      // dedicated Lunar/GearCloset groups below), and the shared modal's sheet
+      // chrome provides the fullscreen toggle (same contract as
+      // FavouritesPanel), so the A.1 loop skips a CTA-id assertion here.
       { file: 'LunarForecastPanel.mjs',    global: 'LunarForecastPanel',    ctaId: null },
       { file: 'WidgetPanel.mjs',           global: 'WidgetPanel',           ctaId: 'widget-panel-open-full' },
       { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: null },
@@ -440,9 +458,24 @@ async function runTests() {
         t.assert(/mapLeaflet\.openReadOnlyLocationsMap/.test(favouritesSrc),
           'FavouritesPanel prefers the shared read-only multi-location map helper');
         t.assert(/function _startAddLocation/.test(favouritesSrc)
-          && /openSubPanel\(\s*['\"]set-location['\"]/.test(favouritesSrc)
-          && /onConfirm:/.test(favouritesSrc),
-          'Add Location routes through the canonical set-location picker with an onConfirm callback');
+          && /globalOpenSetLocationSubpanel\(\{/.test(favouritesSrc)
+          && /onConfirm:/.test(favouritesSrc)
+          && /addMode\s*:\s*true/.test(favouritesSrc),
+          'Add Location routes through the canonical globalOpenSetLocationSubpanel opener in add mode (onConfirm + addMode:true)');
+        // Set-home (hero pill) also delegates to the canonical opener — the
+        // hand-rolled fav-setloc subpanel (inline html + direct
+        // td_home_location write) and the per-panel poll copy are gone.
+        t.assert(/globalOpenSetLocationSubpanel\(\{/.test(favouritesSrc)
+          && /onHomeChange:/.test(favouritesSrc)
+          && favouritesSrc.indexOf('_homePollTimer = setInterval') === -1,
+          'hero Set Home delegates to the canonical opener (per-panel poll machinery centralized)');
+        t.assert(favouritesSrc.indexOf("openSubPanel('fav-setloc'") === -1
+          && favouritesSrc.indexOf('fav-setloc-gps') === -1
+          && favouritesSrc.indexOf('fav-setloc-name') === -1
+          && favouritesSrc.indexOf('fav-setloc-lat') === -1
+          && favouritesSrc.indexOf('fav-setloc-lon') === -1
+          && favouritesSrc.indexOf('fav-setloc-save') === -1,
+          'no custom fav-setloc subpanel remains (no inline html ids, no fav-setloc openSubPanel)');
         t.assert(/_esc\(usedSorted\[bj\]\)/.test(favouritesSrc),
           'bulk category dropdown escapes user-stored category values (XSS-safe)');
         t.assert(!/globalOpenMapView/.test(executableFavouritesSrc),
@@ -617,6 +650,12 @@ async function runTests() {
     t.assert(/fav-v2-full \.panel-bulk-bar \.panel-field-select\{flex:0 0 auto;width:auto;[^}]*line-height:34px/.test(favCss)
       && !/fav-v2-full \.panel-bulk-bar \.panel-field-select\{[^}]*flex:1 1 auto/.test(favCss),
       'bulk category select fits content (flex:0 0 auto; width:auto) and centers inner text (line-height:34px)');
+    // Bulk bar surface: accent washes over the glass base + cyan border +
+    // soft accent glow — never the flat near-black slab it used to be.
+    t.assert(/fav-v2-full \.panel-bulk-bar\{position:sticky;bottom:16px;margin-top:16px;background:[^}]*rgba\(6,182,212,0\.16\)[^}]*rgba\(167,139,250,0\.16\)/.test(favCss)
+      && /fav-v2-full \.panel-bulk-bar\{[^}]*border:1px solid rgba\(6,182,212,0\.25\)/.test(favCss)
+      && !/fav-v2-full \.panel-bulk-bar\{[^}]*background:rgba\(7,10,19,0\.78\)/.test(favCss),
+      'bulk bar surface is colorful: cyan/purple washes over the glass base, cyan border, no flat black');
     t.assert(/fav-v2-edit-form \.panel-loc-preview\{height:180px;min-height:180px;flex-shrink:0/.test(favCss),
       'loc preview has min-height + flex-shrink:0 so it never gets squeezed in the scroll view');
     t.assert(/fav-v2-detail-map-preview\{min-height:200px;flex-shrink:0/.test(favCss),
@@ -632,6 +671,30 @@ async function runTests() {
     const favSrc = fs.readFileSync(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
     t.assert(/background:' \+ catGrad \+ ';height:160px/.test(favSrc),
       'detail no-image preview banner matches the image-variant height (160px)');
+    // Detail view de-dup (2026-08): category lives in the preview badge +
+    // header only; lat/lon collapse into one combined Coordinates card; the
+    // map overlay shows an action hint instead of repeating the coords.
+    // Scope to the detail-builder markup only (the Add/Edit form has its
+    // own Category/Latitude/Longitude field labels outside this slice).
+    const detailStart = favSrc.indexOf("'<div class=\"fav-v2-detail\">'") + 1;
+    const detailEnd = favSrc.indexOf("openSubPanel('fav-detail'");
+    const detailSrc = favSrc.slice(detailStart, detailEnd);
+    t.assert(favSrc.indexOf('fav-v2-detail-stat-v--accent') === -1
+      && detailSrc.indexOf('Category') === -1
+      && detailSrc.indexOf('Latitude') === -1
+      && detailSrc.indexOf('Longitude') === -1,
+      'detail view drops the Category + Lat/Lon stat cards (no duplicated data)');
+    t.assert(detailSrc.indexOf('Coordinates') !== -1
+      && detailSrc.indexOf('fav-v2-detail-stat-v--coords') !== -1
+      && detailSrc.indexOf('fav-v2-detail-map-preview-hint') !== -1
+      && detailSrc.indexOf('Open on OpenStreetMap') !== -1,
+      'detail view shows one combined Coordinates card + a map action hint');
+    t.assert(/fav-v2-detail-loc">📍 ' \+ _esc\(catLabel\)/.test(favSrc),
+      'detail header loc uses the normalized catLabel (matches the preview badge)');
+    t.assert(favCss.indexOf('fav-v2-detail-map-preview-coords') === -1
+      && favCss.indexOf('fav-v2-detail-map-preview-hint') !== -1
+      && favCss.indexOf('fav-v2-detail-stat-v--coords') !== -1,
+      'CSS follows: coords-overlay rule replaced by hint, coords card modifier present');
 
     const statsSrc = fs.readFileSync(path.join(__dirname, 'StatsPanel.mjs'), 'utf8');
     t.assert(statsSrc.indexOf('stats-summary-strip') !== -1
@@ -755,6 +818,13 @@ async function runTests() {
     t.assert(/disc-detail-description' \+ \(hasImg \? ' disc-detail-description--thumb'/.test(discSrc)
       && /disc-detail-desc-thumb/.test(discSrc),
       'detail builder renders the description thumbnail only when an image is available');
+    // Bulk bar surface: same colorful glass as the Favourites bar — accent
+    // washes over the glass base + cyan border + accent glow, never flat
+    // near-black (parity with .fav-v2-full .panel-bulk-bar).
+    t.assert(/\.disc-full \.panel-bulk-bar\{position:sticky;bottom:16px;margin-bottom:0;background:[^}]*rgba\(6,182,212,0\.16\)[^}]*rgba\(167,139,250,0\.16\)/.test(discCss)
+      && /\.disc-full \.panel-bulk-bar\{[^}]*border:1px solid rgba\(6,182,212,0\.25\)/.test(discCss)
+      && !/\.disc-full \.panel-bulk-bar\{[^}]*background:rgba\(7,10,19,0\.78\)/.test(discCss),
+      'Discovery bulk bar matches the colourful glass treatment (cyan/purple washes, cyan border, no flat black)');
   });
 
   // ─── Set Location map-plugin gate regression ────────────────────────
@@ -824,6 +894,93 @@ async function runTests() {
     const namedHtml = namedWin.SetLocationPanel.getContent({});
     t.assert(namedHtml.indexOf('Madrid &middot; 38.9839, -3.9305') !== -1,
       'a real place name still renders as "Name · coords"');
+  });
+
+  // ─── Set Location add-mode regression ──────────────────────────────
+  // Favourites "＋ Add Location" reuses the canonical picker, but as an
+  // add mode: no home-location status card or seed (form starts blank +
+  // editable), the CTA reads "Save as favourite" instead of the picker's
+  // "Use this location", and the picked location is handed back via the
+  // return-only onConfirm path — the home location is never touched.
+  await tester.group('SetLocationPanel: add mode starts blank + editable with a favourite-save CTA', (t) => {
+    const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    t.assert(/var addMode = !!\(props && props.addMode\);/.test(setLocSrc)
+      && /hasLocation = false;/.test(setLocSrc)
+      && /home = \{ lat: null, lon: null, name: '' \};/.test(setLocSrc),
+      'add mode never shows or seeds the stored home location (blank form)');
+    t.assert(/if \(!addMode\) \{\s*if \(hasLocation\)/.test(setLocSrc),
+      'status/empty card is skipped entirely in add mode (always-editable form)');
+    t.assert(setLocSrc.indexOf('Save as favourite') !== -1
+      && setLocSrc.indexOf("addMode ? 'Save as favourite' : 'Use this location'") !== -1,
+      'add mode CTA reads "Save as favourite" (not the picker\'s "Use this location")');
+    t.assert(/returnOnly = addMode \|\|/.test(setLocSrc)
+      && /if \(returnOnly\) \{\s*if \(props && typeof props\.onConfirm === 'function'\)/.test(setLocSrc),
+      'add mode resolves as a return-only picker that never writes the home location (mode-guarded onConfirm)');
+    t.assert(/inEditMode: addMode/.test(setLocSrc),
+      'add mode starts in edit mode so the input + recent/suggested chips are live');
+    t.assert(/Add Location' : 'Set Location'/.test(setLocSrc),
+      'add mode header reads "Add Location"');
+  });
+
+  // ─── Canonical location-picker opener regression ───────────────────
+  // globalOpenSetLocationSubpanel is the one contract every panel uses
+  // (Discovery ×3, Skytime, Lunar, Favourites — set home + add location)
+  // to open the location picker and keep its surface in sync when home
+  // changes. The SetLocationPanel itself stays context-extensible (the
+  // opts.props passthrough), so this only standardizes the open + poll
+  // choreography.
+  await tester.group('SetLocationPanel: canonical globalOpenSetLocationSubpanel opener', (t) => {
+    const setLocSrc = fs.readFileSync(path.join(__dirname, 'SetLocationPanel.mjs'), 'utf8');
+    t.assert(/function globalOpenSetLocationSubpanel\(opts\)/.test(setLocSrc)
+      && setLocSrc.indexOf('window.globalOpenSetLocationSubpanel = globalOpenSetLocationSubpanel') !== -1,
+      'SetLocationPanel exposes the canonical opener on window');
+    t.assert(/inspector\.openSubPanel\('set-location', \{/.test(setLocSrc)
+      && /opts\.title \|\| 'Set Home Location'/.test(setLocSrc)
+      && /opts\.props \|\| \{\}/.test(setLocSrc),
+      'opener opens the canonical set-location subpanel with title/icon/props passthrough');
+    t.assert(/JSON\.stringify\(_readHome\(\)\)/.test(setLocSrc)
+      && /setInterval/.test(setLocSrc)
+      && /return stop;/.test(setLocSrc),
+      'opener runs the home-change poll against the canonical read and returns a stop()');
+    t.assert(/typeof opts\.onHomeChange === 'function'/.test(setLocSrc),
+      'poll only runs when the caller wants an onHomeChange callback (add mode skips it)');
+    // The per-panel poll copies must be gone from every consumer — all
+    // delegation flows through the one opener. Check both the old timer
+    // variable and the old helper name so a rename can't sneak past.
+    const leakPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'LunarForecastPanel.mjs', 'FavouritesPanel.mjs'];
+    const leaks = leakPanels.filter(function (f) {
+      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      return src.indexOf('_homePollTimer = setInterval') !== -1 || src.indexOf('_clearHomePoll') !== -1;
+    });
+    t.assert(leaks.length === 0,
+      `no per-panel home-poll copies remain (leaks: ${leaks.join(', ') || 'none'})`);
+  });
+
+  // ─── Lunar condensed/full dual-pane regression ─────────────────────
+  // The shell hides the condensed pane in fullscreen via
+  // .rail-sheet-wrapper.fullscreen .sheet-condensed { display:none }. An
+  // INLINE display:flex on the condensed wrapper beats that rule and shows
+  // BOTH panes when the panel is expanded — Lunar previously did exactly
+  // this. Layout must live in a class, never inline.
+  await tester.group('LunarForecastPanel: condensed wrapper layout is class-based (fullscreen shows full only)', (t) => {
+    const lunarSrc = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.mjs'), 'utf8');
+    t.assert(/<div class="sheet-condensed lunar-sheet-condensed">/.test(lunarSrc)
+      && !/sheet-condensed" style="[^"]*display:/.test(lunarSrc),
+      'Lunar condensed wrapper uses the class, no inline display (shell fullscreen rule can hide it)');
+    const lunarCss = fs.readFileSync(path.join(__dirname, 'LunarForecastPanel.css'), 'utf8');
+    t.assert(/\.lunar-sheet-condensed\{[^}]*display:flex;flex-direction:column;gap:14px/.test(lunarCss),
+      'condensed layout (flex column, gap) lives in .lunar-sheet-condensed');
+    // Cross-panel guard: NO panel may build a sheet-condensed OR
+    // sheet-full-only wrapper with an inline display — inline styles beat
+    // the shell's dual-pane rules and silently break every fullscreen
+    // toggle (condensed stuck visible when expanded, or full shown when
+    // collapsed).
+    const sheetPanels = ['DiscoveryPanel.mjs', 'SkytimePanel.mjs', 'FavouritesPanel.mjs', 'GearClosetPanel.mjs', 'LunarForecastPanel.mjs'];
+    const offenders = sheetPanels.filter(function (f) {
+      return /sheet-(?:condensed|full-only)" style="[^"]*display:/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+    });
+    t.assert(offenders.length === 0,
+      `no panel sets display inline on a sheet-condensed/sheet-full-only wrapper (offenders: ${offenders.join(', ') || 'none'})`);
   });
 
   // ─── Widget Gallery discovery keeps unavailable Hydration visible ────
@@ -1196,6 +1353,134 @@ async function runTests() {
     t.assert(bulkCountEl !== null, 'Bulk count element exists');
     t.assert(bulkCountEl && bulkCountEl.textContent === '2',
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
+  });
+
+  // ─── GearClosetPanel condensed read-only digest (2026-08) ─────────
+  // The condensed drawer must NOT expose add/import/⋯ affordances — those
+  // live in the full panel only. Its single action is the canonical bottom
+  // panel-open-full-btn CTA (#gc-open-full), matching LunarForecastPanel.
+  await tester.group('GearClosetPanel: condensed view is read-only with canonical bottom open-full CTA', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Tent', weight: 1200, category: 'Shelter' },
+        { id: '2', name: 'Sleeping Bag', weight: 800, category: 'Sleep System' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    // Canonical bottom CTA (DOM-level: the mock flattens parsed children,
+    // so id/class lookups work from the slot root)
+    const openFull = slotEl.querySelector('#gc-open-full');
+    t.assert(openFull !== null, 'condensed view renders the #gc-open-full CTA');
+    t.assert(openFull.classList.contains('panel-open-full-btn'),
+      'CTA uses the canonical panel-open-full-btn class');
+
+    // Scope the read-only checks to the condensed section via raw markup:
+    // _buildHtml emits the condensed sheet before the full sheet, so the
+    // substring up to sheet-full-only is exactly the condensed digest.
+    const html = slotEl.innerHTML;
+    const condStart = html.indexOf('class="sheet-condensed');
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const condHtml = html.slice(condStart, fullStart);
+    const fullHtml = html.slice(fullStart);
+
+    t.assert(condHtml.indexOf('Open Full Gear Closet') !== -1,
+      'CTA label opens the full gear closet');
+    // No ⋯ overflow menu / import / export / defaults / refresh / add in condensed
+    t.assert(condHtml.indexOf('ov-pos') === -1, 'no ⋯ overflow trigger in condensed view');
+    t.assert(condHtml.indexOf('gc-ov-popover') === -1, 'no ⋯ popover in condensed view');
+    t.assert(condHtml.indexOf('gc-ov-import') === -1, 'no import action in condensed view');
+    t.assert(condHtml.indexOf('gc-ov-export') === -1, 'no export action in condensed view');
+    t.assert(condHtml.indexOf('gc-ov-defaults') === -1, 'no load-defaults action in condensed view');
+    t.assert(condHtml.indexOf('gc-empty-add') === -1, 'no add button in condensed view');
+
+    // Full view keeps its management toolbar (Add Item + ⋯ menu + the
+    // clear-first import checkbox, which previously only lived in the
+    // condensed popover but is read by the shared import/defaults handlers)
+    t.assert(fullHtml.indexOf('id="gc-add-item-full"') !== -1, 'full view keeps the Add Item button');
+    t.assert(fullHtml.indexOf('gc-ov-trigger') !== -1, 'full view keeps its ⋯ toolbar menu');
+    t.assert(fullHtml.indexOf('gc-ov-clear') !== -1, 'full view keeps the clear-first import checkbox');
+  });
+
+  // ─── GearClosetPanel condensed empty state (2026-08) ──────────────
+  // The empty digest also stays read-only: no add/import buttons, and the
+  // canonical open-full CTA remains so the user can reach the full panel.
+  await tester.group('GearClosetPanel: condensed empty state has no add/import actions', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const html = slotEl.innerHTML;
+    const condStart = html.indexOf('class="sheet-condensed');
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const condHtml = html.slice(condStart, fullStart);
+
+    t.assert(condHtml.indexOf('gc-empty') !== -1, 'condensed empty state renders');
+    t.assert(condHtml.indexOf('gc-empty-add') === -1, 'no add button in condensed empty state');
+    t.assert(condHtml.indexOf('gc-ov-import') === -1, 'no import CSV in condensed empty state');
+    t.assert(condHtml.indexOf('id="gc-open-full"') !== -1, 'bottom open-full CTA still present when empty');
+  });
+
+  // ─── DiscoveryPanel Search Near By merge (2026-08) ─────────────────
+  // A new search run must MERGE into the existing feed: previously
+  // discovered places survive (with their saved state), and landmarks
+  // duplicating an existing spot (approx lat/lon cell) are ignored —
+  // never overriding the original.
+  await tester.group('DiscoveryPanel: Search Near By merges into the existing feed and ignores duplicates', async (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('Replace all existing places with fresh results (auto-replace).') === -1,
+      'search no longer auto-replaces the feed');
+    t.assert(src.indexOf('var merged = _readPlaces();') !== -1,
+      'search merges into existing places');
+
+    const seed = {
+      td_home_location: JSON.stringify({ name: 'Trailhead', lat: 40, lon: -3 }),
+      td_discovery_places: JSON.stringify([
+        { id: 'peak-1', name: 'North Peak', category: 'Peak', lat: 40.01, lon: -3.01, saved: true }
+      ])
+    };
+    const win = loadPanel('DiscoveryPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(seed, k) ? seed[k] : null),
+        setItem: (k, v) => { seed[k] = String(v); },
+        removeItem: (k) => { delete seed[k]; }
+      },
+      API: {
+        rpc: () => Promise.resolve([
+          { name: 'North Peak Dupe', lat: 40.01, lon: -3.01, category: 'nature' },  // duplicate coords of peak-1
+          { name: 'East Ridge', lat: 40.03, lon: -3.03, category: 'nature' },      // new
+          { name: 'South Camp', lat: 40.04, lon: -3.04, category: 'tourist' }      // new
+        ])
+      },
+      globalShowToast: () => {}
+    });
+
+    const slotEl = win.document.createElement('div');
+    win.document.body.appendChild(slotEl);
+    win.DiscoveryPanel.mount(slotEl, {});
+
+    const addBtn = slotEl.querySelector('#disc-header-add-btn');
+    t.assert(addBtn !== null, 'Search Near By button renders when a home base is set');
+    if (!addBtn) { t.assert(false, 'cannot run merge flow without the search button'); return; }
+    addBtn.dispatchEvent({ type: 'click' });
+    // Flush the mocked API promise + the handler's .then chain.
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const stored = JSON.parse(seed.td_discovery_places);
+    t.assert(Array.isArray(stored) && stored.length === 3,
+      `feed merged to 3 places (1 existing + 2 new), got ${stored.length}`);
+    const peak = stored.find(p => p.id === 'peak-1');
+    t.assert(peak && peak.saved === true,
+      'existing place preserved with its saved state (not overridden)');
+    const atDupCoords = stored.filter(p => p.lat.toFixed(3) === '40.010' && p.lon.toFixed(3) === '-3.010');
+    t.assert(atDupCoords.length === 1,
+      `duplicate landmark ignored — only the original survives at those coords (got ${atDupCoords.length})`);
+    const names = stored.map(p => p.name);
+    t.assert(names.indexOf('East Ridge') !== -1 && names.indexOf('South Camp') !== -1,
+      'new unique landmarks are appended to the feed');
   });
 
   // ─── ColorTintPanel: Unsplash Adventures theme + photos removed (2026-08) ─

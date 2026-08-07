@@ -1416,20 +1416,17 @@
   // State (cleared on unmount)
   // ═════════════════════════════════════════════════════════════════════
 
-  var _homePollTimer = null;
+  var _setlocStop = null;  // stop() from the canonical location-picker opener
   var _props = null;
   var _locationUnsubscribe = null;
   var _overflowDocListener = null;
-  function _clearHomePoll() {
-    if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
-  }
 
   // ═════════════════════════════════════════════════════════════════════
   // mount / unmount / refresh
   // ═════════════════════════════════════════════════════════════════════
 
   function mount(slotEl, props) {
-    _clearHomePoll();  // clean up orphaned polling from previous mounts
+    if (_setlocStop) { _setlocStop(); _setlocStop = null; }  // clean up orphaned polling from previous mounts
     _props = props;
     if (!slotEl) return;
     if (!S) { console.warn('[DiscoveryPanel] window._sharedPanel is undefined.'); return; }
@@ -1725,20 +1722,32 @@
                 addBtn.disabled = false;
                 return;
               }
-              // Replace all existing places with fresh results (auto-replace).
-              // Each Search Near By is a clean slate — the user changed their
-              // search or home, so old results are no longer relevant.
+              // MERGE fresh results into the existing discovery feed instead
+              // of replacing it. A new search adds only NEW spots: landmarks
+              // whose approx lat/lon (~110 m cell, same as the in-batch dedupe
+              // below) already exist in the feed are IGNORED — never overridden
+              // and never removed — so prior discoveries (and their saved
+              // state) survive across searches.
               var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
               var seen = {};
-              var existing = [];
+              var merged = _readPlaces();
+              var existingKeys = {};
+              for (var ex = 0; ex < merged.length; ex++) {
+                if (merged[ex].lat != null && merged[ex].lon != null) {
+                  existingKeys[merged[ex].lat.toFixed(3) + ',' + merged[ex].lon.toFixed(3)] = true;
+                }
+              }
               var added = 0;
               for (var li = 0; li < landmarks.length; li++) {
                 var lm = landmarks[li];
+                // Guard against malformed landmarks — approx-key math needs coords.
+                if (lm.lat == null || lm.lon == null) continue;
                 var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
-                if (seen[approxKey]) continue;
+                // Skip duplicates: within this batch (seen) or already in the feed (existingKeys).
+                if (seen[approxKey] || existingKeys[approxKey]) continue;
                 seen[approxKey] = true;
                 var cat = catMap[lm.category] || 'Other';
-                existing.push({
+                merged.push({
                   id: 'disc-' + (Date.now() + li),
                   name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
                   desc: lm.details || '', description: lm.details || '',
@@ -1747,8 +1756,14 @@
                 });
                 added++;
               }
-              _savePlaces(existing);
-              if (typeof globalShowToast === 'function') globalShowToast('📍 ' + added + ' spot' + (added !== 1 ? 's' : '') + ' discovered near ' + (home.name || 'home'), 'success');
+              _savePlaces(merged);
+              if (typeof globalShowToast === 'function') {
+                if (added === 0) {
+                  globalShowToast('ℹ️ No new spots — every nearby result was already in your feed.', 'info');
+                } else {
+                  globalShowToast('📍 ' + added + ' new spot' + (added !== 1 ? 's' : '') + ' added near ' + (home.name || 'home'), 'success');
+                }
+              }
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
@@ -1802,23 +1817,13 @@
     if (homePill) {
       homePill.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-          window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-          // Poll _readHomeLocation() (which reads canonical GlobalLocationStore)
-          // to detect when the user sets their home location.
-          _clearHomePoll();
-          var prevHome = JSON.stringify(_readHomeLocation());
-          _homePollTimer = setInterval(function () {
-            var curHome = JSON.stringify(_readHomeLocation());
-            if (curHome !== prevHome) {
-              _clearHomePoll();
+        if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
+          if (_setlocStop) _setlocStop();
+          _setlocStop = window.globalOpenSetLocationSubpanel({
+            onHomeChange: function () {
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
-              return;
             }
-            if (!document.querySelector('[data-subpanel="set-location"]')) {
-              _clearHomePoll();
-            }
-          }, 500);
+          });
         }
       });
     }
@@ -1828,21 +1833,13 @@
     if (condensedHomeBtn) {
       condensedHomeBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-          window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-          _clearHomePoll();
-          var prevHome = JSON.stringify(_readHomeLocation());
-          _homePollTimer = setInterval(function () {
-            var curHome = JSON.stringify(_readHomeLocation());
-            if (curHome !== prevHome) {
-              _clearHomePoll();
+        if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
+          if (_setlocStop) _setlocStop();
+          _setlocStop = window.globalOpenSetLocationSubpanel({
+            onHomeChange: function () {
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
-              return;
             }
-            if (!document.querySelector('[data-subpanel="set-location"]')) {
-              _clearHomePoll();
-            }
-          }, 500);
+          });
         }
       });
     }
@@ -1852,21 +1849,13 @@
     if (changeHomeBtn) {
       changeHomeBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-          window.globalRightInspector.openSubPanel('set-location', { title: 'Set Home Location', icon: '📍' });
-          _clearHomePoll();
-          var prevHome = JSON.stringify(_readHomeLocation());
-          _homePollTimer = setInterval(function () {
-            var curHome = JSON.stringify(_readHomeLocation());
-            if (curHome !== prevHome) {
-              _clearHomePoll();
+        if (typeof window !== 'undefined' && typeof window.globalOpenSetLocationSubpanel === 'function') {
+          if (_setlocStop) _setlocStop();
+          _setlocStop = window.globalOpenSetLocationSubpanel({
+            onHomeChange: function () {
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
-              return;
             }
-            if (!document.querySelector('[data-subpanel="set-location"]')) {
-              _clearHomePoll();
-            }
-          }, 500);
+          });
         }
       });
     }
@@ -1996,7 +1985,7 @@
   }
 
   function unmount() {
-    _clearHomePoll();
+    if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
       _locationUnsubscribe();
       _locationUnsubscribe = null;

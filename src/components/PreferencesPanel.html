@@ -715,7 +715,12 @@
     return { blocked: blocked };
   }
 
-  function renderPluginCard(p, tier, userApiKeys) {
+  /**
+   * Shared plugin state — single source of truth for BOTH the grid card
+   * and the table-row renderers, so pro-lock / dependency / key-missing
+   * always look identical whichever view is active.
+   */
+  function resolvePluginState(p, tier, userApiKeys) {
     const userPro = isUserPro();
     const stored = localStorage.getItem(`plugin_${p.id}`);
     const dependencyState = getPluginDependencyState(p);
@@ -724,6 +729,9 @@
     //   - Basic user: basic plugins default-on; pro plugins always OFF,
     //     even if localStorage carries a stale 'true' from a previous Pro
     //     session — we visually flip them off and write 'false' back.
+    // NOTE: the stale-'true' normalization write below is a deliberate
+    // side effect of this shared resolver — BOTH the grid cards and the
+    // table rows call it, so both views enforce the same persisted state.
     const isProLocked = tier === 'pro' && !userPro;
     if (isProLocked && stored === 'true') {
       try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) { }
@@ -733,6 +741,11 @@
       ? (window.globalGetPluginKeysMap()[p.id] || null)
       : null;
     const hasKey = keyInfo ? !!((userApiKeys || {})[keyInfo.keyName] && (userApiKeys || {})[keyInfo.keyName].configured) : true;
+    return { userPro, stored, dependencyState, isProLocked, keyInfo, hasKey };
+  }
+
+  function renderPluginCard(p, tier, userApiKeys) {
+    const { userPro, stored, dependencyState, isProLocked, keyInfo, hasKey } = resolvePluginState(p, tier, userApiKeys);
     // Phase 13.7 — semantics change: a plugin whose key is missing is no
     // longer HARD-locked (the prior hard-lock blocked the switch and
     // forced the plugin off). Below we track the new variable as
@@ -872,6 +885,67 @@
     });
   }
 
+  // ── Extensions TABLE row (table view) ────────────────────────────
+  // Shares resolvePluginState() with the grid cards so both views render
+  // identical lock/dependency/key states. One row per plugin with the same
+  // data-* hooks the delegated handlers already bind (data-plugin-id
+  // switch, data-plugin-configure, data-plugin-card-click → detail
+  // sub-panel), so no new wiring is needed for table mode.
+  function renderPluginTableRow(entry, userApiKeys) {
+    var p = entry.p;
+    var tier = entry.tier || 'basic';
+    var st = resolvePluginState(p, tier, userApiKeys);
+    var isKeyMissing = !st.isProLocked && st.keyInfo && !st.hasKey;
+    var isDependencyBlocked = !st.isProLocked && st.dependencyState.blocked;
+    var isChecked = (st.isProLocked || isDependencyBlocked) ? false : (st.stored !== 'false');
+    var switchLocked = st.isProLocked || isDependencyBlocked;
+    // Escape catalog-derived text before interpolation (AGENTS.md §3.6 —
+    // labels/descriptions come from fixtures, but the row is new markup).
+    function _esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    var safeName = _esc(p.label || p.id || 'Extension');
+    var safeDesc = _esc(p.desc || '');
+    var safeCat = _esc(p.category || 'Other');
+    var lockTitle = st.isProLocked ? 'Pro only — upgrade to enable'
+      : (isDependencyBlocked ? 'Requires Map — enable the Map extension first' : '');
+    // Key status cell: 🔑 verified / ⚠️ missing (demo-capable) / 🔒 locked / — none.
+    var keyCell = '';
+    if (st.keyInfo) {
+      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="Pro only">🔒</span>';
+      else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="API key configured">🔑</span>';
+      else keyCell = '<span class="pref-plugin-table-key is-missing" title="API key missing — Demo Mode until configured">⚠️</span>';
+    } else {
+      keyCell = '<span class="pref-plugin-table-key is-none" aria-hidden="true">—</span>';
+    }
+    var configure = st.isProLocked ? ''
+      : (function () {
+        var target = prefConfigureTarget(p);
+        var needsId = (target === 'plugin-detail' || target === 'api-keys');
+        return '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + target + '"' + (needsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure">⚙️</button>';
+      })();
+    var rowCls = 'pref-plugin-table-row'
+      + (st.isProLocked ? ' is-pro-locked' : '')
+      + (!st.isProLocked && isKeyMissing ? ' is-key-missing' : '')
+      + (isDependencyBlocked ? ' is-dep-blocked' : '');
+    return '<div class="' + rowCls + '" role="row" data-plugin-card="' + p.id + '" data-plugin-card-click="' + p.id + '">'
+      + '<div class="pref-plugin-table-ico" role="cell" aria-hidden="true">' + (resolvePrefPluginIcon(p) || '📌') + '</div>'
+      + '<div class="pref-plugin-table-id" role="cell">'
+      + '<div class="pref-plugin-table-title">' + safeName + '</div>'
+      + '<div class="pref-plugin-table-desc" title="' + safeDesc + '">' + safeDesc + '</div>'
+      + '</div>'
+      + '<div class="pref-plugin-table-cat" role="cell">' + safeCat + '</div>'
+      + '<div class="pref-plugin-table-tier ' + tier + '" role="cell">' + (tier === 'pro' ? 'Pro' : 'Basic') + '</div>'
+      + '<div class="pref-plugin-table-keywrap" role="cell">' + keyCell + '</div>'
+      + '<div class="pref-plugin-table-switch" role="cell">'
+      + '<button type="button" role="switch" data-plugin-id="' + p.id + '" data-plugin-tier="' + tier + '" aria-checked="' + (isChecked ? 'true' : 'false') + '" class="pref-switch pref-tile-switch"' + (switchLocked ? ' disabled' : '') + (switchLocked && lockTitle ? ' title="' + lockTitle + '" aria-label="' + lockTitle + '"' : '') + '></button>'
+      + configure
+      + '</div>'
+      + '</div>';
+  }
+
   function renderPluginsPanel(tiers, userApiKeys) {
     const userPro = isUserPro();
     var _catalogAll = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
@@ -902,9 +976,11 @@
     const proEntry = withTier.filter(e => e.tier === 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
 
-    // One subsection per tier (Basic / Pro). Each renders the grid cards;
-    // entries arrive pre-sorted by label above.
-    const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId) => {
+    // One subsection per tier (Basic / Pro). Each renders BOTH the grid
+    // cards (grid view) and an extension table (table view); entries are
+    // pre-sorted by label above. The two views are toggled by
+    // data-view-mode on .pref-root (wirePreferencesViewToggle).
+    const renderSubsection = (headingKey, headingLabel, accentColor, entries, gridId, tableId) => {
       if (!entries.length) return '';
       var categoryGroups = [];
       entries.forEach(function (entry) {
@@ -932,6 +1008,17 @@
           + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
           + '</div></section>';
       }).join('')}
+          <div class="pref-plugin-table" ${tableId ? 'id="' + tableId + '"' : ''} role="table" aria-label="${headingLabel}">
+            <div class="pref-plugin-table-head" role="row">
+              <div class="pref-plugin-table-ico" aria-hidden="true"></div>
+              <div class="pref-plugin-table-id" role="columnheader">Extension</div>
+              <div class="pref-plugin-table-cat" role="columnheader">Category</div>
+              <div class="pref-plugin-table-tier" role="columnheader">Tier</div>
+              <div class="pref-plugin-table-keywrap" role="columnheader">Key</div>
+              <div class="pref-plugin-table-switch" role="columnheader">On</div>
+            </div>
+            ${entries.map(function (entry) { return renderPluginTableRow(entry, userApiKeys); }).join('')}
+          </div>
         </div>
       `;
     };
@@ -971,8 +1058,8 @@
               <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
             </button>
           </div>
-          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid')}
-          ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
+          ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry, 'ext-grid', 'ext-table')}
+          ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry, null, 'ext-table-pro')}
         </div>
         </div>
       </div>
@@ -3456,12 +3543,20 @@
     var __getMarkupSection = __markupSectionArg || window.__prefCurrentSection || null;
 
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+    // Persisted Grid/Table view preference (pref_view_mode). Grid is the
+    // default; only an explicit 'table' value opts into table view. Fail
+    // soft on storage errors (locked-down origins still render grid).
+    var __initialViewMode = 'grid';
+    try {
+      var __savedViewMode = localStorage.getItem('pref_view_mode');
+      if (__savedViewMode === 'table') __initialViewMode = 'table';
+    } catch (_) { /* storage unavailable — grid is the safe default */ }
 
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
     // even while tiers + API keys are still in flight.
     return `
-      <div class="pref-root" data-pref-root>
+      <div class="pref-root" data-pref-root data-view-mode="${__initialViewMode}">
         <header class="pref-global-header">
           ${identityHtml}
           <div class="pref-global-actions">
@@ -3479,6 +3574,10 @@
                 <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
                   aria-label="Search preferences" class="search-input-canonical" />
                 <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
+              </div>
+              <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
+                <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">☷</span><span data-i18n="preferences.view.grid">Grid</span></button>
+                <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">≡</span><span data-i18n="preferences.view.table">Table</span></button>
               </div>
               </div>
               <div data-pref-search-count class="pref-search-count" hidden aria-live="polite"></div>
@@ -3807,6 +3906,234 @@
           box-shadow: 0 4px 12px rgba(0,0,0,0.22);
         }
         .pref-plugin-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+        /* ── Extensions TABLE view ────────────────────────────────────
+           Rendered inside each tier subsection (renderPluginTableRow).
+           Hidden in grid mode; shown when .pref-root has
+           data-view-mode="table". Columns: icon | extension | category |
+           tier | key | on. Uses the same data-* hooks as the grid cards
+           so the delegated handlers bind identically. */
+        .pref-plugin-table {
+          display: none;
+          flex-direction: column;
+          gap: 6px;
+          margin-top: 4px;
+        }
+        .pref-root[data-view-mode="table"] .pref-plugin-table {
+          display: flex;
+        }
+        .pref-root[data-view-mode="table"] .pref-plugin-subsection > .pref-plugin-table {
+          margin-top: 12px;
+        }
+        .pref-plugin-table-head,
+        .pref-plugin-table-row {
+          display: grid;
+          grid-template-columns: 34px minmax(0, 1fr) minmax(90px, 0.6fr) 64px 44px auto;
+          gap: 12px;
+          align-items: center;
+        }
+        .pref-plugin-table-head {
+          padding: 0 12px 6px;
+          color: var(--text-tertiary, #64748b);
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 0.8px;
+          text-transform: uppercase;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .pref-plugin-table-row {
+          min-height: 54px;
+          padding: 7px 12px;
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: var(--radius-sm, 10px);
+          background: rgba(255,255,255,0.02);
+          transition: background 0.15s, border-color 0.15s;
+        }
+        .pref-plugin-table-row:hover {
+          background: rgba(6,182,212,0.06);
+          border-color: rgba(6,182,212,0.3);
+        }
+        .pref-plugin-table-row.is-pro-locked { opacity: 0.55; }
+        .pref-plugin-table-row.is-pro-locked:hover { background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.08); }
+        .pref-plugin-table-row.is-key-missing { border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.05); }
+        .pref-plugin-table-row.is-dep-blocked { opacity: 0.7; }
+        .pref-plugin-table-ico { font-size: 17px; text-align: center; }
+        .pref-plugin-table-id { min-width: 0; }
+        .pref-plugin-table-title { font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+        .pref-plugin-table-desc {
+          margin-top: 1px;
+          color: var(--text-tertiary, #64748b);
+          font-size: 10px;
+          line-height: 1.35;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .pref-plugin-table-cat {
+          color: var(--text-secondary, #94a3b8);
+          font-size: 10px;
+          font-weight: 600;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .pref-plugin-table-tier {
+          width: fit-content;
+          padding: 2px 7px;
+          border-radius: 4px;
+          font-size: 9px;
+          font-weight: 800;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+        }
+        .pref-plugin-table-tier:empty { display: none; }
+        .pref-plugin-table-head .pref-plugin-table-tier,
+        .pref-plugin-table-head .pref-plugin-table-keywrap,
+        .pref-plugin-table-head .pref-plugin-table-switch {
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: var(--text-tertiary, #64748b);
+          font-size: 9px;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        .pref-plugin-table-row .pref-plugin-table-tier.basic { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
+        .pref-plugin-table-row .pref-plugin-table-tier.pro { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
+        .pref-plugin-table-keywrap { text-align: center; font-size: 13px; }
+        .pref-plugin-table-key {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          font-size: 12px;
+        }
+        .pref-plugin-table-key.is-verified { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+        .pref-plugin-table-key.is-missing { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+        .pref-plugin-table-key.is-locked { background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.2); }
+        .pref-plugin-table-key.is-none { color: var(--text-tertiary, #64748b); background: transparent; border: 1px dashed rgba(148,163,184,0.18); }
+        .pref-plugin-table-switch {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 6px;
+        }
+        .pref-plugin-table-switch .pref-switch { width: 40px; height: 40px; }
+        .pref-plugin-table-configure {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 30px;
+          height: 30px;
+          flex-shrink: 0;
+          border: 1px solid rgba(6,182,212,0.28);
+          border-radius: 8px;
+          background: rgba(6,182,212,0.10);
+          color: #67e8f9;
+          font-size: 12px;
+          cursor: pointer;
+          transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .pref-plugin-table-configure:hover {
+          transform: translateY(-1px);
+          background: rgba(6,182,212,0.2);
+          color: #fff;
+          border-color: rgba(6,182,212,0.5);
+        }
+        .pref-plugin-table-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+        /* ── Table mode: every section becomes a record list ──────────
+           data-view-mode="table" on .pref-root switches the whole panel
+           to single-column record rows: category cards are replaced by
+           the per-tier extension tables, and the preference / API / dev
+           cards flatten into icon | content | action rows. Grid is the
+           default and untouched. */
+        .pref-root[data-view-mode="table"] .pref-plugin-category { display: none !important; }
+        .pref-root[data-view-mode="table"] .pref-card-grid,
+        .pref-root[data-view-mode="table"] .pref-api-key-grid {
+          grid-template-columns: minmax(0, 1fr) !important;
+          gap: 8px;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile {
+          min-width: 0;
+          padding: 10px 14px;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-top {
+          display: grid;
+          grid-template-columns: 38px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 14px;
+          flex-wrap: nowrap;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-icon { font-size: 17px; text-align: center; }
+        .pref-root[data-view-mode="table"] .pref-tile-body {
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .pref-root[data-view-mode="table"] .pref-tile-actions { margin-top: 0; min-height: 0; }
+        .pref-root[data-view-mode="table"] .pref-tile-switch { margin-left: 0; }
+        .pref-root[data-view-mode="table"] .pref-tile-open-btn { align-self: center; }
+        .pref-root[data-view-mode="table"] .pref-api-overview-grid {
+          grid-template-columns: minmax(0, 1fr) !important;
+          gap: 8px;
+        }
+        .pref-root[data-view-mode="table"] .pref-api-overview-card {
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          min-height: 56px;
+          padding: 8px 12px;
+        }
+        .pref-root[data-view-mode="table"] .pref-support-row {
+          display: grid !important;
+          grid-template-columns: 38px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 14px;
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-actions {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
+        }
+        .pref-root[data-view-mode="table"] .pref-dev-btn {
+          width: 100%;
+          min-width: 0;
+        }
+
+        /* Responsive column collapse — each breakpoint hides the SAME
+           number of columns its template declares, so rows never wrap:
+           desktop 6 → 720px 5 (hide cat) → 560px 3 (hide cat + tier +
+           key). The head row shares the template, so both hide together. */
+        @media (max-width: 720px) {
+          .pref-plugin-table-head,
+          .pref-plugin-table-row {
+            grid-template-columns: 30px minmax(0, 1fr) 64px 44px auto;
+          }
+          .pref-plugin-table-cat,
+          .pref-plugin-table-head .pref-plugin-table-cat { display: none; }
+        }
+        @media (max-width: 560px) {
+          .pref-search-row { flex-wrap: wrap; }
+          .pref-search-input-wrap { flex-basis: 100%; }
+          .pref-view-switcher { width: 100%; }
+          .pref-view-option { flex: 1 1 0; }
+          .pref-plugin-table-head,
+          .pref-plugin-table-row {
+            grid-template-columns: 30px minmax(0, 1fr) auto;
+          }
+          .pref-plugin-table-tier,
+          .pref-plugin-table-head .pref-plugin-table-tier,
+          .pref-plugin-table-keywrap,
+          .pref-plugin-table-head .pref-plugin-table-keywrap { display: none; }
+          .pref-root[data-view-mode="table"] .pref-tile-top {
+            grid-template-columns: 34px minmax(0, 1fr);
+          }
+          .pref-root[data-view-mode="table"] .pref-tile-open-btn {
+            grid-column: 2;
+            justify-self: start;
+          }
+        }
+
         .pref-switch {
           position: relative; display: inline-flex;
           width: 44px; height: 44px;
@@ -5512,12 +5839,56 @@
           align-items: center;
           gap: 10px;
         }
-        .pref-search-row > .pref-search-input-wrap {
+        .pref-search-row > .pref-search-input-wrap,
+        .pref-search-row > .pref-view-switcher {
           height: var(--pref-search-control-height);
           min-height: 0;
           align-self: center;
           box-sizing: border-box;
         }
+        /* Grid/Table segmented switcher (wirePreferencesViewToggle). A
+           compact glass segmented control matching the tier switcher's
+           height so the search bar stays one clean 52px row. */
+        .pref-view-switcher {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          flex: 0 0 auto;
+          padding: 3px;
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          border-radius: 11px;
+          background: rgba(255,255,255,0.04);
+        }
+        .pref-view-switcher > * { margin-top: 0; margin-bottom: 0; }
+        .pref-view-switcher button { width: auto; margin: 0; }
+        .pref-view-option {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          min-width: 58px;
+          height: 100%;
+          min-height: 44px;
+          padding: 5px 11px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--text-secondary, #94a3b8);
+          cursor: pointer;
+          font: 800 10.5px/1.2 'Inter', sans-serif;
+          letter-spacing: 0.2px;
+          transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+        .pref-view-option .pref-view-ico { font-size: 13px; line-height: 1; }
+        .pref-view-option:hover { color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.06); }
+        .pref-view-option[aria-pressed="true"] {
+          background: rgba(6,182,212,0.16);
+          border-color: rgba(6,182,212,0.45);
+          color: #67e8f9;
+          box-shadow: inset 0 0 0 1px rgba(6,182,212,0.18);
+        }
+        .pref-view-option:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-search-input-wrap {
           position: relative;
           flex: 1 1 auto;
@@ -5953,6 +6324,49 @@
   window.__resolveAvatarUrl = __resolveAvatarUrl;
 
   /**
+   * Wire the Grid/Table view switcher for a mounted panel.
+   * ================================================================
+   * Reads the two [data-pref-view-option] buttons in the search bar and
+   * mirrors the active mode onto .pref-root's data-view-mode attribute,
+   * which every section's CSS keys on (grid = category cards, table =
+   * record rows / extension tables). Persists the choice to
+   * pref_view_mode so the preference survives reloads.
+   */
+  window.wirePreferencesViewToggle = function (root) {
+    var scope = root || document;
+    var prefRoot = scope.matches && scope.matches('[data-pref-root]')
+      ? scope
+      : scope.querySelector('[data-pref-root]');
+    if (!prefRoot) return;
+    var options = prefRoot.querySelectorAll('[data-pref-view-option]');
+    if (!options.length) return;
+
+    function setView(mode, persist) {
+      var viewMode = mode === 'table' ? 'table' : 'grid';
+      prefRoot.setAttribute('data-view-mode', viewMode);
+      options.forEach(function (option) {
+        option.setAttribute('aria-pressed', option.getAttribute('data-pref-view-option') === viewMode ? 'true' : 'false');
+      });
+      if (persist) {
+        try { localStorage.setItem('pref_view_mode', viewMode); } catch (_) { /* best effort */ }
+      }
+    }
+
+    options.forEach(function (option) {
+      if (option.getAttribute('data-view-bound') === 'true') return;
+      option.setAttribute('data-view-bound', 'true');
+      option.addEventListener('click', function () {
+        setView(option.getAttribute('data-pref-view-option'), true);
+      });
+    });
+
+    setView(prefRoot.getAttribute('data-view-mode') || 'grid', false);
+  };
+
+  // Compatibility alias for callers from the Extensions-only implementation.
+  window.wireExtensionsViewToggle = window.wirePreferencesViewToggle;
+
+  /**
    * Populate the async section content of a mounted Preferences panel.
    * ================================================================
    * getMarkup() renders a shell with a "Loading extension
@@ -6010,6 +6424,9 @@
             requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
           } else {
             wirePreferenceHandlers(root, section);
+          }
+          if (typeof window.wirePreferencesViewToggle === 'function') {
+            window.wirePreferencesViewToggle(root);
           }
           if (typeof window.globalReapplyI18n === 'function') {
             window.globalReapplyI18n();

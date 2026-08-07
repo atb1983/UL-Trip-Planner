@@ -221,6 +221,7 @@
   // ═════════════════════════════════════════════════════════════════════
 
   var _allPlaces = null;
+  var _setlocStop = null;  // stop() from the canonical location-picker opener
   var _pendingChanges = null;  // lazy-loaded array of {type:'save'|'delete', data:obj|id}
 
   // ── Pending sync persistence ────────────────────────────────────────
@@ -352,11 +353,9 @@
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('saveFavouritePlace', placeObj).then(function () {
         _removePendingChange('save', placeObj.id);
-        _updateSyncBadge();
         if (callback) callback(true);
       }).catch(function () {
         _addPendingChange('save', placeObj);
-        _updateSyncBadge();
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Save not synced to cloud — saved locally.', 'warning');
         if (callback) callback(true);
       });
@@ -375,11 +374,9 @@
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('deleteFavouritePlace', placeId).then(function () {
         _removePendingChange('delete', placeId);
-        _updateSyncBadge();
         if (callback) callback(true);
       }).catch(function () {
         _addPendingChange('delete', placeId);
-        _updateSyncBadge();
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Delete not synced to cloud.', 'warning');
         if (callback) callback(true);
       });
@@ -413,7 +410,6 @@
         }(ids[bi]));
       }
       chain.then(function () {
-        _updateSyncBadge();
         if (failedAny) {
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
         } else {
@@ -585,9 +581,6 @@
       '<div class="fav-v2-hero-home' + (hasHome ? '' : ' fav-v2-hero-home-unset') + '" id="fav-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.favourites.changeHome', 'Change home base') : S.t('panel.favourites.setHomeBase', 'Set home base')) + '">' +
         '<div class="fav-v2-hero-home-label">' + S.t('panel.favourites.homeBase', 'Home Base') + '</div>' +
         '<b class="fav-v2-hero-home-val">' + _esc(hasHome ? home.name : S.t('panel.favourites.setHome', 'Set home →')) + '</b>' +
-      '</div>' +
-      '<div class="fav-v2-sync-badge" id="fav-sync-badge" title="Sync status">' +
-        '<span class="fav-v2-sync-badge-inner">☁️</span>' +
       '</div>' +
     '</div>';
   }
@@ -1162,14 +1155,16 @@
    * picked coordinates (already validated, step 2 revealed).
    */
   function _startAddLocation(slotEl, props) {
-    if (typeof window === 'undefined' || !window.globalRightInspector ||
-        typeof window.globalRightInspector.openSubPanel !== 'function') {
+    if (typeof window === 'undefined' || typeof window.globalOpenSetLocationSubpanel !== 'function') {
       return;
     }
-    window.globalRightInspector.openSubPanel('set-location', {
+    window.globalOpenSetLocationSubpanel({
       title: 'Add Location',
       icon: '📍',
       props: {
+        // addMode: the picker must start blank + editable (no home
+        // location status card or seed) and read as a favourite-save CTA.
+        addMode: true,
         onConfirm: function (loc) {
           if (!loc || loc.lat == null || loc.lon == null) return;
           try {
@@ -1691,21 +1686,23 @@
         '<div class="fav-v2-detail-ico">' + ico + '</div>' +
         '<div>' +
           '<div class="fav-v2-detail-title">' + _esc(placeObj.name) + '</div>' +
-          '<div class="fav-v2-detail-loc">📍 ' + _esc(placeObj.category || 'Other') + '</div>' +
+          '<div class="fav-v2-detail-loc">📍 ' + _esc(catLabel) + '</div>' +
         '</div>' +
       '</div>' +
-      // ── Stats: distance, category ──
+      // ── Stats: distance from home + coordinates. The category already
+      //    lives in the preview badge and header, and lat/lon collapse into
+      //    a single card (they previously appeared in both the Lat/Lon
+      //    cards and the map overlay), so two tiles keep the grid free of
+      //    duplicated data. ──
       '<div class="fav-v2-detail-stats">' +
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">From Home</div></div>' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--accent">' + _esc(placeObj.category || 'Other') + '</div><div class="fav-v2-detail-stat-l">Category</div></div>' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Latitude</div></div>' +
-        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Longitude</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--coords">' + (placeObj.lat != null && placeObj.lon != null ? placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Coordinates</div></div>' +
       '</div>' +
       // ── Small map preview (real OSM tile, clickable) ──
       '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="Open on OpenStreetMap" style="background-image:url(\'' + _osmTileUrl(placeObj.lat || 0, placeObj.lon || 0, 14) + '\')">' +
         '<div class="fav-v2-detail-map-pin" aria-hidden="true">📍</div>' +
         '<div class="fav-v2-detail-map-overlay">' +
-          '<span class="fav-v2-detail-map-preview-coords">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + ', ' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</span>' +
+          '<span class="fav-v2-detail-map-preview-hint">🗺️ Open on OpenStreetMap ↗</span>' +
         '</div>' +
       '</a>' +
       // ── Wikipedia link ──
@@ -2018,22 +2015,6 @@
   // Sync status helpers
   // ═════════════════════════════════════════════════════════════════════
 
-  function _updateSyncBadge() {
-    var badge = document.getElementById('fav-sync-badge');
-    if (!badge) return;
-    var pending = _loadPendingFromLocal();
-    var inner = badge.querySelector('.fav-v2-sync-badge-inner') || badge;
-    if (pending.length === 0) {
-      inner.textContent = '☁️';
-      badge.className = 'fav-v2-sync-badge fav-v2-sync-badge--ok';
-      badge.title = 'All synced to cloud';
-    } else {
-      inner.textContent = '⚠️ ' + pending.length;
-      badge.className = 'fav-v2-sync-badge fav-v2-sync-badge--pending';
-      badge.title = pending.length + ' change' + (pending.length > 1 ? 's' : '') + ' pending sync — click to retry';
-    }
-  }
-
   function _retrySync() {
     var pending = _loadPendingFromLocal();
     if (!pending.length) {
@@ -2044,7 +2025,6 @@
     var count = batch.length;
     _pendingChanges = [];
     _savePendingToLocal();
-    _updateSyncBadge();
 
     if (typeof globalShowToast === 'function') globalShowToast('☁️ Syncing ' + count + ' change' + (count > 1 ? 's' : '') + '…', 'info');
 
@@ -2080,7 +2060,6 @@
           globalShowToast('✅ ' + count + ' change' + (count > 1 ? 's' : '') + ' synced to cloud.', 'success');
         }
       }
-      _updateSyncBadge();
     });
   }
 
@@ -2127,18 +2106,6 @@
       window.globalUpdateSidebarBadge('favourites', places.length);
     }
 
-    // Update sync badge on mount (reflects any pending changes from previous page loads)
-    _updateSyncBadge();
-
-    // Wire sync badge click → retry
-    var syncBadge = slotEl.querySelector('#fav-sync-badge');
-    if (syncBadge) {
-      syncBadge.addEventListener('click', function (e) {
-        e.stopPropagation();
-        _retrySync();
-      });
-    }
-
     // ── Hero home base click → open set-location subpanel ──────────
     // Opens as a subpanel overlay on TOP of the Favourites panel so the
     // Favourites panel stays mounted underneath. Uses openSubPanel rather
@@ -2168,111 +2135,22 @@
       });
     }
 
-    // ──────── helper: build + open set-location subpanel ────────
+    // ──────── helper: open the canonical set-location panel ────────
+    // The hero home pill uses the canonical opener shared with
+    // Discovery/Skytime/Lunar (globalOpenSetLocationSubpanel). The
+    // canonical panel owns the status card, GPS, manual name/coords
+    // input, and saving via GlobalLocationStore; the opener remounts us
+    // when the user saves a new home and stops its poll when the
+    // subpanel closes (belt-and-suspenders alongside the location:changed
+    // bus subscription).
     function _openSetLocationSubpanel() {
-      var home = _readHomeLocation();
-      var hasLocation = home.lat != null;
-      var latStr = hasLocation ? home.lat.toFixed(4) : '';
-      var lonStr = hasLocation ? home.lon.toFixed(4) : '';
-      var nameStr = home.name || '';
-
-      var html =
-        '<div class="fav-v2-detail" style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
-          // ── Current home location info ──
-          (hasLocation ?
-            '<div style="padding:14px;border-radius:12px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.20);margin-bottom:16px;display:flex;align-items:center;gap:12px;">' +
-              '<span style="font-size:20px;">📍</span>' +
-              '<div>' +
-                '<div style="font-weight:700;font-size:14px;">' + _esc(nameStr) + '</div>' +
-                '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);font-family:\'Outfit\',monospace;">' + latStr + ', ' + lonStr + '</div>' +
-              '</div>' +
-              '<span style="margin-left:auto;font-size:10px;color:var(--accent-green,#10b981);font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.12);">Active</span>' +
-            '</div>' :
-            '<div style="padding:14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.12);margin-bottom:16px;text-align:center;font-size:12px;color:var(--text-secondary,#94a3b8);">📍 No home location set yet</div>'
-          ) +
-          // ── Use current location button ──
-          '<button type="button" id="fav-setloc-gps" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.32);background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(6,182,212,0.06));color:var(--accent, #06b6d4);font-size:12px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;margin-bottom:16px;">📡 Use current location</button>' +
-          // ── Manual inputs ──
-          '<div class="pp-mb12">' +
-            '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Location name</label>' +
-            '<input id="fav-setloc-name" type="text" value="' + _esc(nameStr) + '" placeholder="e.g., Madrid" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
-          '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">' +
-            '<div>' +
-              '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Latitude</label>' +
-              '<input id="fav-setloc-lat" type="number" step="any" value="' + latStr + '" placeholder="38.9839" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
-            '</div>' +
-            '<div>' +
-              '<label style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Longitude</label>' +
-              '<input id="fav-setloc-lon" type="number" step="any" value="' + lonStr + '" placeholder="-3.9306" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;">' +
-            '</div>' +
-          '</div>' +
-          // ── Save button ──
-          '<button type="button" id="fav-setloc-save" style="width:100%;padding:12px;border-radius:10px;border:1px solid rgba(6,182,212,0.35);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));color:var(--accent, #06b6d4);font-size:13px;font-weight:700;cursor:pointer;font-family:\'Inter\',sans-serif;">' + (hasLocation ? 'Update home location' : 'Set home location') + '</button>' +
-        '</div>';
-
-      var sub = window.globalRightInspector.openSubPanel('fav-setloc', {
-        title: 'Home Base',
-        icon: '📍',
-        props: { html: html }
+      if (typeof window === 'undefined' || typeof window.globalOpenSetLocationSubpanel !== 'function') return;
+      if (_setlocStop) _setlocStop();
+      _setlocStop = window.globalOpenSetLocationSubpanel({
+        onHomeChange: function () {
+          if (slotEl && slotEl.isConnected) mount(slotEl, props);
+        }
       });
-      if (!sub) {
-        // Subpanel already open or inspector unavailable — use mountPanel as last resort
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('set-location');
-        }
-        return;
-      }
-
-      // Wire buttons after DOM settles
-      setTimeout(function () {
-        var gpsBtn = document.querySelector('#fav-setloc-gps');
-        var saveBtn = document.querySelector('#fav-setloc-save');
-        if (gpsBtn) {
-          gpsBtn.addEventListener('click', function () {
-            if (typeof window.globalRequestHomeLocation === 'function') {
-              window.globalRequestHomeLocation();
-              if (typeof globalShowToast === 'function') {
-                globalShowToast('📍 Getting your location…', 'info');
-              }
-              // GPS is async — give it time to respond before closing
-              // the subpanel and remounting with fresh data
-              setTimeout(function () {
-                if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-                  window.globalRightInspector.closeSubPanel();
-                }
-                if (_slotEl) mount(_slotEl, _props);
-              }, 2000);
-            } else {
-              if (typeof globalShowToast === 'function') globalShowToast('Geolocation is not available.', 'warning');
-            }
-          });
-        }
-        if (saveBtn) {
-          saveBtn.addEventListener('click', function () {
-            var nameEl = document.querySelector('#fav-setloc-name');
-            var latEl = document.querySelector('#fav-setloc-lat');
-            var lonEl = document.querySelector('#fav-setloc-lon');
-            var newName = nameEl ? String(nameEl.value || '').trim() : '';
-            var newLat = latEl ? parseFloat(latEl.value) : NaN;
-            var newLon = lonEl ? parseFloat(lonEl.value) : NaN;
-            if (!newName || isNaN(newLat) || isNaN(newLon)) {
-              if (typeof globalShowToast === 'function') globalShowToast('Please enter a valid name, latitude, and longitude.', 'warning');
-              return;
-            }
-            try {
-              window.localStorage.setItem('td_home_location', JSON.stringify({ name: newName, lat: newLat, lon: newLon }));
-              if (typeof globalShowToast === 'function') globalShowToast('📍 Home location updated.', 'success');
-            } catch (_) {
-              if (typeof globalShowToast === 'function') globalShowToast('Could not save home location.', 'warning');
-            }
-            if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-              window.globalRightInspector.closeSubPanel();
-            }
-            if (_slotEl) mount(_slotEl, _props);
-          });
-        }
-      }, 60);
     }
 
     // Open full button (condensed → fullscreen)
@@ -2604,7 +2482,6 @@
               _addPendingChange('save', places[si]);
             }
           }
-          _updateSyncBadge();
           if (typeof globalShowToast === 'function') {
             globalShowToast('📁 Category updated for ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + '.', 'success');
           }
@@ -2735,6 +2612,7 @@
 
   // ═════════════════════════════════════════════════════════════════════
   function unmount() {
+    if (_setlocStop) { _setlocStop(); _setlocStop = null; }
     _slotEl = null;
     _props = null;
     _cloudSynced = false;

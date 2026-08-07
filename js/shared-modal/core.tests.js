@@ -32,6 +32,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 // Module-under-test import. The module's side-effect attach to `window.X`
 // runs at import time, which requires a `window` global — jsdom-free Node
@@ -281,6 +282,23 @@ test('globalRenderSharedModal with opts.panel:false + fullscreen:true still emit
   const html = core.globalRenderSharedModal({ id: 'smc-x', bodyHtml: 'b', fullscreen: true });
   assert.match(html, /class="shared-modal-overlay fullscreen"/, 'fullscreen class preserved when panel is omitted');
   assert.equal(html.includes('panel'), false, 'no panel class without opts.panel');
+});
+
+test('globalShowSharedModal caches the fullscreen flag next to the toggle handler (ReferenceError regression)', () => {
+  // Regression guard for `ReferenceError: fullscreen is not defined`
+  // (runtime crash on the fullscreen-toggle click). The delegated
+  // toggle-fullscreen click handler in globalShowSharedModal gates its
+  // localStorage write on `fullscreen`, but that const is a local of
+  // globalRenderSharedModal — a bare reference throws. The fix caches
+  // `const fullscreen = !!opts.fullscreen;` in the mount fn (same bug
+  // class as the noClose cache above). The mount path needs jsdom, so
+  // pin the cache at the source level (same pattern as the static pins
+  // in src/shell/shell.tests.js).
+  const source = readFileSync(new URL('./core.mjs', import.meta.url), 'utf8');
+  assert.match(source, /Cache the `fullscreen` flag as a local const/,
+    'cached-flag comment must stay next to the cache line');
+  assert.match(source, /const fullscreen = !!opts\.fullscreen;/,
+    'globalShowSharedModal must cache opts.fullscreen as a local const (toggle handler depends on it)');
 });
 
 test('globalRenderSharedModal with opts.mountNode is accepted (mount-time opt — ignores in pure fn)', () => {
