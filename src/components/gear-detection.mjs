@@ -1,0 +1,405 @@
+/**
+ * gear-detection.mjs — Gear Detection Service (the 🪄 Auto-Fill brain).
+ * ============================================================================
+ *
+ * THE star feature: given a free-text item name like
+ *     "adidas t shirt merino blue"
+ * this service resolves:
+ *   • category  → "Clothing 🧥" (data-driven rule table, first match wins)
+ *   • brand     → "Adidas" (brand dictionary + first-word heuristic)
+ *   • weight    → ~150 g (sub-type defaults → fixtures/gear-weight-estimates.json5
+ *                        → per-category fallback)
+ *   • photoUrl  → Google Images search (https, fully URL-encoded)
+ *   • productUrl→ Google product search (https, fully URL-encoded)
+ *
+ * WHY A SEPARATE SERVICE FILE:
+ *   The previous matcher was a monolithic if/else chain inside
+ *   GearEditDialog.html — hard to maintain and impossible to grow. This module
+ *   is data-driven (rules/brands/weights are plain data, easy to extend) and
+ *   unit-testable in isolation. GearEditDialog is a thin consumer.
+ *
+ * CONTRACT:
+ *   • NO `import` statements (GAS include-pipeline gotcha — this file is
+ *     inlined into index-shell.html next to gearLogicActions.mjs).
+ *   • Attaches `window.globalGearDetection` with a single public method:
+ *       detect(name) → null | {
+ *         name, brand, category, weightType, bestForTemp, bestForActivity,
+ *         tags, weightEstimateGrams, weightLabel, photoUrl, productUrl, query
+ *       }
+ *   • Weight sources, in priority order:
+ *       1. SUB_WEIGHTS — curated sub-type defaults (grams)
+ *       2. GEAR_WEIGHT_ESTIMATES — the canonical fixture inlined by the build
+ *          as `window.GEAR_WEIGHT_ESTIMATES` (kg → grams, most specific match)
+ *       3. CATEGORY_FALLBACK_G — coarse per-category average
+ *   • Category labels/weightType/bestForTemp/tags mirror the dialog's pill
+ *     registry so every recommendation has a real pill to click.
+ *
+ * Extending: add a rule to CATEGORY_RULES, a name to BRANDS, a weight to
+ * SUB_WEIGHTS — that's it. Tests live in gear-detection.tests.js.
+ */
+(function () {
+  'use strict';
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 1. CATEGORY RULES — ordered, first match wins (order matters: keep the
+  //    sleep→shelter→pack→clothing→cook→hydration→electronics→essentials→
+  //    tools→navigation precedence from the original matcher).
+  // ─────────────────────────────────────────────────────────────────────
+  var CATEGORY_RULES = [
+    {
+      category: 'Sleep System 🛌', weightType: 0, bestForTemp: 'range0_2',
+      tags: ['sleep', 'insulation'],
+      regex: /sleeping bag|mummy|quilt|down bag/i
+    },
+    {
+      category: 'Sleep System 🛌', weightType: 0,
+      tags: ['sleep', 'pad'],
+      regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow/i
+    },
+    {
+      category: 'Shelter ⛺', weightType: 0,
+      tags: ['shelter', 'ultralight'],
+      regex: /tent|tarp|bivy|hubba|duplex|palace|fly creek|copper spur|zpacks|shelter/i
+    },
+    {
+      category: 'Pack 🎒', weightType: 0,
+      tags: ['pack', 'carry'],
+      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|bag/i
+    },
+    {
+      category: 'Clothing 🧥', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell/i
+    },
+    {
+      category: 'Cook System 🍳', weightType: 0,
+      tags: ['cooking', 'kitchen'],
+      regex: /stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup/i
+    },
+    {
+      category: 'Hydration 💧', weightType: 0,
+      tags: ['hydration', 'water'],
+      regex: /bottle|filter|flask|hydration|reservoir|bladder|straw|canteen/i
+    },
+    {
+      category: 'Electronics ⚡', weightType: 0,
+      tags: ['electronics', 'power'],
+      regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|lamp/i
+    },
+    {
+      category: 'Essentials 🧰', weightType: 0,
+      tags: ['essentials', 'safety'],
+      regex: /first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b/i
+    },
+    {
+      category: 'Tools 🔧', weightType: 0,
+      tags: ['tools', 'repair'],
+      regex: /knife|tool|spork|multi.?tool|repair|trowel|stake|saw|shovel|plier|pole|trekking/i
+    },
+    {
+      category: 'Navigation 🧭', weightType: 0,
+      tags: ['navigation'],
+      regex: /compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter/i
+    }
+  ];
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 2. BRAND DICTIONARY — multi-word brands first (longest match wins via
+  //    array order). regex is matched anywhere in the name.
+  // ─────────────────────────────────────────────────────────────────────
+  var BRANDS = [
+    { name: 'The North Face', regex: /the north face|north face/i },
+    { name: 'Outdoor Research', regex: /outdoor research/i },
+    { name: 'Mountain Hardwear', regex: /mountain hardwear|mhw\b/i },
+    { name: 'Sea to Summit', regex: /sea to summit/i },
+    { name: 'Gossamer Gear', regex: /gossamer gear/i },
+    { name: 'Big Agnes', regex: /big agnes/i },
+    { name: 'Six Moon Designs', regex: /six moon designs/i },
+    { name: 'Black Diamond', regex: /black diamond/i },
+    { name: 'Granite Gear', regex: /granite gear/i },
+    { name: 'Therm-a-Rest', regex: /therm-a-rest|thermarest|neoair|xtherm|xlite/i },
+    { name: 'Enlightened Equipment', regex: /enlightened equipment/i },
+    { name: 'Helly Hansen', regex: /helly hansen/i },
+    { name: 'Under Armour', regex: /under armour|under armor/i },
+    { name: 'Jack Wolfskin', regex: /jack wolfskin/i },
+    { name: 'Fjällräven', regex: /fjallraven|fjaellraven/i },
+    { name: 'Haglöfs', regex: /haglofs|hagloefs/i },
+    { name: 'Norrøna', regex: /norrøna|norrona|norroena/i },
+    { name: 'Arc\'teryx', regex: /arc.?teryx/i },
+    { name: 'Mystery Ranch', regex: /mystery ranch/i },
+    { name: 'Snow Peak', regex: /snow peak/i },
+    { name: 'Hydro Flask', regex: /hydro flask/i },
+    { name: 'CamelBak', regex: /camelbak|camel bak/i },
+    { name: 'Goal Zero', regex: /goal zero/i },
+    { name: 'Jetboil', regex: /jetboil|jet boil/i },
+    { name: 'Garmin', regex: /garmin|inreach/i },
+    { name: 'Patagonia', regex: /patagonia/i },
+    { name: 'Columbia', regex: /columbia/i },
+    { name: 'Merrell', regex: /merrell/i },
+    { name: 'Salomon', regex: /salomon/i },
+    { name: 'Osprey', regex: /osprey/i },
+    { name: 'Deuter', regex: /deuter/i },
+    { name: 'Gregory', regex: /gregory/i },
+    { name: 'Petzl', regex: /petzl/i },
+    { name: 'MSR', regex: /\bmsr\b/i },
+    { name: 'Nemo', regex: /\bnemo\b/i },
+    { name: 'Hilleberg', regex: /hilleberg/i },
+    { name: 'Zpacks', regex: /zpacks|z packs/i },
+    { name: 'Durston', regex: /durston/i },
+    { name: 'Tarptent', regex: /tarptent|tarp tent/i },
+    { name: 'Smartwool', regex: /smartwool/i },
+    { name: 'Darn Tough', regex: /darn tough/i },
+    { name: 'Icebreaker', regex: /icebreaker|ice breaker/i },
+    { name: 'Kühl', regex: /kühl|kuhl/i },
+    { name: 'Prana', regex: /prana/i },
+    { name: 'Lululemon', regex: /lululemon/i },
+    { name: 'Carhartt', regex: /carhartt/i },
+    { name: 'Salewa', regex: /salewa/i },
+    { name: 'Mammut', regex: /mammut/i },
+    { name: 'Vaude', regex: /vaude/i },
+    { name: 'Berghaus', regex: /berghaus/i },
+    { name: 'Rab', regex: /\brab\b/i },
+    { name: 'Montbell', regex: /montbell|mont bell/i },
+    { name: 'Soto', regex: /\bsoto\b/i },
+    { name: 'Primus', regex: /primus/i },
+    { name: 'Optimus', regex: /optimus/i },
+    { name: 'GSI', regex: /\bgsi\b/i },
+    { name: 'Nalgene', regex: /nalgene/i },
+    { name: 'Platypus', regex: /platypus/i },
+    { name: 'Sawyer', regex: /sawyer/i },
+    { name: 'Katadyn', regex: /katadyn/i },
+    { name: 'SteriPen', regex: /steripen|steri pen/i },
+    { name: 'Suunto', regex: /suunto/i },
+    { name: 'Coros', regex: /coros/i },
+    { name: 'Casio', regex: /casio/i },
+    { name: 'Anker', regex: /anker/i },
+    { name: 'BioLite', regex: /biolite|bio lite/i },
+    { name: 'Leki', regex: /leki/i },
+    { name: 'Cotopaxi', regex: /cotopaxi/i },
+    { name: 'Naturehike', regex: /naturehike|nature hike/i },
+    { name: 'Decathlon', regex: /decathlon|quechua|forclaz/i },
+    { name: 'ExOfficio', regex: /exofficio|ex officio/i },
+    { name: 'Stanley', regex: /stanley/i },
+    { name: 'Yeti', regex: /yeti/i },
+    { name: 'Mizuno', regex: /mizuno/i },
+    { name: 'Asics', regex: /asics/i },
+    { name: 'New Balance', regex: /new balance/i },
+    { name: 'Hoka', regex: /hoka/i },
+    { name: 'Brooks', regex: /brooks/i },
+    { name: 'Teva', regex: /teva/i },
+    { name: 'Keen', regex: /keen/i },
+    { name: 'Chaco', regex: /chaco/i },
+    { name: 'Xero', regex: /xero/i },
+    { name: 'Vivobarefoot', regex: /vivo.?barefoot/i },
+    { name: 'Altra', regex: /altra/i },
+    { name: 'La Sportiva', regex: /la sportiva/i },
+    { name: 'Scarpa', regex: /scarpa/i },
+    { name: 'Zamberlan', regex: /zamberlan/i },
+    { name: 'Topo', regex: /topo/i },
+    { name: 'Adidas', regex: /adidas/i },
+    { name: 'Nike', regex: /nike/i },
+    { name: 'Salomon', regex: /salomon/i },
+    { name: 'Rei', regex: /\brei\b|rei co.?op/i },
+    { name: 'Marmot', regex: /marmot/i }
+  ];
+
+  // Words that must never be guessed as a brand (first-word heuristic).
+  var BRAND_STOPWORDS = new Set([
+    'a', 'an', 'the', 'my', 'new', 'best', 'cheap', 'light', 'lightweight',
+    'ultralight', 'camping', 'hiking', 'backpacking', 'trekking', 'outdoor',
+    'outdoors', 'something', 'totally', 'unknown', 'generic', 'random',
+    'brandless', 'no', 'name', 'item', 'gear', 'equipment', 'great',    'ultra', 'mini', 'micro', 'super', 'extra', 'small', 'medium', 'large', 'men',
+    'women', 'womens', 'kids', 'unisex', 'plus', 'deluxe', 'premium', 'pro',
+    'basic', 'first', 'big', 'mountain', 'river', 'lake', 'trail', 'summit',
+    // Generic product descriptors that must never be guessed as a brand
+    // ('Insulated Jacket' → 'Insulated', 'Down Jacket' → 'Down', …).
+    'insulated', 'waterproof', 'windproof', 'breathable', 'convertible',
+    'compression', 'thermal', 'fleece', 'down', 'merino', 'wool', 'nylon',
+    'polyester', 'quick', 'dry', 'warm', 'soft', 'hard', 'treated',
+    'adjustable', 'foldable', 'collapsible', 'stretch', 'recycled', 'insulated',
+    'synthetic', 'canvas', 'leather', 'light', 'lightweight'
+  ]);
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 3. WEIGHT ESTIMATES
+  //    Priority: SUB_WEIGHTS (curated grams) → GEAR_WEIGHT_ESTIMATES
+  //    (canonical fixture, kg) → CATEGORY_FALLBACK_G.
+  // ─────────────────────────────────────────────────────────────────────
+  var SUB_WEIGHTS = [
+    { regex: /t.?shirt|\btee\b/i,            grams: 150 },
+    { regex: /base.?layer|thermal top|thermal shirt/i, grams: 180 },
+    { regex: /sock/i,                        grams: 50 },
+    { regex: /glove/i,                       grams: 70 },
+    { regex: /beanie|\bhat\b|neck gaiter|buff/i, grams: 60 },
+    { regex: /merino/i,                      grams: 150 },
+    { regex: /neoair|xlite|xtherm|tensor|inflatable pad|air pad/i, grams: 450 },
+    { regex: /sleeping bag|mummy|\bquilt\b/i, grams: 850 },
+    { regex: /down jacket|puffy|down parka|down hoody/i, grams: 400 },
+    { regex: /fleece/i,                      grams: 300 },
+    { regex: /rain jacket|hardshell|hard shell/i, grams: 350 },
+    { regex: /softshell|soft shell/i,        grams: 450 },
+    { regex: /hiking pant|\bpants?\b/i,      grams: 380 },
+    { regex: /headlamp/i,                    grams: 80 },
+    { regex: /powerbank|power bank|powercore|battery pack/i, grams: 250 },
+    { regex: /trekking pole|hiking pole|walking stick/i, grams: 250 }
+  ];
+
+  var CATEGORY_FALLBACK_G = {
+    'Sleep System 🛌': 500,
+    'Shelter ⛺': 1200,
+    'Pack 🎒': 900,
+    'Clothing 🧥': 200,
+    'Cook System 🍳': 250,
+    'Hydration 💧': 150,
+    'Electronics ⚡': 200,
+    'Essentials 🧰': 150,
+    'Tools 🔧': 200,
+    'Navigation 🧭': 100
+  };
+
+  // Words stripped from the Google search query (colors, sizes, filler).
+  var SEARCH_NOISE = new Set([
+    'blue', 'black', 'red', 'green', 'grey', 'gray', 'white', 'orange',
+    'yellow', 'purple', 'brown', 'navy', 'teal', 'pink', 'olive', 'tan',
+    'small', 'medium', 'large', 'xs', 'xl', 'xxl', 'xxxl', 's', 'm', 'l',
+    'men', 'men\'s', 'women', 'women\'s', 'womens', 'unisex', 'kids',
+    'new', 'with', 'and', 'the', 'a', 'an', 'for', 'of', 'plus'
+  ]);
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Fixture bridge: window.GEAR_WEIGHT_ESTIMATES is inlined by the build
+  // (server/build-legacy-pipeline.js → inlineGearWeightEstimatesConfig) as
+  // { "<Category label>": { "<item key>": { weight: kg, icon } } }.
+  // Flattened lazily; missing fixture degrades to the fallback table.
+  // ─────────────────────────────────────────────────────────────────────
+  var _flatFixture = null;
+
+  function _fixtureEntries() {
+    if (_flatFixture) return _flatFixture;
+    _flatFixture = [];
+    try {
+      var raw = (typeof window !== 'undefined') ? (window.GEAR_WEIGHT_ESTIMATES || null) : null;
+      if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(function (categoryLabel) {
+          var bucket = raw[categoryLabel];
+          if (!bucket || typeof bucket !== 'object' || categoryLabel === '_meta') return;
+          Object.keys(bucket).forEach(function (key) {
+            var entry = bucket[key];
+            if (entry && typeof entry === 'object' && typeof entry.weight === 'number') {
+              _flatFixture.push({ key: String(key).toLowerCase(), weightKg: entry.weight });
+            }
+          });
+        });
+      }
+    } catch (_) { /* fixture optional — fall back to tables */ }
+    return _flatFixture;
+  }
+
+  /** Most specific fixture match: tokens of the name present in the key
+   *  (exact token hit scores 100, substring 10), tie-break by key length. */
+  function _fixtureWeightGrams(name) {
+    var entries = _fixtureEntries();
+    if (!entries.length) return 0;
+    var tokens = String(name).toLowerCase().split(/[^a-z0-9]+/).filter(function (t) { return t.length > 1; });
+    if (!tokens.length) return 0;
+    var best = null, bestScore = 0;
+    entries.forEach(function (e) {
+      var hits = 0;
+      tokens.forEach(function (t) {
+        if (e.key === t) hits += 100;
+        else if (e.key.indexOf(t) !== -1) hits += 10;
+      });
+      if (hits > 0) {
+        var score = hits * 1000 + e.key.length; // longer key breaks ties
+        if (score > bestScore) { bestScore = score; best = e; }
+      }
+    });
+    if (!best) return 0;
+    return Math.round((best.weightKg * 1000) / 5) * 5;
+  }
+
+  function _weightGrams(name, category) {
+    var i;
+    for (i = 0; i < SUB_WEIGHTS.length; i++) {
+      if (SUB_WEIGHTS[i].regex.test(name)) return SUB_WEIGHTS[i].grams;
+    }
+    var fromFixture = _fixtureWeightGrams(name);
+    if (fromFixture > 0) return fromFixture;
+    return CATEGORY_FALLBACK_G[category] || 0;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 4. BRAND DETECTION — dictionary first, then a first-word heuristic.
+  // ─────────────────────────────────────────────────────────────────────
+  function _detectBrand(name) {
+    var i;
+    for (i = 0; i < BRANDS.length; i++) {
+      if (BRANDS[i].regex.test(name)) return BRANDS[i].name;
+    }
+    // Heuristic: the first real word of a gear name is usually the brand.
+    var first = String(name).trim().split(/\s+/)[0] || '';
+    var token = first.toLowerCase().replace(/[^a-z0-9']/g, '');
+    if (token.length >= 3 && !BRAND_STOPWORDS.has(token) && /^[a-z][a-z0-9']*$/.test(token)) {
+      return token.charAt(0).toUpperCase() + token.slice(1);
+    }
+    return null;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 5. GOOGLE SEARCH LINKS (photo = Images, product = Web).
+  //    Always https + fully URL-encoded — no user data ever lands raw in a
+  //    URL string. These are the "best-effort" photo/product sources the
+  //    dialog stores so the user can tap through to find the real item.
+  // ─────────────────────────────────────────────────────────────────────
+  function _searchQuery(name) {
+    var tokens = String(name).toLowerCase().split(/[^a-z0-9']+/i)
+      .filter(function (t) { return t.length > 0 && !SEARCH_NOISE.has(t); });
+    var seen = {}, out = [];
+    tokens.forEach(function (t) {
+      if (!seen[t]) { seen[t] = true; out.push(t); }
+    });
+    return encodeURIComponent(out.slice(0, 5).join(' '));
+  }
+
+  function _photoUrl(name) {
+    return 'https://www.google.com/search?q=' + _searchQuery(name) + '&tbm=isch';
+  }
+
+  function _productUrl(name) {
+    return 'https://www.google.com/search?q=' + _searchQuery(name);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // 6. PUBLIC API
+  // ─────────────────────────────────────────────────────────────────────
+  function detect(input) {
+    var name = String(input || '').trim();
+    if (!name) return null;
+
+    var rule = null;
+    for (var i = 0; i < CATEGORY_RULES.length; i++) {
+      if (CATEGORY_RULES[i].regex.test(name)) { rule = CATEGORY_RULES[i]; break; }
+    }
+
+    var category = rule ? rule.category : '';
+    var grams = category ? _weightGrams(name, category) : 0;
+    var brand = _detectBrand(name);
+
+    return {
+      name: name,
+      brand: brand,
+      category: category,
+      weightType: rule ? rule.weightType : 0,
+      bestForTemp: rule && rule.bestForTemp ? rule.bestForTemp : 'any',
+      bestForActivity: 'any',
+      tags: rule ? rule.tags.slice() : [],
+      weightEstimateGrams: grams,
+      weightLabel: grams ? '~' + grams + ' g' : '',
+      photoUrl: _photoUrl(name),
+      productUrl: _productUrl(name),
+      query: _searchQuery(name)
+    };
+  }
+
+  window.globalGearDetection = { detect: detect };
+})();

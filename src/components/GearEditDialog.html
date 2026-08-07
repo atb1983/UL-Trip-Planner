@@ -470,10 +470,26 @@
     transform: translateY(-1px);
   }
 
+  /* Selected state for Best For Temp pills. Each pill carries its own
+     inline temperature color (orange/amber/green/cyan/purple), so a class-
+     based background/border override can't win — the selection is signalled
+     with a WHITE ring + ✓ glyph instead. That also avoids color-only state
+     communication (AGENTS.md §5.2): ring + glyph + aria-pressed carry the
+     state regardless of the pill's hue. */
   .edit-modal-card .temp-pill.active {
     opacity: 1;
-    font-weight: 700;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    font-weight: 800;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 12px rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+  .edit-modal-card .temp-pill.active::after {
+    content: "\2713";
+    margin-left: 2px;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   }
 
   .edit-modal-card .activity-pills-row {
@@ -640,6 +656,7 @@
     .edit-modal-card .temp-pill:hover,
     .edit-modal-card .act-pill:hover,
     .edit-modal-card .btn-primary:hover:not(:disabled) { transform: none; }
+    .edit-modal-card .temp-pill.active { transform: none; }
     .edit-modal-card .popover-box,
     .edit-modal-card .advanced-drawer { animation: none !important; }
   }
@@ -713,12 +730,24 @@
     }
   };
 
+  /** Add a tag; returns true only when it was actually added (not a dup). */
   window.globalAddEditGearTag = function (tagText) {
     if (!window._editingGearItemData.tags) window._editingGearItemData.tags = [];
     if (!window._editingGearItemData.tags.includes(tagText)) {
       window._editingGearItemData.tags.push(tagText);
       window.globalRenderEditGearTags();
+      return true;
     }
+    return false;
+  };
+
+  /**
+   * Blur auto-recommend, gated so tabbing out of the name field never
+   * silently overwrites a category the user picked manually. Exposed as a
+   * named global so the gate is unit-testable (AGENTS.md §6.1).
+   */
+  window.globalMaybeAutoRecommendOnBlur = function () {
+    if (!window._gearManualCategory) window.globalAutoRecommendGearFields();
   };
 
   window.globalRemoveEditGearTag = function (tagText) {
@@ -728,7 +757,25 @@
     }
   };
 
-  window.globalShowAddGearModal = function () {
+  /**
+   * Default post-save refresh: bump the legacy AllGearManager surface, then
+   * run the caller's own callback (e.g. Gear Closet re-fetch). The caller's
+   * callback is what actually repaints the hosting panel after an add — the
+   * dialog itself only knows about the modal, not the surface that opened it.
+   */
+  const _defaultGearSaveRefresh = function (onSaveCallback) {
+    return function (item) {
+      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+        window.globalSoftRefreshAllGearManager();
+      } else if (typeof window.invalidateAllGearCache === 'function') {
+        window.invalidateAllGearCache();
+        if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
+      }
+      if (typeof onSaveCallback === 'function') onSaveCallback(item);
+    };
+  };
+
+  window.globalShowAddGearModal = function (onSaveCallback) {
     const newItemData = {
       brand: '',
       name: '',
@@ -746,18 +793,10 @@
       unit: 'g',
       tags: []
     };
-    const onSaveCallback = function () {
-      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
-        window.globalSoftRefreshAllGearManager();
-      } else if (typeof window.invalidateAllGearCache === 'function') {
-        window.invalidateAllGearCache();
-        if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
-      }
-    };
-    window.globalShowEditGearModal(newItemData, onSaveCallback);
+    window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
   };
 
-  window.globalShowAddGearModalWithPrefilledCategory = function (category) {
+  window.globalShowAddGearModalWithPrefilledCategory = function (category, onSaveCallback) {
     const newItemData = {
       brand: '',
       name: '',
@@ -775,15 +814,7 @@
       unit: 'g',
       tags: []
     };
-    const onSaveCallback = function () {
-      if (typeof window.globalSoftRefreshAllGearManager === 'function') {
-        window.globalSoftRefreshAllGearManager();
-      } else if (typeof window.invalidateAllGearCache === 'function') {
-        window.invalidateAllGearCache();
-        if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
-      }
-    };
-    window.globalShowEditGearModal(newItemData, onSaveCallback);
+    window.globalShowEditGearModal(newItemData, _defaultGearSaveRefresh(onSaveCallback));
   };
 
   // Human-readable labels for the Auto-Fill summary toast. These mirror the
@@ -809,62 +840,26 @@
    * returned — a recommendation that has no matching pill would silently do
    * nothing (AGENTS.md §4.4: no dead-end UI states).
    */
+  // detectRecommendations — legacy shape, now DELEGATED to the Gear
+  // Detection Service (src/components/gear-detection.mjs), the maintainable
+  // home of category/brand/weight/photo/link detection. This shim keeps the
+  // stable legacy contract { category, weightType, bestForTemp,
+  // bestForActivity, tags } for the pill-click flow below; the service's
+  // rich extras (brand / weight / photo / product link) are applied in
+  // globalAutoRecommendGearFields from the same detect() result.
   window.detectRecommendations = function (name) {
-    const n = name.toLowerCase();
-    let category = "";
-    let weightType = 0;
-    let bestForTemp = "any";
-    let bestForActivity = "any";
-    let tags = [];
-
-    if (/sleeping bag|mummy|quilt|down bag/i.test(n)) {
-      category = "Sleep System 🛌";
-      weightType = 0;
-      bestForTemp = "range0_2";
-      tags = ["sleep", "insulation"];
-    } else if (/\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|sleeping pad/i.test(n)) {
-      category = "Sleep System 🛌";
-      weightType = 0;
-      tags = ["sleep", "pad"];
-    } else if (/tent|tarp|bivy|hubba|duplex|palace|fly creek|copper spur|zpacks|shelter/i.test(n)) {
-      category = "Shelter ⛺";
-      weightType = 0;
-      tags = ["shelter", "ultralight"];
-    } else if (/backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|bag/i.test(n)) {
-      category = "Pack 🎒";
-      weightType = 0;
-      tags = ["pack", "carry"];
-    } else if (/jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell/i.test(n)) {
-      category = "Clothing 🧥";
-      weightType = 1;
-      bestForTemp = "range8_12";
-      tags = ["clothing", "insulation"];
-    } else if (/stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup/i.test(n)) {
-      category = "Cook System 🍳";
-      weightType = 0;
-      tags = ["cooking", "kitchen"];
-    } else if (/bottle|filter|flask|hydration|reservoir|bladder|straw|canteen/i.test(n)) {
-      category = "Hydration 💧";
-      weightType = 0;
-      tags = ["hydration", "water"];
-    } else if (/headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|lamp/i.test(n)) {
-      category = "Electronics ⚡";
-      weightType = 0;
-      tags = ["electronics", "power"];
-    } else if (/first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b/i.test(n)) {
-      category = "Essentials 🧰";
-      weightType = 0;
-      tags = ["essentials", "safety"];
-    } else if (/knife|tool|spork|multi.?tool|repair|trowel|stake|saw|shovel|plier|pole|trekking/i.test(n)) {
-      category = "Tools 🔧";
-      weightType = 0;
-      tags = ["tools", "repair"];
-    } else if (/compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter/i.test(n)) {
-      category = "Navigation 🧭";
-      weightType = 0;
-      tags = ["navigation"];
+    const det = (window.globalGearDetection && typeof window.globalGearDetection.detect === 'function')
+      ? window.globalGearDetection.detect(name) : null;
+    if (det) {
+      return {
+        category: det.category || '',
+        weightType: det.weightType || 0,
+        bestForTemp: det.bestForTemp || 'any',
+        bestForActivity: 'any',
+        tags: det.tags || []
+      };
     }
-    return { category, weightType, bestForTemp, bestForActivity, tags };
+    return { category: '', weightType: 0, bestForTemp: 'any', bestForActivity: 'any', tags: [] };
   };
 
   window.globalAutoRecommendGearFields = function (force = false) {
@@ -880,6 +875,11 @@
       return;
     }
 
+    // Rich detection from the Gear Detection Service on top of the legacy
+    // category recommendations — one detect() call feeds both the pill flow
+    // and the brand/weight/photo/link extras below.
+    const det = (window.globalGearDetection && typeof window.globalGearDetection.detect === 'function')
+      ? window.globalGearDetection.detect(name) : null;
     const rec = window.detectRecommendations(name);
     if (!rec) return;
 
@@ -917,8 +917,60 @@
       }
     }
     if (rec.tags && rec.tags.length > 0) {
-      rec.tags.forEach(t => window.globalAddEditGearTag(t));
-      filled.push('Tags: ' + rec.tags.join(', '));
+      // Only report tags that were actually added — globalAddEditGearTag
+      // dedupes silently, so the summary must not overstate what changed.
+      const addedTags = [];
+      rec.tags.forEach(t => {
+        if (window.globalAddEditGearTag(t)) addedTags.push(t);
+      });
+      if (addedTags.length) filled.push('Tags: ' + addedTags.join(', '));
+    }
+
+    // ── Extras from the Gear Detection Service ──────────────────────
+    // brand / weight estimate / photo search / product link. Applied only
+    // when the item was recognized (category or brand) and only into fields
+    // the user hasn't already filled — never clobber a manual entry.
+    if (det && (det.category || det.brand)) {
+      const brandInput = topDoc.getElementById('edit-gear-brand');
+      if (det.brand && brandInput && !String(brandInput.value || '').trim()) {
+        brandInput.value = det.brand;
+        filled.push('Brand: ' + det.brand);
+      }
+      const hiddenW = topDoc.getElementById('edit-gear-weight');
+      const hasWeight = hiddenW && parseFloat(hiddenW.value || 0) > 0;
+      if (det.weightEstimateGrams > 0 && !hasWeight) {
+        const unit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.()) || 'g';
+        const displayVal = unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(1) : String(det.weightEstimateGrams);
+        const hiddenWeight = topDoc.getElementById('edit-gear-weight');
+        const display = topDoc.getElementById('weight-display-val');
+        const popInput = topDoc.getElementById('popover-weight-input');
+        const slider = topDoc.getElementById('weight-slider');
+        if (hiddenWeight) hiddenWeight.value = displayVal;
+        if (display) display.innerText = displayVal;
+        if (popInput) popInput.value = displayVal;
+        if (slider) slider.value = displayVal;
+        filled.push('Weight: ~' + (unit === 'oz' ? (det.weightEstimateGrams * 0.035274).toFixed(1) + ' oz' : det.weightEstimateGrams + ' g'));
+      }
+      const imgInput = topDoc.getElementById('popover-img-url');
+      if (det.photoUrl && imgInput && !String(imgInput.value || '').trim()) {
+        const hiddenImg = topDoc.getElementById('edit-gear-img');
+        imgInput.value = det.photoUrl;
+        if (hiddenImg) hiddenImg.value = det.photoUrl;
+        // A Google Images *search* URL is a page, not an image — the avatar
+        // preview stays on the 📷 icon until the user pastes a real photo
+        // URL; the stored value still opens the image search for them.
+        filled.push('Photo search');
+      }
+      const urlInput = topDoc.getElementById('popover-prod-url');
+      if (det.productUrl && urlInput && !String(urlInput.value || '').trim()) {
+        const hiddenUrl = topDoc.getElementById('edit-gear-url');
+        const chip = topDoc.getElementById('url-chip-btn');
+        urlInput.value = det.productUrl;
+        if (hiddenUrl) hiddenUrl.value = det.productUrl;
+        if (chip) chip.classList.add('has-url');
+        filled.push('Link');
+      }
+      if (filled.length) window._gearFieldsTouched = true;
     }
 
     // The toast only fires on an explicit Auto-Fill click (force=true); the
@@ -936,6 +988,10 @@
     window._editingGearItemData = itemData || {};
     window._onEditGearSaveCallback = onSaveCallback;
     window._gearFieldsTouched = false;
+    // Reset the blur-autofill gate: a manual category pick in a PREVIOUS
+    // modal open must not permanently disable blur auto-recommend (window
+    // globals persist across opens — see the blur listener below).
+    window._gearManualCategory = false;
 
     const currentBrand = itemData.brand || '';
     const currentName = itemData.name || itemData.item || '';
@@ -1439,9 +1495,7 @@
       // tabbing out of the name field must never silently overwrite a
       // deliberate category choice (AGENTS.md §5.2). The explicit Auto-Fill
       // button always applies + toasts.
-      nameInputEl.addEventListener('blur', () => {
-        if (!window._gearManualCategory) window.globalAutoRecommendGearFields();
-      });
+      nameInputEl.addEventListener('blur', () => window.globalMaybeAutoRecommendOnBlur());
     }
 
     const saveBtnEl = topDoc.getElementById('edit-gear-save-btn');
@@ -1594,19 +1648,51 @@
       if (saveLabel) saveLabel.innerHTML = '💾 ' + (window._editingGearItemData?.name || window._editingGearItemData?.item ? 'Save Changes' : 'Create Item');
     };
 
-    const handleSuccess = () => {
+    const isEdit = !!originalName;
+    const _gearLog = (level, msg, data) => {
+      try {
+        // Guard BOTH the logger and the level method explicitly — calling
+        // .[level] on an undefined logger would throw, and logging must
+        // never break the save flow (AGENTS.md §4.5: _Logger is the
+        // sanctioned browser seam; audit:console stays clean).
+        if (typeof globalThis !== 'undefined' && globalThis._Logger &&
+            typeof globalThis._Logger[level] === 'function') {
+          globalThis._Logger[level]('[GearEdit] ' + msg, data);
+        }
+      } catch (_) { /* logging must never break the save flow */ }
+    };
+
+    const handleSuccess = (result) => {
+      const itemLabel = updatedItem.item || updatedItem.name || 'Item';
+      _gearLog('info', (isEdit ? 'editGearItemServer' : 'addGearItemServer') + ' resolved', {
+        name: itemLabel, category: updatedItem.category, result
+      });
+      // Toast BEFORE the save callback: the callback remounts the hosting
+      // panel (its HTML may be rebuilt) — the toast is app-level, but firing
+      // it first guarantees the user's confirmation is never swallowed by a
+      // callback that throws mid-remount.
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(isEdit
+          ? '✅ "' + itemLabel + '" updated.'
+          : '✅ "' + itemLabel + '" added to gear closet.', 'success');
+      }
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'saved');
       }
       window.globalCloseEditGearModal();
       if (typeof window._onEditGearSaveCallback === 'function') {
-        window._onEditGearSaveCallback(updatedItem);
+        try {
+          window._onEditGearSaveCallback(updatedItem);
+        } catch (cbErr) {
+          _gearLog('error', 'post-save refresh callback failed', { error: String(cbErr && cbErr.message || cbErr) });
+        }
       }
     };
 
     const handleFailure = (err) => {
       restoreSaveButton();
       const msg = (err && err.message) ? err.message : String(err || 'Unknown error');
+      _gearLog('error', (isEdit ? 'editGearItemServer' : 'addGearItemServer') + ' failed', { error: msg });
       if (typeof window.globalSetModalSaveState === 'function') {
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'error');
       }
@@ -1623,6 +1709,16 @@
       }
     };
 
+    _gearLog('debug', 'saving ' + (isEdit ? 'edit' : 'add'), {
+      name: updatedItem.item || updatedItem.name,
+      category: updatedItem.category,
+      weight: updatedItem.weight
+    });
+    if (!window.API || typeof window.API.rpc !== 'function') {
+      _gearLog('error', 'window.API.rpc unavailable — nothing was saved', { hasApi: !!window.API });
+      handleFailure(Object.assign(new Error('Gear API not loaded — please refresh the app.'), { code: 'API_UNAVAILABLE' }));
+      return;
+    }
     if (!originalName) {
       window.API.rpc('addGearItemServer', updatedItem)
         .then(handleSuccess)

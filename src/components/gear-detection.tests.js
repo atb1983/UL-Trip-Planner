@@ -1,0 +1,105 @@
+/**
+ * gear-detection.tests.js — unit tests for the Gear Detection Service
+ * (src/components/gear-detection.mjs), the 🪄 Auto-Fill brain.
+ *
+ * Covers the flagship free-text example ("adidas t shirt merino blue" →
+ * category + brand + weight + Google photo/product links), brand detection
+ * (dictionary + first-word heuristic + stopword guard), weight resolution
+ * priority (sub-type → gear-weight-estimates fixture → category fallback),
+ * URL encoding/noise stripping, and unknown-input safety.
+ */
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+/** Load the service in a fresh vm sandbox, optionally with a fixture stub. */
+function loadService(gearEstimates) {
+  const source = fs.readFileSync(path.join(__dirname, 'gear-detection.mjs'), 'utf8');
+  const window = { GEAR_WEIGHT_ESTIMATES: gearEstimates || null };
+  window.window = window;
+  const sandbox = { window, console };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'gear-detection.mjs' });
+  return window.globalGearDetection;
+}
+
+function run() {
+  const det = loadService();
+  // Arrays/objects created inside the VM realm — normalize via JSON.
+  const norm = (v) => JSON.parse(JSON.stringify(v));
+
+  // ── 1. Flagship example: "adidas t shirt merino blue" ────────────────
+  {
+    const d = det.detect('adidas t shirt merino blue');
+    assert.equal(d.category, 'Clothing 🧥', 'category detected from "shirt"');
+    assert.equal(d.brand, 'Adidas', 'brand detected from dictionary');
+    assert.equal(d.weightEstimateGrams, 150, 'weight estimate ~150 g for a t-shirt');
+    assert.equal(d.weightLabel, '~150 g', 'weight label is human-friendly');
+    assert.ok(d.photoUrl.startsWith('https://www.google.com/search?q='), 'photo URL is a Google search');
+    assert.ok(d.photoUrl.includes('tbm=isch'), 'photo URL targets Google Images');
+    assert.ok(d.productUrl.startsWith('https://www.google.com/search?q='), 'product URL is a Google search');
+    assert.ok(!d.photoUrl.includes(' '), 'photo URL is URL-encoded (no raw spaces)');
+    assert.ok(d.photoUrl.includes('adidas') && d.photoUrl.includes('shirt'), 'photo query keeps brand + type');
+    assert.ok(!d.photoUrl.includes('blue'), 'color noise stripped from the query');
+  }
+
+  // ── 2. Brand detection ───────────────────────────────────────────────
+  {
+    assert.equal(det.detect('Patagonia Nano Puff Jacket').brand, 'Patagonia', 'dictionary brand');
+    assert.equal(det.detect("Arc'teryx Atom LT Hoody").brand, "Arc'teryx", 'apostrophe brand');
+    assert.equal(det.detect('The North Face Summit Jacket').brand, 'The North Face', 'multi-word brand');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').brand, 'Osprey', 'brand before product line');
+    assert.equal(det.detect('Therm-a-Rest NeoAir XLite NXT').brand, 'Therm-a-Rest', 'hyphenated brand via product line');
+    assert.equal(det.detect('CuloClean Bidet').brand, 'Culoclean', 'first-word heuristic for unknown brands');
+    assert.equal(det.detect('Garmin inReach Mini 2').brand, 'Garmin', 'brand + product family');
+    assert.equal(det.detect('Outdoor Research Helium Jacket').brand, 'Outdoor Research', 'multi-word brand not blocked by stopword');
+    assert.equal(det.detect('Insulated Jacket').brand, null, 'generic descriptor is never guessed as a brand');
+    assert.equal(det.detect('Down Jacket').brand, null, 'down is never guessed as a brand');
+    assert.equal(det.detect('Merino Wool Socks').brand, null, 'merino is never guessed as a brand');
+  }
+
+  // ── 3. Weight resolution priority ────────────────────────────────────
+  {
+    // Sub-type default wins over the fixture for a t-shirt.
+    const withFixture = loadService({
+      '10. Packs': { backpack: { weight: 1.2, icon: '🎒' }, 'dry bag': { weight: 0.05, icon: '📦' } },
+      '01. Clothing - Layer 1 (Thermal)': { 'long-sleeve shirt': { weight: 0.14, icon: '👕' } }
+    });
+    assert.equal(withFixture.detect('adidas t shirt merino blue').weightEstimateGrams, 150, 'sub-type t-shirt estimate wins');
+    assert.equal(withFixture.detect('Osprey hiking backpack 58L').weightEstimateGrams, 1200, 'fixture kg → grams (backpack 1.2 kg)');
+    // Sub-type order: socks before generic merino.
+    assert.equal(det.detect('Merino Wool Socks').weightEstimateGrams, 50, 'socks estimate beats generic merino');
+    // Category fallback when neither sub-type nor fixture matches.
+    assert.equal(det.detect('MSR Hubba Hubba 2 Tent').weightEstimateGrams, 1200, 'shelter category fallback');
+    assert.equal(det.detect('Osprey Exos 58 Backpack').weightEstimateGrams, 900, 'pack category fallback');
+  }
+
+  // ── 4. Unknown / empty input safety ──────────────────────────────────
+  {
+    assert.equal(det.detect(''), null, 'empty input → null');
+    assert.equal(det.detect('   '), null, 'whitespace input → null');
+    const unk = det.detect('Something Totally Unknown');
+    assert.equal(unk.category, '', 'unrecognized name → no category');
+    assert.equal(unk.brand, null, 'unrecognized name → no bogus brand (stopword guard)');
+    assert.equal(unk.weightEstimateGrams, 0, 'unrecognized name → no weight estimate');
+  }
+
+  // ── 5. Legacy-shape parity (category / weightType / tags) ────────────
+  {
+    const rec = det.detect('Garmin inReach Mini 2');
+    assert.equal(rec.category, 'Navigation 🧭', 'navigation category');
+    assert.equal(rec.weightType, 0, 'default weight type');
+    assert.deepEqual(norm(rec.tags), ['navigation'], 'navigation tags');
+    assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Hydration 💧', 'hydration category');
+    assert.equal(det.detect('Deuce of Spades Trowel').category, 'Tools 🔧', 'spades does not trip the pad matcher');
+    assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep System 🛌', 'quilt → sleep');
+    assert.equal(det.detect('Zpacks Duplex Tent').category, 'Shelter ⛺', 'duplex → shelter');
+  }
+
+  console.log('gear-detection.tests.js: 38 assertions passed');
+}
+
+if (require.main === module) run();

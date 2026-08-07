@@ -1646,6 +1646,60 @@ async function runTests() {
       'bare item renders no empty product-link / tags / spec / notes rows');
   });
 
+  // ─── GearClosetPanel add-item refresh callback (2026-08) ─────────
+  // _triggerAddItem opens the shared Add Gear dialog WITH a refresh
+  // callback so the panel re-fetches after a successful save — without it,
+  // slotEl._gearFetched stays true and the new item never appears (the
+  // dialog only refreshes AllGearManager).
+  await tester.group('GearClosetPanel: Add Item passes a panel-refresh callback to the Add Gear dialog', (t) => {
+    let capturedCallback = null;
+    let rpcCalls = 0;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+      API: {
+        rpc: () => { rpcCalls += 1; return Promise.resolve([]); }
+      },
+      globalShowAddGearModal: function (cb) { capturedCallback = cb; }
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const firstFetchCalls = rpcCalls;
+    t.assert(firstFetchCalls === 1, 'mount() fetches the gear library once');
+    t.assert(slotEl._gearFetched === true, 'mount() raises the fetch guard after the first fetch');
+
+    const addBtn = slotEl.querySelector('#gc-add-item-full');
+    t.assert(addBtn !== null, 'full view renders the Add Item button');
+    if (!addBtn) { t.assert(false, 'cannot run add flow without the Add Item button'); return; }
+    addBtn.dispatchEvent({ type: 'click' });
+
+    t.assert(capturedCallback !== null, 'Add Item opens the Add Gear dialog with a callback');
+    if (capturedCallback === null) { t.assert(false, 'cannot verify refresh without the callback'); return; }
+    t.assert(typeof capturedCallback === 'function', 'the callback is a function');
+
+    // Invoking the callback (the dialog calls it after a successful save)
+    // must drop the guard and re-mount, which triggers a second server fetch
+    // so the newly added item appears.
+    capturedCallback({ item: 'New Pad', category: 'Sleep System' });
+    t.assert(rpcCalls === 2, 'the refresh callback re-fetches the gear library (guard dropped + mount)');
+    t.assert(slotEl._gearFetched === true, 'mount re-raises the guard while the re-fetch is in flight');
+
+    // Every add entry point must pass the same refresh callback — the
+    // detail-panel fallback branch included — so no path leaves the panel
+    // stale after a save (source-wiring check, since _refreshAfterAdd is
+    // module-internal).
+    const panelSource = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(panelSource.indexOf('globalShowAddGearModal(_refreshAfterAdd)') !== -1,
+      'toolbar/shortcut add path passes the refresh callback');
+    t.assert(panelSource.indexOf('globalShowAddGearModalWithPrefilledCategory(\'\', _refreshAfterAdd)') !== -1,
+      'prefilled-category fallback add path passes the refresh callback');
+    const fallbackAddIndex = panelSource.indexOf('window.globalShowAddGearModal(_refreshAfterAdd);');
+    const detailFallbackIndex = panelSource.lastIndexOf('globalShowAddGearModal(_refreshAfterAdd)');
+    t.assert(detailFallbackIndex > fallbackAddIndex,
+      'the detail-panel fallback add branch also passes the refresh callback');
+  });
+
   // ─── GearClosetPanel condensed read-only digest (2026-08) ─────────
   // The condensed drawer must NOT expose add/import/⋯ affordances — those
   // live in the full panel only. Its single action is the canonical bottom
@@ -1695,6 +1749,49 @@ async function runTests() {
     t.assert(fullHtml.indexOf('gc-ov-clear') !== -1, 'full view keeps the clear-first import checkbox');
   });
 
+  // ─── GearClosetPanel single Load Data entry point (2026-08) ───────
+  // The old pair (📥 Import CSV + ✨ Load Defaults) is now ONE 📥 Load Data
+  // button that opens the import dialog (which offers CSV AND defaults). No
+  // dead .gc-ov-defaults wiring remains, and both the ⋯ menu and the empty
+  // state render exactly one load button.
+  await tester.group('GearClosetPanel: single Load Data button replaces Import CSV + Load Defaults', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const html = slotEl.innerHTML;
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const fullHtml = html.slice(fullStart);
+
+    t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'no separate Load Defaults button remains');
+    t.assert((fullHtml.match(/gc-ov-import/g) || []).length === 1,
+      'exactly one Load Data button in the ⋯ overflow menu (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
+    t.assert(fullHtml.indexOf('📥 Load Data') !== -1, 'the menu button is labelled Load Data');
+    t.assert(fullHtml.indexOf('✨ Load Defaults') === -1, 'no old ✨ Load Defaults label remains');
+
+    // The panel source no longer wires a one-shot .gc-ov-defaults handler.
+    const panelSource = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(panelSource.indexOf("_onAll('.gc-ov-defaults'") === -1,
+      'the one-shot defaults handler is removed (defaults live inside the import dialog)');
+  });
+
+  // Empty state: exactly one Load Data action in the actions row.
+  await tester.group('GearClosetPanel: empty state offers a single Load Data action', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const fullHtml = html.slice(fullStart);
+    t.assert((fullHtml.match(/gc-ov-import/g) || []).length === 1,
+      'empty state has one Load Data button (got ' + (fullHtml.match(/gc-ov-import/g) || []).length + ')');
+    t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'empty state has no Load Defaults button');
+  });
+
   // ─── GearClosetPanel condensed empty state (2026-08) ──────────────
   // The empty digest also stays read-only: no add/import buttons, and the
   // canonical open-full CTA remains so the user can reach the full panel.
@@ -1713,6 +1810,37 @@ async function runTests() {
     t.assert(condHtml.indexOf('gc-empty-add') === -1, 'no add button in condensed empty state');
     t.assert(condHtml.indexOf('gc-ov-import') === -1, 'no import CSV in condensed empty state');
     t.assert(condHtml.indexOf('id="gc-open-full"') !== -1, 'bottom open-full CTA still present when empty');
+  });
+
+  // ─── GearClosetPanel empty-state polish (2026-08) ─────────────────
+  // Full-panel empty state carries the accent span + both CTAs; the scoped
+  // CSS keeps the bigger buttons and focus/reduced-motion treatment.
+  await tester.group('GearClosetPanel: empty state polish (accent + bigger CTAs)', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const html = slotEl.innerHTML;
+    const fullStart = html.indexOf('class="sheet-full-only');
+    const fullHtml = html.slice(fullStart);
+
+    t.assert(fullHtml.indexOf('gc-empty-accent') !== -1 && fullHtml.indexOf('>ultralight<') !== -1,
+      'full empty state accents the "ultralight" keyword');
+    t.assert(fullHtml.indexOf('gc-empty-add') !== -1, 'full empty state keeps Add New Item CTA');
+    t.assert(fullHtml.indexOf('gc-ov-import') !== -1, 'full empty state keeps Load Data CTA');
+    t.assert(fullHtml.indexOf('📦') !== -1, 'full empty state keeps the icon');
+
+    // CSS source-wiring guard (same pattern as other source assertions):
+    // the bigger-button rules must stay scoped to .gc-empty-actions so the
+    // toolbar buttons keep the compact 36px btn-can.
+    const css = fs.readFileSync(path.join(__dirname, '..', 'panels', 'GearClosetPanel.css'), 'utf8');
+    t.assert(css.indexOf('.gc-empty-actions .btn-can {') !== -1 && css.indexOf('min-height: 46px') !== -1,
+      'css scopes the bigger empty-state buttons to .gc-empty-actions');
+    t.assert(css.indexOf('.gc-empty-actions .btn-can:focus-visible') !== -1,
+      'css keeps a focus-visible ring on the bigger buttons');
+    t.assert(css.indexOf('prefers-reduced-motion') !== -1 && css.indexOf('.gc-empty-ico { animation: none; }') !== -1,
+      'css disables the icon float under reduced motion');
   });
 
   // ─── DiscoveryPanel Search Near By merge (2026-08) ─────────────────

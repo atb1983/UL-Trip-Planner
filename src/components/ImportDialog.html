@@ -1,3 +1,65 @@
+<style>
+/* ── Import Dialog: replace-mode checkbox ──────────────────────────────
+   Scoped legacy-inline component edit: ID-scoped so it cannot leak.
+   Danger-tinted callout built on the --critical token family, with
+   hover / focus-visible / checked micro-states (AGENTS.md §5.2). */
+#onboarding-clear-first-wrap {
+  margin: 16px 0 0;
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(239,68,68,0.10), rgba(239,68,68,0.03) 65%, transparent);
+  border: 1px solid rgba(239,68,68,0.22);
+  border-left: 3px solid var(--critical, rgba(239,68,68,0.6));
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+#onboarding-clear-first-wrap:hover {
+  border-color: rgba(239,68,68,0.4);
+  background: linear-gradient(90deg, rgba(239,68,68,0.14), rgba(239,68,68,0.05) 65%, transparent);
+}
+#onboarding-clear-first-wrap:has(#onboarding-clear-first:checked) {
+  border-color: rgba(239,68,68,0.55);
+  box-shadow: 0 0 0 1px rgba(239,68,68,0.15), 0 8px 22px rgba(239,68,68,0.14);
+}
+#onboarding-clear-first-wrap > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: #e8eef8;
+  line-height: 1.4;
+  min-height: 48px; /* touch target ≥ 44px */
+  padding: 10px 14px;
+  border-radius: 12px;
+  user-select: none;
+}
+#onboarding-clear-first {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--critical, #ef4444);
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+}
+#onboarding-clear-first:focus-visible {
+  outline: 2px solid var(--critical, #ef4444);
+  outline-offset: 2px;
+}
+#onboarding-clear-first-wrap .ob-clear-title {
+  font-weight: 700;
+  color: #fde3e3;
+}
+#onboarding-clear-first-wrap .ob-clear-desc {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 3px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  #onboarding-clear-first-wrap { transition-duration: 0.01ms !important; }
+}
+</style>
 <script>
 /**
  * src/components/ImportDialog.html
@@ -68,12 +130,15 @@
                preview view. Pre-fills from the Gear Closet overflow-menu
                checkbox (activeOptions.clearFirst) when that path opened the
                dialog; applies to CSV imports AND Load Defaults. -->
-          <div id="onboarding-clear-first-wrap" style="display:none; margin:16px 0 0; padding:12px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px;">
-            <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:12px; color:#e8eef8; line-height:1.4;">
-              <input type="checkbox" id="onboarding-clear-first" style="width:16px; height:16px; accent-color:#e74c3c; flex-shrink:0; margin:2px 0 0; cursor:pointer;" />
+          <!-- Replace-mode checkbox (Gear Closet import only) — styling lives
+               in the ID-scoped <style> block at the top of this file; the
+               inline display:none is the JS toggle base (line 151/458/560). -->
+          <div id="onboarding-clear-first-wrap" style="display:none;">
+            <label>
+              <input type="checkbox" id="onboarding-clear-first" />
               <span>
-                <strong>🗑️ Delete current gear data after a successful import</strong>
-                <span style="display:block; font-size:11px; color:#a2b6d5; margin-top:2px;">Your existing gear items are removed and replaced by the imported data.</span>
+                <strong class="ob-clear-title">🗑️ Delete current gear data after a successful import</strong>
+                <span class="ob-clear-desc">Your existing gear items are removed and replaced by the imported data.</span>
               </span>
             </label>
           </div>
@@ -613,6 +678,12 @@
           // merge mode, so the user's current gear survives an unchecked load.
           if (typeof window.globalImportDefaultGear === 'function') {
             await window.globalImportDefaultGear({ clearFirst: clearFirst });
+            // The hosting panel (Gear Closet) waits on onComplete to re-fetch
+            // — the CSV path already calls it, the defaults path must too so
+            // Load Data refreshes the panel for BOTH import modes.
+            if (typeof activeOptions.onComplete === 'function') {
+              activeOptions.onComplete({ category: 'Master Gear', count: 0, source: 'default' });
+            }
           } else {
             // Fallback fetch. CSVs live in <project>/fixtures/, served at /fixtures/ via
             // express.static in server/server.js. Keep this path in lockstep with the
