@@ -1,14 +1,12 @@
 <style>
   /* ──────────────────────────────────────────────────────────────────────
-     PHASE 92 — Enhanced Time-of-Day Backdrop & Animated Celestial Sky
-     Five sibling absolute layers, one per time bucket (Dawn/Sunrise, Morning,
-     Midday, Sunset, Night). Features:
-       - Sun arc trajectory & glowing sun corona (Daytime)
-       - Sunrise low horizon glowing sun & rays (Dawn)
-       - Sunset crimson dusk setting sun & horizon glow (Sunset)
-       - Soft floating cloud layer with CSS keyframe drift
-       - Real moon phase glyph from LunarUtils (Nighttime - no text labels)
-       - Twinkling stars & subtle shooting meteor effect
+     Enhanced Gradual Time-of-Day Backdrop & Animated Celestial Sky
+     Continuous atmospheric gradient interpolation across all 24 solar hours:
+       - Smooth morphing sky palette (Dawn -> Morning -> Midday -> Golden Hour -> Sunset -> Dusk -> Midnight)
+       - Continuous sun arc, warm horizon flare & dynamic corona
+       - Real-time twilight & starfield fading
+       - Moon phase glyph with radiant lunar halo
+       - Soft floating cloud layer with solar lighting
      ──────────────────────────────────────────────────────────────────── */
   html[data-backdrop="tod"],
   html[data-backdrop="tod"] body,
@@ -26,18 +24,16 @@
   }
 
   #tod-backdrop {
-    --tod-sunrise: #ffd700;
-    --tod-sunset: #ff4500;
-    --tod-day: #4faafb;
-    --tod-night: #0b1021;
-
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
     opacity: 0;
     overflow: hidden;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.4s ease;
+    background:
+      radial-gradient(ellipse at var(--tod-glow-x, 50%) var(--tod-glow-y, 80%), var(--tod-glow-color, rgba(255, 140, 0, 0.4)) 0%, transparent 65%),
+      linear-gradient(180deg, var(--tod-sky-top, #050b14) 0%, var(--tod-sky-mid, #0a1128) 45%, var(--tod-sky-bot, #101b3b) 100%);
   }
   #tod-backdrop.tod-visible { opacity: 1; }
 
@@ -45,121 +41,55 @@
     position: absolute;
     inset: 0;
     opacity: 0;
-    transition: opacity 0.8s ease;
+    transition: opacity 1.2s ease;
     will-change: opacity;
+    pointer-events: none;
   }
   .tod-layer.tod-active { opacity: 1; }
 
-  /* ── DAWN / SUNRISE (5am–7am): warm golden-pink pre-dawn horizon ──── */
-  .tod-layer[data-bucket="dawn"] {
-    background:
-      radial-gradient(circle at 15% 75%, rgba(255, 215, 0, 0.6) 0%, rgba(255, 120, 60, 0.4) 30%, transparent 65%),
-      radial-gradient(circle at 75% 40%, rgba(255, 118, 117, 0.3) 0%, transparent 55%),
-      linear-gradient(180deg, #1d1836 0%, #46223e 40%, #7d3544 70%, #c4644a 100%);
-  }
-  .tod-sunrise-sun {
-    position: absolute;
-    bottom: 12%;
-    left: 12%;
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #ffffff 0%, #fff2a3 30%, #ffd700 70%, #ff8c00 100%);
-    box-shadow: 0 0 60px 25px rgba(255, 215, 0, 0.7), 0 0 120px 50px rgba(255, 120, 0, 0.4);
-    animation: todSunriseGlow 4s ease-in-out infinite alternate;
-  }
-  @keyframes todSunriseGlow {
-    0% { transform: scale(0.95); opacity: 0.85; }
-    100% { transform: scale(1.1); opacity: 1; }
-  }
-
-  /* ── MORNING (7am–12pm): fresh vibrant morning sky ───────────────── */
-  .tod-layer[data-bucket="morning"] {
-    background:
-      radial-gradient(circle at 50% 10%, rgba(255, 240, 180, 0.5) 0%, transparent 60%),
-      radial-gradient(circle at 10% 90%, rgba(79, 170, 251, 0.4) 0%, transparent 55%),
-      linear-gradient(180deg, #1e5799 0%, #2989d8 50%, #7db9e8 100%);
-  }
-
-  /* ── MIDDAY (12pm–5pm): brilliant radiant blue sky with sunlight ─ */
-  .tod-layer[data-bucket="midday"] {
-    background:
-      radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.6) 0%, transparent 55%),
-      radial-gradient(circle at 50% 100%, rgba(52, 152, 219, 0.35) 0%, transparent 60%),
-      linear-gradient(180deg, #0288d1 0%, #29b6f6 55%, #81d4fa 100%);
-  }
-
-  /* ── SUNSET (5pm–8pm): rich dramatic twilight gradient ──────────── */
-  .tod-layer[data-bucket="sunset"] {
-    background:
-      radial-gradient(circle at 82% 70%, rgba(255, 69, 0, 0.65) 0%, rgba(255, 140, 0, 0.4) 35%, transparent 65%),
-      radial-gradient(circle at 20% 30%, rgba(255, 118, 117, 0.35) 0%, transparent 50%),
-      radial-gradient(circle at 70% 85%, rgba(155, 89, 182, 0.4) 0%, transparent 60%),
-      linear-gradient(180deg, #141026 0%, #351740 38%, #6d2047 70%, #b8433a 100%);
-  }
-  .tod-sunset-sun {
-    position: absolute;
-    bottom: 14%;
-    right: 14%;
-    width: 105px;
-    height: 105px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff3d1 0%, #ff8c00 40%, #ff4500 80%, #d81b60 100%);
-    box-shadow: 0 0 65px 28px rgba(255, 69, 0, 0.75), 0 0 130px 55px rgba(255, 140, 0, 0.45);
-    animation: todSunsetGlow 4s ease-in-out infinite alternate;
-  }
-  @keyframes todSunsetGlow {
-    0% { transform: scale(0.94); opacity: 0.85; }
-    100% { transform: scale(1.08); opacity: 1; }
-  }
-
-  /* ── NIGHT (8pm–5am): deep celestial navy with stars ────────────── */
-  .tod-layer[data-bucket="night"] {
-    background:
-      radial-gradient(circle at 50% 100%, rgba(139, 92, 246, 0.2) 0%, transparent 65%),
-      radial-gradient(circle at 30% 10%, rgba(162, 155, 254, 0.15) 0%, transparent 55%),
-      linear-gradient(180deg, #050b14 0%, #0a1128 50%, #101b3b 100%);
-  }
-
-  /* ── SUN OBJECT & CORONA (Daytime) ──────────────────────────────── */
+  /* ── UNIFIED DYNAMIC CELESTIAL SUN (Daytime & Golden Hours) ──── */
   .tod-celestial-sun {
     position: absolute;
     left: var(--tod-sun-x, 50%);
     top: var(--tod-sun-y, 20%);
     transform: translate(-50%, -50%);
-    width: 90px;
-    height: 90px;
+    width: var(--tod-sun-size, 90px);
+    height: var(--tod-sun-size, 90px);
     pointer-events: none;
-    transition: left 1s ease-out, top 1s ease-out;
-    opacity: 0;
+    transition: left 1.2s ease-out, top 1.2s ease-out, opacity 1.2s ease, width 1.2s ease, height 1.2s ease;
+    opacity: var(--tod-sun-opacity, 0);
     z-index: 2;
-  }
-  #tod-backdrop[data-is-day="true"] .tod-celestial-sun {
-    opacity: 1;
   }
   .tod-sun-corona {
     position: absolute;
     inset: -25px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 225, 120, 0.5) 0%, rgba(255, 170, 0, 0.25) 45%, transparent 70%);
+    background: var(--tod-sun-corona, radial-gradient(circle, rgba(255, 225, 120, 0.5) 0%, rgba(255, 170, 0, 0.25) 45%, transparent 70%));
     animation: todSunPulse 4s ease-in-out infinite alternate;
   }
   .tod-sun-disc {
     position: absolute;
     inset: 12px;
     border-radius: 50%;
-    background: radial-gradient(circle, #ffffff 0%, #fff4b8 40%, #ffd700 80%, #ffaa00 100%);
-    box-shadow: 0 0 40px 15px rgba(255, 215, 0, 0.65), 0 0 80px 30px rgba(255, 160, 0, 0.35);
+    background: var(--tod-sun-gradient, radial-gradient(circle, #ffffff 0%, #fff4b8 40%, #ffd700 80%, #ffaa00 100%));
+    box-shadow: var(--tod-sun-shadow, 0 0 40px 15px rgba(255, 215, 0, 0.65), 0 0 80px 30px rgba(255, 160, 0, 0.35));
   }
   @keyframes todSunPulse {
     0% { transform: scale(0.92); opacity: 0.75; }
     100% { transform: scale(1.15); opacity: 1; }
   }
 
-  /* ── ANIMATED FLOATING CLOUDS ───────────────────────────────────── */
+  /* ── ANIMATED FLOATING CLOUDS WITH DYNAMIC TINT ─────────────────── */
+  .tod-clouds-container {
+    position: absolute;
+    inset: 0;
+    opacity: var(--tod-cloud-opacity, 0.65);
+    transition: opacity 1.2s ease;
+    pointer-events: none;
+  }
   .tod-cloud {
     position: absolute;
-    background: rgba(255, 255, 255, 0.28);
+    background: var(--tod-cloud-color, rgba(255, 255, 255, 0.28));
     border-radius: 100px;
     filter: blur(4px);
     backdrop-filter: blur(2px);
@@ -209,10 +139,13 @@
     100% { transform: translate3d(calc(100vw + 300px), 0, 0); }
   }
 
-  /* ── NIGHT CELESTIAL: MOON & STARS ──────────────────────────────── */
+  /* ── NIGHT CELESTIAL: DYNAMIC STARFIELD & REAL MOON ─────────────── */
   .tod-stars-container {
     position: absolute;
     inset: 0;
+    opacity: var(--tod-stars-opacity, 0);
+    transition: opacity 1.2s ease;
+    pointer-events: none;
   }
   .tod-star {
     position: absolute;
@@ -235,7 +168,6 @@
     100% { opacity: 1; transform: scale(1.4); }
   }
 
-  /* Shooting star meteor */
   .tod-shooting-star {
     position: absolute;
     top: 15%;
@@ -254,15 +186,17 @@
     96%, 100% { opacity: 0; transform: rotate(-35deg) translate3d(-350px, 200px, 0); }
   }
 
-  /* Real Moon Display (Graphic only, no text) */
   .tod-celestial-moon {
     position: absolute;
-    top: 18%;
-    right: 12%;
+    top: var(--tod-moon-y, 18%);
+    right: var(--tod-moon-x, 12%);
     display: flex;
     align-items: center;
     justify-content: center;
+    opacity: var(--tod-moon-opacity, 0);
+    transition: opacity 1.2s ease, top 1.2s ease, right 1.2s ease;
     z-index: 2;
+    pointer-events: none;
   }
   .tod-moon-aura {
     position: absolute;
@@ -285,7 +219,7 @@
 
   /* Reduced motion safety */
   @media (prefers-reduced-motion: reduce) {
-    #tod-backdrop, .tod-layer, .tod-cloud, .tod-star, .tod-sun-corona, .tod-moon-aura, .tod-shooting-star, .tod-sunrise-sun, .tod-sunset-sun {
+    #tod-backdrop, .tod-layer, .tod-cloud, .tod-star, .tod-sun-corona, .tod-moon-aura, .tod-shooting-star {
       transition: none !important;
       animation: none !important;
     }
@@ -293,57 +227,39 @@
 </style>
 
 <div id="tod-backdrop" aria-hidden="true">
-  <!-- Dynamic Sun object for daytime buckets -->
+  <!-- Exactly ONE unique dynamic Sun object for daytime & solar transitions -->
   <div class="tod-celestial-sun" id="tod-celestial-sun">
     <div class="tod-sun-corona"></div>
     <div class="tod-sun-disc"></div>
   </div>
 
-  <!-- Dawn / Sunrise Layer -->
-  <div class="tod-layer" data-bucket="dawn">
-    <div class="tod-sunrise-sun"></div>
-    <div class="tod-cloud tod-cloud-1"></div>
-    <div class="tod-cloud tod-cloud-2"></div>
-  </div>
+  <!-- Horizon glow layer for smooth atmospheric horizon flare -->
+  <div class="tod-horizon-glow"></div>
 
-  <!-- Morning Layer -->
-  <div class="tod-layer" data-bucket="morning">
+  <!-- Floating cloud layers -->
+  <div class="tod-clouds-container">
     <div class="tod-cloud tod-cloud-1"></div>
     <div class="tod-cloud tod-cloud-2"></div>
     <div class="tod-cloud tod-cloud-3"></div>
   </div>
 
-  <!-- Midday Layer -->
-  <div class="tod-layer" data-bucket="midday">
-    <div class="tod-cloud tod-cloud-1"></div>
-    <div class="tod-cloud tod-cloud-2"></div>
-    <div class="tod-cloud tod-cloud-3"></div>
-  </div>
-
-  <!-- Sunset Layer -->
-  <div class="tod-layer" data-bucket="sunset">
-    <div class="tod-sunset-sun"></div>
-    <div class="tod-cloud tod-cloud-1"></div>
-    <div class="tod-cloud tod-cloud-2"></div>
-  </div>
-
-  <!-- Night Layer -->
-  <div class="tod-layer" data-bucket="night">
-    <div class="tod-stars-container">
-      <div class="tod-star tod-star-1"></div>
-      <div class="tod-star tod-star-2"></div>
-      <div class="tod-star tod-star-3"></div>
-      <div class="tod-star tod-star-4"></div>
-      <div class="tod-star tod-star-5"></div>
-      <div class="tod-star tod-star-6"></div>
-      <div class="tod-star tod-star-7"></div>
-      <div class="tod-star tod-star-8"></div>
-    </div>
+  <!-- Starfield & Cosmic Moon layer -->
+  <div class="tod-stars-container">
+    <div class="tod-star tod-star-1"></div>
+    <div class="tod-star tod-star-2"></div>
+    <div class="tod-star tod-star-3"></div>
+    <div class="tod-star tod-star-4"></div>
+    <div class="tod-star tod-star-5"></div>
+    <div class="tod-star tod-star-6"></div>
+    <div class="tod-star tod-star-7"></div>
+    <div class="tod-star tod-star-8"></div>
     <div class="tod-shooting-star"></div>
-    <div class="tod-celestial-moon" id="tod-celestial-moon">
-      <div class="tod-moon-aura"></div>
-      <div class="tod-moon-disc" id="tod-moon-glyph">🌕</div>
-    </div>
+  </div>
+
+  <!-- Exactly ONE unique celestial moon with real lunar phase -->
+  <div class="tod-celestial-moon" id="tod-celestial-moon">
+    <div class="tod-moon-aura"></div>
+    <div class="tod-moon-disc" id="tod-moon-glyph">🌕</div>
   </div>
 </div>
 
@@ -387,7 +303,7 @@
   }
 
   /**
-   * Phase 92+: Render time-of-day backdrop with dynamic sun position & moon phase.
+   * Continuous gradual solar atmosphere interpolation engine.
    */
   function globalRenderTimeOfDayBackdrop(hour, isVisible) {
     const wrapper = document.getElementById('tod-backdrop');
@@ -397,10 +313,6 @@
       try { return localStorage.getItem('pref_backdrop_mode'); } catch(_) { return null; }
     })();
 
-    // The saved backdrop preference is the master switch: the ToD backdrop
-    // only ever renders when the user selected "Dynamic ToD". The optional
-    // `isVisible` argument can only narrow that (per-screen gating); it must
-    // never force the backdrop on against the user's preference.
     const isToDActive = (backdropMode === 'tod') && (typeof isVisible === 'boolean' ? isVisible : true);
 
     if (!isToDActive) {
@@ -421,6 +333,7 @@
     const sunrise = (cachedTimes && cachedTimes.sunriseHr != null) ? cachedTimes.sunriseHr : 6.5;
     const sunset = (cachedTimes && cachedTimes.sunsetHr != null) ? cachedTimes.sunsetHr : 19.5;
 
+    // Determine primary bucket label for compatibility
     let bucket;
     if (hFrac >= (sunrise - 1.0) && hFrac < (sunrise + 1.0)) {
       bucket = 'dawn';
@@ -433,55 +346,143 @@
     } else {
       bucket = 'night';
     }
+    wrapper.setAttribute('data-bucket', bucket);
 
-    wrapper.querySelectorAll('.tod-layer').forEach(layer => {
-      layer.classList.toggle('tod-active', layer.dataset.bucket === bucket);
-    });
+    // Continuous calculations
+    let skyTop, skyMid, skyBot, glowColor, glowX = '50%', glowY = '80%';
+    let sunOpacity = 0, moonOpacity = 0, starsOpacity = 0;
+    let sunsetOpacity = 0, sunriseOpacity = 0, horizonOpacity = 0;
+    let cloudColor = 'rgba(255, 255, 255, 0.28)';
 
-    const isDay = (hFrac >= (sunrise + 1.0) && hFrac < (sunset - 1.5));
+    const isDay = (hFrac >= (sunrise + 0.5) && hFrac <= (sunset - 0.5));
     wrapper.setAttribute('data-is-day', isDay ? 'true' : 'false');
 
-    if (isDay) {
-      // Sun arc position across daytime hours (5am to 20pm -> 15 hours total span)
-      const dayProgress = Math.max(0, Math.min(1, (hFrac - 5) / 15));
-      const posX = 8 + dayProgress * 84; // 8% to 92% across screen width
-      // Parabolic arc for height: peak near 13:00 (midday)
-      const sunHeightArc = Math.sin(dayProgress * Math.PI);
-      const posY = 65 - (sunHeightArc * 48); // 65% down to 17% top peak
+    let sunSize = '90px';
+    let sunGradient = 'radial-gradient(circle, #ffffff 0%, #fff4b8 40%, #ffd700 80%, #ffaa00 100%)';
+    let sunShadow = '0 0 40px 15px rgba(255, 215, 0, 0.65), 0 0 80px 30px rgba(255, 160, 0, 0.35)';
+    let sunCorona = 'radial-gradient(circle, rgba(255, 225, 120, 0.5) 0%, rgba(255, 170, 0, 0.25) 45%, transparent 70%)';
 
-      wrapper.style.setProperty('--tod-sun-x', posX.toFixed(1) + '%');
-      wrapper.style.setProperty('--tod-sun-y', posY.toFixed(1) + '%');
+    if (hFrac >= (sunrise - 1.5) && hFrac < (sunrise + 1.5)) {
+      // ── DAWN / SUNRISE TRANSITION ──
+      const t = (hFrac - (sunrise - 1.5)) / 3.0; // 0 to 1
+      skyTop = '#1d1836';
+      skyMid = '#46223e';
+      skyBot = '#c4644a';
+      glowColor = 'rgba(255, 215, 0, 0.6)';
+      glowX = '15%'; glowY = '75%';
+      sunriseOpacity = Math.sin(t * Math.PI);
+      horizonOpacity = sunriseOpacity * 0.9;
+      sunOpacity = Math.max(0, (t - 0.25) * 1.33);
+      starsOpacity = Math.max(0, (1 - t * 2.5));
+      moonOpacity = Math.max(0, (1 - t * 2.5));
+      cloudColor = 'rgba(255, 220, 180, 0.35)';
+      sunSize = '100px';
+      sunGradient = 'radial-gradient(circle, #ffffff 0%, #fff2a3 30%, #ffd700 70%, #ff8c00 100%)';
+      sunShadow = '0 0 60px 25px rgba(255, 215, 0, 0.7), 0 0 120px 50px rgba(255, 120, 0, 0.4)';
+    } else if (hFrac >= (sunrise + 1.5) && hFrac < 12.0) {
+      // ── MORNING FRESH BLUE SKY ──
+      skyTop = '#1e5799';
+      skyMid = '#2989d8';
+      skyBot = '#7db9e8';
+      glowColor = 'rgba(255, 240, 180, 0.45)';
+      glowX = '40%'; glowY = '20%';
+      sunOpacity = 1;
+      starsOpacity = 0;
+      moonOpacity = 0;
+    } else if (hFrac >= 12.0 && hFrac < (sunset - 2.0)) {
+      // ── MIDDAY RADIANT AZURE ──
+      skyTop = '#0288d1';
+      skyMid = '#29b6f6';
+      skyBot = '#81d4fa';
+      glowColor = 'rgba(255, 255, 255, 0.55)';
+      glowX = '50%'; glowY = '15%';
+      sunOpacity = 1;
+      starsOpacity = 0;
+      moonOpacity = 0;
+    } else if (hFrac >= (sunset - 2.0) && hFrac < (sunset + 1.5)) {
+      // ── GOLDEN HOUR & SUNSET TWILIGHT ──
+      const t = (hFrac - (sunset - 2.0)) / 3.5; // 0 to 1
+      skyTop = '#141026';
+      skyMid = '#351740';
+      skyBot = '#b8433a';
+      glowColor = 'rgba(255, 69, 0, 0.7)';
+      glowX = '82%'; glowY = '70%';
+      sunsetOpacity = Math.sin(t * Math.PI);
+      horizonOpacity = sunsetOpacity * 0.95;
+      sunOpacity = Math.max(0, (1 - t) * 1.35);
+      starsOpacity = Math.max(0, (t - 0.4) * 1.6);
+      moonOpacity = Math.max(0, (t - 0.45) * 1.8);
+      cloudColor = 'rgba(255, 140, 100, 0.38)';
+      sunSize = '105px';
+      sunGradient = 'radial-gradient(circle, #fff3d1 0%, #ff8c00 40%, #ff4500 80%, #d81b60 100%)';
+      sunShadow = '0 0 65px 28px rgba(255, 69, 0, 0.75), 0 0 130px 55px rgba(255, 140, 0, 0.45)';
+      sunCorona = 'radial-gradient(circle, rgba(255, 140, 0, 0.55) 0%, rgba(216, 27, 96, 0.3) 45%, transparent 70%)';
     } else {
-      // Calculate real moon phase from LunarUtils
-      try {
-        const ms = now.getTime();
-        let frac = 0;
-        if (window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function') {
-          frac = window.LunarUtils.lunarFrac(ms);
-        } else {
-          // Synodic fallback
-          const ref = 1704974220000; // 2024-01-11T11:57Z
-          const synodic = 29.53059 * 86400000;
-          frac = ((ms - ref) % synodic) / synodic;
-          if (frac < 0) frac += 1;
-        }
-
-        const glyphEl = document.getElementById('tod-moon-glyph');
-        let glyph = '🌕';
-
-        if (window.LunarUtils && window.LunarUtils.lunarGlyph) {
-          glyph = window.LunarUtils.lunarGlyph(frac);
-        } else {
-          const glyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
-          glyph = glyphs[Math.round(frac * 8) % 8];
-        }
-
-        if (glyphEl) glyphEl.textContent = glyph;
-      } catch (_) {}
+      // ── CELESTIAL NIGHT & DEEP SKY ──
+      skyTop = '#050b14';
+      skyMid = '#0a1128';
+      skyBot = '#101b3b';
+      glowColor = 'rgba(139, 92, 246, 0.2)';
+      glowX = '50%'; glowY = '90%';
+      starsOpacity = 1;
+      moonOpacity = 1;
+      sunOpacity = 0;
+      cloudColor = 'rgba(180, 200, 240, 0.18)';
     }
 
-    const shellEl = document.getElementById('shell');
+    // Set dynamic custom properties
+    wrapper.style.setProperty('--tod-sky-top', skyTop);
+    wrapper.style.setProperty('--tod-sky-mid', skyMid);
+    wrapper.style.setProperty('--tod-sky-bot', skyBot);
+    wrapper.style.setProperty('--tod-glow-color', glowColor);
+    wrapper.style.setProperty('--tod-glow-x', glowX);
+    wrapper.style.setProperty('--tod-glow-y', glowY);
+    wrapper.style.setProperty('--tod-sun-opacity', sunOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-sun-size', sunSize);
+    wrapper.style.setProperty('--tod-sun-gradient', sunGradient);
+    wrapper.style.setProperty('--tod-sun-shadow', sunShadow);
+    wrapper.style.setProperty('--tod-sun-corona', sunCorona);
+    wrapper.style.setProperty('--tod-moon-opacity', moonOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-stars-opacity', starsOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-sunset-opacity', sunsetOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-sunrise-opacity', sunriseOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-horizon-opacity', horizonOpacity.toFixed(2));
+    wrapper.style.setProperty('--tod-cloud-color', cloudColor);
 
+    // Sun Arc trajectory
+    const dayProgress = Math.max(0, Math.min(1, (hFrac - (sunrise - 1)) / ((sunset + 1) - (sunrise - 1))));
+    const posX = 8 + dayProgress * 84;
+    const sunHeightArc = Math.sin(dayProgress * Math.PI);
+    const posY = 68 - (sunHeightArc * 52);
+
+    wrapper.style.setProperty('--tod-sun-x', posX.toFixed(1) + '%');
+    wrapper.style.setProperty('--tod-sun-y', posY.toFixed(1) + '%');
+
+    // Real Moon phase calculation
+    try {
+      const ms = now.getTime();
+      let frac = 0;
+      if (window.LunarUtils && typeof window.LunarUtils.lunarFrac === 'function') {
+        frac = window.LunarUtils.lunarFrac(ms);
+      } else {
+        const ref = 1704974220000;
+        const synodic = 29.53059 * 86400000;
+        frac = ((ms - ref) % synodic) / synodic;
+        if (frac < 0) frac += 1;
+      }
+
+      const glyphEl = document.getElementById('tod-moon-glyph');
+      let glyph = '🌕';
+      if (window.LunarUtils && window.LunarUtils.lunarGlyph) {
+        glyph = window.LunarUtils.lunarGlyph(frac);
+      } else {
+        const glyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+        glyph = glyphs[Math.round(frac * 8) % 8];
+      }
+      if (glyphEl) glyphEl.textContent = glyph;
+    } catch (_) {}
+
+    const shellEl = document.getElementById('shell');
     if (isToDActive) {
       document.body.classList.add('tod-active-bg');
       document.documentElement.classList.add('tod-active-bg');

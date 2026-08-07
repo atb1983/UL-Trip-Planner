@@ -719,6 +719,12 @@
     border: 1px solid rgba(255, 255, 255, 0.10);
     color: var(--td-text-secondary);
     border-radius: 8px;
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — the canonical designer button sits in flex rows
+       with align-items: center (canvas head, timing + custom pack
+       footers) where the leak shoves it 25px off the center line
+       (AGENTS.md §5.2; same leak as .td-int-opt / inputs). */
+    margin: 0;
     padding: 7px 12px;
     font-size: 10px;
     font-weight: 700;
@@ -985,6 +991,12 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — without this the pill sits 25px low in its grid
+       cell and the icon/label read as bottom-heavy instead of
+       vertically centered (AGENTS.md §5.2; same leak as .td-qa-btn
+       and the custom name input). */
+    margin: 0;
     padding: 12px 8px;
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
@@ -1292,6 +1304,9 @@
 
   .td-preset {
     flex: 1;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+       leak on the Quick Presets cards (AGENTS.md §5.2). */
+    margin: 0;
     padding: 10px 8px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
@@ -2006,6 +2021,9 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+       leak: crew emoji chips sit 25px low in their grid cells (AGENTS.md §5.2). */
+    margin: 0;
     padding: 8px 4px 6px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -2088,6 +2106,11 @@
     border: none;
     border-radius: 0;
     height: 100%;
+    /* Belt-and-suspenders for the exact control: same legacy `_forms.css`
+       margin-top: 10px leak as the base rule — without this the input
+       sits 10px low inside the 46px wrapper and the placeholder/text is
+       not vertically centered (AGENTS.md §5.2). */
+    margin: 0;
     padding: 0 12px 0 10px;
     color: var(--td-text-primary);
     font-family: 'Sora', sans-serif;
@@ -2372,10 +2395,29 @@
     background: transparent;
     border: none;
     outline: none;
+    /* Same legacy `_forms.css` margin-top: 10px leak as the custom name
+       input — reset so the date/time text stays vertically centered in
+       the 48px wrap (AGENTS.md §5.2). */
+    margin: 0;
+    /* Native date/time inputs ignore the wrap's align-items and render
+       their internal value off-center inside a fixed-height field: fill
+       the full 48px (instead of the 46px base height) and drop vertical
+       padding so the browser centers the text on the whole control. */
+    height: 100%;
+    padding: 0;
+    line-height: normal;
     color: var(--td-text-primary);
     font-family: 'Sora', sans-serif;
     font-size: 13.5px;
     font-weight: 600;
+  }
+
+  /* WebKit renders the date/time value in a shadow `-webkit-datetime-edit`;
+     force normal line-height + zero padding there too so the digits sit
+     dead-center (AGENTS.md §5.2). */
+  .td-datetime-wrap .td-datetime-input::-webkit-datetime-edit {
+    line-height: normal;
+    padding: 0;
   }
 
   /* ── Time chips for start time selection ────────────────────────── */
@@ -2396,6 +2438,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+       leak (AGENTS.md §5.2): without it every pill sits 25px low in its grid cell,
+       opening a large gap between the rows of the 3-column grid. */
+    margin: 0;
     padding: 6px 10px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -2433,20 +2479,149 @@
     margin-top: 6px;
   }
 
-  .td-time-custom-wrap .td-datetime-input {
+  /* ── Custom start-time picker (15-min dropdown + free text) ──────── */
+  .td-time-picker {
+    position: relative;
+    display: inline-block;
+  }
+
+  .td-time-picker-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    margin: 0;
+    padding: 8px 12px;
     background: rgba(0, 0, 0, 0.3);
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
-    padding: 8px 10px;
     color: var(--td-text-primary);
+    font-family: 'Sora', sans-serif;
     font-size: 13px;
     font-weight: 600;
-    width: 160px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .td-time-custom-wrap .td-datetime-input:focus {
+  .td-time-picker-btn:hover {
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+  }
+
+  .td-time-picker-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .td-time-picker-ico {
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .td-time-picker-val {
+    min-width: 38px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .td-time-picker-caret {
+    font-size: 9px;
+    color: var(--td-text-tertiary, #64748b);
+    transition: transform 0.15s ease;
+  }
+
+  .td-time-picker-btn[aria-expanded="true"] .td-time-picker-caret {
+    transform: rotate(180deg);
+  }
+
+  .td-time-picker-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    width: 212px;
+    max-height: 260px;
+    overflow-y: auto;
+    background: rgba(10, 15, 30, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    padding: 8px;
+  }
+
+  .td-time-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .td-time-picker-opt {
+    width: auto;
+    margin: 0;
+    padding: 6px 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--td-text-secondary, #94a3b8);
+    font-family: 'Sora', sans-serif;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .td-time-picker-opt:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+    color: var(--td-text-primary);
+  }
+
+  .td-time-picker-opt[aria-selected="true"],
+  .td-time-picker-opt.active {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    color: var(--td-accent, #06b6d4);
+  }
+
+  .td-time-picker-opt:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: -2px;
+  }
+
+  .td-time-picker-free {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 8px;
+  }
+
+  .td-time-picker-free:focus-within {
     border-color: var(--td-accent, #06b6d4);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+  }
+
+  .td-time-picker-free-ico {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .td-time-picker-native {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--td-text-primary);
+    font-family: 'Sora', sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: normal;
   }
 
   .td-daylight-glance {
@@ -2545,6 +2720,16 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    /* width: auto + margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `input, select, button { width: 100% }` and `button { margin-top: 25px }`
+       leaks (AGENTS.md §5.2/§5.4): without width:auto every pill wraps to its
+       own full-width row inside this flex-wrap container. */
+    width: auto;
+    margin: 0;
+    /* Fit to content — pills never stretch (no grow) or squish (no shrink)
+       below their label, and the label never wraps inside the pill. */
+    flex: 0 0 auto;
+    white-space: nowrap;
     padding: 5px 10px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
@@ -2723,24 +2908,6 @@
     line-height: 1;
   }
 
-  .td-picker-back-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text-primary, #f8fafc);
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-family: inherit;
-    transition: opacity 0.15s ease;
-  }
-
-  .td-picker-back-btn:hover {
-    opacity: 0.8;
-  }
-
   .td-picker-close-btn,
   .td-picker-close {
     display: flex;
@@ -2748,6 +2915,9 @@
     justify-content: center;
     width: 28px;
     height: 28px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+       leak: the ✕ sits 25px low in the align-items:center .td-picker-head row (AGENTS.md §5.2). */
+    margin: 0;
     font-size: 13px;
     color: var(--text-secondary, #94a3b8);
     background: rgba(255, 255, 255, 0.05);
@@ -3070,6 +3240,11 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — same as .td-int-opt / .td-qa-btn: without this
+       the activity pill sits 25px low in its flex row (AGENTS.md
+       §5.2). */
+    margin: 0;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
@@ -3156,6 +3331,12 @@
   .td-form-input {
     width: 100%;
     height: 46px;
+    /* Reset the legacy unscoped `_forms.css` rule
+       `input, select, button { … margin-top: 10px … }` — it leaks onto
+       every designer input and pushes text off the vertical center of
+       fixed-height flex wrappers (AGENTS.md §5.2 flex-row alignment;
+       same leak fixed in SetLocationPicker.css / _shared-ui.css). */
+    margin: 0;
     background: rgba(0, 0, 0, 0.32);
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 10px;
@@ -4144,6 +4325,9 @@
     .td-sticky-deploy .td-deploy-btn {
       display: block;
       width: 100%;
+      /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+         leak that opens a 25px gap above the CREATE TRIP CTA in the sticky bar (AGENTS.md §5.2). */
+      margin: 0;
       padding: 14px;
       border-radius: 10px;
       border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
@@ -4375,18 +4559,22 @@
   gap: 6px;
   overflow-x: auto;
 }
-    .td-when-chip {
-      flex: 1 1 auto;
-      min-height: 44px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--td-text-secondary, #94a3b8);
-      font-family: 'Sora', sans-serif;
-      font-weight: 800;
-      font-size: 10px;
-      letter-spacing: 0.6px;
+  .td-when-chip {
+    flex: 1 1 auto;
+    min-height: 44px;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
+       leak: the When chips sit in an align-items:center flex row where it pushes
+       every pill 25px low (bottom-heavy), same family as .td-int-opt (AGENTS.md §5.2). */
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--td-text-secondary, #94a3b8);
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.6px;
       text-transform: uppercase;
       cursor: pointer;
       transition: all 0.15s ease;
