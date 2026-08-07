@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T12:45:15.706Z",
+  "updated": "2026-08-07T09:18:05.812Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -201,32 +201,27 @@
     ],
     "src/components/GearEditDialog.html": [
       "_allAvailableGearTags",
-      "_currentGearWizardStep",
       "_editingGearItemData",
       "_gearFieldsTouched",
       "_onEditGearSaveCallback",
       "_releaseGearModalFocusTrap",
       "_setupGearModalFocusTrap",
-      "_totalGearWizardSteps",
       "detectRecommendations",
       "globalAddEditGearTag",
       "globalAutoRecommendGearFields",
       "globalCloseEditGearModal",
       "globalCloseQuickEditGearModal",
       "globalFilterEditGearTags",
-      "globalGoToGearWizardStep",
       "globalHandleEditGearTagInput",
       "globalQuickAutoRecommend",
       "globalRemoveEditGearTag",
       "globalRenderEditGearTags",
       "globalSaveGearEdit",
       "globalSaveQuickGearEdit",
-      "globalSetAgmViewMode",
       "globalShowAddGearModal",
       "globalShowAddGearModalWithPrefilledCategory",
       "globalShowEditGearModal",
       "globalShowQuickEditGearModal",
-      "globalToggleUltralightTag",
       "globalUpdateEditGearSaveButton",
       "globalUpdateQuickEditSaveButton"
     ],
@@ -407,8 +402,7 @@
       "UnitsPanel",
       "__preferencesApiKeys",
       "getMarkup",
-      "globalRefreshApiKeyOverview",
-      "wireExtensionsViewToggle"
+      "globalRefreshApiKeyOverview"
     ],
     "src/components/PreferencesPanel.html": [
       "__apiKeyStatus",
@@ -446,6 +440,11 @@
     "src/components/RecentLocations.html": [
       "globalDeleteRecentLocation",
       "globalRenderRecentLocationsComponent"
+    ],
+    "src/components/SetLocationPicker.mjs": [
+      "globalDestroySetLocationPicker",
+      "globalGetSetLocationPickerHtml",
+      "globalInitSetLocationPicker"
     ],
     "src/components/StartDateSelection.html": [
       "_getCustomWindowTunerHtml",
@@ -691,6 +690,7 @@
     ],
     "src/panels/GearClosetPanel.mjs": [
       "GearClosetPanel",
+      "_gcDetailDelegated",
       "cachedGearItems",
       "globalAddGearToTripFromDetail",
       "globalDeleteGearItemFromDetail",
@@ -738,6 +738,12 @@
     "src/panels/NotificationsConfigPanel.mjs": [
       "NotificationsConfigPanel"
     ],
+    "src/panels/panel-content.tests.js": [
+      "globalDestroySetLocationPicker",
+      "globalGetSetLocationPickerHtml",
+      "globalInitSetLocationPicker",
+      "globalOpenSetLocationSubpanel"
+    ],
     "src/panels/PlanPanel.mjs": [
       "PlanPanel"
     ],
@@ -755,7 +761,8 @@
       "SavedRoutesPanel"
     ],
     "src/panels/SetLocationPanel.mjs": [
-      "SetLocationPanel"
+      "SetLocationPanel",
+      "globalOpenSetLocationSubpanel"
     ],
     "src/panels/SkytimePanel.mjs": [
       "SkytimePanel",
@@ -838,6 +845,7 @@
       "__tdDiagPanel"
     ],
     "src/shell/shell.tests.js": [
+      "GearRepository",
       "document",
       "globalGetAllPlugins",
       "globalGetUserTier",
@@ -1200,7 +1208,6 @@
     ],
     "src/views/TripDesignerView.mjs": [
       "TripDesignerView",
-      "__activePickerField",
       "__mapViewOnClose",
       "__tdAutoSaveDraft",
       "__tdDesignerDraftKey",
@@ -1435,6 +1442,13 @@
       "globalRegenerateNearEvents",
       "mountNearEventsWidget",
       "unmountNearEventsWidget"
+    ],
+    "src/views/widgets/NearEventsWidget.tests.js": [
+      "API",
+      "AppCache",
+      "appDataStore",
+      "cachedRpc",
+      "sessionStorage"
     ],
     "src/views/widgets/PackWeightSummaryFullWidget.mjs": [
       "PackWeightSummaryFullTemplate",

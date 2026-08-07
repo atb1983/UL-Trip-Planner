@@ -404,16 +404,16 @@ async function runTests() {
       'sets window.__tripDesignerReady = true (DashboardView PLAN-NEW gate)');
     t.assert(/onChange\(function\s*\(mode\)/.test(mjsSrc) && /mode\s*===\s*['"]designing['"]/.test(mjsSrc),
       'onChange listener handles designing mode (P2.10-fix v3: mode set by caller, not mount)');
-    t.assert(/globalGetLocationInputHtml\(\{[\s\S]*prefix:\s*'td-picker'/.test(mjsSrc),
-      'Trip Designer renders the canonical prefixed LocationInput');
-    t.assert(/globalInitLocationComponent\('td-picker'/.test(mjsSrc),
-      'Trip Designer initializes the canonical LocationInput');
-    t.assert(/persist:\s*false/.test(mjsSrc),
-      'Trip Designer LocationInput does not persist draft choices as home location');
+    t.assert(/globalGetSetLocationPickerHtml\(\{[\s\S]*prefix:\s*'td-loc'/.test(mjsSrc),
+      'Trip Designer renders the canonical prefixed SetLocationPicker surface');
+    t.assert(/globalInitSetLocationPicker\('td-loc'/.test(mjsSrc),
+      'Trip Designer initializes the canonical SetLocationPicker');
+    t.assert(/showEmptyState:\s*false/.test(mjsSrc) && /startInEdit:\s*true/.test(mjsSrc),
+      'Trip Designer opens the picker as a blank editable surface (no home status card)');
     t.assert(/td-picker-gps-btn|td-picker-map-btn/.test(mjsSrc) === false,
       'Trip Designer does not duplicate canonical GPS/map control markup');
-    t.assert(/_tdPendingLocation\s*=\s*\{\s*field:\s*_tdPickerField.*name:\s*''/.test(mjsSrc),
-      'clearing the canonical input stages an explicit empty draft value');
+    t.assert(/_tdPickerApi\s*=\s*api/.test(mjsSrc),
+      'Trip Designer keeps the picker api so destroy() cleans up on close/unmount');
     t.assert(/delete input\.dataset\.validated/.test(fs.readFileSync(path.join(VIEW_DIR, '../components/LocationInput.html'), 'utf8')),
       'canonical clear removes stale validation metadata');
     const locationInputSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/LocationInput.html'), 'utf8');
@@ -982,8 +982,8 @@ async function runTests() {
       'td-sticky-deploy launch button follows the theme green accent');
     t.assert(!/rgba\(6, 182, 212|rgba\(16, 185, 129|rgba\(167, 139, 250/.test(htmlSrc),
       'no hardcoded brand washes remain in the designer CSS');
-    t.assert(mjsSrc.includes("style.borderColor = 'color-mix(in srgb, var(--td-success, #10b981) 50%, transparent)'"),
-      'JS-set search border follows the theme green token');
+    t.assert(!mjsSrc.includes('style.borderColor'),
+      'no legacy JS-set search border — validation styling moved to the canonical SetLocationPicker (token-based .sl-loc-input.valid in SetLocationPicker.css)');
   });
 
   return tester.report();

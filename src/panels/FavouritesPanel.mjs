@@ -1149,32 +1149,147 @@
   // ═════════════════════════════════════════════════════════════════════
 
   /**
-   * Add Location uses the canonical Set Location picker (same panel as the
-   * Set Home right inspector) so the UX matches. On confirm, the subpanel
-   * is closed and the favourites edit form opens pre-filled with the
-   * picked coordinates (already validated, step 2 revealed).
+   * Add Location — ONE-PANEL flow owned by Favourites.
+   * Composes the CANONICAL SetLocationPicker surface (src/components/
+   * SetLocationPicker.mjs: status/input/validation/chips/map preview/footer)
+   * together with the favourites detail fields (category / notes /
+   * description, passed as the component's extraHtml slot) and saves
+   * DIRECTLY to the favourites list — no Location Details detour. The
+   * SetLocationPanel stays a pure show/set-home adapter; this flow never
+   * reuses that panel wholesale and never bolts favourite fields onto it.
    */
   function _startAddLocation(slotEl, props) {
-    if (typeof window === 'undefined' || typeof window.globalOpenSetLocationSubpanel !== 'function') {
+    if (typeof window === 'undefined' || !window.globalRightInspector ||
+        typeof window.globalRightInspector.openSubPanel !== 'function') {
       return;
     }
-    window.globalOpenSetLocationSubpanel({
+    window.globalRightInspector.openSubPanel('fav-add', {
       title: 'Add Location',
-      icon: '📍',
-      props: {
-        // addMode: the picker must start blank + editable (no home
-        // location status card or seed) and read as a favourite-save CTA.
-        addMode: true,
-        onConfirm: function (loc) {
-          if (!loc || loc.lat == null || loc.lon == null) return;
-          try {
-            if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
-              window.globalRightInspector.closeSubPanel();
-            }
-          } catch (_) { /* best-effort */ }
-          _openEditPanel(slotEl, props, true, { name: loc.name, lat: loc.lat, lon: loc.lon });
-        }
+      icon: '⭐',
+      props: { html: _buildAddLocationForm() }
+    });
+    // Wire after the subpanel DOM settles — bounded retry, same pattern as
+    // _openEditPanel (one retry after another tick, then give up).
+    setTimeout(function _wire() {
+      var container = document.querySelector('[data-subpanel="fav-add"] .inspector-subpanel-content') ||
+                      document.querySelector('[data-subpanel="fav-add"]');
+      if (!container || !container.querySelector('#fav-add-apply')) {
+        setTimeout(function () {
+          var retryContainer = document.querySelector('[data-subpanel="fav-add"] .inspector-subpanel-content') ||
+                               document.querySelector('[data-subpanel="fav-add"]');
+          if (!retryContainer || !retryContainer.querySelector('#fav-add-apply')) return;
+          _bindAddLocationForm(retryContainer);
+        }, 150);
+        return;
       }
+      _bindAddLocationForm(container);
+    }, 60);
+  }
+
+  /** Build the add-location form: canonical picker surface + own fields. */
+  function _buildAddLocationForm() {
+    var catOptions = '';
+    for (var c = 0; c < SORTED_CATS.length; c++) {
+      catOptions += '<option value="' + SORTED_CATS[c] + '">' + (CAT_EMOJI[SORTED_CATS[c]] || '') + ' ' + SORTED_CATS[c] + '</option>';
+    }
+    // Own fields (category / notes / description) — the canonical picker
+    // renders them in its extraHtml slot, revealed once the location
+    // verifies (revealExtra).
+    var fieldsHtml =
+      '<p class="fav-v2-form-hint">Location confirmed — add the details below.</p>' +
+      '<div class="panel-field">' +
+        '<label class="panel-field-label" for="fav-add-cat">Category</label>' +
+        '<select class="panel-field-select" id="fav-add-cat">' + catOptions + '</select>' +
+      '</div>' +
+      '<div class="panel-field">' +
+        '<label class="panel-field-label" for="fav-add-notes">Notes</label>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-notes" rows="3" placeholder="Access notes, best season, water sources…"></textarea>' +
+      '</div>' +
+      '<div class="panel-field">' +
+        '<label class="panel-field-label" for="fav-add-desc">Description</label>' +
+        '<textarea class="panel-field-input panel-field-textarea" id="fav-add-desc" rows="3" placeholder="Short description of the spot…"></textarea>' +
+      '</div>';
+
+    if (typeof window === 'undefined' || typeof window.globalGetSetLocationPickerHtml !== 'function') {
+      // Component not loaded (isolated context) — bare fallback.
+      return '<div class="fav-v2-edit-form fav-add-form"></div>';
+    }
+    return window.globalGetSetLocationPickerHtml({
+      prefix: 'fav-add',
+      title: 'Add Location',
+      sub: 'Search a place, use your current location, or pick on the map — then add the details and save.',
+      icon: '⭐',
+      hasLocation: false,
+      showEmptyState: false,
+      startInEdit: true,
+      applyLabel: '💾 Save favourite',
+      hint: 'Type a place name or coordinates. Tap 📍 to use your current location.',
+      extraHtml: fieldsHtml,
+      revealExtra: true
+    });
+  }
+
+  /** Wire the add-location form: canonical picker resolve → reveal → save. */
+  function _bindAddLocationForm(container) {
+    // The canonical component owns the surface + validation. onApply fires
+    // only after a location is verified; the details fields are revealed
+    // by the component (revealExtra). Save builds the favourite object
+    // directly (duplicate check mirrors the edit-form save path).
+    if (typeof window === 'undefined' || typeof window.globalInitSetLocationPicker !== 'function') return;
+    window.globalInitSetLocationPicker('fav-add', {
+      onApply: function (value) {
+        if (!value || value.lat == null || value.lon == null) {
+          if (typeof globalShowToast === 'function') globalShowToast('Verify the location first.', 'warning');
+          return;
+        }
+        var updated = {
+          id: 'fav-' + Date.now(),
+          name: value.name,
+          lat: value.lat,
+          lon: value.lon,
+          category: (container.querySelector('#fav-add-cat') || {}).value || 'Other',
+          notes: (container.querySelector('#fav-add-notes') || {}).value || '',
+          description: (container.querySelector('#fav-add-desc') || {}).value || '',
+          image: '',
+          wikipedia: ''
+        };
+        function _finish() {
+          _savePlace(updated, function (success) {
+            if (!success) return;
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+                window.globalRightInspector.closeSubPanel();
+              }
+            } catch (_) { /* best-effort */ }
+            if (typeof globalShowToast === 'function') globalShowToast('⭐ Location saved.', 'success');
+            if (_slotEl) mount(_slotEl, _props);
+          });
+        }
+        var dup = _findDuplicate(updated.name, updated.lat, updated.lon, updated.id);
+        if (dup) {
+          var msg = '"' + (dup.name || 'Untitled') + '" already exists' +
+            (dup.name !== updated.name ? ' at the same location' : '') +
+            '. Save anyway?';
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: 'Duplicate location',
+              message: msg,
+              confirmLabel: 'Save anyway',
+              cancelLabel: 'Cancel',
+              iconHtml: '⚠️',
+              type: 'warning',
+              onConfirm: _finish
+            });
+            return;
+          }
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ "' + updated.name + '" already exists. Saving anyway.', 'warning');
+          }
+        }
+        _finish();
+      }
+    }, {
+      revealExtra: true
     });
   }
 

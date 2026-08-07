@@ -2,3 +2,27 @@ Lifetime Stats
 Scout Level · Active since Jan 2024. this is fake
 
 the stats full panel works but it has some duplicated data
+
+
+- <button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full 28-Day Forecast</button> opens both, tthe condesdes and the full version at the same full panel. we need to just do teh same as the <span class="fs-enter-label">Full screen</span> does
+
+- needs soem padding <div class="stats-next-badge"><div class="stats-next-label">NEXT</div><div class="stats-next-name">First Steps</div><div class="stats-next-track"><div class="stats-next-fill" style="width:0%;"></div></div></div>
+
+- we say across the app (no-server-geocoder) 38.9839, -3.9305
+38.9839°, -3.9305° · ~627 m.  better if we say just (no-server-geocoder)  as the location name
+
+- Discovery full panel. we are still not getting the real pictures or wikipedia info.
+   details, we need to be able to open teh locaiton in google maps 
+    the <button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-map-btn" data-lat="39.1289154" data-lon="-3.6915586" data-name="Molino de Molemocho" aria-label="Open on map"><span aria-hidden="true">🌍</span></button> doesn´t work
+
+    <div class="disc-detail-description disc-detail-description--thumb"><span class="disc-detail-desc-thumb" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&amp;h=400&amp;fit=crop')" aria-hidden="true"></span><p>🎯 Attraction</p></div> this info . the category could be added to the disc-detail-img . so we can remove the thumb and save some height
+, in the notes, we are showing the category there.
+
+    - we need to be able to delete discovery items.
+    - teh select discovery option doesn´t seem to wokr 
+
+    <div class="panel-bulk-bar show" id="disc-bulk-bar" style=""><span class="panel-bulk-count"><span class="n" id="disc-bulk">0</span> selected</span><div class="panel-bulk-actions"><button class="panel-btn panel-btn-sm disc-bulk-save-btn" id="disc-bulk-save" type="button">⭐ Save</button><button class="panel-btn panel-btn-sm panel-btn-danger disc-bulk-unsave-btn" id="disc-bulk-unsave" type="button">☆ Unsave</button><button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-bulk-clear" type="button">✕ Clear</button></div></div> make sure all theelements got the same height and are vertically aligned (centered) , see agents.md.
+
+    we need to able able to bulk delete.
+    
+
