@@ -743,25 +743,35 @@ async function runTests() {
     // When = lighter green (#34d399) so the two green steps read distinctly.
     t.assert(/#td-sec-when \{[\s\S]*?#34d399 24%/.test(htmlSrc),
       'When section tint is the lighter green (#34d399)');
-    // No vertical roadmap spine: the .td-canvas-forms::before gradient line
-    // was removed (user request), along with the z-index stacking trick it
-    // required on .td-form-section. The section cards keep their natural
-    // stacking; the step-number badges still carry their per-section tints.
+    // Vertical roadmap spine (user request — rebuilt "real nice"): a
+    // dedicated .td-forms-spine element (NOT the old ::before gradient
+    // line, which was misaligned with the badges) joins the steps with a
+    // spectrum rail matching the per-section tints + a drifting light
+    // band. tdLayoutSpine measures the badge centers to stretch it.
+    t.assert(/class="td-forms-spine"/.test(mjsSrc),
+      'template renders the .td-forms-spine roadmap rail');
+    t.assert(/\.td-forms-spine \{[\s\S]*?linear-gradient\(180deg,[\s\S]*?#a78bfa[\s\S]*?#3b82f6[\s\S]*?#06b6d4[\s\S]*?#34d399[\s\S]*?#059669/.test(htmlSrc),
+      'spine rail uses the spectrum gradient (purple → blue → cyan → green → forest)');
+    t.assert(/@keyframes tdSpineFlow/.test(htmlSrc),
+      'spine has the drifting light-band animation');
+    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-forms-spine::after[^}]*animation: none/.test(htmlSrc),
+      'spine light band disabled for reduced motion');
+    t.assert(/@media \(max-width: 640px\) \{[\s\S]*?\.td-forms-spine[^}]*display: none/.test(htmlSrc),
+      'spine hidden on narrow screens (badges become inline)');
+    // The old implementation is gone: no ::before rail on the forms host
+    // and no per-card top lines (the dedicated element replaces both).
     t.assert(!/\.td-canvas-forms::before/.test(htmlSrc),
-      'vertical roadmap spine removed (no .td-canvas-forms::before rule)');
-    // Only the base .td-form-section { } rule matters — the .num badge's own
-    // z-index: 30 (trapped inside the card's stacking context) is unrelated.
-    t.assert(/\.td-form-section \{[^{}]*?z-index\s*:\s*2/.test(htmlSrc) === false,
-      'section cards no longer carry the spine stacking z-index');
-    // No horizontal spine either: the 2px spectrum-tinted line across the
-    // top of each section card (.td-form-section::before + per-section
-    // ::before color overrides) was removed alongside the vertical one
-    // (user request). The cards keep their tinted borders/backgrounds; the
-    // step-number badges keep their per-section tints.
+      'no ::before gradient-line spine on .td-canvas-forms (element-based now)');
     t.assert(!/\.td-form-section::before/.test(htmlSrc),
-      'horizontal roadmap spine removed (no .td-form-section::before rule)');
-    t.assert(!/#td-sec-(where|what|who|when|details)::before/.test(htmlSrc),
-      'per-section ::before top-line color overrides removed');
+      'no horizontal ::before line per section card');
+    // The rail passes BEHIND the step numbers: each badge carries a solid
+    // backplate disc (::before, z-index: -1 inside the badge's context)
+    // that masks the rail + its glow around the node, so the line tucks
+    // under the number and reappears on the other side.
+    t.assert(/\.td-form-section \.sec-h \.num::before \{[\s\S]*?inset: -8px[\s\S]*?z-index: -1/.test(htmlSrc),
+      'badge node backplate masks the rail behind each step number');
+    t.assert(/@media \(max-width: 640px\) \{[\s\S]*?\.td-form-section \.sec-h \.num::before \{[\s\S]*?display: none/.test(htmlSrc),
+      'mobile: inline badges drop the backplate with the hidden spine');
   });
 
   await tester.group('globalMountTripDesignerView: fills canvas with header + 4 sections', (t) => {
@@ -1910,7 +1920,10 @@ async function runTests() {
       const desc = relax._children && relax._children[2] && relax._children[2]._text;
       t.assert(desc === 'Walk · 3d · 10km',
         'relax chip: desc regenerated from tuned duration (got: ' + desc + ')');
-      // Click applies the personalized values to the form.
+      // Click applies the personalized values to the form. Picking a
+      // starting point collapses the presets banner (by design) — the
+      // challenge click below is a second pick, so re-expand the banner
+      // first (collapsed chips are guarded).
       (relax._clickHandlers.click || []).forEach(function (fn) { fn({}); });
       const st = sb.sandbox.window.__tripDesignerState;
       t.assert(st && st.durationDays === 3,
@@ -1921,6 +1934,7 @@ async function runTests() {
         'relax click: pool exhausted → archetype destination kept');
     }
     // challenge click: the saved route becomes the destination.
+    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
     if (challenge) {
       (challenge._clickHandlers.click || []).forEach(function (fn) { fn({}); });
       const st = sb.sandbox.window.__tripDesignerState;
@@ -4330,6 +4344,377 @@ async function runTests() {
       'map empty-state layer + i18n key declared in MAP_PREVIEW_CANVAS_PLACEHOLDER');
     t.assert(/designer.env.empty.title/.test(mjsSrc) && /td-env-empty/.test(mjsSrc),
       'env empty-state strip + i18n key declared in ENVIRONMENT_PREVIEW_TEMPLATE');
+  });
+
+  await tester.group('Where section exposes the Add stop trigger (route-builder CTA)', async (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) Template + mount: the trigger and the extra-stops container are
+    //     actually rendered (the wiring/CSS existed but the markup was
+    //     missing, so the trigger was never visible).
+    t.assert(/id="td-add-stop"/.test(mjsSrc) && /id="td-extra-dests"/.test(mjsSrc),
+      'WHERE_TEMPLATE declares the Add stop trigger + extra-stops container');
+    const addBtn = sb.canvas.querySelector('#td-add-stop');
+    const container = sb.canvas.querySelector('#td-extra-dests');
+    t.assert(addBtn && addBtn.getAttribute('data-i18n-aria-label') === 'designer.where.addStop',
+      'Add stop trigger rendered with an i18n accessible label');
+    t.assert(container && container._children.length === 0,
+      'extra-stops container starts empty');
+
+    // (b) Clicking the trigger appends a stop pill + grows state.destinations.
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(st.destinations && st.destinations.length === 1,
+      'one click appends one extra destination to state (got ' +
+      ((st.destinations && st.destinations.length) || 0) + ')');
+    t.assert(container._children.length === 1,
+      'extra-stops container gained one pill');
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(st.destinations.length === 2 && container._children.length === 2,
+      'second click appends a second stop');
+  });
+
+  await tester.group('Preset selection: Custom clears suggested picks + collapsed banner blocks preset clicks', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Suggested chips render in a deferred init — flush a macrotask.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    const customBtn = sb.canvas.querySelector('[data-preset="custom"]');
+    const aiBtn = sb.canvas.querySelector('[data-preset="ai"]');
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chip = container && container._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'suggested chip rendered (Relaxing Getaway)');
+
+    // (a) Single-select across groups: pressing Custom clears a picked
+    //     suggested chip AND the other main presets. Picking the chip
+    //     collapses the presets banner (starting-point flow), so re-expand
+    //     it before the Custom press (collapsed chips are guarded).
+    (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(chip.getAttribute('aria-pressed') === 'true' && chip.classList.contains('td-active'),
+      'suggested chip becomes the active selection after its click');
+    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
+    (customBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(chip.getAttribute('aria-pressed') === 'false' && !chip.classList.contains('td-active'),
+      'Custom press clears the suggested chip selection');
+    t.assert(aiBtn.getAttribute('aria-pressed') === 'false' && !aiBtn.classList.contains('active'),
+      'Custom press also clears the other main preset (Surprise Me)');
+    t.assert(customBtn.getAttribute('aria-pressed') === 'true' && customBtn.classList.contains('active'),
+      'Custom becomes the active preset');
+
+    // (b) Collapsed banner blocks every preset click. The Custom press in
+    //     (a) collapses the banner (starting-point flow) — verify the guard:
+    //     nothing fires while collapsed, and the guard releases once the
+    //     banner is expanded again.
+    t.assert(banner && banner.classList.contains('collapsed'),
+      'banner collapsed after the suggested pick (setup for the guard check)');
+    var surpriseCalls = 0;
+    sb.sandbox.window.__tdOpenSurpriseModal = function () { surpriseCalls++; };
+    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(surpriseCalls === 0,
+      'collapsed: Surprise Me click is ignored');
+    (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(chip.getAttribute('aria-pressed') === 'false',
+      'collapsed: suggested chip click is ignored');
+
+    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
+    (aiBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(surpriseCalls === 1,
+      'expanded: Surprise Me click fires again (guard released)');
+  });
+
+  // Group — Roadmap pulse gate (user request: don't glow sections that are
+  // set). After a starting point is picked, filled sections stay collapsed
+  // but their number badges must stop breathing: tdSetStartingPoint toggles
+  // .td-start-chosen on the .td-canvas-forms host, and the CSS only animates
+  // tdRoadmapPulse while that class is absent. Reset (no starting point)
+  // removes the class so the roadmap pulse resumes.
+  await tester.group('roadmap pulse gate: set sections stop glowing after a pick', async (t) => {
+    const i18n = minimalI18nDict();
+    // Static: the CSS pulse rule is gated on the missing class.
+    t.assert(/\.td-canvas-forms:not\(\.td-start-chosen\) \.td-form-section\.collapsed \.sec-h \.num \{[\s\S]*?animation: tdRoadmapPulse/.test(htmlSrc),
+      'static: roadmap pulse animation only runs without .td-start-chosen');
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Suggested chips render in the mount's deferred init.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const formsHost = sb.canvas.querySelector('.td-canvas-forms');
+    t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
+      'fresh mount: roadmap host starts WITHOUT .td-start-chosen (pulse active)');
+    // Pick a starting point (Custom reveal) → class lands.
+    const customBtn = sb.canvas.querySelector('[data-preset="custom"]');
+    (customBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
+      'starting point picked → .td-start-chosen added (filled sections stop glowing)');
+    // Reset → class removed, pulse resumes on the fresh roadmap.
+    sb.sandbox.tdSetStartingPoint(sb.canvas, false);
+    t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
+      'reset → .td-start-chosen removed (roadmap pulse resumes)');
+    // The REAL scenario the gate protects: a suggested pick fills the form
+    // but leaves the filled sections COLLAPSED — those set sections must
+    // stop glowing. Re-expand the banner, pick the relax chip, and assert
+    // the gate lands while the sections stay collapsed.
+    sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chip = container && container._children && container._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'suggested chip present for the gate check');
+    if (chip) (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
+      'suggested pick → .td-start-chosen lands (filled sections stop glowing)');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    t.assert(whenSec && whenSec.classList.contains('collapsed'),
+      'filled When stays collapsed after the suggested pick');
+  });
+
+  // Group — Roadmap spine measurement (user request: a nice vertical rail
+  // joining the sections). tdLayoutSpine stretches .td-forms-spine from
+  // the FIRST visible step-badge center to the LAST, skipping hidden
+  // (plugin-off) sections; the mount wires a ResizeObserver on the forms
+  // host and the unmount disconnects it.
+  await tester.group('roadmap spine: measured rail spans the step badges + observer lifecycle', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Fake ResizeObserver so mount wires the observer lifecycle.
+    const roInstances = [];
+    sb.sandbox.ResizeObserver = class {
+      constructor(cb) { this._cb = cb; this._observed = []; roInstances.push(this); }
+      observe(el) { this._observed.push(el); }
+      disconnect() { this._disconnected = true; }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // Measurement: stub the forms rect + 5 badge rects (distinct Ys) and
+    // run tdLayoutSpine directly (the sandbox has no real layout).
+    const spineNode = { style: {} };
+    const formsRect = { top: 0, height: 400, left: 0, width: 300 };
+    const badgeRects = [100, 160, 220, 280, 340].map(function (top) {
+      return { getBoundingClientRect: function () { return { top: top, height: 26, width: 26, left: -13 }; } };
+    });
+    const origQuery = sb.canvas.querySelector.bind(sb.canvas);
+    sb.canvas.querySelector = function (sel) {
+      if (sel === '.td-canvas-forms') return { getBoundingClientRect: function () { return formsRect; } };
+      if (sel === '.td-forms-spine') return spineNode;
+      return origQuery(sel);
+    };
+    sb.canvas.querySelectorAll = function (sel) {
+      if (sel === '.td-form-section .sec-h .num') return badgeRects;
+      return [];
+    };
+    sb.sandbox.tdLayoutSpine(sb.canvas);
+    t.assert(spineNode.style.top === '113px',
+      'spine starts at the first badge center (100 + 26/2, got: ' + spineNode.style.top + ')');
+    t.assert(spineNode.style.height === '240px',
+      'spine spans first→last badge centers (353 − 113, got: ' + spineNode.style.height + ')');
+    // A hidden section (zero rect) is skipped — the rail re-spans the rest.
+    badgeRects[2] = { getBoundingClientRect: function () { return { top: 0, height: 0, width: 0, left: 0 }; } };
+    sb.sandbox.tdLayoutSpine(sb.canvas);
+    t.assert(spineNode.style.height === '240px',
+      'spine ignores the hidden (zero-rect) badge and keeps the full span');
+    // Observer lifecycle: mount observes the forms host; unmount disconnects.
+    t.assert(roInstances.length >= 1 && roInstances[0]._observed.length === 1,
+      'mount wires a ResizeObserver on the forms host');
+    sb.sandbox.window.globalUnmountTripDesignerView(sb.canvas);
+    t.assert(roInstances[0]._disconnected === true,
+      'unmount disconnects the spine observer');
+  });
+
+  // Group — Scroll-stable section toggle (user request: the forms' Y must
+  // not move on collapse/expand). tdToggleFormSection toggles the section
+  // and, after the collapse transition settles, undoes any scroll-anchoring
+  // jump (offset drift ≈ card height delta) that overflow-anchor:none
+  // failed to suppress in embedded webviews. tdIsAnchoringJump is the pure
+  // decision; a real user scroll is never mistaken for a jump.
+  await tester.group('scroll-stable toggle: anchoring jumps undone, user scrolls untouched', (t) => {
+    // (a) Static: the toggle routes through the stabilizing helper.
+    t.assert(/function tdToggleFormSection/.test(mjsSrc),
+      'helper tdToggleFormSection exists');
+    t.assert(/function tdIsAnchoringJump/.test(mjsSrc),
+      'pure decision tdIsAnchoringJump exists');
+    t.assert(/hdr\.addEventListener\('click', function \(\) \{[\s\S]*?tdToggleFormSection\(canvasEl, section\);/.test(mjsSrc),
+      'section-header clicks route through tdToggleFormSection');
+    // The sidebar is its own viewport-sized scroll view — decoupled from
+    // the forms' height so section collapse/expand can never move it (the
+    // user's diagnosis: the main scroll and the sidebar were tied). The
+    // height cap is applied precisely from JS (tdSyncSidebarHeight measures
+    // the real canvas scroller) — the CSS is only a px fallback because vh
+    // units are banned on fixed-shell descendants (zoom viewport-unit
+    // trap, Shell.html).
+    t.assert(/\.td-canvas-side \{[\s\S]*?max-height: 720px[\s\S]*?overflow-y: auto[\s\S]*?overscroll-behavior-y: contain/.test(htmlSrc),
+      'sidebar is a decoupled scroll view (own scroll view, no forms-height tie)');
+    t.assert(/function tdSyncSidebarHeight/.test(mjsSrc),
+      'JS-measured sidebar cap tdSyncSidebarHeight exists');
+    t.assert(/function tdSyncScrollCushion/.test(mjsSrc),
+      'scroll cushion tdSyncScrollCushion exists (prevents scroll clamping on collapse)');
+    t.assert(!/\\.td-canvas-side \{[\s\S]*?max-height: calc\(100vh/.test(htmlSrc),
+      'sidebar cap avoids vh units (zoom trap)');
+    t.assert(/@media \(max-width: 1180px\) \{[\s\S]*?\.td-canvas-side[\s\S]*?max-height: none[\s\S]*?overflow-y: visible/.test(htmlSrc),
+      'stacked (≤1180px) sidebar drops the scroll-view constraints');
+
+    // (b) Decision matrix: restore exactly the anchoring-jump signature.
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(sb.sandbox.tdIsAnchoringJump(500, 560, -60) === true,
+      'collapse jump: offset +60 vs card delta -60 → restore');
+    t.assert(sb.sandbox.tdIsAnchoringJump(500, 440, 60) === true,
+      'expand jump: offset -60 vs card delta +60 → restore');
+    t.assert(sb.sandbox.tdIsAnchoringJump(500, 545, -60) === false,
+      'user scroll of 45px during collapse is NOT mistaken for a jump');
+    t.assert(sb.sandbox.tdIsAnchoringJump(500, 500, -60) === false,
+      'no drift → nothing to restore');
+    t.assert(sb.sandbox.tdIsAnchoringJump(500, 480, -25) === false,
+      'arbitrary drift does not match the card delta');
+
+    // (c) Toggle behavior: the helper flips .collapsed + renumbers.
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
+    t.assert(whereSec && whereSec.classList.contains('collapsed'),
+      'precondition: fresh roadmap Where is collapsed');
+    sb.sandbox.tdToggleFormSection(sb.canvas, whereSec);
+    t.assert(whereSec && !whereSec.classList.contains('collapsed'),
+      'toggle expands Where (collapsed removed)');
+    sb.sandbox.tdToggleFormSection(sb.canvas, whereSec);
+    t.assert(whereSec && whereSec.classList.contains('collapsed'),
+      'second toggle collapses Where again');
+  });
+
+  // Group — Scroll-stable toggle: the actual RESTORE path. With a fake
+  // scrollable parent + a stubbed getComputedStyle, a collapse whose scroll
+  // offset drifts by ~the card's height delta (the anchoring-jump
+  // signature) is rolled back to the pre-toggle offset once the transition
+  // settles; a non-matching drift (a user scroll) is left alone.
+  await tester.group('scroll-stable toggle: restore path rolls back an anchoring jump only', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.getComputedStyle = function () { return { overflowY: 'auto' }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
+    // Fake scrollable parent: scrollTop is the offset the guard reads + writes.
+    const scroller = { scrollTop: 500, scrollHeight: 2000, clientHeight: 800, parentElement: null };
+    whereSec.parentElement = scroller;
+    // Height delta: card reports 260px expanded → 200px collapsed (-60).
+    const heights = [260, 200];
+    whereSec.getBoundingClientRect = function () { return { top: 0, width: 100, height: heights.shift() || 200, left: 0 }; };
+
+    // (1) Anchoring jump: offset drifts +60 while the card shrank 60 → restore.
+    sb.sandbox.tdToggleFormSection(sb.canvas, whereSec);
+    scroller.scrollTop = 560; // the browser's anchoring adjustment
+    await new Promise(function (r) { setTimeout(r, 520); });
+    t.assert(scroller.scrollTop === 500,
+      'anchoring jump rolled back to the pre-toggle offset (got: ' + scroller.scrollTop + ')');
+
+    // (2) User scroll: offset drifts 45 while the card shrank 60 → left alone.
+    whereSec.getBoundingClientRect = function () { return { top: 0, width: 100, height: 260, left: 0 }; };
+    sb.sandbox.tdToggleFormSection(sb.canvas, whereSec);
+    scroller.scrollTop = 545; // a genuine user scroll during the transition
+    await new Promise(function (r) { setTimeout(r, 520); });
+    t.assert(scroller.scrollTop === 545,
+      'a user scroll is left untouched (got: ' + scroller.scrollTop + ')');
+
+    // (3) Unmount clears the pending settle timer — a stray restore can
+    //     never fire against a torn-down view.
+    sb.sandbox.tdToggleFormSection(sb.canvas, whereSec);
+    t.assert(whereSec._tdToggleTimer !== null && whereSec._tdToggleTimer !== undefined,
+      'pending settle timer registered on the section');
+    // The mock querySelectorAll can't enumerate sections — stub it so the
+    // unmount cleanup loop can find the section and clear its timer.
+    sb.canvas.querySelectorAll = function (sel) {
+      if (sel === '.td-form-section') return [whereSec];
+      return [];
+    };
+    sb.sandbox.window.globalUnmountTripDesignerView(sb.canvas);
+    t.assert(whereSec._tdToggleTimer === null,
+      'unmount clears the pending settle timer');
+  });
+
+  // Group — Sidebar decoupling: the inspector's height cap is measured
+  // from the real canvas scroller (not a vh unit — the fixed shell
+  // multiplies vh on descendants under the root font-scale zoom, the
+  // Shell.html viewport-unit trap). tdSyncSidebarHeight walks up to the
+  // nearest overflow scroller, caps the sidebar to its height − 28, and
+  // falls back to the documentElement height when there is no scroller.
+  await tester.group('sidebar decoupling: height cap measured from the canvas scroller', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.getComputedStyle = function () { return { overflowY: 'auto' }; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const sideNode = { style: {} };
+    const origQuery = sb.canvas.querySelector.bind(sb.canvas);
+    sb.canvas.querySelector = function (sel) {
+      if (sel === '.td-canvas-side') return sideNode;
+      return origQuery(sel);
+    };
+    const scroller = { clientHeight: 700, parentElement: null };
+    sb.canvas.parentElement = scroller;
+
+    const used = sb.sandbox.tdSyncSidebarHeight(sb.canvas);
+    t.assert(used === scroller,
+      'the measured scroller is reported for observing');
+    t.assert(sideNode.style.maxHeight === '672px',
+      'cap = scroller height − 28 (700 − 28, got: ' + sideNode.style.maxHeight + ')');
+
+    // Scroll cushion: a full scrollport of bottom padding under the form
+    // keeps collapsing sections from clamping the canvas scroll position
+    // (the sticky CREATE bar pins; clamping slides all sections down).
+    const formsNode = { style: {} };
+    sb.canvas.querySelector = function (sel) {
+      if (sel === '.td-canvas-side') return sideNode;
+      if (sel === '.td-canvas-forms') return formsNode;
+      return origQuery(sel);
+    };
+    sb.canvas.parentElement = scroller;
+    sb.sandbox.tdSyncScrollCushion(sb.canvas);
+    t.assert(formsNode.style.paddingBottom === '700px',
+      'cushion = full scrollport height under the form (700, got: ' + formsNode.style.paddingBottom + ')');
+    sb.sandbox.tdSyncSidebarHeight(sb.canvas); // re-measure with the same scroller
+    t.assert(sideNode.style.maxHeight === '672px',
+      'sidebar cap still correct after the cushion measurement');
+
+    // The designer mounts DIRECTLY into the canvas scroller — canvasEl
+    // itself is checked first, so its own clientHeight wins over the
+    // ancestor walk (which would fall back to the full-window height).
+    sb.canvas.clientHeight = 900; // canvasEl IS the scroller (#shell-canvas)
+    sb.sandbox.tdSyncSidebarHeight(sb.canvas);
+    t.assert(sideNode.style.maxHeight === '872px',
+      'canvasEl itself is the scroller → its clientHeight wins (900 − 28, got: ' + sideNode.style.maxHeight + ')');
+    sb.sandbox.tdSyncScrollCushion(sb.canvas);
+    t.assert(formsNode.style.paddingBottom === '900px',
+      'cushion uses the canvasEl height when it is the scroller (got: ' + formsNode.style.paddingBottom + ')');
+    delete sb.canvas.clientHeight;
+
+    // No scrollable ancestor → falls back to the documentElement height.
+    sb.canvas.parentElement = null;
+    sb.sandbox.document.documentElement = { clientHeight: 800 };
+    sb.sandbox.tdSyncSidebarHeight(sb.canvas);
+    t.assert(sideNode.style.maxHeight === '772px',
+      'no scroller → documentElement fallback (800 − 28, got: ' + sideNode.style.maxHeight + ')');
+
+    // Missing sidebar → clean no-op.
+    sb.canvas.querySelector = function () { return null; };
+    t.assert(sb.sandbox.tdSyncSidebarHeight(sb.canvas) === null,
+      'missing sidebar → no-op, returns null');
+
+    // Stacked layout (≤1180px): the inline cap is cleared so the media
+    // query's max-height: none wins the cascade — a prior inline cap must
+    // never defeat the stacked reset.
+    sb.canvas.querySelector = function (sel) {
+      if (sel === '.td-canvas-side') return sideNode;
+      return origQuery(sel);
+    };
+    sb.canvas.parentElement = scroller;
+    sideNode.style.maxHeight = '672px'; // stale cap from a wider viewport
+    sb.sandbox.window.matchMedia = function () { return { matches: true }; };
+    t.assert(sb.sandbox.tdSyncSidebarHeight(sb.canvas) === null && sideNode.style.maxHeight === '',
+      'stacked (≤1180px) clears the inline cap (media query wins the cascade)');
   });
 
   return tester.report();
