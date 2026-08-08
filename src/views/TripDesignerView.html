@@ -407,7 +407,7 @@
   .presets-banner-h {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px;
     cursor: pointer;
     padding: 0 2px;
@@ -416,6 +416,55 @@
     user-select: none;
     -webkit-user-select: none;
     transition: color 0.15s ease;
+  }
+
+  .presets-banner-h .td-sec-chevron {
+    margin-left: auto;
+  }
+
+  /* Picked-preset label — shown next to the title only while the banner
+     is collapsed, after the user picks a starting point. Replaces the
+     confirmation toast (which floated over the sticky CREATE TRIP bar).
+     Glows + pulses for ~2s on each pick, then settles to a subtle accent. */
+  .presets-banner:not(.collapsed) .td-preset-picked {
+    display: none;
+  }
+  .td-preset-picked {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #22d3ee;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    border-radius: 999px;
+    padding: 2px 9px;
+    text-transform: uppercase;
+  }
+  .td-preset-picked::before {
+    content: '✓ ';
+    font-weight: 900;
+  }
+  @keyframes tdPresetPickedGlow {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent); color: #ffffff; background: color-mix(in srgb, var(--td-accent, #06b6d4) 26%, transparent); }
+    30%  { box-shadow: 0 0 14px 3px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent); color: #ffffff; }
+    100% { box-shadow: 0 0 6px 1px color-mix(in srgb, var(--td-accent, #06b6d4) 22%, transparent); color: #22d3ee; }
+  }
+  .td-preset-picked.td-preset-picked-pop {
+    animation: tdPresetPickedGlow 1.9s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-preset-picked.td-preset-picked-pop {
+      animation: none;
+      box-shadow: 0 0 10px 2px color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
+    }
   }
 
   .presets-banner-h:hover {
@@ -447,7 +496,10 @@
   }
 
   .presets-banner.collapsed .td-presets {
-    display: none;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    margin: 0;
   }
 
   .presets-banner .td-presets {
@@ -460,6 +512,11 @@
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
     margin-top: 0;
+    /* Animated collapse — the chip row shrinks + fades instead of popping
+       out instantly, so the picked-preset reveal reads as a single motion. */
+    max-height: 64px;
+    opacity: 1;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, margin 0.3s ease;
     /* Vertically center the cards in the row — the legacy `_forms.css`
        margin/width leaks otherwise push them down and stretch them to
        equal widths (AGENTS.md §5.2). */
@@ -1397,45 +1454,6 @@
     --td-active-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
   }
 
-  /* ── Restored-preset indicator (pulse ring + badge) ───────────── */
-  @keyframes tdPresetRestoredPulse {
-    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent); }
-    100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent); }
-  }
-  .td-preset-restored {
-    position: relative;
-  }
-  .td-preset-restored::before {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: 13px;
-    pointer-events: none;
-    z-index: 0;
-    animation: tdPresetRestoredPulse 1.4s ease-out forwards;
-  }
-  .td-preset-restored::after {
-    content: '↻ Restored';
-    position: absolute;
-    bottom: -18px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    color: var(--td-accent, #06b6d4);
-    white-space: nowrap;
-    opacity: 1;
-    animation: tdPresetBadgeFade 3s ease-out forwards;
-    pointer-events: none;
-  }
-  @keyframes tdPresetBadgeFade {
-    0%, 50% { opacity: 1; }
-    100%     { opacity: 0; }
-  }
-
   /* ── Progressive-disclosure: compact roadmap ─────────────────────── */
   /* No starting-point gate: the form renders as a numbered roadmap with
      every section body collapsed until the user picks a starting point
@@ -1749,6 +1767,16 @@
   }
 
   /* ── Section Collapse Rules ────────────────────────────────────────── */
+  /* Scroll anchoring is disabled at the SCROLLER level (#shell-canvas in
+     src/shell/chrome/Shell.html) — that is the fix for the "sections
+     shift down on collapse" jump. The child-level rule below is
+     defense-in-depth (excludes the sections as anchor candidates on any
+     future scroller that forgets the parent rule); a rule on children
+     alone cannot stop the scroller from anchoring to other elements. */
+  .td-canvas-forms,
+  .td-canvas-forms .td-form-section {
+    overflow-anchor: none;
+  }
   .td-form-section.collapsed > .td-section-body {
     max-height: 0;
     opacity: 0;
@@ -1998,8 +2026,7 @@
     transition: opacity 0.2s ease, transform 0.2s ease;
   }
 
-  .td-location-pill:hover .td-pill-chevron,
-  .td-when-summary:hover .td-pill-chevron {
+  .td-location-pill:hover .td-pill-chevron {
     opacity: 1;
   }
 
@@ -3916,24 +3943,28 @@
       z-index: 10;
       margin-top: 16px;
       padding: 10px 12px;
-      /* Warm amber glass — the deploy bar is the finale of the form, so it
-         stands apart from the cyan-tinted canvas with a sunset tint. The
-         green CTA still pops against it (complementary contrast). A
-         brighter top edge + inner highlight reads as a "lit" bar. */
-      background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--td-warning, #f59e0b) 22%, rgba(7, 10, 19, 0.78)) 0%,
-        color-mix(in srgb, var(--td-warning, #f59e0b) 10%, rgba(7, 10, 19, 0.9)) 55%,
-        color-mix(in srgb, var(--td-warning, #f59e0b) 4%, rgba(7, 10, 19, 0.94)) 100%
-      );
-      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 42%, transparent);
+      /* Neutral glass surface — the deploy bar is the finale of the form
+         and now matches the canvas chrome (section cards / banner) instead
+         of standing apart with a warm amber tint. A faint accent wash at
+         the bottom corner keeps it from reading as a flat slab; the green
+         CTA pops against it. The amber hue is reserved for the destructive
+         Reset confirm state only. */
+      background:
+        radial-gradient(circle at 90% 130%, color-mix(in srgb, var(--td-accent, #06b6d4) 11%, transparent) 0%, transparent 60%),
+        linear-gradient(
+          180deg,
+          rgba(22, 32, 56, 0.85) 0%,
+          rgba(10, 18, 36, 0.92) 55%,
+          rgba(7, 10, 19, 0.95) 100%
+        );
+      border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: var(--td-radius-lg, 16px);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 0 1px color-mix(in srgb, var(--td-warning, #f59e0b) 18%, transparent),
-        inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+        0 0 0 1px rgba(255, 255, 255, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     /* Unpinned — the bar stays at the bottom of the form and scrolls
@@ -3971,10 +4002,10 @@
       margin: 0;
       min-height: 44px;
       padding: 0 12px;
-      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 24%, transparent);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 10px;
-      background: color-mix(in srgb, var(--td-warning, #f59e0b) 8%, transparent);
-      color: color-mix(in srgb, var(--td-warning, #f59e0b) 68%, var(--td-text-primary, #f8fafc));
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--td-text-secondary, #94a3b8);
       font-family: 'Inter', system-ui, sans-serif;
       font-size: 11px;
       font-weight: 600;
@@ -3983,8 +4014,8 @@
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
     .td-sticky-reset:hover {
-      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 45%, transparent);
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.22);
       color: var(--td-text-primary, #f8fafc);
     }
     .td-sticky-reset:focus-visible {
@@ -4010,7 +4041,7 @@
       font-size: 10px;
       letter-spacing: 0.8px;
       text-transform: uppercase;
-      color: color-mix(in srgb, var(--td-warning, #f59e0b) 62%, var(--td-text-primary, #f8fafc));
+      color: var(--td-text-secondary, #94a3b8);
     }
 
     /* Pin toggle — full 44×44px touch target (AGENTS.md §6.2 / WCAG
@@ -4048,10 +4079,10 @@
       outline-offset: 2px;
     }
     .td-sticky-pin[aria-pressed="true"] {
-      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
-      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 45%, transparent);
-      color: var(--td-warning, #f59e0b);
-      box-shadow: 0 0 8px color-mix(in srgb, var(--td-warning, #f59e0b) 18%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+      color: var(--td-accent, #06b6d4);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
     }
 
     .td-sticky-deploy .td-deploy-btn {
@@ -4113,19 +4144,60 @@
       color: var(--td-success, #10b981);
     }
 
-    /* Ready-state glow — the bar signals "launchable" when all required
-       fields are complete (:has is already established in the repo).
-       Amber border turns to a warm gold + green CTA glow. */
+    /* Ready-state glow — the bar signals "tappable" when all required
+       fields are complete (the CTA flips from :disabled). A gentle green
+       pulse breathes on the neutral glass so the launchable state is
+       unmissable but calm; the CTA itself gains a stronger halo. */
+    @keyframes tdDeployReadyGlow {
+      0%, 100% {
+        border-color: color-mix(in srgb, var(--td-success, #10b981) 38%, transparent);
+        box-shadow:
+          0 -8px 32px rgba(0, 0, 0, 0.45),
+          0 0 16px color-mix(in srgb, var(--td-success, #10b981) 16%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      }
+      50% {
+        border-color: color-mix(in srgb, var(--td-success, #10b981) 58%, transparent);
+        box-shadow:
+          0 -8px 32px rgba(0, 0, 0, 0.45),
+          0 0 30px color-mix(in srgb, var(--td-success, #10b981) 36%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+    }
     .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
-      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 55%, transparent);
+      animation: tdDeployReadyGlow 2.2s ease-in-out infinite;
+    }
+    /* Boost the CTA halo only while the trip is launchable — the :hover
+       variant (same :has specificity, later in source) keeps the hover
+       glow strengthening on top of the boost. */
+    .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn {
       box-shadow:
-        0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 24px color-mix(in srgb, var(--td-warning, #f59e0b) 26%, transparent),
-        0 0 28px color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
+        0 4px 22px color-mix(in srgb, var(--td-success, #10b981) 55%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn:hover {
+      box-shadow:
+        0 6px 28px color-mix(in srgb, var(--td-success, #10b981) 62%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    }
+    /* One-shot ready-pop: pulses the green glow twice the moment the form
+       first becomes fully complete — replaces the old completion toast
+       (which floated over this bar). The persistent glow already marks
+       the tappable state; this emphasizes the milestone. */
+    .td-sticky-deploy.td-sticky-ready-pop {
+      animation: tdDeployReadyGlow 1.8s ease-out 2;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .td-sticky-pin { transition: none; }
+      .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
+        animation: none;
+        border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+        box-shadow:
+          0 -8px 32px rgba(0, 0, 0, 0.45),
+          0 0 20px color-mix(in srgb, var(--td-success, #10b981) 26%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      }
     }
 
     /* ── PR-TD.4: Readiness ring — matches mockup .td-readiness ───── */
@@ -4352,38 +4424,6 @@
       box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
     }
 
-    .td-when-summary {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--text-secondary, #94a3b8);
-      padding: 10px 14px;
-      border: 1px dashed rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.02);
-      cursor: pointer;
-      user-select: none;
-      min-height: 44px;
-      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-    }
-
-    .td-when-summary:hover {
-      border-color: rgba(255, 255, 255, 0.25);
-      background: rgba(255, 255, 255, 0.05);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-      color: var(--text-primary, #f8fafc);
-    }
-
-    .td-when-summary:focus-visible {
-      outline: 2px solid var(--td-accent, #06b6d4);
-      outline-offset: 2px;
-    }
-    .td-when-start { font-weight: 700; color: var(--text-primary, #f8fafc); }
-    .td-when-sep { color: var(--text-tertiary, #64748b); }
-    .td-when-duration { font-weight: 600; }
-    .td-when-relative { font-style: italic; color: var(--text-tertiary, #64748b); font-size: 11px; }
-
     /* ── Canonical picker popovers (Trip Start + Trip Duration CUSTOM) ─ */
     /* Each ⚙️ CUSTOM chip opens a floating popover anchored to its group
        (mockup .picker-popover shell): surface + blur + accent glow shadow,
@@ -4417,8 +4457,51 @@
       width: 300px;
     }
 
+    /* Start/End range picker popover — wider (7-day timeline + readout). */
+    #td-inline-range-picker {
+      width: 360px;
+    }
+
     .td-inline-picker[hidden] {
       display: none;
+    }
+
+    /* Start/End range pill — full-width accent row under the preset chips. */
+    .td-when-range-row {
+      margin-top: 10px;
+    }
+    .td-when-range-pill {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 8px;
+      display: flex;
+      align-items: center;
+      border-style: dashed;
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+      color: #67e8f9;
+    }
+    .td-when-range-pill:hover {
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 70%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    }
+    .td-when-range-pill .td-when-range-ico {
+      font-size: 14px;
+    }
+    .td-when-range-pill .td-when-range-val {
+      flex: 1;
+      text-align: left;
+      letter-spacing: 0.4px;
+      /* Range + duration + trip type on one line; ellipsis on narrow widths. */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .td-when-range-pill[aria-expanded="true"] {
+      border-style: solid;
+      border-color: var(--td-accent, #06b6d4);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     }
 
     .td-inline-picker.open {
@@ -4442,26 +4525,47 @@
        above later sibling sections (Details) while a popover is open so
        the popover is never painted underneath them. Same :has() pattern as
        the sticky-deploy ready glow below. */
-    #td-sec-when:has(.td-inline-picker.open) {
+    #td-sec-when:has(.td-inline-picker.open),
+    #td-sec-details:has(.td-inline-picker.open) {
       z-index: 5;
     }
 
-    .td-inline-combined {
+    /* Details picker pills (📏 Distance / ⚖️ Pack Weight) — the same
+       compact pill → popover pattern as the 📐 Start & End range pill.
+       The pickers are NOT embedded: the section shows the pill only and
+       the full picker pops over on tap. */
+    .td-detail-pill {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 8px;
       display: flex;
-      gap: 14px;
-      align-items: flex-start;
+      align-items: center;
+      min-height: 44px;
+      border-style: dashed;
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+      color: #67e8f9;
     }
-
-    .td-inline-cal {
-      flex: 1.4;
-      min-width: 0;
+    .td-detail-pill:hover {
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 70%, transparent);
+      background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
     }
-
-    .td-inline-time {
+    .td-detail-pill .td-detail-pill-ico {
+      font-size: 14px;
+    }
+    .td-detail-pill .td-detail-pill-val {
       flex: 1;
+      text-align: left;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       min-width: 0;
-      border-left: 1px solid rgba(255, 255, 255, 0.08);
-      padding-left: 14px;
+    }
+    .td-detail-pill[aria-expanded="true"] {
+      border-style: solid;
+      border-color: var(--td-accent, #06b6d4);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     }
 
     /* Keep the canonical panels from overflowing their popover columns. */
@@ -4471,19 +4575,12 @@
       width: 100%;
     }
 
-    .td-inline-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
     @media (max-width: 640px) {
       /* Bottom-sheet popovers on phones (full width, scrollable). */
       .td-inline-picker,
-      #td-inline-duration-picker {
+      #td-inline-distance-picker,
+      #td-inline-weight-picker,
+      #td-inline-range-picker {
         position: fixed;
         left: 12px;
         right: 12px;
@@ -4493,15 +4590,6 @@
         max-width: none;
         max-height: 70vh;
         overflow-y: auto;
-      }
-      .td-inline-combined {
-        flex-direction: column;
-      }
-      .td-inline-time {
-        border-left: none;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
-        padding-left: 0;
-        padding-top: 12px;
       }
     }
 
@@ -4893,6 +4981,7 @@
     'designer.details.title': { en: 'Details', es: 'Detalles' },
     'designer.details.name': { en: 'Trip Name', es: 'Nombre del viaje' },
     'designer.details.distance': { en: 'Distance', es: 'Distancia' },
+    'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
     'designer.details.notes': { en: 'Notes', es: 'Notas' },
     'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
 

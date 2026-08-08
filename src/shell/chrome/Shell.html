@@ -196,6 +196,13 @@
   #shell-canvas {
     grid-area: canvas;
     overflow: auto;
+    /* Disable CSS scroll anchoring on the canvas scroller. Without this,
+       collapsing a section inside a view (e.g. the Trip Designer's
+       Details section) makes the browser pick an anchor node below the
+       collapse (the sticky deploy bar) and silently shift the whole
+       scrollport — every section above appears to "move down". Anchoring
+       off keeps collapses a pure local reflow. */
+    overflow-anchor: none;
   }
 
   #shell-inspector {

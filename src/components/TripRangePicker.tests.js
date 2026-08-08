@@ -1,0 +1,362 @@
+/**
+ * TripRangePicker.tests.js — canonical Start/End range picker.
+ * =====================================================================
+ * Covers:
+ *   1. Pure helpers — ISO↔minutes, duration days, short formatting.
+ *   2. getHtml — prefixed ids, readout, bar + handles + day markers,
+ *      day labels, toggle, two preset rows, Cancel/Confirm footer.
+ *   3. init — start presets (now/today/tomorrow/+2d), duration presets
+ *      (quick/daytrip/weekend/3day), keyboard handle steps, confirm →
+ *      { startDate, endDate, durationDays }, cancel, setValue, destroy.
+ *
+ * Run: node src/components/TripRangePicker.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+const SRC = fs.readFileSync(path.join(__dirname, 'TripRangePicker.mjs'), 'utf8');
+
+// ─── Mock DOM ─────────────────────────────────────────────────────────
+function makeMockNode(doc, fingerprint) {
+  const html = doc._html || '';
+  const fpIdx = html.indexOf(fingerprint);
+  const _attrs = {};
+  if (fpIdx !== -1) {
+    const tagEnd = html.indexOf('>', fpIdx);
+    if (tagEnd !== -1) {
+      const openTag = html.substring(fpIdx, tagEnd);
+      const attrRe = /([a-z0-9-]+)\s*=\s*["']([^"']*)["']/gi;
+      let am;
+      while ((am = attrRe.exec(openTag)) !== null) _attrs[am[1].toLowerCase()] = am[2];
+    }
+  }
+  return {
+    _attrs,
+    _text: '',
+    _value: '',
+    _clickHandlers: {},
+    _style: {},
+    _children: [],
+    dataset: {},
+    addEventListener(type, fn) {
+      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+      this._clickHandlers[type].push(fn);
+    },
+    setAttribute(n, v) { this._attrs[n] = String(v); },
+    getAttribute(n) { return this._attrs[n] || null; },
+    removeAttribute(n) { delete this._attrs[n]; },
+    set innerHTML(v) { this._text = String(v); },
+    get innerHTML() { return this._text; },
+    set textContent(v) { this._text = String(v); },
+    get textContent() { return this._text; },
+    set value(v) { this._value = String(v); },
+    get value() { return this._value; },
+    set style(v) { this._style = v; },
+    get style() { return this._style; },
+    appendChild(n) { this._children.push(n); return n; },
+    classList: {
+      _set: {},
+      add(c) { this._set[c] = true; },
+      remove(c) { delete this._set[c]; },
+      toggle(c, on) { const e = (on !== undefined) ? !!on : !this._set[c]; if (e) this._set[c] = true; else delete this._set[c]; return e; },
+      contains(c) { return !!this._set[c]; },
+    },
+    getBoundingClientRect() { return { left: 0, width: 1000, top: 0, height: 36 }; },
+    scrollIntoView() {},
+    closest() { return null; },
+  };
+}
+
+function makeMockNodeFromTag(doc, openTag, key) {
+  const _attrs = {};
+  const attrRe = /([a-z0-9-]+)\s*=\s*["']([^"']*)["']/gi;
+  let am;
+  while ((am = attrRe.exec(openTag)) !== null) _attrs[am[1].toLowerCase()] = am[2];
+  const node = makeMockNode(doc, key);
+  node._attrs = _attrs;
+  if (_attrs.class) {
+    _attrs.class.split(/\s+/).forEach((c) => { if (c) node.classList._set[c] = true; });
+  }
+  return node;
+}
+
+function buildSandbox(html) {
+  const doc = {
+    _html: html,
+    _cache: {},
+    _events: {},
+    addEventListener(type, fn) {
+      if (!this._events[type]) this._events[type] = [];
+      this._events[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = this._events[type];
+      if (!arr) return;
+      const i = arr.indexOf(fn);
+      if (i !== -1) arr.splice(i, 1);
+    },
+    createElement(tag) {
+      return {
+        tagName: String(tag).toUpperCase(),
+        _attrs: {},
+        style: {},
+        className: '',
+        _children: [],
+        setAttribute(n, v) { this._attrs[n] = String(v); },
+        getAttribute(n) { return this._attrs[n] || null; },
+        appendChild(n) { this._children.push(n); return n; },
+        textContent: '',
+        classList: {
+          _set: {},
+          add(c) { this._set[c] = true; },
+          remove(c) { delete this._set[c]; },
+          toggle(c, on) { const e = (on !== undefined) ? !!on : !this._set[c]; if (e) this._set[c] = true; else delete this._set[c]; return e; },
+          contains(c) { return !!this._set[c]; },
+        },
+      };
+    },
+    getElementById(id) {
+      const fp = 'id="' + id + '"';
+      if (this._html.indexOf(fp) === -1) return null;
+      if (this._cache[fp]) return this._cache[fp];
+      const node = makeMockNode(this, fp);
+      this._cache[fp] = node;
+      return node;
+    },
+    querySelector(selector) {
+      // '#prefix-root .trng-custom[data-row="start"]' style.
+      const m = /^#([a-z0-9-]+)\s+\.([a-z0-9-]+)(\[data-row="([^"]+)"\])?$/.exec(selector);
+      if (!m) return null;
+      const rootFp = 'id="' + m[1] + '"';
+      if (this._html.indexOf(rootFp) === -1) return null;
+      const cls = m[2];
+      const rowAttr = m[4];
+      const re = /class="([^"]*)"/g;
+      let cm;
+      while ((cm = re.exec(this._html)) !== null) {
+        const classes = cm[1].split(/\s+/);
+        if (classes.indexOf(cls) === -1) continue;
+        if (rowAttr) {
+          const tagStart = this._html.lastIndexOf('<', cm.index);
+          const tagEnd = this._html.indexOf('>', cm.index);
+          const openTag = this._html.substring(tagStart, tagEnd + 1);
+          if (openTag.indexOf('data-row="' + rowAttr + '"') === -1) continue;
+        }
+        const key = '__q_' + cm.index;
+        if (this._cache[key]) return this._cache[key];
+        const tagStart = this._html.lastIndexOf('<', cm.index);
+        const tagEnd = this._html.indexOf('>', cm.index);
+        const openTag = this._html.substring(tagStart, tagEnd + 1);
+        const n = makeMockNodeFromTag(this, openTag, key);
+        this._cache[key] = n;
+        return n;
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      // '#prefix-root .trng-preset' (+ optional [data-row="x"]).
+      const m = /^#([a-z0-9-]+)\s+\.([a-z0-9-]+)(\[data-row="([^"]+)"\])?$/.exec(selector);
+      if (!m) return [];
+      const rootFp = 'id="' + m[1] + '"';
+      const ridx = this._html.indexOf(rootFp);
+      if (ridx === -1) return [];
+      const cls = m[2];
+      const rowAttr = m[4];
+      const out = [];
+      const re = /class="([^"]*)"/g;
+      let cm;
+      while ((cm = re.exec(this._html)) !== null) {
+        if (cm.index < ridx) continue;
+        const classes = cm[1].split(/\s+/);
+        if (classes.indexOf(cls) === -1) continue;
+        if (rowAttr) {
+          const tagStart = this._html.lastIndexOf('<', cm.index);
+          const tagEnd = this._html.indexOf('>', cm.index);
+          const openTag = this._html.substring(tagStart, tagEnd + 1);
+          if (openTag.indexOf('data-row="' + rowAttr + '"') === -1) continue;
+        }
+        const tagStart = this._html.lastIndexOf('<', cm.index);
+        const tagEnd = this._html.indexOf('>', cm.index);
+        if (tagStart === -1 || tagEnd === -1) continue;
+        const openTag = this._html.substring(tagStart, tagEnd + 1);
+        const key = '__node_' + cm.index;
+        if (this._cache[key]) out.push(this._cache[key]);
+        else {
+          const n = makeMockNodeFromTag(this, openTag, key);
+          this._cache[key] = n;
+          out.push(n);
+        }
+      }
+      out.forEach = Array.prototype.forEach.bind(out);
+      return out;
+    },
+  };
+  const sb = { console, setTimeout, clearTimeout, Date, document: doc, window: { document: doc } };
+  vm.createContext(sb);
+  return { sandbox: sb, doc };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('TripRangePicker: source is include-pipeline safe (no imports/exports)', (t) => {
+    t.assert(!/^\s*import\s+/m.test(SRC), 'no import statements');
+    t.assert(!/^\s*export\s+/m.test(SRC), 'no export statements');
+    t.assert(/window\.globalGetTripRangePickerHtml\s*=/.test(SRC), 'getHtml attached to window');
+    t.assert(/window\.globalInitTripRangePicker\s*=/.test(SRC), 'init attached to window');
+    t.assert(/window\.globalDestroyTripRangePicker\s*=/.test(SRC), 'destroy attached to window');
+  });
+
+  await tester.group('pure helpers: ISO↔minutes, duration days, short format', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    // Minutes-of-day for a date 2 days out at 06:15.
+    const now = new Date();
+    const twoDaysOut = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 6, 15);
+    const mins = w._tripRangeMinutesOf(twoDaysOut.getFullYear() + '-' +
+      String(twoDaysOut.getMonth() + 1).padStart(2, '0') + '-' +
+      String(twoDaysOut.getDate()).padStart(2, '0') + 'T06:15');
+    t.assert(Math.abs(mins - (2 * 1440 + 6 * 60 + 15)) < 5,
+      'minutesOf(2 days out 06:15) ≈ 2d+375m (got ' + mins + ')');
+
+    // Round trip: ISO(mins) parses back to the same day-of-week/time.
+    const iso = w._tripRangeISO(mins);
+    const back = w._tripRangeMinutesOf(iso);
+    t.assert(Math.abs(back - mins) < 2, 'ISO(minutesOf(x)) round-trips (got ' + back + ' vs ' + mins + ')');
+
+    const dur = w._tripRangeDurationDays;
+    t.assert(Math.abs(dur('2026-08-08T06:00', '2026-08-09T18:00') - 1.5) < 0.01,
+      '36h range → 1.5 days');
+    t.assert(dur('2026-08-08T18:00', '2026-08-08T06:00') === 0, 'end before start → 0');
+
+    const fmt = w._tripRangeFormatShort;
+    t.assert(/^\+2d 06:15$/.test(fmt('2026-08-10T06:15')) || /^\+2d \d\d:15$/.test(fmt('2026-08-10T06:15')),
+      'short format labels +2d HH:MM');
+  });
+
+  await tester.group('getHtml: readout, bar + handles, day labels, presets, footer', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    const html = w.globalGetTripRangePickerHtml({ prefix: 'trng', label: 'Start & End' });
+    t.assert(html.indexOf('id="trng-root"') !== -1, 'root id prefixed');
+    t.assert(html.indexOf('id="trng-start-val"') !== -1 && html.indexOf('id="trng-end-val"') !== -1
+      && html.indexOf('id="trng-dur-val"') !== -1, 'readout (Start · End · Duration) present');
+    t.assert(html.indexOf('id="trng-handle-start"') !== -1 && html.indexOf('id="trng-handle-end"') !== -1,
+      'dual handles present with role="slider"');
+    t.assert(html.indexOf('id="trng-markers"') !== -1 && html.indexOf('id="trng-day-labels"') !== -1,
+      'day markers + labels present');
+    t.assert((html.match(/data-row="start"/g) || []).length === 5, '5 start presets');
+    t.assert((html.match(/data-row="duration"/g) || []).length === 5, '5 duration presets');
+    t.assert(html.indexOf('id="trng-toggle"') !== -1, 'Quick select toggle present');
+    t.assert(html.indexOf('id="trng-cancel"') !== -1 && html.indexOf('id="trng-confirm"') !== -1,
+      'Cancel/Confirm footer present');
+  });
+
+  await tester.group('init: presets, keyboard, confirm/cancel, range API', (t) => {
+    const sb = buildSandbox('');
+    vm.runInContext(SRC, sb.sandbox);
+    const w = sb.sandbox.window;
+
+    sb.doc._html = w.globalGetTripRangePickerHtml({ prefix: 'rg', label: 'Start & End' });
+    const changes = [];
+    const confirms = [];
+    let cancelled = false;
+    const api = w.globalInitTripRangePicker('rg', {
+      onChange: (r) => changes.push(r),
+      onConfirm: (r) => confirms.push(r),
+      onCancel: () => { cancelled = true; },
+    }, {});
+
+    // (a) Defaults: start ≈ now, end = sunset → duration ≈ 14h.
+    const v0 = api.getValue();
+    t.assert(!!v0.startDate && !!v0.endDate, 'default range has start + end');
+    t.assert(v0.durationDays > 0 && v0.durationDays < 1, 'default day-trip duration < 1d (got ' + v0.durationDays + ')');
+
+    // (b) Start preset: Tomorrow (sunrise next day).
+    const startBtns = sb.doc.querySelectorAll('#rg-root .trng-preset[data-row="start"]');
+    const tomorrow = startBtns.filter((n) => n.getAttribute('data-key') === 'tomorrow')[0];
+    tomorrow._clickHandlers.click[0]({});
+    const v1 = api.getValue();
+    const sDate = new Date(v1.startDate);
+    t.assert(sDate.getDate() !== new Date().getDate() || sDate.getTime() > new Date().getTime(),
+      'Tomorrow preset moves start to the next day');
+
+    // (c) Duration preset: Weekend (next day sunset) after a today start.
+    const todayBtn = startBtns.filter((n) => n.getAttribute('data-key') === 'today')[0];
+    todayBtn._clickHandlers.click[0]({});
+    const durBtns = sb.doc.querySelectorAll('#rg-root .trng-preset[data-row="duration"]');
+    const weekend = durBtns.filter((n) => n.getAttribute('data-key') === 'weekend')[0];
+    weekend._clickHandlers.click[0]({});
+    const v2 = api.getValue();
+    t.assert(v2.durationDays >= 1 && v2.durationDays <= 2.1,
+      'Weekend preset → 1–2 days (got ' + v2.durationDays + ')');
+    t.assert(changes.length >= 2, 'preset clicks emit onChange');
+
+    // (d) Keyboard: start handle ArrowRight steps +15min.
+    const sHandle = sb.doc.getElementById('rg-handle-start');
+    const before = api.getValue().startDate;
+    sHandle._clickHandlers.keydown[0]({ key: 'ArrowRight', shiftKey: false, preventDefault() {} });
+    const after = api.getValue().startDate;
+    t.assert(new Date(after).getTime() > new Date(before).getTime(),
+      'ArrowRight advances the start handle');
+
+    // (e) Confirm emits the range object.
+    const confirmBtn = sb.doc.getElementById('rg-confirm');
+    confirmBtn._clickHandlers.click[0]({});
+    t.assert(confirms.length === 1 && confirms[0].startDate && confirms[0].endDate
+      && typeof confirms[0].durationDays === 'number',
+      'Confirm emits { startDate, endDate, durationDays }');
+
+    // (f) Cancel emits onCancel.
+    const cancelBtn = sb.doc.getElementById('rg-cancel');
+    cancelBtn._clickHandlers.click[0]({});
+    t.assert(cancelled, 'Cancel triggers onCancel');
+
+    // (g) setValue seeds start + duration (date within the 7-day window).
+    const d = new Date();
+    d.setDate(d.getDate() + 2);
+    const seedISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0') + 'T07:00';
+    api.setValue({ startDate: seedISO, durationDays: 2 });
+    const v3 = api.getValue();
+    t.assert(v3.startDate.indexOf(seedISO.substring(0, 10)) === 0, 'setValue seeds the start date');
+    t.assert(v3.durationDays === 2, 'setValue seeds duration (got ' + v3.durationDays + ')');
+
+    // (h) destroy cleans up.
+    api.destroy();
+    t.assert(true, 'destroy runs without throwing');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => { process.exit(ok ? 0 : 1); });

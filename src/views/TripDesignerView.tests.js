@@ -119,11 +119,10 @@ function buildMockCanvas() {
         return node;
       }
       // Combined class + attr selectors: .td-when-chip[data-start-segment="x"]
-      // / .td-when-chip[data-duration-days="x"] — tdSetStartChipExpanded +
-      // tdSetDurationChipExpanded mirror the popover state onto the exact
-      // ⚙️ CUSTOM trigger chip, so they must resolve to the SAME node the
-      // tests hold (the generic class branch below would return the first
-      // .td-when-chip instead).
+      // / .td-when-chip[data-duration-days="x"] — tdSetStartSegment +
+      // tdSyncWhenChips mirror selection onto the exact chip, so they must
+      // resolve to the SAME node the tests hold (the generic class branch
+      // below would return the first .td-when-chip instead).
       const chipAttrMatch = /^\.td-when-chip\[(data-start-segment|data-duration-days)="([^"]+)"\]$/.exec(selector);
       if (chipAttrMatch) {
         const attr = chipAttrMatch[1];
@@ -186,14 +185,14 @@ function buildMockCanvas() {
           else { const n = makeMockNode(canvas, fp); canvas._nodeCache[fp] = n; results.push(n); }
         }
       } else if (/^\.td-when-chip\[data-start-segment\]$/.test(selector)) {
-        // When-section Trip Start chips (NOW/TODAY/TOMORROW/+2/CUSTOM) —
-        // used by tdSetStartSegment + tdSyncWhenChips.
-        const re = /data-start-segment="(custom|now|today|tomorrow|\+2)"/g;
+        // When-section Trip Start chips (NOW/TODAY/TOMORROW/+2) — used by
+        // tdSetStartSegment + tdSyncWhenChips. The ⚙️ CUSTOM chip is gone.
+        const re = /data-start-segment="(now|today|tomorrow|\+2)"/g;
         pushAll(re, function (m) { return 'data-start-segment="' + m[1] + '"'; });
       } else if (/^\.td-when-chip\[data-duration-days\]$/.test(selector)) {
-        // When-section Trip Duration chips (0.25/1/2/3/CUSTOM) —
-        // used by tdSetDuration + tdSyncWhenChips.
-        const re = /data-duration-days="(custom|0\.25|1|2|3)"/g;
+        // When-section Trip Duration chips (0.25/1/2/3) — used by
+        // tdSetDuration + tdSyncWhenChips. The ⚙️ CUSTOM chip is gone.
+        const re = /data-duration-days="(0\.25|1|2|3)"/g;
         pushAll(re, function (m) { return 'data-duration-days="' + m[1] + '"'; });
       } else if (/^\.td-insp-summary-row\[data-field\]$/.test(selector)) {
         // Trip Summary rows (canvas-side mirror) — the progressive-
@@ -314,8 +313,12 @@ function makeMockNode(canvas, fingerprint) {
       contains(c) { return !!this._set[c]; },
     },
     getBoundingClientRect() { return { left: 0, width: 100, top: 0, height: 6 }; },
-    // tdWireSummaryRowClicks calls scrollIntoView on the target section.
-    scrollIntoView() {},
+    // tdWireSummaryRowClicks + the post-pick reveal scroll the target
+    // section into view — record calls so tests can assert the scroll.
+    scrollIntoView(opts) {
+      if (!this._scrollIntoViewCalls) this._scrollIntoViewCalls = [];
+      this._scrollIntoViewCalls.push(opts || null);
+    },
     _patchText(v) {
       const html = canvas._innerHTML;
       const fpIdx = html.indexOf(this._fingerprint);
@@ -381,12 +384,13 @@ function buildSandbox(opts) {
     prompt() { return opts.promptValue !== undefined ? opts.promptValue : null; },
     addEventListener() {},
 
-    // Canonical inline-picker stubs (TripDatePicker / TripTimePicker /
-    // TripDurationPicker). The designer mounts them lazily when a CUSTOM
-    // chip is tapped; the stubs keep the mount + interactions testable
-    // without loading the real component sources (src/components/Trip*.mjs).
-    // Registered apis are exposed on win._tripInlinePickers[prefix] so a
-    // test can patch getValue() before hitting ✓ Apply.
+    // Canonical picker stubs (TripDatePicker / TripTimePicker /
+    // TripDurationPicker / TripRangePicker / TripDistancePicker). The
+    // designer mounts them lazily (range pill tap, distance host); the
+    // stubs keep the mount + interactions testable without loading the
+    // real component sources (src/components/Trip*.mjs). Registered apis
+    // are exposed on win._tripInlinePickers[prefix] so a test can patch
+    // getValue() / hit cbs.onConfirm() directly.
     globalGetTripDatePickerHtml() { return ''; },
     globalInitTripDatePicker(prefix, cbs, opts) {
       const api = {
@@ -422,6 +426,53 @@ function buildSandbox(opts) {
       return api;
     },
     globalDestroyTripDurationPicker() {},
+    globalGetTripRangePickerHtml() { return ''; },
+    globalInitTripRangePicker(prefix, cbs, opts) {
+      const api = {
+        getValue() {
+          const v = (opts && opts.value) || {};
+          return {
+            startDate: v.startDate || ((opts && opts.initial && opts.initial.startDate) || null),
+            durationDays: typeof v.durationDays === 'number' ? v.durationDays
+              : ((opts && opts.initial && typeof opts.initial.durationDays === 'number')
+                ? opts.initial.durationDays : 0.25),
+          };
+        },
+        setValue(v) { api._lastValue = v; if (opts) opts.value = v; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripRangePicker() {},
+    globalGetTripDistancePickerHtml() { return ''; },
+    globalInitTripDistancePicker(prefix, cbs, opts) {
+      const api = {
+        getValue() {
+          return typeof api._lastValue === 'number' ? api._lastValue
+            : (typeof opts.initial === 'number' ? opts.initial : 0);
+        },
+        setValue(v) { api._lastValue = v; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripDistancePicker() {},
+    globalGetTripWeightPickerHtml() { return ''; },
+    globalInitTripWeightPicker(prefix, cbs, opts) {
+      const api = {
+        getValue() {
+          return typeof api._lastValue === 'number' ? api._lastValue
+            : (typeof opts.initial === 'number' ? opts.initial : 0);
+        },
+        setValue(v) { api._lastValue = v; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripWeightPicker() {},
   };
 
   const canvas = buildMockCanvas();
@@ -628,6 +679,23 @@ async function runTests() {
   });
 
   // Group 3 — Mount fills the canvas with header + 4 sections.
+  await tester.group('TripDesignerView.html: section collapse disables CSS scroll anchoring', (t) => {
+    // Collapsing a lower section (e.g. When) must NOT shift the sections
+    // above it: browser scroll anchoring picks an anchor below the
+    // collapsing body and moves the whole scroll position, which reads as
+    // "every section moved down". The collapse rules must carry
+    // overflow-anchor: none on the forms column and its sections.
+    t.assert(/overflow-anchor\s*:\s*none/.test(htmlSrc),
+      'collapse CSS disables scroll anchoring (overflow-anchor: none present)');
+    const collapseIdx = htmlSrc.indexOf('Section Collapse Rules');
+    const anchorIdx = htmlSrc.indexOf('overflow-anchor: none');
+    t.assert(collapseIdx !== -1 && anchorIdx !== -1 && anchorIdx > collapseIdx,
+      'overflow-anchor: none lives in the Section Collapse Rules block');
+    t.assert(/td-canvas-forms\s*\.td-form-section\s*{\s*overflow-anchor\s*:\s*none/.test(htmlSrc) ||
+             /\.td-canvas-forms\s*,\s*[\. ]td-canvas-forms\s*\.td-form-section/.test(htmlSrc),
+      'overflow-anchor applies to both the forms column and the sections');
+  });
+
   await tester.group('globalMountTripDesignerView: fills canvas with header + 4 sections', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -642,12 +710,14 @@ async function runTests() {
     // P3.5-refresh: the primary CREATE TRIP button id is #td-btn-deploy-sticky
     // (the legacy #td-btn-create was removed with the sticky-deploy header).
     t.assert(sb.canvas.querySelector('#td-btn-deploy-sticky') !== null, 'CREATE TRIP button present');
-    // The When summary bar reflects the override start date — the old
-    // #td-panel-start-date input was removed with the timing drawer.
-    const whenStart = sb.canvas.querySelector('[data-bind="when-start"]');
-    t.assert(whenStart !== null, 'when-summary start element exists');
-    t.assert(whenStart && whenStart.textContent === 'Aug 14, 06:00',
-      'when-summary seeded from the override (got ' + (whenStart && whenStart.textContent) + ')');
+    // The 📐 range pill reflects the override start date (the When summary
+    // bar + the old #td-panel-start-date input are gone).
+    t.assert(sb.canvas.querySelector('[data-bind="when-start"]') === null,
+      'when-summary start element removed');
+    const pillVal = sb.canvas.querySelector('#td-range-val');
+    t.assert(pillVal !== null, 'range pill label element exists');
+    t.assert(pillVal && pillVal.textContent.indexOf('Aug 14, 06:00') !== -1,
+      'range pill seeded from the override (got ' + (pillVal && pillVal.textContent) + ')');
   });
 
   // Group 4 — Locale folding.
@@ -817,24 +887,28 @@ async function runTests() {
   });
 
   // Group 7 — Duration interaction: preset chips (0.25/1/2/3) set
-  // state.durationDays directly; the ⚙️ CUSTOM chip toggles the inline
-  // canonical TripDurationPicker (which confirms through the same
-  // tdSetDuration path — the old timing-panel slider is gone).
-  await tester.group('duration chips + inline duration picker (CUSTOM)', (t) => {
+  // state.durationDays directly. The ⚙️ CUSTOM duration chip + inline
+  // TripDurationPicker are GONE (mockup decision): precise durations are
+  // set through the 📐 Start & End range pill (canonical TripRangePicker,
+  // Group 16), which writes BOTH startDate and durationDays.
+  await tester.group('duration preset chips set state.durationDays (no CUSTOM chip)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
-    // (a) Markup: preset chips + the hidden inline duration host.
+    // (a) Markup: preset chips present; CUSTOM chip + inline host gone.
     for (const days of ['0.25', '1', '2', '3']) {
       t.assert(sb.canvas.querySelector('[data-duration-days="' + days + '"]') !== null,
         'duration chip with data-duration-days="' + days + '" present');
     }
-    const host = sb.canvas.querySelector('#td-inline-duration-picker');
-    t.assert(host !== null, 'inline duration picker host exists');
-    t.assert(host.getAttribute('hidden') !== null, 'inline duration host starts hidden');
+    t.assert(sb.canvas.querySelector('[data-duration-days="custom"]') === null,
+      'CUSTOM duration chip removed');
+    t.assert(sb.canvas.querySelector('#td-inline-duration-picker') === null,
+      'inline duration picker host removed (replaced by the range pill)');
+    t.assert(sb.canvas.querySelector('#td-range-pill') !== null,
+      'Start & End range pill present');
 
     // (b) Preset chip click → state.durationDays.
     const dayTrip = sb.canvas.querySelector('[data-duration-days="1"]');
@@ -842,27 +916,14 @@ async function runTests() {
     let st = sb.sandbox.window.__tripDesignerState;
     t.assert(st.durationDays === 1, 'Day Trip click → durationDays=1 (got ' + st.durationDays + ')');
 
-    // (c) CUSTOM toggles the inline host + mounts the canonical component.
-    const customChip = sb.canvas.querySelector('[data-duration-days="custom"]');
-    click(customChip);
-    t.assert(host.getAttribute('hidden') === null, 'CUSTOM opens the inline duration picker');
-    const durHost = sb.canvas.querySelector('#td-inline-duration-host');
-    t.assert(durHost && durHost.getAttribute('data-mounted') === '1',
-      'canonical duration picker mounted into the inline host');
-    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-duration'],
-      'duration picker instance registered (prefix td-inline-duration)');
-
-    // (d) CUSTOM again closes it.
-    click(customChip);
-    t.assert(host.getAttribute('hidden') !== null, 'CUSTOM toggles the inline duration picker closed');
-
-    // (e) Confirm path: the component's onConfirm(days) → tdSetDuration →
-    //     state.durationDays + the host closes.
-    click(customChip);
-    sb.win._tripInlinePickers['td-inline-duration'].cbs.onConfirm(4);
-    st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 4, 'duration Confirm → durationDays=4 (got ' + st.durationDays + ')');
-    t.assert(host.getAttribute('hidden') !== null, 'duration Confirm closes the inline picker');
+    // (c) A non-preset duration (e.g. the range picker's 1.5d) leaves no
+    //     preset chip pressed — no CUSTOM fallback chip exists anymore.
+    st.durationDays = 1.5;
+    sb.sandbox.tdSyncWhenChips(sb.canvas);
+    const pressed = sb.canvas.querySelectorAll('.td-when-chip[data-duration-days]')
+      .filter((n) => n.getAttribute('aria-pressed') === 'true').length;
+    t.assert(pressed === 0,
+      'non-preset duration leaves no duration chip pressed (got ' + pressed + ')');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
@@ -975,14 +1036,19 @@ async function runTests() {
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     t.assert(parsed >= todayStart.getTime(),
       'default start is today or later (got ' + st.startDate + ' → ' + new Date(parsed).toISOString() + ')');
-    const whenStart = sb.canvas.querySelector('[data-bind="when-start"]');
-    t.assert(whenStart && whenStart.textContent !== '—',
-      'when-summary shows a formatted default start (got ' + (whenStart && whenStart.textContent) + ')');
-    // Inline canonical picker hosts exist for the CUSTOM chips (and the
+    const pillVal2 = sb.canvas.querySelector('#td-range-val');
+    t.assert(pillVal2 && pillVal2.textContent.indexOf('Start & End') === -1
+      && pillVal2.textContent.indexOf('·') !== -1,
+      'range pill shows a formatted default plan (got ' + (pillVal2 && pillVal2.textContent) + ')');
+    // The 📐 Start/End range pill + inline range host exist (the two ⚙️
+    // CUSTOM chips + inline start/duration pickers are gone, and the
     // right-side timing panel is fully removed).
-    t.assert(sb.canvas.querySelector('#td-inline-start-picker') !== null
-      && sb.canvas.querySelector('#td-inline-duration-picker') !== null,
-      'inline start + duration picker hosts present');
+    t.assert(sb.canvas.querySelector('#td-range-pill') !== null
+      && sb.canvas.querySelector('#td-inline-range-picker') !== null,
+      'range pill + inline range picker host present');
+    t.assert(sb.canvas.querySelector('#td-inline-start-picker') === null
+      && sb.canvas.querySelector('#td-inline-duration-picker') === null,
+      'inline start/duration picker hosts removed');
     t.assert(sb.canvas.querySelector('#td-timing-panel') === null,
       'right-side timing panel removed');
     t.assert(!/id="td-date-hint"/.test(mjsSrc), 'td-date-hint markup removed');
@@ -1309,19 +1375,20 @@ async function runTests() {
         'reset: durationDays blank — no 4d/0.25d prefill (got: ' + stF.durationDays + ')');
       t.assert(!stF.tripName, 'reset: tripName blank (no auto-generated name)');
       t.assert(stF.distance === 0, 'reset: distance zeroed (got: ' + stF.distance + ')');
+      t.assert(stF.packWeight === 0, 'reset: pack weight zeroed (got: ' + stF.packWeight + ')');
       t.assert(!stF.notes, 'reset: notes blank');
       // DOM mirrors the blank state.
       const nameIn13 = sb13.canvas.querySelector('#td-trip-name');
       t.assert(nameIn13 && nameIn13.value === '', 'reset: trip-name input cleared');
-      const distVal13 = sb13.canvas.querySelector('#td-distance-val');
-      t.assert(distVal13 && distVal13.textContent === '0 km',
-        'reset: distance hero shows 0 km (got: ' + (distVal13 && distVal13.textContent) + ')');
-      const durSum13 = sb13.canvas.querySelector('[data-bind="when-duration"]');
-      t.assert(durSum13 && durSum13.textContent === '\u2014',
-        'reset: When summary duration shows — not a Quick Trip/4d prefill (got: ' + (durSum13 && durSum13.textContent) + ')');
-      const startSum13 = sb13.canvas.querySelector('[data-bind="when-start"]');
-      t.assert(startSum13 && startSum13.textContent === '\u2014',
-        'reset: When summary start shows — (no now/date prefill, got: ' + (startSum13 && startSum13.textContent) + ')');
+      const distPill13 = sb13.canvas.querySelector('#td-distance-pill-val');
+      t.assert(distPill13 && distPill13.textContent === 'No distance set',
+        'reset: distance pill shows the empty state (got: ' + (distPill13 && distPill13.textContent) + ')');
+      const wtPill13 = sb13.canvas.querySelector('#td-weight-pill-val');
+      t.assert(wtPill13 && wtPill13.textContent === 'No pack weight set',
+        'reset: weight pill shows the empty state (got: ' + (wtPill13 && wtPill13.textContent) + ')');
+      const pill13 = sb13.canvas.querySelector('#td-range-val');
+      t.assert(pill13 && pill13.textContent === 'Start & End',
+        'reset: range pill shows Start & End (blank slate, got: ' + (pill13 && pill13.textContent) + ')');
     } else {
       t.assert(true, '__tripDesignerState not exposed — blank-slate checks skipped');
     }
@@ -1575,6 +1642,133 @@ async function runTests() {
       'relax chip: When stays collapsed (smart start date filled)');
   });
 
+  // Group 23a3 — Suggested chips are PERSONALIZED (user request): with trip
+  // history + saved routes + favourite places present, each chip's
+  // destination comes from the saved pool, durations are nudged toward the
+  // user's average trip length, the user's common crew replaces the
+  // hardcoded crews, and the description regenerates from the applied
+  // values. Without that data the chips render exactly as before (covered
+  // by the groups above).
+  await tester.group('suggested chips personalized: history durations/crew + route/favourite destinations', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Trip history: 3× hike trips averaging 4 days with crew 'alex,sam'
+    // (topActivity 'hike', avgDuration 4, topCrew 'alex,sam').
+    sb.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+      { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex,sam' } },
+      { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex,sam' } },
+      { missionParams: { activity: 'hike', durationDays: 4, crew: 'alex,sam' } }
+    ]));
+    // Saved routes (2) + a favourite place form the destination pool.
+    sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
+      { id: 'r1', name: 'River Loop', distance: 42 },
+      { id: 'r2', name: 'Ridge Ramble', distance: 28 }
+    ]));
+    sb.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
+      { id: 'f1', name: 'Alpine Meadow' }
+    ]));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chips = (container && container._children) || [];
+    t.assert(chips.length === 4, '4 suggested chips render with personalization data present');
+    // Chips sort with the user's top activity (hike) first: challenge,
+    // scenic, expedition, then relax. Pool order: River Loop, Ridge
+    // Ramble, Alpine Meadow — the 4th chip (relax) keeps its static dest.
+    const byId = {};
+    chips.forEach(function (c) {
+      const id = c.getAttribute && c.getAttribute('data-suggested');
+      if (id) byId[id] = c;
+    });
+    // challenge: base 1d/15km → tuned to 2d; dest = River Loop (42km →
+    // rounded 40); desc regenerated from the applied values.
+    const challenge = byId['challenge'];
+    t.assert(challenge, 'challenge chip rendered');
+    if (challenge) {
+      const desc = challenge._children && challenge._children[2] && challenge._children[2]._text;
+      t.assert(desc === 'Hike · 2d · 40km',
+        'challenge chip: desc regenerated from tuned duration + route distance (got: ' + desc + ')');
+    }
+    // scenic (chip 1): route 'Ridge Ramble' 28km → 30; duration tuned 4d.
+    const scenic = byId['scenic'];
+    if (scenic) {
+      const desc = scenic._children && scenic._children[2] && scenic._children[2]._text;
+      t.assert(desc === 'Hike · 4d · 30km',
+        'scenic chip: second route distance applied (got: ' + desc + ')');
+    }
+    // expedition (chip 2): favourite 'Alpine Meadow' has no distance →
+    // distance scaled from the archetype pace (50km/5d = 10 → 6d = 60km).
+    const expedition = byId['expedition'];
+    if (expedition) {
+      const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
+      t.assert(desc === 'Hike · 6d · 60km',
+        'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
+    }
+    // relax (walk): base 2d/8km → tuned 3d; pool exhausted → static dest;
+    // distance scaled by the 4km/d pace → 12 → rounded 10.
+    const relax = byId['relax'];
+    t.assert(relax, 'relax chip rendered');
+    if (relax) {
+      const desc = relax._children && relax._children[2] && relax._children[2]._text;
+      t.assert(desc === 'Walk · 3d · 10km',
+        'relax chip: desc regenerated from tuned duration (got: ' + desc + ')');
+      // Click applies the personalized values to the form.
+      (relax._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      const st = sb.sandbox.window.__tripDesignerState;
+      t.assert(st && st.durationDays === 3,
+        'relax click: tuned duration 3d applied (history avg 4 days)');
+      t.assert(st && st.crew === 'alex,sam',
+        'relax click: common crew alex,sam swapped in (got: ' + (st && st.crew) + ')');
+      t.assert(st && st.destination === 'Scenic River Trail',
+        'relax click: pool exhausted → archetype destination kept');
+    }
+    // challenge click: the saved route becomes the destination.
+    if (challenge) {
+      (challenge._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      const st = sb.sandbox.window.__tripDesignerState;
+      t.assert(st && st.destination === 'River Loop',
+        'challenge click: saved route name used as destination (got: ' + (st && st.destination) + ')');
+      t.assert(st && st.distance === 40,
+        'challenge click: saved route distance rounded to 40km (got: ' + (st && st.distance) + ')');
+    }
+  });
+
+  // Group 23a4 — Saved routes personalize chip DESTINATIONS even without
+  // trip history: duration/distance stay at archetype values while the
+  // destination (and its distance) come from the route.
+  await tester.group('suggested chips: saved routes personalize destinations without history', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
+      { id: 'r1', name: 'River Loop', distance: 42 }
+    ]));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chips = (container && container._children) || [];
+    const byId = {};
+    chips.forEach(function (c) {
+      const id = c.getAttribute && c.getAttribute('data-suggested');
+      if (id) byId[id] = c;
+    });
+    // No history → no reorder; no crew swap; duration stays 2d. The route
+    // supplies the destination + distance (42 → rounded 40).
+    const relax = byId['relax'];
+    t.assert(relax, 'relax chip rendered without history');
+    if (relax) {
+      const desc = relax._children && relax._children[2] && relax._children[2]._text;
+      t.assert(desc === 'Walk · 2d · 40km',
+        'relax chip: route destination/distance, archetype duration kept (got: ' + desc + ')');
+      (relax._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      const st = sb.sandbox.window.__tripDesignerState;
+      t.assert(st && st.destination === 'River Loop' && st.durationDays === 2,
+        'relax click without history: route dest + archetype 2d duration (got: ' +
+          (st && st.destination) + ' · ' + (st && st.durationDays) + ')');
+    }
+  });
+
   // Group 23b — The What section always starts fresh and BLANK: a stale
   // in-memory activity from a previous designer session (e.g. left over
   // after CREATE TRIP) must NOT survive into a new mount, and the mount
@@ -1594,19 +1788,24 @@ async function runTests() {
     st.activity = 'hike';
     st.intensity = 'mod';
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    t.assert(!st.activity,
-      're-mount resets stale activity back to blank (got: ' + st.activity + ')');
-    t.assert(st.intensity !== 'mod',
-      're-mount resets stale intensity with the activity (got: ' + st.intensity + ')');
+    // A re-mount without __tdResumePending is a fresh entry: the
+    // singleton is REPLACED with a clean state — assert against the new
+    // object, not the stale pre-mount reference.
+    const stR = sb.sandbox.window.__tripDesignerState;
+    t.assert(stR && !stR.activity,
+      're-mount resets stale activity back to blank (got: ' + (stR && stR.activity) + ')');
+    t.assert(stR && !stR.intensity,
+      're-mount resets stale intensity with the activity (got: ' + (stR && stR.intensity) + ')');
 
     // The resume seam (tdLoadMostRecentDraft) must also NOT restore the
     // activity — a draft carrying 'hike' resumes with What still blank.
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ origin: 'Sierra Pass', activity: 'hike' }));
     sb.sandbox.tdLoadMostRecentDraft(sb.canvas);
-    t.assert(!st.activity,
-      'resume seam: activity NOT restored from draft (stays blank, got: ' + st.activity + ')');
-    t.assert(st.origin === 'Sierra Pass',
+    const stR2 = sb.sandbox.window.__tripDesignerState;
+    t.assert(stR2 && !stR2.activity,
+      'resume seam: activity NOT restored from draft (stays blank, got: ' + (stR2 && stR2.activity) + ')');
+    t.assert(stR2 && stR2.origin === 'Sierra Pass',
       'resume seam: origin still restored (only activity stays fresh)');
   });
 
@@ -1619,8 +1818,8 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    // Let the deferred init (preset restore, suggested chips, banner
-    // state) run — the roadmap must survive it.
+    // Let the deferred init (suggested chips, banner state) run — the
+    // roadmap must survive it.
     await new Promise(function (r) { setTimeout(r, 10); });
     for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
       const sec = sb.canvas.querySelector(id);
@@ -1633,6 +1832,250 @@ async function runTests() {
       'fresh plan: Quick Presets banner expanded (starting-point gate)');
     t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
       'fresh plan: banner toggle aria-expanded=true');
+  });
+
+  // Group 23c2 — Last-preset auto-restore removed (user request): a stale
+  // `td_last_preset` key from a previous session must NOT re-apply a quick
+  // preset on mount — the designer always starts blank, no preset chip is
+  // marked active, and the stale key is cleared. (The restore was already
+  // inert — only the 'ai'/'custom' banner buttons could match and both were
+  // skipped — so the key-clear assertion below is the discriminating one.)
+  await tester.group('last-preset restore removed: stale td_last_preset leaves mount blank', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_last_preset', 'weekend-relax');
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && !st.activity,
+      'stale preset: activity stays blank on mount (got: ' + (st && st.activity) + ')');
+    const activeChips = sb.canvas.querySelectorAll('#td-presets .td-preset.active');
+    t.assert(activeChips.length === 0,
+      'stale preset: no preset chip marked active on mount');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_last_preset') === null,
+      'stale preset: td_last_preset key cleared on mount');
+  });
+
+  // Group 23c3 — Fresh-entry guarantee (user request): leaving the
+  // designer (mode change away from 'designing') resets the in-memory
+  // form state, so a re-entry never shows the previous trip's values as
+  // if a draft were restored. Deliberate Resume (DashboardView populates
+  // the singleton before mount) is unaffected.
+  await tester.group('leaving the designer resets form state (no draft restore on re-entry)', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    let modeCb = null;
+    sb.win.globalShellMode = {
+      currentMode: 'dashboard',
+      set(m) { this.currentMode = m; return true; },
+      init() {},
+      onChange(fn) { modeCb = fn; return function () {}; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.destination = 'Lakeside Trail';
+    st.tripName = 'Weekend Loop';
+    st.durationDays = 3;
+    t.assert(modeCb !== null, 'shellMode.onChange registered the mode callback');
+    if (modeCb) modeCb('dashboard');
+    const st2 = sb.sandbox.window.__tripDesignerState;
+    t.assert(st2 && !st2.destination,
+      'leave: destination cleared from state (got: ' + (st2 && st2.destination) + ')');
+    t.assert(st2 && !st2.tripName,
+      'leave: tripName cleared from state (got: ' + (st2 && st2.tripName) + ')');
+    t.assert(st2 && st2.durationDays === 0.25,
+      'leave: durationDays back to the mount seed (got: ' + (st2 && st2.durationDays) + ')');
+  });
+
+  // Group 23c4 — A1 auto-scroll: after a quick-preset pick the first
+  // missing-required section is scrolled into view + flashed. The scroll
+  // is deferred (TD_MISSING_REVEAL_DELAY_MS) so the presets-banner
+  // collapse settles first; the flash self-clears (orphan-safe timer).
+  await tester.group('preset pick auto-scrolls + flashes the first missing section', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chip = container && container._children && container._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'deferred init rendered the Relaxing Getaway suggestion chip');
+    if (chip) { (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    // The relax preset fills activity/crew/dates but NOT origin (no home
+    // location in the sandbox) → Where is the first missing section.
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('collapsed'),
+      'pick: Where expanded (missing origin)');
+    t.assert(where && where.classList.contains('td-sec-needs-attention'),
+      'pick: Where gets the amber attention highlight');
+    // The deferred scroll has NOT run yet — the pick itself is still
+    // within the same tick (banner collapse pending / settle delay).
+    t.assert(!where._scrollIntoViewCalls || where._scrollIntoViewCalls.length === 0,
+      'pick: scroll deferred past the banner-collapse tick');
+    // Flush past TD_MISSING_REVEAL_DELAY_MS (340ms — the banner collapse
+    // is animated now, so the scroll waits for it to settle).
+    await new Promise(function (r) { setTimeout(r, 440); });
+    t.assert(where && where._scrollIntoViewCalls && where._scrollIntoViewCalls.length >= 1,
+      'pick: first missing section scrolled into view (' +
+      ((where && where._scrollIntoViewCalls) || []).length + ' call(s))');
+    t.assert(where && where.classList.contains('td-section-flash'),
+      'pick: first missing section flashed');
+    // Flash self-clears after 1300ms (orphan-safe).
+    await new Promise(function (r) { setTimeout(r, 1400); });
+    t.assert(where && !where.classList.contains('td-section-flash'),
+      'pick: flash cleared after the reveal window');
+  });
+
+  // Group 23c5 — New-trip contract (user request): entering the designer
+  // must ALWAYS show the compact roadmap — every section collapsed — no
+  // matter what per-section collapse state a previous session persisted
+  // (td_sec_*_collapsed) or what the previous session left behind.
+  await tester.group('new trip always starts with all sections collapsed', async (t) => {
+    const i18n = minimalI18nDict();
+
+    // (a) Stale per-section EXPANDED state in localStorage must not
+    //     re-expand the sections on a fresh mount.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('td_sec_td-sec-where_collapsed', '0');
+    sb.sandbox.window.localStorage.setItem('td_sec_td-sec-what_collapsed', '0');
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        'stale expanded keys: ' + id + ' stays collapsed on fresh mount');
+    }
+    t.assert(sb.sandbox.window.localStorage.getItem('td_sec_td-sec-where_collapsed') === null,
+      'stale expanded keys: legacy td_sec_*_collapsed keys retired on mount');
+
+    // (b) Full navigation loop: prior session fills the form, leaves
+    //     (mode → 'deployed' resets state), then starts a new trip
+    //     (mode → 'designing') — the re-entry must be fully collapsed.
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    let modeCb = null;
+    sb2.win.globalShellMode = {
+      currentMode: 'dashboard',
+      set(m) { this.currentMode = m; return true; },
+      init() {},
+      onChange(fn) { modeCb = fn; return function () {}; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    modeCb('designing');
+    const st = sb2.sandbox.window.__tripDesignerState;
+    st.destination = 'Old Trail';
+    st.tripName = 'Old Trip';
+    st.durationDays = 3;
+    modeCb('deployed'); // leave the designer → state reset
+    modeCb('designing'); // start a new trip
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    t.assert(st2 && !st2.destination && !st2.tripName && st2.durationDays === 0.25,
+      're-entry: state cleared back to mount seeds');
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb2.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        're-entry: ' + id + ' stays collapsed on the new trip');
+    }
+
+    // (c) Direct re-mount while a previous trip's values are still in the
+    //     singleton (startNewTrip fallback when the mode is already
+    //     'designing') must ALSO start fresh: collapsed + cleared state.
+    modeCb('designing'); // first visit — store warm
+    const st3 = sb2.sandbox.window.__tripDesignerState;
+    st3.destination = 'Leftover Trail';
+    st3.tripName = 'Leftover Trip';
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas); // direct re-mount, no resume flag
+    const st3b = sb2.sandbox.window.__tripDesignerState;
+    t.assert(st3b && !st3b.destination && !st3b.tripName,
+      'direct re-mount: leftover state cleared (got destination: ' + (st3b && st3b.destination) + ')');
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb2.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        'direct re-mount: ' + id + ' collapsed (no leftover expand)');
+    }
+
+    // (d) Explicit Resume (Dashboard sets __tdResumePending + pre-populates
+    //     before mounting) must KEEP the values and the expanded roadmap.
+    const st4 = sb2.sandbox.window.__tripDesignerState;
+    st4.destination = 'Resumed Trail';
+    st4.tripName = 'Resumed Trip';
+    sb2.sandbox.window.__tdResumePending = true;
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    const st4b = sb2.sandbox.window.__tripDesignerState;
+    t.assert(st4b && st4b.destination === 'Resumed Trail',
+      'resume: pre-populated destination kept (got: ' + (st4b && st4b.destination) + ')');
+    const where4 = sb2.canvas.querySelector('#td-sec-where');
+    t.assert(where4 && !where4.classList.contains('collapsed'),
+      'resume: roadmap expanded (Where not collapsed)');
+    t.assert(!sb2.sandbox.window.__tdResumePending,
+      'resume: __tdResumePending consumed by the mount');
+  });
+
+  // Group 23c6 — Picked-preset label (user request): after tapping a
+  // quick preset the banner collapses (now animated) and shows which
+  // preset was picked next to the banner title — the replacement for the
+  // confirmation toast that floated over the sticky CREATE TRIP bar. The
+  // label glows (~2s) and is cleared on Reset. Also guards the CSS
+  // contract: the label only renders while the banner is collapsed, and
+  // the collapse is a max-height transition (not instant display:none).
+  await tester.group('picked-preset label replaces the confirmation toast', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const picked = sb.canvas.querySelector('#td-preset-picked');
+    t.assert(picked !== null, 'label element #td-preset-picked present in the banner header');
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    // (a) Suggested chip → label shows the suggestion name.
+    const container = sb.canvas.querySelector('#td-suggested-presets');
+    const chip = container && container._children && container._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip !== undefined, 'suggested chip rendered');
+    if (chip) { (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); }); }
+    t.assert(picked.getAttribute('hidden') === null,
+      'chip pick: label unhidden (got hidden: ' + picked.getAttribute('hidden') + ')');
+    t.assert(picked._text === 'Relaxing Getaway',
+      'chip pick: label reads the preset name (got: ' + picked._text + ')');
+    t.assert(picked.classList.contains('td-preset-picked-pop'),
+      'chip pick: label glow animation armed');
+
+    // (b) Custom pick → label switches to Custom.
+    const customBtn = sb.canvas.querySelector('#td-presets .td-preset[data-preset="custom"]');
+    if (customBtn && customBtn._clickHandlers && customBtn._clickHandlers.click) {
+      customBtn._clickHandlers.click[0]({});
+      t.assert(picked._text === 'Custom',
+        'custom pick: label reads Custom (got: ' + picked._text + ')');
+      t.assert(picked.classList.contains('td-preset-picked-pop'),
+        'custom pick: glow re-armed');
+    }
+
+    // (c) Reset clears the label.
+    sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
+    const picked2 = sb.canvas.querySelector('#td-preset-picked');
+    t.assert(picked2 && picked2.getAttribute('hidden') !== null,
+      'reset: label hidden again');
+    t.assert(picked2 && picked2._text === '',
+      'reset: label text cleared');
+
+    // (d) CSS contract guards.
+    t.assert(/\.presets-banner:not\(\.collapsed\) \.td-preset-picked/.test(htmlSrc),
+      'css: label hidden while the banner is expanded');
+    t.assert(/tdPresetPickedGlow/.test(htmlSrc),
+      'css: label glow keyframes present');
+    t.assert(/max-height\s*:\s*0;[^}]*overflow:\s*hidden/.test(htmlSrc) ||
+      /\.presets-banner\.collapsed \.td-presets\s*\{[^}]*max-height: 0/.test(htmlSrc),
+      'css: banner collapse is an animated max-height transition (not display:none)');
+    t.assert(/td-sticky-ready-pop/.test(htmlSrc),
+      'css: sticky-bar ready-pop (completion cue) present');
+    // No designer confirmation toasts remain on preset picks (they are
+    // defined in the module source, not the CSS).
+    t.assert(mjsSrc.indexOf('applied!') === -1 && mjsSrc.indexOf('Surprise trip generated') === -1,
+      'source: preset confirmation toasts removed');
   });
 
   // Group 23d — Preset-first flow A1: after a preset pick, sections whose
@@ -1854,14 +2297,12 @@ async function runTests() {
       'no legacy JS-set search border — validation styling moved to the canonical SetLocationPicker (token-based .sl-loc-input.valid in SetLocationPicker.css)');
   });
 
-  // Group 15 — When chips: every group ALWAYS has exactly one selected chip.
-  // Regression for "the When section sometimes shows without selected
-  // elements": chips were only highlighted on click or on a fresh-plan
-  // mount, so a restored draft (startDate set), a non-preset duration
-  // (e.g. 4d or 1.5d from the slider), and Reset all left one or both
-  // groups with zero selection. tdSyncWhenChips(canvasEl) now derives both
-  // groups read-only from state (never mutates it), and tdSetDuration falls
-  // back to the CUSTOM chip for non-preset values.
+  // Group 15 — When chips: fresh plans settle on exactly one selected chip
+  // per group (NOW + Quick 0.25). Non-preset values (restored draft dates,
+  // range-pill durations like 1.5/4d, Reset) leave NO chip pressed in that
+  // group — the 📐 Start & End range pill + summary bar convey them (the
+  // ⚙️ CUSTOM chips that used to be the fallback no longer exist).
+  // tdSyncWhenChips(canvasEl) derives both groups read-only from state.
   await tester.group('When chips: always exactly one selected per group', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -1886,26 +2327,24 @@ async function runTests() {
       'fresh plan: Quick (2-3h) chip is the selected duration');
 
     // (b) Restored draft — custom future start date + non-preset duration
-    //     (4d matches no preset chip). Open the inline start pickers via the
-    //     CUSTOM start chip click (tdSetStartSegment → tdOpenInlineStartPicker
-    //     → tdSyncWhenChips): both groups must settle on exactly one chip,
-    //     CUSTOM in both, and the inline host must open.
+    //     (4d matches no preset chip). With the ⚙️ CUSTOM chips gone, a
+    //     non-preset start/duration leaves NO chip pressed in that group
+    //     (the 📐 Start & End range pill + summary bar convey the value).
+    //     Opening the range pill seeds the canonical TripRangePicker.
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-12-25T08:00';
     st.durationDays = 4;
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
-    t.assert(pressedCount(startChips()) === 1,
-      'restored custom start: exactly one start chip selected (got ' + pressedCount(startChips()) + ')');
-    t.assert(sb.canvas.querySelector('[data-start-segment="custom"]').getAttribute('aria-pressed') === 'true',
-      'restored custom start date → CUSTOM start chip selected');
-    t.assert(pressedCount(durChips()) === 1,
-      'non-preset duration: exactly one duration chip selected (got ' + pressedCount(durChips()) + ')');
-    t.assert(sb.canvas.querySelector('[data-duration-days="custom"]').getAttribute('aria-pressed') === 'true',
-      'non-preset duration (4d) → CUSTOM duration chip selected');
+    click(sb.canvas.querySelector('#td-range-pill'));
+    t.assert(pressedCount(startChips()) === 0,
+      'non-preset start date → no start chip pressed (got ' + pressedCount(startChips()) + ')');
+    t.assert(pressedCount(durChips()) === 0,
+      'non-preset duration → no duration chip pressed (got ' + pressedCount(durChips()) + ')');
     t.assert(st.startDate === '2026-12-25T08:00',
       'tdSyncWhenChips is read-only — restored startDate not clobbered');
-    t.assert(sb.canvas.querySelector('#td-inline-start-picker').getAttribute('hidden') === null,
-      'CUSTOM start chip opens the inline canonical pickers');
+    t.assert(sb.canvas.querySelector('#td-inline-range-picker').getAttribute('hidden') === null,
+      'range pill opens the Start/End range picker popover');
+    t.assert(sb.canvas._tdInlineRangeApi,
+      'range pill mounts + registers the canonical TripRangePicker');
 
     // (c) Clicking a preset duration chip re-selects it (single-select).
     const dayTrip = sb.canvas.querySelector('[data-duration-days="1"]');
@@ -1917,11 +2356,12 @@ async function runTests() {
     t.assert(st.durationDays === 1, 'state.durationDays = 1 after Day Trip click');
   });
 
-  // Group 16 — The right-side timing drawer is GONE: the ⚙️ CUSTOM start
-  // chip now opens the inline canonical Date + Time pickers (mounted into
-  // #td-inline-date-host / #td-inline-time-host), toggles open/closed, and
-  // the combined Cancel / ✓ Apply footer drives it.
-  await tester.group('When CUSTOM → inline canonical pickers (no right-side panel)', (t) => {
+  // Group 16 — The right-side timing drawer is GONE and so are the two ⚙️
+  // CUSTOM chips: the 📐 Start & End range pill opens the canonical
+  // TripRangePicker (mounted into #td-inline-range-host), toggles
+  // open/closed, and Cancel / ✓ Apply drive it. One control sets BOTH
+  // state.startDate AND state.durationDays.
+  await tester.group('When → Start/End range pill opens the canonical TripRangePicker', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1933,53 +2373,61 @@ async function runTests() {
       'timing panel element removed from the mount');
     t.assert(!/id="td-timing-panel"/.test(mjsSrc),
       'timing panel markup removed from the source');
-    const host = sb.canvas.querySelector('#td-inline-start-picker');
-    t.assert(host !== null, 'inline start picker host exists');
-    t.assert(host.getAttribute('hidden') !== null, 'inline start host starts hidden');
+    const host = sb.canvas.querySelector('#td-inline-range-picker');
+    t.assert(host !== null, 'inline range picker host exists');
+    t.assert(host.getAttribute('hidden') !== null, 'range host starts hidden');
 
-    // (b) Clicking the CUSTOM start chip opens it + mounts both pickers.
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
-    t.assert(host.getAttribute('hidden') === null, 'CUSTOM opens the inline start pickers');
-    const dateHost = sb.canvas.querySelector('#td-inline-date-host');
-    const timeHost = sb.canvas.querySelector('#td-inline-time-host');
-    t.assert(dateHost && dateHost.getAttribute('data-mounted') === '1',
-      'canonical date picker mounted into the inline calendar host');
-    t.assert(timeHost && timeHost.getAttribute('data-mounted') === '1',
-      'canonical time picker mounted into the inline clock host');
-    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-date'],
-      'date picker instance registered (prefix td-inline-date)');
-    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-time'],
-      'time picker instance registered (prefix td-inline-time)');
+    // (b) Clicking the 📐 range pill opens it + mounts the canonical picker.
+    click(sb.canvas.querySelector('#td-range-pill'));
+    t.assert(host.getAttribute('hidden') === null, 'range pill opens the range picker');
+    const rangeHost = sb.canvas.querySelector('#td-inline-range-host');
+    t.assert(rangeHost && rangeHost.getAttribute('data-mounted') === '1',
+      'canonical TripRangePicker mounted into the range host');
+    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-range'],
+      'range picker instance registered (prefix td-inline-range)');
+    t.assert(sb.canvas._tdInlineRangeApi,
+      'range picker api stored on the canvas');
 
-    // (c) Clicking CUSTOM again closes it (toggle).
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
-    t.assert(host.getAttribute('hidden') !== null, 'CUSTOM toggles the inline pickers closed');
+    // (c) Clicking the pill again closes it (toggle).
+    click(sb.canvas.querySelector('#td-range-pill'));
+    t.assert(host.getAttribute('hidden') !== null, 'range pill toggles the picker closed');
 
     // (d) Cancel closes without applying.
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    click(sb.canvas.querySelector('#td-range-pill'));
     const st0 = sb.sandbox.window.__tripDesignerState;
-    const before = st0.startDate;
-    click(sb.canvas.querySelector('#td-inline-start-cancel'));
-    t.assert(host.getAttribute('hidden') !== null, 'Cancel closes the inline pickers');
-    t.assert(st0.startDate === before, 'Cancel does not change the start date');
+    const beforeStart = st0.startDate;
+    const beforeDur = st0.durationDays;
+    sb.win._tripInlinePickers['td-inline-range'].cbs.onCancel();
+    t.assert(host.getAttribute('hidden') !== null, 'Cancel closes the range picker');
+    t.assert(st0.startDate === beforeStart && st0.durationDays === beforeDur,
+      'Cancel does not change start/duration');
 
-    // (e) ✓ Apply combines the canonical pickers into state.startDate.
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
-    sb.win._tripInlinePickers['td-inline-date'].api.getValue =
-      function () { return '2026-08-20'; };
-    sb.win._tripInlinePickers['td-inline-time'].api.getValue =
-      function () { return '09:30'; };
-    click(sb.canvas.querySelector('#td-inline-start-apply'));
+    // (e) ✓ Apply writes BOTH startDate + durationDays into state.
+    click(sb.canvas.querySelector('#td-range-pill'));
+    sb.win._tripInlinePickers['td-inline-range'].cbs.onConfirm({
+      startDate: '2026-08-20T09:30:00', durationDays: 1.5
+    });
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st.startDate === '2026-08-20T09:30:00',
-      '✓ Apply writes date+time into state.startDate (got ' + st.startDate + ')');
-    t.assert(host.getAttribute('hidden') !== null, '✓ Apply closes the inline pickers');
+      '✓ Apply writes the range start into state.startDate (got ' + st.startDate + ')');
+    t.assert(st.durationDays === 1.5,
+      '✓ Apply writes the range duration into state.durationDays (got ' + st.durationDays + ')');
+    t.assert(host.getAttribute('hidden') !== null, '✓ Apply closes the range picker');
+
+    // (f) The 📐 pill shows the duration + trip-type label too, so the
+    //     whole plan reads at a glance (e.g. '… → 08/21 21:30 · 1.5d ·
+    //     Weekend Trip').
+    const pillVal = sb.canvas.querySelector('#td-range-val');
+    t.assert(pillVal && pillVal.textContent.indexOf('1.5d') !== -1
+      && pillVal.textContent.indexOf('Weekend Trip') !== -1,
+      'range pill shows duration + trip type (got: ' + (pillVal && pillVal.textContent) + ')');
   });
 
-  // Group 16b — The pickers are POPOVERS: opening adds the .open class,
-  // the ⚙️ CUSTOM trigger chips carry aria-expanded, an outside click or
-  // Escape dismisses, and only one picker popover is open at a time.
-  await tester.group('When CUSTOM → popover dismissal (outside click, Escape, exclusion)', (t) => {
+  // Group 16b — The range picker is a POPOVER: opening adds the .open
+  // class, the 📐 trigger pill carries aria-haspopup/aria-expanded, and an
+  // outside click or Escape dismisses (there is a single range popover now
+  // — the old pair of mutually-exclusive CUSTOM popovers is gone).
+  await tester.group('When → range pill popover dismissal (outside click, Escape)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1994,114 +2442,80 @@ async function runTests() {
       arr.forEach((fn) => fn({ key: key }));
     };
 
-    const startHost = sb.canvas.querySelector('#td-inline-start-picker');
-    const durHost = sb.canvas.querySelector('#td-inline-duration-picker');
-    const startChip = sb.canvas.querySelector('[data-start-segment="custom"]');
-    const durChip = sb.canvas.querySelector('[data-duration-days="custom"]');
-    const inside = { closest: () => ({}) };      // click inside a popover
+    const host = sb.canvas.querySelector('#td-inline-range-picker');
+    const pill = sb.canvas.querySelector('#td-range-pill');
+    const inside = { closest: () => ({}) };      // click inside the popover
     const outside = { closest: () => null };     // click on the page
 
-    // (a) Opening the start popover: .open class + aria-expanded on chip.
-    t.assert(startChip.getAttribute('aria-haspopup') === 'dialog'
-      && durChip.getAttribute('aria-haspopup') === 'dialog',
-      'CUSTOM trigger chips declare aria-haspopup=dialog');
-    click(startChip);
-    t.assert(startHost.classList.contains('open'), 'start popover gets .open when opened');
-    t.assert(startChip.getAttribute('aria-expanded') === 'true',
-      'CUSTOM start chip aria-expanded=true while the popover is open');
+    // (a) Opening the range popover: .open class + aria-expanded on pill.
+    t.assert(pill.getAttribute('aria-haspopup') === 'dialog',
+      'range pill declares aria-haspopup=dialog');
+    click(pill);
+    t.assert(host.classList.contains('open'), 'range popover gets .open when opened');
+    t.assert(pill.getAttribute('aria-expanded') === 'true',
+      'range pill aria-expanded=true while the popover is open');
 
     // (b) Clicking inside the popover keeps it open.
     docClick(inside);
-    t.assert(startHost.getAttribute('hidden') === null, 'click inside the popover keeps it open');
+    t.assert(host.getAttribute('hidden') === null, 'click inside the popover keeps it open');
 
     // (c) Outside click dismisses.
     docClick(outside);
-    t.assert(startHost.getAttribute('hidden') !== null, 'outside click dismisses the start popover');
-    t.assert(!startHost.classList.contains('open'), '.open removed on dismissal');
-    t.assert(startChip.getAttribute('aria-expanded') === 'false',
-      'CUSTOM start chip aria-expanded=false after dismissal');
+    t.assert(host.getAttribute('hidden') !== null, 'outside click dismisses the range popover');
+    t.assert(!host.classList.contains('open'), '.open removed on dismissal');
+    t.assert(pill.getAttribute('aria-expanded') === 'false',
+      'range pill aria-expanded=false after dismissal');
 
     // (d) Escape dismisses.
-    click(startChip);
-    t.assert(startHost.getAttribute('hidden') === null, 'reopened before Escape test');
+    click(pill);
+    t.assert(host.getAttribute('hidden') === null, 'reopened before Escape test');
     docKey('Escape');
-    t.assert(startHost.getAttribute('hidden') !== null, 'Escape dismisses the start popover');
-
-    // (e) Mutual exclusion: opening the duration popover closes start.
-    click(startChip);
-    click(durChip);
-    t.assert(durHost.getAttribute('hidden') === null, 'duration popover opens');
-    t.assert(startHost.getAttribute('hidden') !== null, 'opening duration closes the start popover');
-    t.assert(durChip.getAttribute('aria-expanded') === 'true',
-      'CUSTOM duration chip aria-expanded=true while open');
-
-    // (f) And vice versa: reopening start closes duration.
-    click(startChip);
-    t.assert(startHost.getAttribute('hidden') === null, 'start popover reopens');
-    t.assert(durHost.getAttribute('hidden') !== null, 'opening start closes the duration popover');
-    t.assert(durChip.getAttribute('aria-expanded') === 'false',
-      'CUSTOM duration chip aria-expanded=false after exclusion close');
+    t.assert(host.getAttribute('hidden') !== null, 'Escape dismisses the range popover');
   });
 
-  // Group 17 — The inline canonical pickers are seeded from state: the
-  // date picker gets the date portion, the time picker the time portion
-  // (inline modes, combined-footer opts), and the time picker's
-  // sunrise/sunset pills are updated for the seeded date.
-  await tester.group('When CUSTOM → canonical pickers seeded from state.startDate', (t) => {
+  // Group 17 — The range picker is seeded from state: opening the pill
+  // seeds startDate + durationDays into the canonical TripRangePicker
+  // (opts.value), sunrise/sunset are computed for the seeded date, and
+  // re-opening re-seeds the same instance (no re-mount).
+  await tester.group('When → range picker seeded from state.startDate/durationDays', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
-    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
-    const dateReg = sb.win._tripInlinePickers['td-inline-date'];
-    const timeReg = sb.win._tripInlinePickers['td-inline-time'];
+    click(sb.canvas.querySelector('#td-range-pill'));
+    const reg = sb.win._tripInlinePickers['td-inline-range'];
     const st = sb.sandbox.window.__tripDesignerState;
 
-    // (a) Both canonical pickers were inited in inline (non-popover) mode
-    //     with the combined-layout opts.
-    t.assert(dateReg && dateReg.opts.popover === false && dateReg.opts.hideConfirm === true,
-      'date picker: inline mode + hideConfirm (combined footer)');
-    t.assert(timeReg && timeReg.opts.popover === false && timeReg.opts.hideFooter === true,
-      'time picker: inline mode + hideFooter (combined footer)');
+    // (a) The picker was inited with the state's start + duration.
+    t.assert(reg && reg.opts.value && reg.opts.value.startDate === st.startDate,
+      'range picker seeded with state.startDate');
+    t.assert(reg && reg.opts.value && reg.opts.value.durationDays === st.durationDays,
+      'range picker seeded with state.durationDays');
 
-    // (b) Seeded values split from state.startDate ('now' → date + time).
-    const datePart = st.startDate.split('T')[0];
-    const timePart = st.startDate.split('T')[1].substring(0, 5);
-    t.assert(dateReg.opts.initial === datePart,
-      'date picker seeded with the state date portion (got ' + dateReg.opts.initial + ')');
-    t.assert(timeReg.opts.initial === timePart,
-      'time picker seeded with the state time portion (got ' + timeReg.opts.initial + ')');
+    // (b) Sunrise/sunset are computed for the seeded date.
+    t.assert(reg && reg.opts.sunTimes && typeof reg.opts.sunTimes.sunrise === 'string'
+      && typeof reg.opts.sunTimes.sunset === 'string',
+      'range picker gets sunTimes for the seeded date');
 
-    // (c) The date picker enforces a minDate of today (no past starts).
-    t.assert(dateReg.opts.minDate && /^\d{4}-\d{2}-\d{2}$/.test(dateReg.opts.minDate),
-      'date picker minDate is date-only (got ' + (dateReg && dateReg.opts.minDate) + ')');
-
-    // (d) The time picker exposes setSunTimes (drives the sunrise/sunset
-    //     pills from the seeded date).
-    t.assert(timeReg && typeof timeReg.api.setSunTimes === 'function',
-      'time picker api exposes setSunTimes');
-
-    // (e) Re-opening re-seeds the same instances from the current state.
-    const dateApi = dateReg.api;
-    const timeApi = timeReg.api;
-    click(sb.canvas.querySelector('[data-start-segment="custom"]')); // close
+    // (c) Re-opening re-seeds the same instance from the current state.
+    const rangeApi = sb.canvas._tdInlineRangeApi;
+    click(sb.canvas.querySelector('#td-range-pill')); // close
     st.startDate = '2026-12-25T08:00';
-    click(sb.canvas.querySelector('[data-start-segment="custom"]')); // re-open → re-seed
-    t.assert(sb.win._tripInlinePickers['td-inline-date'].api === dateApi
-      && sb.win._tripInlinePickers['td-inline-time'].api === timeApi,
-      're-open re-seeds the same instances (no re-mount)');
-    t.assert(dateApi._lastValue === '2026-12-25',
-      're-open pushes the new state date into the date picker (got ' + dateApi._lastValue + ')');
-    t.assert(timeApi._lastValue === '08:00',
-      're-open pushes the new state time into the time picker (got ' + timeApi._lastValue + ')');
+    st.durationDays = 2;
+    click(sb.canvas.querySelector('#td-range-pill')); // re-open → re-seed
+    t.assert(sb.canvas._tdInlineRangeApi === rangeApi,
+      're-open re-seeds the same instance (no re-mount)');
+    t.assert(reg.opts.value.startDate === '2026-12-25T08:00'
+      && reg.opts.value.durationDays === 2,
+      're-open pushes the new state values into the range picker');
   });
 
   // Group 18 — Details section: compact 2-col grid (Trip Name | Distance)
   // + a full-width Notes textarea. Notes wire to state.notes and are
   // included in the CREATE TRIP draft shape.
-  await tester.group('Details: 2-col grid (name + distance) + notes textarea', (t) => {
+  await tester.group('Details: grid (name + distance) + pack weight picker + notes textarea', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -2133,6 +2547,8 @@ async function runTests() {
     st.crew = 'solo';
     st.startDate = '2026-08-14T06:00';
     st.durationDays = 4;
+    st.distance = 25;
+    st.packWeight = 8;
     st.forecastSource = 'live';
     const deploy = sb.canvas.querySelector('#td-btn-deploy-sticky');
     (deploy._clickHandlers.click || []).forEach(function (fn) { fn({}); });
@@ -2141,6 +2557,94 @@ async function runTests() {
     t.assert(draft !== null, 'CREATE TRIP stores the trip for ActiveTripView');
     t.assert(draft.notes === 'Resupply at White Pass, start before 6am',
       'trip handoff persists notes');
+    t.assert(draft.distance === 25,
+      'trip handoff persists the distance (got ' + (draft && draft.distance) + ')');
+    t.assert(draft.packWeight === 8,
+      'trip handoff persists the pack-weight goal (got ' + (draft && draft.packWeight) + ')');
+
+    // (d) Details pickers are PILLS + popovers (mockup pattern, same as
+    //     the 📐 range pill) — NOT embedded full pickers. The pills exist,
+    //     the popover hosts start hidden, and no picker is mounted yet.
+    const distPill = sb.canvas.querySelector('#td-distance-pill');
+    const wtPill = sb.canvas.querySelector('#td-weight-pill');
+    t.assert(distPill !== null && wtPill !== null,
+      '📏 Distance + ⚖️ Pack Weight pills present');
+    t.assert(sb.canvas.querySelector('#td-inline-distance-picker') !== null
+      && sb.canvas.querySelector('#td-inline-weight-picker') !== null,
+      'detail popover hosts present');
+    t.assert(sb.canvas.querySelector('#td-inline-distance-picker').getAttribute('hidden') !== null
+      && sb.canvas.querySelector('#td-inline-weight-picker').getAttribute('hidden') !== null,
+      'detail popovers start hidden (pickers NOT embedded)');
+    t.assert(sb.canvas._tdDistanceApi === undefined && sb.canvas._tdWeightApi === undefined,
+      'no picker mounted until a pill is tapped');
+    const distPillVal = sb.canvas.querySelector('#td-distance-pill-val');
+    const wtPillVal = sb.canvas.querySelector('#td-weight-pill-val');
+    t.assert(distPillVal && distPillVal.textContent === 'No distance set'
+      && wtPillVal && wtPillVal.textContent === 'No pack weight set',
+      'pills show empty-state labels initially');
+
+    // (e) Tapping the ⚖️ pill opens the popover + mounts the canonical
+    //     TripWeightPicker (footer visible, min 0). Confirm applies,
+    //     closes the popover, and updates the pill label.
+    (wtPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const wtPop = sb.canvas.querySelector('#td-inline-weight-picker');
+    t.assert(wtPop.getAttribute('hidden') === null, 'weight pill opens the popover');
+    t.assert(wtPill.getAttribute('aria-expanded') === 'true',
+      'weight pill aria-expanded=true while open');
+    const wtHost = sb.canvas.querySelector('#td-inline-weight-host');
+    t.assert(wtHost && wtHost.getAttribute('data-mounted') === '1'
+      && sb.canvas._tdWeightApi,
+      'canonical TripWeightPicker mounted into the popover host');
+    const wtReg = sb.win._tripInlinePickers['td-inline-weight'];
+    t.assert(wtReg && wtReg.opts.min === 0 && !wtReg.opts.hideFooter,
+      'weight picker: min 0 + footer shown (popover contract)');
+    wtReg.cbs.onConfirm(12);
+    t.assert(st.packWeight === 12,
+      'weight Confirm → state.packWeight=12 (got ' + st.packWeight + ')');
+    t.assert(wtPop.getAttribute('hidden') !== null, 'Confirm closes the popover');
+    t.assert(wtPillVal.textContent === '12 kg',
+      'weight pill shows the confirmed goal (got ' + wtPillVal.textContent + ')');
+    t.assert(/packWeight: 5,/.test(mjsSrc), 'suggested presets carry pack-weight goals');
+    t.assert(/state\.packWeight = presetData\.packWeight \|\| 0;/.test(mjsSrc),
+      'Surprise Me preset fill seeds state.packWeight');
+
+    // (f) Distance pill — same popover contract; Cancel doesn't apply.
+    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const distPop = sb.canvas.querySelector('#td-inline-distance-picker');
+    t.assert(distPop.getAttribute('hidden') === null, 'distance pill opens its popover');
+    t.assert(sb.win._tripInlinePickers['td-inline-dist'] !== undefined,
+      'canonical TripDistancePicker mounted (prefix td-inline-dist)');
+    sb.win._tripInlinePickers['td-inline-dist'].cbs.onCancel();
+    t.assert(distPop.getAttribute('hidden') !== null, 'Cancel closes the distance popover');
+    t.assert(st.distance === 25, 'Cancel does not change the distance (got ' + st.distance + ')');
+
+    // (g) Mutual exclusion — one popover at a time (detail ↔ detail, and
+    //     the 📐 range pill closes a detail popover).
+    (wtPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(distPop.getAttribute('hidden') === null, 'distance popover opens');
+    t.assert(wtPop.getAttribute('hidden') !== null, 'opening distance closes the weight popover');
+    (sb.canvas.querySelector('#td-range-pill')._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sb.canvas.querySelector('#td-inline-range-picker').getAttribute('hidden') === null,
+      'range pill opens the range popover');
+    t.assert(distPop.getAttribute('hidden') !== null, 'range pill closes the distance popover');
+
+    // (h) Outside click dismisses a detail popover (shared doc handler).
+    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(distPop.getAttribute('hidden') === null, 'distance popover reopened');
+    const docClick = (target) => {
+      const arr = sb.sandbox.document._handlers['click'] || [];
+      arr.forEach((fn) => fn({ target: target }));
+    };
+    docClick({ closest: () => null });
+    t.assert(distPop.getAttribute('hidden') !== null, 'outside click dismisses the distance popover');
+
+    // (i) Confirm applies + refreshes the pill label.
+    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    sb.win._tripInlinePickers['td-inline-dist'].cbs.onConfirm(15);
+    t.assert(st.distance === 15, 'distance Confirm → state.distance=15 (got ' + st.distance + ')');
+    t.assert(distPillVal.textContent === '15 km',
+      'distance pill shows the confirmed value (got ' + distPillVal.textContent + ')');
   });
 
   // Group 19 — Conditions Preview: when the trip start equals the user's

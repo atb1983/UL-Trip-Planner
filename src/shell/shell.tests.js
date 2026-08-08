@@ -745,6 +745,15 @@ async function runTests() {
     }
     t.assert(shellHtml.includes('id="shell"'), 'Shell.html must contain id="shell"');
     t.assert(shellHtml.includes('active-new-shell'), 'Shell.html must contain .active-new-shell CSS rule');
+    // The canvas scroller must disable CSS scroll anchoring: without
+    // overflow-anchor: none on #shell-canvas itself, collapsing a section
+    // (e.g. Trip Designer Details) makes the browser anchor to content
+    // below the collapse and shift the whole scrollport — every section
+    // above appears to "move down". A rule on the sections alone cannot
+    // stop the scroller anchoring to other elements.
+    const canvasScroller = shellHtml.match(/(^|\n)\s*#shell-canvas\s*\{[^}]*\}/);
+    t.assert(canvasScroller && /overflow-anchor\s*:\s*none/.test(canvasScroller[0]),
+      'Shell.html #shell-canvas must set overflow-anchor: none (collapse scroll-jump fix)');
   });
 
   // ─── 12. runtime loud-failure: register with non-function throws ────────
