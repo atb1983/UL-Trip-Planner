@@ -2251,6 +2251,13 @@ function globalMountDashboardView(canvasEl, props) {
       resumeBtn.setAttribute('title', 'Resume your ' + draftsCount + ' saved draft' + (draftsCount === 1 ? '' : 's'));
       resumeBtn.addEventListener('click', function () {
         try {
+          // Flag this as an explicit Resume so the designer mount keeps
+          // the pre-populated draft values + expanded roadmap — every
+          // other entry resets leftover state (fresh-entry guarantee,
+          // see globalMountTripDesignerView). Cleared again in `finally`
+          // so a failed flow can never leave a stale flag that would
+          // make a later NEW-trip mount skip its fresh-entry reset.
+          if (typeof window !== 'undefined') { window.__tdResumePending = true; }
           // P2.10: resume the most recent draft by populating Trip Designer
           // form state BEFORE switching modes. Without this the designer
           // opens with an empty form — the draft only hydrates AFTER the
@@ -2306,6 +2313,12 @@ function globalMountDashboardView(canvasEl, props) {
             try { window.globalShowToast(label, 'success'); } catch (_) { /* best-effort */ }
           }
         } catch (_) { /* swallow */ }
+        finally {
+          // Never leave a stale resume flag behind (see above): a failed
+          // flow must not make a later new-trip mount skip its
+          // fresh-entry reset.
+          if (typeof window !== 'undefined') { window.__tdResumePending = false; }
+        }
       });
     } else {
       // No drafts — set aria-disabled + reinforce the explanatory title.

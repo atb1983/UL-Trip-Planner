@@ -588,13 +588,6 @@
       line-height: 1;
     }
 
-    .dur-unit {
-      font-size: 14px;
-      color: var(--muted);
-      font-weight: 700;
-      margin-left: 4px;
-    }
-
     .dur-presets {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -659,55 +652,6 @@
       display: block;
     }
 
-    .dur-custom {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .dur-input {
-      flex: 1;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: var(--radius-sm);
-      background: rgba(0,0,0,0.3);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 13px;
-      font-family: var(--font-mono);
-      text-align: center;
-      outline: none;
-      transition: all 0.15s;
-    }
-
-    .dur-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent-glow);
-    }
-
-    .dur-unit {
-      height: 36px;
-      padding: 0 12px;
-      border-radius: var(--radius-sm);
-      background: rgba(255,255,255,0.04);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s;
-      font-family: inherit;
-    }
-
-    .dur-unit:hover { background: rgba(255,255,255,0.1); color: #fff; }
-    .dur-unit.active, .dur-unit[aria-pressed="true"] {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #000;
-    }
-
     .dur-slider-row {
       display: flex;
       align-items: center;
@@ -743,6 +687,30 @@
       cursor: pointer;
       box-shadow: 0 0 10px var(--accent-glow);
       border: 2px solid #fff;
+    }
+
+    .dur-unit-toggle-btn {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .dur-unit-toggle-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+    .dur-unit-toggle-btn.active, .dur-unit-toggle-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+      font-weight: 900;
     }
 
     /* ── WEIGHT PICKER ───────────────────────────────────────── */
@@ -995,6 +963,175 @@
       font-weight: 700;
     }
 
+    .range-bar-wrap {
+      position: relative;
+      height: 36px;
+      margin-bottom: 6px;
+    }
+
+    .range-track {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 6px;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.08);
+      border-radius: 3px;
+    }
+
+    .range-fill {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 6px;
+      background: linear-gradient(90deg, #10b981, #f59e0b);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+
+    .range-handle {
+      position: absolute;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      cursor: grab;
+      transform: translate(-50%, -50%);
+      touch-action: none;
+      z-index: 2;
+    }
+
+    .range-handle:active { cursor: grabbing; }
+
+    .range-handle-start {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16,185,129,0.4);
+    }
+
+    .range-handle-end {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245,158,11,0.4);
+    }
+
+    .range-handle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .range-display {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .range-start-label {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 2px;
+    }
+
+    .range-end-label {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 2px;
+      text-align: right;
+    }
+
+    .range-start-time {
+      font-size: 18px;
+      font-weight: 800;
+      color: #10b981;
+    }
+
+    .range-end-time {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f59e0b;
+      text-align: right;
+    }
+
+    .range-section-title {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 4px;
+    }
+
+    .range-presets-start {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .range-presets-duration {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .range-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 0;
+    }
+
+    .range-toggle-btn {
+      width: 100%;
+      height: 28px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-top: 4px;
+      margin-bottom: 4px;
+    }
+
+    .range-toggle-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .range-toggle-btn[aria-pressed="true"] { background: rgba(6,182,212,0.1); color: var(--accent); border-color: rgba(6,182,212,0.3); }
+    .range-toggle-arrow { display: inline-block; transition: transform 0.2s; }
+    .range-toggle-btn[aria-pressed="false"] .range-toggle-arrow { transform: rotate(-90deg); }
+
+    .range-display {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-family: 'Outfit', sans-serif;
+      position: relative;
+    }
+
+    .range-presets-start[hidden],
+    .range-presets-duration[hidden],
+    .range-divider[hidden] {
+      display: none;
+    }
+
+    .ct-clock-inline {
+      width: 180px;
+      height: 180px;
+      margin: 0 auto 12px;
+    }
+
+    .ss-pill {
+      flex: 1;
+    }
+
     /* ── DISTANCE PICKER ──────────────────────────────────────── */
     .distance-popover { width: 280px; padding: 16px; }
 
@@ -1133,6 +1270,8 @@
       color: #000;
     }
 
+    .time-popover { width: 320px; padding: 16px; }
+    .comb-cal-today-btn { margin-top: 10px; }
     /* ── Responsive ──────────────────────────────────────────── */
     @media (max-width: 640px) {
       .combined-popover {
@@ -1197,22 +1336,22 @@
       <span class="td-picker-caret" aria-hidden="true">▾</span>
     </button>
 
-    <div class="picker-popover" id="time-popover" style="width:320px;padding:16px;" role="dialog" aria-label="Time picker" aria-modal="true">
+    <div class="picker-popover time-popover" id="time-popover" role="dialog" aria-label="Time picker" aria-modal="true">
       <div class="tp-header">
         <div class="tp-title">Select Time</div>
         <button class="cal-today-btn" id="time-now-btn" type="button">Now</button>
       </div>
 
-      <div class="ct-clock" id="time-clock" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="406" style="width:180px;height:180px;margin:0 auto 12px;">
+      <div class="ct-clock ct-clock-inline" id="time-clock" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="406">
         <div class="ct-clock-center"></div>
         <div class="ct-hand ct-hand-hour" id="time-hour-hand"></div>
         <div class="ct-hand ct-hand-minute" id="time-minute-hand"></div>
       </div>
 
       <!-- Sunrise / Sunset pills -->
-      <div class="ss-pills" id="time-ss-pills" style="width:100%;">
-        <button type="button" class="ss-pill sunrise" data-time="06:15" aria-pressed="false" style="flex:1;">🌅 Sunrise 06:15</button>
-        <button type="button" class="ss-pill sunset" data-time="20:30" aria-pressed="false" style="flex:1;">🌇 Sunset 20:30</button>
+      <div class="ss-pills" id="time-ss-pills">
+        <button type="button" class="ss-pill sunrise" data-time="06:15" aria-pressed="false">🌅 Sunrise 06:15</button>
+        <button type="button" class="ss-pill sunset" data-time="20:30" aria-pressed="false">🌇 Sunset 20:30</button>
       </div>
 
       <div class="ct-presets" id="time-presets">
@@ -1265,7 +1404,7 @@
           <div class="cal-weekday" role="columnheader">Sa</div>
         </div>
         <div class="cal-days" id="comb-cal-days" role="grid"></div>
-        <button class="cal-today-btn" id="comb-cal-today-btn" type="button" style="margin-top:10px;">Today</button>
+        <button class="cal-today-btn comb-cal-today-btn" id="comb-cal-today-btn" type="button">Today</button>
       </div>
 
       <!-- Time side -->
@@ -1275,16 +1414,16 @@
           <button class="cal-today-btn" id="comb-now-btn" type="button">Now</button>
         </div>
 
-        <div class="ct-clock" id="comb-clock" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="406" style="width:180px;height:180px;margin:0 auto 12px;">
+        <div class="ct-clock ct-clock-inline" id="comb-clock" role="slider" aria-label="Time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="406">
           <div class="ct-clock-center"></div>
           <div class="ct-hand ct-hand-hour" id="comb-hour-hand"></div>
           <div class="ct-hand ct-hand-minute" id="comb-minute-hand"></div>
         </div>
 
         <!-- Sunrise / Sunset pills -->
-        <div class="ss-pills" id="comb-ss-pills" style="width:100%;">
-          <button type="button" class="ss-pill sunrise" data-time="06:15" aria-pressed="false" style="flex:1;">🌅 Sunrise 06:15</button>
-          <button type="button" class="ss-pill sunset" data-time="20:30" aria-pressed="false" style="flex:1;">🌇 Sunset 20:30</button>
+        <div class="ss-pills" id="comb-ss-pills">
+          <button type="button" class="ss-pill sunrise" data-time="06:15" aria-pressed="false">🌅 Sunrise 06:15</button>
+          <button type="button" class="ss-pill sunset" data-time="20:30" aria-pressed="false">🌇 Sunset 20:30</button>
         </div>
 
         <div class="ct-presets" id="comb-presets">
@@ -1335,7 +1474,7 @@
 
       <div class="dur-slider-row">
         <input type="range" class="dur-slider" id="dur-slider" min="1" max="24" step="1" value="8" aria-label="Duration slider">
-        <span class="wt-unit" id="dur-slider-readout" style="min-width:40px;text-align:right;">8 hrs</span>
+        <button type="button" class="dur-unit-toggle-btn active" data-unit="hour" aria-pressed="true">HRS</button>
       </div>
 
       <div class="dur-presets">
@@ -1379,16 +1518,9 @@
           <span>
             <span class="dur-label">Week Long</span>
             <span class="dur-sub">7 days</span>
-          </span>
-        </button>
-      </div>
-
-      <div class="dur-custom">
-        <input type="number" class="dur-input" id="dur-input" value="8" min="1" max="365" aria-label="Custom duration">
-        <button class="dur-unit active" data-unit="hour" type="button" aria-pressed="true">HRS</button>
-        <button class="dur-unit" data-unit="day" type="button" aria-pressed="false">DAYS</button>
-      </div>
-      <div style="font-size:10px;color:var(--dim);text-align:right;margin-top:4px;">Up to 365 days via custom input</div>
+           </span>
+         </button>
+       </div>
 
       <div class="combined-footer">
         <button class="combined-cancel" id="dur-cancel" type="button">Cancel</button>
@@ -1551,7 +1683,7 @@
     <button type="button" class="td-picker-btn" id="range-picker-btn"
             aria-haspopup="true" aria-expanded="false" aria-label="Pick start and end">
       <span class="td-picker-ico" aria-hidden="true">📐</span>
-      <span class="td-picker-val" id="range-picker-val">🌅 Sat, Aug 8 06:00 — 🌇 Sun, Aug 9 18:00</span>
+      <span class="td-picker-val" id="range-picker-val">🗓️ Sat 08/08 06:00 — 📆 Sun 08/09 18:00</span>
       <span class="td-picker-hours" id="range-picker-hours" aria-hidden="true">36h</span>
       <span class="td-picker-caret" aria-hidden="true">▾</span>
     </button>
@@ -1559,46 +1691,50 @@
     <div class="picker-popover range-popover" id="range-popover" role="dialog" aria-label="Start and end picker" aria-modal="true">
       <div class="tp-header">
         <div class="tp-title">Select Range</div>
-        <button class="cal-today-btn" id="range-now-btn" type="button">Now</button>
       </div>
 
-      <div class="range-display" style="display:flex;justify-content:space-between;margin-bottom:12px;font-family:'Outfit',sans-serif;">
+      <div class="range-display">
         <div>
-          <div style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px;">Start</div>
-          <div style="font-size:18px;font-weight:800;color:#10b981;" id="range-start-val">Sat 06:00</div>
+          <div class="range-start-label">Start</div>
+          <div class="range-start-time" id="range-start-val">Sat 08/08 06:00</div>
         </div>
-        <div style="text-align:right;">
-          <div style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px;">End</div>
-          <div style="font-size:18px;font-weight:800;color:#f59e0b;" id="range-end-val">Sun 18:00</div>
+        <div>
+          <div class="range-end-label">End</div>
+          <div class="range-end-time" id="range-end-val">Sun 08/09 18:00</div>
         </div>
       </div>
 
-      <div class="range-bar-wrap" id="range-bar-wrap" style="position:relative;height:36px;margin-bottom:6px;">
-        <div class="range-track" style="position:absolute;top:50%;left:0;right:0;height:6px;transform:translateY(-50%);background:rgba(255,255,255,0.08);border-radius:3px;"></div>
-        <div class="range-fill" id="range-fill" style="position:absolute;top:50%;transform:translateY(-50%);height:6px;background:linear-gradient(90deg,#10b981,#f59e0b);border-radius:3px;"></div>
-        <div class="range-handle range-handle-start" id="range-handle-start" role="slider" aria-label="Start" aria-valuemin="0" aria-valuemax="10080" aria-valuenow="360" tabindex="0" style="position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#10b981;border:2px solid #fff;cursor:grab;transform:translate(-50%,-50%);box-shadow:0 0 10px rgba(16,185,129,0.4);touch-action:none;"></div>
-        <div class="range-handle range-handle-end" id="range-handle-end" role="slider" aria-label="End" aria-valuemin="0" aria-valuemax="10080" aria-valuenow="1080" tabindex="0" style="position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#f59e0b;border:2px solid #fff;cursor:grab;transform:translate(-50%,-50%);box-shadow:0 0 10px rgba(245,158,11,0.4);touch-action:none;"></div>
-        <div class="range-day-markers" id="range-day-markers" style="position:absolute;top:0;left:0;right:0;height:100%;pointer-events:none;"></div>
+      <div class="range-bar-wrap" id="range-bar-wrap">
+        <div class="range-track"></div>
+        <div class="range-fill" id="range-fill"></div>
+        <div class="range-handle range-handle-start" id="range-handle-start" role="slider" aria-label="Start" tabindex="0"></div>
+        <div class="range-handle range-handle-end" id="range-handle-end" role="slider" aria-label="End" tabindex="0"></div>
+        <div class="range-day-markers" id="range-day-markers"></div>
       </div>
 
-      <div class="range-day-labels" id="range-day-labels" style="display:flex;justify-content:space-between;margin-bottom:12px;font-size:9px;color:var(--dim);font-weight:700;"></div>
+      <div class="range-day-labels" id="range-day-labels"></div>
 
-      <div style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;">Start day</div>
-      <div class="range-presets" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px;">
+      <button type="button" class="range-toggle-btn" id="range-toggle-presets" aria-pressed="true" aria-label="Toggle presets">
+        <span class="range-toggle-arrow" aria-hidden="true">▼</span>
+        <span class="range-toggle-label">Quick select</span>
+      </button>
+
+      <div class="range-presets-start">
+        <button type="button" class="ct-preset range-preset range-custom" data-row="start" aria-pressed="false"><span class="dur-ico">✏️</span><span class="dur-label">Custom</span></button>
         <button type="button" class="ct-preset range-preset active" data-start="now" aria-pressed="true"><span class="dur-ico">⏱️</span><span class="dur-label">Now</span></button>
         <button type="button" class="ct-preset range-preset" data-start="today" aria-pressed="false"><span class="dur-ico">🌅</span><span class="dur-label">Today</span></button>
         <button type="button" class="ct-preset range-preset" data-start="tomorrow" aria-pressed="false"><span class="dur-ico">🗓️</span><span class="dur-label">Tomorrow</span></button>
-        <button type="button" class="ct-preset range-preset" data-start="after-tomorrow" aria-pressed="false"><span class="dur-ico">📅</span><span class="dur-label">After tomorrow</span></button>
-        <button type="button" class="ct-preset range-preset range-custom" data-row="start" aria-pressed="false"><span class="dur-ico">✏️</span><span class="dur-label">Custom</span></button>
+        <button type="button" class="ct-preset range-preset" data-start="after-tomorrow" aria-pressed="false"><span class="dur-ico">📅</span><span class="dur-label">+2d</span></button>
       </div>
 
-      <div style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;">Duration</div>
-      <div class="range-presets" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px;">
+      <div class="range-divider" aria-hidden="true"></div>
+
+      <div class="range-presets-duration">
+        <button type="button" class="ct-preset range-preset range-custom" data-row="duration" aria-pressed="false"><span class="dur-ico">✏️</span><span class="dur-label">Custom</span></button>
         <button type="button" class="ct-preset range-preset" data-duration="quick" aria-pressed="false"><span class="dur-ico">🥾</span><span class="dur-label">Quick</span></button>
         <button type="button" class="ct-preset range-preset active" data-duration="daytrip" aria-pressed="true"><span class="dur-ico">🥇</span><span class="dur-label">Day trip</span></button>
         <button type="button" class="ct-preset range-preset" data-duration="weekend" aria-pressed="false"><span class="dur-ico">🗺️</span><span class="dur-label">Weekend</span></button>
         <button type="button" class="ct-preset range-preset" data-duration="3day" aria-pressed="false"><span class="dur-ico">🏔️</span><span class="dur-label">3-day</span></button>
-        <button type="button" class="ct-preset range-preset range-custom" data-row="duration" aria-pressed="false"><span class="dur-ico">✏️</span><span class="dur-label">Custom</span></button>
       </div>
 
       <div class="combined-footer">
@@ -1719,7 +1855,8 @@
       const innerRadius = radius * 0.45;
 
       if (distFromCenter < innerRadius) {
-        return { type: 'hour', value: hour12 };
+        const hour24 = dy < 0 ? hour12 % 12 : (hour12 % 12) + 12;
+        return { type: 'hour', value: hour24 };
       } else {
         return { type: 'minute', value: minute };
       }
@@ -1803,7 +1940,7 @@
     const calPopover = document.getElementById('cal-popover');
     let calDate = new Date();
 
-    function renderCalendar(containerId, titleId, currentDate, selectedDate) {
+    function renderCalendar(containerId, titleId, currentDate, selectedDate, minDate) {
       const container = document.getElementById(containerId);
       const titleEl = document.getElementById(titleId);
       const year = currentDate.getFullYear();
@@ -1822,11 +1959,14 @@
         const date = new Date(year, month, d);
         const isToday = sameDay(date, new Date());
         const isSelected = selectedDate && sameDay(date, selectedDate);
+        const isDisabled = minDate && date < minDate && !sameDay(date, minDate);
         let cls = 'cal-day';
         if (isToday) cls += ' today';
         if (isSelected) cls += ' selected';
+        if (isDisabled) cls += ' disabled';
         let attrs = 'data-day="' + d + '"';
         if (isSelected) attrs += ' aria-selected="true"';
+        if (isDisabled) attrs += ' disabled aria-disabled="true"';
         html += '<button type="button" class="' + cls + '" ' + attrs + '>' + d + '</button>';
       }
       const totalCells = firstDay + daysInMonth;
@@ -1838,9 +1978,10 @@
 
       container.querySelectorAll('.cal-day:not(.other-month)').forEach(dayEl => {
         dayEl.addEventListener('click', () => {
+          if (dayEl.hasAttribute('disabled')) return;
           const d = parseInt(dayEl.dataset.day, 10);
           selectedDate = new Date(year, month, d);
-          renderCalendar(containerId, titleId, currentDate, selectedDate);
+          renderCalendar(containerId, titleId, currentDate, selectedDate, minDate);
         });
       });
 
@@ -1848,22 +1989,22 @@
     }
 
     let calSelected = new Date();
-    calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected);
+    calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected, new Date());
 
     document.getElementById('cal-prev').addEventListener('click', () => {
       calDate.setMonth(calDate.getMonth() - 1);
-      calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected);
+      calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected, new Date());
     });
 
     document.getElementById('cal-next').addEventListener('click', () => {
       calDate.setMonth(calDate.getMonth() + 1);
-      calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected);
+      calSelected = renderCalendar('cal-days', 'cal-title', calDate, calSelected, new Date());
     });
 
     document.getElementById('cal-today-btn').addEventListener('click', () => {
       calSelected = new Date();
       calDate = new Date(calSelected);
-      renderCalendar('cal-days', 'cal-title', calDate, calSelected);
+      renderCalendar('cal-days', 'cal-title', calDate, calSelected, new Date());
     });
 
     document.getElementById('cal-confirm').addEventListener('click', () => {
@@ -1976,7 +2117,7 @@
     let combHour = 6, combMin = 52;
 
     function renderCombinedCal() {
-      combCalSelected = renderCalendar('comb-cal-days', 'comb-cal-title', combCalDate, combCalSelected);
+      combCalSelected = renderCalendar('comb-cal-days', 'comb-cal-title', combCalDate, combCalSelected, new Date());
     }
 
     renderCombinedCal();
@@ -2094,17 +2235,12 @@
         durSlider.min = durUnit === 'hour' ? 1 : 1;
         durSlider.max = durUnit === 'hour' ? 24 : 30;
       }
-      const readout = document.getElementById('dur-slider-readout');
-      if (readout) {
-        readout.textContent = durValue + ' ' + displayUnit;
-      }
-      document.getElementById('dur-input').value = durValue;
       document.querySelectorAll('#duration-popover .dur-preset').forEach(btn => {
         const match = parseInt(btn.dataset.dur, 10) === durValue && btn.dataset.unit === durUnit;
         btn.classList.toggle('active', match);
         btn.setAttribute('aria-pressed', match ? 'true' : 'false');
       });
-      document.querySelectorAll('#duration-popover .dur-unit').forEach(btn => {
+      document.querySelectorAll('#duration-popover .dur-unit-toggle-btn').forEach(btn => {
         const active = btn.dataset.unit === durUnit;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -2119,15 +2255,6 @@
       });
     });
 
-    document.getElementById('dur-input').addEventListener('input', (e) => {
-      let v = parseInt(e.target.value, 10);
-      if (isNaN(v) || v < 1) v = 1;
-      const max = durUnit === 'hour' ? 24 : 30;
-      if (v > max) v = max;
-      durValue = v;
-      syncDurationUI();
-    });
-
     if (durSlider) {
       durSlider.addEventListener('input', (e) => {
         durValue = parseInt(e.target.value, 10);
@@ -2135,7 +2262,7 @@
       });
     }
 
-    document.querySelectorAll('#duration-popover .dur-unit').forEach(btn => {
+    document.querySelectorAll('#duration-popover .dur-unit-toggle-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const prevUnit = durUnit;
         durUnit = btn.dataset.unit;
@@ -2286,6 +2413,21 @@
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
+      const subEls = document.querySelectorAll('#distance-popover .dist-preset-sub');
+      const distRanges = [
+        { km: 5, labelKm: 'Short hike', labelMi: '3.1 mi' },
+        { km: 10, labelKm: 'Day hike', labelMi: '6.2 mi' },
+        { km: 21, labelKm: 'Half Marathon', labelMi: '13.1 mi' },
+        { km: 42, labelKm: 'Marathon', labelMi: '26.2 mi' },
+        { km: 50, labelKm: 'Ultra', labelMi: '31 mi' },
+        { km: 100, labelKm: 'Century', labelMi: '62 mi' }
+      ];
+      document.querySelectorAll('#distance-popover .dist-preset').forEach((btn, idx) => {
+        const sub = btn.querySelector('.dist-preset-sub');
+        if (sub && distRanges[idx]) {
+          sub.textContent = distUnit === 'km' ? distRanges[idx].labelKm : distRanges[idx].labelMi;
+        }
+      });
     }
 
     if (distSlider) {
@@ -2347,6 +2489,14 @@
     const todayMins = now.getHours() * 60 + now.getMinutes();
     const SUNRISE = 6 * 60 + 15;
     const SUNSET = 20 * 60 + 30;
+
+    const RANGE_PRESETS_CONFIG = {
+      showPresets: true,
+      showToggle: true,
+      startDayOrder: ['custom', 'now', 'today', 'tomorrow', 'after-tomorrow'],
+      durationOrder: ['custom', 'quick', 'daytrip', 'weekend', '3day']
+    };
+
     let rangeStart = clampRange(todayMins + 10, todayMins, RANGE_TOTAL_MINS - 120);
     let rangeEnd = clampRange(SUNSET, rangeStart + 60, RANGE_TOTAL_MINS);
 
@@ -2357,32 +2507,26 @@
       const startM = startMins % 60;
       const endH = Math.floor((endMins % 1440) / 60);
       const endM = endMins % 60;
-      const startAMPM = startH >= 12 ? 'PM' : 'AM';
-      const endAMPM = endH >= 12 ? 'PM' : 'AM';
-      const start12 = startH === 0 ? 12 : startH > 12 ? startH - 12 : startH;
-      const end12 = endH === 0 ? 12 : endH > 12 ? endH - 12 : endH;
       const startDate = new Date();
       startDate.setDate(startDate.getDate() + startDay);
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + endDay);
-      const startDateStr = DAY_SHORT[startDate.getDay()] + ' ' + (startDate.getMonth() + 1) + '/' + startDate.getDate();
-      const endDateStr = DAY_SHORT[endDate.getDay()] + ' ' + (endDate.getMonth() + 1) + '/' + endDate.getDate();
-      const startTimeStr = pad(start12) + ':' + pad(startM) + ' ' + startAMPM;
-      const endTimeStr = pad(end12) + ':' + pad(endM) + ' ' + endAMPM;
+      const startDateStr = DAY_SHORT[startDate.getDay()] + ' ' + pad(startDate.getMonth() + 1) + '/' + pad(startDate.getDate());
+      const endDateStr = DAY_SHORT[endDate.getDay()] + ' ' + pad(endDate.getMonth() + 1) + '/' + pad(endDate.getDate());
+      const startTimeStr = pad(startH) + ':' + pad(startM);
+      const endTimeStr = pad(endH) + ':' + pad(endM);
       if (startDay === endDay) {
-        return '🌅 ' + startDateStr + ' ' + startTimeStr + ' — 🌇 ' + endTimeStr;
+        return '🗓️ ' + startDateStr + ' ' + startTimeStr + ' — 📆 ' + endTimeStr;
       }
-      return '🌅 ' + startDateStr + ' ' + startTimeStr + ' — 🌇 ' + endDateStr + ' ' + endTimeStr;
+      return '🗓️ ' + startDateStr + ' ' + startTimeStr + ' — 📆 ' + endDateStr + ' ' + endTimeStr;
     }
 
     function formatTimeShort(mins) {
       const day = Math.floor(mins / 1440);
       const h = Math.floor((mins % 1440) / 60);
       const m = mins % 60;
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
       const dayLabel = day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : '+' + day + 'd';
-      return dayLabel + ' ' + pad(h12) + ':' + pad(m) + ' ' + ampm;
+      return dayLabel + ' ' + pad(h) + ':' + pad(m);
     }
 
     function updateRangeUI() {
@@ -2499,17 +2643,17 @@
       if (row === 'start' || row === 'duration') return row;
       const parent = preset.parentElement;
       if (!parent) return null;
-      const rows = document.querySelectorAll('#range-popover .range-presets');
-      if (rows.length >= 2 && parent === rows[0]) return 'start';
-      if (rows.length >= 2 && parent === rows[1]) return 'duration';
+      if (parent.classList.contains('range-presets-start')) return 'start';
+      if (parent.classList.contains('range-presets-duration')) return 'duration';
       return null;
     }
 
     function selectRangePreset(row, button) {
       const popover = document.getElementById('range-popover');
       if (!popover) return;
-      const rows = popover.querySelectorAll('.range-presets');
-      const targetRow = row === 'start' ? rows[0] : rows[1];
+      const targetRow = row === 'start'
+        ? popover.querySelector('.range-presets-start')
+        : popover.querySelector('.range-presets-duration');
       if (!targetRow) return;
       targetRow.querySelectorAll('.range-preset').forEach(p => {
         p.classList.remove('active');
@@ -2567,13 +2711,19 @@
             endTotal = clampRange(rangeStart + 180, rangeStart + 60, RANGE_TOTAL_MINS);
           } else if (preset.dataset.duration === 'daytrip') {
             const startDay = Math.floor(rangeStart / 1440);
-            endTotal = clampRange(startDay * 1440 + SUNSET, rangeStart + 60, RANGE_TOTAL_MINS);
+            let candidate = startDay * 1440 + SUNSET;
+            if (candidate < rangeStart + 120) candidate = (startDay + 1) * 1440 + SUNSET;
+            endTotal = clampRange(candidate, rangeStart + 60, RANGE_TOTAL_MINS);
           } else if (preset.dataset.duration === 'weekend') {
             const startDay = Math.floor(rangeStart / 1440);
-            endTotal = clampRange((startDay + 1) * 1440 + SUNSET, rangeStart + 60, RANGE_TOTAL_MINS);
+            let candidate = (startDay + 1) * 1440 + SUNSET;
+            if (candidate < rangeStart + 120) candidate = (startDay + 2) * 1440 + SUNSET;
+            endTotal = clampRange(candidate, rangeStart + 60, RANGE_TOTAL_MINS);
           } else if (preset.dataset.duration === '3day') {
             const startDay = Math.floor(rangeStart / 1440);
-            endTotal = clampRange((startDay + 2) * 1440 + SUNSET, rangeStart + 60, RANGE_TOTAL_MINS);
+            let candidate = (startDay + 2) * 1440 + SUNSET;
+            if (candidate < rangeStart + 120) candidate = (startDay + 3) * 1440 + SUNSET;
+            endTotal = clampRange(candidate, rangeStart + 60, RANGE_TOTAL_MINS);
           } else {
             return;
           }
@@ -2583,16 +2733,6 @@
         updateRangeUI();
         selectRangePreset(row, preset);
       });
-    });
-
-    document.getElementById('range-now-btn').addEventListener('click', () => {
-      const now = new Date();
-      const todayMins = now.getHours() * 60 + now.getMinutes();
-      rangeStart = clampRange(todayMins + 10, 0, RANGE_TOTAL_MINS - 120);
-      rangeEnd = clampRange(todayMins + 120, rangeStart + 60, RANGE_TOTAL_MINS);
-      updateRangeUI();
-      const nowPreset = document.querySelector('#range-popover .range-preset[data-start="now"]');
-      if (nowPreset) selectRangePreset('start', nowPreset);
     });
 
     document.getElementById('range-confirm').addEventListener('click', () => {
@@ -2615,8 +2755,39 @@
         openPopover('range-popover');
         const btnWidth = rangeBtn.getBoundingClientRect().width;
         if (btnWidth) rangePopover.style.width = Math.max(320, btnWidth) + 'px';
+        rangeStartHandle.setAttribute('aria-valuemin', todayMins);
+        rangeStartHandle.setAttribute('aria-valuemax', RANGE_TOTAL_MINS);
+        rangeEndHandle.setAttribute('aria-valuemin', 0);
+        rangeEndHandle.setAttribute('aria-valuemax', RANGE_TOTAL_MINS);
       }
     });
+
+    const rangeToggleBtn = document.getElementById('range-toggle-presets');
+    const rangeStartRow = document.querySelector('#range-popover .range-presets-start');
+    const rangeDurationRow = document.querySelector('#range-popover .range-presets-duration');
+    const rangeDivider = document.querySelector('#range-popover .range-divider');
+
+    function applyPresetVisibility() {
+      const visible = RANGE_PRESETS_CONFIG.showPresets;
+      if (rangeStartRow) rangeStartRow.hidden = !visible;
+      if (rangeDurationRow) rangeDurationRow.hidden = !visible;
+      if (rangeDivider) rangeDivider.hidden = !visible;
+      if (rangeToggleBtn) {
+        rangeToggleBtn.hidden = !RANGE_PRESETS_CONFIG.showToggle;
+        if (RANGE_PRESETS_CONFIG.showToggle) {
+          rangeToggleBtn.setAttribute('aria-pressed', String(visible));
+        }
+      }
+    }
+
+    if (rangeToggleBtn) {
+      rangeToggleBtn.addEventListener('click', () => {
+        RANGE_PRESETS_CONFIG.showPresets = !RANGE_PRESETS_CONFIG.showPresets;
+        applyPresetVisibility();
+      });
+    }
+
+    applyPresetVisibility();
 
     /* ──────────────────────────────────────────────────────────
        Clock hour markers

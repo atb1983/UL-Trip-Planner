@@ -90,6 +90,7 @@ var PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
     <span class="presets-banner-title">⚡ Quick Presets</span>
+    <span class="td-preset-picked" id="td-preset-picked" hidden></span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
@@ -117,6 +118,28 @@ var PRESETS_BANNER_TEMPLATE = `
 // mount can restore it. Used after a starting-point pick (the banner steps
 // aside to give the form room) and on Reset (back to the starting-point
 // gate with the choices visible again).
+/** Show which quick preset was picked in the collapsed banner header — the
+ *  replacement for the confirmation toast (which floated over the sticky
+ *  CREATE TRIP bar). The label glows + pulses for ~2s after each pick.
+ *  Pass a null/empty label to clear it (Reset / fresh mount). */
+function tdShowPickedPreset(canvasEl, label) {
+  if (!canvasEl) return;
+  var el = canvasEl.querySelector('#td-preset-picked');
+  if (!el) return;
+  if (!label) {
+    el.setAttribute('hidden', '');
+    el.textContent = '';
+    el.classList.remove('td-preset-picked-pop');
+    return;
+  }
+  el.textContent = label;
+  el.removeAttribute('hidden');
+  // Restart the glow animation on every pick (reflow trick).
+  el.classList.remove('td-preset-picked-pop');
+  void el.offsetWidth;
+  el.classList.add('td-preset-picked-pop');
+}
+
 function tdSetPresetsBanner(canvasEl, collapsed) {
   if (!canvasEl) return;
   var banner = canvasEl.querySelector('#td-presets-banner');
@@ -288,51 +311,33 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start">
-          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false" aria-haspopup="dialog">⚙️ CUSTOM</button>
-          <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
           <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
           <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
           <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
         </div>
-        <!-- Inline canonical Date + Time pickers (replaces the old right-side
-             timing drawer). Shown when the ⚙️ CUSTOM start chip is tapped;
-             the host footer mirrors the mockup's combined Cancel/✓ Apply. -->
-        <div class="td-inline-picker" id="td-inline-start-picker" hidden>
-          <div class="td-inline-combined">
-            <div class="td-inline-cal" id="td-inline-date-host"></div>
-            <div class="td-inline-time" id="td-inline-time-host"></div>
-          </div>
-          <div class="td-inline-footer">
-            <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-inline-start-cancel">Cancel</button>
-            <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-inline-start-apply">✓ Apply</button>
-          </div>
-        </div>
       </div>
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration">
-          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false" aria-haspopup="dialog">⚙️ CUSTOM</button>
-          <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-duration-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
         </div>
-        <!-- Inline canonical Duration picker (mockup 1:1). Shown when the
-             ⚙️ CUSTOM duration chip is tapped; Confirm applies, Cancel
-             dismisses without changing the duration. -->
-        <div class="td-inline-picker" id="td-inline-duration-picker" hidden>
-          <div id="td-inline-duration-host"></div>
-        </div>
       </div>
-      <div class="td-when-summary" id="td-when-summary" data-open-timing>
-        <span class="td-when-start" data-bind="when-start">—</span>
-        <span class="td-when-sep">·</span>
-        <span class="td-when-duration" data-bind="when-duration">—</span>
-        <span class="td-when-sep">·</span>
-        <span class="td-when-relative" data-bind="when-relative">—</span>
-        <span class="td-pill-chevron" aria-hidden="true">▸</span>
+      <!-- Start/End range pill — the canonical TripRangePicker (7-day
+           dual-handle timeline, mockup section 7) replaces the two ⚙️
+           CUSTOM chips: one control sets BOTH start AND duration. -->
+      <div class="td-when-range-row">
+        <button type="button" class="td-when-chip td-when-range-pill" id="td-range-pill" aria-haspopup="dialog" aria-expanded="false">
+          <span class="td-when-range-ico" aria-hidden="true">📐</span>
+          <span class="td-when-range-val" id="td-range-val">Start &amp; End</span>
+          <span class="td-pill-chevron" aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
+        <div id="td-inline-range-host"></div>
       </div>
     </div>
   </section>
@@ -361,27 +366,30 @@ var WHO_TEMPLATE = `
           </div>
         </div>
         <div class="td-details-group">
-          <label class="td-field-label" for="td-distance-slider" data-i18n="designer.details.distance">Distance</label>
-          <div class="td-slider-box">
-            <div class="td-slider-row">
-              <span class="td-distance-hero-val" id="td-distance-val">0 km</span>
-              <span class="td-distance-hero-lbl" id="td-distance-lbl">No distance set</span>
-            </div>
-            <div class="td-slider-range-wrap">
-              <input type="range" id="td-distance-slider" class="td-native-slider-range" min="0" max="100" step="1" value="0" aria-label="Trip distance slider (km)" />
-              <div id="td-distance-slider-visual" class="td-slider td-slider-visual" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Trip distance in km" tabindex="0">
-                <div class="fill" id="td-distance-fill" style="width: 0%;"></div>
-                <div class="thumb" id="td-distance-thumb" style="left: 0%;"></div>
-              </div>
-            </div>
-            <div class="slider-range-ticks">
-              <span class="tick" data-val="0">0</span>
-              <span class="tick" data-val="10">10</span>
-              <span class="tick" data-val="25">25</span>
-              <span class="tick" data-val="50">50</span>
-              <span class="tick" data-val="100">100 km</span>
-            </div>
+          <label class="td-field-label" data-i18n="designer.details.distance">Distance</label>
+          <!-- Compact pill → popover with the canonical TripDistancePicker
+               (mockup pattern, same as the 📐 Start & End range pill). -->
+          <button type="button" class="td-detail-pill" id="td-distance-pill"
+                  aria-haspopup="dialog" aria-expanded="false">
+            <span class="td-detail-pill-ico" aria-hidden="true">📏</span>
+            <span class="td-detail-pill-val" id="td-distance-pill-val">No distance set</span>
+            <span class="td-pill-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
+            <div id="td-inline-distance-host"></div>
           </div>
+        </div>
+      </div>
+      <div class="td-details-group">
+        <label class="td-field-label" data-i18n="designer.details.weight">Pack Weight</label>
+        <button type="button" class="td-detail-pill" id="td-weight-pill"
+                aria-haspopup="dialog" aria-expanded="false">
+          <span class="td-detail-pill-ico" aria-hidden="true">⚖️</span>
+          <span class="td-detail-pill-val" id="td-weight-pill-val">No pack weight set</span>
+          <span class="td-pill-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="td-inline-picker" id="td-inline-weight-picker" role="dialog" aria-label="Pack Weight" hidden>
+          <div id="td-inline-weight-host"></div>
         </div>
       </div>
       <div class="td-details-group">
@@ -922,11 +930,11 @@ function tdSetStartingPoint(canvasEl, chosen, opts) {
       sec.classList.remove('collapsed');
     }
   }
-  // Fresh roadmap / Reset (no starting point) also dismisses any open
-  // inline canonical pickers — they live inside the collapsed section.
+  // Fresh roadmap / Reset (no starting point) dismisses every open inline
+  // picker popover (range pill + Details pills) — they live inside the
+  // collapsed sections.
   if (!tdStartingPointChosen) {
-    tdCloseInlineStartPicker(canvasEl);
-    tdCloseInlineDurationPicker(canvasEl);
+    tdCloseAllInlinePopovers(canvasEl);
     // Reset also exits the quick-preset full-width layout: the preset pick
     // adds .preset-active (forms column hidden, side panel full-width).
     // Leaving it on after Reset keeps the invisible forms column's grid
@@ -990,6 +998,11 @@ function tdRefreshRequiredAttention(canvasEl, state) {
   }
 }
 
+/** Defer the post-pick scroll until the presets-banner collapse (now an
+ *  animated 0.3s height/opacity transition) + section-expand transition
+ *  have settled — see tdRevealMissingRequired for why. */
+var TD_MISSING_REVEAL_DELAY_MS = 340;
+
 /** After a preset/Surprise pick: expand the sections whose required fields
  *  the preset did not fill, highlight them (amber), and scroll the first
  *  one into view. Filled sections stay collapsed — their values already
@@ -1012,61 +1025,97 @@ function tdRevealMissingRequired(canvasEl, state) {
   }
   tdRefreshRequiredAttention(canvasEl, state);
   if (first) {
-    try { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
-      try { first.scrollIntoView(); } catch (__) {}
-    }
-    first.classList.add('td-section-flash');
-    // Orphan-timer safety (mirrors handleResetClick): never mutate a node
-    // that has already been collected from the DOM mid-flash.
+    // Defer the scroll+flash: every caller collapses the presets banner
+    // synchronously right after this call (and the section body's
+    // max-height transition is mid-flight). Waiting one tick means the
+    // target position is computed against the final layout, so the
+    // section lands at the top of the viewport instead of ~one
+    // banner-height below it.
     setTimeout(function () {
-      if (first && first.isConnected !== false && first.classList) {
-        first.classList.remove('td-section-flash');
+      if (first && first.isConnected !== false) {
+        tdScrollToMissingSection(first);
       }
-    }, 1300);
+    }, TD_MISSING_REVEAL_DELAY_MS);
   }
 }
 
-/**
- * Restore the last selected preset from localStorage on mount.
- * Only activates if the form is in its initial state (no draft loaded)
- * and the saved preset's button is visible (not filtered out).
- * Skips 'ai' (Surprise Me) to avoid auto-opening the modal on mount.
- */
-function tdRestoreLastPreset(canvasEl) {
-  if (!canvasEl) return false;
-  var savedId = null;
+/** Scroll the first attention section into view + flash it. Honors
+ *  prefers-reduced-motion (static 'auto' instead of 'smooth').
+ *  Orphan-safe (mirrors handleResetClick): never mutates a node that has
+ *  already been collected from the DOM mid-flash. */
+function tdScrollToMissingSection(first) {
+  if (!first || typeof first.scrollIntoView !== 'function') return;
+  var reduced = !!(typeof window !== 'undefined' && window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   try {
-    if (typeof localStorage !== 'undefined') {
-      savedId = localStorage.getItem('td_last_preset');
-    }
-  } catch (_) { return false; }
-  if (!savedId || savedId === 'ai' || savedId === 'custom') return false;
-
-  // Only restore if the form is pristine (no draft loaded).
-  var state = tdGetState();
-  if (state.origin || state.destination || state.activity || state.crew || state.startDate) return false;
-
-  // Find the preset button and verify it's visible.
-  var btn = canvasEl.querySelector('#td-presets .td-preset[data-preset="' + savedId + '"]');
-  if (!btn || btn.style.display === 'none') return false;
-
-  // Clear current active state from all presets.
-  var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
-  for (var i = 0; i < allPresets.length; i++) {
-    tdSetActive(allPresets[i], false);
+    first.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  } catch (_) {
+    try { first.scrollIntoView(); } catch (__) {}
   }
-  // Activate the saved preset.
-  tdSetActive(btn, true);
-  btn.classList.add('td-preset-restored');
-  tdApplyPreset(canvasEl, savedId);
+  first.classList.add('td-section-flash');
+  setTimeout(function () {
+    if (first && first.isConnected !== false && first.classList) {
+      first.classList.remove('td-section-flash');
+    }
+  }, 1300);
+}
 
-  // Preset-first: a restored preset is a starting point — values land in
-  // state + summary; missing required sections expand with the amber
-  // attention highlight (same reveal as a fresh preset pick).
-  tdSetStartingPoint(canvasEl, true, { expand: [], attention: true });
-  tdRevealMissingRequired(canvasEl, tdGetState());
-  tdSetPresetsBanner(canvasEl, true);
-  return true;
+/** Uppercase-first human label for a suggestion activity id ("hike" → "Hike"). */
+function tdActivityChipLabel(activity) {
+  if (!activity) return 'Trip';
+  return activity.charAt(0).toUpperCase() + activity.slice(1);
+}
+
+/** Regenerate a suggested-chip description from the values that actually
+ *  land on the chip (activity · duration · distance) instead of a static
+ *  label. */
+function tdSuggestedChipDesc(activity, durationDays, distance) {
+  return tdActivityChipLabel(activity) + ' · ' + durationDays + 'd · ' + distance + 'km';
+}
+
+/** Nudge an archetype duration toward the user's average trip length while
+ *  preserving the chips' spread (day trip < weekend < loop < expedition). */
+function tdTuneSuggestionDuration(baseDuration, avgDuration) {
+  if (typeof avgDuration !== 'number' || !isFinite(avgDuration) || avgDuration <= 0) return baseDuration;
+  var tuned = Math.round(baseDuration + (avgDuration - 2) * 0.5);
+  return Math.min(7, Math.max(1, tuned));
+}
+
+/** Round a km figure to the nearest 5 km (min 5) so chip labels stay tidy. */
+function tdRoundDistanceKm(km) {
+  if (typeof km !== 'number' || !isFinite(km) || km <= 0) return km;
+  return Math.max(5, Math.round(km / 5) * 5);
+}
+
+/** Saved routes from localStorage as { name, distance } pairs ([] when none). */
+function tdReadSavedSuggestionRoutes() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    var raw = window.localStorage.getItem('td_saved_routes');
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(function (r) { return r && r.name; })
+      .map(function (r) {
+        return {
+          name: r.name,
+          distance: (typeof r.distance === 'number' && r.distance > 0) ? r.distance : 0
+        };
+      });
+  } catch (_) { return []; }
+}
+
+/** Favourite place names from localStorage ([] when none). */
+function tdReadFavouriteSuggestionNames() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    var raw = window.localStorage.getItem('td_favourite_places');
+    if (!raw) return [];
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (p) { return p && p.name; }).map(function (p) { return p.name; });
+  } catch (_) { return []; }
 }
 
 /**
@@ -1086,10 +1135,10 @@ function tdRenderSuggestedPresets(canvasEl) {
 
   // Define the 4 suggested trip presets (mirroring the Surprise Me modal data).
   var suggestions = [
-    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  dest: 'Scenic River Trail', distance: 8,  tripName: 'Relaxing Getaway' },
-    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'alex,sam', dest: 'Summit Ridge',        distance: 15, tripName: 'Peak Challenge' },
-    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  dest: 'Lakeside Trail',       distance: 25, tripName: 'Scenic Loop' },
-    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'alex,sam', dest: 'Wilderness Basin',     distance: 50, tripName: 'Expedition Lite' },
+    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  dest: 'Scenic River Trail', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
+    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'alex,sam', dest: 'Summit Ridge',        distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  dest: 'Lakeside Trail',       distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
+    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'alex,sam', dest: 'Wilderness Basin',     distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
   ];
 
   // Reorder by relevance: the user's top activity comes first.
@@ -1101,6 +1150,48 @@ function tdRenderSuggestedPresets(canvasEl) {
       var bMatch = (b.activity === favActivity) ? 0 : 1;
       return aMatch - bMatch;
     });
+  }
+
+  // Personalize the chips with the user's saved context (user request):
+  // destinations come from saved routes first, then favourite places,
+  // falling back to each chip's archetype destination; durations are nudged
+  // toward the user's average trip length; the user's common crew replaces
+  // the hardcoded crews; and each description is regenerated from the
+  // values that actually land on the chip. With no history, routes, or
+  // favourites every chip renders exactly as before.
+  var destPool = [];
+  var savedRoutes = tdReadSavedSuggestionRoutes();
+  for (var r = 0; r < savedRoutes.length; r++) destPool.push(savedRoutes[r]);
+  var favouriteNames = tdReadFavouriteSuggestionNames();
+  for (var f = 0; f < favouriteNames.length && destPool.length < suggestions.length; f++) {
+    var dup = false;
+    for (var d = 0; d < destPool.length; d++) {
+      if (destPool[d].name === favouriteNames[f]) { dup = true; break; }
+    }
+    if (!dup) destPool.push({ name: favouriteNames[f], distance: 0 });
+  }
+  var personalCrew = (history && history.topCrew && history.topCrew !== 'solo') ? history.topCrew : null;
+  for (var si = 0; si < suggestions.length; si++) {
+    var sug = suggestions[si];
+    // Exhaust the pool in order (never repeat a destination in one row);
+    // chips past the pool keep their archetype destination.
+    var destPick = destPool[si] || null;
+    if (destPick) sug.dest = destPick.name;
+    var tunedDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0)
+      ? tdTuneSuggestionDuration(sug.durationDays, history.avgDuration)
+      : sug.durationDays;
+    if (destPick && destPick.distance > 0) {
+      // The saved route's own distance wins over the archetype figure.
+      sug.distance = tdRoundDistanceKm(destPick.distance);
+    } else if (tunedDur !== sug.durationDays) {
+      // Scale the archetype distance with the tuned duration so the chip
+      // stays internally consistent (per-day pace of the original figures).
+      var pace = sug.durationDays > 0 ? sug.distance / sug.durationDays : 0;
+      sug.distance = pace > 0 ? tdRoundDistanceKm(tunedDur * pace) : sug.distance;
+    }
+    if (personalCrew) sug.crew = personalCrew;
+    sug.durationDays = tunedDur;
+    sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
   }
 
   // Get home origin for suggested trips.
@@ -1161,6 +1252,7 @@ function tdRenderSuggestedPresets(canvasEl) {
         state.durationDays = suggest.durationDays;
         state.crew = suggest.crew;
         state.distance = suggest.distance;
+        state.packWeight = suggest.packWeight || 0;
         state.tripName = suggest.tripName;
 
         // Attempt to fill origin from user's home location.
@@ -1205,20 +1297,7 @@ function tdRenderSuggestedPresets(canvasEl) {
         // Set trip name and distance in the details section.
         var nameInput = canvasEl.querySelector('#td-trip-name');
         if (nameInput) nameInput.value = suggest.tripName || '';
-        var distSlider = canvasEl.querySelector('#td-distance-slider');
-        if (distSlider) distSlider.value = suggest.distance || 0;
-        var distVal = canvasEl.querySelector('#td-distance-val');
-        if (distVal) distVal.textContent = (suggest.distance || 0) + ' km';
-        var distLbl = canvasEl.querySelector('#td-distance-lbl');
-        if (distLbl) distLbl.textContent = suggest.tripName || 'Trip';
-        // Sync visual slider.
-        var fill = canvasEl.querySelector('#td-distance-fill');
-        var thumb = canvasEl.querySelector('#td-distance-thumb');
-        if (fill && distSlider) {
-          var pct = Math.min(100, ((suggest.distance || 0) / 100) * 100);
-          fill.style.width = pct + '%';
-          if (thumb) thumb.style.left = pct + '%';
-        }
+        tdSetDistanceValue(canvasEl, suggest.distance || 0);
 
         // Set weather source to live.
         state.forecastSource = 'live';
@@ -1239,10 +1318,9 @@ function tdRenderSuggestedPresets(canvasEl) {
         tdRevealMissingRequired(canvasEl, tdGetState());
         tdSetPresetsBanner(canvasEl, true);
 
-        // Show a brief confirmation toast.
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('✨ ' + suggest.name + ' applied!', 'success', 2000);
-        }
+        // Inline picked-preset label (replaces the confirmation toast,
+        // which floated over the sticky CREATE TRIP bar).
+        tdShowPickedPreset(canvasEl, suggest.name);
       };
     })(s, homeOrigin, btn));
 
@@ -1777,6 +1855,23 @@ function globalMountTripDesignerView(canvasEl, props) {
     // inherit that suppression).
     tdAutoNameDisabled = false;
 
+    // Fresh-entry guarantee (user request): a "new trip" must always
+    // mount with the compact roadmap — every section collapsed, no
+    // leftover values from a previous trip. The ONLY pre-populated entry
+    // is the Dashboard "Resume Draft" flow, which sets
+    // window.__tdResumePending before flipping to 'designing'. Any other
+    // mount (a mode change, or the direct re-mount fallback when the
+    // mode is already 'designing') resets leftover state first so a
+    // previous trip can never re-expand the roadmap.
+    var resumePending = false;
+    if (typeof window !== 'undefined') {
+      resumePending = !!window.__tdResumePending;
+      window.__tdResumePending = false;
+    }
+    if (!resumePending) {
+      try { tdStateStore.reset(); } catch (_) {}
+    }
+
     // Hide the left sidebar rail while the trip designer is active.
     var shellRail = document.getElementById('shell-rail');
     if (shellRail) shellRail.style.display = 'none';
@@ -1802,8 +1897,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   canvasEl.innerHTML = localized;
 
   // The inline canonical pickers (Trip Start Date/Time + Duration) are
-  // mounted lazily by tdWireWhen/tdWireInlinePickers when the user taps a
-  // ⚙️ CUSTOM chip — nothing to wire at mount time.
+  // The Start/End range picker is mounted lazily by tdWireRangePicker when
+  // the 📐 pill is tapped — nothing to wire at mount time.
 
   if (typeof window.globalRenderScenarioBanners === 'function') {
     try {
@@ -2002,9 +2097,10 @@ function globalMountTripDesignerView(canvasEl, props) {
       tdSetPresetsBanner(canvasEl, false);
     }
 
-    // Restore the last selected preset from the previous session (skipped
-    // if a draft was loaded — the draft takes priority).
-    tdRestoreLastPreset(canvasEl);
+    // Last-preset auto-restore removed (user request): the designer always
+    // starts blank. Clear the stale key from older sessions so it can't be
+    // mistaken for live state.
+    try { if (typeof localStorage !== 'undefined') { localStorage.removeItem('td_last_preset'); } } catch (_) {}
 
     // Preset-first: a fresh plan keeps the compact roadmap — every section
     // stays collapsed until the user picks a starting point (Custom expands
@@ -2089,6 +2185,11 @@ function tdWireHeader(canvasEl) {
           startDate: state.startDate,
           durationDays: state.durationDays,
           forecastSource: state.forecastSource,
+          // Details goals: distance + pack weight ride along so ActiveTripView
+          // and the gear surfaces can compare planned vs actual (schema is
+          // looseObj — additive keys are safe).
+          distance: state.distance || 0,
+          packWeight: state.packWeight || 0,
           savedAt: new Date().toISOString(),
         };
         window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
@@ -2151,16 +2252,8 @@ function tdWireHeader(canvasEl) {
         }
       } catch (_) {}
       tdApplyStickyPinState(stickyBar, stickyPin);
-      if (typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast(
-            on
-              ? tdResolveBadgeText('designer.sticky.toastPin', '📌 Create Trip bar pinned')
-              : tdResolveBadgeText('designer.sticky.toastUnpin', '📌 Create Trip bar unpinned — scrolls with the form'),
-            'info'
-          );
-        } catch (_) {}
-      }
+      // Pin/unpin feedback is the bar's own position + the pin's
+      // aria-pressed state — no toast (toasts float over this bar).
     });
   }
   // P3.3: Quick presets — select one + fill form from preset data.
@@ -2183,8 +2276,6 @@ function tdWireHeader(canvasEl) {
       presets[i].classList.add('active');
       // Apply preset values to the form.
       tdApplyPreset(canvasEl, presetId);
-      // Persist selected preset for next session.
-      try { if (typeof localStorage !== 'undefined') { localStorage.setItem('td_last_preset', presetId); } } catch (_) {}
   // Preset-first: choosing Custom reveals the roadmap and expands ALL
   // sections (full manual control — approved flow, A3). The presets
   // banner steps aside (collapses) so the form gets the room.
@@ -2194,6 +2285,7 @@ function tdWireHeader(canvasEl) {
       attention: false
     });
     tdSetPresetsBanner(canvasEl, true);
+    tdShowPickedPreset(canvasEl, tdResolveBadgeText('designer.preset.custom', 'Custom'));
   }
       tdRenumberSections(canvasEl);
       // Full-width side panel only for non-Custom presets.
@@ -3137,10 +3229,10 @@ function tdSetupAiModal(canvasEl) {
           'multi-day': homeOrigin || 'PCT Section J'
         };
         var presetData = {
-      'weekend-relax': { origin: smartOrigins['weekend-relax'], dest: 'Trailhead Vista', activity: 'walk', durationDays: 2, crew: 'alex', distance: 8, tripName: 'Weekend Escape' },
-      'peak-challenge': { origin: smartOrigins['peak-challenge'], dest: 'Summit Base Camp', activity: 'hike', durationDays: 1, crew: 'alex,sam', distance: 15, tripName: 'Peak Challenge' },
-      'scenic-views': { origin: smartOrigins['scenic-views'], dest: 'Overlook Point', activity: 'hike', durationDays: 3, crew: 'alex', distance: 25, tripName: 'Scenic Route' },
-      'multi-day': { origin: smartOrigins['multi-day'], dest: 'Section Trailhead', activity: 'hike', durationDays: 5, crew: 'alex,sam', distance: 50, tripName: 'Multi-Day Trek' }
+      'weekend-relax': { origin: smartOrigins['weekend-relax'], dest: 'Trailhead Vista', activity: 'walk', durationDays: 2, crew: 'alex', distance: 8, packWeight: 5, tripName: 'Weekend Escape' },
+      'peak-challenge': { origin: smartOrigins['peak-challenge'], dest: 'Summit Base Camp', activity: 'hike', durationDays: 1, crew: 'alex,sam', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+      'scenic-views': { origin: smartOrigins['scenic-views'], dest: 'Overlook Point', activity: 'hike', durationDays: 3, crew: 'alex', distance: 25, packWeight: 8, tripName: 'Scenic Route' },
+      'multi-day': { origin: smartOrigins['multi-day'], dest: 'Section Trailhead', activity: 'hike', durationDays: 5, crew: 'alex,sam', distance: 50, packWeight: 15, tripName: 'Multi-Day Trek' }
         }[selectedPreset];
         if (!presetData) return;
 
@@ -3167,6 +3259,7 @@ function tdSetupAiModal(canvasEl) {
       state.startDate = tdStartISOForPreset(presetData.durationDays);
       state.crew = presetData.crew;
       state.distance = presetData.distance || 0;
+      state.packWeight = presetData.packWeight || 0;
       // Surprise Me supplies an explicit trip name → auto-naming may resume.
       tdAutoNameDisabled = false;
       state.tripName = presetData.tripName || '';
@@ -3201,10 +3294,9 @@ function tdSetupAiModal(canvasEl) {
         tdSetStartingPoint(el, true, { expand: [], attention: true });
         tdRevealMissingRequired(el, tdGetState());
         tdSetPresetsBanner(el, true);
-
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('✨ Surprise trip generated!', 'success', 2500);
-        }
+        // Inline picked-preset label (replaces the toast that floated over
+        // the sticky CREATE TRIP bar).
+        tdShowPickedPreset(el, tdResolveBadgeText('designer.preset.surprise', 'Surprise Me'));
 
         if (typeof window.globalCloseSharedModal === 'function') {
           window.globalCloseSharedModal('smc-surprise-me');
@@ -3221,13 +3313,12 @@ function tdSetupAiModal(canvasEl) {
 
 // ─── When segmented control helpers ────────────────────────────────────
 
-var TD_WHEN_SEGMENTS = ['now', 'today', 'tomorrow', '+2', 'custom'];
+var TD_WHEN_SEGMENTS = ['now', 'today', 'tomorrow', '+2'];
 var TD_WHEN_DEFAULTS = {
   now:     { durationDays: 1, label: 'RIGHT NOW' },
   today:   { durationDays: 1, label: 'TODAY' },
   tomorrow:{ durationDays: 1, label: 'TOMORROW' },
-  '+2':    { durationDays: 1, label: 'IN 2 DAYS' },
-  custom:  { durationDays: 4, label: 'CUSTOM' }
+  '+2':    { durationDays: 1, label: 'IN 2 DAYS' }
 };
 
 function tdFormatDateToISO(date) {
@@ -3311,15 +3402,11 @@ function tdSetStartSegment(canvasEl, segment) {
       buttons[i].getAttribute('data-start-segment') === segment ? 'true' : 'false');
   }
 
-  // CUSTOM toggles the inline canonical Date + Time pickers (replaces the
-  // old right-side timing drawer — no panel needed). Everything else
-  // applies its preset and dismisses any open inline pickers.
-  if (segment === 'custom') {
-    tdToggleInlineStartPicker(canvasEl);
-    return;
-  }
-
-  tdCloseInlineStartPicker(canvasEl);
+  // Start chips are now quick presets only (NOW/TODAY/TOMORROW/+2d); the
+  // precise Start & End control lives in the canonical TripRangePicker
+  // pill (td-range-pill). Any chip tap applies + dismisses the range
+  // picker popover if it is open.
+  tdCloseInlineRangePicker(canvasEl);
   state.startDate = tdStartISOForSegment(segment);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -3327,30 +3414,39 @@ function tdSetStartSegment(canvasEl, segment) {
 }
 
 function tdRefreshWhenSummary(canvasEl) {
-  if (!canvasEl) return;
-  var state = tdGetState();
-  var startEl = canvasEl.querySelector('[data-bind="when-start"]');
-  var durEl = canvasEl.querySelector('[data-bind="when-duration"]');
-  var relEl = canvasEl.querySelector('[data-bind="when-relative"]');
+  // The When summary bar was removed — the 📐 range pill carries the whole
+  // plan (range · duration · trip type). This hook stays as the single
+  // refresh entry point and keeps the pill labels in step with state
+  // (range pill + the 📏 Distance / ⚖️ Pack Weight detail pills).
+  tdRefreshRangePillLabel(canvasEl);
+  tdRefreshDetailPillLabels(canvasEl);
+}
 
-  if (startEl) {
-    startEl.textContent = state.startDate ? tdFormatDate(state.startDate) : '\u2014';
+/** Keep the 📐 Start & End pill label in step with state. */
+function tdRefreshRangePillLabel(canvasEl) {
+  if (!canvasEl) return;
+  var pillVal = canvasEl.querySelector('#td-range-val');
+  if (!pillVal) return;
+  var state = tdGetState();
+  var start = state.startDate;
+  var days = state.durationDays;
+  if (!start || typeof days !== 'number' || days < DURATION_MIN) {
+    pillVal.textContent = 'Start & End';
+    return;
   }
-  if (durEl) {
-    // Blank-slate contract: an empty duration (after Reset) shows '—', not
-    // a derived "Quick Trip" label — Reset leaves no prefill data behind.
-    var days = state.durationDays;
-    if (typeof days !== 'number' || days < DURATION_MIN) {
-      durEl.textContent = '\u2014';
-    } else {
-      var label = tdDurationLabel(days);
-      var durText = tdFormatDurationHours(days);
-      durEl.textContent = durText + ' \u00b7 ' + label;
-    }
-  }
-  if (relEl) {
-    relEl.textContent = tdRelativeStart(state.startDate);
-  }
+  var startMs = new Date(start).getTime();
+  var endMs = startMs + days * 86400000;
+  var endISO = new Date(endMs);
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var endStr = pad(endISO.getMonth() + 1) + '/' + pad(endISO.getDate())
+    + ' ' + pad(endISO.getHours()) + ':' + pad(endISO.getMinutes());
+  // Duration + trip-type label ride on the pill so the whole plan reads at
+  // a glance (e.g. 'Aug 8, 12:01 → 08/08 18:01 · 6h · Quick Trip').
+  var durStr = tdFormatDuration(days);
+  var typeLabel = tdDurationLabel(days);
+  pillVal.textContent = tdFormatDate(start) + ' → ' + endStr
+    + (durStr ? ' · ' + durStr : '')
+    + (typeLabel ? ' · ' + typeLabel : '');
 }
 
 function tdRelativeStart(startDate) {
@@ -3394,7 +3490,15 @@ function tdSyncWhenChips(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
 
-  var startSegment = 'custom';
+  // Start group: a fresh plan (no startDate) highlights NOW; an exact
+  // preset match (TODAY/TOMORROW/+2 carry canonical 08:00 times) wins;
+  // a start pinned "right about now" (within ±45 min — e.g. the NOW
+  // chip's now+5min value, or a draft that started moments ago) keeps
+  // NOW highlighted. Any other concrete date/time — e.g. from the
+  // Start/End range pill — leaves NO chip pressed (the range pill + the
+  // When summary bar convey the precise value). The ⚙️ CUSTOM chip is
+  // gone; the range pill replaced it.
+  var startSegment = '';
   if (!state.startDate) {
     startSegment = 'now';
   } else {
@@ -3408,7 +3512,7 @@ function tdSyncWhenChips(canvasEl) {
     }
     // 2) Exact preset match for date-pinned starts (TODAY/TOMORROW/+2
     //    carry canonical 08:00 times).
-    if (startSegment === 'custom') {
+    if (!startSegment) {
       var segChips = ['today', 'tomorrow', '+2'];
       for (var s = 0; s < segChips.length; s++) {
         if (state.startDate === tdStartISOForSegment(segChips[s])) {
@@ -3424,33 +3528,26 @@ function tdSyncWhenChips(canvasEl) {
       startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
   }
 
+  // Duration group: exact preset match (0.25/1/2/3) highlights the chip;
+  // any other value (6h→0.25 is Quick; 1.5, 4, 14, or a range-pill
+  // duration) leaves NO chip pressed — the range pill + summary convey
+  // it. No CUSTOM fallback exists anymore.
   var dur = state.durationDays;
   var durButtons = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
-  var presetMatched = false;
   for (var d = 0; d < durButtons.length; d++) {
     var chipVal = durButtons[d].getAttribute('data-duration-days');
-    var isPresetMatch = chipVal !== 'custom' && String(dur) === chipVal;
+    var isPresetMatch = String(dur) === chipVal;
     durButtons[d].setAttribute('aria-pressed', isPresetMatch ? 'true' : 'false');
-    if (isPresetMatch) presetMatched = true;
-  }
-  if (!presetMatched) {
-    for (var c2 = 0; c2 < durButtons.length; c2++) {
-      if (durButtons[c2].getAttribute('data-duration-days') === 'custom') {
-        durButtons[c2].setAttribute('aria-pressed', 'true');
-      }
-    }
   }
 }
 
-// ─── Inline canonical pickers (When section) ─────────────────────────
-// The ⚙️ CUSTOM start chip reveals the canonical TripDatePicker +
-// TripTimePicker side by side (mockup trip_start_picker_mockup.html
-// section 3 — calendar left, clock right, one Cancel/✓ Apply footer);
-// the ⚙️ CUSTOM duration chip reveals the canonical TripDurationPicker.
-// Components live in src/components/TripDatePicker.mjs /
-// TripTimePicker.mjs / TripDurationPicker.mjs and are included via
-// index-shell.html (globalGet*/globalInit* globals). This replaces the
-// old right-side #td-timing-panel drawer entirely.
+// ─── Start/End range picker (When section) ─────────────────────────
+// The 📐 Start & End pill reveals the canonical TripRangePicker (7-day
+// dual-handle timeline, mockup section 7) in the inline host. The range
+// picker sets BOTH state.startDate AND state.durationDays (end − start);
+// the two ⚙️ CUSTOM chips (start date/time + duration) are gone — one
+// precise control replaces them. Component lives in
+// src/components/TripRangePicker.mjs, included via index-shell.html.
 
 /** 'YYYY-MM-DD' for today (local). */
 function tdTodayISO() {
@@ -3459,7 +3556,7 @@ function tdTodayISO() {
     + '-' + String(d.getDate()).padStart(2, '0');
 }
 
-/** Sunrise/sunset as 'HH:MM' strings for the canonical Time picker pills. */
+/** Sunrise/sunset as 'HH:MM' strings for the range picker sun presets. */
 function tdBuildSunTimes(isoDate) {
   var d = isoDate ? new Date(isoDate) : new Date();
   var sun = tdComputeSunTimes(isNaN(d.getTime()) ? new Date() : d);
@@ -3489,103 +3586,106 @@ function tdSetInlineHostVisible(canvasEl, id, visible) {
   }
 }
 
-/** Inject the canonical date + time pickers into the inline hosts (once). */
-function tdMountInlineStartPicker(canvasEl) {
-  if (!canvasEl) return;
-  var dateHost = canvasEl.querySelector('#td-inline-date-host');
-  var timeHost = canvasEl.querySelector('#td-inline-time-host');
-  if (!dateHost || !timeHost) return;
-  if (dateHost.getAttribute && dateHost.getAttribute('data-mounted') === '1') return;
-
-  dateHost.setAttribute('data-mounted', '1');
-  timeHost.setAttribute('data-mounted', '1');
-  var state = tdGetState();
-  var startISO = state.startDate || tdStartISOForSegment('now');
-  var dateISO = startISO.split('T')[0] || '';
-  var timeHM = (startISO.split('T')[1] || '08:00').substring(0, 5);
-  var minDate = tdTodayISO();
-
-  dateHost.innerHTML = window.globalGetTripDatePickerHtml({
-    prefix: 'td-inline-date', label: 'Start Date', value: dateISO,
-    popover: false, hideConfirm: true, minDate: minDate
-  });
-  timeHost.innerHTML = window.globalGetTripTimePickerHtml({
-    prefix: 'td-inline-time', label: 'Start Time', value: timeHM,
-    popover: false, hideFooter: true, sunTimes: tdBuildSunTimes(startISO)
-  });
-
-  if (typeof window.globalInitTripDatePicker === 'function') {
-    canvasEl._tdInlineDateApi = window.globalInitTripDatePicker('td-inline-date', {
-      onChange: function () {},
-      onConfirm: function () {}
-    }, { initial: dateISO, popover: false, hideConfirm: true, minDate: minDate });
+/** Seed a range picker value from state (startDate + durationDays). */
+function tdRangeValueFromState(state) {
+  var value = {};
+  if (state && state.startDate) value.startDate = state.startDate;
+  if (state && typeof state.durationDays === 'number') {
+    value.durationDays = state.durationDays;
   }
-  if (typeof window.globalInitTripTimePicker === 'function') {
-    canvasEl._tdInlineTimeApi = window.globalInitTripTimePicker('td-inline-time', {
+  return value;
+}
+
+/** Inject the canonical TripRangePicker into the inline host (once). */
+function tdMountInlineRangePicker(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-inline-range-host');
+  if (!host) return;
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
+
+  var state = tdGetState();
+  var value = tdRangeValueFromState(state);
+  var sun = tdBuildSunTimes(state.startDate || tdStartISOForSegment('now'));
+
+  if (typeof window.globalGetTripRangePickerHtml === 'function') {
+    host.innerHTML = window.globalGetTripRangePickerHtml({
+      prefix: 'td-inline-range', label: 'Start & End', value: value, sunTimes: sun
+    });
+  }
+  if (typeof window.globalInitTripRangePicker === 'function') {
+    canvasEl._tdInlineRangeApi = window.globalInitTripRangePicker('td-inline-range', {
       onChange: function () {},
-      onConfirm: function () {}
-    }, { initial: timeHM, popover: false, hideFooter: true });
-    // Keep the sunrise/sunset pills in step with the seeded date.
-    try {
-      var sun = tdBuildSunTimes(startISO);
-      canvasEl._tdInlineTimeApi.setSunTimes(sun.sunrise, sun.sunset);
-    } catch (_) {}
+      onConfirm: function (range) { tdApplyInlineRange(canvasEl, range); },
+      onCancel: function () { tdCloseInlineRangePicker(canvasEl); }
+    }, { value: value, sunTimes: sun });
+    // Only claim "mounted" once the component is actually registered, so a
+    // failed include retries on the next open instead of wedging.
+    host.setAttribute('data-mounted', '1');
   }
 }
 
-/** Re-seed open pickers from state (e.g. a preset applied while open). */
-function tdSeedInlineStartPicker(canvasEl) {
+/** Re-seed the open range picker from state (e.g. a preset applied). */
+function tdSeedInlineRangePicker(canvasEl) {
   if (!canvasEl) return;
-  var state = tdGetState();
-  var startISO = state.startDate || tdStartISOForSegment('now');
-  var dateISO = startISO.split('T')[0] || '';
-  var timeHM = (startISO.split('T')[1] || '08:00').substring(0, 5);
-  var dateApi = canvasEl._tdInlineDateApi;
-  var timeApi = canvasEl._tdInlineTimeApi;
-  if (dateApi && typeof dateApi.setValue === 'function') dateApi.setValue(dateISO);
-  if (timeApi && typeof timeApi.setValue === 'function') timeApi.setValue(timeHM);
-  if (timeApi && typeof timeApi.setSunTimes === 'function') {
-    try {
-      var sun = tdBuildSunTimes(startISO);
-      timeApi.setSunTimes(sun.sunrise, sun.sunset);
-    } catch (_) {}
+  var api = canvasEl._tdInlineRangeApi;
+  if (!api || typeof api.setValue !== 'function') return;
+  var value = tdRangeValueFromState(tdGetState());
+  if (value.startDate || typeof value.durationDays === 'number') {
+    api.setValue(value);
   }
 }
 
-function tdOpenInlineStartPicker(canvasEl) {
+function tdOpenInlineRangePicker(canvasEl) {
   if (!canvasEl) return;
-  // Popover etiquette: only one picker popover open at a time.
-  tdCloseInlineDurationPicker(canvasEl);
-  tdMountInlineStartPicker(canvasEl);
-  tdSeedInlineStartPicker(canvasEl);
-  tdSetInlineHostVisible(canvasEl, '#td-inline-start-picker', true);
-  tdSetStartChipExpanded(canvasEl, true);
-  tdFocusIntoPopover(canvasEl, '#td-inline-start-picker');
-  // Keep the start chip group in sync (read-only derivation from state).
+  // One popover at a time — close any open Details picker popovers.
+  tdCloseDetailPopover(canvasEl, 'distance');
+  tdCloseDetailPopover(canvasEl, 'weight');
+  tdMountInlineRangePicker(canvasEl);
+  tdSeedInlineRangePicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', true);
+  tdSetRangePillExpanded(canvasEl, true);
+  tdFocusIntoPopover(canvasEl, '#td-inline-range-picker');
   tdSyncWhenChips(canvasEl);
 }
 
-function tdCloseInlineStartPicker(canvasEl) {
+function tdCloseInlineRangePicker(canvasEl) {
   if (!canvasEl) return;
-  tdSetInlineHostVisible(canvasEl, '#td-inline-start-picker', false);
-  tdSetStartChipExpanded(canvasEl, false);
-  tdRestoreChipFocus(canvasEl, '.td-when-chip[data-start-segment="custom"]');
+  tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', false);
+  tdSetRangePillExpanded(canvasEl, false);
+  tdRestoreChipFocus(canvasEl, '#td-range-pill');
 }
 
-/** Mirror the popover open/closed state on the ⚙️ CUSTOM Trip Start chip
- *  (aria-expanded = popover trigger semantics; aria-pressed stays the
- *  read-only selection state managed by tdSyncWhenChips). */
-function tdSetStartChipExpanded(canvasEl, expanded) {
+/** Mirror the popover open/closed state on the 📐 Start & End pill
+ *  (aria-expanded = popover trigger semantics; the pill has no
+ *  aria-pressed selection state — the pill + summary bar carry it). */
+function tdSetRangePillExpanded(canvasEl, expanded) {
   if (!canvasEl) return;
-  var chip = canvasEl.querySelector('.td-when-chip[data-start-segment="custom"]');
-  if (chip && chip.setAttribute) chip.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  var pill = canvasEl.querySelector('#td-range-pill');
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', expanded ? 'true' : 'false');
 }
 
-/** Mirror the popover open/closed state on the ⚙️ CUSTOM Trip Duration chip. */
-function tdSetDurationChipExpanded(canvasEl, expanded) {
-  if (!canvasEl) return;
-  var chip = canvasEl.querySelector('.td-when-chip[data-duration-days="custom"]');
-  if (chip && chip.setAttribute) chip.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+function tdToggleInlineRangePicker(canvasEl) {
+  if (tdInlineHostHidden(canvasEl, '#td-inline-range-picker')) {
+    tdOpenInlineRangePicker(canvasEl);
+  } else {
+    tdCloseInlineRangePicker(canvasEl);
+  }
+}
+
+/** Range Confirm → write BOTH startDate + durationDays to state. */
+function tdApplyInlineRange(canvasEl, range) {
+  if (!canvasEl || !range) return;
+  var state = tdGetState();
+  if (range.startDate) state.startDate = range.startDate;
+  if (typeof range.durationDays === 'number') {
+    // Round to 2 decimals (e.g. 36h → 1.5d) and never below the min.
+    state.durationDays = Math.max(DURATION_MIN, Math.round(range.durationDays * 100) / 100);
+  }
+  tdCloseInlineRangePicker(canvasEl);
+  tdSyncWhenChips(canvasEl);
+  tdRefreshWhenSummary(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  tdScheduleInspectorRefresh(canvasEl);
 }
 
 /** A11y (AGENTS.md §5.2): move focus into the freshly opened popover so a
@@ -3607,7 +3707,7 @@ function tdFocusIntoPopover(canvasEl, hostId) {
   }
 }
 
-/** A11y: restore focus to the ⚙️ trigger chip when a popover closes, but
+/** A11y: restore focus to the trigger pill when the popover closes, but
  *  only if focus is currently inside the popover (don't yank focus away
  *  from the page on an outside-click/Reset dismissal). */
 function tdRestoreChipFocus(canvasEl, chipSelector) {
@@ -3622,126 +3722,31 @@ function tdRestoreChipFocus(canvasEl, chipSelector) {
   }
 }
 
-function tdToggleInlineStartPicker(canvasEl) {
-  if (tdInlineHostHidden(canvasEl, '#td-inline-start-picker')) {
-    tdOpenInlineStartPicker(canvasEl);
-  } else {
-    tdCloseInlineStartPicker(canvasEl);
-  }
-}
-
-/** ✓ Apply: combine the canonical pickers' date + time into state.startDate. */
-function tdApplyInlineStart(canvasEl) {
+/** Wire the range pill trigger + inline popover chrome. */
+function tdWireRangePicker(canvasEl) {
   if (!canvasEl) return;
-  var dateApi = canvasEl._tdInlineDateApi;
-  var timeApi = canvasEl._tdInlineTimeApi;
-  var dateISO = (dateApi && typeof dateApi.getValue === 'function') ? dateApi.getValue() : '';
-  var timeHM = (timeApi && typeof timeApi.getValue === 'function') ? timeApi.getValue() : '08:00';
-  if (!dateISO) {
-    if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('📅 Pick a start date first', 'error'); } catch (_) {}
-    }
-    return;
+  var pill = canvasEl.querySelector('#td-range-pill');
+  if (pill) {
+    pill.addEventListener('click', function () {
+      tdToggleInlineRangePicker(canvasEl);
+    });
   }
-  if (!/^\d{2}:\d{2}$/.test(String(timeHM))) timeHM = '08:00';
-  var state = tdGetState();
-  state.startDate = dateISO + 'T' + timeHM + ':00';
-  tdCloseInlineStartPicker(canvasEl);
-  tdSyncWhenChips(canvasEl);
-  tdRefreshWhenSummary(canvasEl);
-  tdRefreshCompletion(canvasEl, state);
-  tdScheduleInspectorRefresh(canvasEl);
-}
-
-/** Inject the canonical duration picker into the inline host (once). */
-function tdMountInlineDurationPicker(canvasEl) {
-  if (!canvasEl) return;
-  var host = canvasEl.querySelector('#td-inline-duration-host');
-  if (!host) return;
-  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
-
-  host.setAttribute('data-mounted', '1');
-  var state = tdGetState();
-  var days = typeof state.durationDays === 'number' ? state.durationDays : 1;
-  host.innerHTML = window.globalGetTripDurationPickerHtml({
-    prefix: 'td-inline-duration', label: 'Trip Duration', value: days
-  });
-  if (typeof window.globalInitTripDurationPicker === 'function') {
-    canvasEl._tdInlineDurationApi = window.globalInitTripDurationPicker('td-inline-duration', {
-      onChange: function () {},
-      onConfirm: function (d) { tdApplyInlineDuration(canvasEl, d); },
-      onCancel: function () { tdCloseInlineDurationPicker(canvasEl); }
-    }, { initial: days });
-  }
-}
-
-function tdOpenInlineDurationPicker(canvasEl) {
-  if (!canvasEl) return;
-  // Popover etiquette: only one picker popover open at a time.
-  tdCloseInlineStartPicker(canvasEl);
-  tdMountInlineDurationPicker(canvasEl);
-  var api = canvasEl._tdInlineDurationApi;
-  var state = tdGetState();
-  if (api && typeof api.setValue === 'function' && typeof state.durationDays === 'number') {
-    api.setValue(state.durationDays);
-  }
-  tdSetInlineHostVisible(canvasEl, '#td-inline-duration-picker', true);
-  tdSetDurationChipExpanded(canvasEl, true);
-  tdFocusIntoPopover(canvasEl, '#td-inline-duration-picker');
-}
-
-function tdCloseInlineDurationPicker(canvasEl) {
-  if (!canvasEl) return;
-  tdSetInlineHostVisible(canvasEl, '#td-inline-duration-picker', false);
-  tdSetDurationChipExpanded(canvasEl, false);
-  tdRestoreChipFocus(canvasEl, '.td-when-chip[data-duration-days="custom"]');
-}
-
-function tdToggleInlineDurationPicker(canvasEl) {
-  if (tdInlineHostHidden(canvasEl, '#td-inline-duration-picker')) {
-    tdOpenInlineDurationPicker(canvasEl);
-  } else {
-    tdCloseInlineDurationPicker(canvasEl);
-  }
-}
-
-/** Duration picker Confirm → tdSetDuration (refreshes summary/completion). */
-function tdApplyInlineDuration(canvasEl, days) {
-  if (!canvasEl || typeof days !== 'number') return;
-  tdSetDuration(canvasEl, days);
-  tdCloseInlineDurationPicker(canvasEl);
-}
-
-/** Wire the inline host chrome (Cancel / ✓ Apply of the combined picker). */
-function tdWireInlinePickers(canvasEl) {
-  if (!canvasEl) return;
-  var cancelBtn = canvasEl.querySelector('#td-inline-start-cancel');
-  if (cancelBtn) {
-    cancelBtn.addEventListener('click', function () { tdCloseInlineStartPicker(canvasEl); });
-  }
-  var applyBtn = canvasEl.querySelector('#td-inline-start-apply');
-  if (applyBtn) {
-    applyBtn.addEventListener('click', function () { tdApplyInlineStart(canvasEl); });
-  }
-  // Popover dismissal: a click landing outside both popovers (and outside
-  // the ⚙️ CUSTOM trigger chips that toggle them) closes whichever is open;
-  // Escape also dismisses. Registered once per mount; globalUnmount calls
-  // tdUnwireInlinePickers to release them.
+  // Popover dismissal: a click landing outside the popover (and outside
+  // the 📐 trigger pill that toggles it) closes it; Escape also dismisses.
+  // Registered once per mount; globalUnmount calls tdUnwireRangePicker.
   if (!canvasEl._tdInlineDocWired && typeof document !== 'undefined'
       && typeof document.addEventListener === 'function') {
     canvasEl._tdInlineDocWired = true;
     canvasEl._tdInlineDocClick = function (ev) {
       var target = ev && ev.target;
       var inside = target && typeof target.closest === 'function'
-        && target.closest('.td-inline-picker, .td-when-chip[data-start-segment="custom"], .td-when-chip[data-duration-days="custom"]');
+        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill, #td-weight-pill');
       if (inside) return;
-      tdCloseInlineStartPicker(canvasEl);
-      tdCloseInlineDurationPicker(canvasEl);
+      tdCloseAllInlinePopovers(canvasEl);
     };
     canvasEl._tdInlineDocKeydown = function (ev) {
       if (ev && ev.key === 'Escape') {
-        tdCloseInlineStartPicker(canvasEl);
-        tdCloseInlineDurationPicker(canvasEl);
+        tdCloseAllInlinePopovers(canvasEl);
       }
     };
     document.addEventListener('click', canvasEl._tdInlineDocClick);
@@ -3750,7 +3755,7 @@ function tdWireInlinePickers(canvasEl) {
 }
 
 /** Release the popover dismissal listeners (called from unmount). */
-function tdUnwireInlinePickers(canvasEl) {
+function tdUnwireRangePicker(canvasEl) {
   if (!canvasEl || !canvasEl._tdInlineDocWired) return;
   if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
     if (canvasEl._tdInlineDocClick) document.removeEventListener('click', canvasEl._tdInlineDocClick);
@@ -3759,6 +3764,151 @@ function tdUnwireInlinePickers(canvasEl) {
   canvasEl._tdInlineDocWired = false;
   canvasEl._tdInlineDocClick = null;
   canvasEl._tdInlineDocKeydown = null;
+}
+
+// ─── Details pickers: pill + popover (Distance / Pack Weight) ────────
+// The Details section shows compact pills (📏 Distance, ⚖️ Pack Weight);
+// tapping a pill opens a popover with the full canonical picker. Same
+// contract as the 📐 Start & End range pill: Confirm is authoritative,
+// Cancel dismisses, outside-click/Escape closes, one popover at a time.
+
+/** Keep the 📏 Distance + ⚖️ Pack Weight pill labels in step with state. */
+function tdRefreshDetailPillLabels(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var distPill = canvasEl.querySelector('#td-distance-pill-val');
+  if (distPill) {
+    distPill.textContent = (typeof state.distance === 'number' && state.distance > 0)
+      ? state.distance + ' km' : 'No distance set';
+  }
+  var wtPill = canvasEl.querySelector('#td-weight-pill-val');
+  if (wtPill) {
+    wtPill.textContent = (typeof state.packWeight === 'number' && state.packWeight > 0)
+      ? state.packWeight + ' kg' : 'No pack weight set';
+  }
+}
+
+function tdCloseDetailPopover(canvasEl, which) {
+  if (!canvasEl) return;
+  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
+  var pillId = which === 'weight' ? '#td-weight-pill' : '#td-distance-pill';
+  tdSetInlineHostVisible(canvasEl, hostId, false);
+  var pill = canvasEl.querySelector(pillId);
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
+}
+
+/** Close every open inline picker popover (range pill + Details pills). */
+function tdCloseAllInlinePopovers(canvasEl) {
+  if (!canvasEl) return;
+  tdCloseInlineRangePicker(canvasEl);
+  tdCloseDetailPopover(canvasEl, 'distance');
+  tdCloseDetailPopover(canvasEl, 'weight');
+}
+
+/** Inject the canonical picker into the popover host (once, lazily). */
+function tdMountInlineDetailPicker(canvasEl, which) {
+  if (!canvasEl) return;
+  var isWeight = which === 'weight';
+  var host = canvasEl.querySelector(isWeight ? '#td-inline-weight-host' : '#td-inline-distance-host');
+  if (!host) return;
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
+  var state = tdGetState();
+
+  if (isWeight) {
+    if (typeof window.globalGetTripWeightPickerHtml === 'function') {
+      host.innerHTML = window.globalGetTripWeightPickerHtml({
+        prefix: 'td-inline-weight', label: 'Pack Weight',
+        value: state.packWeight || 0, min: 0
+      });
+    }
+    if (typeof window.globalInitTripWeightPicker === 'function') {
+      canvasEl._tdWeightApi = window.globalInitTripWeightPicker('td-inline-weight', {
+        onChange: function () {}, // popover mode — Confirm is authoritative
+        onConfirm: function (kg) {
+          var s = tdGetState();
+          s.packWeight = typeof kg === 'number' ? kg : 0;
+          tdCloseDetailPopover(canvasEl, 'weight');
+          tdRefreshDetailPillLabels(canvasEl);
+          tdScheduleInspectorRefresh(canvasEl);
+        },
+        onCancel: function () { tdCloseDetailPopover(canvasEl, 'weight'); }
+      }, { initial: state.packWeight || 0, min: 0 });
+      host.setAttribute('data-mounted', '1');
+    }
+    return;
+  }
+
+  if (typeof window.globalGetTripDistancePickerHtml === 'function') {
+    host.innerHTML = window.globalGetTripDistancePickerHtml({
+      prefix: 'td-inline-dist', label: 'Distance',
+      value: state.distance || 0, min: 0
+    });
+  }
+  if (typeof window.globalInitTripDistancePicker === 'function') {
+    canvasEl._tdDistanceApi = window.globalInitTripDistancePicker('td-inline-dist', {
+      onChange: function () {}, // popover mode — Confirm is authoritative
+      onConfirm: function (km) {
+        var s2 = tdGetState();
+        s2.distance = typeof km === 'number' ? km : 0;
+        tdCloseDetailPopover(canvasEl, 'distance');
+        tdRefreshDetailPillLabels(canvasEl);
+        tdScheduleInspectorRefresh(canvasEl);
+      },
+      onCancel: function () { tdCloseDetailPopover(canvasEl, 'distance'); }
+    }, { initial: state.distance || 0, min: 0 });
+    host.setAttribute('data-mounted', '1');
+  }
+}
+
+/** Re-seed an open detail popover from state (preset fill / reset paths). */
+function tdSeedInlineDetailPicker(canvasEl, which) {
+  var api = which === 'weight' ? canvasEl._tdWeightApi : canvasEl._tdDistanceApi;
+  if (!api || typeof api.setValue !== 'function') return;
+  var st = tdGetState();
+  api.setValue(which === 'weight'
+    ? (typeof st.packWeight === 'number' ? st.packWeight : 0)
+    : (typeof st.distance === 'number' ? st.distance : 0));
+}
+
+function tdOpenDetailPopover(canvasEl, which) {
+  if (!canvasEl) return;
+  // One popover at a time (mutual exclusion with the range pill + sibling).
+  tdCloseInlineRangePicker(canvasEl);
+  tdCloseDetailPopover(canvasEl, which === 'weight' ? 'distance' : 'weight');
+  tdMountInlineDetailPicker(canvasEl, which);
+  tdSeedInlineDetailPicker(canvasEl, which);
+  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
+  var pillId = which === 'weight' ? '#td-weight-pill' : '#td-distance-pill';
+  tdSetInlineHostVisible(canvasEl, hostId, true);
+  var pill = canvasEl.querySelector(pillId);
+  if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
+  tdFocusIntoPopover(canvasEl, hostId);
+}
+
+function tdToggleDetailPopover(canvasEl, which) {
+  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
+  if (tdInlineHostHidden(canvasEl, hostId)) {
+    tdOpenDetailPopover(canvasEl, which);
+  } else {
+    tdCloseDetailPopover(canvasEl, which);
+  }
+}
+
+/** Wire the 📏 Distance + ⚖️ Pack Weight pill triggers. */
+function tdWireDetailPills(canvasEl) {
+  if (!canvasEl) return;
+  var distPill = canvasEl.querySelector('#td-distance-pill');
+  if (distPill) {
+    distPill.addEventListener('click', function () {
+      tdToggleDetailPopover(canvasEl, 'distance');
+    });
+  }
+  var wtPill = canvasEl.querySelector('#td-weight-pill');
+  if (wtPill) {
+    wtPill.addEventListener('click', function () {
+      tdToggleDetailPopover(canvasEl, 'weight');
+    });
+  }
 }
 
 // ─── Section 4: When (segmented control) ────────────────────────────
@@ -3779,13 +3929,8 @@ function tdWireWhen(canvasEl) {
   for (var j = 0; j < durationChips.length; j++) {
     (function (btn) {
       btn.addEventListener('click', function () {
-        var daysAttr = btn.getAttribute('data-duration-days');
-        if (daysAttr === 'custom') {
-          tdToggleInlineDurationPicker(canvasEl);
-          return;
-        }
-        tdCloseInlineDurationPicker(canvasEl);
-        var days = parseFloat(daysAttr);
+        tdCloseInlineRangePicker(canvasEl);
+        var days = parseFloat(btn.getAttribute('data-duration-days'));
         if (!isNaN(days)) {
           tdSetDuration(canvasEl, days);
           tdRefreshWhenSummary(canvasEl);
@@ -3794,19 +3939,8 @@ function tdWireWhen(canvasEl) {
     })(durationChips[j]);
   }
 
-  // The When summary bar opens the inline start pickers (same tap target as
-  // the old timing drawer) and expands the section if it's collapsed.
-  var chevron = canvasEl.querySelector('[data-open-timing]');
-  if (chevron) {
-    chevron.addEventListener('click', function () {
-      var sec = canvasEl.querySelector('#td-sec-when');
-      if (sec && sec.classList) sec.classList.remove('collapsed');
-      tdOpenInlineStartPicker(canvasEl);
-    });
-  }
-
-  // Inline picker host chrome (Cancel / ✓ Apply for the combined start picker).
-  tdWireInlinePickers(canvasEl);
+  // Start/End range pill trigger + popover dismissal wiring.
+  tdWireRangePicker(canvasEl);
 }
 
 
@@ -3837,60 +3971,46 @@ function tdWireDetails(canvasEl) {
     });
   }
 
-  // Distance slider — update state.distance and hero display
-  var distSlider = canvasEl.querySelector('#td-distance-slider');
-  var distVal = canvasEl.querySelector('#td-distance-val');
-  var distLbl = canvasEl.querySelector('#td-distance-lbl');
-  var distFill = canvasEl.querySelector('#td-distance-fill');
-  var distThumb = canvasEl.querySelector('#td-distance-thumb');
-  var distVisual = canvasEl.querySelector('#td-distance-slider-visual');
+  // Distance + Pack Weight — canonical pickers in pill + popover form
+  // (mockup pattern, same as the 📐 Start & End range pill): the Details
+  // section shows compact pills; tapping one opens a popover with the
+  // full picker (Cancel / Confirm footer — Confirm is authoritative).
+  tdWireDetailPills(canvasEl);
+  tdRefreshDetailPillLabels(canvasEl);
+}
 
-  function _updateDistUI(km) {
-    var pct = (km / 100) * 100; // 0-100km range
-    if (distVal) distVal.textContent = km + ' km';
-    if (distLbl) distLbl.textContent = km === 0 ? 'No distance set' : (km < 10 ? 'Short trip' : (km < 30 ? 'Day hike' : (km < 60 ? 'Multi-day' : 'Expedition')));
-    if (distFill) distFill.style.width = pct + '%';
-    if (distThumb) distThumb.style.left = pct + '%';
-    if (distVisual) distVisual.setAttribute('aria-valuenow', km);
+/** Programmatically set the distance picker (preset fills, Reset). */
+function tdSetDistanceValue(canvasEl, km) {
+  if (!canvasEl) return;
+  if (canvasEl._tdDistanceApi && typeof canvasEl._tdDistanceApi.setValue === 'function') {
+    canvasEl._tdDistanceApi.setValue(typeof km === 'number' ? km : 0);
   }
+  tdRefreshDetailPillLabels(canvasEl);
+}
 
-  if (distSlider) {
-    var state = tdGetState();
-    if (state.distance) {
-      distSlider.value = state.distance;
-      _updateDistUI(state.distance);
-    }
-    distSlider.addEventListener('input', function () {
-      var km = parseInt(distSlider.value, 10) || 0;
-      state.distance = km;
-      _updateDistUI(km);
-      tdScheduleInspectorRefresh(canvasEl);
-    });
+/** Programmatically set the pack-weight picker (preset fills, Reset). */
+function tdSetPackWeightValue(canvasEl, kg) {
+  if (!canvasEl) return;
+  if (canvasEl._tdWeightApi && typeof canvasEl._tdWeightApi.setValue === 'function') {
+    canvasEl._tdWeightApi.setValue(typeof kg === 'number' ? kg : 0);
   }
+  tdRefreshDetailPillLabels(canvasEl);
 }
 
 
 function tdSetDuration(canvasEl, days) {
   const state = tdGetState();
   state.durationDays = days;
-  // Sync aria-pressed on duration chips so all paths (click, slider, preset) highlight correctly
+  // Sync aria-pressed on duration chips so all paths (click, range pill,
+  // preset) highlight correctly. Preset-only: exact matches highlight;
+  // non-preset values (range-pill durations like 1.5/4/14) leave NO chip
+  // pressed — the 📐 Start & End range pill + summary bar convey them.
+  // The ⚙️ CUSTOM fallback chip no longer exists.
   var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
-  var presetMatched = false;
   for (var c = 0; c < chips.length; c++) {
     var chipDays = chips[c].getAttribute('data-duration-days');
-    var isPresetMatch = chipDays !== 'custom' && String(days) === chipDays;
-    chips[c].setAttribute('aria-pressed', isPresetMatch ? 'true' : 'false');
-    if (isPresetMatch) presetMatched = true;
-  }
-  // Non-preset durations (slider values like 1.5 / 4 / 14, or Reset's 4d)
-  // always leave the CUSTOM chip selected — the duration group must never
-  // be left with no selection.
-  if (!presetMatched) {
-    for (var c2 = 0; c2 < chips.length; c2++) {
-      if (chips[c2].getAttribute('data-duration-days') === 'custom') {
-        chips[c2].setAttribute('aria-pressed', 'true');
-      }
-    }
+    chips[c].setAttribute('aria-pressed',
+      String(days) === chipDays ? 'true' : 'false');
   }
   const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
   const fill = canvasEl.querySelector('#td-duration-fill');
@@ -4527,10 +4647,15 @@ function tdRefreshCompletion(canvasEl, state) {
     var all = tdAllRequiredComplete(state);
     if (all && !state._wasCompleteToastShown) {
       state._wasCompleteToastShown = true;
-      if (typeof window !== 'undefined' && window.globalShowToast && typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast('✨ Trip is fully dialed in and ready to create!', 'success');
-        } catch (_) {}
+      // Ready moment: the sticky bar's persistent green glow already marks
+      // the tappable state — add a one-shot pop on top (replaces the old
+      // completion toast, which floated over the bar).
+      var popBar = stickyBtn && stickyBtn.closest ? stickyBtn.closest('.td-sticky-deploy') : null;
+      if (popBar && popBar.classList) {
+        popBar.classList.add('td-sticky-ready-pop');
+        setTimeout(function () {
+          if (popBar && popBar.classList) popBar.classList.remove('td-sticky-ready-pop');
+        }, 2000);
       }
     } else if (!all) {
       state._wasCompleteToastShown = false;
@@ -4642,34 +4767,40 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
 /**
  * Wire section header clicks — tapping .sec-h toggles the .collapsed
  * class on the parent .td-form-section, expanding/collapsing the body.
- * Also persists the collapsed state per section in localStorage.
- * Called during mount; also restores any previously saved state.
+ * Called during mount. Per-section collapse state is intentionally NOT
+ * persisted (preset-first contract): a new trip always mounts with the
+ * compact roadmap — all sections collapsed — enforced by the mount's
+ * tdSetStartingPoint(false); only the user's current-session header
+ * clicks toggle sections. Legacy td_sec_*_collapsed keys written by
+ * older builds are retired on mount so they can never re-expand the
+ * sections again.
  */
 function tdWireSectionHeaders(canvasEl) {
   if (!canvasEl) return;
+  // Retire the legacy per-section collapse keys. The preset-first flow
+  // requires a fresh plan to be fully collapsed; older builds restored
+  // these keys on mount, which could resurrect a previous session's
+  // expanded sections. Clear them once so the residue is inert.
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (var k = 0; k < TD_FORM_SECTION_IDS.length; k++) {
+        var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[k]);
+        var secId = secEl && secEl.getAttribute ? secEl.getAttribute('id') : null;
+        if (secId) {
+          localStorage.removeItem('td_sec_' + secId + '_collapsed');
+        }
+      }
+    }
+  } catch (_) {}
   var headers = canvasEl.querySelectorAll('.td-form-section .sec-h');
   for (var i = 0; i < headers.length; i++) {
     var section = headers[i].closest('.td-form-section');
-    var secId = section && section.id ? section.id : 'td-sec-' + i;
-    // Restore persisted collapsed state on mount
-    try {
-      if (typeof localStorage !== 'undefined') {
-        var saved = localStorage.getItem('td_sec_' + secId + '_collapsed');
-        if (saved === '1') section.classList.add('collapsed');
-        else if (saved === '0') section.classList.remove('collapsed');
-      }
-    } catch (_) {}
-    (function (hdr, section, sId) {
+    (function (hdr, section) {
       hdr.addEventListener('click', function () {
         section.classList.toggle('collapsed');
         tdRenumberSections(canvasEl);
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('td_sec_' + sId + '_collapsed', section.classList.contains('collapsed') ? '1' : '0');
-          }
-        } catch (_) {}
       });
-    })(headers[i], section, secId);
+    })(headers[i], section);
   }
 }
 
@@ -4697,12 +4828,12 @@ function tdWireSummaryRowClicks(canvasEl) {
   var FIELD_TO_TARGET = {
     origin: '#td-pill-origin',
     destination: '#td-pill-dest',
-    distance: '#td-distance-slider-visual',
+    distance: '#td-distance-pill',
     tripName: '#td-trip-name',
     activity: '#td-activity-grid',
     crew: '#td-crew-members-list',
-    start: '#td-when-summary',
-    duration: '#td-inline-duration-picker'
+    start: '#td-range-pill',
+    duration: '#td-range-pill'
   };
 
   /** Jump to the section + flash/focus the field for a summary row. */
@@ -5629,6 +5760,7 @@ function tdClearForm(canvasEl) {
   state.durationDays = '';
   state.tripName = '';
   state.distance = 0;
+  state.packWeight = 0;
   state.notes = '';
   state.forecastSource = '';
 
@@ -5673,21 +5805,11 @@ function tdClearForm(canvasEl) {
   const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
   if (lblEl) lblEl.textContent = '';
 
-  // Reset Details: trip name, distance slider, notes.
+  // Reset Details: trip name, distance picker, notes.
   const nameInput = canvasEl.querySelector('#td-trip-name');
   if (nameInput) nameInput.value = '';
-  const distSlider = canvasEl.querySelector('#td-distance-slider');
-  if (distSlider) distSlider.value = '0';
-  const distVal = canvasEl.querySelector('#td-distance-val');
-  if (distVal) distVal.textContent = '0 km';
-  const distLbl = canvasEl.querySelector('#td-distance-lbl');
-  if (distLbl) distLbl.textContent = 'No distance set';
-  const distFill = canvasEl.querySelector('#td-distance-fill');
-  if (distFill) distFill.style.width = '0%';
-  const distThumb = canvasEl.querySelector('#td-distance-thumb');
-  if (distThumb) distThumb.style.left = '0%';
-  const distVisual = canvasEl.querySelector('#td-distance-slider-visual');
-  if (distVisual) distVisual.setAttribute('aria-valuenow', '0');
+  tdSetDistanceValue(canvasEl, 0);
+  tdSetPackWeightValue(canvasEl, 0);
   const notesInput = canvasEl.querySelector('#td-notes');
   if (notesInput) notesInput.value = '';
 
@@ -5745,6 +5867,7 @@ function resetDraft(canvasEl) {
   // user picks a starting point (preset / custom / surprise me) afresh.
   tdSetStartingPoint(canvasEl, false);
   tdSetPresetsBanner(canvasEl, false);
+  tdShowPickedPreset(canvasEl, null);
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);
@@ -6081,7 +6204,7 @@ function globalUnmountTripDesignerView(canvasEl) {
     canvasEl._tdStateUnsub = null;
   }
   // Release the popover dismissal document listeners.
-  tdUnwireInlinePickers(canvasEl);
+  tdUnwireRangePicker(canvasEl);
   canvasEl.innerHTML = '';
   // T.8/T.9: destroy Leaflet map instances before clearing DOM.
   try {
@@ -6136,6 +6259,13 @@ if (typeof window !== 'undefined') {
             tdInspectorClose();
             var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
             if (canvasClear) canvasClear.innerHTML = '';
+            // Fresh-entry guarantee (user request): leaving the designer
+            // resets the in-memory form state so the next visit starts
+            // blank — the previous trip's values must not reappear like a
+            // restored draft. Deliberate Resume (DashboardView populates
+            // the singleton before mount) is unaffected. Draft auto-save
+            // is disabled, so nothing is lost by this reset.
+            try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
             // P2.10: re-mount DashboardView when transitioning back to
             // dashboard mode. DashboardView only fires via the registry
             // at boot; without this explicit re-mount the canvas stays
