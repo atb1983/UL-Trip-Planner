@@ -288,6 +288,48 @@
     outline-offset: 2px;
   }
 
+  /* Conditions Preview empty-state guidance — shown only while NO start
+     date is set (every row reads "—"), then hidden once sun times render.
+     Explains what appears and when so the dashes read as waiting for
+     input, not a broken card. */
+  .td-env-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 9%, rgba(255, 255, 255, 0.03));
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 24%, transparent);
+    border-radius: 8px;
+  }
+  .td-env-empty[hidden] {
+    display: none;
+  }
+  .td-env-empty-ico {
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+  .td-env-empty-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .td-env-empty-title {
+    font-size: 8.5px;
+    font-weight: 850;
+    letter-spacing: 0.65px;
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+  }
+  .td-env-empty-desc {
+    font-size: 9.5px;
+    color: var(--td-text-secondary, #94a3b8);
+    line-height: 1.4;
+    font-weight: 600;
+  }
+
   /* ── 2-column canvas grid (mirror of mockup .canvas + .inspector) ── */
   /* Hosts the form sections on the left + the canvas-side Map Preview
      + Trip Summary on the right. The .tripdesigner-view wrapper above
@@ -3539,6 +3581,62 @@
     color: #67e8f9;
   }
 
+  /* Map preview empty-state guidance — shown until an origin is set, then
+     tdRefreshCanvasMapPreview hides it. Explains what appears (route line,
+     pins) so the placeholder reads as a live preview waiting for input. */
+  .td-map-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 14px 18px;
+    text-align: center;
+    z-index: 4;
+  }
+  .td-map-empty[hidden] {
+    display: none;
+  }
+  .td-map-empty-ico {
+    font-size: 24px;
+    opacity: 0.85;
+    filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent));
+    margin-bottom: 2px;
+  }
+  .td-map-empty-title {
+    font-family: 'Sora', sans-serif;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+    letter-spacing: 0.2px;
+  }
+  .td-map-empty-desc {
+    font-size: 10px;
+    color: var(--td-text-secondary, #94a3b8);
+    line-height: 1.4;
+    max-width: 220px;
+  }
+  .td-map-empty-list {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .td-map-empty-list > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #64748b);
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    white-space: nowrap;
+  }
+
   /* ── Trip summary list (.td-insp-summary / rows) ──────────── */
   .td-insp-summary {
     display: flex;
@@ -5298,9 +5396,16 @@
     'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
     'designer.canvas.title': { en: 'Trip Designer', es: 'Diseñador de viaje' },
     'designer.canvas.map.hint': { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
+    'designer.canvas.map.empty.title': { en: 'No trip map yet', es: 'Aún no hay mapa del viaje' },
+    'designer.canvas.map.empty.desc': { en: 'Set an origin to watch your route take shape.', es: 'Define un origen para ver tu ruta tomar forma.' },
+    'designer.canvas.map.empty.origin': { en: 'Origin pin', es: 'Pin de origen' },
+    'designer.canvas.map.empty.route': { en: 'Route line', es: 'Línea de ruta' },
+    'designer.canvas.map.empty.dest': { en: 'Destination pin', es: 'Pin de destino' },
 
     // ── Environment Preview card ────────────────────────────────
     'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
+    'designer.env.empty.title': { en: 'Waiting for a start date', es: 'Esperando una fecha de inicio' },
+    'designer.env.empty.desc': { en: 'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.', es: 'Define tu fecha de inicio para ver el amanecer, el atardecer y la luz del día — la temperatura y el viento llegarán cuando cargue el clima de tu ubicación.' },
     'designer.env.sunrise': { en: 'Sunrise', es: 'Amanecer' },
     'designer.env.sunset': { en: 'Sunset', es: 'Atardecer' },
     'designer.env.daylight': { en: 'Daylight left', es: 'Luz diurna restante' },

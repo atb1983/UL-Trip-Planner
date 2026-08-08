@@ -4286,6 +4286,52 @@ async function runTests() {
       'unmount restores the original globalApplyPlugins');
   });
 
+  await tester.group('Preview cards show empty-state guidance until input arrives (map + conditions)', async (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) Map preview: empty-state guidance visible with no origin (the
+    //     template default — no hidden attr), hidden once an origin is set,
+    //     back when cleared.
+    const mapEmpty = sb.canvas.querySelector('#td-canvas-map-empty');
+    const mapHint = sb.canvas.querySelector('[data-bind="canvas-map-hint"]');
+    t.assert(mapEmpty && mapEmpty.getAttribute('hidden') === null,
+      'map empty-state visible by default when no origin is set');
+    st.origin = 'Yosemite Valley';
+    sb.sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(mapEmpty.hidden === true,
+      'map empty-state hidden once an origin is set');
+    t.assert(mapHint && mapHint.textContent === 'Yosemite Valley',
+      'map overlay shows the origin name instead of the guidance hint');
+    st.origin = '';
+    sb.sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(mapEmpty.hidden === false,
+      'map empty-state returns when the origin is cleared');
+
+    // (b) Conditions preview: guidance visible only while NO start date is
+    //     set (the all-dashes state), hidden once a start date exists. The
+    //     template starts hidden because mount seeds a start date.
+    const envEmpty = sb.canvas.querySelector('#td-env-empty');
+    t.assert(envEmpty && envEmpty.getAttribute('hidden') !== null,
+      'env empty-state starts hidden (mount seeds a start date)');
+    st.startDate = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty.hidden === false,
+      'env empty-state visible when no start date is set');
+    st.startDate = '2026-08-07T12:00';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(envEmpty.hidden === true,
+      'env empty-state hides once a start date exists');
+
+    // (c) Both layers + their i18n hooks are declared in the templates.
+    t.assert(/designer.canvas.map.empty.title/.test(mjsSrc) && /td-canvas-map-empty/.test(mjsSrc),
+      'map empty-state layer + i18n key declared in MAP_PREVIEW_CANVAS_PLACEHOLDER');
+    t.assert(/designer.env.empty.title/.test(mjsSrc) && /td-env-empty/.test(mjsSrc),
+      'env empty-state strip + i18n key declared in ENVIRONMENT_PREVIEW_TEMPLATE');
+  });
+
   return tester.report();
 }
 
