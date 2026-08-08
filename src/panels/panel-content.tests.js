@@ -1047,14 +1047,19 @@ async function runTests() {
       && /'Less <span aria-hidden="true">↑<\/span>'/.test(pickerSrc),
       'All → toggle expands each group to the full list (Less ↑ to collapse)');
 
-    // Mockup v2 — ✓ Verify button in the input row: enabled only while
-    // unverified text sits in the input, fires validateValue on click.
+    // Mockup v2 — ✓ Verify button in the input row: disabled only while
+    // empty, flips to the green .verified treatment after a successful
+    // validation (mockup's "valid" state), fires validateValue on click.
     t.assert(/id\('verify'\)/.test(pickerSrc)
       && /aria-label="Verify location"/.test(pickerSrc)
-      && /verifyBtn\.disabled = !val \|\| !!state\.validated;/.test(pickerSrc)
+      && /verifyBtn\.disabled = !\(input\.value \|\| ''\)\.trim\(\);/.test(pickerSrc)
+      && /verifyBtn\.classList\.toggle\('verified', !!state\.validated\);/.test(pickerSrc)
       && /if \(verifyBtn\) verifyBtn\.addEventListener\('click'/.test(pickerSrc)
       && /if \(val\) validateValue\(val\);/.test(pickerSrc),
-      'input row has a ✓ Verify button that validates the typed value');
+      'input row has a ✓ Verify button that validates the typed value and shows the green verified state');
+    t.assert(/allBtn\.style\.display = items\.length >= MAX_CHIPS \? '' : 'none';/.test(pickerSrc)
+      && /allBtn\.setAttribute\('aria-expanded', expanded \? 'true' : 'false'\);/.test(pickerSrc),
+      'All → shows at the chip cap and flips aria-expanded with the expand state');
 
     // The component CSS is the single source of the sl-* surface styles.
     const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');

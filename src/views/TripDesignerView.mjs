@@ -965,13 +965,6 @@ function tdSetStartingPoint(canvasEl, chosen, opts) {
   // collapsed sections.
   if (!tdStartingPointChosen) {
     tdCloseAllInlinePopovers(canvasEl);
-    // Reset also exits the quick-preset full-width layout: the preset pick
-    // adds .preset-active (forms column hidden, side panel full-width).
-    // Leaving it on after Reset keeps the invisible forms column's grid
-    // height — which reads as a big dead gap where the collapsed roadmap
-    // should be. Return to the 2-column roadmap layout instead.
-    var roadmapGrid = canvasEl.querySelector('.td-canvas-grid');
-    if (roadmapGrid && roadmapGrid.classList) roadmapGrid.classList.remove('preset-active');
   }
   // Keep the When summary bar in step with the seeded values (mount with a
   // draft, preset fills, Reset) — no timing-panel input exists to mirror.
@@ -2423,9 +2416,6 @@ function tdWireHeader(canvasEl) {
     tdShowPickedPreset(canvasEl, tdResolveBadgeText('designer.preset.custom', 'Custom'));
   }
       tdRenumberSections(canvasEl);
-      // Full-width side panel only for non-Custom presets.
-      var grid = canvasEl.querySelector('.td-canvas-grid');
-      if (grid) { grid.classList.toggle('preset-active', presetId !== 'custom'); }
     });
   }
 

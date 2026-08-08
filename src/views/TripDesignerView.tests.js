@@ -1376,21 +1376,6 @@ async function runTests() {
       t.assert(true, 'presets banner node not matched in this build — skipped');
     }
 
-    // (4.75) Reset exits the quick-preset full-width layout: simulate the
-    //     preset-pick .preset-active class on the grid, then resetDraft
-    //     must strip it so the compact 2-column roadmap renders again —
-    //     otherwise the invisible forms column keeps its grid height and
-    //     leaves a dead gap under the banner.
-    const grid13 = sb13.canvas.querySelector('.td-canvas-grid');
-    if (grid13) {
-      grid13.classList.add('preset-active');
-      sb13.sandbox.window.TripDesignerView.resetDraft(sb13.canvas);
-      t.assert(!grid13.classList.contains('preset-active'),
-        'resetDraft() removes .preset-active (back to 2-col roadmap layout)');
-    } else {
-      t.assert(true, 'td-canvas-grid node not matched in this build — skipped');
-    }
-
     // (5) Idempotency: calling resetDraft twice leaves the key cleared AND
     // state.activePreset stays null. The state check guards against the
     // Round-2 reviewer #1 risk where a future cleanup strips the canonical
@@ -2302,6 +2287,28 @@ async function runTests() {
       'css: banner collapse is an animated max-height transition (not display:none)');
     t.assert(/td-sticky-ready-pop/.test(htmlSrc),
       'css: sticky-bar ready-pop (completion cue) present');
+    // CREATE TRIP attention when unlocked: the CTA breathes a green glow
+    // while enabled (:has .td-deploy-btn:not(:disabled)), sweeps a white
+    // shine across the label + pops once on the unlock moment
+    // (td-sticky-ready-pop, added by tdRefreshCompletion), and the whole
+    // effect is disabled under prefers-reduced-motion.
+    t.assert(/tdDeployBtnBreath/.test(htmlSrc)
+      && /\.td-sticky-deploy:has\(\.td-deploy-btn:not\(:disabled\)\) \.td-deploy-btn \{[\s\S]*?animation: tdDeployBtnBreath 2\.4s ease-in-out infinite/.test(htmlSrc),
+      'css: enabled CREATE TRIP button breathes a persistent green glow');
+    t.assert(/tdDeployBtnShine/.test(htmlSrc)
+      && /\.td-sticky-deploy\.td-sticky-ready-pop \.td-deploy-btn::after \{[\s\S]*?animation: tdDeployBtnShine 1\.15s ease-out 1/.test(htmlSrc),
+      'css: unlock moment sweeps a shine across the CREATE TRIP label');
+    t.assert(/tdDeployBtnPop/.test(htmlSrc)
+      && /\.td-sticky-deploy\.td-sticky-ready-pop:has\(\.td-deploy-btn:not\(:disabled\)\) \.td-deploy-btn \{[\s\S]*?animation:[\s\S]*?tdDeployBtnPop 0\.5s/.test(htmlSrc),
+      'css: unlock moment pops the CREATE TRIP button scale');
+    // Reduced motion must disable every deploy-btn effect: the breath and
+    // the pop both resolve to animation: none on their exact selectors
+    // (the pop selector needs the same :has(...) specificity as the
+    // animated rule, or the RM override would be outranked).
+    t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.td-sticky-deploy:has\(\.td-deploy-btn:not\(:disabled\)\) \.td-deploy-btn[\s\S]*?animation: none/.test(htmlSrc)
+      && /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.td-sticky-deploy\.td-sticky-ready-pop:has\(\.td-deploy-btn:not\(:disabled\)\) \.td-deploy-btn[\s\S]*?animation: none/.test(htmlSrc)
+      && /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.td-sticky-deploy\.td-sticky-ready-pop \.td-deploy-btn::after[\s\S]*?display: none/.test(htmlSrc),
+      'css: reduced motion disables the breathing glow + scale pop + shine');
     // No designer confirmation toasts remain on preset picks (they are
     // defined in the module source, not the CSS).
     t.assert(mjsSrc.indexOf('applied!') === -1 && mjsSrc.indexOf('Surprise trip generated') === -1,

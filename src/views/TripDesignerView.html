@@ -306,38 +306,6 @@
     align-items: start;
   }
 
-  /* When all form sections are collapsed (quick-trip preset active),
-     the forms column collapses to 0 so the side panel spans full width.
-     Cards switch to a 2-column grid: Summary + Env side-by-side,
-     Map Preview spans full width below — no scrolling needed. */
-  .td-canvas-grid.preset-active {
-    grid-template-columns: 0 1fr;
-    gap: 0;
-  }
-
-  .td-canvas-grid.preset-active .td-canvas-forms {
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .td-canvas-grid.preset-active .td-canvas-side {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    position: static;
-    align-items: start;
-  }
-
-  .td-canvas-grid.preset-active .td-canvas-map-card {
-    grid-column: 1 / -1;
-    max-width: none;
-  }
-
-   .td-canvas-grid.preset-active .td-canvas-env-card {
-    max-width: none;
-  }
-
   /* ── Grid children: explicit placement so side panel stays in column 2 ── */
   .td-canvas-grid > .presets-banner {
     grid-column: 1;
@@ -475,14 +443,7 @@
      split layout. Without this, grid auto-flow would shrink the banner
      to the 1fr column and push the form section into the 420px side
      slot. The 16px gap of the parent grid handles vertical spacing, so
-     margin-bottom is reset here. */
-  /* preset-active collapses the grid gap to 0 and the forms column to
-     width:0 — restore breathing room below the banner before the side
-     row. Otherwise the banner sits flush against the side panel. */
-  .td-canvas-grid.preset-active > .presets-banner {
-    grid-column: 1 / -1;
-    margin-bottom: 14px;
-  }
+      margin-bottom is reset here. */
   .presets-banner {
     /* Opaque glass card surface (mirrors .designer-card's dark base) so the
        banner reads as a solid panel over the canvas — earlier translucent
@@ -4262,6 +4223,11 @@
       text-transform: uppercase;
       cursor: pointer;
       transition: all 0.2s ease;
+      /* position + overflow: the ready-state shine sweep (::after) needs
+         a clipping context inside the button. box-shadow glow renders
+         outside the border-box, so overflow:hidden never clips it. */
+      position: relative;
+      overflow: hidden;
       box-shadow:
         0 4px 18px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent),
         inset 0 1px 0 rgba(255, 255, 255, 0.3);
@@ -4333,6 +4299,9 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.32);
     }
     .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn:hover {
+      /* Pause the breathing glow so the hover halo (below) actually lands
+         — an active CSS animation would otherwise override this box-shadow. */
+      animation: none;
       box-shadow:
         0 6px 28px color-mix(in srgb, var(--td-success, #10b981) 62%, transparent),
         inset 0 1px 0 rgba(255, 255, 255, 0.36);
@@ -4345,6 +4314,66 @@
       animation: tdDeployReadyGlow 1.8s ease-out 2;
     }
 
+    /* ── CREATE TRIP attention effects ────────────────────────────────
+       The CTA gets TWO attention layers when it unlocks:
+       1. Persistent breathing glow on the button while enabled (subtle
+          halo pulse — the filled gradient already reads as tappable).
+       2. One-shot celebrate on the unlock moment (td-sticky-ready-pop,
+          added by tdRefreshCompletion the first time the form completes):
+          a white shine sweeps across the label and the button pops up
+          briefly, then settles into the steady breathing glow. */
+    @keyframes tdDeployBtnBreath {
+      0%, 100% {
+        box-shadow:
+          0 4px 18px color-mix(in srgb, var(--td-success, #10b981) 38%, transparent),
+          0 0 10px color-mix(in srgb, var(--td-success, #10b981) 22%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      }
+      50% {
+        box-shadow:
+          0 4px 24px color-mix(in srgb, var(--td-success, #10b981) 62%, transparent),
+          0 0 22px color-mix(in srgb, var(--td-success, #10b981) 38%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      }
+    }
+    .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn {
+      animation: tdDeployBtnBreath 2.4s ease-in-out infinite;
+    }
+
+    @keyframes tdDeployBtnShine {
+      0% { transform: translateX(-160%) skewX(-20deg); opacity: 0; }
+      12% { opacity: 1; }
+      60% { opacity: 1; }
+      100% { transform: translateX(340%) skewX(-20deg); opacity: 0; }
+    }
+    .td-sticky-deploy.td-sticky-ready-pop .td-deploy-btn::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; left: 0;
+      width: 42%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+      animation: tdDeployBtnShine 1.15s ease-out 1;
+      pointer-events: none;
+    }
+    /* Scale pop rides the same one-shot so the unlock reads as a real
+       "it's ready" moment, not just a color flip. The selector carries the
+       same :has(...) as the breath rule so its specificity (0,5,0) beats
+       the breath animation (0,4,0) — otherwise the infinite breath would
+       override the one-shot pop and it would never play. Both animations
+       compose: pop animates transform, breath animates box-shadow, so
+       listing them together lets the breath resume seamlessly after the
+       0.5s pop ends. */
+    .td-sticky-deploy.td-sticky-ready-pop:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn {
+      animation:
+        tdDeployBtnPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1,
+        tdDeployBtnBreath 2.4s ease-in-out infinite;
+    }
+    @keyframes tdDeployBtnPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .td-sticky-pin { transition: none; }
       .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
@@ -4354,6 +4383,21 @@
           0 -8px 32px rgba(0, 0, 0, 0.45),
           0 0 20px color-mix(in srgb, var(--td-success, #10b981) 26%, transparent),
           inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      }
+      /* Reduced motion: no breathing glow, no shine, no scale pop — the
+         enabled button keeps its static boosted halo instead. The pop
+         selector must match the (0,5,0) specificity of the animated rule
+         above or its animation: none would be outranked. */
+      .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn,
+      .td-sticky-deploy.td-sticky-ready-pop:has(.td-deploy-btn:not(:disabled)) .td-deploy-btn {
+        animation: none;
+      }
+      .td-sticky-deploy.td-sticky-ready-pop .td-deploy-btn,
+      .td-sticky-deploy.td-sticky-ready-pop .td-deploy-btn::after {
+        animation: none;
+      }
+      .td-sticky-deploy.td-sticky-ready-pop .td-deploy-btn::after {
+        display: none;
       }
     }
 

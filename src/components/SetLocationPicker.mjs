@@ -345,7 +345,7 @@
       + '<div class="sl-chip-group-header">'
       + '<span class="sl-chip-group-icon" aria-hidden="true">🕐</span>'
       + '<span class="sl-history-label">Recent</span>'
-      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-label="See all recent locations">All <span aria-hidden="true">→</span></button>'
+      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-expanded="false" data-all-label="See all recent locations" data-less-label="Show fewer recent locations">All <span aria-hidden="true">→</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-recent') + '"></div>'
       + '</div>'
@@ -353,7 +353,7 @@
       + '<div class="sl-chip-group-header">'
       + '<span class="sl-chip-group-icon" aria-hidden="true">⭐</span>'
       + '<span class="sl-history-label">Favourites &amp; Discovery</span>'
-      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-label="See all favourites and discovery places">All <span aria-hidden="true">→</span></button>'
+      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="See all favourites and discovery places" data-less-label="Show fewer favourites and discovery places">All <span aria-hidden="true">→</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-suggested') + '"></div>'
       + '</div>'
@@ -651,14 +651,14 @@
       clearBtn.hidden = input.value.length === 0;
     }
 
-    /** Verify button mirrors the clear button: enabled only while the
-     *  input holds unverified text. Once a value validates it returns to
-     *  disabled (nothing left to verify) — the ✓ affordance is for
-     *  confirming a typed place, not re-checking an accepted one. */
+    /** Verify button (mockup v2): disabled only while the input is empty.
+     *  After a successful validation it flips to the green .verified
+     *  treatment (mockup's "valid" state) — still tappable, but styled
+     *  as accepted. Typing clears .verified until the new value validates. */
     function updateVerifyBtn() {
       if (!verifyBtn || !input) return;
-      var val = (input.value || '').trim();
-      verifyBtn.disabled = !val || !!state.validated;
+      verifyBtn.disabled = !(input.value || '').trim();
+      verifyBtn.classList.toggle('verified', !!state.validated);
     }
 
     function updateValidationRow(iconEmoji, text, textClass, coords) {
@@ -996,7 +996,13 @@
       container.innerHTML = html;
       if (groupEl) groupEl.style.display = items.length ? '' : 'none';
       if (allBtn) {
-        allBtn.style.display = items.length > MAX_CHIPS ? '' : 'none';
+        // Show the All → affordance whenever the group can be expanded
+        // (>= cap); once expanded it doubles as the Less ↑ collapse target.
+        allBtn.style.display = items.length >= MAX_CHIPS ? '' : 'none';
+        allBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        allBtn.setAttribute('aria-label', expanded
+          ? allBtn.getAttribute('data-less-label') || 'Show fewer'
+          : allBtn.getAttribute('data-all-label') || 'See all');
         allBtn.innerHTML = expanded
           ? 'Less <span aria-hidden="true">↑</span>'
           : 'All <span aria-hidden="true">→</span>';
