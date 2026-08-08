@@ -2307,18 +2307,17 @@ async function runTests() {
     const categoryContainer = buildMockContainer('shell-rail');
     categorySb.globalMountRail(categoryContainer);
     const categoryHtml = categoryContainer._innerHTML;
-    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') === -1
-      && categoryHtml.indexOf('aria-label="Beta Group"') === -1,
-      'sidebar sections are disabled: no category headings are rendered');
-    t.assert(railMountsSrc.includes('const categoryGroupsHtml = (tabs) =>')
-      && !railMountsSrc.includes('sectionLabelHtml(group.category)'),
-      'category grouping survives only as ordering; no section label elements are emitted');
+    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') !== -1
+      && categoryHtml.indexOf('aria-label="Beta Group"') !== -1,
+      'sidebar sections are enabled: category headings are rendered');
     t.assert(categoryHtml.indexOf('data-tab="beta-tab"') !== -1
       && categoryHtml.indexOf('data-tab="alpha-tab"') !== -1
       && categoryHtml.indexOf('data-tab="beta-tab"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
-      'tabs still render grouped by category priority (beta 10 before alpha 20), flat with no headings');
+      'tabs still render grouped by category priority (beta 10 before alpha 20)');
     t.assert(categoryHtml.includes('Tactical alpha description'),
       'dashboard rail renders plugin description as tab subtext');
+    t.assert(categoryHtml.includes('rail-section-label'),
+      'sidebar sections are enabled: category headings are rendered between groups');
   });
 
   // ─── 24d. Configurable sidebar: state keys, classes, edge affordances ──
@@ -2464,10 +2463,9 @@ async function runTests() {
     t.assert(railMountsSrc.includes('categoryGroupsHtml')
       && railMountsSrc.includes('tab.category')
       && railMountsSrc.includes('tab.subtext')
-      && !railMountsSrc.includes('rail-section-label-full')
-      && !railMountsSrc.includes("sectionLabelHtml('Plan & prepare'")
-      && !railMountsSrc.includes("sectionLabelHtml('Explore & review'"),
-      'RailMounts keeps category ordering but emits no section headings (flat sidebar, no Plan/Explore hardcodes)');
+      && railMountsSrc.includes('rail-section-label')
+      && railMountsSrc.includes('group.category'),
+      'RailMounts keeps category ordering and emits section headings from plugin categories');
     t.assert(/rail-icon-wrap[\s\S]*rail-badge/.test(railMountsSrc)
       && railHtml.includes('sidebar-labels #shell-rail .rail-tab .rail-badge')
       && railHtml.includes('display: contents !important')

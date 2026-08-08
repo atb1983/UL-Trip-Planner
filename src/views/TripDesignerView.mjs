@@ -753,6 +753,46 @@ function tdRenumberSections(canvasEl) {
   }
 }
 
+/** Re-sync the plugin-driven presentation of the designer — single source
+ *  of truth for BOTH the mount flow and live plugin toggles. Hides the
+ *  What section when the activities plugin is off and the Who section when
+ *  adventureTeam is off, renumbers the visible sections, re-filters
+ *  activity presets, and re-runs the completion model (ring total, section
+ *  badges, attention highlight, CREATE TRIP state).
+ *  Non-destructive: toggling a plugin off hides the affected section but
+ *  never clears the user's fields — the hidden Who section is seeded with
+ *  the canonical 'solo' default ONLY on a fresh mount (no crew yet), while
+ *  a live toggle-off preserves an existing crew selection ('alex,sam'
+ *  stays) so re-enabling adventureTeam restores it exactly.
+ *  Wired to mount and to plugin-change signals (storage event + the
+ *  globalApplyPlugins wrap) so the UI can never show a stale required-
+ *  field count after Adventure Team / Activities / activity toggles.
+ *  @param {Object} [opts] - { refresh:false } skips the completion/
+ *  inspector refresh (mount runs its own authoritative refresh later,
+ *  after the fresh-trip activity clear). */
+function tdSyncPluginSections(canvasEl, state, opts) {
+  if (!canvasEl) return;
+  var activitiesOn = tdIsPluginEnabled('activities');
+  var teamOn = tdIsPluginEnabled('adventureTeam');
+  var what = canvasEl.querySelector('#td-sec-what');
+  var who = canvasEl.querySelector('#td-sec-who');
+  if (what) what.style.display = activitiesOn ? '' : 'none';
+  if (who) who.style.display = teamOn ? '' : 'none';
+  // Hidden Who section keeps the canonical 'solo' default only when no
+  // crew is selected yet; a live toggle-off preserves the user's crew so
+  // re-enabling restores it (crew simply isn't counted while off).
+  if (state && !teamOn && !state.crew) state.crew = 'solo';
+  // Repopulate the roster (idempotent): keeps the hidden Who section ready
+  // for re-enable and refreshes selection after a live plugin toggle.
+  if (typeof tdRenderCrewMembers === 'function') tdRenderCrewMembers(canvasEl);
+  tdRenumberSections(canvasEl);
+  tdFilterPresets(canvasEl);
+  if (!(opts && opts.refresh === false)) {
+    tdRefreshCompletion(canvasEl, state);
+    if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+  }
+}
+
 var DURATION_MIN = 0.1;
 var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
@@ -2089,7 +2129,18 @@ function globalMountTripDesignerView(canvasEl, props) {
   }
 
   // Apply i18n first so the final innerHTML is locale-correct.
-  const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
+  let localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
+  // Plugin-truthful first paint: the static templates hardcode the
+  // 5-field baseline (hero ring + summary counter). Swap in the live
+  // active-required total so a mount with Adventure Team / Activities off
+  // never renders a wrong "/5" (tdRefreshCompletion re-syncs thereafter).
+  var reqTotal = tdGetActiveRequiredFields().length;
+  if (reqTotal !== 5) {
+    localized = localized
+      .replace('0 of 5 required fields complete', '0 of ' + reqTotal + ' required fields complete')
+      .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')
+      .replace('0/5 required', '0/' + reqTotal + ' required');
+  }
   canvasEl.innerHTML = localized;
 
   // The inline canonical pickers (Trip Start Date/Time + Duration) are
@@ -2168,19 +2219,12 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdSetWeatherService('live');
   }
 
-  // Plugin-driven section visibility. If a plugin is disabled, its
-  // section is hidden and the corresponding state field is seeded with
-  // the canonical default so the form remains valid.
-  var activitiesPluginOn = tdIsPluginEnabled('activities');
-  var adventureTeamPluginOn = tdIsPluginEnabled('adventureTeam');
-  var whatSection = canvasEl.querySelector('#td-sec-what');
-  var whoSection = canvasEl.querySelector('#td-sec-who');
-  if (whatSection) {
-    whatSection.style.display = activitiesPluginOn ? '' : 'none';
-  }
-  if (whoSection) {
-    whoSection.style.display = adventureTeamPluginOn ? '' : 'none';
-  }
+  // Plugin-driven section visibility (What hidden when the activities
+  // plugin is off, Who when adventureTeam is off) — delegated to the
+  // shared re-sync helper so mount and live plugin toggles stay in step.
+  // refresh:false — mount runs its own authoritative completion refresh
+  // later, after the fresh-trip activity clear below.
+  tdSyncPluginSections(canvasEl, state, { refresh: false });
   // The What section always starts FRESH on a new trip (user request): NO
   // activity is pre-selected — neither a previous session's/draft's choice
   // (stale state singleton) nor a forced 'walk' default. The user picks
@@ -2202,10 +2246,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   // No activity-opt aria sync needed here: activity is always blank after
   // the clear, so every option starts aria-checked="false" in the template
   // and the radio state is driven by tdWireWhat clicks / preset applies.
-  if (!adventureTeamPluginOn && state) {
-    state.crew = 'solo';
-    tdRenderCrewMembers(canvasEl);
-  }
+  // (Crew seeding for the hidden Who section happens inside
+  // tdSyncPluginSections above.)
 
   // Subscribe to state changes for auto-refresh. Unsubscribe on unmount.
   var _unsub = tdStateStore.onChange(function () {
@@ -2218,6 +2260,36 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdSyncWhenChips(canvasEl);
   });
   canvasEl._tdStateUnsub = _unsub;
+
+  // Plugin re-sync while mounted: the required-field count shown by the
+  // completion ring / summary counter depends on plugin state, so toggling
+  // Adventure Team / Activities (or a per-activity flag) elsewhere in the
+  // app must refresh the designer immediately — not on the next form
+  // interaction. Two seams: the app calls globalApplyPlugins() after every
+  // plugin toggle (same-tab), and other tabs fire a storage event.
+  // The wrap intentionally re-syncs on ANY plugin toggle while mounted:
+  // it can't see which plugin changed (the storage listener scopes to
+  // plugin_*/activity_*), and the refresh is cheap — don't narrow it.
+  var _pluginStorageListener = function (e) {
+    var k = (e && e.key) || '';
+    if (k.indexOf('plugin_') === 0 || k.indexOf('activity_') === 0) {
+      tdSyncPluginSections(canvasEl, tdGetState());
+    }
+  };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', _pluginStorageListener);
+  }
+  canvasEl._tdPluginStorageListener = _pluginStorageListener;
+  if (typeof window !== 'undefined' && typeof window.globalApplyPlugins === 'function') {
+    var _tdOrigApplyPlugins = window.globalApplyPlugins;
+    var _tdWrappedApplyPlugins = function () {
+      var r = _tdOrigApplyPlugins.apply(window, arguments);
+      try { tdSyncPluginSections(canvasEl, tdGetState()); } catch (_) {}
+      return r;
+    };
+    window.globalApplyPlugins = _tdWrappedApplyPlugins;
+    canvasEl._tdApplyPluginsWrap = { original: _tdOrigApplyPlugins, wrapped: _tdWrappedApplyPlugins };
+  }
 
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
@@ -7155,6 +7227,20 @@ function globalUnmountTripDesignerView(canvasEl) {
   if (canvasEl._tdStateUnsub) {
     try { canvasEl._tdStateUnsub(); } catch (_) {}
     canvasEl._tdStateUnsub = null;
+  }
+  // Release the plugin re-sync hooks (storage listener + globalApplyPlugins
+  // wrap) so they can't fire against a torn-down view.
+  if (canvasEl._tdPluginStorageListener && typeof window !== 'undefined') {
+    try { window.removeEventListener('storage', canvasEl._tdPluginStorageListener); } catch (_) {}
+    canvasEl._tdPluginStorageListener = null;
+  }
+  if (canvasEl._tdApplyPluginsWrap && typeof window !== 'undefined') {
+    try {
+      if (window.globalApplyPlugins === canvasEl._tdApplyPluginsWrap.wrapped) {
+        window.globalApplyPlugins = canvasEl._tdApplyPluginsWrap.original;
+      }
+    } catch (_) {}
+    canvasEl._tdApplyPluginsWrap = null;
   }
   // Release the popover dismissal document listeners.
   tdUnwireRangePicker(canvasEl);
