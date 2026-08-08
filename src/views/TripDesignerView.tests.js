@@ -2367,6 +2367,73 @@ async function runTests() {
       'filled origin → Where stays expanded (user can see the value)');
   });
 
+  // Group 23d2 — Preset-first A1→A2 handoff: after a preset pick with
+  // missing required sections, the Next-step callout appears ("Next — fill
+  // the highlighted sections") and the FIRST missing section gets the
+  // pulsing .td-next-target ring + NEXT tag. Filling everything hides the
+  // callout and clears the target. A fresh/Reset roadmap shows neither.
+  await tester.group('preset-first handoff: Next-step callout + first-missing-section target ring', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) Static: callout markup + i18n key + CSS present.
+    t.assert(/#td-next-step/.test(mjsSrc) && /td-next-step-text/.test(mjsSrc)
+      && /role="status"/.test(mjsSrc),
+      'template has the Next-step callout with its text bind + status role');
+    t.assert(/'designer\.nextstep\.label'/.test(htmlSrc),
+      'i18nDict has designer.nextstep.label (EN/ES via Group 2 key check)');
+    t.assert(/\.td-next-step \{/.test(htmlSrc)
+      && /tdNextTargetPulse/.test(htmlSrc)
+      && /content: 'NEXT ↓'/.test(htmlSrc)
+      && /\.td-form-section\.td-section-flash \{[\s\S]*?animation: tdSectionFlash/.test(htmlSrc),
+      'css styles the callout + pulsing next-target ring + NEXT tag (scroll flash outranks the pulse)');
+
+    // (b) Fresh roadmap (no starting point): no callout, no target.
+    const callout = sb.canvas.querySelector('#td-next-step');
+    const textEl = sb.canvas.querySelector('#td-next-step-text');
+    t.assert(callout && callout.getAttribute('hidden') !== null,
+      'fresh roadmap: Next-step callout hidden');
+    const where0 = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where0 && !where0.classList.contains('td-next-target'),
+      'fresh roadmap: no section carries the next-target ring');
+
+    // (c) Simulate a suggested preset with origin missing.
+    st.origin = '';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 3;
+    st.forecastSource = 'live';
+    sb.sandbox.tdSetStartingPoint(sb.canvas, true, { expand: [], attention: true });
+    sb.sandbox.tdRevealMissingRequired(sb.canvas, st);
+    sb.sandbox.tdRefreshNextStep(sb.canvas, st);
+
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(callout && callout.getAttribute('hidden') === null,
+      'missing required section → Next-step callout visible');
+    t.assert(textEl && textEl.textContent.length > 0
+      && textEl.textContent.indexOf('highlighted sections') !== -1
+      && textEl.textContent.indexOf('Where') !== -1,
+      'callout names the missing section (got: ' + (textEl && textEl.textContent) + ')');
+    t.assert(where && where.classList.contains('td-next-target'),
+      'first missing section (Where) carries the pulsing next-target ring');
+    const what = sb.canvas.querySelector('#td-sec-what');
+    t.assert(what && !what.classList.contains('td-next-target'),
+      'filled sections do NOT carry the next-target ring');
+
+    // (d) Fill origin → callout hides + target clears on refresh.
+    st.origin = 'Lone Pine, CA';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(callout && callout.getAttribute('hidden') !== null,
+      'all required filled → Next-step callout hides again');
+    t.assert(where && !where.classList.contains('td-next-target'),
+      'all required filled → next-target ring clears');
+  });
+
   // Group 23e — Preset-first flow A2/A3: Custom expands EVERY section and
   // collapses the banner (A3); once all required fields are set the Trip
   // Summary card flips to the green ready state (A2).

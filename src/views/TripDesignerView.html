@@ -535,6 +535,95 @@
     }
   }
 
+  /* ── Next-step callout (preset-first A1 → A2 handoff) ───────────────
+     Once a starting point is picked and required sections are still
+     missing, this strip slides in under the collapsed banner to make the
+     "what do I do now" step explicit: "Next — fill the highlighted
+     sections" with a pulsing ↓ arrow pointing at the first missing
+     section. Hidden on a fresh roadmap / Reset / when all complete. */
+  .td-next-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: linear-gradient(135deg,
+      color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent),
+      color-mix(in srgb, var(--td-accent-purple, #a78bfa) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 34%, transparent);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--td-text-primary, #f8fafc);
+    animation: tdNextStepIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .td-next-step[hidden] {
+    display: none;
+  }
+  .td-next-step-ico {
+    font-size: 12px;
+    animation: tdNextStepBounce 1.6s ease-in-out infinite;
+  }
+  .td-next-step-arrow {
+    margin-left: auto;
+    color: var(--td-accent, #06b6d4);
+    animation: tdNextStepBounce 1.6s ease-in-out infinite 0.2s;
+  }
+  @keyframes tdNextStepIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes tdNextStepBounce {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(3px); }
+  }
+
+  /* ── Next-target section — the first still-missing section gets a
+     pulsing ring + a NEXT ↓ tag on its header so the eye lands exactly
+     where to continue (on top of the amber needs-attention highlight).
+     The one-shot scroll flash (.td-form-section.td-section-flash, defined
+     later in this file) outranks the pulse while it plays, so the arrival
+     flash still reads; the pulse resumes once it settles. */
+  .td-form-section.td-next-target {
+    animation: tdNextTargetPulse 1.4s ease-in-out infinite;
+  }
+  .td-form-section.td-next-target .sec-h .num {
+    box-shadow:
+      0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 75%, transparent),
+      inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  }
+  @keyframes tdNextTargetPulse {
+    0%, 100% {
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+    }
+    50% {
+      border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 72%, transparent);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 5px color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    }
+  }
+  .td-form-section.td-next-target .sec-h::after {
+    content: 'NEXT ↓';
+    font-size: 8.5px;
+    font-weight: 850;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
+    color: #22d3ee;
+    text-transform: uppercase;
+    margin-left: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-next-step,
+    .td-next-step-ico,
+    .td-next-step-arrow,
+    .td-form-section.td-next-target {
+      animation: none;
+    }
+  }
+
   .presets-banner-h:hover {
     color: var(--td-text-primary);
   }
@@ -1924,12 +2013,16 @@
     40%  { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent), 0 8px 32px rgba(0,0,0,0.3); }
     100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent), 0 8px 32px rgba(0,0,0,0.3); }
   }
-  .td-section-flash {
+  /* .td-form-section prefix keeps the flash at the same specificity as
+     .td-form-section.td-next-target — later in source, so while the
+     one-shot scroll flash plays it outranks the next-target pulse; the
+     pulse resumes once it settles. */
+  .td-form-section.td-section-flash {
     animation: tdSectionFlash 1.2s ease-out;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .td-section-flash {
+    .td-form-section.td-section-flash {
       animation: none;
     }
   }
@@ -5236,6 +5329,7 @@
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").
     'designer.sec.peek.notSet': { en: 'Not set', es: 'Sin definir' },
+    'designer.nextstep.label': { en: 'Next — fill the highlighted sections', es: 'Siguiente — completa las secciones resaltadas' },
     // ── Status strip chips ────────────────────────────────────────
     'designer.strip.origin': { en: 'Origin set', es: 'Origen fijado' },
     'designer.strip.destination': { en: 'Destination optional', es: 'Destino opcional' },

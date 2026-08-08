@@ -108,6 +108,15 @@ var PRESETS_BANNER_TEMPLATE = `
           <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
           <div class="td-suggested" id="td-suggested-presets"></div>
       </div>
+      <!-- Next-step callout — appears once a starting point is picked and
+           required sections are still missing, so the handoff from "picked
+           a preset" to "fill the highlighted sections" is explicit. Hidden
+           on a fresh roadmap / Reset; tdRefreshNextStep populates it. -->
+      <div class="td-next-step" id="td-next-step" role="status" hidden>
+        <span class="td-next-step-ico" aria-hidden="true">⬇</span>
+        <span class="td-next-step-text" id="td-next-step-text" data-bind="next-step-text"></span>
+        <span class="td-next-step-arrow" aria-hidden="true">▾</span>
+      </div>
     </section>
     `;
 
@@ -1019,6 +1028,72 @@ function tdRefreshRequiredAttention(canvasEl, state) {
     if (!secEl || !secEl.classList) continue;
     secEl.classList.toggle('td-sec-needs-attention', !!missingSet[TD_FORM_SECTION_IDS[j]]);
   }
+}
+
+/** Next-step callout (preset-first flow A1 → A2). Once the user picks a
+ *  starting point (Surprise Me / suggested / Custom-reveal), the banner
+ *  collapses and missing required sections expand + get the amber
+ *  attention highlight. This callout makes the "what do I do now" step
+ *  explicit: it lists the still-missing sections and marks the FIRST one
+ *  with a pulsing .td-next-target ring + NEXT ↓ tag, so the eye lands
+ *  exactly where to continue. Hides when everything is complete. Runs on
+ *  every completion refresh (hooked at the top of tdRefreshCompletion). */
+function tdRefreshNextStep(canvasEl, state) {
+  if (!canvasEl) return;
+  var callout = canvasEl.querySelector('#td-next-step');
+  var textEl = canvasEl.querySelector('#td-next-step-text');
+  var missingSecs = [];
+  var missing = tdAttentionEnabled ? tdMissingRequiredFields(state) : [];
+  for (var i = 0; i < missing.length; i++) {
+    var sec = tdRequiredSectionForField(missing[i]);
+    if (sec && missingSecs.indexOf(sec) === -1) missingSecs.push(sec);
+  }
+  // Mark the first visible missing section as the next target (skip
+  // plugin-hidden sections like Who when adventureTeam is off).
+  var firstTarget = null;
+  for (var j = 0; j < missingSecs.length; j++) {
+    var secEl = canvasEl.querySelector(missingSecs[j]);
+    if (!secEl || (secEl.style && secEl.style.display === 'none')) continue;
+    firstTarget = secEl;
+    break;
+  }
+  for (var k = 0; k < TD_FORM_SECTION_IDS.length; k++) {
+    var sEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[k]);
+    if (!sEl || !sEl.classList) continue;
+    sEl.classList.toggle('td-next-target', sEl === firstTarget);
+  }
+  if (!callout || !textEl) return;
+  if (!firstTarget) {
+    // Idempotent — tdRefreshCompletion runs on every form change.
+    if (callout.getAttribute('hidden') === null) callout.setAttribute('hidden', '');
+    if (textEl.textContent) textEl.textContent = '';
+    return;
+  }
+  // Label: "Next — fill Where, What" — name the still-missing sections so
+  // the handoff is explicit, not just a generic nudge. Resolve each section
+  // name from its i18n title key (deterministic, works in real DOM + tests)
+  // rather than scraping the rendered header text.
+  var SECTION_TITLE_KEYS = {
+    '#td-sec-where': 'designer.where.title',
+    '#td-sec-what': 'designer.what.title',
+    '#td-sec-who': 'designer.who.title',
+    '#td-sec-when': 'designer.when.title',
+    '#td-sec-details': 'designer.details.title'
+  };
+  var names = [];
+  for (var m = 0; m < missingSecs.length; m++) {
+    var key = SECTION_TITLE_KEYS[missingSecs[m]];
+    var name = key ? tdResolveBadgeText(key, '') : '';
+    if (name && names.indexOf(name) === -1) names.push(name);
+  }
+  var label = tdResolveBadgeText('designer.nextstep.label',
+    'Next — fill the highlighted sections');
+  var text = names.length ? label + ': ' + names.join(', ') : label;
+  // Idempotent write — tdRefreshCompletion runs on every form change;
+  // avoid pointless live-region churn when nothing changed (mirrors the
+  // sticky-hint guard below).
+  if (textEl.textContent !== text) textEl.textContent = text;
+  if (callout.getAttribute('hidden') !== null) callout.removeAttribute('hidden');
 }
 
 /** Compact crew summary for the Who section peek: "Alex · Sam +1".
@@ -4946,6 +5021,10 @@ function tdRefreshCompletion(canvasEl, state) {
   // Keep the amber required-attention highlight in sync: sections whose
   // required field is now filled lose the highlight immediately.
   tdRefreshRequiredAttention(canvasEl, state);
+  // Next-step callout: once a starting point is picked and required
+  // sections are still missing, point at the first one explicitly (the
+  // A1 → A2 handoff). Hides the moment everything is complete.
+  tdRefreshNextStep(canvasEl, state);
   // Collapsed-section quick peeks — keep the header summaries in step
   // with state on every change (fills before the badge pass below).
   tdRefreshSectionPeeks(canvasEl, state);
