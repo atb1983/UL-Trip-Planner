@@ -118,6 +118,20 @@
     border-color: rgba(255, 255, 255, 0.10);
   }
 
+  /* Night start (after sunset): the Daylight row glows amber with a moon */
+  .td-env-row.td-env-row-daylight.td-env-night {
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, rgba(255, 255, 255, 0.03));
+    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 40%, transparent);
+  }
+
+  .td-env-row.td-env-row-daylight.td-env-night .td-env-val {
+    color: var(--td-warning, #f59e0b);
+  }
+
+  .td-env-row.td-env-row-daylight.td-env-night .td-env-sub {
+    color: color-mix(in srgb, var(--td-warning, #f59e0b) 75%, var(--td-text-tertiary, #64748b));
+  }
+
   .td-env-icon {
     font-size: 15px;
     flex-shrink: 0;

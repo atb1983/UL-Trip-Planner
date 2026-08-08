@@ -603,8 +603,8 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
       <span class="td-env-val" data-bind="env-sunset">—</span>
     </div>
-    <div class="td-env-row td-env-row-daylight">
-      <span class="td-env-icon" aria-hidden="true">☀️</span>
+    <div class="td-env-row td-env-row-daylight" id="td-env-daylight-row">
+      <span class="td-env-icon" data-bind="env-daylight-icon" aria-hidden="true">☀️</span>
       <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
       <span class="td-env-val-col">
         <span class="td-env-val" data-bind="env-daylight">—</span>
@@ -933,7 +933,7 @@ function tdHasFormContent(state) {
     (typeof state.distance === 'number' && state.distance > 0) ||
     (state.destinations && state.destinations.length) ||
     (state.activity && state.activity !== 'walk') ||
-    (state.tripName && state.tripName !== 'Outing') ||
+    (state.tripName && state.tripName !== 'Outing' && state.tripName !== tdAutoTripName) ||
     (state.crew && state.crew !== 'solo' && state.crew !== 'alex') ||
     (state.origin && state.origin !== 'My Location' &&
       !tdLooksLikeCoords(state.origin) &&
@@ -4655,6 +4655,11 @@ function tdRefreshHeroChips(canvasEl, state) {
  * location). Only writes to the DOM if the input is blank — user-typed
  * names are never overwritten.
  */
+// Last auto-generated trip name (e.g. 'Outing', 'Outing in Madrid',
+// 'Weekend in Yosemite') — used by tdHasFormContent so the gate never
+// treats the mount's auto-filled name as user work.
+var tdAutoTripName = '';
+
 function tdAutoGenerateTripName(canvasEl, state) {
   if (!canvasEl || !state) return;
   var nameInput = canvasEl.querySelector('#td-trip-name');
@@ -4745,6 +4750,7 @@ function tdAutoGenerateTripName(canvasEl, state) {
 
   nameInput.value = generatedName;
   state.tripName = generatedName;
+  tdAutoTripName = generatedName;
 }
 
 function tdRefreshCompletion(canvasEl, state) {
@@ -5113,10 +5119,19 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
   };
 
   var daylightSubEl = card.querySelector('[data-bind="env-daylight-sub"]');
+  var daylightRow = card.querySelector('#td-env-daylight-row');
+  var daylightIcon = card.querySelector('[data-bind="env-daylight-icon"]');
+  var setNightStart = function (night) {
+    if (daylightRow) daylightRow.classList.toggle('td-env-night', !!night);
+    if (daylightIcon) daylightIcon.textContent = night ? '🌙' : '☀️';
+  };
   if (sun) {
     setText('env-sunrise', fmt(sun.sunrise));
     setText('env-sunset', fmt(sun.sunset));
     setText('env-daylight', tdFormatRemainingDaylight(sun, state.startDate));
+    // Night start (at or after sunset — 0 daylight remaining): amber-
+    // highlight the row + swap to a moon icon so the dark start stands out.
+    setNightStart(tdRemainingDaylightMinutes(sun, state.startDate) === 0);
     // Multi-day trips: under the remaining value, show the full daylight
     // per day as context (e.g. "≈ 14h 52m/day") so a night start doesn't
     // read as "the whole trip is dark".
@@ -5136,6 +5151,7 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setText('env-sunset', '\u2014');
     setText('env-daylight', '\u2014');
     if (daylightSubEl) daylightSubEl.hidden = true;
+    setNightStart(false);
   }
 
   // Temperature + wind — read from the last weather fetch.

@@ -1660,6 +1660,32 @@ async function runTests() {
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(subEl && subEl.hidden === true,
       'env card: sub-line hidden for a quick (< 1 day) trip');
+
+    // (f) Night-start highlight: after-sunset start amber-glow the Daylight
+    //     row + swap the icon to a moon; daylight starts revert to sun.
+    const nightRow = sb.canvas.querySelector('#td-env-daylight-row');
+    const nightIcon = sb.canvas.querySelector('[data-bind="env-daylight-icon"]');
+    st.durationDays = 2;
+    st.startDate = '2026-08-07T21:44';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(nightRow !== null, 'env card: daylight row resolvable by id');
+    t.assert(nightRow && nightRow.classList.contains('td-env-night'),
+      'after-sunset start: Daylight row carries .td-env-night (amber highlight)');
+    t.assert(nightIcon && nightIcon.textContent === '🌙',
+      'after-sunset start: Daylight icon is the moon (got: ' + (nightIcon && nightIcon.textContent) + ')');
+
+    st.startDate = '2026-08-07T12:00';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(nightRow && !nightRow.classList.contains('td-env-night'),
+      'daylight start: night highlight cleared');
+    t.assert(nightIcon && nightIcon.textContent === '☀️',
+      'daylight start: icon back to the sun (got: ' + (nightIcon && nightIcon.textContent) + ')');
+
+    st.startDate = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(nightRow && !nightRow.classList.contains('td-env-night')
+      && nightIcon && nightIcon.textContent === '☀️',
+      'no start date: no night highlight, sun icon restored');
   });
 
   // Group 25 — Preset-first gate: the mount auto-prefills origin from the
@@ -1701,6 +1727,17 @@ async function runTests() {
     const gate3 = sb3.canvas.querySelector('#td-preset-gate');
     t.assert(gate3 && gate3.hidden === true,
       'named home + draft: gate bypassed (draft is real user work)');
+
+    // (d) Inverse guard: only the AUTO-generated name is excluded — a
+    //     user-typed trip name still counts as content (protects against a
+    //     stale tdAutoTripName wrongly excluding real work).
+    const sb4 = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb4.sandbox);
+    sb4.sandbox.tdAutoTripName = 'Outing in Madrid';
+    t.assert(sb4.sandbox.tdHasFormContent({ tripName: 'Summer Trek' }) === true,
+      'user-typed trip name counts as content (only auto names are excluded)');
+    t.assert(sb4.sandbox.tdHasFormContent({ tripName: 'Outing in Madrid' }) === false,
+      'auto-generated trip name does NOT count as content');
   });
 
   // Group 21 — Trip Summary Crew row shows a mini avatar preview of the
