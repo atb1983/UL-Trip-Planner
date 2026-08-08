@@ -150,44 +150,69 @@
     return [];
   }
 
+  /** Stable identity key for a place — lowercase name AND rounded coords
+   *  (when present). The same physical place can arrive under different
+   *  spellings ('Madrid' vs 'Madrid, Spain', case differences), so name-
+   *  only matching lets it repeat across Recent & Suggested. Matching on
+   *  coords too guarantees a place is never offered twice. */
+  function _placeKey(name, lat, lon) {
+    var k = String(name || '').toLowerCase().trim();
+    if (typeof lat === 'number' && typeof lon === 'number' && !isNaN(lat) && !isNaN(lon)) {
+      k += '@' + lat.toFixed(4) + ',' + lon.toFixed(4);
+    }
+    return k;
+  }
+
   function _saveHistory(name, lat, lon) {
     try {
       var history = _loadHistory();
-      history = history.filter(function (item) { return item.name !== name; });
+      var key = _placeKey(name, lat, lon);
+      history = history.filter(function (item) {
+        return _placeKey(item.name, item.lat, item.lon) !== key;
+      });
       history.unshift({ name: name, lat: lat, lon: lon });
       if (history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
       window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
     } catch (_) {}
   }
 
-  /** Real Recent & Suggested chips. recent → setloc_history (shared with
-   *  every picker instance); suggested → favourites + discovery places. */
+  /** Real Recent / Favourites / Discovery chips, returned as three distinct
+   *  groups so the picker renders them with per-group headers + icons
+   *  (mockup v2). recent → setloc_history (shared with every picker
+   *  instance); favs → td_favourite_places; discovery → td_discovery_places.
+   *  A place never repeats across groups (strict dedupe by name + coords). */
   function _buildChipData(excludeName) {
-    var recent = [];
-    var suggested = [];
+    var groups = { recent: [], favs: [], discovery: [] };
     var seen = {};
+    var seenNames = {};  // strict never-repeat by bare name (covers a
+                         // name-only entry repeating a coord-carrying one)
     var exclude = String(excludeName || '').toLowerCase().trim();
-    function push(list, item) {
+    function push(list, item, kind) {
       var label = item && item.name ? String(item.name).trim() : '';
       if (!label) return;
-      var key = label.toLowerCase();
-      if (seen[key]) return;
-      if (exclude && key === exclude) return;
+      var nameKey = label.toLowerCase();
+      // Strict "never repeat": a place must not appear twice even when one
+      // copy carries coords and the other doesn't ('Madrid' vs 'Madrid' with
+      // coords), or under different spellings ('Madrid' vs 'Madrid, Spain' —
+      // those also share rounded coords). Skip if the bare name OR the
+      // name+coords key was already seen.
+      var key = _placeKey(label, item.lat, item.lon);
+      if (seenNames[nameKey] || seen[key]) return;
+      if (exclude && (nameKey === exclude || key === exclude)) return;
+      seenNames[nameKey] = true;
       seen[key] = true;
-      list.push({ name: label, lat: item.lat, lon: item.lon, kind: item.kind });
+      list.push({ name: label, lat: item.lat, lon: item.lon, kind: kind });
     }
     _loadHistory().forEach(function (h) {
-      push(recent, { name: h.name, lat: h.lat, lon: h.lon, kind: 'recent' });
+      push(groups.recent, { name: h.name, lat: h.lat, lon: h.lon }, 'recent');
     });
     _readPlacesByKey('td_favourite_places').forEach(function (p) {
-      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+      push(groups.favs, { name: p.name, lat: p.lat, lon: p.lon }, 'fav');
     });
     _readPlacesByKey('td_discovery_places').forEach(function (p) {
-      push(suggested, { name: p.name, lat: p.lat, lon: p.lon, kind: 'suggested' });
+      push(groups.discovery, { name: p.name, lat: p.lat, lon: p.lon }, 'disc');
     });
-    var out = recent.slice(0, MAX_CHIPS);
-    suggested.forEach(function (s) { if (out.length < MAX_CHIPS) out.push(s); });
-    return out;
+    return groups;
   }
 
   /** Status line: "Name · lat, lon", never the duplicated coord pair. */
@@ -298,6 +323,7 @@
       + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="City, trail, or lat, lon&hellip;" autocomplete="off"/>'
       + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="Clear" hidden>✕</button>'
       + '</div>'
+      + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="Verify location" disabled>✓</button>'
       + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="Use my current location">📍</button>'
       + (mapEnabled
         ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍</button>'
@@ -311,10 +337,26 @@
       + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
       + '</div>';
 
-    // Chips: recent & suggested
+    // Chips: two distinct groups — Recent (dashed history pills) and
+    // Favourites & Discovery (⭐ favs + 🔭 discovery) — with per-group
+    // headers and an All → expand toggle (mockup v2).
     html += '<div class="sl-chips-section" id="' + id('chips') + '">'
-      + '<span class="sl-history-label">Recent &amp; Suggested</span>'
-      + '<div class="sl-history"></div>'
+      + '<div class="sl-chip-group" id="' + id('chipgroup-recent') + '">'
+      + '<div class="sl-chip-group-header">'
+      + '<span class="sl-chip-group-icon" aria-hidden="true">🕐</span>'
+      + '<span class="sl-history-label">Recent</span>'
+      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-label="See all recent locations">All <span aria-hidden="true">→</span></button>'
+      + '</div>'
+      + '<div class="sl-history" id="' + id('history-recent') + '"></div>'
+      + '</div>'
+      + '<div class="sl-chip-group" id="' + id('chipgroup-suggested') + '">'
+      + '<div class="sl-chip-group-header">'
+      + '<span class="sl-chip-group-icon" aria-hidden="true">⭐</span>'
+      + '<span class="sl-history-label">Favourites &amp; Discovery</span>'
+      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-label="See all favourites and discovery places">All <span aria-hidden="true">→</span></button>'
+      + '</div>'
+      + '<div class="sl-history" id="' + id('history-suggested') + '"></div>'
+      + '</div>'
       + '</div>';
 
     // Map preview — live Leaflet map when the In-App Map plugin is on,
@@ -406,8 +448,16 @@
     var mapLabel = el('map-label');
     var mapCoordsEl = el('map-coords');
     var chipsSection = el('chips');
-    var chipsContainer = chipsSection ? chipsSection.querySelector('.sl-history') : null;
+    var recentGroupEl = el('chipgroup-recent');
+    var suggestedGroupEl = el('chipgroup-suggested');
+    var recentContainer = el('history-recent');
+    var suggestedContainer = el('history-suggested');
+    var recentAllBtn = el('recent-all');
+    var suggestedAllBtn = el('suggested-all');
+    var verifyBtn = el('verify');
     var recentResults = el('recent');
+    // "All →" expand state per chip group (reveals the full list).
+    var chipsExpanded = { recent: false, suggested: false };
     var extraEl = el('extra');
 
     var state = {
@@ -601,6 +651,16 @@
       clearBtn.hidden = input.value.length === 0;
     }
 
+    /** Verify button mirrors the clear button: enabled only while the
+     *  input holds unverified text. Once a value validates it returns to
+     *  disabled (nothing left to verify) — the ✓ affordance is for
+     *  confirming a typed place, not re-checking an accepted one. */
+    function updateVerifyBtn() {
+      if (!verifyBtn || !input) return;
+      var val = (input.value || '').trim();
+      verifyBtn.disabled = !val || !!state.validated;
+    }
+
     function updateValidationRow(iconEmoji, text, textClass, coords) {
       if (!validationIcon || !validationText) return;
       validationIcon.textContent = iconEmoji || '';
@@ -627,6 +687,7 @@
       }
       updateIcon();
       updateClearBtn();
+      updateVerifyBtn();
       updateValidationRow('✅', 'Verified', 'success', lat.toFixed(4) + ', ' + lon.toFixed(4));
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
@@ -644,6 +705,7 @@
         input.classList.add('invalid');
       }
       updateIcon();
+      updateVerifyBtn();
       updateValidationRow('&#9888;', msg || 'Could not resolve that place', 'error');
       if (applyBtn) applyBtn.disabled = true;
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
@@ -662,6 +724,7 @@
       }
       updateIcon();
       updateClearBtn();
+      updateVerifyBtn();
       updateValidationRow('&#129470;', 'Coordinates accepted', 'warning', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
@@ -683,6 +746,7 @@
       }
       updateIcon();
       updateClearBtn();
+      updateVerifyBtn();
       updateValidationRow('', '', '');
       if (applyBtn) applyBtn.disabled = true;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
@@ -881,8 +945,14 @@
         });
       };
       if (typeof window.globalOpenMapView === 'function') {
+        // forceModal: this picker also renders #map-inline-container (its
+        // hidden map preview), which would make globalOpenMapView's
+        // presence-based inline detection mount the fullscreen picker map
+        // into that hidden container — nothing visible. Force the true
+        // fullscreen modal so the 🌍 button actually shows the map.
         window.globalOpenMapView({
           mode: 'single',
+          forceModal: true,
           lat: state.lat || 48,
           lon: state.lon || 2,
           name: 'Pick your location on the map, then close'
@@ -902,31 +972,45 @@
       if (exitEditOnApply && hasLocation) exitEditMode();
     }
 
-    function renderChips() {
-      if (!chipsContainer) return;
-      var items = _buildChipData(state.name || '');
+    /** Render one chip group (Recent or Favourites & Discovery) with the
+     *  per-kind icon (🕐 recent / ⭐ favourite / 🔭 discovery), a dashed
+     *  border for history chips, and an All → / Less ↑ toggle that reveals
+     *  the full list when expanded. Never repeats: a place is deduped
+     *  across groups by name + coords in _buildChipData. */
+    function renderChipGroup(container, groupEl, allBtn, items, expanded) {
+      if (!container) return;
+      var visible = expanded ? items : items.slice(0, MAX_CHIPS);
       var html = '';
-      items.forEach(function (item) {
+      visible.forEach(function (item) {
         var cls = item.kind === 'recent' ? 'sl-chip history' : 'sl-chip';
-        var title = item.kind === 'suggested' ? 'Suggested from your favourites & discovery' : 'Recently used';
-        html += '<button class="' + cls + '" type="button" title="' + title + '">' + _esc(item.name) + '</button>';
+        var iconHtml = item.kind === 'fav'
+          ? '<span class="sl-chip-icon fav" aria-hidden="true">⭐</span>'
+          : (item.kind === 'disc'
+            ? '<span class="sl-chip-icon disc" aria-hidden="true">🔭</span>'
+            : '<span class="sl-chip-icon" aria-hidden="true">🕐</span>');
+        var title = item.kind === 'recent' ? 'Recently used'
+          : (item.kind === 'fav' ? 'Favourite' : 'Discovery');
+        html += '<button class="' + cls + '" type="button" title="' + title + '">'
+          + iconHtml + '<span>' + _esc(item.name) + '</span></button>';
       });
-      chipsContainer.innerHTML = html;
-
-      var showChips = items.length > 0 && state.inEditMode;
-      if (chipsSection) chipsSection.style.display = showChips ? 'block' : 'none';
-
-      var allChips = chipsContainer.querySelectorAll('.sl-chip');
-      allChips.forEach(function (chip) {
+      container.innerHTML = html;
+      if (groupEl) groupEl.style.display = items.length ? '' : 'none';
+      if (allBtn) {
+        allBtn.style.display = items.length > MAX_CHIPS ? '' : 'none';
+        allBtn.innerHTML = expanded
+          ? 'Less <span aria-hidden="true">↑</span>'
+          : 'All <span aria-hidden="true">→</span>';
+      }
+      var chipNodes = container.querySelectorAll('.sl-chip');
+      chipNodes.forEach(function (chip, i) {
         chip.addEventListener('click', function () {
-          var name = chip.textContent.trim();
-          var item = items.find(function (i) { return i.name === name; });
+          var item = visible[i];
           if (!item) return;
-          if (input) input.value = name;
+          if (input) input.value = item.name;
           if (typeof item.lat === 'number' && typeof item.lon === 'number') {
             setValid(item.name, item.lat, item.lon);
           } else {
-            _validateLocation(name).then(function (res) {
+            _validateLocation(item.name).then(function (res) {
               setValid(res.name, res.lat, res.lon);
             }).catch(function () {
               setInvalid('Could not resolve that place');
@@ -934,6 +1018,22 @@
           }
         });
       });
+    }
+
+    function renderChips() {
+      var data = _buildChipData(state.name || '');
+      var showChips = state.inEditMode
+        && (data.recent.length || data.favs.length || data.discovery.length);
+      if (chipsSection) chipsSection.style.display = showChips ? 'block' : 'none';
+      renderChipGroup(recentContainer, recentGroupEl, recentAllBtn,
+        data.recent, chipsExpanded.recent);
+      renderChipGroup(suggestedContainer, suggestedGroupEl, suggestedAllBtn,
+        data.favs.concat(data.discovery), chipsExpanded.suggested);
+    }
+
+    function toggleChipsExpanded(key) {
+      chipsExpanded[key] = !chipsExpanded[key];
+      renderChips();
     }
 
     // Wire input events
@@ -944,6 +1044,7 @@
         updateValidationRow('', '', '');
         input.classList.remove('valid', 'invalid', 'coord-mode');
         state.validated = false;
+        updateVerifyBtn();
         if (applyBtn) applyBtn.disabled = true;
         if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
         if (extraEl && revealExtra) extraEl.classList.remove('revealed');
@@ -973,6 +1074,19 @@
     }
 
     if (clearBtn) clearBtn.addEventListener('click', function (e) { e.stopPropagation(); clearAll(); });
+    if (verifyBtn) verifyBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var val = (input && input.value || '').trim();
+      if (val) validateValue(val);
+    });
+    if (recentAllBtn) recentAllBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleChipsExpanded('recent');
+    });
+    if (suggestedAllBtn) suggestedAllBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleChipsExpanded('suggested');
+    });
     if (gpsBtn) gpsBtn.addEventListener('click', function (e) { e.stopPropagation(); doGps(); });
     if (mapBtn) mapBtn.addEventListener('click', function (e) { e.stopPropagation(); doMap(); });
     if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
@@ -1007,6 +1121,7 @@
     // Initialize UI state
     updateIcon();
     updateClearBtn();
+    updateVerifyBtn();
     renderChips();
     if (hasLocation) {
       var homeLabel = state.name || 'Home';

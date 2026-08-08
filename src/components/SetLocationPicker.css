@@ -99,6 +99,7 @@
 
 /* Every direct control in the row uses the same outer height. */
 .sl-input-row > .sl-input-wrap,
+.sl-input-row > .sl-verify-btn,
 .sl-input-row > .sl-gps-btn,
 .sl-input-row > .sl-map-btn {
   height: var(--sl-control-height);
@@ -174,6 +175,30 @@
 .sl-gps-btn:hover { background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); }
 .sl-gps-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .sl-gps-btn.loading { opacity: 0.6; pointer-events: none; }
+/* ✓ Verify button (mockup v2) — confirms a typed place without leaving
+   the row; enabled only while unverified text sits in the input. */
+.sl-verify-btn {
+  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  color: var(--text-secondary, #94a3b8); font-size: 14px; cursor: pointer;
+  transition: all .15s; flex-shrink: 0; font-family: inherit;
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 32px; width: auto; line-height: 1;
+}
+.sl-verify-btn:hover:not(:disabled) {
+  background: rgba(16,185,129,0.1);
+  border-color: rgba(16,185,129,0.25);
+  color: var(--accent-green, #10b981);
+}
+.sl-verify-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.sl-verify-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sl-verify-btn.verified {
+  background: rgba(16,185,129,0.15);
+  border-color: rgba(16,185,129,0.35);
+  color: var(--accent-green, #10b981);
+}
 .sl-map-btn {
   padding: 0 12px; border-radius: var(--radius-sm, 8px);
   background: rgba(255,255,255,0.03);
@@ -212,21 +237,42 @@
   white-space: nowrap;
 }
 
-/* ── Chips: history & suggestions ───────────────────────────────── */
+/* ── Chips: two groups — Recent + Favourites & Discovery (mockup v2) ─ */
 .sl-chips-section { display: none; margin-top: 8px; }
+.sl-chip-group { margin-bottom: 10px; }
+.sl-chip-group:last-child { margin-bottom: 0; }
+.sl-chip-group-header {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 6px;
+}
+.sl-chip-group-icon { font-size: 12px; flex-shrink: 0; opacity: 0.9; }
+.sl-history-label {
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  font-weight: 700;
+}
+/* "All →" / "Less ↑" — reveals the full group list (mockup v2). */
+.sl-chip-group-all {
+  margin-left: auto;
+  font-size: 9px; color: var(--text-tertiary, #64748b);
+  text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;
+  cursor: pointer; transition: color .15s;
+  background: none; border: none; padding: 0;
+  font-family: inherit;
+  display: inline-flex; align-items: center; gap: 2px;
+}
+.sl-chip-group-all:hover { color: var(--text-secondary, #94a3b8); }
+.sl-chip-group-all:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+  border-radius: 4px;
+}
 .sl-history {
   display: flex;
   gap: 4px;
   /* Pills fit their content; when a row overflows, chips wrap to the
      next line (stacking vertically) instead of scrolling sideways. */
   flex-wrap: wrap;
-  margin-top: 4px;
   padding: 2px 2px 4px; /* room for the focus ring */
-}
-.sl-history-label {
-  font-size: 9px; color: var(--text-tertiary, #64748b);
-  text-transform: uppercase; letter-spacing: 0.5px;
-  font-weight: 700; margin-bottom: 4px;
 }
 .sl-chip {
   flex: 0 0 auto;
@@ -239,7 +285,7 @@
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 600;
   cursor: pointer; transition: all .12s; white-space: nowrap; font-family: inherit;
-  min-height: 30px; display: inline-flex; align-items: center;
+  min-height: 30px; display: inline-flex; align-items: center; gap: 4px;
 }
 .sl-chip:hover {
   background: rgba(6,182,212,0.08);
@@ -248,6 +294,10 @@
 }
 .sl-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .sl-chip.history { border-style: dashed; }
+/* Per-kind chip icons (mockup v2): favourite ⭐ amber, discovery 🔭 cyan. */
+.sl-chip-icon { font-size: 11px; flex-shrink: 0; line-height: 1; }
+.sl-chip-icon.fav { color: var(--warning, #f59e0b); }
+.sl-chip-icon.disc { color: var(--accent, #06b6d4); }
 
 /* ── Extra fields slot (panel-owned fields between map + footer) ── */
 .sl-extra-fields { display: none; }
@@ -385,7 +435,7 @@
 
 /* ── Reduced motion ─────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .sl-apply, .sl-gps-btn, .sl-map-btn, .sl-chip, .sl-status-edit,
-  .sl-loc-input { transition-duration: 0.01ms !important; }
+  .sl-apply, .sl-gps-btn, .sl-map-btn, .sl-verify-btn, .sl-chip,
+  .sl-status-edit, .sl-loc-input { transition-duration: 0.01ms !important; }
   .sl-apply:hover:not(:disabled) { transform: none; }
 }

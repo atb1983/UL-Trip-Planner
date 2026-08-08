@@ -40,6 +40,7 @@ class SimpleTester {
 }
 
 const SRC = fs.readFileSync(path.join(__dirname, 'TripRangePicker.mjs'), 'utf8');
+const PICKER_CSS = fs.readFileSync(path.join(__dirname, 'TripPicker.css'), 'utf8');
 
 // ─── Mock DOM ─────────────────────────────────────────────────────────
 function makeMockNode(doc, fingerprint) {
@@ -230,6 +231,20 @@ async function runTests() {
     t.assert(/window\.globalGetTripRangePickerHtml\s*=/.test(SRC), 'getHtml attached to window');
     t.assert(/window\.globalInitTripRangePicker\s*=/.test(SRC), 'init attached to window');
     t.assert(/window\.globalDestroyTripRangePicker\s*=/.test(SRC), 'destroy attached to window');
+    t.assert(/startRow\.hidden = !expanded/.test(SRC)
+      && /durRow\.hidden = !expanded/.test(SRC),
+      'toggle wiring sets hidden on the preset rows');
+  });
+
+  // Regression: the Quick select toggle sets the `hidden` attribute, but
+  // the rows are `display: grid` — a bare class rule overrides the UA's
+  // [hidden] { display: none }, so the toggle used to do nothing visually.
+  // The [hidden] override must exist at higher specificity in TripPicker.css.
+  await tester.group('TripRangePicker: quick-select [hidden] CSS beats display:grid', (t) => {
+    t.assert(/\.trng-presets-start\[hidden\]\s*,\s*\.trng-presets-duration\[hidden\]/.test(PICKER_CSS),
+      'TripPicker.css forces display:none for the [hidden] quick-select rows (class+attr beats display:grid)');
+    t.assert(/\.trng-divider\[hidden\]/.test(PICKER_CSS),
+      'the divider hides together with the preset rows');
   });
 
   await tester.group('pure helpers: ISO↔minutes, duration days, short format', (t) => {

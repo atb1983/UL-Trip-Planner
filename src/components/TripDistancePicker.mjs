@@ -4,11 +4,12 @@
  * 1:1 port of the "Distance" demo from
  * proposal/trip_start_picker_mockup.html: a 2-column preset grid (5 km
  * Short hike · 10 km Day hike · 21 km Half Marathon · 42 km Marathon ·
- * 50 km Ultra · 100 km Century, each with icon + label + sub that
- * re-labels for miles), a 1–100 km slider, a km/mi unit toggle with
- * live conversion, a gradient hero readout, and a Cancel / Confirm
- * footer. Renders inline by design (host embeds the panel and owns the
- * popover/dialog chrome — see the Trip Designer Details section).
+ * 50 km Ultra · 100 km Century, each with icon + label + sub), a
+ * 1–100 km slider (km is the display unit — the km/mi unit toggle was
+ * removed per user request), a gradient hero readout, and a Cancel /
+ * Confirm footer. Renders inline by design (host embeds the panel and
+ * owns the popover/dialog chrome — see the Trip Designer Details
+ * section).
  *
  * Component contract (mirrors src/components/TripDurationPicker.mjs):
  *   globalGetTripDistancePickerHtml(opts)          → html string
@@ -17,7 +18,9 @@
  *
  * callbacks: { onChange(km), onConfirm(km), onCancel() }
  * opts:      { prefix, label, initial: km (number), value: km,
- *              unit: 'km' | 'mi' (display unit) }
+ *              unit: 'km' | 'mi' (LEGACY display unit — the km/mi toggle
+ *              was removed per user request, so 'mi' would render without
+ *              a way to switch back; the UI always uses km) }
  * api:       { getValue() → km (number), setValue(km), destroy() }
  *   The API boundary is numeric KILOMETERS (the Trip Designer's state
  *   unit); internally the picker keeps the mockup's { value, unit }
@@ -44,15 +47,37 @@
   // by bare name; hoisted here so they resolve at call time).
   var _tripDistanceConvert;
 
-  window._tripDistanceChips = function () {
-    return [
+  // Per-activity preset catalogs (TODO item: "make the chips more relevant
+  // to the activity selected and the intensity"). run → 5k/10k/half/full,
+  // cycle → ride-friendly distances, everything else (walk/hike/custom)
+  // keeps the general hiking catalog.
+  var _CHIP_CATALOGS = {
+    run: [
+      { km: 5,   icon: '🏃', label: '5 km',          subKm: '5k run',         subMi: '3.1 mi' },
+      { km: 10,  icon: '🎽', label: '10 km',         subKm: '10k run',        subMi: '6.2 mi' },
+      { km: 21,  icon: '🏅', label: 'Half Marathon', subKm: '21.1 km',        subMi: '13.1 mi' },
+      { km: 42,  icon: '🏆', label: 'Marathon',      subKm: '42.2 km',        subMi: '26.2 mi' }
+    ],
+    cycle: [
+      { km: 10,  icon: '🚴', label: '10 km',         subKm: 'Quick ride',     subMi: '6.2 mi' },
+      { km: 25,  icon: '🚵', label: '25 km',         subKm: 'Leisure ride',   subMi: '15.5 mi' },
+      { km: 50,  icon: '🏅', label: '50 km',         subKm: 'Sportive',       subMi: '31 mi' },
+      { km: 100, icon: '🌍', label: '100 km',        subKm: 'Century',        subMi: '62 mi' }
+    ],
+    default: [
       { km: 5,   icon: '🚶', label: '5 km',            subKm: 'Short hike',    subMi: '3.1 mi' },
       { km: 10,  icon: '🥾', label: '10 km',           subKm: 'Day hike',      subMi: '6.2 mi' },
       { km: 21,  icon: '🏃', label: 'Half Marathon',   subKm: '21 km',         subMi: '13.1 mi' },
       { km: 42,  icon: '🏅', label: 'Marathon',        subKm: '42 km',         subMi: '26.2 mi' },
       { km: 50,  icon: '🏔️', label: '50 km',           subKm: 'Ultra',         subMi: '31 mi' },
       { km: 100, icon: '🌍', label: '100 km',          subKm: 'Century',       subMi: '62 mi' }
-    ];
+    ]
+  };
+
+  /** Preset catalog for an activity (run/cycle → their own sets, else general). */
+  window._tripDistanceChips = function (activity) {
+    if (activity === 'run' || activity === 'cycle') return _CHIP_CATALOGS[activity].slice();
+    return _CHIP_CATALOGS.default.slice();
   };
 
   /** Convert a distance between km and mi (no-op for same unit). */
@@ -87,7 +112,7 @@
     var hideFooter = !!opts.hideFooter;
     var displayVal = (unit === 'mi') ? _tripDistanceConvert(km, 'km', 'mi') : km;
 
-    var presets = window._tripDistanceChips().map(function (c) {
+    var presets = window._tripDistanceChips(opts.activity).map(function (c) {
       var match = Math.abs(_tripDistanceConvert(c.km, 'km', unit) - displayVal) < 0.05;
       var sub = unit === 'mi' ? c.subMi : c.subKm;
       return '<button type="button" class="tdist-preset' + (match ? ' active' : '') + '" data-dist="' + c.km + '" data-unit="km" aria-pressed="' + (match ? 'true' : 'false') + '">'
@@ -104,10 +129,6 @@
       + '</div>'
       + '<input type="range" class="tdist-slider" id="' + id('range') + '" min="' + minKm + '" max="' + DEFAULT_MAX_KM + '" step="1" value="' + Math.max(minKm, Math.round(displayVal)) + '" aria-label="Distance slider">'
       + '<div class="tdist-presets" role="group" aria-label="Quick distance">' + presets + '</div>'
-      + '<div class="tdist-unit-toggle">'
-        + '<button type="button" class="tdist-unit' + (unit === 'km' ? ' active' : '') + '" data-unit="km" aria-pressed="' + (unit === 'km' ? 'true' : 'false') + '">km</button>'
-        + '<button type="button" class="tdist-unit' + (unit === 'mi' ? ' active' : '') + '" data-unit="mi" aria-pressed="' + (unit === 'mi' ? 'true' : 'false') + '">mi</button>'
-      + '</div>'
       + (hideFooter ? '' : '<div class="tdist-footer">'
         + '<button type="button" class="tdist-cancel" id="' + id('cancel') + '">Cancel</button>'
         + '<button type="button" class="tdist-confirm" id="' + id('confirm') + '">Confirm</button>'
@@ -129,6 +150,7 @@
     var unit = opts.unit === 'mi' ? 'mi' : 'km';
     var minKm = opts.min !== undefined ? opts.min : DEFAULT_MIN_KM;
     var value = (unit === 'mi') ? _tripDistanceConvert(km, 'km', 'mi') : km;
+    var activity = opts.activity || ''; // run/cycle get their own preset sets
 
     var root = (typeof document !== 'undefined') ? document.getElementById(id('root')) : null;
     var destroyFns = [];
@@ -161,16 +183,11 @@
         var sub = presetBtns[i].querySelector('.tdist-sub');
         if (sub) {
           var kmChip = Number(presetBtns[i].getAttribute('data-dist'));
-          sub.textContent = (unit === 'mi')
-            ? window._tripDistanceChips().filter(function (c) { return c.km === kmChip; })[0].subMi
-            : window._tripDistanceChips().filter(function (c) { return c.km === kmChip; })[0].subKm;
+          var chip = window._tripDistanceChips(activity).filter(function (c) { return c.km === kmChip; })[0];
+          if (chip) {
+            sub.textContent = (unit === 'mi') ? chip.subMi : chip.subKm;
+          }
         }
-      }
-      var unitBtns = document.querySelectorAll('#' + prefix + '-root .tdist-unit');
-      for (var u = 0; u < unitBtns.length; u++) {
-        var on = unitBtns[u].getAttribute('data-unit') === unit;
-        unitBtns[u].classList.toggle('active', on);
-        unitBtns[u].setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
 
@@ -203,21 +220,6 @@
       if (rangeEl) on(rangeEl, 'input', function () {
         set(Number(rangeEl.value));
       });
-
-      var unitBtns = document.querySelectorAll('#' + prefix + '-root .tdist-unit');
-      for (var u = 0; u < unitBtns.length; u++) {
-        (function (btn) {
-          on(btn, 'click', function () {
-            var newUnit = btn.getAttribute('data-unit');
-            if (newUnit === unit) return;
-            // Convert the current value to the new display unit.
-            value = _tripDistanceConvert(value, unit, newUnit);
-            unit = newUnit;
-            syncUI();
-            if (callbacks.onChange) callbacks.onChange(kmOf());
-          });
-        })(unitBtns[u]);
-      }
 
       var cancelBtn = document.getElementById(id('cancel'));
       if (cancelBtn) on(cancelBtn, 'click', function () {

@@ -814,15 +814,19 @@
 .tdist-presets {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  /* Tight 2-column grid — the km/mi unit toggle was removed, so the
+     presets sit closer to the footer. Gap reduced per the TODO ("reduce
+     the gap (top bottom) between pills") so the chips read as one compact
+     block; row padding kept ≥ 9px to preserve the 44px touch target. */
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .tdist-preset {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -879,33 +883,6 @@
   color: var(--td-text-tertiary, #64748b);
   font-weight: 500;
   display: block;
-}
-
-.tdist-unit-toggle {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.tdist-unit {
-  flex: 1;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--td-text-secondary, #94a3b8);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tdist-unit:hover { background: rgba(255, 255, 255, 0.1); color: var(--td-text-primary, #f8fafc); }
-.tdist-unit.active,
-.tdist-unit[aria-pressed="true"] {
-  background: #10b981;
-  border-color: #10b981;
-  color: #000;
 }
 
 .tdist-footer {
@@ -1375,6 +1352,17 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
+}
+
+/* The Quick select toggle sets the `hidden` attribute on the preset rows +
+   divider. `display: grid` above would otherwise override the UA's
+   [hidden] { display: none } (a bare class rule beats the attribute rule),
+   so the toggle appeared to do nothing. This higher-specificity rule is
+   what actually collapses/expands the rows. */
+.trng-presets-start[hidden],
+.trng-presets-duration[hidden],
+.trng-divider[hidden] {
+  display: none;
 }
 
 .trng-presets-duration { margin-top: 8px; }

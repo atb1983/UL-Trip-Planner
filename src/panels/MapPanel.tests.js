@@ -158,6 +158,52 @@ async function runTests() {
   t.assert(mapViewCss.indexOf('.leaflet-control-scale') === -1
     && mapPanelCss.indexOf('.leaflet-control-scale') === -1,
     'the scale rule is never hidden in MapView or MapPanel CSS');
+  // Full-page map framed header + ✕ close button: the JS wiring
+  // (#map-view-close) predates the button; the fullscreen modal must show a
+  // bordered frame (map-panel border + radius) with a header bar carrying
+  // the map title (panel.map.title) and the ✕ integrated on its right
+  // edge. The whole header + frame are dropped when the same modal is
+  // embedded inline (MapPanel keeps its own chrome).
+  t.assert(mapViewCss.indexOf('id="map-view-close"') !== -1
+    && mapViewCss.indexOf('aria-label="Close map"') !== -1,
+    'full-page map modal includes the #map-view-close ✕ button');
+  t.assert(mapViewCss.indexOf('class="map-view-head"') !== -1
+    && mapViewCss.indexOf('map-view-title" data-i18n="panel.map.title"') !== -1,
+    'full-page map modal has a header bar with the localized map title');
+  t.assert(mapViewCss.indexOf('.map-close-btn {') !== -1
+    && mapViewCss.indexOf('position: static') !== -1,
+    'close button is integrated in the header (not floating over the map)');
+  t.assert(mapViewCss.indexOf('border-radius: 18px') !== -1
+    && mapViewCss.indexOf('border: 1px solid rgba(255, 255, 255, 0.14)') !== -1,
+    'fullscreen map panel is framed with a visible border + radius');
+  t.assert(mapViewCss.indexOf('#map-inline-container #map-view-modal .map-view-head') !== -1
+    && mapViewCss.indexOf('#map-inline-container #map-view-modal .map-close-btn') !== -1,
+    'header + close are hidden in inline map embeddings (panel has its own chrome)');
+
+  // forceModal escape hatch: an object-form caller whose own surface also
+  // renders #map-inline-container (SetLocationPicker's hidden preview)
+  // must be able to force the true fullscreen modal; otherwise the
+  // presence-based inline detection mounts the map into the invisible
+  // container and the 🌍 button shows no map.
+  t.assert(mapViewCss.indexOf("arg1.forceModal") !== -1
+    && /var isInline = !_forceModal && !!\(inlineContainer/.test(mapViewCss),
+    'globalOpenMapView honors forceModal to skip the presence-based inline detection');
+
+  // Standalone fullscreen previews (route previews, favourites/discovery
+  // pins, home pin, location picker) are read-only by default: they must not
+  // draft waypoints on click or offer add/delete waypoint actions. Waypoint
+  // editing on the fullscreen map is opt-in via { editable: true }; inline
+  // MapPanel keeps its own drafting controls (guarded by map-readonly).
+  t.assert(mapViewCss.indexOf('var _standaloneReadOnly = true') !== -1,
+    'standalone fullscreen maps default to read-only previews (no waypoint drafting)');
+  t.assert(mapViewCss.indexOf('arg1.editable === true') !== -1,
+    'waypoint drafting on the fullscreen map is opt-in via { editable: true }');
+  t.assert(mapViewCss.indexOf('if (_standaloneReadOnly) return;') !== -1,
+    'standalone click handler skips waypoint drafting in read-only previews');
+  t.assert(mapViewCss.indexOf("(_mapIsInline || !_standaloneReadOnly) ? '' : 'none'") !== -1,
+    'context menu hides the add-waypoint item on read-only standalone previews (and restores it for editable opens)');
+  t.assert(mapViewCss.indexOf('if (!_mapIsInline && _standaloneReadOnly) return;') !== -1,
+    'add/delete waypoint context actions are guarded for read-only standalone previews');
 
   // getContent() returns HTML with the backward-compat CTA id
   var html = win1.MapPanel.getContent({ lat: 40.0, lon: -3.0, name: 'Test' });
