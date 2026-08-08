@@ -8,19 +8,70 @@
   #map-view-modal {
     position: fixed; inset: 0; z-index: 5000;
     background: rgba(4, 5, 8, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    display: flex; align-items: center; justify-content: center; padding: 0;
+    display: flex; align-items: center; justify-content: center; padding: 28px;
     font-family: inherit;
   }
   #map-view-modal .map-panel {
     width: 100%; height: 100%;
+    max-width: 1280px; max-height: calc(100vh - 56px);
     background: linear-gradient(135deg, #090a0f 0%, #151824 100%);
-    border: none; border-radius: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04);
     display: flex; flex-direction: column; overflow: hidden;
     position: relative;
   }
 
   #map-view-modal .map-body { flex: 1; display: flex; min-height: 0; position: relative; }
   #map-view-modal #map-view-container { flex: 1; min-width: 0; background: #0b0c10; position: relative; }
+
+  /* Full-page map header bar — the framed modal shows the map title
+     (🗺️ MAP, localized via panel.map.title) with the ✕ close button
+     integrated on the header's right edge. The whole header is hidden
+     when the same modal is embedded inline in MapPanel (which has its
+     own header/close chrome). Close stays a 44px touch target. */
+  #map-view-modal .map-view-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px 10px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
+    flex-shrink: 0;
+  }
+  #map-view-modal .map-view-title-wrap {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+  }
+  #map-view-modal .map-view-title-ico {
+    font-size: 15px; filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.5));
+  }
+  #map-view-modal .map-view-title {
+    font-size: 13px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase;
+    color: #e2e8f0; font-family: 'Outfit', sans-serif;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #map-view-modal .map-close-btn {
+    position: static; z-index: 7000;
+    width: 44px; height: 44px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    background: rgba(12, 14, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e2e8f0; font-size: 16px; font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+    font-family: inherit;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    flex-shrink: 0;
+  }
+  #map-view-modal .map-close-btn:hover {
+    background: rgba(6, 182, 212, 0.18);
+    border-color: rgba(6, 182, 212, 0.55);
+    color: #00f2fe;
+    transform: scale(1.05);
+  }
+  #map-view-modal .map-close-btn:focus-visible {
+    outline: 2px solid #00f2fe; outline-offset: 2px;
+  }
   #map-view-modal .map-loading {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #00f2fe; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
@@ -29,6 +80,8 @@
   #map-view-modal #map-view-container.leaflet-container { background: #0b0c10; }
 
   @media (max-width: 720px) {
+    #map-view-modal { padding: 12px; }
+    #map-view-modal .map-panel { max-height: calc(100vh - 24px); border-radius: 14px; }
     #map-view-modal .map-body { flex-direction: column; }
   }
 
@@ -133,10 +186,39 @@
   #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
     display: none !important;
   }
+  /* The framed header is a FULLSCREEN-only affordance: inline embeddings
+     (editable or read-only) keep their own panel chrome, so never show the
+     map title bar / ✕ over the inline map — and drop the frame so the
+     panel fills its container edge-to-edge. */
+  #map-inline-container #map-view-modal .map-view-head,
+  #map-inline-container #map-view-modal .map-close-btn {
+    display: none !important;
+  }
+  #map-inline-container #map-view-modal .map-panel {
+    border: none;
+    box-shadow: none;
+  }
 </style>
 
 <div id="map-view-modal" class="hidden">
   <div class="map-panel">
+    <!-- Full-page map header bar: framed modal with the map title (🗺️ MAP,
+         localized via panel.map.title) and the ✕ close button integrated on
+         the header's right edge. The JS close wiring (#map-view-close) was
+         always present but the button itself was missing from the markup —
+         Escape-only closing. The whole header is shown only in the true
+         fullscreen modal; inline embeddings (MapPanel mounts this same
+         modal in #map-inline-container) keep their own panel chrome, so the
+         header + ✕ are hidden there and the frame is dropped. -->
+    <div class="map-view-head">
+      <div class="map-view-title-wrap">
+        <span class="map-view-title-ico" aria-hidden="true">🗺️</span>
+        <span class="map-view-title" data-i18n="panel.map.title">Map</span>
+      </div>
+      <button type="button" class="map-close-btn" id="map-view-close" aria-label="Close map">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </div>
     <div class="map-body">
       <div style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
         <div id="map-view-container" style="flex: 1; min-height: 0;">
@@ -281,6 +363,9 @@
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request
   var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by globalOpenMapView)
+  var _standaloneReadOnly = true;      // standalone fullscreen maps default to read-only previews; waypoint drafting is opt-in via { editable: true }.
+                                       // NOTE: also true for inline opens (MapPanel passes no editable) — every consumer of this flag
+                                       // must scope with _mapIsInline so inline MapPanel drafting is never suppressed.
 
   // -------- Public entry point --------
   /**
@@ -315,9 +400,20 @@
     // Inline mode: sidebar Map click in the dashboard. Detect before
     // the modal show/hide logic so we can mount into the step container
     // instead of the fullscreen overlay.
+    // forceModal escape hatch: an object-form caller whose OWN surface
+    // renders a #map-inline-container (e.g. SetLocationPicker's hidden
+    // map preview) must be able to open the map as a true fullscreen
+    // picker — the presence-based inline detection would otherwise mount
+    // the modal into that hidden container and nothing would appear.
+    var _forceModal = !!(arg1 && typeof arg1 === 'object' && arg1.forceModal);
     var inlineContainer = document.getElementById('map-inline-container');
-    var isInline = !!(inlineContainer && document.body.contains(inlineContainer));
+    var isInline = !_forceModal && !!(inlineContainer && document.body.contains(inlineContainer));
     _mapIsInline = isInline;  // sync module-level var so ensureMap() can see it
+    // Standalone fullscreen maps are preview/pick surfaces (route previews,
+    // favourites/discovery pins, home pin, location picker) — none of them
+    // draft waypoints. Editing on the fullscreen map is opt-in via
+    // { editable: true }; inline MapPanel owns drafting through its controls.
+    _standaloneReadOnly = !(arg1 && typeof arg1 === 'object' && arg1.editable === true);
     var mEl = document.getElementById('map-view-modal');
     // Self-heal: the singleton modal can be destroyed when a panel that
     // mounted it inline (MapPanel / SavedRoutesPanel full view) has its
@@ -398,6 +494,9 @@
     let noArgsFallback = false;  // tracks the sidebar "Map" click case
     if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
       opts = JSON.parse(JSON.stringify(arg1)); // deep copy to allow mutations
+      // The forceModal flag was read above for the inline detection; it
+      // must not ride along as an unused key if opts is ever serialized.
+      delete opts.forceModal;
     } else if (arg1 === undefined && arg2 === undefined && arg3 === undefined) {
       // Phase 131 PR-N1: no-args sidebar "Map" click. The previous shape
       // only probed window.lastApiResult, which is null until the user
@@ -888,6 +987,8 @@
       // added exclusively via the "+ Add Waypoint" button.
       if (!_mapIsInline) {
       mapInstance.on('click', (e) => {
+        // Standalone preview maps are read-only — no waypoint drafting.
+        if (_standaloneReadOnly) return;
         const lat = e.latlng.lat;
         const lon = e.latlng.lng;
         const name = `Waypoint ${landmarksCount + 1}`;
@@ -922,9 +1023,15 @@
         if (_isReadOnlyMap()) return;
         _ctxLat = e.latlng.lat;
         _ctxLon = e.latlng.lng;
-        // Hide waypoint-delete button (bare map right-click)
+        // Hide the waypoint-delete item (bare-map right-click never targets a
+        // waypoint) and, on read-only standalone previews, the add-waypoint
+        // item too — preview maps never draft waypoints. Reconcile the
+        // add-waypoint visibility on every right-click so a read-only open
+        // does not permanently hide it for a later editable open (singleton).
         var delBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="delete-waypoint"]') : null;
         if (delBtn) delBtn.style.display = 'none';
+        var addBtn = ctxPopover ? ctxPopover.querySelector('[data-ctx-action="add-waypoint"]') : null;
+        if (addBtn) addBtn.style.display = (_mapIsInline || !_standaloneReadOnly) ? '' : 'none';
         if (window) window._mpCtxWpIdx = null;
         // Update coordinates display
         var coordEl = document.getElementById('map-ctx-coords');
@@ -984,11 +1091,13 @@
             } else if (action === 'openstreetmap') {
               window.open('https://www.openstreetmap.org/?mlat=' + _ctxLat + '&mlon=' + _ctxLon + '&zoom=14', '_blank');
             } else if (action === 'delete-waypoint') {
+              if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
               var wpIdx = window._mpCtxWpIdx;
               if (typeof wpIdx === 'number' && window.MapPanel && typeof window.MapPanel.removeWaypoint === 'function') {
                 window.MapPanel.removeWaypoint(wpIdx);
               }
             } else if (action === 'add-waypoint') {
+              if (!_mapIsInline && _standaloneReadOnly) return;  // preview maps are read-only
               var name = 'Waypoint ' + (landmarksCount + 1);
               L.marker([_ctxLat, _ctxLon], {
                 icon: L.divIcon({

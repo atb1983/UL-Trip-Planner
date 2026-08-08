@@ -29,7 +29,8 @@
  * legacy globalSwitchMainTab flow + future persistence (localStorage
  * `td_shell_designer_draft`) can read/write it. The state object:
  *   { origin, destination, activity, intensity, crew, startDate,
- *     durationDays, forecastSource, completeFields: Set }
+ *     startSource, durationDays, durationSource, forecastSource,
+ *     completeFields: Set }
  *
  * Completion model (mockup: "5/5 REQ'D · 1 OPTIONAL"): required fields =
  * origin, activity, crew, startDate, durationDays, forecastSource (6).
@@ -223,6 +224,7 @@ function tdRestorePresetsBannerState(canvasEl) {
       <span class="num">1</span>
       <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
       <span class="sec-sub-label">— Origin & Destination</span>
+      <span class="td-sec-peek" data-peek="where"></span>
       <span class="badge" data-badge="where">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -249,16 +251,18 @@ function tdRestorePresetsBannerState(canvasEl) {
 var WHAT_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
-    <span class="num">2</span>
-    <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
-    <span class="sec-sub-label" data-i18n="designer.what.activityLabel">— Activity & Intensity</span>
-    <span class="badge" data-badge="what">✓ Set</span>
+    <span class="num">2</span>      <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
+      <span class="sec-sub-label" data-i18n="designer.what.activityLabel">— Activity & Intensity</span>
+      <span class="td-sec-peek" data-peek="what"></span>
+      <span class="badge" data-badge="what">✓ Set</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
     <div class="td-activity-scroll" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
       <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
-        <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div>
+        <div class="ai" aria-hidden="true">✏️</div>
+        <div class="an" id="td-custom-activity-label" data-i18n="designer.what.activity.custom">Custom</div>
+        <div class="al td-custom-al" id="td-custom-activity-al" hidden></div>
       </button>
       <span class="td-activity-sep" aria-hidden="true"></span>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
@@ -282,10 +286,10 @@ var WHAT_TEMPLATE = `
 var WHO_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-who-title" id="td-sec-who">
   <div class="sec-h">
-    <span class="num">3</span>
-    <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
-    <span class="sec-sub-label" data-i18n="designer.what.crewLabel">— Adventure Crew</span>
-    <span class="badge" data-badge="who">✓ Set</span>
+    <span class="num">3</span>      <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
+      <span class="sec-sub-label" data-i18n="designer.what.crewLabel">— Adventure Crew</span>
+      <span class="td-sec-peek" data-peek="who"></span>
+      <span class="badge" data-badge="who">✓ Set</span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
@@ -304,6 +308,7 @@ var WHO_TEMPLATE = `
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="sec-sub-label">— Date & Duration</span>
+      <span class="td-sec-peek" data-peek="when"></span>
       <span class="badge" data-badge="when">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -311,6 +316,7 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start">
+          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.start">🪄</button>
           <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
           <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
           <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
@@ -320,7 +326,8 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration">
-          <button type="button" class="td-when-chip" data-duration-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
+          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n="designer.when.rec.duration">🪄</button>
+          <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
@@ -339,6 +346,10 @@ var WHO_TEMPLATE = `
       <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" hidden>
         <div id="td-inline-range-host"></div>
       </div>
+      <!-- Recommended-start/duration tooltip: explains the safest-departure
+           reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
+           via JS near the hovered/focused chip (position: fixed). -->
+      <div class="td-when-rec-tip" id="td-when-rec-tip" role="tooltip" hidden></div>
     </div>
   </section>
   `;
@@ -353,6 +364,7 @@ var WHO_TEMPLATE = `
       <span class="num">5</span>
       <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
       <span class="sec-sub-label">— Optional</span>
+      <span class="td-sec-peek" data-peek="details"></span>
       <span class="badge" data-badge="details">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
@@ -378,18 +390,6 @@ var WHO_TEMPLATE = `
           <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" hidden>
             <div id="td-inline-distance-host"></div>
           </div>
-        </div>
-      </div>
-      <div class="td-details-group">
-        <label class="td-field-label" data-i18n="designer.details.weight">Pack Weight</label>
-        <button type="button" class="td-detail-pill" id="td-weight-pill"
-                aria-haspopup="dialog" aria-expanded="false">
-          <span class="td-detail-pill-ico" aria-hidden="true">⚖️</span>
-          <span class="td-detail-pill-val" id="td-weight-pill-val">No pack weight set</span>
-          <span class="td-pill-chevron" aria-hidden="true">▾</span>
-        </button>
-        <div class="td-inline-picker" id="td-inline-weight-picker" role="dialog" aria-label="Pack Weight" hidden>
-          <div id="td-inline-weight-host"></div>
         </div>
       </div>
       <div class="td-details-group">
@@ -542,7 +542,10 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
-    <span class="ic ic-muted" data-bind="env-date-label">—</span>
+    <span class="td-env-head-right">
+      <span class="td-env-status" id="td-env-status" hidden></span>
+      <span class="ic ic-muted" data-bind="env-date-label">—</span>
+    </span>
   </div>
   <div class="td-env-grid">
     <div class="td-env-row">
@@ -563,16 +566,24 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
         <span class="td-env-sub" data-bind="env-daylight-sub" hidden>—</span>
       </span>
     </div>
-    <div class="td-env-row">
+    <div class="td-env-row" id="td-env-temp-row">
       <span class="td-env-icon" aria-hidden="true">🌡️</span>
       <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
       <span class="td-env-val" data-bind="env-temp">—</span>
     </div>
-    <div class="td-env-row">
+    <div class="td-env-row" id="td-env-wind-row">
       <span class="td-env-icon" aria-hidden="true">🌬️</span>
       <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
       <span class="td-env-val" data-bind="env-wind">—</span>
     </div>
+  </div>
+  <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
+    <span class="td-env-demo-mark" aria-hidden="true">🎭</span>
+    <div class="td-env-demo-copy">
+      <span class="td-env-demo-label" data-i18n="designer.env.demo.badge" data-bind="env-demo-label">Demo data</span>
+      <span class="td-env-demo-text" data-bind="env-demo-text"></span>
+    </div>
+    <button type="button" class="td-env-demo-action" data-bind="env-demo-action"></button>
   </div>
 </div>
 `;
@@ -614,7 +625,7 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
             <span class="td-int-icon" aria-hidden="true">🐢</span>
             <span class="td-int-label">Low</span>
           </button>
-          <button type="button" class="td-int-opt active" data-intensity="mod" role="radio" aria-checked="true">
+          <button type="button" class="td-int-opt td-active" data-intensity="mod" role="radio" aria-checked="true">
             <span class="td-int-icon" aria-hidden="true">🚶</span>
             <span class="td-int-label">Moderate</span>
           </button>
@@ -733,7 +744,7 @@ function tdRenumberSections(canvasEl) {
   }
 }
 
-var DURATION_MIN = 0.25;
+var DURATION_MIN = 0.1;
 var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
@@ -887,6 +898,22 @@ var tdAttentionEnabled = false;
  * (a restored draft expands the roadmap) and by tdLoadMostRecentDraft
  * (Resume expands it).
  */
+/** The mount's auto-seeded crew value (first saved explorer, or the alex
+ *  fallback when the roster is empty). tdRenderCrewMembers seeds state.crew
+ *  with _tdMemberId(members[0]) on a fresh mount — the roster filter can
+ *  never drop index 0 (nameless entries are kept, and at index 0 no name
+ *  is seen yet), so the seed is exactly the first roster entry. Like the
+ *  home-location origin prefill, this auto-seed must NOT count as user
+ *  work in tdHasFormContent, or every new trip would wrongly expand the
+ *  roadmap (the user's real CrewPanel ids are '__self__' / 'exp-*', which
+ *  the old solo/alex-only exclusion missed). */
+function tdMountCrewSeed() {
+  try {
+    var members = tdReadCrewMembers();
+    return (members && members.length) ? _tdMemberId(members[0]) : '';
+  } catch (_) { return ''; }
+}
+
 function tdHasFormContent(state) {
   if (!state) return false;
   // The mount auto-prefills origin from the home location (coords or a
@@ -894,19 +921,22 @@ function tdHasFormContent(state) {
   var homeName = null;
   var userLoc = tdGetAvailableUserLocation();
   if (userLoc) homeName = userLoc.name || userLoc.locationName || null;
+  // The mount also auto-seeds crew with the first saved explorer — that
+  // seed (and the solo/alex legacy seeds) must NOT count as user work.
+  var seedCrew = tdMountCrewSeed();
   return !!(state.destination ||
     state.notes ||
     (typeof state.distance === 'number' && state.distance > 0) ||
     (state.destinations && state.destinations.length) ||
     (state.activity) ||
     (state.tripName && state.tripName !== 'Outing' && state.tripName !== tdAutoTripName) ||
-    (state.crew && state.crew !== 'solo' && state.crew !== 'alex') ||
+    (state.crew && state.crew !== 'solo' && state.crew !== 'alex' && state.crew !== seedCrew) ||
     (state.origin && state.origin !== 'My Location' &&
       !tdLooksLikeCoords(state.origin) &&
       (!homeName || state.origin !== homeName)) ||
-    // When-section-only drafts: a duration ≠ the 0.25d seed or a start
+    // When-section-only drafts: a duration ≠ the 0.1d seed or a start
     // ≠ the 'now' seed is explicit user work.
-    (typeof state.durationDays === 'number' && state.durationDays !== 0.25) ||
+    (typeof state.durationDays === 'number' && state.durationDays !== 0.1) ||
     (state.startDate && state.startDate !== tdStartISOForSegment('now')));
 }
 
@@ -995,6 +1025,90 @@ function tdRefreshRequiredAttention(canvasEl, state) {
     var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[j]);
     if (!secEl || !secEl.classList) continue;
     secEl.classList.toggle('td-sec-needs-attention', !!missingSet[TD_FORM_SECTION_IDS[j]]);
+  }
+}
+
+/** Compact crew summary for the Who section peek: "Alex · Sam +1".
+ *  Resolves member ids through the crew roster (same store the Crew
+ *  panel writes), so "__self__" renders as the explorer's name. */
+function tdCrewPeekLabel(state) {
+  if (!state || !state.crew) return '';
+  var ids = String(state.crew).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!ids.length) return '';
+  var members = tdReadCrewMembers();
+  var byId = {};
+  for (var i = 0; i < members.length; i++) byId[_tdMemberId(members[i])] = members[i];
+  var names = [];
+  for (var j = 0; j < ids.length; j++) {
+    var m = byId[ids[j]];
+    var name = (m && m.name) ? String(m.name).trim() : (ids[j] === '__self__' ? 'You' : ids[j]);
+    if (name && names.indexOf(name) === -1) names.push(name);
+  }
+  if (names.length <= 2) return names.join(' + ');
+  return names.slice(0, 2).join(' + ') + ' +' + (names.length - 2);
+}
+
+/** Fill each section header's compact peek (.td-sec-peek) with the values
+ *  the user has selected so a collapsed section still communicates its
+ *  content without expanding (e.g. "📍 Madrid ➔ Summit", "Hike · Mod").
+ *  Sections with nothing selected show a muted "Not set". Runs on every
+ *  completion refresh so peeks stay in lock-step with state. */
+function tdRefreshSectionPeeks(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var notSet = tdResolveBadgeText('designer.sec.peek.notSet', 'Not set');
+  // Plugin-hidden sections (What/Who) are display:none with their header —
+  // skip them for consistency with the badge pass in tdRefreshCompletion.
+  var hiddenPeeks = [];
+  if (!tdIsPluginEnabled('activities')) hiddenPeeks.push('what');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenPeeks.push('who');
+  var setText = function (selector, text, optional) {
+    var el = canvasEl.querySelector(selector);
+    if (!el) return;
+    // Required peeks fall back to the muted "Not set" hint in one write
+    // (no intermediate empty DOM mutation); optional details stays silent.
+    el.textContent = (text || (optional ? '' : notSet));
+  };
+
+  // Where — origin (+ destination when set).
+  var whereParts = [];
+  if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
+  if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
+  setText('[data-peek="where"]', whereParts.join(' '));
+
+  // What — activity + intensity (custom uses the typed name).
+  var whatText = '';
+  if (state.activity) {
+    var actLabel = state.activity === 'custom'
+      ? ((state.customActivityName || '').trim() || 'Custom')
+      : tdActivityChipLabel(state.activity);
+    var intLabel = tdIntensityFor(state);
+    whatText = actLabel + (intLabel ? ' · ' + intLabel.charAt(0).toUpperCase() + intLabel.slice(1) : '');
+  }
+  setText('[data-peek="what"]', whatText);
+
+  // Who — crew names.
+  setText('[data-peek="who"]', tdCrewPeekLabel(state));
+
+  // When — start date + duration.
+  var whenParts = [];
+  if (state.startDate) whenParts.push(tdFormatDate(state.startDate));
+  if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
+    whenParts.push(tdDurationLabel(state.durationDays));
+  }
+  setText('[data-peek="when"]', whenParts.join(' · '));
+
+  // Details — trip name / distance / notes (optional: silent when empty;
+  // its own badge already communicates the optional state).
+  var detParts = [];
+  if (state.tripName) detParts.push(state.tripName);
+  if (typeof state.distance === 'number' && state.distance > 0) detParts.push(state.distance + ' km');
+  if (state.notes) detParts.push('📝');
+  setText('[data-peek="details"]', detParts.join(' · '), true);
+
+  // Hidden plugin sections — leave their peek blank so no stale text lingers.
+  for (var h = 0; h < hiddenPeeks.length; h++) {
+    var hEl = canvasEl.querySelector('[data-peek="' + hiddenPeeks[h] + '"]');
+    if (hEl) hEl.textContent = '';
   }
 }
 
@@ -1286,6 +1400,7 @@ function tdRenderSuggestedPresets(canvasEl) {
         // Set a smart start date for the preset (user request): day trip →
         // today at sunrise; weekend → Saturday at sunrise (or NOW on the
         // weekend); 3-day → Friday; 5-day → Monday.
+        state.startSource = '';
         state.startDate = tdStartISOForPreset(suggest.durationDays);
         if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(canvasEl);
 
@@ -1633,6 +1748,17 @@ function tdPrefillHomeWeather(state) {
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
 let _tdInspectorTimer = null;
 var INSPECTOR_DEBOUNCE_MS = 250;
+// Location-stability gate for weather refetches (see tdScheduleForecastForLocation).
+var _tdForecastStableTimer = null;
+var _tdForecastPendingKey = null;
+var FORECAST_LOCATION_STABILITY_MS = 900;
+// Pill-anchored picker overlay state: each popover (📐 range + 📏 distance)
+// owns its restore snapshot + re-anchor handler so the pill toggles can tell
+// which popover is currently portaled to <body> (a true overlay above the
+// sticky bar / shell chrome). See tdAnchorPopoverOver / tdRestoreOverlayPopover.
+var _tdRangeOverlay = { restore: null, anchorHandler: null };
+var _tdRecTipOverlay = { restore: null };
+var _tdDistOverlay = { restore: null, anchorHandler: null };
 
 /**
  * P1 PR-N — Minimal reactive state store for the Trip Designer form.
@@ -1674,7 +1800,9 @@ function _createTdStateStore() {
       intensity: '',
       crew: '',
       startDate: '',
-      durationDays: 0.25,
+      startSource: '',
+      durationDays: 0.1,
+      durationSource: '',
       forecastSource: '',
       tripName: '',
       distance: 0,
@@ -1955,14 +2083,15 @@ function globalMountTripDesignerView(canvasEl, props) {
   }
 
   if (props && props.startDateOverride) {
+    state.startSource = '';
     state.startDate = props.startDateOverride;
   }
   if (state && !state.startDate) {
     state.startDate = tdStartISOForSegment('now');
     // Highlight the NOW chip visually so the user sees the default selection.
     tdSetStartSegment(canvasEl, 'now');
-    // Also highlight the default duration chip (3-Day).
-    tdSetDuration(canvasEl, 0.25);
+    // Also highlight the default duration chip (Quick 2-3h).
+    tdSetDuration(canvasEl, 0.1);
   }
 
   // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
@@ -1990,14 +2119,18 @@ function globalMountTripDesignerView(canvasEl, props) {
   // consciously (activity pills, preset chips, Surprise Me, AI) all AFTER
   // mount, so this clear is safe; the preset-first flow then highlights
   // What as a missing required field (A1) until one is chosen. The custom-
-  // activity sidecars belong to the What section too — clear any stale
-  // custom name/intensity so Custom always starts blank.
+  // activity DEFINITION (name + intensity) is a persisted user preference
+  // (user request): it survives Reset and new trips — the user can only
+  // edit it via the ✏️ Custom pack panel. Restore it so the Custom opt
+  // shows the saved name/intensity; only the *selection* starts blank.
   if (state) {
     state.activity = '';
     state.intensity = '';
-    state.customActivityName = '';
-    state.customIntensity = '';
+    var savedCustom = tdLoadCustomActivity();
+    state.customActivityName = (savedCustom && savedCustom.name) || '';
+    state.customIntensity = (savedCustom && savedCustom.intensity) || '';
   }
+  tdRenderCustomActivityOpt(canvasEl);
   // No activity-opt aria sync needed here: activity is always blank after
   // the clear, so every option starts aria-checked="false" in the template
   // and the radio state is driven by tdWireWhat clicks / preset applies.
@@ -2026,6 +2159,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdRenumberSections(canvasEl);
   tdWireWhen(canvasEl);
   tdWireDetails(canvasEl);
+  // Conditions Preview demo-mode interactions (weather plugin off / no API key).
+  tdWireEnvDemoCard(canvasEl);
   // Wire section header clicks (chevron ▾ toggles collapse/expand).
   tdWireSectionHeaders(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
@@ -2779,6 +2914,107 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
 
 // ─── Section 2: What ────────────────────────────────────────────────────────
 
+// ─── Custom activity definition (persisted user preference) ─────────────
+// The custom activity name + intensity the user saves via the ✏️ Custom
+// pack panel are a persisted user preference (user request): they survive
+// Reset and new-trip mounts — the only way to change them is the pack
+// panel itself. Stored under a namespaced td_* key per the localStorage
+// audit contract. The *selection* (state.activity === 'custom') is still
+// fresh per trip; only the definition is sticky.
+var TD_CUSTOM_ACTIVITY_KEY = 'td_custom_activity';
+
+function tdLoadCustomActivity() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var raw = window.localStorage.getItem(TD_CUSTOM_ACTIVITY_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      intensity: typeof parsed.intensity === 'string' ? parsed.intensity : ''
+    };
+  } catch (_) { return null; }
+}
+
+function tdSaveCustomActivity(name, intensity) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(TD_CUSTOM_ACTIVITY_KEY,
+      JSON.stringify({ name: name || '', intensity: intensity || '' }));
+  } catch (_) { /* storage unavailable — best-effort */ }
+}
+
+function tdI18nText(key, fallback) {
+  if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+    var locale = (typeof window.__tripDesignerLocale !== 'undefined') ? window.__tripDesignerLocale : 'en';
+    var entry = window.i18nDict[key];
+    return (entry[locale] || entry.en) || fallback;
+  }
+  return fallback;
+}
+
+function tdIntensityLabel(intensity) {
+  if (!intensity) return '';
+  return tdI18nText('designer.what.intensity.' + intensity,
+    intensity.charAt(0).toUpperCase() + intensity.slice(1));
+}
+
+// Render the saved custom activity definition onto the ✏️ Custom option:
+// the name replaces the 'Custom' label and an intensity badge appears
+// (mirroring the .al low|mod|high badges on the fixed activities). With no
+// saved definition the option keeps the i18n 'Custom' default (the badge
+// stays hidden).
+function tdRenderCustomActivityOpt(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var state = tdGetState();
+  var name = (state.customActivityName || '').trim();
+  var intensity = state.customIntensity || '';
+  var labelEl = canvasEl.querySelector('#td-custom-activity-label');
+  var badgeEl = canvasEl.querySelector('#td-custom-activity-al');
+  var opt = canvasEl.querySelector('#td-activity-grid [data-activity="custom"]');
+  if (name) {
+    if (labelEl) labelEl.textContent = name;
+    if (badgeEl) {
+      badgeEl.textContent = tdIntensityLabel(intensity);
+      badgeEl.className = 'td-custom-al al ' + intensity;
+      badgeEl.removeAttribute('hidden');
+    }
+    if (opt) opt.setAttribute('data-intensity', intensity);
+  } else {
+    // No saved definition: restore the i18n default label + hide badge.
+    if (labelEl) {
+      labelEl.textContent = tdI18nText('designer.what.activity.custom', 'Custom');
+    }
+    if (badgeEl) { badgeEl.textContent = ''; badgeEl.setAttribute('hidden', ''); }
+    if (opt) opt.setAttribute('data-intensity', '');
+  }
+}
+
+// Single write path for the ✏️ Custom pack (shared by the panel Save
+// button and the exported API): set state, persist the definition, and
+// re-render the Custom opt.
+function tdApplyCustomActivity(canvasEl, name, intensity) {
+  var customNameVal = name || 'Custom activity';
+  var intVal = intensity || 'mod';
+  if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
+    tdStateStore.batch({
+      activity: 'custom',
+      customActivityName: customNameVal,
+      customIntensity: intVal,
+      intensity: intVal
+    });
+  } else {
+    var state = tdGetState();
+    state.activity = 'custom';
+    state.customActivityName = customNameVal;
+    state.customIntensity = intVal;
+    state.intensity = intVal;
+  }
+  tdSaveCustomActivity(customNameVal, intVal);
+  tdRenderCustomActivityOpt(canvasEl);
+}
+
 function tdWireWhat(canvasEl) {
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
   for (let i = 0; i < activityOpts.length; i++) {
@@ -2817,10 +3053,10 @@ function tdOpenCustomPackPanel(canvasEl) {
   if (nameInput) nameInput.value = state.customActivityName || '';
   
   var intensity = state.customIntensity || 'mod';
-  var opts = panel.querySelectorAll('#td-custom-intensity-panel .td-is-opt');
+  var opts = panel.querySelectorAll('#td-custom-intensity-panel .td-int-opt');
   for (var i = 0; i < opts.length; i++) {
     var isCurrent = opts[i].getAttribute('data-intensity') === intensity;
-    opts[i].classList.toggle('active', isCurrent);
+    opts[i].classList.toggle('td-active', isCurrent);
     opts[i].setAttribute('aria-checked', String(isCurrent));
   }
   
@@ -2856,15 +3092,15 @@ function tdWireCustomPackPanel(canvasEl) {
   if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
   if (backdrop) backdrop.addEventListener('click', function () { tdCloseCustomPackPanel(canvasEl); });
 
-  var intensityOpts = root.querySelectorAll('#td-custom-intensity-panel .td-is-opt');
+  var intensityOpts = root.querySelectorAll('#td-custom-intensity-panel .td-int-opt');
   for (var i = 0; i < intensityOpts.length; i++) {
     (function (opt) {
       opt.addEventListener('click', function () {
         for (var j = 0; j < intensityOpts.length; j++) {
-          intensityOpts[j].classList.remove('active');
+          intensityOpts[j].classList.remove('td-active');
           intensityOpts[j].setAttribute('aria-checked', 'false');
         }
-        opt.classList.add('active');
+        opt.classList.add('td-active');
         opt.setAttribute('aria-checked', 'true');
       });
     })(intensityOpts[i]);
@@ -2873,25 +3109,11 @@ function tdWireCustomPackPanel(canvasEl) {
   if (saveBtn) {
     saveBtn.addEventListener('click', function () {
       var nameInput = root.querySelector('#td-custom-name-input');
-      var activeOpt = root.querySelector('#td-custom-intensity-panel .td-is-opt.active');
+      var activeOpt = root.querySelector('#td-custom-intensity-panel .td-int-opt.td-active');
       var name = nameInput ? nameInput.value.trim() : '';
       var intensity = activeOpt ? activeOpt.getAttribute('data-intensity') : 'mod';
       var customNameVal = name || 'Custom activity';
-      
-      if (typeof tdStateStore !== 'undefined' && tdStateStore.batch) {
-        tdStateStore.batch({
-          activity: 'custom',
-          customActivityName: customNameVal,
-          customIntensity: intensity,
-          intensity: intensity
-        });
-      } else {
-        var state = tdGetState();
-        state.activity = 'custom';
-        state.customActivityName = customNameVal;
-        state.customIntensity = intensity;
-        state.intensity = intensity;
-      }
+      tdApplyCustomActivity(canvasEl, name, intensity);
       
       if (canvasEl && typeof canvasEl.querySelectorAll === 'function') {
         var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
@@ -3252,10 +3474,12 @@ function tdSetupAiModal(canvasEl) {
       state.destination = presetData.dest || '';
       state.activity = presetData.activity;
       state.intensity = tdIntensityFor(presetData.activity);
+      state.durationSource = '';
       state.durationDays = presetData.durationDays;
       // Surprise Me seeds a smart start date for its mood too: weekend moods
       // start Saturday sunrise (or NOW on the weekend), day-trip moods today
       // at sunrise, 3-day Friday, 5-day Monday.
+      state.startSource = '';
       state.startDate = tdStartISOForPreset(presetData.durationDays);
       state.crew = presetData.crew;
       state.distance = presetData.distance || 0;
@@ -3402,12 +3626,20 @@ function tdSetStartSegment(canvasEl, segment) {
       buttons[i].getAttribute('data-start-segment') === segment ? 'true' : 'false');
   }
 
-  // Start chips are now quick presets only (NOW/TODAY/TOMORROW/+2d); the
-  // precise Start & End control lives in the canonical TripRangePicker
-  // pill (td-range-pill). Any chip tap applies + dismisses the range
-  // picker popover if it is open.
+  // Start chips are now quick presets only (🛡️ Recommended / NOW/TODAY/
+  // TOMORROW/+2d); the precise Start & End control lives in the canonical
+  // TripRangePicker pill (td-range-pill). Any chip tap applies + dismisses
+  // the range picker popover if it is open.
   tdCloseInlineRangePicker(canvasEl);
-  state.startDate = tdStartISOForSegment(segment);
+  // Intent flag: 🛡️ Recommended stays pressed even when its departure ISO
+  // collides with the NOW value (daytime: both ≈ now+5min). Any explicit
+  // chip / range-pill / preset pick clears it.
+  state.startSource = (segment === 'recommended') ? 'recommended' : '';
+  // 🛡️ Recommended — safest departure (sunrise-aware, weather-aware).
+  state.startDate = (segment === 'recommended')
+    ? tdRecommendedStartInfo(state).iso
+    : tdStartISOForSegment(segment);
+  tdHideRecommendedTip(canvasEl);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
   tdScheduleInspectorRefresh(canvasEl);
@@ -3447,6 +3679,11 @@ function tdRefreshRangePillLabel(canvasEl) {
   pillVal.textContent = tdFormatDate(start) + ' → ' + endStr
     + (durStr ? ' · ' + durStr : '')
     + (typeLabel ? ' · ' + typeLabel : '');
+  // Relative departure (TODO: "also add if departure is now, or in 3 hours")
+  // — compact 'now' / 'in 3h' / 'tomorrow' suffix so the plan reads at a
+  // glance without a second row.
+  var rel = tdRelativeStartCompact(start);
+  if (rel) pillVal.textContent += ' · ' + rel;
 }
 
 function tdRelativeStart(startDate) {
@@ -3468,6 +3705,13 @@ function tdRelativeStart(startDate) {
   return 'starts in ' + diffDays + ' days';
 }
 
+/** Compact relative departure for the range pill: 'now' / 'in 3h' / 'tomorrow'. */
+function tdRelativeStartCompact(startDate) {
+  var rel = tdRelativeStart(startDate);
+  if (!rel || rel === '\u2014') return '';
+  return rel.replace(/^starts /, '');
+}
+
 /**
  * Canonical When-chip sync — every group ALWAYS has exactly one selected
  * chip, derived read-only from state (never mutates state). This closes the
@@ -3483,8 +3727,8 @@ function tdRelativeStart(startDate) {
  * NOW highlighted; an empty start means a fresh plan → NOW (the default);
  * any other concrete date/time → CUSTOM.
  *
- * Duration group: exact preset match (0.25/1/2/3) wins; anything else
- * (6h→0.25 is Quick; 1.5, 4, 5, 14 → no preset) → CUSTOM.
+ * Duration group: exact preset match (0.1/1/2/3) wins; anything else
+ * (2.4h→0.1 is Quick; 1.5, 4, 5, 14 → no preset) → CUSTOM.
  */
 function tdSyncWhenChips(canvasEl) {
   if (!canvasEl) return;
@@ -3501,6 +3745,12 @@ function tdSyncWhenChips(canvasEl) {
   var startSegment = '';
   if (!state.startDate) {
     startSegment = 'now';
+  } else if (state.startSource === 'recommended') {
+    // 🛡️ Recommended intent: the user tapped the Recommended chip, so it
+    // stays pressed. We rely on the intent flag, NOT an ISO match — during
+    // daylight the recommended departure equals the NOW value (now+5min),
+    // so a value match alone cannot distinguish intent.
+    startSegment = 'recommended';
   } else {
     // 1) "Right about now" first: a fresh plan / NOW click stores
     //    now+5min, and TODAY's canonical 08:00 clamps to the same value
@@ -3528,16 +3778,60 @@ function tdSyncWhenChips(canvasEl) {
       startButtons[b].getAttribute('data-start-segment') === startSegment ? 'true' : 'false');
   }
 
-  // Duration group: exact preset match (0.25/1/2/3) highlights the chip;
-  // any other value (6h→0.25 is Quick; 1.5, 4, 14, or a range-pill
+  // Duration group: exact preset match (0.1/1/2/3) highlights the chip;
+  // any other value (2.4h→0.1 is Quick; 1.5, 4, 14, or a range-pill
   // duration) leaves NO chip pressed — the range pill + summary convey
-  // it. No CUSTOM fallback exists anymore.
+  // it. The 🛡️ Recommended duration chip stays pressed while the stored
+  // duration equals the recommended safest window. No CUSTOM fallback
+  // exists anymore.
   var dur = state.durationDays;
+  var recDurInfo = tdRecommendedDurationInfo(state);
   var durButtons = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  // The 🛡️ Recommended chip is pressed only when the user chose it (the
+  // intent flag, not a value match — the recommendation resolves to a
+  // concrete preset value like Quick/Day, which would otherwise collide).
+  // Otherwise a numeric preset match presses exactly that one chip — never
+  // two at once.
+  var fromRec = state.durationSource === 'recommended';
   for (var d = 0; d < durButtons.length; d++) {
-    var chipVal = durButtons[d].getAttribute('data-duration-days');
-    var isPresetMatch = String(dur) === chipVal;
-    durButtons[d].setAttribute('aria-pressed', isPresetMatch ? 'true' : 'false');
+    var cv = durButtons[d].getAttribute('data-duration-days');
+    var isPresetMatch = (cv !== 'recommended' && String(dur) === cv && !fromRec);
+    var isRecMatch = (cv === 'recommended' && fromRec && dur === recDurInfo.days);
+    durButtons[d].setAttribute('aria-pressed', (isPresetMatch || isRecMatch) ? 'true' : 'false');
+  }
+
+  // 🛡️ Recommended chips also show their concrete recommended value on the
+  // label (not just "Recommended"): the start chip carries the safest
+  // departure date/time, the duration chip the safest window's trip label
+  // (e.g. 'Day Trip'). Re-derived from the same helpers the tap handlers +
+  // tooltip use, so the label, the applied value, and the why-tooltip can
+  // never disagree. Runs on every sync — covers mount, presets, chip taps,
+  // range pill, Reset, and the weather-refetch re-sync.
+  tdRefreshRecommendedChipLabels(canvasEl);
+}
+
+/** Write the concrete recommended values onto the 🪄 chips.
+ *  Start chip: tdFormatDate of the safest departure ISO (e.g. 'Aug 8, 06:15').
+ *  Duration chip: the recommended window's trip label (e.g. 'Day Trip').
+ *  The chips keep the icon-only localized base (🪄) — the why-tooltip
+ *  (aria-describedby) is what carries the "recommended" explanation, so
+ *  the label itself reads as the concrete value (e.g. '🪄 Today 19:14')
+ *  without repeating the word. No-op when the canvas/chips are absent. */
+function tdRefreshRecommendedChipLabels(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var recStart = canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]');
+  var recDur = canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]');
+  if (!recStart && !recDur) return;
+  var state = tdGetState();
+  var startBase = tdResolveBadgeText('designer.when.rec.start', '🪄');
+  var durBase = tdResolveBadgeText('designer.when.rec.duration', '🪄');
+  if (recStart) {
+    var iso = tdRecommendedStartInfo(state).iso;
+    if (iso) recStart.textContent = startBase + ' ' + tdFormatDateSmart(iso);
+  }
+  if (recDur) {
+    var info = tdRecommendedDurationInfo(state);
+    if (info && info.label) recDur.textContent = durBase + ' ' + info.label;
   }
 }
 
@@ -3635,21 +3929,158 @@ function tdSeedInlineRangePicker(canvasEl) {
   }
 }
 
+/** Portal + anchor the Start/End popover ABOVE its pill, floating over
+ *  everything else on screen.
+ *
+ *  The popover normally lives inside #td-sec-when, whose .td-form-section
+ *  backdrop-filter creates a stacking context — a popover trapped there can
+ *  never paint above the sticky-deploy bar or the shell. So on open we move
+ *  it to <body> (a true overlay), pin it with position:fixed just above the
+ *  pill (flipping below when there's no room), and re-anchor on scroll /
+ *  resize while it stays open. Skipped on phones (≤640px) where the popover
+ *  is a bottom sheet, and gracefully no-ops in environments without a real
+ *  DOM (the test sandbox has no document.body). */
+/** Generic pill→popover overlay anchoring, shared by the 📐 Start & End
+ *  range pill and the 📏 Distance pill. The popover normally lives inside a
+ *  section whose .td-form-section backdrop-filter creates a stacking context
+ *  — a popover trapped there can never paint above the sticky-deploy bar or
+ *  the shell. So on open we portal it to <body> (a true overlay), pin it with
+ *  position:fixed just ABOVE the pill (flipping below when there's no room),
+ *  and re-anchor on scroll / resize while it stays open. Skipped on phones
+ *  (≤640px, bottom sheet) and where there's no real DOM (tests). */
+function tdAnchorPopoverOver(canvasEl, popoverId, pillId, ov) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var popover = canvasEl.querySelector(popoverId);
+  if (!popover) return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
+  // A real overlay requires a <body> to portal into + a measurable pill;
+  // the bottom-sheet phone layout stays as-is.
+  if (!doc || !doc.body || typeof doc.body.appendChild !== 'function') return;
+  if (!win || typeof win.matchMedia !== 'function' || win.matchMedia('(max-width: 640px)').matches) return;
+  var pill = canvasEl.querySelector(pillId);
+  if (!pill || typeof pill.getBoundingClientRect !== 'function') return;
+
+  // Remember where the popover lived so close can restore it.
+  if (!ov.restore) {
+    ov.restore = {
+      popover: popover,
+      parent: popover.parentNode,
+      ref: popover.nextSibling
+    };
+  }
+  if (popover.parentNode !== doc.body) doc.body.appendChild(popover);
+  if (popover.style) popover.style.position = 'fixed';
+
+  var place = function () {
+    // If the viewport crossed into the phone bottom-sheet layout while the
+    // popover is open, drop the inline fixed anchoring and let the ≤640px
+    // CSS rule take over (the popover keeps working as a bottom sheet).
+    if (win.matchMedia && win.matchMedia('(max-width: 640px)').matches) {
+      if (popover.style) {
+        popover.style.position = '';
+        popover.style.left = '';
+        popover.style.top = '';
+      }
+      return;
+    }
+    var pr = pill.getBoundingClientRect();
+    var prp = (typeof popover.getBoundingClientRect === 'function') ? popover.getBoundingClientRect() : null;
+    var pw = (prp && prp.width) ? prp.width : (popover.offsetWidth || 420);
+    var ph = (prp && prp.height) ? prp.height : (popover.offsetHeight || 420);
+    var vw = win.innerWidth || (doc.documentElement && doc.documentElement.clientWidth) || 0;
+    var left = Math.max(8, Math.min(pr.left, vw - pw - 8));
+    var top = pr.top - ph - 10;
+    if (top < 8) top = pr.bottom + 10; // no room above → flip below the pill
+    if (popover.style) {
+      popover.style.left = left + 'px';
+      popover.style.top = top + 'px';
+    }
+  };
+  place();
+
+  // Keep the popover glued to its pill while open (the designer scrolls
+  // inside #shell, so a capture-phase scroll listener catches it).
+  if (!ov.anchorHandler) {
+    ov.anchorHandler = function () { place(); };
+    if (win.addEventListener) {
+      win.addEventListener('scroll', ov.anchorHandler, true);
+      win.addEventListener('resize', ov.anchorHandler);
+    }
+  }
+}
+
+/** Undo the portal + anchoring: move the popover back into its section,
+ *  force the closed state (the earlier canvas hide lookup cannot see the
+ *  portaled node in the real DOM) and clear the inline styles/listeners. */
+function tdRestoreOverlayPopover(ov) {
+  var saved = ov.restore;
+  if (!saved) return;
+  var popover = saved.popover;
+  if (popover && saved.parent) {
+    if (typeof saved.parent.insertBefore === 'function') {
+      saved.parent.insertBefore(popover, saved.ref || null);
+    } else if (typeof saved.parent.appendChild === 'function') {
+      saved.parent.appendChild(popover);
+    }
+  }
+  if (popover) {
+    if (popover.setAttribute) popover.setAttribute('hidden', '');
+    if (popover.classList && popover.classList.remove) popover.classList.remove('open');
+    if (popover.style) {
+      popover.style.position = '';
+      popover.style.left = '';
+      popover.style.top = '';
+    }
+  }
+  ov.restore = null;
+  if (ov.anchorHandler) {
+    var win = (typeof window !== 'undefined') ? window : null;
+    if (win && win.removeEventListener) {
+      win.removeEventListener('scroll', ov.anchorHandler, true);
+      win.removeEventListener('resize', ov.anchorHandler);
+    }
+    ov.anchorHandler = null;
+  }
+}
+
+function tdAnchorRangePopover(canvasEl) {
+  tdAnchorPopoverOver(canvasEl, '#td-inline-range-picker', '#td-range-pill', _tdRangeOverlay);
+}
+
+function tdRestoreRangePopover() {
+  tdRestoreOverlayPopover(_tdRangeOverlay);
+}
+
+/** Same overlay treatment for the 📏 Distance popover in the Details section. */
+function tdAnchorDetailPopover(canvasEl) {
+  tdAnchorPopoverOver(canvasEl, '#td-inline-distance-picker', '#td-distance-pill', _tdDistOverlay);
+}
+
+function tdRestoreDetailPopover() {
+  tdRestoreOverlayPopover(_tdDistOverlay);
+}
+
 function tdOpenInlineRangePicker(canvasEl) {
   if (!canvasEl) return;
-  // One popover at a time — close any open Details picker popovers.
-  tdCloseDetailPopover(canvasEl, 'distance');
-  tdCloseDetailPopover(canvasEl, 'weight');
+  // One popover at a time — close any open Details picker popover.
+  tdCloseDetailPopover(canvasEl);
   tdMountInlineRangePicker(canvasEl);
   tdSeedInlineRangePicker(canvasEl);
   tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', true);
   tdSetRangePillExpanded(canvasEl, true);
+  // Focus while the popover is still inside the canvas, THEN portal it to
+  // <body> — a post-portal canvas lookup for focus would miss it.
   tdFocusIntoPopover(canvasEl, '#td-inline-range-picker');
+  tdAnchorRangePopover(canvasEl);
   tdSyncWhenChips(canvasEl);
 }
 
 function tdCloseInlineRangePicker(canvasEl) {
   if (!canvasEl) return;
+  // Restore the popover to the section FIRST so the canvas lookups below can
+  // find it again; tdRestoreRangePopover also forces the closed state.
+  tdRestoreRangePopover();
   tdSetInlineHostVisible(canvasEl, '#td-inline-range-picker', false);
   tdSetRangePillExpanded(canvasEl, false);
   tdRestoreChipFocus(canvasEl, '#td-range-pill');
@@ -3665,10 +4096,13 @@ function tdSetRangePillExpanded(canvasEl, expanded) {
 }
 
 function tdToggleInlineRangePicker(canvasEl) {
-  if (tdInlineHostHidden(canvasEl, '#td-inline-range-picker')) {
-    tdOpenInlineRangePicker(canvasEl);
-  } else {
+  // Once portaled to <body> the canvas lookup can't see the popover, so the
+  // restore snapshot doubles as the open/closed flag in that case; otherwise
+  // (phones / no portal) fall back to the hidden attribute as before.
+  if (_tdRangeOverlay.restore || !tdInlineHostHidden(canvasEl, '#td-inline-range-picker')) {
     tdCloseInlineRangePicker(canvasEl);
+  } else {
+    tdOpenInlineRangePicker(canvasEl);
   }
 }
 
@@ -3676,6 +4110,11 @@ function tdToggleInlineRangePicker(canvasEl) {
 function tdApplyInlineRange(canvasEl, range) {
   if (!canvasEl || !range) return;
   var state = tdGetState();
+  // The range picker is an explicit precise pick — clear any 🛡️
+  // Recommended intent flags so the chips re-derive from the concrete
+  // values only.
+  state.startSource = '';
+  state.durationSource = '';
   if (range.startDate) state.startDate = range.startDate;
   if (typeof range.durationDays === 'number') {
     // Round to 2 decimals (e.g. 36h → 1.5d) and never below the min.
@@ -3740,7 +4179,7 @@ function tdWireRangePicker(canvasEl) {
     canvasEl._tdInlineDocClick = function (ev) {
       var target = ev && ev.target;
       var inside = target && typeof target.closest === 'function'
-        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill, #td-weight-pill');
+        && target.closest('.td-inline-picker, #td-range-pill, #td-distance-pill');
       if (inside) return;
       tdCloseAllInlinePopovers(canvasEl);
     };
@@ -3766,13 +4205,15 @@ function tdUnwireRangePicker(canvasEl) {
   canvasEl._tdInlineDocKeydown = null;
 }
 
-// ─── Details pickers: pill + popover (Distance / Pack Weight) ────────
-// The Details section shows compact pills (📏 Distance, ⚖️ Pack Weight);
-// tapping a pill opens a popover with the full canonical picker. Same
-// contract as the 📐 Start & End range pill: Confirm is authoritative,
-// Cancel dismisses, outside-click/Escape closes, one popover at a time.
+// ─── Details picker: pill + popover (📏 Distance) ──────────────────────
+// The Details section shows a compact pill (📏 Distance); tapping it opens
+// a popover with the full canonical picker. Same contract as the 📐 Start
+// & End range pill: Confirm is authoritative, Cancel dismisses,
+// outside-click/Escape closes, one popover at a time. (⚖️ Pack Weight was
+// removed from the Details section per user request — the TripWeightPicker
+// stays canonical for the gear/pack surface.)
 
-/** Keep the 📏 Distance + ⚖️ Pack Weight pill labels in step with state. */
+/** Keep the 📏 Distance pill label in step with state. */
 function tdRefreshDetailPillLabels(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
@@ -3781,67 +4222,51 @@ function tdRefreshDetailPillLabels(canvasEl) {
     distPill.textContent = (typeof state.distance === 'number' && state.distance > 0)
       ? state.distance + ' km' : 'No distance set';
   }
-  var wtPill = canvasEl.querySelector('#td-weight-pill-val');
-  if (wtPill) {
-    wtPill.textContent = (typeof state.packWeight === 'number' && state.packWeight > 0)
-      ? state.packWeight + ' kg' : 'No pack weight set';
-  }
 }
 
-function tdCloseDetailPopover(canvasEl, which) {
+function tdCloseDetailPopover(canvasEl) {
   if (!canvasEl) return;
-  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
-  var pillId = which === 'weight' ? '#td-weight-pill' : '#td-distance-pill';
-  tdSetInlineHostVisible(canvasEl, hostId, false);
-  var pill = canvasEl.querySelector(pillId);
+  // Restore the popover to the section FIRST so the canvas lookups below can
+  // find it again; tdRestoreDetailPopover also forces the closed state.
+  tdRestoreDetailPopover();
+  tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', false);
+  var pill = canvasEl.querySelector('#td-distance-pill');
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
 }
 
-/** Close every open inline picker popover (range pill + Details pills). */
+/** Close every open inline picker popover (range pill + Distance pill). */
 function tdCloseAllInlinePopovers(canvasEl) {
   if (!canvasEl) return;
   tdCloseInlineRangePicker(canvasEl);
-  tdCloseDetailPopover(canvasEl, 'distance');
-  tdCloseDetailPopover(canvasEl, 'weight');
+  tdCloseDetailPopover(canvasEl);
 }
 
 /** Inject the canonical picker into the popover host (once, lazily). */
-function tdMountInlineDetailPicker(canvasEl, which) {
+function tdMountInlineDetailPicker(canvasEl) {
   if (!canvasEl) return;
-  var isWeight = which === 'weight';
-  var host = canvasEl.querySelector(isWeight ? '#td-inline-weight-host' : '#td-inline-distance-host');
+  var host = canvasEl.querySelector('#td-inline-distance-host');
   if (!host) return;
-  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
   var state = tdGetState();
-
-  if (isWeight) {
-    if (typeof window.globalGetTripWeightPickerHtml === 'function') {
-      host.innerHTML = window.globalGetTripWeightPickerHtml({
-        prefix: 'td-inline-weight', label: 'Pack Weight',
-        value: state.packWeight || 0, min: 0
-      });
+  // Activity-aware presets (TODO): run/cycle chips swap in when the What
+  // section's activity changes — pass the current activity at mount so the
+  // canonical picker renders the matching preset set.
+  var activity = (state && state.activity) || '';
+  // Re-mount when the activity changed since the last mount: the preset
+  // chips are baked into the HTML at mount time, so a run→cycle switch
+  // must rebuild them (destroy the old instance first).
+  var mountedAct = host.getAttribute && host.getAttribute('data-activity');
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') {
+    if (mountedAct === activity) return;
+    if (canvasEl._tdDistanceApi && typeof canvasEl._tdDistanceApi.destroy === 'function') {
+      try { canvasEl._tdDistanceApi.destroy(); } catch (_) {}
     }
-    if (typeof window.globalInitTripWeightPicker === 'function') {
-      canvasEl._tdWeightApi = window.globalInitTripWeightPicker('td-inline-weight', {
-        onChange: function () {}, // popover mode — Confirm is authoritative
-        onConfirm: function (kg) {
-          var s = tdGetState();
-          s.packWeight = typeof kg === 'number' ? kg : 0;
-          tdCloseDetailPopover(canvasEl, 'weight');
-          tdRefreshDetailPillLabels(canvasEl);
-          tdScheduleInspectorRefresh(canvasEl);
-        },
-        onCancel: function () { tdCloseDetailPopover(canvasEl, 'weight'); }
-      }, { initial: state.packWeight || 0, min: 0 });
-      host.setAttribute('data-mounted', '1');
-    }
-    return;
+    host.removeAttribute('data-mounted');
   }
 
   if (typeof window.globalGetTripDistancePickerHtml === 'function') {
     host.innerHTML = window.globalGetTripDistancePickerHtml({
       prefix: 'td-inline-dist', label: 'Distance',
-      value: state.distance || 0, min: 0
+      value: state.distance || 0, min: 0, activity: activity
     });
   }
   if (typeof window.globalInitTripDistancePicker === 'function') {
@@ -3850,63 +4275,57 @@ function tdMountInlineDetailPicker(canvasEl, which) {
       onConfirm: function (km) {
         var s2 = tdGetState();
         s2.distance = typeof km === 'number' ? km : 0;
-        tdCloseDetailPopover(canvasEl, 'distance');
+        tdCloseDetailPopover(canvasEl);
         tdRefreshDetailPillLabels(canvasEl);
         tdScheduleInspectorRefresh(canvasEl);
       },
-      onCancel: function () { tdCloseDetailPopover(canvasEl, 'distance'); }
-    }, { initial: state.distance || 0, min: 0 });
+      onCancel: function () { tdCloseDetailPopover(canvasEl); }
+    }, { initial: state.distance || 0, min: 0, activity: activity });
     host.setAttribute('data-mounted', '1');
+    host.setAttribute('data-activity', activity);
   }
 }
 
 /** Re-seed an open detail popover from state (preset fill / reset paths). */
-function tdSeedInlineDetailPicker(canvasEl, which) {
-  var api = which === 'weight' ? canvasEl._tdWeightApi : canvasEl._tdDistanceApi;
+function tdSeedInlineDetailPicker(canvasEl) {
+  var api = canvasEl && canvasEl._tdDistanceApi;
   if (!api || typeof api.setValue !== 'function') return;
   var st = tdGetState();
-  api.setValue(which === 'weight'
-    ? (typeof st.packWeight === 'number' ? st.packWeight : 0)
-    : (typeof st.distance === 'number' ? st.distance : 0));
+  api.setValue(typeof st.distance === 'number' ? st.distance : 0);
 }
 
-function tdOpenDetailPopover(canvasEl, which) {
+function tdOpenDetailPopover(canvasEl) {
   if (!canvasEl) return;
-  // One popover at a time (mutual exclusion with the range pill + sibling).
+  // One popover at a time (mutual exclusion with the 📐 range pill).
   tdCloseInlineRangePicker(canvasEl);
-  tdCloseDetailPopover(canvasEl, which === 'weight' ? 'distance' : 'weight');
-  tdMountInlineDetailPicker(canvasEl, which);
-  tdSeedInlineDetailPicker(canvasEl, which);
-  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
-  var pillId = which === 'weight' ? '#td-weight-pill' : '#td-distance-pill';
-  tdSetInlineHostVisible(canvasEl, hostId, true);
-  var pill = canvasEl.querySelector(pillId);
+  tdMountInlineDetailPicker(canvasEl);
+  tdSeedInlineDetailPicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', true);
+  var pill = canvasEl.querySelector('#td-distance-pill');
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
-  tdFocusIntoPopover(canvasEl, hostId);
+  // Focus while the popover is still inside the canvas, THEN portal it to
+  // <body> — a post-portal canvas lookup for focus would miss it.
+  tdFocusIntoPopover(canvasEl, '#td-inline-distance-picker');
+  tdAnchorDetailPopover(canvasEl);
 }
 
-function tdToggleDetailPopover(canvasEl, which) {
-  var hostId = which === 'weight' ? '#td-inline-weight-picker' : '#td-inline-distance-picker';
-  if (tdInlineHostHidden(canvasEl, hostId)) {
-    tdOpenDetailPopover(canvasEl, which);
+function tdToggleDetailPopover(canvasEl) {
+  // Portal-aware like the range toggle: the restore snapshot doubles as the
+  // open/closed flag once the popover lives on <body>.
+  if (_tdDistOverlay.restore || !tdInlineHostHidden(canvasEl, '#td-inline-distance-picker')) {
+    tdCloseDetailPopover(canvasEl);
   } else {
-    tdCloseDetailPopover(canvasEl, which);
+    tdOpenDetailPopover(canvasEl);
   }
 }
 
-/** Wire the 📏 Distance + ⚖️ Pack Weight pill triggers. */
+/** Wire the 📏 Distance pill trigger. */
 function tdWireDetailPills(canvasEl) {
   if (!canvasEl) return;
   var distPill = canvasEl.querySelector('#td-distance-pill');
   if (distPill) {
     distPill.addEventListener('click', function () {
-      tdToggleDetailPopover(canvasEl, 'distance');
-    });
-  }
-  var wtPill = canvasEl.querySelector('#td-weight-pill');
-  if (wtPill) {
-    wtPill.addEventListener('click', function () {
-      tdToggleDetailPopover(canvasEl, 'weight');
+      tdToggleDetailPopover(canvasEl);
     });
   }
 }
@@ -3930,13 +4349,34 @@ function tdWireWhen(canvasEl) {
     (function (btn) {
       btn.addEventListener('click', function () {
         tdCloseInlineRangePicker(canvasEl);
-        var days = parseFloat(btn.getAttribute('data-duration-days'));
-        if (!isNaN(days)) {
-          tdSetDuration(canvasEl, days);
+        var raw = btn.getAttribute('data-duration-days');
+        var days = raw === 'recommended'
+          ? tdRecommendedDurationInfo(tdGetState()).days
+          : parseFloat(raw);
+        if (raw === 'recommended' || !isNaN(days)) {
+          tdSetDuration(canvasEl, days, raw === 'recommended' ? 'recommended' : '');
           tdRefreshWhenSummary(canvasEl);
         }
+        tdHideRecommendedTip(canvasEl);
       });
     })(durationChips[j]);
+  }
+
+  // 🛡️ Recommended chips — hover/focus reveals the why (tooltip) for the
+  // safest departure time + duration. position:fixed tooltip anchored to
+  // the chip rect, hidden on mouseleave/blur/Escape.
+  var recChips = [
+    { chip: canvasEl.querySelector('.td-when-chip[data-start-segment="recommended"]'), kind: 'start' },
+    { chip: canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]'), kind: 'duration' }
+  ];
+  for (var r = 0; r < recChips.length; r++) {
+    (function (rec) {
+      if (!rec.chip) return;
+      rec.chip.addEventListener('mouseenter', function () { tdShowRecommendedTip(canvasEl, rec.kind, rec.chip); });
+      rec.chip.addEventListener('focus', function () { tdShowRecommendedTip(canvasEl, rec.kind, rec.chip); });
+      rec.chip.addEventListener('mouseleave', function () { tdHideRecommendedTip(canvasEl); });
+      rec.chip.addEventListener('blur', function () { tdHideRecommendedTip(canvasEl); });
+    })(recChips[r]);
   }
 
   // Start/End range pill trigger + popover dismissal wiring.
@@ -3988,18 +4428,9 @@ function tdSetDistanceValue(canvasEl, km) {
   tdRefreshDetailPillLabels(canvasEl);
 }
 
-/** Programmatically set the pack-weight picker (preset fills, Reset). */
-function tdSetPackWeightValue(canvasEl, kg) {
-  if (!canvasEl) return;
-  if (canvasEl._tdWeightApi && typeof canvasEl._tdWeightApi.setValue === 'function') {
-    canvasEl._tdWeightApi.setValue(typeof kg === 'number' ? kg : 0);
-  }
-  tdRefreshDetailPillLabels(canvasEl);
-}
-
-
-function tdSetDuration(canvasEl, days) {
+function tdSetDuration(canvasEl, days, source) {
   const state = tdGetState();
+  state.durationSource = source || '';
   state.durationDays = days;
   // Sync aria-pressed on duration chips so all paths (click, range pill,
   // preset) highlight correctly. Preset-only: exact matches highlight;
@@ -4009,8 +4440,11 @@ function tdSetDuration(canvasEl, days) {
   var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
   for (var c = 0; c < chips.length; c++) {
     var chipDays = chips[c].getAttribute('data-duration-days');
-    chips[c].setAttribute('aria-pressed',
-      String(days) === chipDays ? 'true' : 'false');
+    // Recommended click → only the 🛡️ chip presses; any other source →
+    // exact preset match. (The source param keeps this direct loop from
+    // clobbering the store-emit sync result.)
+    var pressed = (source === 'recommended') ? chipDays === 'recommended' : String(days) === chipDays;
+    chips[c].setAttribute('aria-pressed', pressed ? 'true' : 'false');
   }
   const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
   const fill = canvasEl.querySelector('#td-duration-fill');
@@ -4522,6 +4956,9 @@ function tdRefreshCompletion(canvasEl, state) {
   // Keep the amber required-attention highlight in sync: sections whose
   // required field is now filled lose the highlight immediately.
   tdRefreshRequiredAttention(canvasEl, state);
+  // Collapsed-section quick peeks — keep the header summaries in step
+  // with state on every change (fills before the badge pass below).
+  tdRefreshSectionPeeks(canvasEl, state);
   tdRefreshTrendsAndChips(canvasEl, state);
   // Trip preview sentence is debounced via tdScheduleInspectorRefresh
   // to prevent jitter on every keystroke.
@@ -4733,6 +5170,10 @@ function tdScheduleInspectorRefresh(canvasEl) {
     tdTryInitLeafletMap(canvasEl, state);
     tdRefreshCanvasMapPreview(canvasEl, state);
     tdRefreshEnvironmentPreview(canvasEl, state);
+    // Origin change → stability-gated weather refetch (fires only once the
+    // typed location settles; the fetch itself throttles to new-or-stale >5h)
+    // keeps the Conditions Preview + Recommended departure fresh.
+    tdScheduleForecastForLocation(canvasEl, state);
     tdRefreshTripSummary(canvasEl, state);
     tdRefreshTripPreview(canvasEl, state);
   }, INSPECTOR_DEBOUNCE_MS);
@@ -4905,6 +5346,78 @@ function tdWireSummaryRowClicks(canvasEl) {
  * based on the trip's start date. Temperature shows "—" until real
  * forecast data is available (future PR: wire weather API).
  */
+/** Weather availability for the Conditions Preview card (demo strategy —
+ *  docs/widget-readiness-demo-strategy.md): live requires the weather plugin
+ *  AND an OpenWeather key. Uses the centralized PluginKeyAvailability helper
+ *  first; falls back to the designer's own localStorage probe so the status
+ *  strip chip and the env card always agree. */
+function tdWeatherLive() {
+  if (typeof window === 'undefined') return false;
+  if (!tdIsPluginEnabled('weather')) return false;
+  if (tdHasOpenWeatherKey()) return true;
+  try {
+    if (window.PluginKeyAvailability && typeof window.PluginKeyAvailability.computeStatus === 'function') {
+      return window.PluginKeyAvailability.computeStatus('weather').available !== false;
+    }
+  } catch (_) { /* fall through to false */ }
+  return false;
+}
+
+/** Why the Conditions Preview is in demo mode — 'plugin-off' or 'api-key'. */
+function tdWeatherDemoReason() {
+  if (typeof window !== 'undefined' && !tdIsPluginEnabled('weather')) return 'plugin-off';
+  return 'api-key';
+}
+
+/** Demo-mode activation: localized warning toast + route to the owning setup
+ *  surface (Preferences → API Keys, or → Plugins when the plugin is off). */
+function tdOpenEnvSetup() {
+  if (typeof window === 'undefined') return;
+  var reason = tdWeatherDemoReason();
+  var msg = (reason === 'plugin-off')
+    ? tdI18nText('designer.env.demo.toast.pluginOff', 'Demo weather — the weather plugin is off. Enable it for live conditions.')
+    : tdI18nText('designer.env.demo.toast.apiKey', 'Demo weather — add an OpenWeather API key to see live conditions.');
+  if (typeof window.globalShowToast === 'function') {
+    try { window.globalShowToast(msg, 'warning'); } catch (_) {}
+  }
+  try {
+    if (reason === 'plugin-off') {
+      if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('plugins');
+      else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'plugins' });
+      }
+      return;
+    }
+    if (typeof window.globalOpenPreferencesModal === 'function') window.globalOpenPreferencesModal('apikeys');
+    else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+    }
+  } catch (_) {}
+}
+
+/** Conditions Preview demo-mode interactions: the whole card is actionable
+ *  (tap → explain + route); the explicit setup button is the primary target
+ *  so keyboard/AT users have a real control. */
+function tdWireEnvDemoCard(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var card = canvasEl.querySelector('#td-canvas-env');
+  var action = canvasEl.querySelector('[data-bind="env-demo-action"]');
+  if (action && typeof action.addEventListener === 'function') {
+    action.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      tdOpenEnvSetup();
+    });
+  }
+  if (card && typeof card.addEventListener === 'function') {
+    card.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t === action) return;
+      if (t && typeof t.closest === 'function' && t.closest('button')) return;
+      tdOpenEnvSetup();
+    });
+  }
+}
+
 function tdRefreshEnvironmentPreview(canvasEl, state) {
   // Allow null canvasEl (called from forecast fetch path which
   // doesn't have a canvasEl reference). In that case, resolve
@@ -4987,25 +5500,82 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setNightStart(false);
   }
 
-  // Temperature + wind — read from the last weather fetch.
+  // Weather availability + demo strategy (docs/widget-readiness-demo-strategy.md):
+  // the weather plugin and the OpenWeather key must both be present for live
+  // weather. Caller-supplied data (RPC result / cache / home prefill) is
+  // authoritative and always renders live. Without both, the card shows
+  // deterministic sample temps + a Demo badge + a setup notice — never a
+  // dead "—" shell and never fake "live" values.
   var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
   var hasReal = !!(wx && typeof wx.temp === 'number');
+  var weatherLive = tdWeatherLive() || hasReal;
+  var demoReason = tdWeatherDemoReason();
+  var statusBadge = card.querySelector('#td-env-status');
+  var demoNotice = card.querySelector('#td-env-demo-notice');
   if (hasReal) {
     var hi = Math.round(wx.temp + 5);
     var lo = Math.round(wx.temp - 8);
     setText('env-temp', lo + '°–' + hi + '°C');
+    if (typeof wx.wind === 'number') {
+      setText('env-wind', Math.round(wx.wind) + ' km/h');
+    } else {
+      setText('env-wind', '\u2014');
+    }
+  } else if (weatherLive) {
+    setText('env-temp', '\u2014');
+    setText('env-wind', '\u2014');
+  } else if (sun && state.startDate) {
+    // Deterministic seasonal sample (presentation only — never persisted,
+    // never sent to the server). sun being non-null guarantees the same
+    // startDate already parsed above, so no error handling is needed here.
+    var sd2 = new Date(state.startDate);
+    var d0 = new Date(sd2.getFullYear(), 0, 0);
+    var doy = Math.floor((sd2 - d0) / 86400000);
+    var season = Math.sin((doy - 80) / 365 * 2 * Math.PI); // -1 winter … 1 summer
+    var demoAvg = Math.round(8 + season * 10);
+    setText('env-temp', (demoAvg - 8) + '°–' + (demoAvg + 5) + '°C');
+    setText('env-wind', (6 + (doy % 14)) + ' km/h');
   } else {
     setText('env-temp', '\u2014');
-  }
-  if (wx && typeof wx.wind === 'number') {
-    setText('env-wind', Math.round(wx.wind) + ' km/h');
-  } else {
     setText('env-wind', '\u2014');
   }
-  // Fade-in data rows when real weather arrives.
-  if (hasReal) {
-    card.classList.add('td-env-loaded');
+  // Demo vs live chrome: status badge, demo notice (with setup action), tint.
+  card.classList.toggle('td-env-demo', !weatherLive);
+  var tempRow = card.querySelector('#td-env-temp-row');
+  var windRow = card.querySelector('#td-env-wind-row');
+  if (tempRow) tempRow.classList.toggle('td-env-row-demo', !weatherLive);
+  if (windRow) windRow.classList.toggle('td-env-row-demo', !weatherLive);
+  if (statusBadge) {
+    statusBadge.hidden = false;
+    statusBadge.textContent = weatherLive
+      ? tdI18nText('designer.env.live.badge', 'Live')
+      : tdI18nText('designer.env.demo.badge', 'Demo');
+    statusBadge.classList.toggle('td-env-status-live', weatherLive);
+    statusBadge.classList.toggle('td-env-status-demo', !weatherLive);
   }
+  if (demoNotice) {
+    if (weatherLive) {
+      demoNotice.hidden = true;
+    } else {
+      demoNotice.hidden = false;
+      var demoLabelEl = card.querySelector('[data-bind="env-demo-label"]');
+      var demoTextEl = card.querySelector('[data-bind="env-demo-text"]');
+      var demoActionEl = card.querySelector('[data-bind="env-demo-action"]');
+      if (demoLabelEl) demoLabelEl.textContent = tdI18nText('designer.env.demo.badge', 'Demo data');
+      if (demoTextEl) {
+        demoTextEl.textContent = (demoReason === 'plugin-off')
+          ? tdI18nText('designer.env.demo.pluginOff', 'The weather plugin is off — enable it to unlock live temps & wind.')
+          : tdI18nText('designer.env.demo.apiKey', 'Add an OpenWeather API key to unlock live temps & wind.');
+      }
+      if (demoActionEl) {
+        demoActionEl.textContent = (demoReason === 'plugin-off')
+          ? tdI18nText('designer.env.demo.action.pluginOff', 'Enable plugin')
+          : tdI18nText('designer.env.demo.action.apiKey', 'Add API key');
+      }
+    }
+  }
+  // Fade-in data rows when real weather arrives.
+  card.classList.toggle('td-env-loaded', hasReal);
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */
@@ -5279,6 +5849,7 @@ function tdRefreshTripSummary(rootEl, state) {
 
 /** Set text on a data-bind element inside the inspector root. */
 function tdInspSetText(inspRoot, bindKey, text) {
+  if (!inspRoot || typeof inspRoot.querySelector !== 'function') return;
   var el = inspRoot.querySelector('[data-bind="' + bindKey + '"]');
   if (el) el.textContent = text;
 }
@@ -5292,8 +5863,66 @@ function tdInspSetText(inspRoot, bindKey, text) {
  * fallback — the user already sees something, no error flash.
  *
  * State mutation: sets window.__tdForecastFetched = true on completion
+ *
+ * Canvas-flow wrapper (tdRefreshForecastForLocation) + Recommended-departure
+ * refresh (tdRefreshRecommendedWithWeather) below.
  * so tests can await the flag instead of racing the Promise.
  */
+
+/** Canvas-flow weather refresh: called from the debounced inspector refresh
+ *  on every form change, so a new/edited origin (or >5h-stale data) triggers
+ *  the throttled getCurrentWeather RPC — the throttle inside
+ *  tdFetchRealForecast skips unchanged + fresh locations. The Conditions
+ *  Preview card + the 🛡️ Recommended departure re-derive on arrival. */
+/**
+ * Stability gate for location-driven weather refetches. While the user types
+ * or edits the origin, every keystroke resolves to a new location key; this
+ * re-arms a timer on each key change and only delegates to
+ * tdRefreshForecastForLocation once the key has stayed stable for
+ * FORECAST_LOCATION_STABILITY_MS — so partial names ("Ma" → "Mad" → "Madr")
+ * never each fire an RPC. The delegate's own 5h/new-location throttle then
+ * decides whether an actual fetch is needed.
+ */
+function tdScheduleForecastForLocation(canvasEl, state) {
+  if (!state || !state.origin) return;
+  if (state.forecastSource !== 'live') return;
+  var locPayload = tdResolveForecastLocation(state);
+  if (!locPayload) return;
+  var key = (typeof locPayload === 'string')
+    ? String(locPayload).trim().toLowerCase()
+    : (locPayload.lat + ',' + locPayload.lon).toLowerCase();
+  if (key !== _tdForecastPendingKey) {
+    _tdForecastPendingKey = key;
+    if (_tdForecastStableTimer) clearTimeout(_tdForecastStableTimer);
+    _tdForecastStableTimer = setTimeout(function () {
+      _tdForecastStableTimer = null;
+      _tdForecastPendingKey = null; // re-arm allowed on the next schedule
+      var cur = (typeof tdGetState === 'function') ? tdGetState() : state;
+      tdRefreshForecastForLocation(canvasEl, cur);
+    }, FORECAST_LOCATION_STABILITY_MS);
+  }
+}
+
+function tdRefreshForecastForLocation(canvasEl, state) {
+  if (!state || !state.origin) return;
+  if (state.forecastSource !== 'live') return;
+  var inspRoot = (typeof document !== 'undefined' && document.getElementById)
+    ? document.getElementById('shell-inspector') : null;
+  tdFetchRealForecast(inspRoot, state);
+}
+
+/** Keep the 🛡️ Recommended departure in step with fresh weather: when the
+ *  user is on the Recommended start, re-derive it from the new forecast
+ *  (hot-day sunrise buffers, depart-ASAP, tomorrow) and let the store emit
+ *  re-sync the When chips + summaries. No-op otherwise. */
+function tdRefreshRecommendedWithWeather(state) {
+  if (!state || state.startSource !== 'recommended') return;
+  var iso = tdRecommendedStartInfo(state).iso;
+  if (iso && iso !== state.startDate) {
+    state.startDate = iso;
+  }
+}
+
 function tdFetchRealForecast(inspRoot, state) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
@@ -5315,7 +5944,7 @@ function tdFetchRealForecast(inspRoot, state) {
     // Location unchanged and data is still fresh — skip the RPC.
     // Still update the source pill to show data was previously fetched.
     if (window.__tdLastWeatherData) {
-      var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+      var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
       if (fcSource) fcSource.textContent = 'Live · Refreshed';
     }
     window.__tdForecastFetched = true;
@@ -5338,6 +5967,7 @@ function tdFetchRealForecast(inspRoot, state) {
   if (prefill) {
     window.__tdLastWeatherData = prefill;
     tdRefreshEnvironmentPreview(null, state);
+    tdRefreshRecommendedWithWeather(state);
   }
   // Guard: API must be available (not all envs have the RPC bridge).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
@@ -5350,7 +5980,7 @@ function tdFetchRealForecast(inspRoot, state) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
         // Update source pill to show it's real data.
-        var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+        var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
         if (fcSource) fcSource.textContent = 'Live · Refreshed';
         // Store for use by the Environment Preview card.
         window.__tdLastWeatherData = res;
@@ -5359,6 +5989,8 @@ function tdFetchRealForecast(inspRoot, state) {
         window.__tdForecastFetchTime = now;
         // Refresh the env card with real temperature.
         tdRefreshEnvironmentPreview(null, state);
+        // Keep the 🛡️ Recommended departure in step with the fresh forecast.
+        tdRefreshRecommendedWithWeather(state);
       }
       window.__tdForecastFetched = true;
     })
@@ -5443,6 +6075,30 @@ function tdFormatDate(iso) {
 }
 
 /**
+ * Friendlier date for the 🪄 Recommended chip (TODO: "start date and format
+ * in a better format"): Today/Tomorrow when adjacent, else the weekday
+ * ("Sat 18:29"), falling back to the full month format for far dates.
+ */
+function tdFormatDateSmart(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    var now = new Date();
+    var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var dStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var diffDays = Math.round((dStart - dayStart) / 86400000);
+    var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (diffDays === 0) return 'Today ' + time;
+    if (diffDays === 1) return 'Tomorrow ' + time;
+    if (diffDays > 1 && diffDays <= 6) {
+      var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+      return wd + ' ' + time;
+    }
+    return tdFormatDate(iso);
+  } catch (_) { return tdFormatDate(iso); }
+}
+
+/**
  * Update the start-date hint under the datetime picker. Shows the
  * formatted date plus a sunrise/sunset estimate for that day.
  *
@@ -5501,6 +6157,224 @@ function tdComputeSunTimes(date) {
   } catch (_) {
     return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
   }
+}
+
+// ─── Recommended departure / duration (safest window) ─────────────────
+// The 🛡️ Recommended chips in the When section pick the SAFEST start time
+// + duration for the trip: depart after sunrise (full daylight, never in
+// the dark), beat the midday heat when it's hot, and pick a duration that
+// fits inside the remaining daylight window so the hike ends before
+// sunset. Deterministic (sun-times + clock) so the reasoning is always
+// explainable in the tooltip.
+
+function tdI18nFmt(key, fallback, vars) {
+  var s = tdI18nText(key, fallback);
+  for (var k in vars) {
+    if (Object.prototype.hasOwnProperty.call(vars, k)) {
+      s = s.split('{' + k + '}').join(String(vars[k]));
+    }
+  }
+  return s;
+}
+
+function tdClock(mins) {
+  var h = Math.floor(mins / 60) % 24;
+  var m = mins % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
+/**
+ * Safest departure for the trip: sunrise + buffer on the start date. The
+ * buffer is activity-aware (TODO follow-up): high-effort activities (run,
+ * cycle, high-intensity custom) generate body heat, so they start right at
+ * sunrise (or +15min when hot) to beat the midday heat; walk/hike keep the
+ * full daylight buffer (60min, 15min when hot). Falls back to ASAP-now
+ * while daylight remains, then to tomorrow's sunrise when it's already too
+ * late today.
+ * @returns {{iso: string, reason: string}} startDate ISO + tooltip reason.
+ */
+function tdRecommendedStartInfo(state) {
+  var now = new Date();
+  var base = (state && state.startDate) ? new Date(state.startDate) : now;
+  if (isNaN(base.getTime())) base = now;
+  var minMs = now.getTime() + 5 * 60 * 1000;
+  var temp = null;
+  if (typeof window !== 'undefined' && window.__tdLastWeatherData &&
+      typeof window.__tdLastWeatherData.temp === 'number') {
+    temp = window.__tdLastWeatherData.temp;
+  }
+  var hot = (temp !== null && temp >= 28);
+  // Activity-aware start: high-effort activities (run/cycle/high custom)
+  // start AT sunrise (buffer 0) — the effort generates body heat, so the
+  // safest window begins at first light to beat the midday heat; walk/hike
+  // get the full daylight buffer (60min, 15min when hot) so they never
+  // start in the dark.
+  var activity = (state && state.activity) || '';
+  var intensity = tdIntensityFor(state);
+  var highEffort = (activity === 'run' || activity === 'cycle'
+    || (activity === 'custom' && intensity === 'high'));
+  var buffer = highEffort ? 0 : (hot ? 15 : 60); // minutes after sunrise
+
+  var sun = tdComputeSunTimes(base);
+  var dayStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  var sunrise = new Date(dayStart.getTime() + sun.sunrise * 60000);
+  var sunset = new Date(dayStart.getTime() + sun.sunset * 60000);
+
+  var recMs = sunrise.getTime() + buffer * 60000;
+  var reasonKey = highEffort ? 'designer.when.rec.startEffort' : 'designer.when.rec.startDefault';
+  // Activity label for the reason: use the user's custom-activity NAME when
+  // one is set (e.g. "Trail Running effort" instead of the awkward
+  // "Custom effort"), else the built-in activity label.
+  var activityLabel = (activity === 'custom' && state && state.customActivityName)
+    ? String(state.customActivityName).trim()
+    : tdActivityChipLabel(activity);
+  var reasonVars = {
+    time: tdClock(sun.sunrise + buffer),
+    sunrise: tdClock(sun.sunrise),
+    buffer: String(buffer),
+    sunset: tdClock(sun.sunset),
+    activity: activityLabel
+  };
+
+  if (recMs < minMs) {
+    if (now.getTime() < sunset.getTime() - 30 * 60000) {
+      // Sunrise already passed but there's daylight left — depart ASAP.
+      recMs = Math.max(minMs, now.getTime());
+      reasonKey = hot ? 'designer.when.rec.startLateHot' : 'designer.when.rec.startLate';
+      reasonVars = { sunset: tdClock(sun.sunset), temp: temp === null ? '' : String(Math.round(temp)) };
+    } else {
+      // Too late today — wait for tomorrow's sunrise.
+      var tmrw = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+      var sun2 = tdComputeSunTimes(tmrw);
+      sunrise = new Date(new Date(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate()).getTime() + sun2.sunrise * 60000);
+      recMs = sunrise.getTime() + buffer * 60000;
+      reasonKey = 'designer.when.rec.startTomorrow';
+      reasonVars = {
+        time: tdClock(sun2.sunrise + buffer),
+        sunrise: tdClock(sun2.sunrise),
+        buffer: String(buffer)
+      };
+    }
+  } else if (hot) {
+    reasonKey = 'designer.when.rec.startHot';
+    reasonVars = {
+      time: tdClock(sun.sunrise + buffer),
+      sunrise: tdClock(sun.sunrise),
+      buffer: String(buffer),
+      temp: String(Math.round(temp))
+    };
+  }
+
+  return {
+    iso: tdFormatDateToISO(new Date(recMs)),
+    reason: tdI18nFmt(reasonKey, 'Safest departure', reasonVars)
+  };
+}
+
+/**
+ * Safest duration: fits inside the remaining daylight window so the trip
+ * ends before sunset — a Day Trip when starting in the morning with long
+ * daylight, otherwise a Quick outing.
+ * @returns {{days: number, label: string, reason: string}}
+ */
+function tdRecommendedDurationInfo(state) {
+  var now = new Date();
+  var base = (state && state.startDate) ? new Date(state.startDate) : now;
+  if (isNaN(base.getTime())) base = now;
+  var sun = tdComputeSunTimes(base);
+  var hours = Math.round((sun.sunset - sun.sunrise) / 60 * 10) / 10;
+  // Use the trip's own start hour (not the current clock) for the day-trip
+  // cutoff — a future recommended start (e.g. Saturday sunrise) judges its
+  // own departure time, so start + duration advice stay consistent.
+  var startH = base.getHours() + base.getMinutes() / 60;
+  var dayFits = (startH <= 11 && hours >= 8);
+  // Activity-intensity-aware advice (TODO): the selected activity shapes
+  // the recommended window — runs are quick outings, cycling fits a few
+  // hours to half a day, walk/hike stretch into a full daylight window.
+  var activity = (state && state.activity) || '';
+  var days, reason, reasonVars;
+  if (activity === 'run') {
+    days = 0.1;
+    reason = tdI18nFmt('designer.when.rec.durRun', 'Run intensity — keep it sharp', {
+      label: tdDurationLabel(days)
+    });
+  } else if (activity === 'cycle') {
+    days = 0.25;
+    reason = tdI18nFmt('designer.when.rec.durCycle', 'Cycling — a half-day window', {
+      label: tdDurationLabel(days)
+    });
+  } else if (dayFits) {
+    days = 1;
+    reason = tdI18nFmt('designer.when.rec.durDefault', 'Fits safely before dark', {
+      sunrise: tdClock(sun.sunrise), sunset: tdClock(sun.sunset),
+      hours: String(hours), label: tdDurationLabel(days)
+    });
+  } else {
+    days = 0.1; // Quick (2-3h) — matches the ⚡ chip value, not 6h
+    reason = tdI18nFmt('designer.when.rec.durShort', 'Keep it to a quick outing', { hours: String(hours) });
+  }
+  return { days: days, label: tdDurationLabel(days), reason: reason };
+}
+
+function tdShowRecommendedTip(canvasEl, kind, anchorEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  // The tooltip may already be portaled to <body> (hovering the second rec
+  // chip while the first is still open) — resolve via the saved snapshot
+  // first, then fall back to the canvas lookup.
+  var tip = (_tdRecTipOverlay.restore && _tdRecTipOverlay.restore.tip)
+    || canvasEl.querySelector('#td-when-rec-tip');
+  if (!tip) return;
+  var state = tdGetState();
+  var info = (kind === 'duration')
+    ? tdRecommendedDurationInfo(state)
+    : tdRecommendedStartInfo(state);
+  var title = tdI18nText(kind === 'duration' ? 'designer.when.rec.durTitle' : 'designer.when.rec.startTitle', 'Why?');
+  tip.textContent = title + ' — ' + info.reason;
+  // Portal the tooltip to <body> (same overlay pattern as the range/distance
+  // popovers): the When section has backdrop-filter, which creates a
+  // containing block for position:fixed descendants — the tooltip's fixed
+  // coordinates would be relative to the SECTION, not the viewport, and the
+  // getBoundingClientRect() numbers below would land offset. On <body> the
+  // fixed pinning is true viewport math. Guarded: no <body> in the test
+  // sandbox, so the tooltip stays put and the old behavior holds there.
+  var doc = (typeof document !== 'undefined') ? document : null;
+  if (doc && doc.body && typeof doc.body.appendChild === 'function'
+      && tip.parentNode && tip.parentNode !== doc.body) {
+    if (!_tdRecTipOverlay.restore) {
+      _tdRecTipOverlay.restore = { popover: tip, parent: tip.parentNode, ref: tip.nextSibling };
+    }
+    doc.body.appendChild(tip);
+  }
+  if (tip.removeAttribute) tip.removeAttribute('hidden');
+  if (tip.classList) tip.classList.add('open');
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+    var r = anchorEl.getBoundingClientRect();
+    if (tip.style) {
+      tip.style.left = (r.left + r.width / 2) + 'px';
+      tip.style.top = (r.top - 8) + 'px';
+      tip.style.transform = 'translate(-50%, -100%)';
+    }
+  }
+}
+
+function tdHideRecommendedTip(canvasEl) {
+  // Portaled case: reuse the shared overlay restore — it re-parents the
+  // tooltip to its original host, forces the closed state (hidden + no
+  // .open), and clears the inline coords, the same teardown the range/
+  // distance popovers use so the restore paths can never drift apart.
+  if (_tdRecTipOverlay.restore) {
+    tdRestoreOverlayPopover(_tdRecTipOverlay);
+    return;
+  }
+  // Never-portaled case (no <body> in the test sandbox / never shown): the
+  // tooltip is still in the canvas — force the closed state via the lookup
+  // (the template starts hidden, so this is only meaningful after a show in
+  // an environment without a body, e.g. the unit-test sandbox).
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var tip = canvasEl.querySelector('#td-when-rec-tip');
+  if (!tip) return;
+  if (tip.setAttribute) tip.setAttribute('hidden', '');
+  if (tip.classList) tip.classList.remove('open');
 }
 
 // Minutes of daylight remaining AFTER the trip's start time on the start
@@ -5753,11 +6627,16 @@ function tdClearForm(canvasEl) {
   state.destinations = [];
   state.activity = '';
   state.intensity = '';
-  state.customActivityName = '';
-  state.customIntensity = '';
+  // Custom activity DEFINITION persists across Reset (user request): only
+  // editable via the ✏️ Custom pack panel. Reload the saved definition.
+  var savedCustom = tdLoadCustomActivity();
+  state.customActivityName = (savedCustom && savedCustom.name) || '';
+  state.customIntensity = (savedCustom && savedCustom.intensity) || '';
   state.crew = '';
   state.startDate = '';
+  state.startSource = '';
   state.durationDays = '';
+  state.durationSource = '';
   state.tripName = '';
   state.distance = 0;
   state.packWeight = 0;
@@ -5790,6 +6669,9 @@ function tdClearForm(canvasEl) {
     intOpts[i].setAttribute('aria-checked', 'false');
     intOpts[i].classList.remove('active');
   }
+  // Re-render the ✏️ Custom opt from the persisted definition (unchanged
+  // by Reset — it is a user preference, not trip state).
+  tdRenderCustomActivityOpt(canvasEl);
 
   // Reset crew — re-render with NOTHING selected (blank Who).
   if (typeof tdRenderCrewMembers === 'function') {
@@ -5806,10 +6688,12 @@ function tdClearForm(canvasEl) {
   if (lblEl) lblEl.textContent = '';
 
   // Reset Details: trip name, distance picker, notes.
+  // (⚖️ Pack Weight UI was removed from the Details section — state.packWeight
+  // is still zeroed with the rest of the state above; the canonical
+  // TripWeightPicker remains available for the gear/pack surface.)
   const nameInput = canvasEl.querySelector('#td-trip-name');
   if (nameInput) nameInput.value = '';
   tdSetDistanceValue(canvasEl, 0);
-  tdSetPackWeightValue(canvasEl, 0);
   const notesInput = canvasEl.querySelector('#td-notes');
   if (notesInput) notesInput.value = '';
 
@@ -6164,7 +7048,7 @@ function tdHydrateCustomPack(canvasEl, state) {
   if (!isCustom) return;
   if (nameInput) nameInput.value = state.customActivityName || '';
   if (intensitySeg && state.customIntensity) {
-    var opts = intensitySeg.querySelectorAll('.td-is-opt');
+    var opts = intensitySeg.querySelectorAll('.td-int-opt');
     for (var io = 0; io < opts.length; io++) {
       var match = opts[io].getAttribute('data-intensity') === state.customIntensity;
       opts[io].classList.toggle('active', match);
@@ -6243,6 +7127,10 @@ if (typeof window !== 'undefined') {
     window.TripDesignerView = {};
   }
   window.TripDesignerView.resetDraft = resetDraft;
+  // T.12b — Custom activity definition (user preference): persists across
+  // Reset/new trips; only editable via the ✏️ Custom pack panel.
+  window.TripDesignerView.renderCustomActivityOpt = tdRenderCustomActivityOpt;
+  window.TripDesignerView.applyCustomActivity = tdApplyCustomActivity;
 
   // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
   // is the sole canvas owner. TripDesignerView listens for shellMode.onChange

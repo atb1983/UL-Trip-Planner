@@ -5,7 +5,7 @@
  *   1. Pure helpers — preset catalog, km/mi conversion, formatting.
  *   2. getHtml — prefixed ids, 2-col preset grid (icon/label/sub),
  *      slider, km/mi toggle, Cancel/Confirm footer, hideFooter opt.
- *   3. init — preset click, slider input, unit toggle, cancel/confirm,
+ *   3. init — preset click, slider input, cancel/confirm,
  *      setValue/getValue km API, destroy.
  *
  * Run: node src/components/TripDistancePicker.tests.js
@@ -181,6 +181,32 @@ async function runTests() {
     t.assert(marathon.km === 42 && marathon.icon === '🏅' && marathon.subMi === '26.2 mi',
       'Marathon preset = 42 km with 🏅 + 26.2 mi sub');
 
+    // Activity-aware catalogs (TODO item 5): run → running distances,
+    // cycle → riding distances, everything else keeps the general set.
+    const runChips = w._tripDistanceChips('run');
+    const runLabels = runChips.map(c => c.label);
+    t.assert(runChips.length === 4, 'run catalog has 4 entries (got ' + runChips.length + ')');
+    ['5 km', '10 km', 'Half Marathon', 'Marathon'].forEach((l) => {
+      t.assert(runLabels.indexOf(l) !== -1, 'run preset "' + l + '" present');
+    });
+    t.assert(runLabels.indexOf('50 km') === -1, 'run catalog drops the 50 km ultra preset');
+    const runSub = runChips.filter(c => c.label === '5 km')[0].subKm;
+    t.assert(runSub === '5k run', 'run 5 km sub reads "5k run" (got: ' + runSub + ')');
+
+    const cycleChips = w._tripDistanceChips('cycle');
+    const cycleLabels = cycleChips.map(c => c.label);
+    t.assert(cycleChips.length === 4, 'cycle catalog has 4 entries (got ' + cycleChips.length + ')');
+    ['10 km', '25 km', '50 km', '100 km'].forEach((l) => {
+      t.assert(cycleLabels.indexOf(l) !== -1, 'cycle preset "' + l + '" present');
+    });
+    t.assert(cycleLabels.indexOf('Half Marathon') === -1,
+      'cycle catalog never says Half Marathon (activity-relevant chips)');
+
+    // Unknown/custom activities fall back to the general catalog.
+    t.assert(w._tripDistanceChips('hike').length === 6, 'hike falls back to the general 6-chip catalog');
+    t.assert(w._tripDistanceChips('custom').length === 6, 'custom falls back to the general 6-chip catalog');
+    t.assert(w._tripDistanceChips('nonsense').length === 6, 'unknown activity falls back to the general catalog');
+
     const conv = w._tripDistanceConvert;
     t.assert(Math.abs(conv(10, 'km', 'mi') - 6.2) < 0.1, '10 km ≈ 6.2 mi (got ' + conv(10, 'km', 'mi') + ')');
     t.assert(Math.abs(conv(6.2, 'mi', 'km') - 10) < 0.1, '6.2 mi ≈ 10 km');
@@ -192,7 +218,7 @@ async function runTests() {
     t.assert(fmt(12, 'mi') === '7.5 mi', '12 km → "7.5 mi"');
   });
 
-  await tester.group('getHtml: prefixed ids, preset grid, slider, unit toggle, footer', (t) => {
+  await tester.group('getHtml: prefixed ids, preset grid, slider, footer (no unit toggle)', (t) => {
     const sb = buildSandbox('');
     vm.runInContext(SRC, sb.sandbox);
     const w = sb.sandbox.window;
@@ -203,7 +229,8 @@ async function runTests() {
     t.assert(html.indexOf('class="tdist-ico"') !== -1 && html.indexOf('class="tdist-sub"') !== -1,
       'preset cards carry icon + sub');
     t.assert(html.indexOf('id="tdist-range"') !== -1, 'slider present');
-    t.assert(html.indexOf('>km<') !== -1 && html.indexOf('>mi<') !== -1, 'km/mi unit toggle present');
+    t.assert(html.indexOf('tdist-unit-toggle') === -1 && html.indexOf('>mi<') === -1,
+      'km/mi unit toggle removed from the markup');
     t.assert(html.indexOf('id="tdist-cancel"') !== -1 && html.indexOf('id="tdist-confirm"') !== -1,
       'Cancel/Confirm footer present');
 
@@ -211,7 +238,7 @@ async function runTests() {
     t.assert(inline.indexOf('tdist-footer') === -1, 'hideFooter omits the footer');
   });
 
-  await tester.group('init: presets, slider, unit toggle, cancel/confirm, km API', (t) => {
+  await tester.group('init: presets, slider, cancel/confirm, km API', (t) => {
     const sb = buildSandbox('');
     vm.runInContext(SRC, sb.sandbox);
     const w = sb.sandbox.window;
@@ -243,32 +270,27 @@ async function runTests() {
     (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
     t.assert(api.getValue() === 21, 'slider 21 → 21 km (got ' + api.getValue() + ')');
 
-    // (d) mi toggle: 21 km → 13 mi displayed; API stays km (within the
-    //     rounding of the 13.05 mi conversion).
-    const unitBtns = sb.doc.querySelectorAll('#td-root .tdist-unit');
-    const miBtn = unitBtns.filter((n) => n.getAttribute('data-unit') === 'mi')[0];
-    miBtn._clickHandlers.click[0]({});
-    t.assert(Math.abs(api.getValue() - 21) < 0.15, 'unit toggle keeps km API (got ' + api.getValue() + ')');
+    // (d) The display stays km (the km/mi unit toggle was removed per user
+    //     request) — the readout + API both stay in km.
     const valEl = sb.doc.getElementById('td-display-val');
-    t.assert(valEl.textContent === '13', 'mi display shows 13 mi (got ' + valEl.textContent + ')');
+    t.assert(valEl.textContent === '21', 'display shows 21 km (got ' + valEl.textContent + ')');
+    t.assert(sb.doc.querySelectorAll('#td-root .tdist-unit').length === 1,
+      'unit toggle removed (only the display-unit span remains)');
 
-    // (e) Confirm emits km (≈21, after the mi round-trip).
+    // (e) Confirm emits km (21).
     const confirmBtn = sb.doc.getElementById('td-confirm');
     confirmBtn._clickHandlers.click[0]({});
-    t.assert(confirms.length === 1 && Math.abs(confirms[0] - 21) < 0.15,
-      'Confirm emits onConfirm(≈21 km) (got ' + confirms[0] + ')');
+    t.assert(confirms.length === 1 && confirms[0] === 21,
+      'Confirm emits onConfirm(21 km) (got ' + confirms[0] + ')');
 
     // (f) Cancel emits onCancel.
     const cancelBtn = sb.doc.getElementById('td-cancel');
     cancelBtn._clickHandlers.click[0]({});
     t.assert(cancelled, 'Cancel triggers onCancel');
 
-    // (g) setValue clamps to the min (default 1) regardless of display unit.
+    // (g) setValue clamps to the min (default 1).
     api.setValue(0);
-    t.assert(api.getValue() === 1, 'setValue(0) clamps to min 1 km in the km display (got ' + api.getValue() + ')');
-    miBtn._clickHandlers.click[0]({}); // back to km unit
-    api.setValue(0);
-    t.assert(api.getValue() === 1, 'setValue(0) clamps to min 1 km even in the mi display (got ' + api.getValue() + ')');
+    t.assert(api.getValue() === 1, 'setValue(0) clamps to min 1 km (got ' + api.getValue() + ')');
 
     // (h) min opt (0) — used by the designer Details host.
     const sb2 = buildSandbox(w.globalGetTripDistancePickerHtml({ prefix: 'tdz', value: 0, min: 0, hideFooter: true }));

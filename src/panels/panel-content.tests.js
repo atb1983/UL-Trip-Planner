@@ -998,6 +998,64 @@ async function runTests() {
     t.assert(pickerSrc.indexOf('function _rescuePreviewMap') === -1,
       'dead _rescuePreviewMap helper removed (mount/destroy call rescueMapModal directly)');
 
+    // 🌍 map button forces the true fullscreen modal. The picker renders
+    // its OWN #map-inline-container (the hidden map preview), which would
+    // make globalOpenMapView's presence-based inline detection mount the
+    // picker map into that invisible container — "td-loc-map doesn't show
+    // the map". doMap() must pass forceModal:true to opt out.
+    t.assert(/forceModal: true/.test(pickerSrc)
+      && /window\.globalOpenMapView\(\{[\s\S]*?forceModal: true/.test(pickerSrc),
+      'doMap() forces the fullscreen modal via forceModal:true (map never mounts into the hidden preview)');
+
+    // Recent & Suggested never repeat: the same physical place can arrive
+    // under different spellings ('Madrid' vs 'Madrid, Spain', case) or with
+    // the same coordinates — name-only matching lets it repeat across the
+    // two lists. _placeKey combines lowercase name + rounded coords, and
+    // BOTH history saves and chip building dedupe on it.
+    t.assert(/function _placeKey\(name, lat, lon\)/.test(pickerSrc)
+      && /k \+= '@' \+ lat\.toFixed\(4\) \+ ',' \+ lon\.toFixed\(4\);/.test(pickerSrc),
+      '_placeKey builds a stable identity from name + rounded coordinates');
+    t.assert(/history = history\.filter\(function \(item\) \{[\s\S]*?_placeKey\(item\.name, item\.lat, item\.lon\) !== key/.test(pickerSrc),
+      '_saveHistory removes any prior entry with the same name OR coordinates (never repeats a place)');
+    t.assert(/var key = _placeKey\(label, item\.lat, item\.lon\);/.test(pickerSrc)
+      && /if \(seenNames\[nameKey\] \|\| seen\[key\]\) return;/.test(pickerSrc)
+      && /seenNames\[nameKey\] = true;/.test(pickerSrc),
+      '_buildChipData dedupes chips by name AND coordinates, plus a bare-name set (strict never-repeat across Recent & Suggested)');
+
+    // Mockup v2 — chips split into TWO groups: Recent (dashed 🕐 history
+    // pills) and Favourites & Discovery (⭐ favs + 🔭 discovery), each with
+    // its own header + All → expand toggle. _buildChipData returns three
+    // distinct buckets so the renderer can group them.
+    t.assert(/function _buildChipData\(excludeName\) \{[\s\S]*?var groups = \{ recent: \[\], favs: \[\], discovery: \[\] \};/.test(pickerSrc)
+      && /push\(groups\.recent, \{ name: h\.name, lat: h\.lat, lon: h\.lon \}, 'recent'\);/.test(pickerSrc)
+      && /push\(groups\.favs, \{ name: p\.name, lat: p\.lat, lon: p\.lon \}, 'fav'\);/.test(pickerSrc)
+      && /push\(groups\.discovery, \{ name: p\.name, lat: p\.lat, lon: p\.lon \}, 'disc'\);/.test(pickerSrc),
+      '_buildChipData groups chips into recent / favs / discovery buckets');
+    t.assert(/id\('chipgroup-recent'\)/.test(pickerSrc)
+      && /id\('chipgroup-suggested'\)/.test(pickerSrc)
+      && /id\('history-recent'\)/.test(pickerSrc)
+      && /id\('history-suggested'\)/.test(pickerSrc)
+      && /id\('recent-all'\)/.test(pickerSrc)
+      && /id\('suggested-all'\)/.test(pickerSrc),
+      'picker renders two chip groups with per-group headers, containers, and All links');
+    t.assert(/<span class="sl-chip-icon fav"/.test(pickerSrc)
+      && /<span class="sl-chip-icon disc"/.test(pickerSrc)
+      && /<span class="sl-chip-icon" aria-hidden="true">🕐<\/span>/.test(pickerSrc),
+      'chip icons are per-kind: ⭐ favourite / 🔭 discovery / 🕐 recent');
+    t.assert(/toggleChipsExpanded\(key\)/.test(pickerSrc)
+      && /chipsExpanded\[key\] = !chipsExpanded\[key\];/.test(pickerSrc)
+      && /'Less <span aria-hidden="true">↑<\/span>'/.test(pickerSrc),
+      'All → toggle expands each group to the full list (Less ↑ to collapse)');
+
+    // Mockup v2 — ✓ Verify button in the input row: enabled only while
+    // unverified text sits in the input, fires validateValue on click.
+    t.assert(/id\('verify'\)/.test(pickerSrc)
+      && /aria-label="Verify location"/.test(pickerSrc)
+      && /verifyBtn\.disabled = !val \|\| !!state\.validated;/.test(pickerSrc)
+      && /if \(verifyBtn\) verifyBtn\.addEventListener\('click'/.test(pickerSrc)
+      && /if \(val\) validateValue\(val\);/.test(pickerSrc),
+      'input row has a ✓ Verify button that validates the typed value');
+
     // The component CSS is the single source of the sl-* surface styles.
     const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
     t.assert(pickerCss.indexOf('.sl-extra-fields') !== -1
@@ -1072,6 +1130,14 @@ async function runTests() {
       'status edit button is vertically centered (legacy margin-top leak reset + inline-flex)');
     t.assert(/\.sl-chip \{[\s\S]*?margin: 0;/.test(setLocCss),
       'suggestion chips also reset the legacy button margin-top leak');
+    // Mockup v2 chip-group chrome + per-kind icons + verify button styled.
+    t.assert(setLocCss.indexOf('.sl-chip-group-header') !== -1
+      && setLocCss.indexOf('.sl-chip-group-all') !== -1
+      && setLocCss.indexOf('.sl-chip-icon.fav') !== -1
+      && setLocCss.indexOf('.sl-chip-icon.disc') !== -1
+      && setLocCss.indexOf('.sl-verify-btn') !== -1
+      && setLocCss.indexOf('.sl-verify-btn.verified') !== -1,
+      'chip-group headers, per-kind icons, and the verify button are styled in the component CSS');
   });
 
   // ─── Set Location status-coords dedup regression ────────────────────
