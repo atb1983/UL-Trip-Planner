@@ -369,6 +369,22 @@
     min-width: 0;
     position: sticky;
     top: 14px;
+    /* Decouple the sidebar from the forms' height (user-reported: the
+       main scroll and the sidebar appeared tied — collapsing a section
+       shrank the grid area, flipped the sidebar's stickiness, and the
+       column jumped). Give it its OWN viewport-sized scroll view: it
+       pins at the top and scrolls internally, so section collapse/
+       expand can never move its on-screen Y. overscroll-behavior stops
+       wheel chaining to the canvas (a second form of scroll tying).
+       The height cap is applied precisely from JS (tdSyncSidebarHeight
+       measures the real canvas scroller) — vh units are banned here:
+       the fixed shell multiplies vh on descendants under the root
+       font-scale zoom (Shell.html viewport-unit trap), which would push
+       the sidebar's bottom below the fold. This px value is only a
+       pre-JS fallback. */
+    max-height: 720px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     grid-column: 2;
     grid-row: 1 / 3;
   }
@@ -391,6 +407,10 @@
          1-column layout it would keep claiming rows 1–3 and paint OVER
          the presets banner (which lives at row 1), hiding it entirely. */
       grid-row: auto;
+      /* Drop the desktop scroll-view constraints — stacked full-width,
+         the sidebar flows with the page. */
+      max-height: none;
+      overflow-y: visible;
       padding-top: 16px;
       border-top: 1px solid rgba(255,255,255,0.06);
     }
@@ -699,6 +719,11 @@
     opacity: 0;
     overflow: hidden;
     margin: 0;
+    /* Fully remove the chips from the interaction graph while collapsed:
+       max-height:0 + overflow:hidden already clips pointer hits, but the
+       buttons stay keyboard-focusable — visibility:hidden drops them from
+       the tab order too (JS also guards the click handlers). */
+    visibility: hidden;
   }
 
   .presets-banner .td-presets {
@@ -1704,6 +1729,52 @@
     gap: 16px;
   }
 
+  /* ── Vertical roadmap spine ─────────────────────────────────────────
+     A 2px spectrum rail joining the step-number badges (Where → What →
+     Who → When → Details), matching the per-section badge tints so the
+     steps read as one connected journey. The .num badges are absolutely
+     positioned at left:-37px (26px wide), so their centers sit at the
+     forms' left edge — the rail lives at left:-1px and tdLayoutSpine
+     stretches its top/height to span exactly the badge centers, keeping
+     it glued to the nodes while sections expand/collapse or plugins
+     hide/show (a ResizeObserver on the forms host re-runs it). A soft
+     light band drifts down the rail as a progress cue; hidden for
+     reduced motion and on narrow screens where badges become inline. */
+  .td-forms-spine {
+    position: absolute;
+    left: -1px;
+    top: 0;
+    height: 0;
+    width: 2px;
+    border-radius: 99px;
+    background: linear-gradient(180deg,
+      #a78bfa 0%, #3b82f6 22%, #06b6d4 44%, #34d399 66%, #059669 100%);
+    box-shadow:
+      0 0 10px color-mix(in srgb, #a78bfa 40%, transparent),
+      0 0 22px color-mix(in srgb, #06b6d4 16%, transparent);
+    opacity: 0.75;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .td-forms-spine::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: -56px;
+    width: 4px;
+    height: 56px;
+    border-radius: 99px;
+    background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.32) 45%, transparent 100%);
+    animation: tdSpineFlow 4.5s linear infinite;
+  }
+  @keyframes tdSpineFlow {
+    from { top: -56px; }
+    to   { top: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-forms-spine::after { animation: none; opacity: 0; }
+  }
+
   .td-form-section {
     background: linear-gradient(160deg, rgba(22, 32, 56, 0.72) 0%, rgba(10, 18, 36, 0.82) 100%);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1847,6 +1918,20 @@
     z-index: 30;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
+  /* Node backplate: a solid disc slightly larger than the badge, painted
+     BELOW the gradient (z-index: -1 inside the badge's own stacking
+     context — above the z-index: 0 spine rail). The roadmap rail and its
+     glow tuck cleanly BEHIND each step number instead of haloing around
+     it, so the line visibly reappears on the other side (timeline look).
+     Same hue as the badge's ring, which already merges with the canvas. */
+  .td-form-section .sec-h .num::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 1);
+    z-index: -1;
+  }
 
   .td-form-section:hover .sec-h .num {
     transform: translateY(-50%) scale(1.1);
@@ -1855,13 +1940,15 @@
 
   /* Roadmap pulse — while the form is a collapsed roadmap (no starting
      point chosen yet), the number badges breathe a soft glow to draw the
-     eye down the roadmap. Staggered per section; stops as soon as a
-     section expands (the .collapsed class is removed). */
+     eye down the roadmap. Staggered per section. Gated on
+     .td-start-chosen: once a starting point is picked, filled sections
+     stay collapsed but their badges stop glowing (set sections don't
+     glow) — the JS toggles the class in tdSetStartingPoint. */
   @keyframes tdRoadmapPulse {
     0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 35%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4); }
     50%      { box-shadow: 0 0 20px color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.55); }
   }
-  .td-form-section.collapsed .sec-h .num {
+  .td-canvas-forms:not(.td-start-chosen) .td-form-section.collapsed .sec-h .num {
     animation: tdRoadmapPulse 2.6s ease-in-out infinite;
   }
   #td-sec-where.collapsed .sec-h .num    { animation-delay: 0s; }
@@ -1870,7 +1957,7 @@
   #td-sec-when.collapsed .sec-h .num     { animation-delay: 0.75s; }
   #td-sec-details.collapsed .sec-h .num  { animation-delay: 1s; }
   @media (prefers-reduced-motion: reduce) {
-    .td-form-section.collapsed .sec-h .num { animation: none; }
+    .td-canvas-forms:not(.td-start-chosen) .td-form-section.collapsed .sec-h .num { animation: none; }
   }
 
   /* Per-section number badge tints */
@@ -1924,6 +2011,9 @@
     font-weight: 700;
     color: var(--td-text-tertiary, #64748b);
     letter-spacing: 0.4px;
+    /* Horizontal breathing room between the section title and the
+       peek/badge that follow, so the subtitle doesn't hug them. */
+    padding: 0 8px;
   }
 
   /* Collapsed-section quick peek — a compact summary of the selected
@@ -2132,6 +2222,12 @@
     .td-form-section .sec-h .num {
       position: static;
       transform: none;
+    }
+    .td-form-section .sec-h .num::before {
+      display: none;
+    }
+    .td-forms-spine {
+      display: none;
     }
   }
 
@@ -5287,26 +5383,56 @@
   }
 
   .td-add-stop-btn {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 14px;
     font-size: 11px;
     font-weight: 700;
     font-family: inherit;
     color: var(--td-text-secondary);
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(255, 255, 255, 0.02);
     border: 1px dashed rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
+    border-radius: 10px;
     cursor: pointer;
-    margin-top: 6px;
-    transition: all 0.15s ease;
+    margin-top: 8px;
+    transition: all 0.2s ease;
+  }
+
+  .td-add-stop-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+    flex-shrink: 0;
+    transition: all 0.2s ease;
   }
 
   .td-add-stop-btn:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(255, 255, 255, 0.25);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 7%, transparent);
     color: #fff;
+  }
+
+  .td-add-stop-btn:hover .td-add-stop-ico {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 26%, transparent);
+    border-color: var(--td-accent, #06b6d4);
+  }
+
+  .td-add-stop-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* Remove button on extra destination pills */
@@ -5401,6 +5527,7 @@
     'designer.canvas.map.empty.origin': { en: 'Origin pin', es: 'Pin de origen' },
     'designer.canvas.map.empty.route': { en: 'Route line', es: 'Línea de ruta' },
     'designer.canvas.map.empty.dest': { en: 'Destination pin', es: 'Pin de destino' },
+    'designer.canvas.map.pill.set': { en: '⏳ Set origin', es: '⏳ Define el origen' },
 
     // ── Environment Preview card ────────────────────────────────
     'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
@@ -5475,6 +5602,7 @@
     'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
     'designer.where.dest.aria': { en: 'Set destination location', es: 'Fijar ubicación de destino' },
     // Extra stop pills ('Stop 1', 'Stop 2', …). {n} is substituted in JS.
+    'designer.where.addStop': { en: 'Add stop', es: 'Añadir parada' },
     'designer.where.stop.empty': { en: 'Stop {n}', es: 'Parada {n}' },
     'designer.where.stop.remove': { en: 'Remove stop', es: 'Eliminar parada' },
     // SetLocationPicker surface passed by tdOpenLocationPicker.

@@ -25,53 +25,83 @@ function _apiKeysCurrentValue(_keyName) {
   return '';
 }
 
+function _apiKeysGroupByCategory(infos) {
+  var groups = {};
+  infos.forEach(function (info) {
+    var cat = info.category || 'Other';
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(info);
+  });
+  return groups;
+}
+
 function _apiKeysBuildHtml(props) {
   var bridge = _apiKeysBridge();
   var infos = bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [];
   var focusKey = props && props.focusKey ? String(props.focusKey) : '';
-  var cards = infos.map(function (info) {
-    var currentValue = _apiKeysCurrentValue(info.keyName);
-    var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-    var status = statusMap[info.keyName] || { configured: false, masked: '' };
-    var hasKey = !!status.configured;
-    var maskedTail = hasKey ? (status.masked || '••••••••') : 'Paste your API key…';
-    var message = bridge && typeof bridge.validationMessage === 'function'
-      ? bridge.validationMessage(info, currentValue)
-      : { tone: 'neutral', text: '' };
-    var isFocused = focusKey === info.keyName;
-    return ''
-      + '<article class="api-cfg-card' + (isFocused ? ' is-focused' : '') + '" data-api-config-card="' + _apiKeysEscape(info.keyName) + '">'
-      +   '<div class="api-cfg-card-head">'
-      +     '<div class="api-cfg-identity">'
-      +       '<span class="api-cfg-icon" aria-hidden="true">' + info.icon + '</span>'
-      +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(info.usedBy || 'App services') + '</span></div>'
-      +     '</div>'
-      +     '<span class="api-cfg-status ' + (hasKey ? 'is-configured' : 'is-missing') + '" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" aria-label="' + (hasKey ? 'API key configured' : 'API key missing') + '">' + (hasKey ? '✓' : '•') + '</span>'
-      +   '</div>'
-      +   '<div class="api-cfg-field">'
-      +     '<label for="api-cfg-input-' + _apiKeysEscape(info.keyName) + '">API key</label>'
-      +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
-      +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" />'
+  var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+  var groups = _apiKeysGroupByCategory(infos);
+  var groupOrder = Object.keys(groups);
+  var configuredCount = infos.filter(function (info) {
+    return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
+  }).length;
 
-      +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">👁️</button>'
-      +     '</div>'
-      +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
-      +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
-      +   '</div>'
-      +   '<div class="api-cfg-actions">'
-      +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">✓ Verify key</button>'
-      +     '<button type="button" class="api-cfg-btn" data-api-config-copy="' + _apiKeysEscape(info.keyName) + '">📋 Copy</button>'
-      +     '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">＋ Get key</a>'
-      +   '</div>'
-      +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
-      + '</article>';
+  var cardsHtml = groupOrder.map(function (cat) {
+    var catCards = groups[cat].map(function (info) {
+      var currentValue = _apiKeysCurrentValue(info.keyName);
+      var status = statusMap[info.keyName] || { configured: false, masked: '' };
+      var hasKey = !!status.configured;
+      var maskedTail = hasKey ? (status.masked || '••••••••') : 'Paste your API key…';
+      var message = bridge && typeof bridge.validationMessage === 'function'
+        ? bridge.validationMessage(info, currentValue)
+        : { tone: 'neutral', text: '' };
+      var isFocused = focusKey === info.keyName;
+      var cardCls = 'api-cfg-card' + (hasKey ? ' is-configured' : ' is-missing') + (isFocused ? ' is-focused' : '');
+      return ''
+        + '<article class="' + cardCls + '" data-api-config-card="' + _apiKeysEscape(info.keyName) + '">'
+        +   '<div class="api-cfg-card-head">'
+        +     '<div class="api-cfg-identity">'
+        +       '<span class="api-cfg-icon" aria-hidden="true">' + info.icon + '</span>'
+        +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(info.usedBy || 'App services') + '</span></div>'
+        +     '</div>'
+        +     '<span class="api-cfg-status-badge ' + (hasKey ? 'is-configured' : 'is-missing') + '" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" title="' + (hasKey ? 'Key saved' : 'No key saved') + '" aria-label="' + (hasKey ? 'API key configured' : 'API key missing') + '">' + (hasKey ? '✓ Configured' : 'Missing') + '</span>'
+        +   '</div>'
+        +   '<div class="api-cfg-field">'
+        +     '<div class="api-cfg-input-wrap is-' + message.tone + '">'
+        +       '<input id="api-cfg-input-' + _apiKeysEscape(info.keyName) + '" type="password" class="api-cfg-input" data-api-config-input="' + _apiKeysEscape(info.keyName) + '" data-current-value="" placeholder="' + _apiKeysEscape(maskedTail) + '" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="' + _apiKeysEscape(info.displayName) + ' API key" />'
+        +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="Toggle API key visibility" title="Toggle API key visibility">👁️</button>'
+        +     '</div>'
+        +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
+        +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
+        +   '</div>'
+        +   '<div class="api-cfg-actions">'
+        +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '">✓ Verify key</button>'
+        +     '<button type="button" class="api-cfg-btn" data-api-config-copy="' + _apiKeysEscape(info.keyName) + '"' + (hasKey ? '' : ' disabled') + '>📋 Copy</button>'
+        +     '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">＋ Get key</a>'
+        +   '</div>'
+        +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
+        + '</article>';
+    }).join('');
+
+    return ''
+      + '<div class="api-cfg-group">'
+      +   '<div class="api-cfg-group-label"><span>' + _apiKeysEscape(cat) + '</span></div>'
+      +   catCards
+      + '</div>';
   }).join('');
 
   return ''
     + '<div class="api-cfg-panel">'
-    +   '<div class="api-cfg-intro">Configure every provider here. Keys are saved securely and applied to dependent extensions.</div>'
-    +   '<div class="api-cfg-summary" role="status" aria-live="polite" data-api-config-summary></div>'
-    +   '<div class="api-cfg-list">' + cards + '</div>'
+    +   '<div class="api-cfg-summary-bar" role="status" aria-live="polite" data-api-config-summary>'
+    +     '<span class="api-cfg-summary-icon" aria-hidden="true">🔐</span>'
+    +     '<span class="api-cfg-summary-text">' + configuredCount + ' of ' + infos.length + ' providers configured</span>'
+    +     '<span class="api-cfg-summary-count">Encrypted</span>'
+    +   '</div>'
+    +   cardsHtml
+    +   '<div class="api-cfg-security-notice">'
+    +     '<span class="api-cfg-security-icon" aria-hidden="true">🔒</span>'
+    +     '<span>Keys are encrypted with AES-256-GCM and never exposed in plaintext. Only masked status is shown when a key is saved.</span>'
+    +   '</div>'
     + '</div>';
 }
 
@@ -114,8 +144,8 @@ function _apiKeysUpdateSummary(slotEl) {
   var configured = infos.filter(function (info) {
     return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
   }).length;
-  var summary = slotEl.querySelector('[data-api-config-summary]');
-  if (summary) summary.textContent = configured + ' of ' + infos.length + ' providers configured';
+  var summaryText = slotEl.querySelector('.api-cfg-summary-text');
+  if (summaryText) summaryText.textContent = configured + ' of ' + infos.length + ' providers configured';
 }
 
 function _apiKeysUpdateCardStatus(slotEl, keyName) {
@@ -125,7 +155,8 @@ function _apiKeysUpdateCardStatus(slotEl, keyName) {
   if (!status) return;
   status.classList.toggle('is-configured', configured);
   status.classList.toggle('is-missing', !configured);
-  status.textContent = configured ? '✓' : '•';
+  status.textContent = configured ? '✓ Configured' : 'Missing';
+  status.setAttribute('title', configured ? 'Key saved' : 'No key saved');
   status.setAttribute('aria-label', configured ? 'API key configured' : 'API key missing');
 }
 

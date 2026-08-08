@@ -249,6 +249,16 @@ function tdRestorePresetsBannerState(canvasEl) {
           <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add destination (optional)</span>
         </div>
       </div>
+      <!-- Extra stops + the Add stop trigger. The wiring (tdWireAddStop →
+           tdAddExtraDestination) and CSS were already in place; this markup
+           was missing so the trigger was never rendered. The container holds
+           the dynamically-added stop pills; the button sits below the route
+           row so the section reads as a route builder, not a two-field form. -->
+      <div class="td-extra-dests" id="td-extra-dests"></div>
+      <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
+        <span class="td-add-stop-ico" aria-hidden="true">＋</span>
+        <span data-i18n="designer.where.addStop">Add stop</span>
+      </button>
       <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
       <input type="hidden" id="td-origin" data-field="origin">
       <input type="hidden" id="td-dest" data-field="destination">
@@ -511,7 +521,7 @@ var TD_INSPECTOR_TEMPLATE =
 // `designer.canvas.map.title` + `designer.canvas.map.hint` from
 // TripDesignerView.html so it can stay localized via the same walker.
 var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
-<div class="td-insp-card td-canvas-map-card">
+<div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
   <div class="td-insp-head">
     <div class="h">
       <span class="emoji" aria-hidden="true">📍</span>
@@ -693,7 +703,11 @@ var    TRIPDESIGNER_TEMPLATE =
         HEADER_TEMPLATE +
         '<div class="td-canvas-grid">' +
           PRESETS_BANNER_TEMPLATE +
+          /* Vertical roadmap spine: a 2px spectrum rail that joins the
+             step-number badges. tdLayoutSpine stretches it to the badge
+             centers on mount + on every layout change (ResizeObserver). */
           '<div class="td-canvas-forms">' +
+          '<div class="td-forms-spine" aria-hidden="true"></div>' +
         WHERE_TEMPLATE +
         WHAT_TEMPLATE +
         WHO_TEMPLATE +
@@ -947,6 +961,28 @@ function tdFilterPresets(canvasEl) {
   }
 }
 
+/** Deactivate every suggested-trip chip (single-select semantics: picking a
+ *  main preset — Custom included — must also clear a suggested pick, and
+ *  vice versa). Reads the host's live children so it works across DOM
+ *  hosts (standard .children vs the sandboxed test DOM's ._children).
+ *
+ *  Convention note: suggested chips toggle .td-active (via tdSetActive)
+ *  while the main #td-presets buttons toggle .active directly. The split
+ *  predates this helper and is load-bearing — tdFilterPresets queries
+ *  #td-presets .td-preset.active and the CSS tints both selectors — so do
+ *  not "unify" them without updating every consumer. */
+function tdClearSuggestedSelection(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-suggested-presets');
+  if (!host) return;
+  var kids = (host.children && host.children.length) ? host.children : (host._children || []);
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i] && typeof kids[i].setAttribute === 'function' && kids[i].classList) {
+      tdSetActive(kids[i], false);
+    }
+  }
+}
+
 // ── Progressive-disclosure starting point ─────────────────────────────
 // On a fresh mount NO starting point is chosen: the form renders as a
 // compact numbered roadmap with every section body collapsed so the user
@@ -1041,6 +1077,14 @@ function tdSetStartingPoint(canvasEl, chosen, opts) {
   if (!tdStartingPointChosen) {
     tdCloseAllInlinePopovers(canvasEl);
   }
+  // Roadmap pulse gate: the section number badges only breathe while the
+  // form is still a collapsed roadmap (no starting point chosen). Once a
+  // starting point is picked the pulse stops — sections that were filled
+  // by the preset stay collapsed, and their badges must NOT keep glowing.
+  var formsHost = canvasEl.querySelector('.td-canvas-forms');
+  if (formsHost && formsHost.classList) {
+    formsHost.classList.toggle('td-start-chosen', !!tdStartingPointChosen);
+  }
   // Keep the When summary bar in step with the seeded values (mount with a
   // draft, preset fills, Reset) — no timing-panel input exists to mirror.
   tdRefreshWhenSummary(canvasEl);
@@ -1048,6 +1092,138 @@ function tdSetStartingPoint(canvasEl, chosen, opts) {
   // separate call is needed here.
   // Keep the sticky deploy-bar hint honest about the starting-point state.
   tdRefreshCompletion(canvasEl, tdGetState());
+}
+
+/** Stretch the vertical roadmap spine (.td-forms-spine) so it runs from
+ *  the FIRST visible step-number badge's center to the LAST one's.
+ *  Badges are absolutely positioned at left:-37px (width 26px), so their
+ *  centers sit at the forms' left edge — the rail is a 2px line at
+ *  left:-1px that this function glues to the nodes in every state:
+ *  collapsed roadmap, expanded bodies, and plugin-hidden sections (a
+ *  hidden badge reports a zero rect and is skipped, so the rail simply
+ *  spans the remaining visible steps). The mount wires a ResizeObserver
+ *  on the forms host, so any collapse/expand/reflow re-runs this
+ *  automatically — no per-toggle hook points to maintain. */
+function tdLayoutSpine(canvasEl) {
+  if (!canvasEl) return;
+  var forms = canvasEl.querySelector('.td-canvas-forms');
+  var spine = canvasEl.querySelector('.td-forms-spine');
+  if (!forms || !spine || typeof forms.getBoundingClientRect !== 'function' ||
+      typeof spine.style !== 'object') return;
+  var first = null;
+  var last = null;
+  var badges = canvasEl.querySelectorAll('.td-form-section .sec-h .num');
+  for (var i = 0; i < badges.length; i++) {
+    var badge = badges[i];
+    if (!badge || typeof badge.getBoundingClientRect !== 'function') continue;
+    var br = badge.getBoundingClientRect();
+    // Skip plugin-hidden sections (display:none reports a zero rect).
+    if (!br || (br.width === 0 && br.height === 0)) continue;
+    var center = br.top + br.height / 2;
+    if (first === null) first = center;
+    last = center;
+  }
+  if (first === null || last === null) return;
+  var fr = forms.getBoundingClientRect();
+  var top = Math.max(0, first - fr.top);
+  var height = Math.max(0, last - first);
+  spine.style.top = top + 'px';
+  spine.style.height = height + 'px';
+}
+
+/* Find the canvas scroller: the designer mounts DIRECTLY into the
+   scroll container (#shell-canvas, overflow: auto), so canvasEl itself
+   is checked first — walking from the parent would skip it and fall
+   back to the documentElement height (the full window, zoom-multiplied
+   under the shell's font-scale trap). Falls back to the nearest
+   overflow-y auto/scroll/overlay ancestor, then the documentElement.
+   Shared by the sidebar height cap and the scroll cushion so both
+   measure the SAME real scrollport. Returns { vh, scroller }. */
+function tdFindCanvasScroller(canvasEl) {
+  var vh = 0;
+  var scroller = null;
+  if (canvasEl && typeof canvasEl.clientHeight === 'number') {
+    var ownOy = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        ownOy = window.getComputedStyle(canvasEl).overflowY || '';
+      }
+    } catch (_) {}
+    if (ownOy === 'auto' || ownOy === 'scroll' || ownOy === 'overlay') {
+      vh = canvasEl.clientHeight;
+      scroller = canvasEl;
+    }
+  }
+  if (!vh && canvasEl) {
+    var node = canvasEl.parentElement;
+    while (node) {
+      var oy = '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+          oy = window.getComputedStyle(node).overflowY || '';
+        }
+      } catch (_) {}
+      if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') &&
+          typeof node.clientHeight === 'number') {
+        vh = node.clientHeight;
+        scroller = node;
+        break;
+      }
+      node = node.parentElement;
+    }
+  }
+  if (!vh && typeof document !== 'undefined' && document.documentElement &&
+      typeof document.documentElement.clientHeight === 'number') {
+    vh = document.documentElement.clientHeight;
+  }
+  return { vh: vh, scroller: scroller };
+}
+
+/* Cap the inspector sidebar to the canvas scroller's real height so it
+   pins at top and scrolls internally, fully decoupled from the forms'
+   height. Measured from JS rather than a vh unit: the fixed shell
+   multiplies vh on descendants under the root font-scale zoom (the
+   Shell.html viewport-unit trap), which would push the sidebar's bottom
+   below the fold. Returns the scroller element used (for observing) or
+   null. */
+function tdSyncSidebarHeight(canvasEl) {
+  if (!canvasEl) return null;
+  var side = canvasEl.querySelector('.td-canvas-side');
+  if (!side || !side.style) return null;
+  // Stacked layout (≤1180px) resets the sidebar to flow normally — clear
+  // any prior inline cap so the media query's max-height: none wins the
+  // cascade (inline styles would otherwise defeat it).
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 1180px)').matches) {
+    side.style.maxHeight = '';
+    return null;
+  }
+  var m = tdFindCanvasScroller(canvasEl);
+  if (!m.vh) return null;
+  side.style.maxHeight = Math.max(160, m.vh - 28) + 'px';
+  return m.scroller;
+}
+
+/* Scroll cushion: keep a full scrollport of bottom padding under the
+   form. This is the REAL fix for "the sections slide down when I
+   collapse one": the sticky CREATE bar (last child of the forms) pins
+   at the viewport bottom while you're scrolled down, and collapsing a
+   section shrinks the document — if the current scrollTop then exceeds
+   the new max, the browser CLAMPS scrollTop (scroll clamping, not
+   anchoring — overflow-anchor cannot prevent it), and every section
+   appears to slide down around the pinned bar. The cushion keeps the
+   document taller than the user's scroll position, so a collapse never
+   clamps — the bound is h < clientHeight − 14 (a section as tall as the
+   whole viewport could still clamp, but none approach that). vh is
+   banned here (shell zoom trap), so the cushion is measured like the
+   sidebar. */
+function tdSyncScrollCushion(canvasEl) {
+  if (!canvasEl) return;
+  var forms = canvasEl.querySelector('.td-canvas-forms');
+  if (!forms || !forms.style) return;
+  var m = tdFindCanvasScroller(canvasEl);
+  if (!m.vh) return;
+  forms.style.paddingBottom = m.vh + 'px';
 }
 
 /** Map a required form field to its collapsible section selector. */
@@ -1477,6 +1653,9 @@ function tdRenderSuggestedPresets(canvasEl) {
     // Capture btn in the closure so each handler references its own button.
     btn.addEventListener('click', (function (suggest, homeOrigin, btnRef) {
       return function () {
+        // Collapsed banner = no picking (same guard as the main presets).
+        var banner = canvasEl.querySelector('#td-presets-banner');
+        if (banner && banner.classList && banner.classList.contains('collapsed')) return;
         // Deactivate the currently active main preset button.
         var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset[data-preset]');
         for (var p = 0; p < allPresets.length; p++) {
@@ -2346,6 +2525,38 @@ function globalMountTripDesignerView(canvasEl, props) {
     window.__tdAutoSaveDraft = true;
   }
 
+  // Vertical roadmap spine: stretch the rail to the step-number badge
+  // centers, and keep it glued to them as sections expand/collapse or
+  // plugins hide/show (a ResizeObserver on the forms host catches every
+  // layout change — no manual hook points to maintain).
+  tdLayoutSpine(canvasEl);
+  // Cap the inspector sidebar to the canvas's real height (JS-measured —
+  // see tdSyncSidebarHeight; vh is banned under the shell's zoom trap).
+  var tdSideScroller = tdSyncSidebarHeight(canvasEl);
+  // Scroll cushion: a viewport-sized bottom pad keeps collapsing sections
+  // from clamping the canvas scroll (see tdSyncScrollCushion).
+  tdSyncScrollCushion(canvasEl);
+  if (typeof ResizeObserver === 'function' && !canvasEl._tdSpineObserver) {
+    try {
+      var spineFormsHost = canvasEl.querySelector('.td-canvas-forms');
+      if (spineFormsHost) {
+        canvasEl._tdSpineObserver = new ResizeObserver(function () {
+          tdLayoutSpine(canvasEl);
+          tdSyncSidebarHeight(canvasEl);
+          tdSyncScrollCushion(canvasEl);
+        });
+        canvasEl._tdSpineObserver.observe(spineFormsHost);
+        // Watch the canvas scroller too — shell chrome (topbar/header/
+        // footer) changing resizes it, which must re-cap the sidebar +
+        // re-cushion the form.
+        if (tdSideScroller && typeof tdSideScroller.nodeType === 'number' && tdSideScroller.nodeType === 1) {
+          canvasEl._tdSpineObserver.observe(tdSideScroller);
+        }
+      }
+    } catch (_) { /* best-effort — a failed observer just leaves the rail
+                     at its CSS default (height 0 = hidden) */ }
+  }
+
   // Defer heavy init (localStorage reads, draft restoration, preset loading)
   // so the page renders first without freezing.
   setTimeout(function () {
@@ -2561,6 +2772,10 @@ function tdWireHeader(canvasEl) {
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (let i = 0; i < presets.length; i++) {
     presets[i].addEventListener('click', function () {
+      // Collapsed banner = no picking: the chip strip is hidden, but the
+      // buttons can still receive keyboard focus, so guard the handler too.
+      var banner = canvasEl.querySelector('#td-presets-banner');
+      if (banner && banner.classList && banner.classList.contains('collapsed')) return;
       var presetId = presets[i].getAttribute('data-preset');
       if (presetId === 'ai') {
         if (typeof window.__tdOpenSurpriseModal === 'function') {
@@ -2568,11 +2783,13 @@ function tdWireHeader(canvasEl) {
         }
         return;
       }
-      // Single-select: clear all, set clicked as active.
+      // Single-select across BOTH groups: clear every main preset AND every
+      // suggested chip (picking Custom must also drop a suggested pick).
       for (let j = 0; j < presets.length; j++) {
         presets[j].setAttribute('aria-pressed', 'false');
         presets[j].classList.remove('active');
       }
+      tdClearSuggestedSelection(canvasEl);
       presets[i].setAttribute('aria-pressed', 'true');
       presets[i].classList.add('active');
       // Apply preset values to the form.
@@ -2748,7 +2965,11 @@ function tdAddExtraDestination(canvasEl) {
   if (!canvasEl) return;
   var container = canvasEl.querySelector('#td-extra-dests');
   if (!container) return;
-  var idx = container.children.length + 1;
+  // Count existing stop pills to derive the next stop number. Some hosts
+  // (test sandboxes) keep the child list under ._children instead of the
+  // standard .children — count whichever is present.
+  var childCount = (container.children && container.children.length) || (container._children && container._children.length) || 0;
+  var idx = childCount + 1;
   var destId = 'td-dest-extra-' + idx;
   var pill = document.createElement('div');
   pill.className = 'td-location-pill td-location-pill-extra';
@@ -2773,8 +2994,9 @@ function tdAddExtraDestination(canvasEl) {
     tdOpenLocationPicker(canvasEl, field);
   });
 
-  // Wire the remove button.
-  var removeBtn = pill.querySelector('.td-pill-remove');
+  // Wire the remove button. Defensive: some hosts (test sandboxes) may
+  // expose created elements without a full querySelector surface.
+  var removeBtn = (pill && typeof pill.querySelector === 'function') ? pill.querySelector('.td-pill-remove') : null;
   if (removeBtn) {
     removeBtn.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -5352,7 +5574,9 @@ function tdScheduleInspectorRefresh(canvasEl) {
 // map-preview update in tdRefreshInspector.
 function tdRefreshCanvasMapPreview(canvasEl, state) {
   if (!canvasEl || !state) return;
-  var mapCard = canvasEl.querySelector('.td-canvas-map-card');
+  // Query by id (same pattern as the env card's #td-canvas-env) so the
+  // sandboxed test DOM resolves it too.
+  var mapCard = canvasEl.querySelector('#td-canvas-map-card');
   if (!mapCard) return;
   var pill = mapCard.querySelector('[data-bind="canvas-map-pill"]');
   var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
@@ -5370,7 +5594,7 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
     if (coords) coords.textContent = state.origin;
     if (hint) hint.textContent = state.origin;
   } else {
-    if (pill) pill.textContent = '⏳ Set origin';
+    if (pill) pill.textContent = tdResolveBadgeText('designer.canvas.map.pill.set', '⏳ Set origin');
     if (pin) pin.style.display = 'none';
     if (coords) coords.textContent = '—';
     if (hint) hint.textContent = tdResolveBadgeText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
@@ -5388,6 +5612,81 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
  * older builds are retired on mount so they can never re-expand the
  * sections again.
  */
+/** Find the nearest scrollable ancestor (the designer scrolls inside
+ *  #shell-canvas; the desktop webview may scroll the body instead). */
+function tdFindScrollParent(el) {
+  if (!el || typeof el.parentElement !== 'object') return null;
+  var node = el.parentElement;
+  while (node) {
+    var oy = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        oy = window.getComputedStyle(node).overflowY || '';
+      }
+    } catch (_) {}
+    if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') &&
+        typeof node.scrollHeight === 'number' && typeof node.clientHeight === 'number' &&
+        node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/** True when a post-toggle scroll drift is the anchoring jump we should
+ *  undo: the offset moved by ~the card's height delta (the collapse/
+ *  expand reflow). That is the classic scroll-anchoring signature which
+ *  overflow-anchor:none suppresses in browsers but some embedded
+ *  webviews ignore. A genuine user scroll can move any distance, so it is
+ *  never mistaken for a jump. */
+function tdIsAnchoringJump(before, after, delta) {
+  var jump = after - before;
+  return jump !== 0 && Math.abs(jump + delta) <= 3;
+}
+
+/** Toggle a section's collapse state while keeping the canvas scroll
+ *  offset stable (user request: the forms' Y must not move on
+ *  collapse/expand). Collapsing/expanding reflows the page, and a browser
+ *  that ignores overflow-anchor:none silently shifts the whole forms'
+ *  on-screen Y — the sections appear to jump down/up. After the collapse
+ *  transition settles we detect that jump by its signature (offset drift
+ *  ≈ the card's height delta) and restore the pre-toggle offset; a user's
+ *  own scroll during the animation is left alone. */
+function tdToggleFormSection(canvasEl, section) {
+  if (!canvasEl || !section || !section.classList) return;
+  var scroller = tdFindScrollParent(section);
+  var getOffset = function () {
+    if (scroller && typeof scroller.scrollTop === 'number') return scroller.scrollTop;
+    if (typeof window !== 'undefined' && typeof window.pageYOffset === 'number') return window.pageYOffset;
+    return 0;
+  };
+  var before = getOffset();
+  var rect0 = (typeof section.getBoundingClientRect === 'function') ? section.getBoundingClientRect() : null;
+  var h0 = rect0 ? rect0.height : 0;
+  // Token: a rapid second toggle supersedes the first settle-restore.
+  var token = (section._tdToggleSeq || 0) + 1;
+  section._tdToggleSeq = token;
+  section.classList.toggle('collapsed');
+  tdRenumberSections(canvasEl);
+  // The collapse transition is max-height 0.4s (+ 0.3s gap/opacity) —
+  // wait for the layout to settle, then undo an anchoring jump. The timer
+  // is stored on the section so unmount can clear it (no stray restore).
+  clearTimeout(section._tdToggleTimer);
+  section._tdToggleTimer = setTimeout(function () {
+    section._tdToggleTimer = null;
+    if (section._tdToggleSeq !== token) return; // superseded by a newer toggle
+    var rect1 = (typeof section.getBoundingClientRect === 'function') ? section.getBoundingClientRect() : null;
+    var h1 = rect1 ? rect1.height : h0;
+    var after = getOffset();
+    if (!tdIsAnchoringJump(before, after, h1 - h0)) return;
+    if (scroller) scroller.scrollTop = before;
+    else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try { window.scrollTo(0, before); } catch (_) {}
+    }
+  }, 460);
+}
+
 function tdWireSectionHeaders(canvasEl) {
   if (!canvasEl) return;
   // Retire the legacy per-section collapse keys. The preset-first flow
@@ -5410,8 +5709,7 @@ function tdWireSectionHeaders(canvasEl) {
     var section = headers[i].closest('.td-form-section');
     (function (hdr, section) {
       hdr.addEventListener('click', function () {
-        section.classList.toggle('collapsed');
-        tdRenumberSections(canvasEl);
+        tdToggleFormSection(canvasEl, section);
       });
     })(headers[i], section);
   }
@@ -7264,6 +7562,21 @@ function globalUnmountTripDesignerView(canvasEl) {
   if (canvasEl._tdStateUnsub) {
     try { canvasEl._tdStateUnsub(); } catch (_) {}
     canvasEl._tdStateUnsub = null;
+  }
+  // Release the roadmap-spine ResizeObserver so it can't fire against a
+  // torn-down view.
+  if (canvasEl._tdSpineObserver) {
+    try { canvasEl._tdSpineObserver.disconnect(); } catch (_) {}
+    canvasEl._tdSpineObserver = null;
+  }
+  // Clear pending section-toggle settle timers — a stray scroll restore
+  // must never fire against a torn-down view (or a different one).
+  var toggleSections = canvasEl.querySelectorAll('.td-form-section');
+  for (var ts = 0; ts < toggleSections.length; ts++) {
+    if (toggleSections[ts] && toggleSections[ts]._tdToggleTimer) {
+      try { clearTimeout(toggleSections[ts]._tdToggleTimer); } catch (_) {}
+      toggleSections[ts]._tdToggleTimer = null;
+    }
   }
   // Release the plugin re-sync hooks (storage listener + globalApplyPlugins
   // wrap) so they can't fire against a torn-down view.
