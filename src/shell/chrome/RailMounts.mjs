@@ -457,9 +457,9 @@ function globalMountRail(container) {
     // reordering useful without allowing one category to be split into
     // repeated sections when a user moves a button.
     //
-    // Section headings/divider tracks are currently disabled (2026-08): the
-    // category grouping survives only as ordering, so the sidebar renders a
-    // flat button list with no section label elements between plugins.
+    // Each category group is preceded by a <li class="rail-section-label">
+    // carrying the category name. The existing .rail-section-label CSS hides
+    // the heading in compact mode (1px divider) and shows it in labels mode.
     const categoryGroupsHtml = (tabs) => {
       const groups = [];
       const groupsByCategory = new Map();
@@ -477,7 +477,9 @@ function globalMountRail(container) {
       });
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
       return groups.map(function (group) {
-        return group.tabs.map(tabHtmlFor).join('');
+        const label = escapeRailText(group.category);
+        const heading = '<li class="rail-section-label" aria-label="' + label + '">' + label + '</li>';
+        return heading + group.tabs.map(tabHtmlFor).join('');
       }).join('');
     };
 

@@ -4194,6 +4194,98 @@ async function runTests() {
       'solo trip mode keeps the text label (not an avatar stack)');
   });
 
+  await tester.group('Completion model stays plugin-truthful (ring/counter totals + section visibility on Adventure Team toggle)', async (t) => {
+    // (a) Mount with adventureTeam OFF → Who hidden, required count 4,
+    //     ring/summary totals read /4 (never the static /5 baseline).
+    const sb = buildSandbox();
+    sb.win.localStorage.setItem('plugin_adventureTeam', 'false');
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    const activeFields = sb.sandbox.tdGetActiveRequiredFields();
+    t.assert(JSON.stringify(activeFields) ===
+      JSON.stringify(['origin', 'activity', 'startDate', 'durationDays']),
+      'adventureTeam off: active required fields drop crew (got ' +
+      JSON.stringify(activeFields) + ')');
+
+    const whoSec = sb.canvas.querySelector('#td-sec-who');
+    const whatSec = sb.canvas.querySelector('#td-sec-what');
+    t.assert(whoSec && whoSec.style.display === 'none',
+      'adventureTeam off: Who section hidden at mount');
+    t.assert(whatSec && whatSec.style.display !== 'none',
+      'adventureTeam off: What section still visible (activities plugin on)');
+    t.assert(st.crew === 'solo',
+      'adventureTeam off: crew seeded to solo (got ' + String(st.crew) + ')');
+
+    const ringNum = sb.canvas.querySelector('#td-hero-ring-num');
+    const ring = sb.canvas.querySelector('#td-hero-ring');
+    t.assert(ringNum && ringNum.innerHTML.indexOf('/4') !== -1,
+      'hero ring total reads /4 with adventureTeam off (got ' +
+      (ringNum && ringNum.innerHTML) + ')');
+    t.assert(ring && ring.title.indexOf(' of 4 ') !== -1,
+      'hero ring title reflects 4 active required (got ' + (ring && ring.title) + ')');
+
+    // Summary-card counter pill (refreshed the same way the debounced
+    // inspector path does).
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+    const counter = sb.canvas.querySelector('[data-bind="insp-summary-counter"]');
+    t.assert(counter && /\/4 required$/.test(counter.textContent),
+      'summary counter reads x/4 required with adventureTeam off (got ' +
+      (counter && counter.textContent) + ')');
+
+    // (b) Toggle adventureTeam back ON while mounted → re-sync restores
+    //     the Who section and the 5-field total.
+    sb.win.localStorage.setItem('plugin_adventureTeam', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(whoSec && whoSec.style.display !== 'none',
+      're-enable: Who section visible again after tdSyncPluginSections');
+    t.assert(ringNum.innerHTML.indexOf('/5') !== -1,
+      're-enable: hero ring total back to /5 (got ' + ringNum.innerHTML + ')');
+    t.assert(ring.title.indexOf(' of 5 ') !== -1,
+      're-enable: hero ring title reflects 5 active required');
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+    t.assert(counter && /\/5 required$/.test(counter.textContent),
+      're-enable: summary counter back to x/5 required (got ' +
+      (counter && counter.textContent) + ')');
+
+    // (b2) Live toggle-off with an existing crew selection PRESERVES it
+    //      (non-destructive): 'alex,sam' must survive the toggle, so
+    //      re-enabling restores the exact crew instead of a wiped 'solo'.
+    st.crew = 'alex,sam';
+    sb.win.localStorage.setItem('plugin_adventureTeam', 'false');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(whoSec && whoSec.style.display === 'none',
+      'live toggle-off: Who section hidden');
+    t.assert(st.crew === 'alex,sam',
+      'live toggle-off: existing crew preserved (got ' + String(st.crew) + ')');
+    sb.win.localStorage.setItem('plugin_adventureTeam', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, st);
+    t.assert(whoSec && whoSec.style.display !== 'none' && st.crew === 'alex,sam',
+      'live re-enable: Who visible again with the same crew restored');
+
+    // (c) Same-tab plugin toggles route through globalApplyPlugins — the
+    //     mount wraps it so every toggle re-syncs the designer, and unmount
+    //     restores the original function.
+    const sbW = buildSandbox();
+    const applyCalls = [];
+    const origApply = function () { applyCalls.push(1); };
+    sbW.sandbox.window.globalApplyPlugins = origApply;
+    vm.runInContext(stripEsm(mjsSrc), sbW.sandbox);
+    sbW.sandbox.window.globalMountTripDesignerView(sbW.canvas);
+    t.assert(sbW.sandbox.window.globalApplyPlugins !== origApply,
+      'mount wraps globalApplyPlugins for same-tab plugin re-sync');
+    const stW = sbW.sandbox.window.__tripDesignerState;
+    const whoW = sbW.canvas.querySelector('#td-sec-who');
+    sbW.win.localStorage.setItem('plugin_adventureTeam', 'false');
+    sbW.sandbox.window.globalApplyPlugins();
+    t.assert(applyCalls.length === 1 && whoW.style.display === 'none',
+      'wrapped globalApplyPlugins calls original AND re-syncs the designer');
+    sbW.sandbox.window.globalUnmountTripDesignerView(sbW.canvas);
+    t.assert(sbW.sandbox.window.globalApplyPlugins === origApply,
+      'unmount restores the original globalApplyPlugins');
+  });
+
   return tester.report();
 }
 
