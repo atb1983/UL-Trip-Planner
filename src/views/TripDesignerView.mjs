@@ -521,6 +521,20 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
   </div>
   <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
     <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
+    <!-- Empty-state guidance: shown until an origin is set, then hidden.
+         Explains what appears (route line, origin/destination pins) so the
+         placeholder reads as a live preview waiting for input, not a
+         broken tile. tdRefreshCanvasMapPreview toggles it. -->
+    <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty">
+      <span class="td-map-empty-ico" aria-hidden="true">🗺️</span>
+      <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
+      <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>
+      <span class="td-map-empty-list" aria-hidden="true">
+        <span>📍 <span data-i18n="designer.canvas.map.empty.origin">Origin pin</span></span>
+        <span>➖ <span data-i18n="designer.canvas.map.empty.route">Route line</span></span>
+        <span>🏁 <span data-i18n="designer.canvas.map.empty.dest">Destination pin</span></span>
+      </span>
+    </div>
     <div class="map-overlay">
       <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
       <span data-bind="canvas-map-coords">—</span>
@@ -584,6 +598,18 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-icon" aria-hidden="true">🌬️</span>
       <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
       <span class="td-env-val" data-bind="env-wind">—</span>
+    </div>
+  </div>
+  <!-- Empty-state guidance: shown only while NO start date is set (every
+       value reads "—"). Explains what appears and when, so the dashes read
+       as "waiting for input" rather than a broken card. tdRefreshEnvironmentPreview
+       toggles it — sunrise/sunset/daylight appear as soon as a start date
+       exists; temps & wind follow once the location's weather loads. -->
+  <div class="td-env-empty" id="td-env-empty" role="status" hidden>
+    <span class="td-env-empty-ico" aria-hidden="true">🌅</span>
+    <div class="td-env-empty-copy">
+      <span class="td-env-empty-title" data-i18n="designer.env.empty.title">Waiting for a start date</span>
+      <span class="td-env-empty-desc" data-i18n="designer.env.empty.desc">Set your start date to preview sunrise, sunset &amp; daylight — temps &amp; wind follow once your location's weather loads.</span>
     </div>
   </div>
   <div class="td-env-demo-notice" id="td-env-demo-notice" role="status" hidden>
@@ -5332,6 +5358,11 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
   var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
   var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
   var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
+  // Empty-state guidance layer — visible only until an origin is set, so
+  // the placeholder explains what the map will show (route, pins) instead
+  // of looking broken.
+  var empty = mapCard.querySelector('#td-canvas-map-empty');
+  if (empty) empty.hidden = !!state.origin;
   if (state.origin) {
     var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
     if (pill) pill.textContent = '📍 ' + shortOrigin;
@@ -5342,7 +5373,7 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
     if (pill) pill.textContent = '⏳ Set origin';
     if (pin) pin.style.display = 'none';
     if (coords) coords.textContent = '—';
-    if (hint) hint.textContent = 'Set your origin to see your trip on the map.';
+    if (hint) hint.textContent = tdResolveBadgeText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
   }
 }
 
@@ -5576,6 +5607,12 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     var m = mins % 60;
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   };
+
+  // Empty-state guidance strip — visible only while NO start date is set
+  // (every row reads "—"). Once a start date exists, sun times + daylight
+  // render and the strip hides; temps & wind then follow (live or demo).
+  var envEmpty = card.querySelector('#td-env-empty');
+  if (envEmpty) envEmpty.hidden = !!state.startDate;
 
   // Date label (e.g. "Jul 24" or "—")
   var dateLabel = card.querySelector('[data-bind="env-date-label"]');
