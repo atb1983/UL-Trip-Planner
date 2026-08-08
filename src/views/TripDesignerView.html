@@ -464,7 +464,9 @@
        margin/width leaks otherwise push them down and stretch them to
        equal widths (AGENTS.md §5.2). */
     align-items: center;
-    padding-top: 6px;
+    /* Top padding so the ✓ selection badge (hangs 7px above the card)
+       isn't clipped by the scroll container. */
+    padding-top: 14px;
     padding-bottom: 6px;
   }
 
@@ -861,83 +863,6 @@
   .td-qa-primary:disabled::before,
   .td-qa-primary[aria-disabled="true"]::before {
     display: none;
-  }
-
-  /* ── More actions dropdown menu (.td-more) ────────────────────────── */
-  .td-more {
-    position: relative;
-    display: inline-block;
-  }
-
-  .td-more-btn {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--td-text-secondary);
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 14px;
-    line-height: 1;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .td-more-btn:hover,
-  .td-more-btn:focus-visible {
-    color: var(--td-text-primary);
-    border-color: rgba(255, 255, 255, 0.20);
-    background: rgba(255, 255, 255, 0.08);
-    outline: none;
-  }
-
-  .td-more-menu,
-  .td-more-dropdown {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 100;
-    min-width: 170px;
-    background: var(--td-glass-strong, rgba(7, 10, 19, 0.92));
-    border: 1px solid var(--td-border-strong, rgba(255, 255, 255, 0.12));
-    border-radius: var(--td-radius, 12px);
-    padding: 6px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-  }
-
-  .td-more.open .td-more-menu,
-  .td-more.open .td-more-dropdown,
-  .td-more-menu.show,
-  .td-more-dropdown.show {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .td-more-item {
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    color: var(--td-text-secondary);
-    padding: 8px 10px;
-    font-size: 11px;
-    font-weight: 700;
-    text-align: left;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    transition: all 0.12s ease;
-    font-family: inherit;
-  }
-
-  .td-more-item:hover,
-  .td-more-item:focus-visible {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
-    color: var(--td-text-primary);
-    outline: none;
   }
 
   /* ── Custom Activity Pack box (.td-custom-pack) ─────────────────── */
@@ -1346,6 +1271,7 @@
 
   .td-preset {
     flex: 1;
+    position: relative;
     /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
        leak on the Quick Presets cards (AGENTS.md §5.2). */
     margin: 0;
@@ -1510,39 +1436,27 @@
     100%     { opacity: 0; }
   }
 
-  /* ── Preset-first starting-point gate ────────────────────────────── */
-  .td-preset-gate {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 24px 18px;
-    margin: 12px 0 14px;
-    border: 1px dashed color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
-    border-radius: var(--td-radius-lg, 16px);
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 5%, rgba(7, 10, 19, 0.45));
-    color: var(--td-text-secondary, #94a3b8);
-  }
-  .td-preset-gate[hidden] { display: none; }
+  /* ── Progressive-disclosure: compact roadmap ─────────────────────── */
+  /* No starting-point gate: the form renders as a numbered roadmap with
+     every section body collapsed until the user picks a starting point
+     (or expands a section manually / via a Trip Summary row click). */
   .td-form-section[hidden] { display: none !important; }
-  .td-preset-gate-icon {
-    font-size: 26px;
-    line-height: 1;
-    flex-shrink: 0;
+
+  /* Field-level highlight — Trip Summary row click flashes the target
+     control (accent ring + soft glow) so the user lands on the field. */
+  .td-field-flash {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 10px;
+    animation: tdFieldFlash 1.5s ease-out;
   }
-  .td-preset-gate-text { display: block; }
-  .td-preset-gate-title {
-    display: block;
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-    letter-spacing: 0.3px;
-    color: var(--td-text-primary, #f8fafc);
+  @keyframes tdFieldFlash {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent); }
+    40%  { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent); }
+    100% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 0%, transparent); }
   }
-  .td-preset-gate-sub {
-    display: block;
-    font-size: 11px;
-    line-height: 1.5;
-    margin-top: 3px;
+  @media (prefers-reduced-motion: reduce) {
+    .td-field-flash { animation: none; }
   }
 
   /* ── Vertical Roadmap Styling (.td-canvas-forms & .td-form-section) ─ */
@@ -1726,6 +1640,26 @@
     box-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 70%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.6);
   }
 
+  /* Roadmap pulse — while the form is a collapsed roadmap (no starting
+     point chosen yet), the number badges breathe a soft glow to draw the
+     eye down the roadmap. Staggered per section; stops as soon as a
+     section expands (the .collapsed class is removed). */
+  @keyframes tdRoadmapPulse {
+    0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 35%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4); }
+    50%      { box-shadow: 0 0 20px color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.55); }
+  }
+  .td-form-section.collapsed .sec-h .num {
+    animation: tdRoadmapPulse 2.6s ease-in-out infinite;
+  }
+  #td-sec-where.collapsed .sec-h .num    { animation-delay: 0s; }
+  #td-sec-what.collapsed .sec-h .num     { animation-delay: 0.25s; }
+  #td-sec-who.collapsed .sec-h .num      { animation-delay: 0.5s; }
+  #td-sec-when.collapsed .sec-h .num     { animation-delay: 0.75s; }
+  #td-sec-details.collapsed .sec-h .num  { animation-delay: 1s; }
+  @media (prefers-reduced-motion: reduce) {
+    .td-form-section.collapsed .sec-h .num { animation: none; }
+  }
+
   /* Per-section number badge tints */
   #td-sec-where .sec-h .num {
     background: linear-gradient(135deg, #a78bfa 0%, #c4b5fd 100%);
@@ -1850,6 +1784,31 @@
     }
   }
 
+  /* ── Quick Presets banner attention flash (after Reset) ─────────── */
+  /* Reset returns to the starting-point gate (A): the banner re-opens
+     and pulses an amber ring a few times so the user sees the next
+     interaction lives here. One-shot animation driven by the
+     .td-presets-attention class (tdFlashPresetsBanner adds it on reset
+     and removes it once the flash window elapses). */
+  @keyframes tdPresetsFlash {
+    0%, 100% { border-color: rgba(245, 158, 11, 0.45); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.14), 0 8px 32px rgba(0, 0, 0, 0.3); }
+    50%      { border-color: rgba(245, 158, 11, 0.95); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.12), 0 8px 32px rgba(0, 0, 0, 0.3); }
+  }
+  .presets-banner.td-presets-attention {
+    /* Matches the keyframe end so the last pulse settles without a snap. */
+    border-color: rgba(245, 158, 11, 0.45);
+    animation: tdPresetsFlash 1.1s ease-in-out 3;
+  }
+  .presets-banner.td-presets-attention .presets-banner-title {
+    color: #fbbf24;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .presets-banner.td-presets-attention {
+      animation: none;
+    }
+  }
+
   .td-form-section .sec-h {
     cursor: pointer;
     user-select: none;
@@ -1898,6 +1857,39 @@
     background: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.08);
     color: var(--td-text-secondary);
+  }
+
+  /* ── Required-field attention highlight (preset/Surprise reveal) ──
+     After picking a starting point, sections whose required fields the
+     preset did not fill expand + breathe an amber ring so the user sees
+     exactly what to complete next (A1 of the preset-first flow). Placed
+     after the per-section tint rules so the id+class specificity wins
+     over the single-id border tints. */
+  @keyframes tdAttentionPulse {
+    0%, 100% { border-color: rgba(245, 158, 11, 0.55); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.18), 0 8px 32px rgba(0, 0, 0, 0.3); }
+    50%      { border-color: rgba(245, 158, 11, 0.95); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.12), 0 8px 32px rgba(0, 0, 0, 0.3); }
+  }
+  #td-sec-where.td-sec-needs-attention,
+  #td-sec-what.td-sec-needs-attention,
+  #td-sec-who.td-sec-needs-attention,
+  #td-sec-when.td-sec-needs-attention,
+  #td-sec-details.td-sec-needs-attention {
+    border-color: rgba(245, 158, 11, 0.7);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15), 0 12px 36px rgba(0, 0, 0, 0.35);
+    animation: tdAttentionPulse 1.8s ease-in-out infinite;
+  }
+  .td-form-section.td-sec-needs-attention .sec-h .badge {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fbbf24;
+  }
+  .td-form-section.td-sec-needs-attention .sec-h .badge::after {
+    content: ' ⚠';
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-form-section.td-sec-needs-attention {
+      animation: none;
+    }
   }
 
   /* ── Field labels (.td-field-label) ───────────────────────────── */
@@ -2041,17 +2033,6 @@
     transform: translateX(0);
     box-shadow: -10px 0 40px rgba(0, 0, 0, 0.6);
   }
-
-  /* ── Timing panel mode toggles (start-only / duration-only) ──────── */
-  /* Default (no mode): both sections visible. */
-  .td-timing-start,
-  .td-timing-duration { display: block; }
-
-  /* mode-start: only the start-date section is visible. */
-  .mode-start .td-timing-duration { display: none; }
-
-  /* mode-duration: only the duration section is visible. */
-  .mode-duration .td-timing-start { display: none; }
 
   /* ── Custom Pack Right Panel ─────────────────────────────────────── */
   .td-custom-pack-panel {
@@ -2430,439 +2411,6 @@
     border-left: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
   }
 
-  .td-picker-foot {
-    padding: 12px 16px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    display: flex;
-    gap: 8px;
-  }
-
-  .td-timing-card {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 18px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  }
-
-
-
-  .td-datetime-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 0 14px;
-    height: 48px;
-    transition: border-color 0.2s ease;
-  }
-
-  .td-datetime-wrap:focus-within {
-    border-color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
-  }
-
-  .td-datetime-wrap .td-datetime-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    /* Same legacy `_forms.css` margin-top: 10px leak as the custom name
-       input — reset so the date/time text stays vertically centered in
-       the 48px wrap (AGENTS.md §5.2). */
-    margin: 0;
-    /* Native date/time inputs ignore the wrap's align-items and render
-       their internal value off-center inside a fixed-height field: fill
-       the full 48px (instead of the 46px base height) and drop vertical
-       padding so the browser centers the text on the whole control. */
-    height: 100%;
-    padding: 0;
-    line-height: normal;
-    color: var(--td-text-primary);
-    font-family: 'Sora', sans-serif;
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-
-  /* WebKit renders the date/time value in a shadow `-webkit-datetime-edit`;
-     force normal line-height + zero padding there too so the digits sit
-     dead-center (AGENTS.md §5.2). */
-  .td-datetime-wrap .td-datetime-input::-webkit-datetime-edit {
-    line-height: normal;
-    padding: 0;
-  }
-
-  /* ── Time chips for start time selection ────────────────────────── */
-  .td-time-chips {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 4px;
-    margin-top: 6px;
-  }
-
-  .td-time-chips .td-time-chip {
-    justify-content: center;
-    padding: 5px 6px;
-    font-size: 10px;
-  }
-
-  .td-time-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
-       leak (AGENTS.md §5.2): without it every pill sits 25px low in its grid cell,
-       opening a large gap between the rows of the 3-column grid. */
-    margin: 0;
-    padding: 6px 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--td-text-secondary, #94a3b8);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    outline: none;
-    white-space: nowrap;
-  }
-
-  .td-time-chip:hover {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
-    color: var(--td-text-primary);
-  }
-
-  .td-time-chip.td-active,
-  .td-time-chip[aria-checked="true"] {
-    --td-active-bg: color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent);
-    --td-active-border: color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent);
-    --td-active-text: #67e8f9;
-    --td-active-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
-  }
-
-  .td-time-chip:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 2px;
-  }
-
-  .td-time-custom-wrap {
-    margin-top: 6px;
-  }
-
-  /* ── Custom start-time picker (15-min dropdown + free text) ──────── */
-  .td-time-picker {
-    position: relative;
-    display: inline-block;
-  }
-
-  .td-time-picker-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    width: auto;
-    margin: 0;
-    padding: 8px 12px;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 8px;
-    color: var(--td-text-primary);
-    font-family: 'Sora', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .td-time-picker-btn:hover {
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 35%, transparent);
-  }
-
-  .td-time-picker-btn:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 2px;
-  }
-
-  .td-time-picker-ico {
-    font-size: 13px;
-    line-height: 1;
-  }
-
-  .td-time-picker-val {
-    min-width: 38px;
-    text-align: left;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .td-time-picker-caret {
-    font-size: 9px;
-    color: var(--td-text-tertiary, #64748b);
-    transition: transform 0.15s ease;
-  }
-
-  .td-time-picker-btn[aria-expanded="true"] .td-time-picker-caret {
-    transform: rotate(180deg);
-  }
-
-  .td-time-picker-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    z-index: 30;
-    width: 212px;
-    max-height: 260px;
-    overflow-y: auto;
-    background: rgba(10, 15, 30, 0.97);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    padding: 8px;
-  }
-
-  .td-time-picker-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-  }
-
-  .td-time-picker-opt {
-    width: auto;
-    margin: 0;
-    padding: 6px 4px;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--td-text-secondary, #94a3b8);
-    font-family: 'Sora', sans-serif;
-    font-size: 10.5px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    transition: all 0.12s ease;
-  }
-
-  .td-time-picker-opt:hover {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
-    color: var(--td-text-primary);
-  }
-
-  .td-time-picker-opt[aria-pressed="true"],
-  .td-time-picker-opt.active {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    color: var(--td-accent, #06b6d4);
-  }
-
-  .td-time-picker-opt:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: -2px;
-  }
-
-  .td-time-picker-free {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 8px 10px;
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 8px;
-  }
-
-  .td-time-picker-free:focus-within {
-    border-color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
-  }
-
-  .td-time-picker-free-ico {
-    font-size: 12px;
-    line-height: 1;
-  }
-
-  .td-time-picker-native {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--td-text-primary);
-    font-family: 'Sora', sans-serif;
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: normal;
-  }
-
-  .td-daylight-glance {
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-    padding: 12px 14px;
-  }
-
-  .dg-title {
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--td-text-secondary);
-    margin-bottom: 8px;
-  }
-
-  .dg-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .dg-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 10px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 8px;
-  }
-
-  .dg-item.full {
-    grid-column: 1 / -1;
-  }
-
-  .dg-item .lbl {
-    font-size: 9.5px;
-    color: var(--td-text-tertiary);
-  }
-
-  .dg-item .val {
-    font-family: 'Sora', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--td-text-primary);
-  }
-
-  .dg-item .val.accent {
-    color: #67e8f9;
-  }
-
-  .td-duration-hero-val {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 18px;
-    color: var(--td-accent, #06b6d4);
-    min-width: 60px;
-    text-align: right;
-  }
-
-  .td-duration-hero-lbl {
-    font-size: 10px;
-    color: var(--td-text-tertiary, #64748b);
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-  }
-
-  /* ── Duration quick-pick (preset chips below daylight glance) ─────── */
-  .td-duration-quick-pick {
-    margin: 14px 0 6px;
-    padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: var(--td-radius-sm, 8px);
-  }
-
-  .td-duration-quick-label {
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    color: var(--td-text-secondary, #94a3b8);
-    margin-bottom: 8px;
-  }
-
-  .td-duration-quick-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-
-  .td-duration-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    /* width: auto + margin: 0 — neutralize the legacy unscoped `_forms.css`
-       `input, select, button { width: 100% }` and `button { margin-top: 25px }`
-       leaks (AGENTS.md §5.2/§5.4): without width:auto every pill wraps to its
-       own full-width row inside this flex-wrap container. */
-    width: auto;
-    margin: 0;
-    /* Fit to content — pills never stretch (no grow) or squish (no shrink)
-       below their label, and the label never wraps inside the pill. */
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 5px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--td-text-secondary, #94a3b8);
-    font-family: 'Sora', sans-serif;
-    font-size: 9.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    outline: none;
-  }
-
-  .td-duration-chip:hover {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
-    color: var(--td-text-primary, #f8fafc);
-    transform: translateY(-1px);
-  }
-
-  .td-duration-chip:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 2px;
-  }
-
-  .td-duration-chip[aria-pressed="true"],
-  .td-duration-chip.active {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 18%, transparent);
-  }
-
-  .td-duration-chip[data-days="custom"][aria-pressed="true"],
-  .td-duration-chip[data-days="custom"].active {
-    background: rgba(245, 158, 11, 0.12);
-    border-color: rgba(245, 158, 11, 0.40);
-    color: #f59e0b;
-    box-shadow: 0 0 8px rgba(245, 158, 11, 0.18);
-  }
-
-  .dh-val b {
-    font-family: 'Sora', sans-serif;
-    font-size: 32px;
-    font-weight: 850;
-    color: #fff;
-    text-shadow: 0 0 16px color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
-  }
-
-  .dh-lbl {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--td-accent, #06b6d4);
-    margin-top: 2px;
-  }
-
   .td-slider-box {
     display: flex;
     flex-direction: column;
@@ -2953,17 +2501,6 @@
   }
 
 
-
-  .td-timing-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 16px 18px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(7, 10, 19, 0.8);
-    flex-shrink: 0;
-  }
 
   /* ── Panel header ──────────────────────────────────────────────────── */
   .td-picker-head {
@@ -3208,73 +2745,6 @@
     outline-offset: 2px;
   }
 
-  /* ── Validate button (T.1 — explicit reverse-geocode on click) ──── */
-  /* PR-TD.3: ⋯ more menu — matching mockup's .hero-more-btn/.hero-more-menu */
-  .td-more {
-    position: relative;
-    display: inline-flex;
-  }
-
-  .td-more-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--td-text-secondary);
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    font-family: inherit;
-  }
-
-  .td-more-btn:hover {
-    color: var(--td-text-primary);
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-
-  .td-more-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 50;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 6px;
-    min-width: 180px;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-    display: none;
-  }
-
-  .td-more-menu.open {
-    display: block;
-  }
-
-  .td-more-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: 8px;
-    background: transparent;
-    border: none;
-    color: var(--td-text-primary);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-    text-align: left;
-  }
-
-  .td-more-item:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
   /* ── Activity picker — horizontal scrollable chip row ──── */
   /* Matches .presets-banner .td-presets: scrollable flex row of
      compact pills with Custom first, a separator, then activities. */
@@ -3287,7 +2757,9 @@
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-    padding: 4px 0 6px;
+    /* Top padding makes room for the ✓ selection badge, which hangs
+       7px above the pill — a tight padding clips it (AGENTS.md §5.2). */
+    padding: 14px 0 6px;
   }
 
   .td-activity-scroll::-webkit-scrollbar {
@@ -3322,6 +2794,7 @@
        the activity pill sits 25px low in its flex row (AGENTS.md
        §5.2). */
     margin: 0;
+    position: relative;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
@@ -3353,7 +2826,51 @@
     transform: translateY(-1px);
   }
 
-  /* Standardized active state via .td-active (removed accent bar + checkmark) */
+  /* ✓ selection badge — green circular check on the top-right corner of
+     the selected activity pill, When chip, or quick preset. Reveals with
+     a spring pop when the option is activated (mirrors the at-hero step
+     confirm pop). */
+  .td-activity-opt::after,
+  .td-when-chip::after,
+  .td-preset::after {
+    content: "✓";
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    color: #052e16;
+    background: var(--td-success, #10b981);
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .td-activity-opt.td-active::after,
+  .td-activity-opt[aria-checked="true"]::after,
+  .td-when-chip[aria-pressed="true"]::after,
+  .td-preset.td-active::after,
+  .td-preset[aria-pressed="true"]::after {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td-activity-opt::after,
+    .td-when-chip::after,
+    .td-preset::after {
+      transition: none;
+    }
+  }
 
   .td-activity-opt .ai {
     font-size: 20px;
@@ -3564,8 +3081,7 @@
     letter-spacing: 0.2px;
   }
 
-  .td-hint a,
-  .td-hint #td-add-key {
+  .td-hint a {
     /* WCAG 2.5.8 (target size, level AA): 24×24 minimum. The plaintext
        <a> tag doesn't get the 44px button padding, but we pad it
        vertically + horizontally so the clickable area is at least
@@ -3590,8 +3106,8 @@
     min-height: 24px;
   }
 
-  .td-hint #td-add-key:hover,
-  .td-hint #td-add-key:focus-visible {
+  .td-hint a:hover,
+  .td-hint a:focus-visible {
     color: var(--td-accent-blue);
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
     outline: none;
@@ -3635,6 +3151,25 @@
   .td-insp-card:hover {
     border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+  }
+
+  /* ── Trip Summary ready state (A2) — green border + ✓ check pill once
+     every required field is set. Class toggled by tdRefreshCompletion /
+     tdRefreshTripSummary; placed after the hover rule so the ready state
+     wins the equal-specificity tie. */
+  .td-insp-card.td-summary-complete {
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-success, #10b981) 14%, transparent), 0 0 26px color-mix(in srgb, var(--td-success, #10b981) 20%, transparent), 0 12px 36px rgba(0, 0, 0, 0.4);
+  }
+  .td-insp-card.td-summary-complete .td-insp-head .ic {
+    background: color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+    color: #34d399;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
+  }
+  .td-insp-card.td-summary-complete .td-insp-head .ic::before {
+    content: '✓ ';
+    font-weight: 900;
   }
 
   .td-insp-head {
@@ -3791,6 +3326,25 @@
     transform: translateX(3px);
   }
 
+  /* "Tap to edit" affordance — hover/focus reveals a ✎ hint + the row
+     reads as clickable (progressive-disclosure navigation hub). */
+  .td-insp-summary-row .sr-edit-hint {
+    font-size: 11px;
+    color: var(--td-text-tertiary, #64748b);
+    opacity: 0;
+    margin-left: 6px;
+    transition: opacity 0.15s ease;
+  }
+  .td-insp-summary-row:hover .sr-edit-hint,
+  .td-insp-summary-row:focus-visible .sr-edit-hint,
+  .td-insp-summary-row:focus .sr-edit-hint {
+    opacity: 1;
+  }
+  .td-insp-summary-row:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
   .td-insp-summary-row.complete {
     background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 12%, transparent) 0%, rgba(5, 150, 105, 0.06) 100%) !important;
     border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent) !important;
@@ -3829,6 +3383,10 @@
   }
 
   .td-insp-summary-row .sr-status {
+    /* Right-justify the value: absorbs the row's free space so the detail
+       hugs the right edge (the ✎ edit hint sits just after it). */
+    margin-left: auto;
+    text-align: right;
     font-size: 10.5px;
     font-weight: 700;
     color: var(--td-text-tertiary, #64748b);
@@ -4360,20 +3918,22 @@
       padding: 10px 12px;
       /* Warm amber glass — the deploy bar is the finale of the form, so it
          stands apart from the cyan-tinted canvas with a sunset tint. The
-         green CTA still pops against it (complementary contrast). */
+         green CTA still pops against it (complementary contrast). A
+         brighter top edge + inner highlight reads as a "lit" bar. */
       background: linear-gradient(
         180deg,
-        color-mix(in srgb, var(--td-warning, #f59e0b) 16%, rgba(7, 10, 19, 0.82)) 0%,
-        color-mix(in srgb, var(--td-warning, #f59e0b) 6%, rgba(7, 10, 19, 0.9)) 100%
+        color-mix(in srgb, var(--td-warning, #f59e0b) 22%, rgba(7, 10, 19, 0.78)) 0%,
+        color-mix(in srgb, var(--td-warning, #f59e0b) 10%, rgba(7, 10, 19, 0.9)) 55%,
+        color-mix(in srgb, var(--td-warning, #f59e0b) 4%, rgba(7, 10, 19, 0.94)) 100%
       );
-      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 30%, var(--td-border-strong, rgba(255, 255, 255, 0.12)));
+      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 42%, transparent);
       border-radius: var(--td-radius-lg, 16px);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 0 1px color-mix(in srgb, var(--td-warning, #f59e0b) 16%, transparent),
-        inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent);
+        0 0 0 1px color-mix(in srgb, var(--td-warning, #f59e0b) 18%, transparent),
+        inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
     }
 
     /* Unpinned — the bar stays at the bottom of the form and scrolls
@@ -4391,13 +3951,66 @@
       min-height: 44px;
     }
 
+    /* Right-side action group in the deploy-bar head — Reset + pin toggle. */
+    .td-sticky-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    /* Reset CTA — the canonical entry point (pinned bar is always
+       visible). Ghost utility treatment; the 2-step confirm arm state
+       reuses .td-qa-btn.confirm-mode (amber). */
+    .td-sticky-reset {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: auto;
+      flex: 0 0 auto;
+      margin: 0;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid color-mix(in srgb, var(--td-warning, #f59e0b) 24%, transparent);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--td-warning, #f59e0b) 8%, transparent);
+      color: color-mix(in srgb, var(--td-warning, #f59e0b) 68%, var(--td-text-primary, #f8fafc));
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .td-sticky-reset:hover {
+      background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
+      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 45%, transparent);
+      color: var(--td-text-primary, #f8fafc);
+    }
+    .td-sticky-reset:focus-visible {
+      outline: 2px solid var(--td-accent, #06b6d4);
+      outline-offset: 2px;
+    }
+    /* 2-step confirm armed state (handleResetClick) — amber warn tint. */
+    .td-sticky-reset.confirm-mode {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fbbf24;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    }
+    .td-sticky-reset.confirm-mode:hover {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(245, 158, 11, 0.75);
+      color: #fcd34d;
+    }
+
     .td-sticky-label {
       font-family: 'Sora', sans-serif;
       font-weight: 800;
       font-size: 10px;
       letter-spacing: 0.8px;
       text-transform: uppercase;
-      color: var(--td-text-secondary, #94a3b8);
+      color: color-mix(in srgb, var(--td-warning, #f59e0b) 62%, var(--td-text-primary, #f8fafc));
     }
 
     /* Pin toggle — full 44×44px touch target (AGENTS.md §6.2 / WCAG
@@ -4449,9 +4062,11 @@
       margin: 0;
       padding: 14px;
       border-radius: 10px;
-      border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
-      background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 20%, transparent), color-mix(in srgb, var(--td-success, #10b981) 10%, transparent));
-      color: var(--td-success, #10b981);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      /* Solid success gradient + dark text — the finale CTA reads as a
+         filled button that pops against the amber glass bar. */
+      background: linear-gradient(135deg, #34d399 0%, var(--td-success, #10b981) 100%);
+      color: #052e16;
       font-family: 'Sora', sans-serif;
       font-weight: 850;
       font-size: 13px;
@@ -4459,18 +4074,21 @@
       text-transform: uppercase;
       cursor: pointer;
       transition: all 0.2s ease;
-      box-shadow: 0 0 20px color-mix(in srgb, var(--td-success, #10b981) 15%, transparent);
+      box-shadow:
+        0 4px 18px color-mix(in srgb, var(--td-success, #10b981) 35%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
     }
 
     .td-sticky-deploy .td-deploy-btn:hover {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 30%, transparent), color-mix(in srgb, var(--td-success, #10b981) 15%, transparent));
-      box-shadow: 0 0 30px color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
+      background: linear-gradient(135deg, #6ee7b7 0%, #34d399 100%);
+      box-shadow:
+        0 6px 26px color-mix(in srgb, var(--td-success, #10b981) 50%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
       transform: translateY(-1px);
     }
 
-    /* Disabled state — no longer flat gray (invisible against the dark
-       bar). A muted green keeps the "launch" promise visible, and the
-       hint row below explains why the button is locked. */
+    /* Disabled state — a muted green ghost keeps the "launch" promise
+       visible, and the hint row below explains why the button is locked. */
     .td-sticky-deploy .td-deploy-btn:disabled {
       background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 10%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
       border-color: color-mix(in srgb, var(--td-success, #10b981) 22%, transparent);
@@ -4496,41 +4114,18 @@
     }
 
     /* Ready-state glow — the bar signals "launchable" when all required
-       fields are complete (:has is already established in the repo). */
+       fields are complete (:has is already established in the repo).
+       Amber border turns to a warm gold + green CTA glow. */
     .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
-      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 48%, transparent);
+      border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 55%, transparent);
       box-shadow:
         0 -8px 32px rgba(0, 0, 0, 0.45),
-        0 0 24px color-mix(in srgb, var(--td-warning, #f59e0b) 22%, transparent);
+        0 0 24px color-mix(in srgb, var(--td-warning, #f59e0b) 26%, transparent),
+        0 0 28px color-mix(in srgb, var(--td-success, #10b981) 18%, transparent);
     }
 
     @media (prefers-reduced-motion: reduce) {
       .td-sticky-pin { transition: none; }
-    }
-
-    /* ── PR-TD.4: Draft pill — matches mockup .draft-pill ─────────── */
-    /* Hidden by default (hidden attribute in the template); shown only
-       when JS detects a saved draft and removes the attribute. The
-       [hidden] rule is more specific than the bare class so it overrides
-       display: inline-flex when hidden is present. */
-    .draft-pill[hidden] { display: none; }
-    .draft-pill {
-      position: absolute;
-      top: 14px;
-      right: 18px;
-      z-index: 10;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
-      border-radius: 99px;
-      background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
-      border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 30%, transparent);
-      color: #34d399;
-      font-size: 10.5px;
-      font-weight: 700;
-      white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     }
 
     /* ── PR-TD.4: Readiness ring — matches mockup .td-readiness ───── */
@@ -4624,6 +4219,7 @@
 
     .td-when-group {
       margin-bottom: 10px;
+      position: relative; /* anchor for the CUSTOM picker popovers */
     }
     .td-when-group:last-of-type {
       margin-bottom: 4px;
@@ -4713,10 +4309,14 @@
   flex-wrap: nowrap;
   gap: 6px;
   overflow-x: auto;
+  /* Top padding so the ✓ selection badge (hangs 7px above the chip)
+     isn't clipped by the scroll container. */
+  padding: 14px 0 4px;
 }
   .td-when-chip {
     flex: 1 1 auto;
     min-height: 44px;
+    position: relative;
     /* margin: 0 — neutralize the legacy unscoped `_forms.css` `button { margin-top: 25px }`
        leak: the When chips sit in an align-items:center flex row where it pushes
        every pill 25px low (bottom-heavy), same family as .td-int-opt (AGENTS.md §5.2). */
@@ -4784,25 +4384,132 @@
     .td-when-duration { font-weight: 600; }
     .td-when-relative { font-style: italic; color: var(--text-tertiary, #64748b); font-size: 11px; }
 
-    /* ── Timing panel daylight grid ──────────────────────────────── */
-    .td-timing-daylight {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+    /* ── Canonical picker popovers (Trip Start + Trip Duration CUSTOM) ─ */
+    /* Each ⚙️ CUSTOM chip opens a floating popover anchored to its group
+       (mockup .picker-popover shell): surface + blur + accent glow shadow,
+       fade/slide-in via .open. Trip Start = combined calendar+clock (560px),
+       Trip Duration = single panel (300px); both collapse to a bottom sheet
+       on phones. The canonical TripDatePicker / TripTimePicker /
+       TripDurationPicker components (src/components/Trip*.mjs,
+       TripPicker.css) embed here. */
+    .td-inline-picker {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 1000;
+      width: 560px;
+      max-width: calc(100vw - 24px);
+      box-sizing: border-box;
+      padding: 16px;
+      background: linear-gradient(160deg, rgba(22, 32, 56, 0.96) 0%, rgba(10, 18, 36, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.85), 0 0 40px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px);
+    }
+
+    /* Trip Duration popover is a single narrow panel (mockup 300px). */
+    #td-inline-duration-picker {
+      width: 300px;
+    }
+
+    .td-inline-picker[hidden] {
+      display: none;
+    }
+
+    .td-inline-picker.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+      /* Keyframes (not a transition): the host removes [hidden] and adds
+         .open in the same tick, so display:none → block + final state lands
+         in one frame and a transition has no intermediate frame to animate.
+         Animations DO play when an element first becomes displayed. */
+      animation: tdPopoverIn 0.2s ease-out;
+    }
+
+    @keyframes tdPopoverIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* The popover floats INSIDE the section, and .td-form-section creates
+       a stacking context (backdrop-filter) — boost the whole When section
+       above later sibling sections (Details) while a popover is open so
+       the popover is never painted underneath them. Same :has() pattern as
+       the sticky-deploy ready glow below. */
+    #td-sec-when:has(.td-inline-picker.open) {
+      z-index: 5;
+    }
+
+    .td-inline-combined {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .td-inline-cal {
+      flex: 1.4;
+      min-width: 0;
+    }
+
+    .td-inline-time {
+      flex: 1;
+      min-width: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      padding-left: 14px;
+    }
+
+    /* Keep the canonical panels from overflowing their popover columns. */
+    .td-inline-picker .tdp-panel,
+    .td-inline-picker .ttp-panel {
+      max-width: 100%;
+      width: 100%;
+    }
+
+    .td-inline-footer {
+      display: flex;
+      justify-content: flex-end;
       gap: 8px;
-      padding: 12px 14px;
-      background: var(--surface, rgba(255,255,255,0.05));
-      border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-      border-radius: var(--radius-sm, 8px);
-      font-size: 11px;
-      color: var(--text-secondary, #94a3b8);
       margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .td-timing-daylight span {
-      font-weight: 700;
-      color: var(--text-primary, #f8fafc);
+    @media (max-width: 640px) {
+      /* Bottom-sheet popovers on phones (full width, scrollable). */
+      .td-inline-picker,
+      #td-inline-duration-picker {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        top: auto;
+        width: auto;
+        max-width: none;
+        max-height: 70vh;
+        overflow-y: auto;
+      }
+      .td-inline-combined {
+        flex-direction: column;
+      }
+      .td-inline-time {
+        border-left: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-left: 0;
+        padding-top: 12px;
+      }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .td-inline-picker {
+        animation: none;
+      }
+    }
 
     /* ── Duration presets row ──────────────────────────────────────── */
     .td-duration-presets {
@@ -4971,7 +4678,6 @@
       box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent, #06b6d4) 15%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
-
     /* Generate button styling kept as inline styles in bodyHtml. */
 
   /* ── Extra destination stops + add button ────────────────────────── */
@@ -5063,37 +4769,6 @@
     line-height: 1.5;
   }
 
-  /* ── Timing panel slider overrides ───────────────────────────────── */
-  .td-timing-panel .td-slider-row {
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 6px;
-  }
-
-  .td-timing-panel .td-slider {
-    height: 8px;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 4px;
-    margin-bottom: 8px;
-  }
-
-  .td-timing-panel .td-slider .fill {
-    position: absolute;
-    height: 100%;
-    background: var(--accent, #06b6d4);
-    border-radius: 4px;
-  }
-
-  .td-timing-panel .td-slider .thumb {
-    position: absolute;
-    top: -6px;
-    width: 20px;
-    height: 20px;
-    background: #fff;
-    border-radius: 50%;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  }
-
 </style>
 
 <script>
@@ -5105,9 +4780,7 @@
     // ── Designer card header ──────────────────────────────────────
     'designer.header.title': { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
     'designer.header.sub': { en: 'Tell us where, when, and how — we will dial in the rest.', es: 'Dinos dónde, cuándo y cómo — nosotros afinamos el resto.' },
-    'designer.header.draftSaved': { en: 'Draft auto-saved', es: 'Borrador auto-guardado' },
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },
-    'designer.action.drafts': { en: '📂 Saved Drafts', es: '📂 Borradores' },
     'designer.action.preset': { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
     // T.12 — Reset CTA (rendered at the legacy "Clear all" button slot,
     // id #td-btn-reset). The .confirm-mode copy is shown when the 2-step
@@ -5119,8 +4792,6 @@
     'designer.sticky.pin': { en: 'Keep the Create Trip bar pinned', es: 'Mantener fijada la barra de Crear viaje' },
     'designer.sticky.hint': { en: '{done} of {total} required fields to go', es: '{done} de {total} campos obligatorios pendientes' },
     'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
-    'designer.gate.title': { en: 'Pick a starting point', es: 'Elige un punto de partida' },
-    'designer.gate.sub': { en: 'Choose a quick trip above, get a surprise idea, or build from scratch with Custom.', es: 'Elige un viaje rápido arriba, recibe una idea sorpresa o empieza desde cero con Personalizado.' },
     'designer.sticky.ready': { en: 'All set — launch your trip', es: 'Todo listo — lanza tu viaje' },
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
@@ -5143,6 +4814,9 @@
 
     // ── Section badge labels ─────────────────────────────────────
     'designer.where.badge.originOnly': { en: '✓ Origin set', es: '✓ Origen fijado' },
+    // Preset-first reveal: a section whose required field is still missing
+    // reads "Required" (amber) until the user fills it (A1 of the flow).
+    'designer.badge.required': { en: 'Required', es: 'Obligatorio' },
     // ── Status strip chips ────────────────────────────────────────
     'designer.strip.origin': { en: 'Origin set', es: 'Origen fijado' },
     'designer.strip.destination': { en: 'Destination optional', es: 'Destino opcional' },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-06T12:45:15.488Z",
+  "updated": "2026-08-08T05:51:56.506Z",
   "files": {
     "src/auth/ForgotPassword.html": {
       "gasIncludes": 0,
@@ -298,9 +298,9 @@
       "esmIncludes": 0
     },
     "src/views/index-shell.html": {
-      "gasIncludes": 109,
+      "gasIncludes": 110,
       "classicScripts": 17,
-      "esmIncludes": 66
+      "esmIncludes": 71
     },
     "src/views/JournalView.html": {
       "gasIncludes": 0,

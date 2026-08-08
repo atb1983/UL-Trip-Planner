@@ -495,6 +495,10 @@
           }
           var savedBackdrop = localStorage.getItem('pref_backdrop_mode');
           if (savedBackdrop) document.documentElement.setAttribute('data-backdrop', savedBackdrop);
+          var savedCustomBg = localStorage.getItem('pref_backdrop_custom_color');
+          if (savedCustomBg && (!savedBackdrop || savedBackdrop === 'none')) {
+            document.documentElement.style.setProperty('--bg', savedCustomBg);
+          }
           var savedRender = localStorage.getItem('pref_render_mode');
           if (savedRender) document.documentElement.setAttribute('data-render-mode', savedRender);
           if (savedRender === 'pixel' || savedRender === 'crt-green') {
@@ -1241,6 +1245,9 @@
   <!-- SetLocationPicker.css — canonical shared picker surface CSS (used by
        SetLocationPanel + the Favourites add flow) -->
   <style id="setloc-picker-css"><?!= include('src/components/SetLocationPicker.css'); ?></style>
+  <!-- TripPicker.css — canonical Trip Date / Time / Duration pickers (used
+       inline by the Trip Designer When section) -->
+  <style id="trip-picker-css"><?!= include('src/components/TripPicker.css'); ?></style>
   <!-- StatsPanel.css — extracted inline styles -->
   <style id="stats-css"><?!= include('src/panels/StatsPanel.css'); ?></style>
   <!-- WeatherPanel.css — canonical CSS -->
@@ -1269,6 +1276,9 @@
   <?!= include('src/panels/QuickMapPanel.mjs'); ?>
   <?!= include('src/panels/SavedRoutesPanel.mjs'); ?>
   <?!= include('src/components/SetLocationPicker.mjs'); ?>
+  <?!= include('src/components/TripDatePicker.mjs'); ?>
+  <?!= include('src/components/TripTimePicker.mjs'); ?>
+  <?!= include('src/components/TripDurationPicker.mjs'); ?>
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>

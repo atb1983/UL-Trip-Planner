@@ -1951,6 +1951,18 @@ async function runTests() {
       'index-shell boot migrates saved unsplash to the default theme');
   });
 
+  // ─── ColorTintPanel: Backdrop sections + custom background color selection ─
+  await tester.group('ColorTintPanel: Backdrop sections + custom background color selection', (t) => {
+    const tintMjs = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.mjs'), 'utf8');
+    const tintCss = fs.readFileSync(path.join(__dirname, 'ColorTintPanel.css'), 'utf8');
+    const shellHtml = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+
+    t.assert(tintMjs.includes("id: 'invaders'") && tintMjs.includes('Space Invaders'),
+      'Space Invaders animated 8-bit backdrop is defined in BACKDROP_SECTIONS and BACKDROP_MODES');
+    t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
+      'Space Invaders arcade game CSS rules, sprites, and animations are defined');
+  });
+
   const ok = tester.report();
   if (!ok) process.exit(1);
 }

@@ -21,6 +21,9 @@
 
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 // ─── SimpleTester (in-house, matches the project's minimal-deps test style) ─
 
 class SimpleTester {
@@ -374,6 +377,20 @@ async function runTests() {
     var condensed2 = _condensedOrder(members, 1);
     t.assert(condensed2.length === 1, 'condensed(1) shows exactly 1 member');
     t.assert(condensed2[0].name === 'Alice', 'first explorer shown');
+  });
+
+  // ─── 14. Type-toggle re-render regression (2026-08) ──────────────────────
+  // The Human↔Pet toggle used to re-render into a dead selector
+  // (.inspector-subpanel-content), making the switch a silent no-op. It
+  // must target the actual crew-edit sub-panel body.
+  await tester.group('type toggle re-renders into the crew-edit sub-panel body (regression)', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'CrewPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('\'[data-subpanel="crew-edit"] .insp-subpanel-body\'') !== -1,
+      'toggle re-render targets [data-subpanel="crew-edit"] .insp-subpanel-body');
+    t.assert(!/document\.querySelector\(['"]\.inspector-subpanel-content['"]\)/.test(src),
+      'dead .inspector-subpanel-content query removed from CrewPanel.mjs');
+    t.assert(/role="radiogroup"/.test(src) && /aria-checked=/.test(src),
+      'type toggle renders as a radiogroup with aria-checked (a11y)');
   });
 
   return tester.report();
