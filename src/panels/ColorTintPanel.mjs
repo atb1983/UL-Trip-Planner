@@ -39,16 +39,49 @@ var COLOR_TINTS = [
   { id: 'fog', label: 'Fog', color: 'var(--ct-fog, #141418)', desc: 'Light neutral mist', icon: '🌫️' }
 ];
 
+var BACKDROP_SECTIONS = [
+  {
+    id: 'solar',
+    title: '☀️ Solar & Astronomy (Special)',
+    desc: 'Real-time astronomical sun & sky cycle synced to your clock',
+    items: [
+      { id: 'tod', label: 'Dynamic ToD', icon: '🌤️', desc: 'Live solar sky cycle', badge: 'SPECIAL' }
+    ]
+  },
+  {
+    id: 'static',
+    title: '🎨 Canvas Background Color',
+    desc: 'Solid canvas background tone, presets and custom hex color',
+    isCustomOnly: true,
+    items: []
+  },
+  {
+    id: 'animated',
+    title: '👾 Animated & Pixel Art',
+    desc: 'Space Invaders 8-bit arcade aliens & futuristic neon wireframe',
+    items: [
+      { id: 'invaders', label: 'Space Invaders', icon: '👾', desc: '8-Bit arcade alien formation', badge: 'ANIMATED' },
+      { id: 'cyber', label: 'Cyber Grid', icon: '🌐', desc: 'Futuristic neon grid', badge: 'ANIMATED' }
+    ]
+  },
+  {
+    id: 'topography',
+    title: '🗺️ Topography & Expedition Maps',
+    desc: 'Expedition azimuth rings and northern aurora glow',
+    items: [
+      { id: 'compass', label: 'Compass Grid', icon: '🧭', desc: 'Expedition azimuth lines' },
+      { id: 'aurora', label: 'Lighter Aurora', icon: '🌌', desc: 'Luminous ambient glow' }
+    ]
+  }
+];
+
 var BACKDROP_MODES = [
-  { id: 'none',     label: 'Static Ambient',   icon: '⬛', desc: 'Clean dark background' },
-  { id: 'tod',      label: 'Dynamic ToD',      icon: '🌤️', desc: 'Live sun & sky cycle' },
-  { id: 'topo',     label: 'Topo Contours',    icon: '🗺️', desc: 'Animated contour map' },
-  { id: 'summit',   label: 'Alpine Peaks',     icon: '🏔️', desc: 'Mountain ridge silhouettes' },
+  { id: 'tod',      label: 'Dynamic ToD',      icon: '🌤️', desc: 'Live solar sky cycle' },
+  { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background' },
+  { id: 'invaders', label: 'Space Invaders',   icon: '👾', desc: '8-Bit arcade alien formation' },
+  { id: 'cyber',    label: 'Cyber Grid',       icon: '🌐', desc: 'Futuristic neon grid' },
   { id: 'compass',  label: 'Compass Grid',     icon: '🧭', desc: 'Expedition azimuth lines' },
-  { id: 'aurora',   label: 'Lighter Aurora',   icon: '🌌', desc: 'Luminous ambient glow' },
-  { id: 'dunes',    label: 'Desert Camp',      icon: '🏜️', desc: 'Lighter warm terrain' },
-  { id: 'stars',    label: '8-Bit Starfield',  icon: '👾', desc: 'Twinkling retro stars' },
-  { id: 'cyber',    label: 'Cyber Grid',       icon: '🌐', desc: 'Futuristic neon grid' }
+  { id: 'aurora',   label: 'Lighter Aurora',   icon: '🌌', desc: 'Luminous ambient glow' }
 ];
 
 var RENDER_MODES = [
@@ -60,15 +93,12 @@ var RENDER_MODES = [
 ];
 
 var BACKDROP_MODE_PREVIEWS = {
-  none:    { style: 'background: #0b0f19; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Clean Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with theme accent washes</div>' },
-  tod:     { style: 'background: radial-gradient(circle at 20% 30%, rgba(255,215,0,0.5), transparent 50%), linear-gradient(180deg, #1d1836 0%, #7d3544 100%); border: 1px solid rgba(255,215,0,0.4); color: #fff;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌤️ Dynamic Time of Day</span><span style="font-size:10px;padding:2px 6px;background:rgba(245,158,11,0.25);color:#fbbf24;border-radius:6px;font-weight:600;">Live Solar Sky</span></div><div style="font-size:10.5px;color:rgba(255,255,255,0.85);line-height:1.35;">Real-time sun &amp; sky lighting synced to your clock</div>' },
-  topo:    { style: 'background-color: #0c1424; background-image: radial-gradient(rgba(34,211,238,0.3) 1.5px, transparent 0), radial-gradient(circle at 50% 50%, rgba(6,182,212,0.18), transparent 70%); background-size: 16px 16px, 100% 100%; border: 1px solid rgba(6,182,212,0.45); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🗺️ Topographic Contours</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Elevation Mesh</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Topographical contour lines with subtle cyan elevation wash</div>' },
-  summit:  { style: 'background-color: #0e172a; background-image: linear-gradient(135deg, rgba(6,182,212,0.2) 25%, transparent 25%), linear-gradient(225deg, rgba(59,130,246,0.15) 25%, transparent 25%), radial-gradient(circle at 50% 0%, rgba(255,255,255,0.15), transparent 60%); background-size: 32px 32px, 32px 32px, 100% 100%; border: 1px solid rgba(59,130,246,0.4); color: #93c5fd;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🏔️ Alpine Peaks</span><span style="font-size:10px;padding:2px 6px;background:rgba(59,130,246,0.25);color:#93c5fd;border-radius:6px;font-weight:600;">Ridge Line</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Alpine summits, geometric ridge silhouettes &amp; summit peak lines</div>' },
-  compass: { style: 'background-color: #0b1220; background-image: radial-gradient(circle at center, transparent 28%, rgba(6,182,212,0.15) 29%, transparent 31%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 60px 60px, 30px 30px, 30px 30px; border: 1px solid rgba(6,182,212,0.4); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🧭 Compass Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Azimuth Map</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Navigational bearing rings, cardinal lines &amp; azimuth markers</div>' },
-  aurora:  { style: 'background: radial-gradient(ellipse at 25% 0%, rgba(74,222,128,0.35) 0%, transparent 60%), radial-gradient(ellipse at 80% 10%, rgba(6,182,212,0.3) 0%, transparent 55%), linear-gradient(180deg, #132238 0%, #0d1527 100%); border: 1px solid rgba(74,222,128,0.4); color: #86efac;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌌 Lighter Aurora</span><span style="font-size:10px;padding:2px 6px;background:rgba(74,222,128,0.25);color:#86efac;border-radius:6px;font-weight:600;">Northern Glow</span></div><div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;">Lighter ambient glow with luminous emerald &amp; cyan sky curtains</div>' },
-  dunes:   { style: 'background: radial-gradient(circle at 80% 20%, rgba(251,191,36,0.35) 0%, transparent 50%), linear-gradient(135deg, rgba(212,163,115,0.18) 25%, transparent 25%), linear-gradient(180deg, #261f17 0%, #17130e 100%); border: 1px solid rgba(251,191,36,0.4); color: #fde68a;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🏜️ Desert Camp</span><span style="font-size:10px;padding:2px 6px;background:rgba(251,191,36,0.25);color:#fde68a;border-radius:6px;font-weight:600;">Warm Amber</span></div><div style="font-size:10.5px;color:#e2d9ce;line-height:1.35;">Lighter warm parchment canvas with desert dune terrain contours</div>' },
-  stars:   { style: 'background-color: #050811; background-image: radial-gradient(rgba(255,255,255,0.85) 1px, transparent 1px), radial-gradient(rgba(167,139,250,0.7) 1.5px, transparent 1.5px), radial-gradient(rgba(255,255,255,0.4) 1px, transparent 1px); background-size: 28px 28px, 44px 44px, 20px 20px; background-position: 0 0, 14px 14px, 7px 20px; border: 1px solid rgba(139,92,246,0.5); color: #a78bfa;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">👾 8-Bit Starfield Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(139,92,246,0.25);color:#c4b5fd;border-radius:6px;font-weight:600;">Twinkling Stars</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Deep-space retro star cluster with dynamic cosmic twinkle</div>' },
-  cyber:   { style: 'background-color: #060913; background-image: linear-gradient(rgba(6,182,212,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 100%, rgba(6,182,212,0.25), transparent 70%); background-size: 20px 20px, 20px 20px, 100% 100%; border: 1px solid rgba(6,182,212,0.5); color: #06b6d4;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌐 Cyber Perspective Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Neon Wireframe</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Tron-style luminous neon grid horizon overlay</div>' }
+  none:     { style: 'background: #0b0f19; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🎨 Canvas Background Color</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Clean Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Solid canvas with customized background tone</div>' },
+  tod:      { style: 'background: radial-gradient(circle at 20% 30%, rgba(255,215,0,0.5), transparent 50%), linear-gradient(180deg, #1d1836 0%, #7d3544 100%); border: 1px solid rgba(255,215,0,0.4); color: #fff;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌤️ Dynamic Time of Day</span><span style="font-size:10px;padding:2px 6px;background:rgba(245,158,11,0.25);color:#fbbf24;border-radius:6px;font-weight:600;">Live Solar Sky</span></div><div style="font-size:10.5px;color:rgba(255,255,255,0.85);line-height:1.35;">Real-time sun &amp; sky lighting synced to your clock</div>' },
+  invaders: { style: 'background-color: #050711; background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'88\' height=\'64\' viewBox=\'0 0 11 8\'%3E%3Cpath fill=\'%2306b6d4\' opacity=\'0.85\' d=\'M2,0h1v1h-1z M8,0h1v1h-1z M3,1h1v1h-1z M7,1h1v1h-1z M2,2h7v1h-7z M1,3h2v1h-2z M4,3h3v1h-3z M8,3h2v1h-2z M0,4h11v1h-11z M0,5h1v1h-1z M2,5h7v1h-7z M10,5h1v1h-1z M0,6h1v1h-1z M2,6h1v1h-1z M8,6h1v1h-1z M10,6h1v1h-1z M3,7h2v1h-2z M6,7h2v1h-2z\'/%3E%3C/svg%3E"); background-size: 88px 64px; border: 1px solid rgba(6,182,212,0.5); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">👾 Space Invaders 8-Bit</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Arcade Pixel</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Retro 8-bit space alien formation with marching arcade animation</div>' },
+  compass:  { style: 'background-color: #0b1220; background-image: radial-gradient(circle at center, transparent 28%, rgba(6,182,212,0.15) 29%, transparent 31%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 60px 60px, 30px 30px, 30px 30px; border: 1px solid rgba(6,182,212,0.4); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🧭 Compass Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Azimuth Map</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Navigational bearing rings, cardinal lines &amp; azimuth markers</div>' },
+  aurora:   { style: 'background: radial-gradient(ellipse at 25% 0%, rgba(74,222,128,0.35) 0%, transparent 60%), radial-gradient(ellipse at 80% 10%, rgba(6,182,212,0.3) 0%, transparent 55%), linear-gradient(180deg, #132238 0%, #0d1527 100%); border: 1px solid rgba(74,222,128,0.4); color: #86efac;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌌 Lighter Aurora</span><span style="font-size:10px;padding:2px 6px;background:rgba(74,222,128,0.25);color:#86efac;border-radius:6px;font-weight:600;">Northern Glow</span></div><div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;">Lighter ambient glow with luminous emerald &amp; cyan sky curtains</div>' },
+  cyber:    { style: 'background-color: #060913; background-image: linear-gradient(rgba(6,182,212,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 100%, rgba(6,182,212,0.25), transparent 70%); background-size: 20px 20px, 20px 20px, 100% 100%; border: 1px solid rgba(6,182,212,0.5); color: #06b6d4;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌐 Cyber Perspective Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Neon Wireframe</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Tron-style luminous neon grid horizon overlay</div>' }
 };
 
 var RENDER_MODE_PREVIEWS = {
@@ -94,6 +124,19 @@ var RENDER_MODE_PREVIEWS = {
   }
 };
 
+var BACKDROP_BG_PRESETS = [
+  { color: '#0b0f19', label: 'Deep Navy (Default)' },
+  { color: '#050508', label: 'Pure Obsidian' },
+  { color: '#000000', label: 'True Black' },
+  { color: '#0f172a', label: 'Slate Charcoal' },
+  { color: '#07150c', label: 'Dark Pine' },
+  { color: '#0e0918', label: 'Midnight Purple' },
+  { color: '#18080f', label: 'Deep Wine' },
+  { color: '#15120f', label: 'Warm Espresso' },
+  { color: '#04111f', label: 'Ocean Depths' },
+  { color: '#141414', label: 'Graphite' }
+];
+
 function _tintGetCurrent() {
   try {
     var saved = localStorage.getItem('pref_color_tint') || 'default';
@@ -117,6 +160,12 @@ function _backdropGetCurrent() {
   } catch (e) { return 'none'; }
 }
 
+function _backdropGetCustomColor() {
+  try {
+    return localStorage.getItem('pref_backdrop_custom_color') || '#0b0f19';
+  } catch (e) { return '#0b0f19'; }
+}
+
 function _renderGetCurrent() {
   try {
     return localStorage.getItem('pref_render_mode') || 'standard';
@@ -134,11 +183,67 @@ function _ensureGoogleFonts() {
   }
 }
 
-function _applyAllVisualSettings(tintId, backdropMode, renderMode) {
+function _buildSpaceInvadersGameHtml() {
+  return ''
+    + '<div class="space-invaders-game">'
+    + '<div class="si-hud">'
+    + '<div class="si-hud-col"><span class="si-hud-label">SCORE &lt;1&gt;</span><span class="si-hud-val">00980</span></div>'
+    + '<div class="si-hud-col"><span class="si-hud-label">HI-SCORE</span><span class="si-hud-val">09990</span></div>'
+    + '<div class="si-hud-col"><span class="si-hud-label">SCORE &lt;2&gt;</span><span class="si-hud-val">00000</span></div>'
+    + '</div>'
+    + '<div class="si-ufo-lane">'
+    + '<div class="si-ufo">'
+    + '<svg class="si-sprite si-sprite-ufo" viewBox="0 0 16 8" width="44" height="22"><path fill="#ef4444" d="M5,0h6v1h-6z M3,1h10v1h-10z M2,2h12v1h-12z M1,3h3v1h-3z M5,3h2v1h-2z M8,3h2v1h-2z M11,3h4v1h-4z M0,4h16v1h-16z M2,5h3v1h-3z M7,5h2v1h-2z M11,5h3v1h-3z M3,6h1v1h-1z M6,6h1v1h-1z M9,6h1v1h-1z M12,6h1v1h-1z M1,7h1v1h-1z M14,7h1v1h-1z"/></svg>'
+    + '<span class="si-ufo-score">?300?</span>'
+    + '</div>'
+    + '</div>'
+    + '<div class="si-fleet">'
+    + '<div class="si-row si-row-squid">'
+    + '<span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span><span class="si-alien si-squid"></span>'
+    + '</div>'
+    + '<div class="si-row si-row-crab">'
+    + '<span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span>'
+    + '</div>'
+    + '<div class="si-row si-row-crab">'
+    + '<span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span><span class="si-alien si-crab"></span>'
+    + '</div>'
+    + '<div class="si-row si-row-octopus">'
+    + '<span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span>'
+    + '</div>'
+    + '<div class="si-row si-row-octopus">'
+    + '<span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span><span class="si-alien si-octopus"></span>'
+    + '</div>'
+    + '</div>'
+    + '<div class="si-lasers">'
+    + '<div class="si-laser-player"></div>'
+    + '<div class="si-laser-alien si-bomb-1"></div>'
+    + '<div class="si-laser-alien si-bomb-2"></div>'
+    + '<div class="si-laser-alien si-bomb-3"></div>'
+    + '</div>'
+    + '<div class="si-bunkers">'
+    + '<div class="si-bunker"></div><div class="si-bunker"></div><div class="si-bunker"></div><div class="si-bunker"></div>'
+    + '</div>'
+    + '<div class="si-ground">'
+    + '<div class="si-cannon">'
+    + '<svg class="si-sprite" viewBox="0 0 13 8" width="40" height="24"><path fill="#22c55e" d="M6,0h1v1h-1z M5,1h3v1h-3z M5,2h3v1h-3z M1,3h11v1h-11z M0,4h13v1h-13z M0,5h13v1h-13z M0,6h13v1h-13z M0,7h13v1h-13z"/></svg>'
+    + '</div>'
+    + '<div class="si-footer-bar">'
+    + '<div class="si-lives"><span>3</span><div class="si-mini-cannon"></div><div class="si-mini-cannon"></div></div>'
+    + '<div class="si-credit">CREDIT 00</div>'
+    + '</div>'
+    + '</div>'
+    + '</div>';
+}
+
+function _applyAllVisualSettings(tintId, backdropMode, renderMode, customBgColor) {
+  customBgColor = customBgColor || _backdropGetCustomColor();
   try {
     localStorage.setItem('pref_color_tint', tintId);
     localStorage.setItem('pref_backdrop_mode', backdropMode);
     localStorage.setItem('pref_render_mode', renderMode);
+    if (customBgColor) {
+      localStorage.setItem('pref_backdrop_custom_color', customBgColor);
+    }
   } catch (_) { }
 
   var doc = document.documentElement;
@@ -146,7 +251,13 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode) {
   doc.setAttribute('data-backdrop', backdropMode);
   doc.setAttribute('data-render-mode', renderMode);
 
-  if (renderMode === 'pixel' || renderMode === 'crt-green') {
+  if (backdropMode === 'none' && customBgColor) {
+    doc.style.setProperty('--bg', customBgColor);
+  } else {
+    doc.style.removeProperty('--bg');
+  }
+
+  if (renderMode === 'pixel' || renderMode === 'crt-green' || backdropMode === 'invaders') {
     _ensureGoogleFonts();
   }
 
@@ -155,7 +266,7 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode) {
     window.globalRenderTimeOfDayBackdrop(new Date().getHours(), backdropMode === 'tod');
   }
 
-  // Handle SVG Backdrops (topo, stars, cyber)
+  // Handle SVG Backdrops (topo, stars, cyber, invaders)
   var existingBg = document.getElementById('td-svg-backdrop-container');
   if (backdropMode !== 'tod' && backdropMode !== 'none') {
     if (!existingBg) {
@@ -166,8 +277,15 @@ function _applyAllVisualSettings(tintId, backdropMode, renderMode) {
     }
     existingBg.setAttribute('data-svg-mode', backdropMode);
     existingBg.style.display = 'block';
+
+    if (backdropMode === 'invaders') {
+      existingBg.innerHTML = _buildSpaceInvadersGameHtml();
+    } else {
+      existingBg.innerHTML = '';
+    }
   } else if (existingBg) {
     existingBg.style.display = 'none';
+    existingBg.innerHTML = '';
   }
 }
 
@@ -209,15 +327,58 @@ function _tintBuildHtml(activeSubTab) {
       + '<div class="tint-list">' + swatches + '</div>'
       + '</div>';
   } else if (activeSubTab === 'backdrop') {
-    var backdropPills = BACKDROP_MODES.map(function (b) {
-      var active = b.id === currentBackdrop;
-      return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
-        + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + '</span>'
-        + '<span class="tint-pill-desc">' + b.desc + '</span>'
+    var currentCustomBg = _backdropGetCustomColor();
+    var bgSwatches = BACKDROP_BG_PRESETS.map(function (preset) {
+      var isActive = preset.color.toLowerCase() === currentCustomBg.toLowerCase();
+      return '<button type="button" class="tint-bg-swatch-btn' + (isActive ? ' active' : '') + '" data-bg-color="' + preset.color + '" title="' + preset.label + '" style="background: ' + preset.color + ';">'
+        + (isActive ? '<span class="tint-bg-check">✓</span>' : '')
         + '</button>';
     }).join('');
 
-    var initialBackdropPrev = BACKDROP_MODE_PREVIEWS[currentBackdrop] || BACKDROP_MODE_PREVIEWS.none;
+    var bgColorPickerSection = '<div class="tint-bg-picker-section" id="tint-bg-picker-section">'
+      + '<div class="tint-bg-picker-header">'
+      + '<span class="tint-bg-picker-title">Canvas Background Color</span>'
+      + '<span class="tint-bg-picker-subtitle" id="tint-bg-hex-preview" style="font-size:10px;color:var(--text-secondary,#94a3b8);font-family:monospace;">' + currentCustomBg + '</span>'
+      + '</div>'
+      + '<div class="tint-bg-presets-grid">' + bgSwatches + '</div>'
+      + '<div class="tint-bg-custom-row">'
+      + '<div class="tint-bg-color-wrapper" title="Pick custom color" style="background: ' + currentCustomBg + ';">'
+      + '<input type="color" class="tint-bg-color-input" id="tint-custom-bg-input" value="' + currentCustomBg + '" aria-label="Pick background color" />'
+      + '</div>'
+      + '<input type="text" class="tint-bg-hex-input" id="tint-custom-bg-hex" value="' + currentCustomBg + '" placeholder="#0b0f19" maxlength="7" spellcheck="false" aria-label="Hex color code" />'
+      + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background">Reset</button>'
+      + '</div>'
+      + '</div>';
+
+    var sectionsHtml = BACKDROP_SECTIONS.map(function (sec) {
+      var innerHtml = '';
+      if (sec.isCustomOnly) {
+        innerHtml = bgColorPickerSection;
+      } else {
+        var itemsHtml = sec.items.map(function (b) {
+          var active = b.id === currentBackdrop;
+          var badgeHtml = b.badge ? '<span class="tint-pill-badge">' + b.badge + '</span>' : '';
+          return '<button type="button" class="tint-pill-btn' + (active ? ' active' : '') + '" data-backdrop-id="' + b.id + '">'
+            + '<span class="tint-pill-title">' + b.icon + ' ' + b.label + ' ' + badgeHtml + '</span>'
+            + '<span class="tint-pill-desc">' + b.desc + '</span>'
+            + '</button>';
+        }).join('');
+        innerHtml = '<div class="tint-pills-row">' + itemsHtml + '</div>';
+      }
+
+      return '<div class="tint-backdrop-section" data-section-id="' + sec.id + '">'
+        + '<div class="tint-backdrop-section-header">'
+        + '<div class="tint-backdrop-section-title">' + sec.title + '</div>'
+        + '<div class="tint-backdrop-section-desc">' + sec.desc + '</div>'
+        + '</div>'
+        + innerHtml
+        + '</div>';
+    }).join('');
+
+    var initialBackdropPrev = (currentBackdrop === 'none')
+      ? { style: 'background: ' + currentCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🎨 Canvas Background Color</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Clean Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Solid canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + currentCustomBg + '</code></div>' }
+      : (BACKDROP_MODE_PREVIEWS[currentBackdrop] || BACKDROP_MODE_PREVIEWS.none);
+
     var backdropPreviewCard = '<div class="tod-buckets"><div class="tod-buckets-title">Atmosphere Live Preview</div>'
       + '<div class="tint-single-preview" id="tint-single-preview" style="' + initialBackdropPrev.style + '">'
       + initialBackdropPrev.html
@@ -225,8 +386,8 @@ function _tintBuildHtml(activeSubTab) {
 
     bodyContent = ''
       + '<div class="tint-subtab-view">'
-      + '<div class="tint-intro">Select ambient background atmosphere and dynamic sky effects.</div>'
-      + '<div class="tint-pills-row">' + backdropPills + '</div>'
+      + '<div class="tint-intro">Select ambient background atmosphere and dynamic sky effects grouped by type.</div>'
+      + sectionsHtml
       + backdropPreviewCard
       + '</div>';
   } else if (activeSubTab === 'render') {
@@ -265,7 +426,7 @@ function colorTintPanelMount(slotEl) {
   slotEl.innerHTML = _tintBuildHtml(activeTab);
 
   // Apply saved initial values
-  _applyAllVisualSettings(_tintGetCurrent(), _backdropGetCurrent(), _renderGetCurrent());
+  _applyAllVisualSettings(_tintGetCurrent(), _backdropGetCurrent(), _renderGetCurrent(), _backdropGetCustomColor());
 
   // Wire Sub-Tab Bar
   slotEl.querySelectorAll('[data-subtab]').forEach(function (tabBtn) {
@@ -282,7 +443,8 @@ function colorTintPanelMount(slotEl) {
       var tintId = btn.getAttribute('data-tint-id');
       var curBackdrop = _backdropGetCurrent();
       var curRender = _renderGetCurrent();
-      _applyAllVisualSettings(tintId, curBackdrop, curRender);
+      var curCustomBg = _backdropGetCustomColor();
+      _applyAllVisualSettings(tintId, curBackdrop, curRender, curCustomBg);
 
       slotEl.querySelectorAll('[data-tint-id]').forEach(function (b) {
         b.setAttribute('aria-pressed', 'false');
@@ -313,21 +475,105 @@ function colorTintPanelMount(slotEl) {
     prevEl.innerHTML = prevData.html;
   }
 
+  // Wire Custom Background Color Controls
+  var bgSection = slotEl.querySelector('#tint-bg-picker-section');
+  var colorInput = slotEl.querySelector('#tint-custom-bg-input');
+  var hexInput = slotEl.querySelector('#tint-custom-bg-hex');
+  var hexPreview = slotEl.querySelector('#tint-bg-hex-preview');
+  var resetBtn = slotEl.querySelector('#tint-custom-bg-reset');
+
+  function _applyBgColor(newColor) {
+    if (!newColor || !newColor.startsWith('#')) return;
+    var curTint = _tintGetCurrent();
+    var curRender = _renderGetCurrent();
+    _applyAllVisualSettings(curTint, 'none', curRender, newColor);
+
+    if (colorInput) colorInput.value = newColor;
+    if (hexInput) hexInput.value = newColor;
+    if (hexPreview) hexPreview.textContent = newColor;
+    var colorWrapper = slotEl.querySelector('.tint-bg-color-wrapper');
+    if (colorWrapper) colorWrapper.style.background = newColor;
+
+    // Update preset swatches
+    slotEl.querySelectorAll('[data-bg-color]').forEach(function (swatch) {
+      var swatchColor = swatch.getAttribute('data-bg-color');
+      var isAct = swatchColor.toLowerCase() === newColor.toLowerCase();
+      swatch.classList.toggle('active', isAct);
+      swatch.innerHTML = isAct ? '<span class="tint-bg-check">✓</span>' : '';
+    });
+
+    // Update preview if in none mode
+    var prevEl = slotEl.querySelector('#tint-single-preview');
+    if (prevEl && _backdropGetCurrent() === 'none') {
+      prevEl.setAttribute('style', 'background: ' + newColor + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;');
+      prevEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + newColor + '</code></div>';
+    }
+  }
+
+  slotEl.querySelectorAll('[data-bg-color]').forEach(function (swatch) {
+    swatch.addEventListener('click', function () {
+      var col = swatch.getAttribute('data-bg-color');
+      _applyBgColor(col);
+    });
+  });
+
+  if (colorInput) {
+    colorInput.addEventListener('input', function () {
+      _applyBgColor(colorInput.value);
+    });
+  }
+
+  if (hexInput) {
+    hexInput.addEventListener('input', function () {
+      var val = hexInput.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(val) || /^#[0-9a-fA-F]{3}$/.test(val)) {
+        _applyBgColor(val);
+      }
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      _applyBgColor('#0b0f19');
+    });
+  }
+
   // Wire Backdrop Clicks & Hover
   slotEl.querySelectorAll('[data-backdrop-id]').forEach(function (btn) {
     var bId = btn.getAttribute('data-backdrop-id');
     btn.addEventListener('click', function () {
       var curTint = _tintGetCurrent();
       var curRender = _renderGetCurrent();
-      _applyAllVisualSettings(curTint, bId, curRender);
+      var curCustomBg = _backdropGetCustomColor();
+      _applyAllVisualSettings(curTint, bId, curRender, curCustomBg);
 
       slotEl.querySelectorAll('[data-backdrop-id]').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
-      _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
+
+      if (bgSection) {
+        bgSection.style.display = (bId === 'none') ? 'block' : 'none';
+      }
+
+      if (bId === 'none') {
+        _updateSinglePreview({
+          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
+          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
+        });
+      } else {
+        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
+      }
     });
 
     btn.addEventListener('mouseenter', function () {
-      _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
+      if (bId === 'none') {
+        var curCustomBg = _backdropGetCustomColor();
+        _updateSinglePreview({
+          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
+          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
+        });
+      } else {
+        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[bId]);
+      }
     });
   });
 
@@ -335,7 +581,15 @@ function colorTintPanelMount(slotEl) {
   if (backdropPillsRow && activeTab === 'backdrop') {
     backdropPillsRow.addEventListener('mouseleave', function () {
       var curB = _backdropGetCurrent();
-      _updateSinglePreview(BACKDROP_MODE_PREVIEWS[curB]);
+      if (curB === 'none') {
+        var curCustomBg = _backdropGetCustomColor();
+        _updateSinglePreview({
+          style: 'background: ' + curCustomBg + '; border: 1px solid rgba(255,255,255,0.12); color: #f8fafc;',
+          html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⬛ Static Ambient Canvas</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.08);color:#94a3b8;border-radius:6px;font-weight:600;">Custom Tint</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Obsidian canvas with selected custom background: <code style="color:var(--accent,#06b6d4);">' + curCustomBg + '</code></div>'
+        });
+      } else {
+        _updateSinglePreview(BACKDROP_MODE_PREVIEWS[curB]);
+      }
     });
   }
 
@@ -345,7 +599,8 @@ function colorTintPanelMount(slotEl) {
     btn.addEventListener('click', function () {
       var curTint = _tintGetCurrent();
       var curBackdrop = _backdropGetCurrent();
-      _applyAllVisualSettings(curTint, curBackdrop, rId);
+      var curCustomBg = _backdropGetCustomColor();
+      _applyAllVisualSettings(curTint, curBackdrop, rId, curCustomBg);
 
       slotEl.querySelectorAll('[data-render-id]').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');

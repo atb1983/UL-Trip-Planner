@@ -54,7 +54,6 @@
 // from the completion count at mount + on every state change.
 var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
-  <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span id="td-draft-pill-text" data-i18n="designer.header.draftSaved">Draft saved</span></span>
   <div class="row1">
     <div class="peak" aria-hidden="true">🌍</div>
     <div class="td-header-content">
@@ -113,35 +112,67 @@ var PRESETS_BANNER_TEMPLATE = `
 // Preset-first starting-point gate — shown above the form sections until
 // the user picks a starting point (Surprise Me / a suggested trip / Custom).
 // tdSetStartingPoint() toggles gate.hidden + the sections' hidden attribute.
-var TD_PRESET_GATE_TEMPLATE = `
-<div class="td-preset-gate" id="td-preset-gate" role="status" aria-live="polite">
-  <span class="td-preset-gate-icon" aria-hidden="true">🎯</span>
-  <div class="td-preset-gate-text">
-    <span class="td-preset-gate-title" data-i18n="designer.gate.title">Pick a starting point</span>
-    <span class="td-preset-gate-sub" data-i18n="designer.gate.sub">Choose a quick trip above, get a surprise idea, or build from scratch with Custom.</span>
-  </div>
-</div>
-`;
+// Set the Quick Presets banner collapsed/expanded programmatically. Toggles
+// the .collapsed class + aria-expanded and persists the state so the next
+// mount can restore it. Used after a starting-point pick (the banner steps
+// aside to give the form room) and on Reset (back to the starting-point
+// gate with the choices visible again).
+function tdSetPresetsBanner(canvasEl, collapsed) {
+  if (!canvasEl) return;
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  var toggle = canvasEl.querySelector('#td-presets-toggle');
+  if (!banner || !toggle) return;
+  var collapsedState = !!collapsed;
+  toggle.setAttribute('aria-expanded', collapsedState ? 'false' : 'true');
+  banner.classList.toggle('collapsed', collapsedState);
+  // Picking a starting point collapses the banner — the Reset attention
+  // flash has served its purpose, drop it so the hint can't linger.
+  if (collapsedState && banner.classList) banner.classList.remove('td-presets-attention');
+  // CSS rotation on .collapsed handles the visual toggle
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('td_presets_collapsed', collapsedState ? 'true' : '');
+    }
+  } catch (_) {}
+}
+
+// How long the post-Reset Quick Presets flash stays visible before the
+// attention class self-clears (matches the 3× 1.1s tdPresetsFlash pulses
+// plus a small buffer so the last frame is not cut short).
+var TD_PRESETS_FLASH_MS = 3600;
+
+// After Reset: return the user to the top of the designer and pulse the
+// Quick Presets banner for a few seconds so they see the (A) starting-
+// point gate is the next interaction (pick a preset / Custom / Surprise).
+function tdFlashPresetsBanner(canvasEl) {
+  if (!canvasEl) return;
+  // Scroll the whole designer back into view — the Reset CTA lives in the
+  // pinned sticky bar, so the top of the form is usually off-screen.
+  var view = canvasEl.querySelector('#tripdesigner-view') || canvasEl;
+  try { view.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+    try { view.scrollIntoView(); } catch (__) {}
+  }
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  if (!banner || !banner.classList) return;
+  banner.classList.add('td-presets-attention');
+  // Orphan-timer safety (mirrors the reveal-flash pattern): never mutate a
+  // node that has already been collected from the DOM mid-flash.
+  if (banner._tdPresetsFlashTimer) clearTimeout(banner._tdPresetsFlashTimer);
+  banner._tdPresetsFlashTimer = setTimeout(function () {
+    if (banner.isConnected !== false && banner.classList) {
+      banner.classList.remove('td-presets-attention');
+    }
+  }, TD_PRESETS_FLASH_MS);
+}
 
 // Collapse/expand the presets banner chip row. Updates the chevron,
 // persists the state to localStorage, and sets the banner's collapsed
 // class for CSS transitions.
 function tdTogglePresetsBanner(canvasEl) {
   if (!canvasEl) return;
-  var banner = canvasEl.querySelector('#td-presets-banner');
   var toggle = canvasEl.querySelector('#td-presets-toggle');
-  var body = canvasEl.querySelector('#td-presets');
-  if (!banner || !toggle || !body) return;
-  var isExpanded = toggle.getAttribute('aria-expanded') === 'true';
-  var nextExpanded = !isExpanded;
-  toggle.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
-  banner.classList.toggle('collapsed', !nextExpanded);
-  // CSS rotation on .collapsed handles the visual toggle
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('td_presets_collapsed', nextExpanded ? '' : 'true');
-    }
-  } catch (_) {}
+  if (!toggle) return;
+  tdSetPresetsBanner(canvasEl, toggle.getAttribute('aria-expanded') !== 'false');
 }
 
 // Restore the collapsed state of the presets banner from localStorage.
@@ -257,32 +288,52 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start">
-          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
+          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false" aria-haspopup="dialog">⚙️ CUSTOM</button>
           <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
           <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
           <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
           <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
         </div>
+        <!-- Inline canonical Date + Time pickers (replaces the old right-side
+             timing drawer). Shown when the ⚙️ CUSTOM start chip is tapped;
+             the host footer mirrors the mockup's combined Cancel/✓ Apply. -->
+        <div class="td-inline-picker" id="td-inline-start-picker" hidden>
+          <div class="td-inline-combined">
+            <div class="td-inline-cal" id="td-inline-date-host"></div>
+            <div class="td-inline-time" id="td-inline-time-host"></div>
+          </div>
+          <div class="td-inline-footer">
+            <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-inline-start-cancel">Cancel</button>
+            <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-inline-start-apply">✓ Apply</button>
+          </div>
+        </div>
       </div>
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration">
-          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false">⚙️ CUSTOM</button>
+          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false" aria-haspopup="dialog">⚙️ CUSTOM</button>
           <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-duration-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
         </div>
-      </div>          <div class="td-when-summary" data-open-timing>
-  <span class="td-when-start" data-bind="when-start">—</span>
-  <span class="td-when-sep">·</span>
-  <span class="td-when-duration" data-bind="when-duration">—</span>
-  <span class="td-when-sep">·</span>
-  <span class="td-when-relative" data-bind="when-relative">—</span>
-  <span class="td-pill-chevron" aria-hidden="true">▸</span>
-</div>
+        <!-- Inline canonical Duration picker (mockup 1:1). Shown when the
+             ⚙️ CUSTOM duration chip is tapped; Confirm applies, Cancel
+             dismisses without changing the duration. -->
+        <div class="td-inline-picker" id="td-inline-duration-picker" hidden>
+          <div id="td-inline-duration-host"></div>
+        </div>
+      </div>
+      <div class="td-when-summary" id="td-when-summary" data-open-timing>
+        <span class="td-when-start" data-bind="when-start">—</span>
+        <span class="td-when-sep">·</span>
+        <span class="td-when-duration" data-bind="when-duration">—</span>
+        <span class="td-when-sep">·</span>
+        <span class="td-when-relative" data-bind="when-relative">—</span>
+        <span class="td-pill-chevron" aria-hidden="true">▸</span>
+      </div>
     </div>
   </section>
   `;
@@ -344,120 +395,6 @@ var WHO_TEMPLATE = `
   </section>
   `;
 
-  // 15-min step options for the custom start-time picker (00:00 → 23:45).
-  var TD_TIME_OPTIONS_HTML = (function () {
-    var parts = [];
-    for (var h = 0; h < 24; h++) {
-      for (var m = 0; m < 60; m += 15) {
-        var hh = h < 10 ? '0' + h : '' + h;
-        var mm = m === 0 ? '00' : '' + m;
-        parts.push('<button type="button" class="td-time-picker-opt" data-time="' + hh + ':' + mm + '">' + hh + ':' + mm + '</button>');
-      }
-    }
-    return parts.join('');
-  })();
-
-  // Timing panel — single-scroll right drawer for date + duration customization.
-  var TIMING_PANEL_TEMPLATE = `
-  <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true" hidden>
-    <header class="td-picker-head">
-      <span class="td-picker-title">Trip Timing</span>
-      <button type="button" class="td-picker-close" aria-label="Close timing panel" title="Close">✕</button>
-    </header>
-
-    <div class="td-picker-body">
-      <div class="td-timing-start">
-        <label class="td-field-label">Start Date</label>
-        <div class="td-datetime-wrap">
-          <span class="cal-ico">📅</span>
-          <input type="date" id="td-panel-start-date" class="td-form-input td-datetime-input">
-        </div>
-
-        <label class="td-field-label">Start Time</label>
-        <div class="td-time-chips" id="td-time-chips" role="radiogroup" aria-label="Start time">
-          <button type="button" class="td-time-chip" data-time="06:00" role="radio" aria-checked="false">🌅 Dawn</button>
-          <button type="button" class="td-time-chip active" data-time="08:00" role="radio" aria-checked="true">☀️ Morning</button>
-          <button type="button" class="td-time-chip" data-time="12:00" role="radio" aria-checked="false">🌞 Midday</button>
-          <button type="button" class="td-time-chip" data-time="15:00" role="radio" aria-checked="false">🌇 Afternoon</button>
-          <button type="button" class="td-time-chip" data-time="18:00" role="radio" aria-checked="false">🌆 Sunset</button>
-          <button type="button" class="td-time-chip td-time-custom" data-time="custom" role="radio" aria-checked="false">⌨️ Custom</button>
-        </div>
-        <div class="td-time-custom-wrap" id="td-time-custom-wrap" hidden>
-          <div class="td-time-picker" id="td-time-picker">
-            <button type="button" class="td-time-picker-btn" id="td-time-picker-btn" aria-haspopup="true" aria-expanded="false" aria-label="Pick a start time">
-              <span class="td-time-picker-ico" aria-hidden="true">🕐</span>
-              <span class="td-time-picker-val" id="td-time-picker-val">08:00</span>
-              <span class="td-time-picker-caret" aria-hidden="true">▾</span>
-            </button>
-            <div class="td-time-picker-menu" id="td-time-picker-menu" hidden="hidden">
-              <div class="td-time-picker-grid" id="td-time-picker-grid">${TD_TIME_OPTIONS_HTML}</div>
-              <div class="td-time-picker-free">
-                <span class="td-time-picker-free-ico" aria-hidden="true">⌨️</span>
-                <input type="time" id="td-panel-start-time" class="td-time-picker-native" step="900" value="08:00" aria-label="Enter a custom start time">
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Hidden combined ISO input for backward JS compat -->
-        <input type="hidden" id="td-panel-start">
-      </div>
-
-      <div class="td-daylight-glance">
-        <div class="dg-title">☀️ Daylight Outlook</div>
-        <div class="dg-grid">
-          <div class="dg-item"><span class="lbl">Sunrise</span><span class="val" data-bind="daylight-sunrise">—</span></div>
-          <div class="dg-item"><span class="lbl">Sunset</span><span class="val" data-bind="daylight-sunset">—</span></div>
-          <div class="dg-item full"><span class="lbl">Daylight left</span><span class="val accent" data-bind="daylight-duration">—</span></div>
-        </div>
-      </div>
-
-      <!-- Quick Duration Pick: preset chips below daylight glance -->
-      <div class="td-duration-quick-pick" id="td-duration-quick-pick">
-        <div class="td-duration-quick-label">⏱ Set Duration</div>
-        <div class="td-duration-quick-chips" role="group" aria-label="Quick duration">
-          <button type="button" class="td-duration-chip" data-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
-          <button type="button" class="td-duration-chip" data-days="1" aria-pressed="false">🥾 Day Trip</button>
-          <button type="button" class="td-duration-chip" data-days="2" aria-pressed="false">⛺ Weekend</button>
-          <button type="button" class="td-duration-chip" data-days="3" aria-pressed="false">🏔️ 3-Day</button>
-          <button type="button" class="td-duration-chip" data-days="custom" aria-pressed="false">🎯 Custom</button>
-        </div>
-      </div>
-
-      <div class="td-timing-duration">
-        <label class="td-field-label" for="td-panel-slider-range">Duration</label>
-        <div class="td-slider-box">
-          <div class="td-slider-row">
-            <span class="td-duration-hero-val" id="td-panel-duration-val">4d</span>
-            <span class="td-duration-hero-lbl" id="td-panel-duration-lbl">Multi-Day Trek</span>
-          </div>
-          <div class="td-slider-range-wrap">
-            <input type="range" id="td-panel-slider-range" class="td-native-slider-range" min="0.25" max="14" step="0.5" value="0.25" aria-label="Trip duration slider">
-            <div id="td-panel-slider" class="td-slider td-slider-visual" role="slider" aria-valuemin="0.25" aria-valuemax="14" aria-valuenow="0.25" aria-label="Trip duration in days" tabindex="0">
-              <div class="fill" id="td-panel-slider-fill" style="width: 0%;"></div>
-              <div class="thumb" id="td-panel-slider-thumb" style="left: 0%;"></div>
-            </div>
-          </div>
-          <div class="slider-range-ticks" id="td-panel-ticks">
-            <span class="tick" data-val="0.25">¼d</span>
-            <span class="tick" data-val="0.5">½d</span>
-            <span class="tick" data-val="1">1d</span>
-            <span class="tick" data-val="2">2d</span>
-            <span class="tick" data-val="3">3d</span>
-            <span class="tick" data-val="5">5d</span>
-            <span class="tick" data-val="7">7d</span>
-            <span class="tick" data-val="14">14d</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <footer class="td-custom-pack-actions">
-      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-timing-cancel">Cancel</button>
-      <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-timing-save">✓ Apply</button>
-    </footer>
-  </aside>
-`;
 
 
 
@@ -487,7 +424,7 @@ var MAP_PREVIEW_TEMPLATE = `
 `;
 
 var SUMMARY_TEMPLATE = `
-<div class="td-insp-card">
+<div class="td-summary-card td-insp-card">
   <div class="td-insp-head">
     <div class="h">
       <span class="emoji" aria-hidden="true">📋</span>
@@ -496,33 +433,40 @@ var SUMMARY_TEMPLATE = `
     <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin">
       <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
       <span class="sr-status" data-bind="insp-sum-origin">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
       <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance">
       <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
       <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">
       <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
       <span class="sr-status" data-bind="insp-sum-activity">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="crew" tabindex="0" role="button" aria-label="Edit crew">
       <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
       <span class="sr-status" data-bind="insp-sum-crew">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="start" tabindex="0" role="button" aria-label="Edit start">
       <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
       <span class="sr-status" data-bind="insp-sum-start">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete">
+    <div class="td-insp-summary-row incomplete" data-field="duration" tabindex="0" role="button" aria-label="Edit duration">
       <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-status" data-bind="insp-sum-duration">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
   </div>
 </div>
@@ -696,7 +640,6 @@ var    TRIPDESIGNER_TEMPLATE =
         '<div class="td-canvas-grid">' +
           PRESETS_BANNER_TEMPLATE +
           '<div class="td-canvas-forms">' +
-        TD_PRESET_GATE_TEMPLATE +
         WHERE_TEMPLATE +
         WHAT_TEMPLATE +
         WHO_TEMPLATE +
@@ -705,7 +648,10 @@ var    TRIPDESIGNER_TEMPLATE =
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
             '<span class="td-sticky-label" data-i18n="designer.sticky.label">Create your trip</span>' +
-            '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
+            '<div class="td-sticky-actions">' +
+              '<button type="button" class="td-sticky-reset" id="td-btn-reset" data-i18n="designer.action.reset" data-i18n-aria-label="designer.action.reset">↺ Reset</button>' +
+              '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
+            '</div>' +
           '</div>' +
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
@@ -719,7 +665,6 @@ var    TRIPDESIGNER_TEMPLATE =
     '</div>' +
   '</div>' +
   LOCATION_PICKER_TEMPLATE +
-  TIMING_PANEL_TEMPLATE +
   CUSTOM_PACK_PANEL_TEMPLATE;
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
@@ -809,6 +754,9 @@ var TD_STICKY_DEPLOY_KEY = 'td_sticky_deploy';
 // _getIntensityIndicator: walk→1/low, hike→2/mod, run→3/high, cycle→3/high).
 // Any activity string stored in state that is NOT a key here is treated
 // as 'hike'/'mod' for safety (the picker can only emit these 4 values).
+// Surprise Me MIX gate (user request): ~1 in 4 surprises reuses the
+// user's most-used activity from trip history instead of the preset's own.
+var SURPRISE_FAVORITE_CHANCE = 0.25;
 var ACTIVITY_INTENSITY = {
   walk:  'low',
   hike:  'mod',
@@ -898,28 +846,38 @@ function tdFilterPresets(canvasEl) {
       tdSetActive(customBtn, true);
       // Preset-first: reverting to Custom reveals the form for full control.
       tdSetStartingPoint(canvasEl, true, {
-        expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
+        expand: TD_FORM_SECTION_IDS.slice(),
+        attention: false
       });
     }
   }
 }
 
-// ── Preset-first starting-point gate ──────────────────────────────────
-// The form sections are hidden behind a "Pick a starting point" gate until
-// the user chooses a preset (Surprise Me / suggested) or Custom. The gate
-// re-appears on Reset. A restored draft (mid-creation) bypasses the gate
-// on mount so in-progress work is never hidden.
+// ── Progressive-disclosure starting point ─────────────────────────────
+// On a fresh mount NO starting point is chosen: the form renders as a
+// compact numbered roadmap with every section body collapsed so the user
+// isn't overwhelmed with options. Picking a starting point (Surprise Me /
+// suggested / Custom) or restoring a draft expands the relevant sections.
+// The roadmap re-appears on Reset. In-progress work is never hidden.
 var tdStartingPointChosen = false;
-// The five collapsible form sections hidden behind the gate. Queried by id
-// (not by class) so the gate works in the sandboxed test DOM too.
-var TD_GATE_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+// The five collapsible form sections. Queried by id (not by class) so the
+// collapsed-state toggle works in the sandboxed test DOM too.
+var TD_FORM_SECTION_IDS = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
+
+// True while the starting point was chosen via a preset/Surprise (not
+// Custom): still-missing required sections get the amber attention
+// highlight so the user sees exactly what to fill next. Custom = full
+// manual control (no nagging); a fresh/Reset roadmap has nothing to call
+// out yet, so attention is off there too.
+var tdAttentionEnabled = false;
 
 /**
- * Content heuristic for the preset-first gate. True when the form holds
- * explicit user work — NOT the mount's auto-seeded defaults (activity
- * 'walk', crew 'solo'/'alex', tripName 'Outing', home-location origin,
- * 'now' start date, 0.25d duration). Used on mount (a restored draft
- * bypasses the gate) and by tdLoadMostRecentDraft (Resume lifts it).
+ * Content heuristic for the progressive-disclosure starting point. True
+ * when the form holds explicit user work — NOT the mount's auto-seeded
+ * defaults (activity blank, crew 'solo'/'alex', tripName 'Outing',
+ * home-location origin, 'now' start date, 0.25d duration). Used on mount
+ * (a restored draft expands the roadmap) and by tdLoadMostRecentDraft
+ * (Resume expands it).
  */
 function tdHasFormContent(state) {
   if (!state) return false;
@@ -932,7 +890,7 @@ function tdHasFormContent(state) {
     state.notes ||
     (typeof state.distance === 'number' && state.distance > 0) ||
     (state.destinations && state.destinations.length) ||
-    (state.activity && state.activity !== 'walk') ||
+    (state.activity) ||
     (state.tripName && state.tripName !== 'Outing' && state.tripName !== tdAutoTripName) ||
     (state.crew && state.crew !== 'solo' && state.crew !== 'alex') ||
     (state.origin && state.origin !== 'My Location' &&
@@ -947,20 +905,125 @@ function tdHasFormContent(state) {
 function tdSetStartingPoint(canvasEl, chosen, opts) {
   if (!canvasEl) return;
   tdStartingPointChosen = !!chosen;
-  var gate = canvasEl.querySelector('#td-preset-gate');
-  if (gate) gate.hidden = tdStartingPointChosen;
-  for (var i = 0; i < TD_GATE_SECTION_IDS.length; i++) {
-    var sec = canvasEl.querySelector(TD_GATE_SECTION_IDS[i]);
-    if (sec) sec.hidden = !tdStartingPointChosen;
-  }
-  if (tdStartingPointChosen && opts && opts.expand) {
-    for (var j = 0; j < opts.expand.length; j++) {
-      var secEl = canvasEl.querySelector(opts.expand[j]);
-      if (secEl) secEl.classList.remove('collapsed');
+  // Attention highlighting only makes sense after a preset/Surprise pick
+  // (opts.attention): the reveal flow expands + highlights the sections
+  // whose required fields are still missing. Custom / fresh roadmap /
+  // Reset pass attention:false (or omit it).
+  tdAttentionEnabled = !!(opts && opts.attention);
+  for (var i = 0; i < TD_FORM_SECTION_IDS.length; i++) {
+    var sec = canvasEl.querySelector(TD_FORM_SECTION_IDS[i]);
+    if (!sec) continue;
+    if (!tdStartingPointChosen) {
+      // Compact roadmap: no starting point chosen yet — collapse every
+      // section body so the form reads as a numbered overview.
+      sec.classList.add('collapsed');
+    } else if (opts && opts.expand && opts.expand.indexOf(TD_FORM_SECTION_IDS[i]) !== -1) {
+      // Reveal exactly the sections the chosen starting point filled.
+      sec.classList.remove('collapsed');
     }
   }
-  // Keep the sticky deploy-bar hint honest about the gate state.
+  // Fresh roadmap / Reset (no starting point) also dismisses any open
+  // inline canonical pickers — they live inside the collapsed section.
+  if (!tdStartingPointChosen) {
+    tdCloseInlineStartPicker(canvasEl);
+    tdCloseInlineDurationPicker(canvasEl);
+    // Reset also exits the quick-preset full-width layout: the preset pick
+    // adds .preset-active (forms column hidden, side panel full-width).
+    // Leaving it on after Reset keeps the invisible forms column's grid
+    // height — which reads as a big dead gap where the collapsed roadmap
+    // should be. Return to the 2-column roadmap layout instead.
+    var roadmapGrid = canvasEl.querySelector('.td-canvas-grid');
+    if (roadmapGrid && roadmapGrid.classList) roadmapGrid.classList.remove('preset-active');
+  }
+  // Keep the When summary bar in step with the seeded values (mount with a
+  // draft, preset fills, Reset) — no timing-panel input exists to mirror.
+  tdRefreshWhenSummary(canvasEl);
+  // tdRefreshCompletion re-syncs the attention classes at its top, so no
+  // separate call is needed here.
+  // Keep the sticky deploy-bar hint honest about the starting-point state.
   tdRefreshCompletion(canvasEl, tdGetState());
+}
+
+/** Map a required form field to its collapsible section selector. */
+function tdRequiredSectionForField(field) {
+  if (field === 'origin' || field === 'destination') return '#td-sec-where';
+  if (field === 'activity') return '#td-sec-what';
+  if (field === 'crew') return '#td-sec-who';
+  if (field === 'startDate' || field === 'durationDays') return '#td-sec-when';
+  return null;
+}
+
+/** List the active required fields still missing from state (same filled
+ *  rules as tdRequiredComplete). */
+function tdMissingRequiredFields(state) {
+  var missing = [];
+  if (!state) return missing;
+  var req = tdGetActiveRequiredFields();
+  for (var i = 0; i < req.length; i++) {
+    var f = req[i];
+    var v = state[f];
+    var filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : !!v;
+    if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
+      filled = false;
+    }
+    if (!filled) missing.push(f);
+  }
+  return missing;
+}
+
+/** Toggle the amber .td-sec-needs-attention highlight on the sections that
+ *  still hold missing required fields. No-op while attention is disabled
+ *  (fresh roadmap, Custom, Reset). Runs on every completion refresh so the
+ *  highlight clears the moment a field is filled. */
+function tdRefreshRequiredAttention(canvasEl, state) {
+  if (!canvasEl) return;
+  var missing = tdAttentionEnabled ? tdMissingRequiredFields(state) : [];
+  var missingSet = {};
+  for (var i = 0; i < missing.length; i++) {
+    var sec = tdRequiredSectionForField(missing[i]);
+    if (sec) missingSet[sec] = true;
+  }
+  for (var j = 0; j < TD_FORM_SECTION_IDS.length; j++) {
+    var secEl = canvasEl.querySelector(TD_FORM_SECTION_IDS[j]);
+    if (!secEl || !secEl.classList) continue;
+    secEl.classList.toggle('td-sec-needs-attention', !!missingSet[TD_FORM_SECTION_IDS[j]]);
+  }
+}
+
+/** After a preset/Surprise pick: expand the sections whose required fields
+ *  the preset did not fill, highlight them (amber), and scroll the first
+ *  one into view. Filled sections stay collapsed — their values already
+ *  landed in the Trip Summary card (A1 of the preset-first flow). */
+function tdRevealMissingRequired(canvasEl, state) {
+  if (!canvasEl) return;
+  var missing = tdMissingRequiredFields(state);
+  var missingSecs = [];
+  for (var i = 0; i < missing.length; i++) {
+    var sec = tdRequiredSectionForField(missing[i]);
+    if (sec && missingSecs.indexOf(sec) === -1) missingSecs.push(sec);
+  }
+  var first = null;
+  for (var j = 0; j < missingSecs.length; j++) {
+    var secEl = canvasEl.querySelector(missingSecs[j]);
+    // Skip plugin-hidden sections (e.g. Who when adventureTeam is off).
+    if (!secEl || (secEl.style && secEl.style.display === 'none')) continue;
+    secEl.classList.remove('collapsed');
+    if (!first) first = secEl;
+  }
+  tdRefreshRequiredAttention(canvasEl, state);
+  if (first) {
+    try { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+      try { first.scrollIntoView(); } catch (__) {}
+    }
+    first.classList.add('td-section-flash');
+    // Orphan-timer safety (mirrors handleResetClick): never mutate a node
+    // that has already been collected from the DOM mid-flash.
+    setTimeout(function () {
+      if (first && first.isConnected !== false && first.classList) {
+        first.classList.remove('td-section-flash');
+      }
+    }, 1300);
+  }
 }
 
 /**
@@ -997,11 +1060,12 @@ function tdRestoreLastPreset(canvasEl) {
   btn.classList.add('td-preset-restored');
   tdApplyPreset(canvasEl, savedId);
 
-  // Preset-first: a restored preset is a starting point — reveal the form
-  // and expand the sections it touches so the defaults are visible.
-  tdSetStartingPoint(canvasEl, true, {
-    expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
-  });
+  // Preset-first: a restored preset is a starting point — values land in
+  // state + summary; missing required sections expand with the amber
+  // attention highlight (same reveal as a fresh preset pick).
+  tdSetStartingPoint(canvasEl, true, { expand: [], attention: true });
+  tdRevealMissingRequired(canvasEl, tdGetState());
+  tdSetPresetsBanner(canvasEl, true);
   return true;
 }
 
@@ -1089,6 +1153,9 @@ function tdRenderSuggestedPresets(canvasEl) {
         tdSetActive(btnRef, true);
 
         var state = tdGetState();
+        // A suggested chip supplies an explicit trip name → auto-naming may
+        // resume (Reset's blank-slate suppression ends here).
+        tdAutoNameDisabled = false;
         state.activity = suggest.activity;
         state.destination = suggest.dest;
         state.durationDays = suggest.durationDays;
@@ -1124,6 +1191,12 @@ function tdRenderSuggestedPresets(canvasEl) {
           tdSetDuration(canvasEl, suggest.durationDays);
         }
 
+        // Set a smart start date for the preset (user request): day trip →
+        // today at sunrise; weekend → Saturday at sunrise (or NOW on the
+        // weekend); 3-day → Friday; 5-day → Monday.
+        state.startDate = tdStartISOForPreset(suggest.durationDays);
+        if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(canvasEl);
+
         // Set crew.
         if (typeof tdRenderCrewMembers === 'function') {
           tdRenderCrewMembers(canvasEl, suggest.crew);
@@ -1157,11 +1230,14 @@ function tdRenderSuggestedPresets(canvasEl) {
         if (typeof tdScheduleInspectorRefresh === 'function') {
           tdScheduleInspectorRefresh(canvasEl);
         }
-        // Preset-first: a suggested trip is a starting point — reveal the
-        // form and expand the sections it filled so defaults are visible.
-        tdSetStartingPoint(canvasEl, true, {
-          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
-        });
+        // Preset-first: a suggested trip is a starting point — the values
+        // land in state + the Trip Summary card, and any still-missing
+        // required sections expand with an amber attention highlight so the
+        // user knows exactly what to fill next (A1). The presets banner
+        // steps aside (collapses) to give the form room.
+        tdSetStartingPoint(canvasEl, true, { expand: [], attention: true });
+        tdRevealMissingRequired(canvasEl, tdGetState());
+        tdSetPresetsBanner(canvasEl, true);
 
         // Show a brief confirmation toast.
         if (typeof window.globalShowToast === 'function') {
@@ -1476,83 +1552,6 @@ function tdPrefillHomeWeather(state) {
   return null;
 }
 
-/**
- * Refresh the draft pill in the designer card header.
- * Reads the current draft from localStorage and builds a descriptive
- * pill showing activity, location name (not raw coordinates), and duration.
- * Falls back to the plain "Draft saved" label when no draft exists.
- */
-function tdRefreshDraftPill(canvasEl) {
-  if (!canvasEl) return;
-  var pill = canvasEl.querySelector('#td-draft-pill');
-  var textEl = canvasEl.querySelector('#td-draft-pill-text');
-  if (!pill || !textEl) return;
-
-  var draft = null;
-  try {
-    var raw = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
-    if (raw) draft = JSON.parse(raw);
-  } catch (_) { /* corrupted draft */ }
-
-  if (!draft || !draft.activity) {
-    pill.hidden = true;
-    pill.setAttribute('aria-hidden', 'true');
-    return;
-  }
-
-  // Only show the pill if triggered by an actual save, not on initial mount.
-  var wasJustSaved = !!window.__tdDraftJustSaved;
-  window.__tdDraftJustSaved = false;
-  if (!wasJustSaved) {
-    pill.hidden = true;
-    pill.setAttribute('aria-hidden', 'true');
-    return;
-  }
-
-  var parts = [];
-
-  // Activity — bold the activity name
-  var act = draft.activity;
-  if (act === 'custom') act = draft.customActivityName || 'adventure';
-  var actName = ACTIVITY_DISPLAY_NAMES[act] || act;
-  // Capitalize each word for multi-word display names (e.g. "trail run" → "Trail Run")
-  actName = actName.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-  parts.push('<b>' + tdEscapeHtml(actName) + '</b>');
-
-  // Location — prefer reverse-geocoded name, fall back to raw coords only if they don't look like coords
-  var draftOriginDisplay = (draft.originName && !tdLooksLikeCoords(draft.originName))
-    ? draft.originName
-    : ((draft.origin && !tdLooksLikeCoords(draft.origin)) ? draft.origin : null);
-  if (draftOriginDisplay) {
-    parts.push('<span class="tp-accent">' + tdEscapeHtml(draftOriginDisplay) + '</span>');
-  }
-
-  // Duration
-  if (typeof draft.durationDays === 'number' && draft.durationDays > 0) {
-    parts.push(tdFormatDurationHours(draft.durationDays));
-  }
-
-  if (parts.length > 0) {
-    textEl.innerHTML = parts.join(' \u00b7 ');
-  } else {
-    var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
-    var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale) ? window.__tripDesignerLocale : 'en';
-    var fb = (dict && dict['designer.header.draftSaved']) ? (dict['designer.header.draftSaved'][locale] || dict['designer.header.draftSaved'].en) : 'Draft saved';
-    textEl.textContent = fb;
-  }
-
-  pill.hidden = false;
-  pill.setAttribute('aria-hidden', 'false');
-  if (pill._draftPillTimer) clearTimeout(pill._draftPillTimer);
-  pill._draftPillTimer = setTimeout(function () {
-    if (pill && pill.isConnected) {
-      pill.hidden = true;
-      pill.setAttribute('aria-hidden', 'true');
-    }
-  }, 3500);
-}
-
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
 let _tdInspectorTimer = null;
 var INSPECTOR_DEBOUNCE_MS = 250;
@@ -1575,29 +1574,12 @@ var INSPECTOR_DEBOUNCE_MS = 250;
  *   tdStateStore.onChange(fn) — subscribe; returns an unsubscribe function
  *   tdStateStore.off(fn)     — unsubscribe
  */
-var _tdDraftSaveTimer = null;
-var _tdCanvasEl = null;
 function tdSaveDraft(state, keyChanged, valChanged) {
+  // Draft auto-save DISABLED (user request): the designer no longer
+  // persists form state, so it always starts fresh. The state store
+  // keeps calling this seam; re-enabling is a one-line change.
   if (!state || typeof window === 'undefined' || !window.localStorage) return;
-  var serialized;
-  try { serialized = JSON.stringify(state); } catch (_) { return; }
-  if (keyChanged) {
-    globalThis._Logger?.info('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
-  }
-  if (_tdDraftSaveTimer) clearTimeout(_tdDraftSaveTimer);
-  _tdDraftSaveTimer = setTimeout(function () {
-    _tdDraftSaveTimer = null;
-    try {
-      window.localStorage.setItem(DESIGNER_DRAFT_KEY, serialized);
-      window.__tdDraftJustSaved = true;
-      // Phase 136 — persist draft to MongoDB for cross-device sync
-      try { window.API && window.API.rpc('saveTripDraft', 'active', JSON.parse(serialized)).catch(function(){}); } catch (_) {}
-      try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
-      if (_tdCanvasEl) tdRefreshDraftPill(_tdCanvasEl);
-    } catch (err) {
-      console.warn('[TripDesigner] ⚠️ Auto-save draft failed:', err);
-    }
-  }, 1000);
+  return;
 }
 
 function _createTdStateStore() {
@@ -1789,7 +1771,11 @@ function tdAllRequiredComplete(state) {
 function globalMountTripDesignerView(canvasEl, props) {
     props = props || {};
     if (!canvasEl) return;
-    _tdCanvasEl = canvasEl;
+
+    // Fresh mount: auto-naming is always allowed again (a Reset may have
+    // disabled it for the blank-slate pass; the next new trip must not
+    // inherit that suppression).
+    tdAutoNameDisabled = false;
 
     // Hide the left sidebar rail while the trip designer is active.
     var shellRail = document.getElementById('shell-rail');
@@ -1815,160 +1801,9 @@ function globalMountTripDesignerView(canvasEl, props) {
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
   canvasEl.innerHTML = localized;
 
-  // The timing panel's canonical ✕ close button is wired by
-  // tdWireTimingPanel (#td-timing-panel .td-picker-close → tdCloseTimingPanel).
-
-  // Wire time chips: activate clicked chip, show custom time input only
-  // when the "Custom" chip is selected.
-  var _tdTimeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
-  var _tdCustomTimeWrap = document.getElementById('td-time-custom-wrap');
-  for (var t = 0; t < _tdTimeChips.length; t++) {
-    _tdTimeChips[t].addEventListener('click', function () {
-      // Deactivate all chips
-      for (var c = 0; c < _tdTimeChips.length; c++) {
-        tdSetActive(_tdTimeChips[c], false, 'checked');
-      }
-      // Activate clicked chip
-      tdSetActive(this, true, 'checked');
-      // Show custom time input only when Custom chip is selected
-      var isCustom = this.getAttribute('data-time') === 'custom';
-      if (_tdCustomTimeWrap) {
-        if (isCustom) {
-          _tdCustomTimeWrap.removeAttribute('hidden');
-        } else {
-          _tdCustomTimeWrap.setAttribute('hidden', '');
-        }
-      }
-    });
-  }
-
-  // ── Duration quick-pick chips ───────────────────────────────────────
-  // When a duration preset chip is clicked, update the slider value,
-  // hero display, and visual slider position. 'Custom' chip scrolls to
-  // the duration slider section without changing the value.
-  var _tdDurationChips = canvasEl.querySelectorAll('#td-duration-quick-chips .td-duration-chip');
-  if (_tdDurationChips && _tdDurationChips.length) {
-    for (var dc = 0; dc < _tdDurationChips.length; dc++) {
-      (function (chip) {
-        chip.addEventListener('click', function () {
-          var days = chip.getAttribute('data-days');
-
-          // Deactivate all chips
-          for (var x = 0; x < _tdDurationChips.length; x++) {
-            tdSetActive(_tdDurationChips[x], false);
-          }
-
-          if (days === 'custom') {
-            // Custom: activate this chip but don't modify the slider.
-            // Instead, scroll the duration slider section into view.
-            tdSetActive(chip, true);
-            var durSection = canvasEl.querySelector('.td-timing-duration');
-            if (durSection) durSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            return;
-          }
-
-          // Activate the clicked chip
-          tdSetActive(chip, true);
-
-          var daysNum = parseFloat(days);
-          if (isNaN(daysNum) || daysNum < 0.25) return;
-
-          // Update the native range slider
-          var nativeRange = canvasEl.querySelector('#td-panel-slider-range');
-          var valEl = canvasEl.querySelector('#td-panel-duration-val');
-          var lblEl = canvasEl.querySelector('#td-panel-duration-lbl');
-          var sliderVisual = canvasEl.querySelector('#td-panel-slider');
-          var fill = canvasEl.querySelector('#td-panel-slider-fill');
-          var thumb = canvasEl.querySelector('#td-panel-slider-thumb');
-
-          if (valEl) valEl.textContent = tdFormatDurationHours(daysNum);
-          if (lblEl) lblEl.textContent = tdDurationLabel(daysNum);
-          if (nativeRange) nativeRange.value = String(daysNum);
-          if (sliderVisual) sliderVisual.setAttribute('aria-valuenow', String(daysNum));
-
-          var pct = (daysNum - 0.25) / (14 - 0.25) * 100;
-          if (fill) fill.style.width = pct + '%';
-          if (thumb) thumb.style.left = pct + '%';
-
-          // Update tick active state
-          var ticks = canvasEl.querySelectorAll('#td-panel-ticks .tick');
-          for (var k = 0; k < ticks.length; k++) {
-            var tickVal = parseFloat(ticks[k].getAttribute('data-val'));
-            ticks[k].classList.toggle('active', tickVal === daysNum);
-          }
-        });
-      })(_tdDurationChips[dc]);
-    }
-  }
-
-  // ── Date validation: prevent past dates ────────────────────────────
-  // Set min on the date input to today so the browser's date picker
-  // won't allow selecting past dates.
-  var _tdDateInput = canvasEl.querySelector('#td-panel-start-date');
-  var _todayStr = new Date().toISOString().split('T')[0];
-  if (_tdDateInput) {
-    _tdDateInput.setAttribute('min', _todayStr);
-  }
-
-  // ── Dynamic time chips: hide past times when date is today ─────────
-  // Time chip data attributes map hour → label for filtering.
-  var _tdTimeChipsList = Array.prototype.slice.call(canvasEl.querySelectorAll('#td-time-chips .td-time-chip:not(.td-time-custom)'));
-  function _tdFilterTimeChips() {
-    var selectedDate = _tdDateInput ? _tdDateInput.value : '';
-    var isToday = selectedDate === _todayStr;
-    var currentHour = new Date().getHours();
-    for (var f = 0; f < _tdTimeChipsList.length; f++) {
-      var chip = _tdTimeChipsList[f];
-      var chipHour = parseInt(chip.getAttribute('data-time').split(':')[0], 10);
-      var shouldHide = isToday && chipHour < currentHour;
-      chip.style.display = shouldHide ? 'none' : '';
-    }
-    // If the currently active chip is now hidden, activate the first
-    // visible non-custom chip, or fall back to Custom.
-    var active = canvasEl.querySelector('#td-time-chips .td-time-chip.active');
-    if (active && active.style.display === 'none') {
-      active.classList.remove('active');
-      active.setAttribute('aria-checked', 'false');
-      var firstVisible = canvasEl.querySelector('#td-time-chips .td-time-chip:not(.td-time-custom):not([style*="display: none"])');
-      if (firstVisible) {
-        firstVisible.classList.add('active');
-        firstVisible.setAttribute('aria-checked', 'true');
-      } else {
-        // No preset times available — activate Custom
-        var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
-    if (customChip) {
-      tdSetActive(customChip, true, 'checked');
-      if (_tdCustomTimeWrap) _tdCustomTimeWrap.removeAttribute('hidden');
-    }
-      }
-    }
-  }
-  // Run on mount and whenever the date changes
-  _tdFilterTimeChips();
-  if (_tdDateInput) {
-    _tdDateInput.addEventListener('change', _tdFilterTimeChips);
-  }
-
-  // Wire the ✓ Apply button to validate date isn't in the past before
-  // accepting the timing selection.
-  var _tdTimingApply = canvasEl.querySelector('#td-timing-save');
-  if (_tdTimingApply) {
-    _tdTimingApply.addEventListener('click', function () {
-      var dateVal = _tdDateInput ? _tdDateInput.value : '';
-      if (dateVal && dateVal < _todayStr) {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('⛔ Trip cannot start in the past. Please pick a future date.', 'error');
-        }
-        return;
-      }
-      // Date is valid — close the panel
-      var panel = document.getElementById('td-timing-panel');
-      if (panel) {
-        panel.setAttribute('hidden', '');
-        panel.setAttribute('aria-hidden', 'true');
-      }
-    });
-  }
+  // The inline canonical pickers (Trip Start Date/Time + Duration) are
+  // mounted lazily by tdWireWhen/tdWireInlinePickers when the user taps a
+  // ⚙️ CUSTOM chip — nothing to wire at mount time.
 
   if (typeof window.globalRenderScenarioBanners === 'function') {
     try {
@@ -1980,20 +1815,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   // pre-populated value (P2.10: Resume draft populates state before
   // mount fires).
   const state = tdGetState();
-
-  // Load previously saved draft from localStorage so returning users
-  // see their last choices prefilled (e.g. When -> NOW highlighted).
-  try {
-    if (window.localStorage) {
-      var _draftRaw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
-      if (_draftRaw) {
-        var _draft = JSON.parse(_draftRaw);
-        if (_draft && typeof _draft === 'object') {
-          tdStateStore.batch(_draft);
-        }
-      }
-    }
-  } catch (_) { /* best-effort */ }
 
   // Prefill origin if userlocation is available and state.origin is empty
   if (state && !state.origin) {
@@ -2049,23 +1870,6 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdSetDuration(canvasEl, 0.25);
   }
 
-  // P3.5-refresh (b8cf108): the start-date input id is #td-panel-start-date.
-  // The old #td-start selector silently no-opped after the rename, breaking
-  // default-date seeding + the min constraint — restored here.
-  var startInput = canvasEl.querySelector('#td-panel-start-date');
-  if (startInput) {
-    // type="date" inputs only accept YYYY-MM-DD — strip the time portion
-    // carried by state.startDate (same split as tdSyncPanelFromState).
-    startInput.value = state.startDate ? state.startDate.split('T')[0] : '';
-    try {
-      startInput.setAttribute('min', new Date().toISOString().slice(0, 10));
-    } catch (_) {}
-  }
-  var dateHint = canvasEl.querySelector('#td-date-hint');
-  if (dateHint) {
-    dateHint.textContent = '📅 Starts ' + (state.startDate ? tdFormatDate(state.startDate) : '');
-  }
-
   // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
   if (state && !state.forecastSource) {
     state.forecastSource = 'live';
@@ -2085,20 +1889,23 @@ function globalMountTripDesignerView(canvasEl, props) {
   if (whoSection) {
     whoSection.style.display = adventureTeamPluginOn ? '' : 'none';
   }
-  // Ensure one activity is always selected — default to 'walk'.
-  if (state && !state.activity) {
-    state.activity = 'walk';
-    state.intensity = tdIntensityFor('walk');
+  // The What section always starts FRESH on a new trip (user request): NO
+  // activity is pre-selected — neither a previous session's/draft's choice
+  // (stale state singleton) nor a forced 'walk' default. The user picks
+  // consciously (activity pills, preset chips, Surprise Me, AI) all AFTER
+  // mount, so this clear is safe; the preset-first flow then highlights
+  // What as a missing required field (A1) until one is chosen. The custom-
+  // activity sidecars belong to the What section too — clear any stale
+  // custom name/intensity so Custom always starts blank.
+  if (state) {
+    state.activity = '';
+    state.intensity = '';
+    state.customActivityName = '';
+    state.customIntensity = '';
   }
-  if (state && state.activity) {
-    var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
-    for (var ai = 0; ai < activityOpts.length; ai++) {
-      var act = activityOpts[ai].getAttribute('data-activity');
-      var isMatch = act === state.activity;
-      activityOpts[ai].setAttribute('aria-checked', isMatch ? 'true' : 'false');
-      activityOpts[ai].classList.toggle('active', isMatch);
-    }
-  }
+  // No activity-opt aria sync needed here: activity is always blank after
+  // the clear, so every option starts aria-checked="false" in the template
+  // and the radio state is driven by tdWireWhat clicks / preset applies.
   if (!adventureTeamPluginOn && state) {
     state.crew = 'solo';
     tdRenderCrewMembers(canvasEl);
@@ -2124,25 +1931,23 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdRenumberSections(canvasEl);
   tdWireWhen(canvasEl);
   tdWireDetails(canvasEl);
-  tdWireTimingPanel(canvasEl);
   // Wire section header clicks (chevron ▾ toggles collapse/expand).
   tdWireSectionHeaders(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
-  tdWireSummaryRowClicks(canvasEl);
-
-  // Preset-first gate — synchronous so the first paint already shows the
-  // starting-point gate (or the form for an in-progress draft). The mount
-  // auto-seeds defaults (activity 'walk', crew 'solo', 'now' startDate,
-  // auto-generated tripName 'Outing', home-location origin coords) that must
-  // NOT count as user work — only explicit choices reveal the form.
-  var hasFormContent = tdHasFormContent(tdGetState());
-  tdSetStartingPoint(canvasEl, hasFormContent);
+  tdWireSummaryRowClicks(canvasEl);      // Preset-first starting-point — synchronous so the first paint already
+      // shows the compact roadmap (all sections collapsed) or the expanded
+      // form for an in-progress draft. The mount auto-seeds defaults
+      // (activity blank, crew 'solo', 'now' startDate, auto-generated
+      // tripName 'Outing', home-location origin coords) that must NOT count
+      // as user work — only explicit choices expand the roadmap.
+      var hasFormContent = tdHasFormContent(tdGetState());
+      tdSetStartingPoint(canvasEl, hasFormContent,
+        hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
 
   // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;
     window.__tdAutoSaveDraft = true;
-    window.__tdDraftJustSaved = false;
   }
 
   // Defer heavy init (localStorage reads, draft restoration, preset loading)
@@ -2187,23 +1992,25 @@ function globalMountTripDesignerView(canvasEl, props) {
       });
     }
 
-    // Restore the collapsed state from localStorage.
-    tdRestorePresetsBannerState(canvasEl);
+    // Fresh plan: the Quick Presets banner IS the starting-point gate —
+    // keep it expanded so the choices (preset / custom / surprise me) are
+    // visible (ignore any persisted collapsed state). A restored draft
+    // keeps the persisted banner preference.
+    if (hasFormContent) {
+      tdRestorePresetsBannerState(canvasEl);
+    } else {
+      tdSetPresetsBanner(canvasEl, false);
+    }
 
     // Restore the last selected preset from the previous session (skipped
     // if a draft was loaded — the draft takes priority).
-    var didRestore = tdRestoreLastPreset(canvasEl);
+    tdRestoreLastPreset(canvasEl);
 
-    // Expand all visible form sections only when no preset was restored
-    // (the default Custom view shows the full form, not a collapsed sheet).
-    if (!didRestore) {
-      var allSections = canvasEl.querySelectorAll('.td-form-section');
-      for (var s = 0; s < allSections.length; s++) {
-        if (allSections[s].style.display !== 'none') {
-          allSections[s].classList.remove('collapsed');
-        }
-      }
-    }
+    // Preset-first: a fresh plan keeps the compact roadmap — every section
+    // stays collapsed until the user picks a starting point (Custom expands
+    // all; a preset/Surprise reveals only the still-missing required
+    // sections). Drafts already expanded synchronously in tdSetStartingPoint
+    // at mount, so nothing re-expands here.
 
     // Refresh inspector (handles canvas-side map + env preview)
     tdScheduleInspectorRefresh(canvasEl);
@@ -2240,11 +2047,26 @@ function tdWireHeader(canvasEl) {
       }
     });
   }
+  // Reset — rendered in the sticky deploy bar head (the previous hosts —
+  // the ⋯ more-menu #td-more-clear slot and the canvas-header — are gone;
+  // the pinned Create Trip bar is the canonical Reset entry point).
+  // 2-step confirm via handleResetClick: first click arms the amber
+  // confirm mode, second click within the window wipes form + draft.
+  var resetBtn = canvasEl.querySelector('#td-btn-reset');
+  if (resetBtn && typeof resetBtn.addEventListener === 'function') {
+    resetBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (typeof handleResetClick === 'function') handleResetClick(canvasEl, resetBtn);
+    });
+  }
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
   var createHandler = function () {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state)) return; // disabled guard
-    // Store trip as a draft in localStorage.
+    // Persist the trip so ActiveTripView can render it — the active-trip
+    // view builds from this key (ActiveTripView AT_DRAFT_KEY). This is a
+    // functional trip handoff, NOT the draft auto-save (which stays
+    // disabled — the designer still always starts fresh on mount).
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         var draft = {
@@ -2270,15 +2092,10 @@ function tdWireHeader(canvasEl) {
           savedAt: new Date().toISOString(),
         };
         window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
-        // PR-TD.4: Show draft pill after save with descriptive content.
-        window.__tdDraftJustSaved = true;
-        // Phase 136 — persist draft to MongoDB for cross-device sync
+        // Phase 136 — persist trip to MongoDB for cross-device sync
         try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
-        tdRefreshDraftPill(canvasEl);
       } catch (_) { /* quota exceeded — non-critical */ }
     }
-    // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
-    try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
     // Show success toast if available.
     if (typeof window !== 'undefined' && window.globalShowToast &&
         typeof window.globalShowToast === 'function') {
@@ -2346,38 +2163,6 @@ function tdWireHeader(canvasEl) {
       }
     });
   }
-  // ── P5.0: More-menu items — wired to the same handlers as the old individual buttons ──
-  const moreFav = canvasEl.querySelector('#td-more-favourites');
-  if (moreFav && typeof moreFav.addEventListener === 'function') {
-    moreFav.addEventListener('click', function () {
-      tdOpenFavouriteLocations();
-      // Close dropdown after selection.
-      var dd = canvasEl.querySelector('#td-more-dropdown');
-      var btn = canvasEl.querySelector('#td-more-btn');
-      if (dd) { dd.classList.remove('open'); }
-      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
-    });
-  }
-  const moreDrafts = canvasEl.querySelector('#td-more-drafts');
-  if (moreDrafts && typeof moreDrafts.addEventListener === 'function') {
-    moreDrafts.addEventListener('click', function () {
-      tdLoadMostRecentDraft(canvasEl);
-      var dd = canvasEl.querySelector('#td-more-dropdown');
-      var btn = canvasEl.querySelector('#td-more-btn');
-      if (dd) { dd.classList.remove('open'); }
-      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
-    });
-  }
-  const morePreset = canvasEl.querySelector('#td-more-preset');
-  if (morePreset && typeof morePreset.addEventListener === 'function') {
-    morePreset.addEventListener('click', function () {
-      tdSaveAsPreset(canvasEl);
-      var dd = canvasEl.querySelector('#td-more-dropdown');
-      var btn = canvasEl.querySelector('#td-more-btn');
-      if (dd) { dd.classList.remove('open'); }
-      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
-    });
-  }
   // P3.3: Quick presets — select one + fill form from preset data.
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (let i = 0; i < presets.length; i++) {
@@ -2400,14 +2185,16 @@ function tdWireHeader(canvasEl) {
       tdApplyPreset(canvasEl, presetId);
       // Persist selected preset for next session.
       try { if (typeof localStorage !== 'undefined') { localStorage.setItem('td_last_preset', presetId); } } catch (_) {}
-      // Preset-first: choosing Custom reveals the form and expands all
-      // sections (full manual control). Other presets reveal through their
-      // own fill paths (suggested click / AI completion / restore).
-      if (presetId === 'custom') {
-        tdSetStartingPoint(canvasEl, true, {
-          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
-        });
-      }
+  // Preset-first: choosing Custom reveals the roadmap and expands ALL
+  // sections (full manual control — approved flow, A3). The presets
+  // banner steps aside (collapses) so the form gets the room.
+  if (presetId === 'custom') {
+    tdSetStartingPoint(canvasEl, true, {
+      expand: TD_FORM_SECTION_IDS.slice(),
+      attention: false
+    });
+    tdSetPresetsBanner(canvasEl, true);
+  }
       tdRenumberSections(canvasEl);
       // Full-width side panel only for non-Custom presets.
       var grid = canvasEl.querySelector('.td-canvas-grid');
@@ -2445,56 +2232,7 @@ function tdWireHeader(canvasEl) {
     }
   }
   tdSetupAiModal(canvasEl);
-  // Clear all (in the ⋯ menu) — wired to the same 2-step confirm UX.
-  // Add key hint — opens Preferences → Integrations if the global
-  // handler exists (defined in src/views/DashboardView.html).
-  const addKey = canvasEl.querySelector('#td-add-key');
-  if (addKey && typeof addKey.addEventListener === 'function') {
-    addKey.addEventListener('click', function () {
-      if (typeof window !== 'undefined') {
-        if (typeof window.globalOpenPreferencesInline === 'function') {
-          try { window.globalOpenPreferencesInline('integrations'); } catch (_) {}
-        } else if (typeof window.globalOpenPreferencesModal === 'function') {
-          try { window.globalOpenPreferencesModal('integrations'); } catch (_) {}
-        } else if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Open Preferences → Integrations to add your API key.', 'info');
-        }
-      }
-    });
-  }
 
-  // PR-TD.3: ⋯ more menu — toggle dropdown, close on outside click.
-  var moreBtn = canvasEl.querySelector('#td-more-btn');
-  var moreDropdown = canvasEl.querySelector('#td-more-dropdown');
-  if (moreBtn && moreDropdown) {
-    moreBtn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var isOpen = moreDropdown.classList.contains('open');
-      if (isOpen) {
-        moreDropdown.classList.remove('open');
-        moreBtn.setAttribute('aria-expanded', 'false');
-      } else {
-        moreDropdown.classList.add('open');
-        moreBtn.setAttribute('aria-expanded', 'true');
-      }
-    });
-    // Close on click outside.
-    canvasEl.addEventListener('click', function (ev) {
-      if (!moreBtn.contains(ev.target) && !moreDropdown.contains(ev.target)) {
-        moreDropdown.classList.remove('open');
-        moreBtn.setAttribute('aria-expanded', 'false');
-      }
-    });
-    // Wire "Clear all" menu item to the reset handler.
-    var clearBtn = canvasEl.querySelector('#td-more-clear');
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
-        moreDropdown.classList.remove('open');
-        moreBtn.setAttribute('aria-expanded', 'false');
-        if (typeof handleResetClick === 'function') handleResetClick(canvasEl, clearBtn);
-      });
-    }
-  }
 }
 
 // ─── Section 1: Where ───────────────────────────────────────────────────────
@@ -3196,9 +2934,12 @@ function tdCrewAvatarStackHtml(state) {
   return html;
 }
 
-function tdRenderCrewMembers(canvasEl) {
+function tdRenderCrewMembers(canvasEl, opts) {
   const container = canvasEl.querySelector('#td-crew-members-list');
   if (!container) return;
+  // Reset renders crew with NO selection (opts.noAutoSeed): the blank-slate
+  // contract must not quietly re-select the first explorer on reset.
+  var noAutoSeed = !!(opts && opts.noAutoSeed);
 
   var members = tdReadCrewMembers();
 
@@ -3223,9 +2964,10 @@ function tdRenderCrewMembers(canvasEl) {
     state.crew.split(',').forEach(function (id) {
       if (id.trim()) selectedIds.add(id.trim());
     });
-  } else if (!state.crew && members[0]) {
+  } else if (!state.crew && members[0] && !noAutoSeed) {
     // First mount: seed with the first member — unless the trip is a solo
-    // trip (crew='solo'), which is a mode, not a member id.
+    // trip (crew='solo'), which is a mode, not a member id. Reset skips this
+    // so the Who section starts truly blank.
     var firstId = _tdMemberId(members[0]);
     selectedIds.add(firstId);
     state.crew = firstId;
@@ -3402,7 +3144,12 @@ function tdSetupAiModal(canvasEl) {
         }[selectedPreset];
         if (!presetData) return;
 
-        if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]) {
+        // Surprise Me activity: MIX behavior (user request) — mostly the
+        // preset's own activity, occasionally the user's most-used one
+        // from trip history (so a "surprise" can nod to their favorite
+        // without repeating it every time). ~1 in 4 picks the favorite.
+        if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]
+            && Math.random() < SURPRISE_FAVORITE_CHANCE) {
           presetData.activity = history.topActivity;
         }
         if (history && history.topCrew) {
@@ -3414,8 +3161,14 @@ function tdSetupAiModal(canvasEl) {
       state.activity = presetData.activity;
       state.intensity = tdIntensityFor(presetData.activity);
       state.durationDays = presetData.durationDays;
+      // Surprise Me seeds a smart start date for its mood too: weekend moods
+      // start Saturday sunrise (or NOW on the weekend), day-trip moods today
+      // at sunrise, 3-day Friday, 5-day Monday.
+      state.startDate = tdStartISOForPreset(presetData.durationDays);
       state.crew = presetData.crew;
       state.distance = presetData.distance || 0;
+      // Surprise Me supplies an explicit trip name → auto-naming may resume.
+      tdAutoNameDisabled = false;
       state.tripName = presetData.tripName || '';
       state.forecastSource = 'live';
 
@@ -3441,11 +3194,13 @@ function tdSetupAiModal(canvasEl) {
         tdSetWeatherService('live');
         tdRefreshCompletion(el, state);
         tdScheduleInspectorRefresh(el);
-        // Preset-first: the AI-generated trip is a starting point — reveal
-        // the form and expand the sections it filled.
-        tdSetStartingPoint(el, true, {
-          expand: ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']
-        });
+        // Preset-first: the AI-generated trip is a starting point — values
+        // land in state + the summary, and any still-missing required
+        // sections expand with the amber attention highlight (A1). The
+        // presets banner steps aside (collapses).
+        tdSetStartingPoint(el, true, { expand: [], attention: true });
+        tdRevealMissingRequired(el, tdGetState());
+        tdSetPresetsBanner(el, true);
 
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('✨ Surprise trip generated!', 'success', 2500);
@@ -3506,6 +3261,46 @@ function tdStartISOForSegment(segment) {
   }
 }
 
+/**
+ * Smart start date for quick presets (user request): each preset kind seeds
+ * a sensible start instead of leaving the mount's 'now' default.
+ *   - Day trip (1d)     → today at sunrise, or NOW if sunrise already passed
+ *   - Weekend (2d)      → next Saturday at sunrise, or NOW if today is
+ *                         Sat/Sun (the weekend is already here)
+ *   - 3-day trip        → next Friday at sunrise (long-weekend pattern)
+ *   - 5-day expedition  → next Monday at sunrise (work-week expedition)
+ * Sunrise uses the seasonal tdComputeSunTimes (~05:15–07:45 by season), and
+ * the result is clamped to now+5min like every other start segment.
+ */
+function tdStartISOForPreset(durationDays) {
+  var now = new Date();
+  var day = now.getDay(); // 0 Sun .. 6 Sat
+  var minDate = new Date(now.getTime() + 5 * 60 * 1000);
+
+  // Days to add to reach the target weekday (0 = today).
+  var targetDay;
+  if (typeof durationDays !== 'number' || durationDays <= 0) {
+    return tdStartISOForSegment('now');
+  } else if (durationDays <= 1) {
+    targetDay = day; // day trip: today
+  } else if (durationDays <= 2) {
+    // Weekend trip: if it's already the weekend, start right now.
+    if (day === 6 || day === 0) return tdStartISOForSegment('now');
+    targetDay = 6; // Saturday
+  } else if (durationDays <= 3) {
+    targetDay = 5; // Friday (long weekend)
+  } else {
+    targetDay = 1; // Monday (expedition)
+  }
+
+  var add = (targetDay - day + 7) % 7;
+  var target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add);
+  var sun = tdComputeSunTimes(target);
+  var sunrise = new Date(target.getFullYear(), target.getMonth(), target.getDate(),
+    Math.floor(sun.sunrise / 60), sun.sunrise % 60, 0, 0);
+  return tdFormatDateToISO(sunrise < minDate ? minDate : sunrise);
+}
+
 function tdSetStartSegment(canvasEl, segment) {
   if (!canvasEl) return;
   var state = tdGetState();
@@ -3516,14 +3311,16 @@ function tdSetStartSegment(canvasEl, segment) {
       buttons[i].getAttribute('data-start-segment') === segment ? 'true' : 'false');
   }
 
-  if (segment !== 'custom') {
-    state.startDate = tdStartISOForSegment(segment);
-    tdSyncPanelFromState(canvasEl);
-  } else {
-    tdOpenTimingPanel(canvasEl, 'start');
+  // CUSTOM toggles the inline canonical Date + Time pickers (replaces the
+  // old right-side timing drawer — no panel needed). Everything else
+  // applies its preset and dismisses any open inline pickers.
+  if (segment === 'custom') {
+    tdToggleInlineStartPicker(canvasEl);
     return;
   }
 
+  tdCloseInlineStartPicker(canvasEl);
+  state.startDate = tdStartISOForSegment(segment);
   tdRefreshWhenSummary(canvasEl);
   tdRefreshCompletion(canvasEl, state);
   tdScheduleInspectorRefresh(canvasEl);
@@ -3540,10 +3337,16 @@ function tdRefreshWhenSummary(canvasEl) {
     startEl.textContent = state.startDate ? tdFormatDate(state.startDate) : '\u2014';
   }
   if (durEl) {
-    var days = state.durationDays || 0;
-    var label = tdDurationLabel(days);
-    var durText = tdFormatDurationHours(days);
-    durEl.textContent = durText + ' \u00b7 ' + label;
+    // Blank-slate contract: an empty duration (after Reset) shows '—', not
+    // a derived "Quick Trip" label — Reset leaves no prefill data behind.
+    var days = state.durationDays;
+    if (typeof days !== 'number' || days < DURATION_MIN) {
+      durEl.textContent = '\u2014';
+    } else {
+      var label = tdDurationLabel(days);
+      var durText = tdFormatDurationHours(days);
+      durEl.textContent = durText + ' \u00b7 ' + label;
+    }
   }
   if (relEl) {
     relEl.textContent = tdRelativeStart(state.startDate);
@@ -3569,127 +3372,13 @@ function tdRelativeStart(startDate) {
   return 'starts in ' + diffDays + ' days';
 }
 
-function tdRefreshDaylight(canvasEl) {
-  if (!canvasEl) return;
-  var state = tdGetState();
-  var sunriseEl = canvasEl.querySelector('[data-bind="daylight-sunrise"]');
-  var sunsetEl = canvasEl.querySelector('[data-bind="daylight-sunset"]');
-  var durEl = canvasEl.querySelector('[data-bind="daylight-duration"]');
-
-  if (!state.startDate) {
-    if (sunriseEl) sunriseEl.textContent = '\u2014';
-    if (sunsetEl) sunsetEl.textContent = '\u2014';
-    if (durEl) durEl.textContent = '\u2014';
-    return;
-  }
-
-  var date = new Date(state.startDate);
-  if (isNaN(date.getTime())) return;
-  var sun = tdComputeSunTimes(date);
-  var fmt = function (mins) {
-    var h = Math.floor(mins / 60);
-    var m = mins % 60;
-    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-  };
-  if (sunriseEl) sunriseEl.textContent = fmt(sun.sunrise);
-  if (sunsetEl) sunsetEl.textContent = fmt(sun.sunset);
-  if (durEl) durEl.textContent = tdFormatRemainingDaylight(sun, state.startDate);
-}
-
-function tdOpenTimingPanel(canvasEl, mode) {
-  if (!canvasEl) return;
-  tdSyncPanelFromState(canvasEl);
-  tdRefreshDaylight(canvasEl);
-  var panel = canvasEl.querySelector('#td-timing-panel');
-  if (panel) {
-    // Clear any previous mode classes.
-    panel.classList.remove('mode-start', 'mode-duration');
-    // Apply the requested mode (show/hide sections via CSS).
-    if (mode === 'start') panel.classList.add('mode-start');
-    else if (mode === 'duration') panel.classList.add('mode-duration');
-
-    panel.hidden = false;
-    void panel.offsetWidth;
-    panel.classList.add('open');
-    panel.setAttribute('aria-hidden', 'false');
-
-    // Wire Save / Cancel buttons once.
-    if (!panel.dataset._tdTimingWired) {
-      panel.dataset._tdTimingWired = '1';
-      var saveBtn = panel.querySelector('#td-timing-save');
-      var cancelBtn = panel.querySelector('#td-timing-cancel');
-      if (saveBtn) saveBtn.addEventListener('click', function () { tdSaveTimingPanel(canvasEl); });
-      if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseTimingPanel(canvasEl); });
-    }
-  }
-}
-
-function tdCloseTimingPanel(canvasEl) {
-  if (!canvasEl) return;
-  // Close the custom time picker's dropdown too — otherwise reopening the
-  // drawer with a custom time shows the menu already open.
-  tdCloseTimePicker(canvasEl);
-  var panel = canvasEl.querySelector('#td-timing-panel');
-  if (panel) {
-    panel.classList.remove('open', 'mode-start', 'mode-duration');
-    panel.setAttribute('aria-hidden', 'true');
-    setTimeout(function () {
-      if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
-    }, 350);
-  }
-}
-
-/**
- * Save the timing panel — read date + duration from panel inputs,
- * apply them to state, refresh the form, then close the panel.
- */
-function tdSaveTimingPanel(canvasEl) {
-  if (!canvasEl) return;
-  var state = tdGetState();
-  var panel = canvasEl.querySelector('#td-timing-panel');
-  if (!panel) return;
-  var isStartMode = panel.classList.contains('mode-start');
-  var isDurationMode = panel.classList.contains('mode-duration');
-  var saveAll = !isStartMode && !isDurationMode;
-
-  // Read start date from the datetime-local input (start mode or full mode).
-  if (saveAll || isStartMode) {
-    var startInput = panel.querySelector('#td-panel-start');
-    if (startInput && startInput.value) {
-      tdSetField(canvasEl, 'startDate', startInput.value);
-      // Derive the start chip from the applied date instead of hard-coding
-      // CUSTOM: a preset time gets its own chip and the timing panel's
-      // NOW/Today/Tomorrow quick buttons map to their chips — the group is
-      // never left with zero selection (tdSyncWhenChips guarantees one).
-      tdSyncWhenChips(canvasEl);
-    }
-  }
-
-  // Read duration from the slider (duration mode or full mode).
-  if (saveAll || isDurationMode) {
-    var durSlider = panel.querySelector('#td-panel-slider-range');
-    if (durSlider) {
-      var dur = parseFloat(durSlider.value);
-      if (!isNaN(dur) && dur >= DURATION_MIN) {
-        tdSetDuration(canvasEl, dur);
-      }
-    }
-  }
-
-  // Refresh the form and close.
-  tdRefreshCompletion(canvasEl, state);
-  tdRefreshWhenSummary(canvasEl);
-  tdScheduleInspectorRefresh(canvasEl);
-  tdCloseTimingPanel(canvasEl);
-}
-
 /**
  * Canonical When-chip sync — every group ALWAYS has exactly one selected
  * chip, derived read-only from state (never mutates state). This closes the
  * "When section shows without selected elements" class of bugs: chips were
  * only highlighted on click or on a fresh-plan mount, so a restored draft
- * (startDate set), a non-preset duration (slider 1.5/4/14…), the timing
- * panel's NOW/Today/Tomorrow quick buttons, and Reset all left one or both
+ * (startDate set), a non-preset duration (slider 1.5/4/14…), the old timing
+ * drawer's NOW/Today/Tomorrow quick buttons, and Reset all left one or both
  * groups with zero selection.
  *
  * Start group: exact preset match (TODAY/TOMORROW/+2 carry canonical 08:00
@@ -3753,390 +3442,323 @@ function tdSyncWhenChips(canvasEl) {
   }
 }
 
-// ── Custom start-time picker helpers ──────────────────────────────────
-// 15-min dropdown (00:00 → 23:45) + free-text input in the timing panel.
-// Menu visibility is tracked with the `hidden` attribute so it works in
-// every browser / embedded webview (AGENTS.md §5.2 keyboard operation).
-function tdPickerMenuOpen(canvasEl) {
-  var menu = canvasEl.querySelector('#td-time-picker-menu');
-  if (!menu) return false;
-  return menu.getAttribute('hidden') === null;
+// ─── Inline canonical pickers (When section) ─────────────────────────
+// The ⚙️ CUSTOM start chip reveals the canonical TripDatePicker +
+// TripTimePicker side by side (mockup trip_start_picker_mockup.html
+// section 3 — calendar left, clock right, one Cancel/✓ Apply footer);
+// the ⚙️ CUSTOM duration chip reveals the canonical TripDurationPicker.
+// Components live in src/components/TripDatePicker.mjs /
+// TripTimePicker.mjs / TripDurationPicker.mjs and are included via
+// index-shell.html (globalGet*/globalInit* globals). This replaces the
+// old right-side #td-timing-panel drawer entirely.
+
+/** 'YYYY-MM-DD' for today (local). */
+function tdTodayISO() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+    + '-' + String(d.getDate()).padStart(2, '0');
 }
-function tdOpenTimePicker(canvasEl) {
-  var menu = canvasEl.querySelector('#td-time-picker-menu');
-  var btn = canvasEl.querySelector('#td-time-picker-btn');
-  if (menu) menu.removeAttribute('hidden');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
+
+/** Sunrise/sunset as 'HH:MM' strings for the canonical Time picker pills. */
+function tdBuildSunTimes(isoDate) {
+  var d = isoDate ? new Date(isoDate) : new Date();
+  var sun = tdComputeSunTimes(isNaN(d.getTime()) ? new Date() : d);
+  var fmt = function (mins) {
+    var hh = Math.floor(mins / 60) % 24;
+    var mm = mins % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  };
+  return { sunrise: fmt(sun.sunrise), sunset: fmt(sun.sunset) };
 }
-function tdCloseTimePicker(canvasEl) {
-  var menu = canvasEl.querySelector('#td-time-picker-menu');
-  var btn = canvasEl.querySelector('#td-time-picker-btn');
-  // hidden="hidden" (not the bare attribute) so the closed state is
-  // observable via getAttribute('hidden') in every DOM/mock (AGENTS.md).
-  if (menu) menu.setAttribute('hidden', 'hidden');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
+
+function tdInlineHostHidden(canvasEl, id) {
+  var host = canvasEl.querySelector(id);
+  if (!host) return true;
+  return !!(host.getAttribute && host.getAttribute('hidden') !== null);
 }
-function tdSetPickerValue(canvasEl, timeVal) {
-  var timeInput = canvasEl.querySelector('#td-panel-start-time');
-  if (timeInput) timeInput.value = timeVal;
-  var grid = canvasEl.querySelector('#td-time-picker-grid');
-  if (grid && typeof grid.querySelectorAll === 'function') {
-    var opts = grid.querySelectorAll('.td-time-picker-opt');
-    for (var oi = 0; oi < opts.length; oi++) {
-      var on = opts[oi].getAttribute('data-time') === timeVal;
-      opts[oi].setAttribute('aria-pressed', on ? 'true' : 'false');
-      opts[oi].classList.toggle('active', on);
-    }
+
+function tdSetInlineHostVisible(canvasEl, id, visible) {
+  var host = canvasEl.querySelector(id);
+  if (!host) return;
+  if (visible) {
+    if (host.removeAttribute) host.removeAttribute('hidden');
+    if (host.classList) host.classList.add('open');
+  } else {
+    if (host.setAttribute) host.setAttribute('hidden', '');
+    if (host.classList) host.classList.remove('open');
   }
 }
 
-function tdSyncPanelFromState(canvasEl) {
+/** Inject the canonical date + time pickers into the inline hosts (once). */
+function tdMountInlineStartPicker(canvasEl) {
+  if (!canvasEl) return;
+  var dateHost = canvasEl.querySelector('#td-inline-date-host');
+  var timeHost = canvasEl.querySelector('#td-inline-time-host');
+  if (!dateHost || !timeHost) return;
+  if (dateHost.getAttribute && dateHost.getAttribute('data-mounted') === '1') return;
+
+  dateHost.setAttribute('data-mounted', '1');
+  timeHost.setAttribute('data-mounted', '1');
+  var state = tdGetState();
+  var startISO = state.startDate || tdStartISOForSegment('now');
+  var dateISO = startISO.split('T')[0] || '';
+  var timeHM = (startISO.split('T')[1] || '08:00').substring(0, 5);
+  var minDate = tdTodayISO();
+
+  dateHost.innerHTML = window.globalGetTripDatePickerHtml({
+    prefix: 'td-inline-date', label: 'Start Date', value: dateISO,
+    popover: false, hideConfirm: true, minDate: minDate
+  });
+  timeHost.innerHTML = window.globalGetTripTimePickerHtml({
+    prefix: 'td-inline-time', label: 'Start Time', value: timeHM,
+    popover: false, hideFooter: true, sunTimes: tdBuildSunTimes(startISO)
+  });
+
+  if (typeof window.globalInitTripDatePicker === 'function') {
+    canvasEl._tdInlineDateApi = window.globalInitTripDatePicker('td-inline-date', {
+      onChange: function () {},
+      onConfirm: function () {}
+    }, { initial: dateISO, popover: false, hideConfirm: true, minDate: minDate });
+  }
+  if (typeof window.globalInitTripTimePicker === 'function') {
+    canvasEl._tdInlineTimeApi = window.globalInitTripTimePicker('td-inline-time', {
+      onChange: function () {},
+      onConfirm: function () {}
+    }, { initial: timeHM, popover: false, hideFooter: true });
+    // Keep the sunrise/sunset pills in step with the seeded date.
+    try {
+      var sun = tdBuildSunTimes(startISO);
+      canvasEl._tdInlineTimeApi.setSunTimes(sun.sunrise, sun.sunset);
+    } catch (_) {}
+  }
+}
+
+/** Re-seed open pickers from state (e.g. a preset applied while open). */
+function tdSeedInlineStartPicker(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
-  // Sync split date + time inputs from state ISO string.
-  var startInput = canvasEl.querySelector('#td-panel-start');
-  var dateInput = canvasEl.querySelector('#td-panel-start-date');
-  var timeInput = canvasEl.querySelector('#td-panel-start-time');
-  var timeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
-  if (state.startDate) {
-    // ISO string like "2026-07-24T08:00" or "2026-07-24T06:00:00"
-    var parts = state.startDate.split('T');
-    var dateVal = parts[0] || '';
-    var timeVal = parts[1] ? parts[1].substring(0, 5) : '08:00';
-    if (dateInput) dateInput.value = dateVal;
-    if (startInput) startInput.value = state.startDate;
-    // Activate the matching time chip or custom.
-    var matched = false;
-    for (var t = 0; t < timeChips.length; t++) {
-      var chipTime = timeChips[t].getAttribute('data-time');
-      var isMatch = chipTime === timeVal;
-      timeChips[t].setAttribute('aria-checked', isMatch ? 'true' : 'false');
-      timeChips[t].classList.toggle('active', isMatch);
-      if (isMatch) matched = true;
-    }
-    // Show custom time input if no preset matches.
-    var customWrap = canvasEl.querySelector('#td-time-custom-wrap');
-    if (customWrap) {
-      if (matched) {
-        customWrap.hidden = true;
-        tdCloseTimePicker(canvasEl);
-      } else {
-        customWrap.hidden = false;
-        if (timeInput) timeInput.value = timeVal;
-        var pv = canvasEl.querySelector('#td-time-picker-val');
-        if (pv && timeVal) pv.textContent = timeVal;
-      }
-    }
-  } else {
-    if (dateInput) dateInput.value = '';
-    if (startInput) startInput.value = '';
-    // Reset to default Morning chip.
-    for (var t2 = 0; t2 < timeChips.length; t2++) {
-      timeChips[t2].setAttribute('aria-checked', timeChips[t2].getAttribute('data-time') === '08:00' ? 'true' : 'false');
-      timeChips[t2].classList.toggle('active', timeChips[t2].getAttribute('data-time') === '08:00');
-    }
-    var cw = canvasEl.querySelector('#td-time-custom-wrap');
-    if (cw) cw.hidden = true;
-    var pv0 = canvasEl.querySelector('#td-time-picker-val');
-    if (pv0) pv0.textContent = '08:00';
-    tdCloseTimePicker(canvasEl);
+  var startISO = state.startDate || tdStartISOForSegment('now');
+  var dateISO = startISO.split('T')[0] || '';
+  var timeHM = (startISO.split('T')[1] || '08:00').substring(0, 5);
+  var dateApi = canvasEl._tdInlineDateApi;
+  var timeApi = canvasEl._tdInlineTimeApi;
+  if (dateApi && typeof dateApi.setValue === 'function') dateApi.setValue(dateISO);
+  if (timeApi && typeof timeApi.setValue === 'function') timeApi.setValue(timeHM);
+  if (timeApi && typeof timeApi.setSunTimes === 'function') {
+    try {
+      var sun = tdBuildSunTimes(startISO);
+      timeApi.setSunTimes(sun.sunrise, sun.sunset);
+    } catch (_) {}
   }
+}
 
-  var valEl = canvasEl.querySelector('#td-panel-duration-val');
-  var lblEl = canvasEl.querySelector('#td-panel-duration-lbl');
-  var fill = canvasEl.querySelector('#td-panel-slider-fill');
-  var thumb = canvasEl.querySelector('#td-panel-slider-thumb');
-  var nativeRange = canvasEl.querySelector('#td-panel-slider-range');
-  var sliderVisual = canvasEl.querySelector('#td-panel-slider');
-
-  var days = state.durationDays || 4;    if (valEl) valEl.textContent = tdFormatDurationHours(days);
-  if (lblEl) lblEl.textContent = tdDurationLabel(days);
-  if (nativeRange) nativeRange.value = String(days);
-  if (sliderVisual) {
-    sliderVisual.setAttribute('aria-valuenow', String(days));
-  }
-
-  var pct = (days - 0.25) / (14 - 0.25) * 100;
-  if (fill) fill.style.width = pct + '%';
-  if (thumb) thumb.style.left = pct + '%';
-
-  var ticks = canvasEl.querySelectorAll('#td-panel-ticks .tick');
-  for (var k = 0; k < ticks.length; k++) {
-    var tickVal = parseFloat(ticks[k].getAttribute('data-val'));
-    ticks[k].classList.toggle('active', tickVal === days);
-  }
-
-  // Every state-sync pass also re-derives the When chips so the form's
-  // start/duration groups always show exactly one selected element.
+function tdOpenInlineStartPicker(canvasEl) {
+  if (!canvasEl) return;
+  // Popover etiquette: only one picker popover open at a time.
+  tdCloseInlineDurationPicker(canvasEl);
+  tdMountInlineStartPicker(canvasEl);
+  tdSeedInlineStartPicker(canvasEl);
+  tdSetInlineHostVisible(canvasEl, '#td-inline-start-picker', true);
+  tdSetStartChipExpanded(canvasEl, true);
+  tdFocusIntoPopover(canvasEl, '#td-inline-start-picker');
+  // Keep the start chip group in sync (read-only derivation from state).
   tdSyncWhenChips(canvasEl);
 }
 
-function tdWireTimingPanel(canvasEl) {
+function tdCloseInlineStartPicker(canvasEl) {
   if (!canvasEl) return;
+  tdSetInlineHostVisible(canvasEl, '#td-inline-start-picker', false);
+  tdSetStartChipExpanded(canvasEl, false);
+  tdRestoreChipFocus(canvasEl, '.td-when-chip[data-start-segment="custom"]');
+}
 
-  var closeBtn = canvasEl.querySelector('#td-timing-panel .td-picker-close');
-  var panelCloseBtn = canvasEl.querySelector('#td-timing-panel-close');
-  var saveBtn = canvasEl.querySelector('#td-timing-panel-save');
+/** Mirror the popover open/closed state on the ⚙️ CUSTOM Trip Start chip
+ *  (aria-expanded = popover trigger semantics; aria-pressed stays the
+ *  read-only selection state managed by tdSyncWhenChips). */
+function tdSetStartChipExpanded(canvasEl, expanded) {
+  if (!canvasEl) return;
+  var chip = canvasEl.querySelector('.td-when-chip[data-start-segment="custom"]');
+  if (chip && chip.setAttribute) chip.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
 
-  if (closeBtn) {
-    closeBtn.addEventListener('click', function () { tdCloseTimingPanel(canvasEl); });
-  }
-  if (panelCloseBtn) {
-    panelCloseBtn.addEventListener('click', function () { tdCloseTimingPanel(canvasEl); });
-  }
-  if (saveBtn) {
-    saveBtn.addEventListener('click', function () {
-      tdCloseTimingPanel(canvasEl);
-      var state = tdGetState();
-      tdRefreshWhenSummary(canvasEl);
-      tdRefreshCompletion(canvasEl, state);
-      tdScheduleInspectorRefresh(canvasEl);
-    });
-  }
+/** Mirror the popover open/closed state on the ⚙️ CUSTOM Trip Duration chip. */
+function tdSetDurationChipExpanded(canvasEl, expanded) {
+  if (!canvasEl) return;
+  var chip = canvasEl.querySelector('.td-when-chip[data-duration-days="custom"]');
+  if (chip && chip.setAttribute) chip.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
 
-  // Sub-tab toggling removed — panel is now single-scroll.
-
-  // Quick action schedule buttons (NOW, Today, Tomorrow)
-  var startInput = canvasEl.querySelector('#td-panel-start');
-
-  function applyDateSegment(seg) {
-    var iso = tdStartISOForSegment(seg);
-    // Update the hidden combined input + visible split inputs.
-    if (startInput) startInput.value = iso;
-    var dateInput = canvasEl.querySelector('#td-panel-start-date');
-    if (dateInput && iso) {
-      var dParts = iso.split('T');
-      dateInput.value = dParts[0] || '';
+/** A11y (AGENTS.md §5.2): move focus into the freshly opened popover so a
+ *  keyboard user lands on the picker's first control instead of tabbing
+ *  blind. Best-effort + sandbox-safe (mock nodes may lack .focus). */
+function tdFocusIntoPopover(canvasEl, hostId) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector(hostId);
+  if (!host) return;
+  var focusables = (typeof host.querySelectorAll === 'function')
+    ? host.querySelectorAll('button, input, [tabindex]')
+    : [];
+  for (var i = 0; i < focusables.length; i++) {
+    var el = focusables[i];
+    if (el && typeof el.focus === 'function' && el.getAttribute !== 'disabled') {
+      try { el.focus(); } catch (_) {}
+      return;
     }
-    var state = tdGetState();
-    state.startDate = iso;
-    // Keep the form's start chips in sync (NOW/Today/Tomorrow from the
-    // timing panel must light their form chip, not leave it unselected).
-    tdSyncWhenChips(canvasEl);
-    tdRefreshWhenSummary(canvasEl);
-    tdRefreshDaylight(canvasEl);
-    tdRefreshCompletion(canvasEl, state);
-    tdScheduleInspectorRefresh(canvasEl);
   }
+}
 
-  var btnNow = canvasEl.querySelector('#td-btn-now');
-  if (btnNow) {
-    btnNow.addEventListener('click', function () { applyDateSegment('now'); });
+/** A11y: restore focus to the ⚙️ trigger chip when a popover closes, but
+ *  only if focus is currently inside the popover (don't yank focus away
+ *  from the page on an outside-click/Reset dismissal). */
+function tdRestoreChipFocus(canvasEl, chipSelector) {
+  if (!canvasEl || typeof document === 'undefined' || !document.activeElement) return;
+  var active = document.activeElement;
+  var inPopover = active && typeof active.closest === 'function'
+    && active.closest('.td-inline-picker');
+  if (!inPopover) return;
+  var chip = canvasEl.querySelector(chipSelector);
+  if (chip && typeof chip.focus === 'function') {
+    try { chip.focus(); } catch (_) {}
   }
+}
 
-  var btnToday = canvasEl.querySelector('#td-btn-today');
-  if (btnToday) {
-    btnToday.addEventListener('click', function () { applyDateSegment('today'); });
+function tdToggleInlineStartPicker(canvasEl) {
+  if (tdInlineHostHidden(canvasEl, '#td-inline-start-picker')) {
+    tdOpenInlineStartPicker(canvasEl);
+  } else {
+    tdCloseInlineStartPicker(canvasEl);
   }
+}
 
-  var btnTomorrow = canvasEl.querySelector('#td-btn-tomorrow');
-  if (btnTomorrow) {
-    btnTomorrow.addEventListener('click', function () { applyDateSegment('tomorrow'); });
-  }
-
-  var segments = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
-  for (var i = 0; i < segments.length; i++) {
-    (function (btn) {
-      btn.addEventListener('click', function () {
-        tdSetStartSegment(canvasEl, btn.getAttribute('data-start-segment'));
-      });
-    })(segments[i]);
-  }
-
-  var chevron = canvasEl.querySelector('[data-open-timing]');
-  if (chevron) {
-    chevron.addEventListener('click', function () { tdOpenTimingPanel(canvasEl); });
-  }
-
-  // Helper: combine date + time into ISO string, update state and hidden input.
-  function tdSyncDateInputs() {
-    var dateInput = canvasEl.querySelector('#td-panel-start-date');
-    var timeInput = canvasEl.querySelector('#td-panel-start-time');
-    var activeChip = canvasEl.querySelector('#td-time-chips .td-time-chip[aria-checked="true"]');
-    if (!startInput || !dateInput) return;
-    var dateVal = dateInput.value;
-    if (!dateVal) { startInput.value = ''; return; }
-    var timeVal = activeChip ? activeChip.getAttribute('data-time') : '08:00';
-    if (timeVal === 'custom' || !timeVal) timeVal = timeInput ? timeInput.value : '08:00';
-    if (!timeVal) timeVal = '08:00';
-    var iso = dateVal + 'T' + timeVal + ':00';
-    if (startInput) startInput.value = iso;
-    var state = tdGetState();
-    state.startDate = iso;
-    tdRefreshWhenSummary(canvasEl);
-    tdRefreshDaylight(canvasEl);
-    tdRefreshCompletion(canvasEl, state);
-    tdScheduleInspectorRefresh(canvasEl);
-    tdSetStartSegment(canvasEl, 'custom');
-  }
-
-  // Wire the date input change.
-  var dateInput = canvasEl.querySelector('#td-panel-start-date');
-  if (dateInput) {
-    dateInput.addEventListener('change', tdSyncDateInputs);
-  }
-
-  // Wire time chips.
-  var timeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
-  for (var tc = 0; tc < timeChips.length; tc++) {
-    (function (chip) {
-      chip.addEventListener('click', function () {
-        // Deactivate all chips.
-        for (var tci = 0; tci < timeChips.length; tci++) {
-          timeChips[tci].setAttribute('aria-checked', 'false');
-          timeChips[tci].classList.remove('active');
-        }
-        // Activate clicked chip.
-        chip.setAttribute('aria-checked', 'true');
-        chip.classList.add('active');
-        // Show/hide custom time picker.
-        var customWrap = canvasEl.querySelector('#td-time-custom-wrap');
-        if (chip.classList.contains('td-time-custom')) {
-          if (customWrap) customWrap.hidden = false;
-          tdOpenTimePicker(canvasEl);
-        } else {
-          if (customWrap) customWrap.hidden = true;
-          tdCloseTimePicker(canvasEl);
-        }
-        // Sync the combined input.
-        if (typeof tdSyncDateInputs === 'function') tdSyncDateInputs();
-      });
-    })(timeChips[tc]);
-  }
-
-  // Wire the custom time input change (also drives the picker button label).
-  var timeInput = canvasEl.querySelector('#td-panel-start-time');
-  function tdOnCustomTimeChange() {
-    // Ensure Custom chip is active when a manual time is entered/picked.
-    for (var tci = 0; tci < timeChips.length; tci++) {
-      timeChips[tci].setAttribute('aria-checked', 'false');
-      timeChips[tci].classList.remove('active');
+/** ✓ Apply: combine the canonical pickers' date + time into state.startDate. */
+function tdApplyInlineStart(canvasEl) {
+  if (!canvasEl) return;
+  var dateApi = canvasEl._tdInlineDateApi;
+  var timeApi = canvasEl._tdInlineTimeApi;
+  var dateISO = (dateApi && typeof dateApi.getValue === 'function') ? dateApi.getValue() : '';
+  var timeHM = (timeApi && typeof timeApi.getValue === 'function') ? timeApi.getValue() : '08:00';
+  if (!dateISO) {
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast('📅 Pick a start date first', 'error'); } catch (_) {}
     }
-    var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
-    if (customChip) {
-      customChip.setAttribute('aria-checked', 'true');
-      customChip.classList.add('active');
-    }
-    // Reflect the value in the picker button label.
-    var pv = canvasEl.querySelector('#td-time-picker-val');
-    if (pv && timeInput && timeInput.value) pv.textContent = timeInput.value;
-    tdSyncDateInputs();
+    return;
   }
-  if (timeInput) timeInput.addEventListener('change', tdOnCustomTimeChange);
+  if (!/^\d{2}:\d{2}$/.test(String(timeHM))) timeHM = '08:00';
+  var state = tdGetState();
+  state.startDate = dateISO + 'T' + timeHM + ':00';
+  tdCloseInlineStartPicker(canvasEl);
+  tdSyncWhenChips(canvasEl);
+  tdRefreshWhenSummary(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  tdScheduleInspectorRefresh(canvasEl);
+}
 
-  // ── Custom start-time picker (15-min step dropdown + free text) ─────
-  var pickerBtn = canvasEl.querySelector('#td-time-picker-btn');
-  var pickerMenu = canvasEl.querySelector('#td-time-picker-menu');
-  if (pickerBtn) {
-    pickerBtn.addEventListener('click', function () {
-      if (tdPickerMenuOpen(canvasEl)) tdCloseTimePicker(canvasEl);
-      else tdOpenTimePicker(canvasEl);
-    });
-    pickerBtn.addEventListener('keydown', function (ev) {
-      if (ev && ev.key === 'Escape') tdCloseTimePicker(canvasEl);
-    });
-  }
-  if (pickerMenu) {
-    // Option pick (delegated): every grid button carries data-time.
-    pickerMenu.addEventListener('click', function (ev) {
-      var t = ev && ev.target;
-      if (!t || typeof t.getAttribute !== 'function') return;
-      var timeVal = t.getAttribute('data-time');
-      if (!timeVal) return;
-      tdSetPickerValue(canvasEl, timeVal);
-      tdOnCustomTimeChange();
-      tdCloseTimePicker(canvasEl);
-    });
-  }
-  if (canvasEl) {
-    // Close the dropdown when the user clicks anywhere outside it.
-    canvasEl.addEventListener('click', function (ev) {
-      if (!tdPickerMenuOpen(canvasEl)) return;
-      var t = ev && ev.target;
-      var inside = t && typeof t.closest === 'function' && t.closest('#td-time-picker');
-      if (!inside) tdCloseTimePicker(canvasEl);
-    });
-    canvasEl.addEventListener('keydown', function (ev) {
-      if (ev && ev.key === 'Escape') tdCloseTimePicker(canvasEl);
-    });
-  }
+/** Inject the canonical duration picker into the inline host (once). */
+function tdMountInlineDurationPicker(canvasEl) {
+  if (!canvasEl) return;
+  var host = canvasEl.querySelector('#td-inline-duration-host');
+  if (!host) return;
+  if (host.getAttribute && host.getAttribute('data-mounted') === '1') return;
 
-
-  var nativeRange = canvasEl.querySelector('#td-panel-slider-range');
-  var panelSlider = canvasEl.querySelector('#td-panel-slider');
-
-  if (nativeRange) {
-    var onDragStart = function () {
-      if (panelSlider) panelSlider.classList.add('is-dragging');
-    };
-    var onDragEnd = function () {
-      if (panelSlider) panelSlider.classList.remove('is-dragging');
-    };
-
-    nativeRange.addEventListener('pointerdown', onDragStart);
-    nativeRange.addEventListener('pointerup', onDragEnd);
-    nativeRange.addEventListener('pointercancel', onDragEnd);
-
-    var lastDays = -1;
-    var _sliderRAF = null;
-    var handleRangeInput = function () {
-      if (_sliderRAF) return;
-      _sliderRAF = requestAnimationFrame(function () {
-        _sliderRAF = null;
-        var days = parseFloat(nativeRange.value);
-        if (!isNaN(days) && days !== lastDays) {
-          lastDays = days;
-          tdSetDuration(canvasEl, days);
-          tdSyncPanelFromState(canvasEl);
-          tdRefreshWhenSummary(canvasEl);
-        }
-      });
-    };
-
-    nativeRange.addEventListener('input', handleRangeInput);
-    nativeRange.addEventListener('change', function () {
-      onDragEnd();
-      handleRangeInput();
-    });
-  }
-
-  var ticks = canvasEl.querySelectorAll('#td-panel-ticks .tick');
-  for (var tk = 0; tk < ticks.length; tk++) {
-    (function (tick) {
-      tick.addEventListener('click', function () {
-        var days = parseFloat(tick.getAttribute('data-val'));
-        if (!isNaN(days)) {
-          tdSetDuration(canvasEl, days);
-          tdSyncPanelFromState(canvasEl);
-          tdRefreshWhenSummary(canvasEl);
-        }
-      });
-    })(ticks[tk]);
-  }
-
-  var panelSlider = canvasEl.querySelector('#td-panel-slider');
-  if (panelSlider) {
-  panelSlider.addEventListener('click', function (ev) {
-    var rect = (typeof panelSlider.getBoundingClientRect === 'function') ? panelSlider.getBoundingClientRect() : null;
-    var days = 4;
-    if (rect && rect.width) {
-      var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-      var raw = 0.5 + ratio * (14 - 0.5);
-      days = Math.round(raw * 2) / 2;
-      days = Math.max(0.5, Math.min(14, days));
-    }
-    tdSetDuration(canvasEl, days);
-    tdSyncPanelFromState(canvasEl);
-    tdRefreshWhenSummary(canvasEl);
+  host.setAttribute('data-mounted', '1');
+  var state = tdGetState();
+  var days = typeof state.durationDays === 'number' ? state.durationDays : 1;
+  host.innerHTML = window.globalGetTripDurationPickerHtml({
+    prefix: 'td-inline-duration', label: 'Trip Duration', value: days
   });
+  if (typeof window.globalInitTripDurationPicker === 'function') {
+    canvasEl._tdInlineDurationApi = window.globalInitTripDurationPicker('td-inline-duration', {
+      onChange: function () {},
+      onConfirm: function (d) { tdApplyInlineDuration(canvasEl, d); },
+      onCancel: function () { tdCloseInlineDurationPicker(canvasEl); }
+    }, { initial: days });
   }
+}
 
-  var panel = canvasEl.querySelector('#td-timing-panel');
-  if (panel) {
-    panel.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') tdCloseTimingPanel(canvasEl);
-    });
+function tdOpenInlineDurationPicker(canvasEl) {
+  if (!canvasEl) return;
+  // Popover etiquette: only one picker popover open at a time.
+  tdCloseInlineStartPicker(canvasEl);
+  tdMountInlineDurationPicker(canvasEl);
+  var api = canvasEl._tdInlineDurationApi;
+  var state = tdGetState();
+  if (api && typeof api.setValue === 'function' && typeof state.durationDays === 'number') {
+    api.setValue(state.durationDays);
   }
+  tdSetInlineHostVisible(canvasEl, '#td-inline-duration-picker', true);
+  tdSetDurationChipExpanded(canvasEl, true);
+  tdFocusIntoPopover(canvasEl, '#td-inline-duration-picker');
+}
+
+function tdCloseInlineDurationPicker(canvasEl) {
+  if (!canvasEl) return;
+  tdSetInlineHostVisible(canvasEl, '#td-inline-duration-picker', false);
+  tdSetDurationChipExpanded(canvasEl, false);
+  tdRestoreChipFocus(canvasEl, '.td-when-chip[data-duration-days="custom"]');
+}
+
+function tdToggleInlineDurationPicker(canvasEl) {
+  if (tdInlineHostHidden(canvasEl, '#td-inline-duration-picker')) {
+    tdOpenInlineDurationPicker(canvasEl);
+  } else {
+    tdCloseInlineDurationPicker(canvasEl);
+  }
+}
+
+/** Duration picker Confirm → tdSetDuration (refreshes summary/completion). */
+function tdApplyInlineDuration(canvasEl, days) {
+  if (!canvasEl || typeof days !== 'number') return;
+  tdSetDuration(canvasEl, days);
+  tdCloseInlineDurationPicker(canvasEl);
+}
+
+/** Wire the inline host chrome (Cancel / ✓ Apply of the combined picker). */
+function tdWireInlinePickers(canvasEl) {
+  if (!canvasEl) return;
+  var cancelBtn = canvasEl.querySelector('#td-inline-start-cancel');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', function () { tdCloseInlineStartPicker(canvasEl); });
+  }
+  var applyBtn = canvasEl.querySelector('#td-inline-start-apply');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', function () { tdApplyInlineStart(canvasEl); });
+  }
+  // Popover dismissal: a click landing outside both popovers (and outside
+  // the ⚙️ CUSTOM trigger chips that toggle them) closes whichever is open;
+  // Escape also dismisses. Registered once per mount; globalUnmount calls
+  // tdUnwireInlinePickers to release them.
+  if (!canvasEl._tdInlineDocWired && typeof document !== 'undefined'
+      && typeof document.addEventListener === 'function') {
+    canvasEl._tdInlineDocWired = true;
+    canvasEl._tdInlineDocClick = function (ev) {
+      var target = ev && ev.target;
+      var inside = target && typeof target.closest === 'function'
+        && target.closest('.td-inline-picker, .td-when-chip[data-start-segment="custom"], .td-when-chip[data-duration-days="custom"]');
+      if (inside) return;
+      tdCloseInlineStartPicker(canvasEl);
+      tdCloseInlineDurationPicker(canvasEl);
+    };
+    canvasEl._tdInlineDocKeydown = function (ev) {
+      if (ev && ev.key === 'Escape') {
+        tdCloseInlineStartPicker(canvasEl);
+        tdCloseInlineDurationPicker(canvasEl);
+      }
+    };
+    document.addEventListener('click', canvasEl._tdInlineDocClick);
+    document.addEventListener('keydown', canvasEl._tdInlineDocKeydown);
+  }
+}
+
+/** Release the popover dismissal listeners (called from unmount). */
+function tdUnwireInlinePickers(canvasEl) {
+  if (!canvasEl || !canvasEl._tdInlineDocWired) return;
+  if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+    if (canvasEl._tdInlineDocClick) document.removeEventListener('click', canvasEl._tdInlineDocClick);
+    if (canvasEl._tdInlineDocKeydown) document.removeEventListener('keydown', canvasEl._tdInlineDocKeydown);
+  }
+  canvasEl._tdInlineDocWired = false;
+  canvasEl._tdInlineDocClick = null;
+  canvasEl._tdInlineDocKeydown = null;
 }
 
 // ─── Section 4: When (segmented control) ────────────────────────────
@@ -4159,24 +3781,32 @@ function tdWireWhen(canvasEl) {
       btn.addEventListener('click', function () {
         var daysAttr = btn.getAttribute('data-duration-days');
         if (daysAttr === 'custom') {
-          btn.setAttribute('aria-pressed', 'true');
-          tdOpenTimingPanel(canvasEl, 'duration');
+          tdToggleInlineDurationPicker(canvasEl);
           return;
         }
+        tdCloseInlineDurationPicker(canvasEl);
         var days = parseFloat(daysAttr);
         if (!isNaN(days)) {
           tdSetDuration(canvasEl, days);
-          tdSyncPanelFromState(canvasEl);
           tdRefreshWhenSummary(canvasEl);
         }
       });
     })(durationChips[j]);
   }
 
+  // The When summary bar opens the inline start pickers (same tap target as
+  // the old timing drawer) and expands the section if it's collapsed.
   var chevron = canvasEl.querySelector('[data-open-timing]');
   if (chevron) {
-    chevron.addEventListener('click', function () { tdOpenTimingPanel(canvasEl); });
+    chevron.addEventListener('click', function () {
+      var sec = canvasEl.querySelector('#td-sec-when');
+      if (sec && sec.classList) sec.classList.remove('collapsed');
+      tdOpenInlineStartPicker(canvasEl);
+    });
   }
+
+  // Inline picker host chrome (Cancel / ✓ Apply for the combined start picker).
+  tdWireInlinePickers(canvasEl);
 }
 
 
@@ -4189,6 +3819,8 @@ function tdWireDetails(canvasEl) {
     var state = tdGetState();
     if (state.tripName) nameInput.value = state.tripName;
     nameInput.addEventListener('input', function () {
+      // User typed a name → auto-naming is allowed again (Reset suppression ends).
+      tdAutoNameDisabled = false;
       state.tripName = nameInput.value.trim();
       tdScheduleInspectorRefresh(canvasEl);
     });
@@ -4479,7 +4111,9 @@ function tdSetField(canvasEl, field, value) {
 
 function tdRefreshTrendsAndChips(canvasEl, state) {
   if (!canvasEl || !state) return;
-  // Date hint — sunrise/sunset estimate below the start-date input.
+  // Date hint — sunrise/sunset estimate. Kept as a no-op guard: the
+  // #td-date-hint element was removed with the timing drawer, and the
+  // canonical Time picker's sunrise/sunset pills now carry the estimate.
   tdRefreshDateHint(canvasEl, state.startDate);
 }
 
@@ -4659,9 +4293,19 @@ function tdRefreshHeroChips(canvasEl, state) {
 // 'Weekend in Yosemite') — used by tdHasFormContent so the gate never
 // treats the mount's auto-filled name as user work.
 var tdAutoTripName = '';
+// Reset = truly blank slate (user request): while true, tdAutoGenerateTripName
+// is suppressed so a Reset does not immediately re-fill a generated trip name
+// ('My Adventure') into the Details section. Re-enabled when the user types a
+// name or picks a starting point that supplies an explicit trip name (preset /
+// suggested chip / Surprise Me).
+var tdAutoNameDisabled = false;
 
 function tdAutoGenerateTripName(canvasEl, state) {
   if (!canvasEl || !state) return;
+  // Reset = blank slate: do NOT re-fill a generated name right after Reset.
+  // (tdClearForm sets this; it is re-enabled when the user types or picks a
+  // starting point that supplies an explicit trip name.)
+  if (tdAutoNameDisabled) return;
   var nameInput = canvasEl.querySelector('#td-trip-name');
   if (!nameInput) return;
   // Never override a user-typed name.
@@ -4755,6 +4399,9 @@ function tdAutoGenerateTripName(canvasEl, state) {
 
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
+  // Keep the amber required-attention highlight in sync: sections whose
+  // required field is now filled lose the highlight immediately.
+  tdRefreshRequiredAttention(canvasEl, state);
   tdRefreshTrendsAndChips(canvasEl, state);
   // Trip preview sentence is debounced via tdScheduleInspectorRefresh
   // to prevent jitter on every keystroke.
@@ -4797,8 +4444,15 @@ function tdRefreshCompletion(canvasEl, state) {
     if (badge) {
       const on = !!filled[map[sec]];
       badge.classList.toggle('complete', on);
-      // Section 1 (Where) partial state: origin filled but destination empty.
-      if (sec === 'who') {
+      // Preset-first reveal: a section still holding a missing required
+      // field reads "Required" (amber via .td-sec-needs-attention CSS)
+      // until it's filled.
+      const secEl = canvasEl.querySelector('#td-sec-' + sec);
+      const attentionOn = !!(secEl && secEl.classList && secEl.classList.contains('td-sec-needs-attention'));
+      if (attentionOn) {
+        badge.textContent = tdResolveBadgeText('designer.badge.required', 'Required');
+      } else if (sec === 'who') {
+        // Section 3 (Who) partial state: crew count shown once selected.
         const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
         badge.textContent = count > 0 ? ('✓ ' + count + ' selected') : 'Set';
       } else if (sec === 'where' && on && !filled.destination) {
@@ -4813,6 +4467,12 @@ function tdRefreshCompletion(canvasEl, state) {
   const total = tdGetActiveRequiredFields().length;
   const pct = (complete / total) * 100;
   const allDone = complete >= total;
+  // A2 of the preset-first flow: once every required field is set, the
+  // Trip Summary card gets the green border + ✓ treatment (CSS drives the
+  // visuals; this just flips the class). The inspector-side card is
+  // toggled from tdRefreshTripSummary on the same state.
+  const summaryCard = canvasEl.querySelector('.td-summary-card');
+  if (summaryCard && summaryCard.classList) summaryCard.classList.toggle('td-summary-complete', allDone);
   const bar = canvasEl.querySelector('#td-progress-bar');
   if (bar) bar.style.width = pct + '%';
 
@@ -5021,31 +4681,73 @@ function tdWireSectionHeaders(canvasEl) {
  */
 function tdWireSummaryRowClicks(canvasEl) {
   if (!canvasEl) return;
+  // Summary row → form section it edits.
   var FIELD_TO_SECTION = {
     origin: 'td-sec-where',
     destination: 'td-sec-where',
+    distance: 'td-sec-details',
+    tripName: 'td-sec-details',
     activity: 'td-sec-what',
     crew: 'td-sec-who',
     start: 'td-sec-when',
     duration: 'td-sec-when'
   };
+  // Summary row → the specific field control to flash + focus after the
+  // section expands (progressive-disclosure navigation hub).
+  var FIELD_TO_TARGET = {
+    origin: '#td-pill-origin',
+    destination: '#td-pill-dest',
+    distance: '#td-distance-slider-visual',
+    tripName: '#td-trip-name',
+    activity: '#td-activity-grid',
+    crew: '#td-crew-members-list',
+    start: '#td-when-summary',
+    duration: '#td-inline-duration-picker'
+  };
 
-  /** Wire a NodeList of summary rows to expand + scroll + flash form sections. */
+  /** Jump to the section + flash/focus the field for a summary row. */
+  var jumpToField = function (row) {
+    var field = row.getAttribute('data-field');
+    var secId = FIELD_TO_SECTION[field];
+    if (!secId) return;
+    var section = canvasEl.querySelector('#' + secId);
+    if (!section) return;
+    section.classList.remove('collapsed');
+    try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+      section.scrollIntoView();
+    }
+    section.classList.add('td-section-flash');
+    setTimeout(function () { section.classList.remove('td-section-flash'); }, 1300);
+    // Field-level highlight: flash the target control and move focus
+    // so the user lands directly on the field they clicked.
+    var targetSel = FIELD_TO_TARGET[field];
+    if (targetSel) {
+      var target = canvasEl.querySelector(targetSel);
+      if (target) {
+        target.classList.add('td-field-flash');
+        setTimeout(function () { target.classList.remove('td-field-flash'); }, 1600);
+        // Move focus without a second scroll (the section already
+        // scrollIntoView'd); non-focusable containers just flash.
+        if (target.focus) {
+          try { target.focus({ preventScroll: true }); } catch (_) {
+            try { target.focus(); } catch (__) {}
+          }
+        }
+      }
+    }
+  };
+
+  /** Wire a NodeList of summary rows to expand + scroll + flash + focus. */
   var wireRows = function (rowList) {
     for (var i = 0; i < rowList.length; i++) {
       (function (row) {
-        row.addEventListener('click', function () {
-          var field = row.getAttribute('data-field');
-          var secId = FIELD_TO_SECTION[field];
-          if (!secId) return;
-          var section = canvasEl.querySelector('#' + secId);
-          if (!section) return;
-          section.classList.remove('collapsed');
-          try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
-            section.scrollIntoView();
+        row.addEventListener('click', function () { jumpToField(row); });
+        // Keyboard parity: rows are role="button" + tabindex="0".
+        row.addEventListener('keydown', function (e) {
+          if (e && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+            e.preventDefault && e.preventDefault();
+            jumpToField(row);
           }
-          section.classList.add('td-section-flash');
-          setTimeout(function () { section.classList.remove('td-section-flash'); }, 1300);
         });
       })(rowList[i]);
     }
@@ -5429,13 +5131,19 @@ function tdRefreshTripSummary(rootEl, state) {
     el.textContent = text;
   }
   // Counter pill at the top of the summary card.
+  var done = tdRequiredComplete(state);
+  var totalReq = tdGetActiveRequiredFields().length;
+  var allFilled = done >= totalReq;
   var counterEl = rootEl.querySelector('[data-bind="insp-summary-counter"]');
   if (counterEl) {
-    var done = tdRequiredComplete(state);
-    var totalReq = tdGetActiveRequiredFields().length;
-    var allFilled = done >= totalReq;
     counterEl.textContent = allFilled ? (done + '/' + totalReq + " REQ'D · 1 OPTIONAL") : (done + '/' + totalReq + ' required');
   }
+  // A2 of the preset-first flow: the whole summary card gets the green
+  // border + ✓ check treatment once every required field is set. Also
+  // toggled synchronously from tdRefreshCompletion for the canvas-side
+  // card; this covers whichever root is refreshed (canvas or inspector).
+  var summaryCard = rootEl.querySelector('.td-summary-card');
+  if (summaryCard && summaryCard.classList) summaryCard.classList.toggle('td-summary-complete', allFilled);
 }
 
 /** Set text on a data-bind element inside the inspector root. */
@@ -5864,6 +5572,9 @@ function tdApplyPreset(canvasEl, presetId) {
     // scratch preset without changing form data.)
     return;
   }
+  // A real preset pick is a fresh starting point → auto-naming may resume
+  // (Reset's blank-slate suppression ends with an explicit choice).
+  tdAutoNameDisabled = false;
 
   // Activity radio.
   var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
@@ -5896,15 +5607,29 @@ function tdApplyPreset(canvasEl, presetId) {
 // ─── Clear form ─────────────────────────────────────────────────────────────
 
 function tdClearForm(canvasEl) {
+  // Reset = TRULY blank slate (user request): every field zeroed — no
+  // duration '4d' prefill, no home-origin prefill, no auto-generated trip
+  // name. Suppress auto-naming so the reset refresh pass cannot re-fill a
+  // generated name into the blank Details section.
+  tdAutoNameDisabled = true;
   // Reset state.
   const state = tdGetState();
   state.origin = '';
+  state.originName = '';
+  state.originObj = null;
   state.destination = '';
+  state.destinationName = '';
+  state.destinations = [];
   state.activity = '';
   state.intensity = '';
+  state.customActivityName = '';
+  state.customIntensity = '';
   state.crew = '';
   state.startDate = '';
-  state.durationDays = 4;
+  state.durationDays = '';
+  state.tripName = '';
+  state.distance = 0;
+  state.notes = '';
   state.forecastSource = '';
 
   // Reset origin/destination inputs.
@@ -5913,28 +5638,58 @@ function tdClearForm(canvasEl) {
   const destInput = canvasEl.querySelector('#td-dest');
   if (destInput) destInput.value = '';
 
-  // Reset activity radio.
+  // Reset location pills back to their empty placeholders (origin, dest,
+  // and any extra destination pills all clear). tdRenderLocationPills only
+  // updates pills that exist in state.destinations — it does NOT remove
+  // already-appended extra pill DOM nodes, so blank the container directly.
+  const extraDestContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraDestContainer) extraDestContainer.innerHTML = '';
+  // Drop stale per-stop name caches so a future extra stop starts unnamed.
+  for (var dn = 1; dn <= 5; dn++) {
+    if (state && state['destination-' + dn + 'Name']) state['destination-' + dn + 'Name'] = '';
+  }
+  if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
+
+  // Reset activity radio + custom intensity options.
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
   for (let i = 0; i < activityOpts.length; i++) activityOpts[i].setAttribute('aria-checked', 'false');
+  const intOpts = canvasEl.querySelectorAll('.td-int-opt');
+  for (let i = 0; i < intOpts.length; i++) {
+    intOpts[i].setAttribute('aria-checked', 'false');
+    intOpts[i].classList.remove('active');
+  }
 
-  // Reset start date (P3.5-refresh: #td-panel-start-date, was #td-start).
-  // type="date" inputs only accept YYYY-MM-DD; tdDefaultStartISO() returns
-  // a full datetime, so write the date-only portion.
-  const startInput = canvasEl.querySelector('#td-panel-start-date');
-  if (startInput) startInput.value = tdDefaultStartISO().split('T')[0];
+  // Reset crew — re-render with NOTHING selected (blank Who).
+  if (typeof tdRenderCrewMembers === 'function') {
+    tdRenderCrewMembers(canvasEl, { noAutoSeed: true });
+  }
 
-  // Reset duration slider to default (4).
-  const pct = (4 - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100;
-  const fill = canvasEl.querySelector('#td-duration-fill');
-  if (fill) fill.style.width = pct + '%';
-  const thumb = canvasEl.querySelector('#td-duration-thumb');
-  if (thumb) thumb.style.left = pct + '%';
-  const slider = canvasEl.querySelector('#td-duration');
-  if (slider) slider.setAttribute('aria-valuenow', '4');
+  // Reset When: no duration display, no start-date display. The old timing-
+  // panel inputs are gone with the right-side drawer; the When summary bar
+  // is re-rendered by tdRefreshWhenSummary (via tdSetStartingPoint →
+  // tdRefreshCompletion) and shows '—' for both when state is empty.
   const valEl = canvasEl.querySelector('#td-duration-val');
-  if (valEl) valEl.textContent = '4d';
+  if (valEl) valEl.textContent = '';
   const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
-  if (lblEl) lblEl.textContent = tdDurationLabel(4);
+  if (lblEl) lblEl.textContent = '';
+
+  // Reset Details: trip name, distance slider, notes.
+  const nameInput = canvasEl.querySelector('#td-trip-name');
+  if (nameInput) nameInput.value = '';
+  const distSlider = canvasEl.querySelector('#td-distance-slider');
+  if (distSlider) distSlider.value = '0';
+  const distVal = canvasEl.querySelector('#td-distance-val');
+  if (distVal) distVal.textContent = '0 km';
+  const distLbl = canvasEl.querySelector('#td-distance-lbl');
+  if (distLbl) distLbl.textContent = 'No distance set';
+  const distFill = canvasEl.querySelector('#td-distance-fill');
+  if (distFill) distFill.style.width = '0%';
+  const distThumb = canvasEl.querySelector('#td-distance-thumb');
+  if (distThumb) distThumb.style.left = '0%';
+  const distVisual = canvasEl.querySelector('#td-distance-slider-visual');
+  if (distVisual) distVisual.setAttribute('aria-valuenow', '0');
+  const notesInput = canvasEl.querySelector('#td-notes');
+  if (notesInput) notesInput.value = '';
 
   // Forecast source is always LIVE — reset state + provider to live.
   state.forecastSource = 'live';
@@ -5949,7 +5704,7 @@ function tdClearForm(canvasEl) {
   }
 
   // Re-derive the When chips from the reset state (startDate '' → NOW;
-  // durationDays 4 matches no preset → CUSTOM) so the Reset never leaves
+  // durationDays '' matches no preset → CUSTOM) so the Reset never leaves
   // a group unselected.
   if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(canvasEl);
 
@@ -5985,15 +5740,20 @@ function resetDraft(canvasEl) {
     var state = tdGetState();
     if (state && typeof state === 'object') state.activePreset = null;
   }
-  // Preset-first: reset returns to the starting-point gate.
+  // Preset-first: reset returns to the starting-point gate (A) — every
+  // section collapses again and the Quick Presets banner re-opens so the
+  // user picks a starting point (preset / custom / surprise me) afresh.
   tdSetStartingPoint(canvasEl, false);
+  tdSetPresetsBanner(canvasEl, false);
+  // Blank-slate reset lands back at the top of the designer with the
+  // Quick Presets banner pulsing so the user sees the next action.
+  tdFlashPresetsBanner(canvasEl);
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
   if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;
-    window.__tdDraftJustSaved = false;
   }
 }
 
@@ -6205,20 +5965,6 @@ function tdOpenMapLocationPicker(canvasEl, field) {
  * new shared-modal. For the new shell, show a toast directing users to
  * Preferences → Favourites until the dialog is ported to the shell.
  */
-function tdOpenFavouriteLocations() {
-  if (typeof window === 'undefined') return;
-  // T.3 PR-N: open the Favourites panel in the inspector slot.
-  try {
-    if (typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('favourites');
-    } else if (typeof window.globalOpenFavouritesPanelInline === 'function') {
-      window.globalOpenFavouritesPanelInline();
-    } else if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Favourites panel not available.', 'info');
-    }
-  } catch (_) { /* best-effort */ }
-}
-
 /**
  * Load the most recent draft from localStorage and populate the form
  * without a full re-mount. Updates state + individual form elements.
@@ -6240,8 +5986,9 @@ function tdLoadMostRecentDraft(canvasEl) {
     st.originName = draft.originName || '';
     st.destination = draft.destination || '';
     st.destinationName = draft.destinationName || '';
-    st.activity = draft.activity || '';
-    st.intensity = draft.intensity || '';
+    // The What section always starts fresh (user request) — activity and
+    // intensity are intentionally NOT restored from the draft; the mount
+    // seeded a blank activity instead of a forced 'walk' default.
     st.crew = draft.crew || '';
     st.startDate = draft.startDate || '';
     st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
@@ -6254,21 +6001,18 @@ function tdLoadMostRecentDraft(canvasEl) {
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
     tdRenderCrewMembers(canvasEl);
-    // Start date input (P3.5-refresh: #td-panel-start-date, was #td-start).
-    // type="date" inputs only accept YYYY-MM-DD — strip the time portion.
-    var startInput = canvasEl.querySelector('#td-panel-start-date');
-    if (startInput && st.startDate) startInput.value = st.startDate.split('T')[0];
-    // Duration slider — reuse tdSetDuration (P5.0 dedup: was inline dup).
+    // Duration — reuse tdSetDuration (P5.0 dedup: was inline dup). The
+    // inline canonical pickers re-seed themselves on open.
     tdSetDuration(canvasEl, st.durationDays);
     // Always-LIVE weather service.
     tdSetWeatherService('live');
     // Completion refresh.
     tdRefreshCompletion(canvasEl, st);
     tdScheduleInspectorRefresh(canvasEl);
-    // Preset-first: a resumed draft is in-progress work — lift the
-    // starting-point gate so the form is visible (no fill path may leave
-    // the form hidden behind the gate).
-    tdSetStartingPoint(canvasEl, tdHasFormContent(tdGetState()));
+    // Preset-first: a resumed draft is in-progress work — expand the
+    // roadmap sections so the form is visible (no fill path may leave
+    // the form collapsed on a draft resume).
+    tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
 
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
@@ -6321,53 +6065,6 @@ function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
 // P5.0: tdUpdateFieldDisplay and tdUpdateDurationDisplay removed —
 // tdSetField and tdSetDuration already handle the same logic.
 
-/**
- * Save the current form state as a named preset in localStorage under
- * the key `td_shell_designer_presets`. Appends to existing presets array.
- */
-var TD_PRESETS_KEY = 'td_shell_designer_presets';
-function tdSaveAsPreset(canvasEl) {
-  if (!canvasEl || typeof window === 'undefined') return;
-  var st = tdGetState();
-  if (!st.origin) {
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Set an origin before saving as a preset.', 'error');
-    }
-    return;
-  }
-  var name = st.origin + ' · ' + st.durationDays + 'd ' + (st.activity || 'trip');
-  var preset = {
-    name: name,
-    origin: st.origin,
-    destination: st.destination,
-    activity: st.activity,
-    intensity: st.intensity,
-    crew: st.crew,
-    startDate: st.startDate,
-    durationDays: st.durationDays,
-    forecastSource: st.forecastSource,
-    savedAt: new Date().toISOString(),
-  };
-  try {
-    var existing = [];
-    var raw = window.localStorage && window.localStorage.getItem(TD_PRESETS_KEY);
-    if (raw) {
-      try { existing = JSON.parse(raw); } catch (_) {}
-    }
-    existing.push(preset);
-    window.localStorage.setItem(TD_PRESETS_KEY, JSON.stringify(existing));
-    // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
-    try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Preset saved: ' + name, 'success');
-    }
-  } catch (_) {
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Failed to save preset (storage full).', 'error');
-    }
-  }
-}
-
 // ─── Unmount ────────────────────────────────────────────────────────────────
 
 function globalUnmountTripDesignerView(canvasEl) {
@@ -6383,6 +6080,8 @@ function globalUnmountTripDesignerView(canvasEl) {
     try { canvasEl._tdStateUnsub(); } catch (_) {}
     canvasEl._tdStateUnsub = null;
   }
+  // Release the popover dismissal document listeners.
+  tdUnwireInlinePickers(canvasEl);
   canvasEl.innerHTML = '';
   // T.8/T.9: destroy Leaflet map instances before clearing DOM.
   try {
@@ -6434,10 +6133,6 @@ if (typeof window !== 'undefined') {
           var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
           if (canvasEl) globalMountTripDesignerView(canvasEl);
         } else {
-            // Clear any pending draft-save timer before clearing the canvas.
-            // Otherwise the 250ms debounce would fire tdRefreshDraftPill() on
-            // the dashboard's DOM after the view is torn down.
-            if (_tdDraftSaveTimer) { clearTimeout(_tdDraftSaveTimer); _tdDraftSaveTimer = null; }
             tdInspectorClose();
             var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
             if (canvasClear) canvasClear.innerHTML = '';

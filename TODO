@@ -1,0 +1,5 @@
+
+- when setting a location don´t add  (no-server-geocoder) 
+- Custom Activity Pack . select moderate intensity by default
+- <button type="button" class="td-time-chip td-time-custom" data-time="custom" role="radio" aria-checked="false">⌨️ Custom</button> remove this
+- add a separation line above <label class="td-field-label">Start Time</label>

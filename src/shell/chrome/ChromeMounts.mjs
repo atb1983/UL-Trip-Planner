@@ -2028,13 +2028,6 @@ function globalMountFooter(container) {
   } catch (_) { /* best-effort */ }
 }
 
-// A.9 PR-N — topbar "Draft auto-saved Xs ago" pill. Polls
-// window.__tdDraftLastSavedAt every 1s; when non-null + recent (within
-// 24h), renders the pill with the elapsed-time text. When stale or
-// null, hides the pill. Cheap poll (1 DOM textContent update) — no
-// event coupling to TripDesignerView.mjs.
-
-
 // A.9 PR-N — keyboard shortcuts for Trip Designer mode. Fires only when
 // shell mode === 'designing'. Maps:
 //   ⌘S  → Save as Preset (click #td-btn-preset)

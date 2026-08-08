@@ -2273,12 +2273,13 @@ function globalMountDashboardView(canvasEl, props) {
                 var draft = JSON.parse(draftRaw);
                 var st = window.__tripDesignerState;
                 // If the state singleton already exists, merge the draft
-                // values so the designer form shows the saved trip.
+                // values so the designer form shows the saved trip. The
+                // What section always starts fresh (user request):
+                // activity/intensity are intentionally NOT restored — the
+                // designer starts the What section blank on mount.
                 if (st && typeof st === 'object' && draft && typeof draft === 'object') {
                   st.origin = draft.origin || '';
                   st.destination = draft.destination || '';
-                  st.activity = draft.activity || '';
-                  st.intensity = draft.intensity || '';
                   st.crew = draft.crew || '';
                   st.startDate = draft.startDate || '';
                   st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;

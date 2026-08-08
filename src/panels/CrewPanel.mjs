@@ -619,10 +619,11 @@
 
     var html = '<div class="cv2-form-root"><div class="cv2-form-scroll">' +
 
-      // Type toggle
-      '<div class="cv2-form-type-grid">' +
-        '<button id="edit-type-explorer" data-edit-type="explorer" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 ' + _t('panel.crew.human', 'Human') + '</button>' +
-        '<button id="edit-type-partner" data-edit-type="partner" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
+      // Type toggle — segmented Human/Pet control (role=radio + aria-checked
+      // announce the selected type; the class drives the visual state).
+      '<div class="cv2-form-type-grid" role="radiogroup" aria-label="' + _t('panel.crew.memberType', 'Member type') + '">' +
+        '<button id="edit-type-explorer" data-edit-type="explorer" role="radio" aria-checked="' + !isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 ' + _t('panel.crew.human', 'Human') + '</button>' +
+        '<button id="edit-type-partner" data-edit-type="partner" role="radio" aria-checked="' + isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
       '</div>' +
 
       // Avatar with pencil overlay → toggles image URL popover
@@ -982,8 +983,22 @@
         var currentName = (document.getElementById('edit-name') || {}).value || '';
         var currentRole = (document.getElementById('edit-role') || {}).value || '';
         var currentImg = (document.getElementById('edit-img-url') || {}).value || '';
-        var currentWeight = parseFloat((document.getElementById('edit-weight') || {}).value) || (currentType === 'partner' ? 1 : 75);
+        // Weight comes from the ACTIVE control for the TARGET type: the
+        // pet size slider when switching to a pet, the body-weight slider
+        // when switching to a human (each clamped to its range). When the
+        // target control isn't rendered yet (first human→pet switch), carry
+        // the human weight over (clamped to the pet range) instead of
+        // silently resetting it.
+        var rawHumanWeight = parseFloat((document.getElementById('edit-weight') || {}).value) || 75;
+        var rawPetWeight = parseFloat((document.getElementById('edit-pet-size-slider') || {}).value);
+        var currentWeight = currentType === 'partner'
+          ? Math.min(100, Math.max(1, isNaN(rawPetWeight) ? rawHumanWeight : rawPetWeight))
+          : Math.min(300, Math.max(1, rawHumanWeight));
         var currentNotes = (document.getElementById('edit-notes') || {}).value || '';
+        // Preserve the Notes collapsible state across the re-render so a
+        // type switch doesn't silently collapse an open section.
+        var notesBodyEl = document.getElementById('edit-notes-body');
+        var notesExpanded = !!(notesBodyEl && !notesBodyEl.classList.contains('collapsed'));
         var selEmoji = document.querySelector('.cv2-emoji-sel');
         var currentEmoji = selEmoji ? selEmoji.getAttribute('data-emoji') : (member ? member.emoji : (currentType === 'partner' ? '🐕' : '👤'));
         // Build a temp member with saved values and new type
@@ -999,12 +1014,36 @@
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true)
         };
         if (member) { tmpMember.memberId = member.memberId; tmpMember.sortOrder = member.sortOrder; }
-        // Re-render the edit form — pass tmpMember so isPet/isNew are correct
+        // Re-render the edit form — pass tmpMember so isPet/isNew are correct.
         var newHtml = _buildEditForm(tmpMember);
-        var subpanelContent = document.querySelector('.inspector-subpanel-content') || document.getElementById('crew-edit-content');
+        // BUGFIX: the old `.inspector-subpanel-content` selector matched
+        // nothing (the sub-panel body is `.insp-subpanel-body`), so
+        // switching Human↔Pet was a silent no-op. Target the actual
+        // crew-edit overlay body and keep the switch smooth: preserve the
+        // scroll position and refocus the chosen type button so the user
+        // isn't kicked out of their place in the form.
+        var subpanelContent = document.querySelector('[data-subpanel="crew-edit"] .insp-subpanel-body') ||
+                              document.getElementById('crew-edit-content');
         if (subpanelContent) {
+          var prevScroll = 0;
+          var prevScrollEl = subpanelContent.querySelector('.cv2-form-scroll') || subpanelContent;
+          if (prevScrollEl && typeof prevScrollEl.scrollTop === 'number') prevScroll = prevScrollEl.scrollTop;
           subpanelContent.innerHTML = newHtml;
+          var scrollEl = subpanelContent.querySelector('.cv2-form-scroll') || subpanelContent;
+          if (scrollEl && typeof scrollEl.scrollTop === 'number') scrollEl.scrollTop = prevScroll;
+          // Restore the Notes collapsible state on the fresh form.
+          if (notesExpanded) {
+            var newNotes = subpanelContent.querySelector('#edit-notes-body');
+            if (newNotes) {
+              newNotes.classList.remove('collapsed');
+              newNotes.classList.add('expanded');
+              var notesArrow = subpanelContent.querySelector('.cv2-section-toggle .cv2-toggle-arrow');
+              if (notesArrow) notesArrow.classList.add('open');
+            }
+          }
           _wireEditForm(tmpMember);
+          var chosenBtn = subpanelContent.querySelector('[data-edit-type="' + currentType + '"]');
+          if (chosenBtn && typeof chosenBtn.focus === 'function') chosenBtn.focus();
         }
       });
     }

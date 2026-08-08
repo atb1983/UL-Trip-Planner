@@ -118,16 +118,21 @@ function buildMockCanvas() {
         this._nodeCache[attrFingerprint] = node;
         return node;
       }
-      // Timing-panel time chips: the active chip ([aria-checked="true"]) —
-      // used by tdSyncDateInputs to combine the date + picked start time.
-      if (/^#td-time-chips\s+\.td-time-chip\[aria-checked="true"\]$/i.test(selector)) {
-        const chipRe = /data-time="([^"]+)"[^>]*aria-checked="true"/g;
-        const cm = chipRe.exec(html);
-        if (!cm) return null;
-        const fp = 'data-time="' + cm[1] + '"';
-        if (this._nodeCache[fp]) return this._nodeCache[fp];
-        const node = makeMockNode(canvas, fp);
-        this._nodeCache[fp] = node;
+      // Combined class + attr selectors: .td-when-chip[data-start-segment="x"]
+      // / .td-when-chip[data-duration-days="x"] — tdSetStartChipExpanded +
+      // tdSetDurationChipExpanded mirror the popover state onto the exact
+      // ⚙️ CUSTOM trigger chip, so they must resolve to the SAME node the
+      // tests hold (the generic class branch below would return the first
+      // .td-when-chip instead).
+      const chipAttrMatch = /^\.td-when-chip\[(data-start-segment|data-duration-days)="([^"]+)"\]$/.exec(selector);
+      if (chipAttrMatch) {
+        const attr = chipAttrMatch[1];
+        const val = chipAttrMatch[2];
+        const fingerprint = attr + '="' + val + '"';
+        if (html.indexOf(fingerprint) === -1) return null;
+        if (this._nodeCache[fingerprint]) return this._nodeCache[fingerprint];
+        const node = makeMockNode(canvas, fingerprint);
+        this._nodeCache[fingerprint] = node;
         return node;
       }
       // Class selectors: .class or #id .class (return canvas-bound node).
@@ -185,16 +190,23 @@ function buildMockCanvas() {
         // used by tdSetStartSegment + tdSyncWhenChips.
         const re = /data-start-segment="(custom|now|today|tomorrow|\+2)"/g;
         pushAll(re, function (m) { return 'data-start-segment="' + m[1] + '"'; });
-      } else if (/^#td-time-chips\s+\.td-time-chip$/.test(selector)) {
-        // Timing-panel Start Time chips (06:00 Dawn … 18:00 Sunset + Custom) —
-        // used by tdWireTimingPanel wiring + tdSyncPanelFromState.
-        const re = /data-time="(06:00|08:00|12:00|15:00|18:00|custom)"/g;
-        pushAll(re, function (m) { return 'data-time="' + m[1] + '"'; });
       } else if (/^\.td-when-chip\[data-duration-days\]$/.test(selector)) {
         // When-section Trip Duration chips (0.25/1/2/3/CUSTOM) —
         // used by tdSetDuration + tdSyncWhenChips.
         const re = /data-duration-days="(custom|0\.25|1|2|3)"/g;
         pushAll(re, function (m) { return 'data-duration-days="' + m[1] + '"'; });
+      } else if (/^\.td-insp-summary-row\[data-field\]$/.test(selector)) {
+        // Trip Summary rows (canvas-side mirror) — the progressive-
+        // disclosure navigation hub: clicking a row expands the target
+        // section + flashes/focuses the field (tdWireSummaryRowClicks).
+        // Scoped to the summary-row opening tags so pills/hidden inputs
+        // with data-field= do not inflate the count. Fingerprint includes
+        // the row class so it never collides with the pill's plain
+        // data-field cache key (query-order independent).
+        const re = /class="td-insp-summary-row incomplete" data-field="(origin|destination|distance|activity|crew|start|duration)"/g;
+        pushAll(re, function (m) {
+          return 'class="td-insp-summary-row incomplete" data-field="' + m[1] + '"';
+        });
       }
       results.forEach = Array.prototype.forEach.bind(results);
       return results;
@@ -214,10 +226,13 @@ function makeMockNode(canvas, fingerprint) {
     const tagEnd = html.indexOf('>', fpIdx);
     if (tagEnd !== -1) {
       const openTag = html.substring(fpIdx, tagEnd);
-      const attrRe = /([a-z0-9-]+)\s*=\s*["']([^"']*)["']/gi;
+      // Also capture bare boolean attributes (hidden, disabled, …) so
+      // getAttribute('hidden') reflects the markup like a real DOM node.
+      const attrRe = /([a-z0-9-]+)(?:\s*=\s*["']([^"']*)["'])?/gi;
       let am;
       while ((am = attrRe.exec(openTag)) !== null) {
-        _attrs[am[1].toLowerCase()] = am[2];
+        if (!am[1]) continue;
+        _attrs[am[1].toLowerCase()] = am[2] !== undefined ? am[2] : '';
       }
     }
   }
@@ -228,7 +243,7 @@ function makeMockNode(canvas, fingerprint) {
     _attrs: _attrs,
     _clickHandlers: {},
     _children: [],
-    dataset: {},  // tdOpenTimingPanel stamps _tdTimingWired on #td-timing-panel
+    dataset: {},
     _style: {
       setProperty: function (name, value) { this[name] = value; },
     },
@@ -280,9 +295,17 @@ function makeMockNode(canvas, fingerprint) {
     get value() { return this._value || ''; },
     set value(v) { this._value = String(v); },
     get style() { return this._style; },
-    setAttribute(name, value) { this._attrs[name] = String(value); this._patchAttr(name, value); },
-    getAttribute(name) { return this._attrs[name] || null; },
-    removeAttribute(name) { delete this._attrs[name]; },
+    setAttribute(name, value) { const key = String(name).toLowerCase(); this._attrs[key] = String(value); this._patchAttr(name, value); },
+    // Real DOM returns '' for a bare attribute (e.g. hidden) and null for a
+    // missing one — the `|| null` fallback previously collapsed '' → null,
+    // which made bare-attribute checks (tdInlineHostHidden, "starts hidden")
+    // behave as if the attribute were absent. Lookups are lowercased to match
+    // setAttribute/removeAttribute so the mock is case-consistent like HTML.
+    getAttribute(name) {
+      const key = String(name).toLowerCase();
+      return Object.prototype.hasOwnProperty.call(this._attrs, key) ? this._attrs[key] : null;
+    },
+    removeAttribute(name) { delete this._attrs[String(name).toLowerCase()]; },
     classList: {
       _set: {},
       add(c) { this._set[c] = true; },
@@ -291,6 +314,8 @@ function makeMockNode(canvas, fingerprint) {
       contains(c) { return !!this._set[c]; },
     },
     getBoundingClientRect() { return { left: 0, width: 100, top: 0, height: 6 }; },
+    // tdWireSummaryRowClicks calls scrollIntoView on the target section.
+    scrollIntoView() {},
     _patchText(v) {
       const html = canvas._innerHTML;
       const fpIdx = html.indexOf(this._fingerprint);
@@ -355,10 +380,68 @@ function buildSandbox(opts) {
     console: console,
     prompt() { return opts.promptValue !== undefined ? opts.promptValue : null; },
     addEventListener() {},
+
+    // Canonical inline-picker stubs (TripDatePicker / TripTimePicker /
+    // TripDurationPicker). The designer mounts them lazily when a CUSTOM
+    // chip is tapped; the stubs keep the mount + interactions testable
+    // without loading the real component sources (src/components/Trip*.mjs).
+    // Registered apis are exposed on win._tripInlinePickers[prefix] so a
+    // test can patch getValue() before hitting ✓ Apply.
+    globalGetTripDatePickerHtml() { return ''; },
+    globalInitTripDatePicker(prefix, cbs, opts) {
+      const api = {
+        getValue() { return (opts && opts.initial) ? String(opts.initial).split('T')[0] : ''; },
+        setValue(v) { api._lastValue = v; }, setSunTimes() {}, goToday() {}, open() {}, close() {},
+        isOpen() { return false; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripDatePicker() {},
+    globalGetTripTimePickerHtml() { return ''; },
+    globalInitTripTimePicker(prefix, cbs, opts) {
+      const api = {
+        getValue() { return (opts && opts.initial) ? String(opts.initial) : '08:00'; },
+        setValue(v) { api._lastValue = v; }, setSunTimes() {}, open() {}, close() {},
+        isOpen() { return false; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripTimePicker() {},
+    globalGetTripDurationPickerHtml() { return ''; },
+    globalInitTripDurationPicker(prefix, cbs, opts) {
+      const api = {
+        getValue() { return (opts && typeof opts.initial === 'number') ? opts.initial : 1; },
+        setValue(v) { api._lastValue = v; }, destroy() {},
+      };
+      if (!win._tripInlinePickers) win._tripInlinePickers = {};
+      win._tripInlinePickers[prefix] = { api, cbs, opts };
+      return api;
+    },
+    globalDestroyTripDurationPicker() {},
   };
 
   const canvas = buildMockCanvas();
+  // Document-level event stubs — tdWireInlinePickers registers popover
+  // dismissal (outside click + Escape) on the document; the sandbox needs
+  // addEventListener/removeEventListener so the wiring survives and tests
+  // can dispatch outside-click/Escape via _fireDocumentEvent.
+  const docListeners = {};
   const mockDoc = {
+    _handlers: docListeners,
+    addEventListener(type, fn) {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = docListeners[type];
+      if (!arr) return;
+      const i = arr.indexOf(fn);
+      if (i !== -1) arr.splice(i, 1);
+    },
     getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
     // querySelector/querySelectorAll stubs — tdFetchRealForecast resolves
     // #td-canvas-env from the document and tdWireCustomPackPanel scans
@@ -528,9 +611,8 @@ async function runTests() {
       'designer.picker.hint',
       'designer.picker.close.aria',
       'designer.picker.close.title',
-      // Preset-first starting-point gate.
-      'designer.gate.title',
-      'designer.gate.sub',
+      // Progressive-disclosure starting-point sticky hint.
+      'designer.sticky.gate',
       // Conditions Preview remaining-daylight suffix + per-day context.
       'designer.env.afterSunset',
       'designer.env.perDay',
@@ -560,12 +642,12 @@ async function runTests() {
     // P3.5-refresh: the primary CREATE TRIP button id is #td-btn-deploy-sticky
     // (the legacy #td-btn-create was removed with the sticky-deploy header).
     t.assert(sb.canvas.querySelector('#td-btn-deploy-sticky') !== null, 'CREATE TRIP button present');
-    // P3.5-refresh: start-date input id is #td-panel-start-date (was #td-start).
-    // The input is type="date", which only accepts YYYY-MM-DD in real
-    // browsers — the mount write strips the time portion of the override
-    // (same split as tdSyncPanelFromState).
-    const start = sb.canvas.querySelector('#td-panel-start-date');
-    t.assert(start && start.value === '2026-08-14', 'start-date input seeded with override (date-only for type="date")');
+    // The When summary bar reflects the override start date — the old
+    // #td-panel-start-date input was removed with the timing drawer.
+    const whenStart = sb.canvas.querySelector('[data-bind="when-start"]');
+    t.assert(whenStart !== null, 'when-summary start element exists');
+    t.assert(whenStart && whenStart.textContent === 'Aug 14, 06:00',
+      'when-summary seeded from the override (got ' + (whenStart && whenStart.textContent) + ')');
   });
 
   // Group 4 — Locale folding.
@@ -611,11 +693,11 @@ async function runTests() {
     st.startDate = '2026-08-14T06:00';
     st.durationDays = 4;
     st.forecastSource = 'live';
-    // Re-run the refresh path by re-mounting (cheap, deterministic).
-    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    // With a pre-filled state the synchronous refresh path is skipped (the
-    // `if (!state.startDate)` seed block), so the completion refresh runs in
-    // the mount's deferred setTimeout — flush a macrotask before asserting.
+    // NOTE: no re-mount here — the mount blanks the activity (blank-start
+    // contract), so the completion refresh must run against state filled
+    // AFTER the single mount. The mount's deferred setTimeout reads state at
+    // callback time; flush a macrotask to let it refresh with the filled
+    // state (with startDate set, the synchronous seed block is skipped).
     await new Promise(function (r) { setTimeout(r, 10); });
     const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
     t.assert(c && c.getAttribute('aria-disabled') !== 'true', 'all required set: CREATE TRIP aria-disabled removed');
@@ -684,10 +766,19 @@ async function runTests() {
     t.assert(hint.textContent.indexOf('required fields') !== -1,
       'after choosing Custom: hint explains required-field progress (got: ' + hint.textContent + ')');
 
-    // (f) Ready state: all required filled → hint flips to ready.
+    // (f) Ready state: all required filled → hint flips to ready. Choose
+    // the Custom starting point first (the ready hint is gated on a
+    // starting point being chosen — Custom is the pick that reveals the
+    // full form), then fill state after the single mount and flush so the
+    // deferred refresh sees it (the mount blanks activity; re-mounting
+    // would wipe the fill, so no re-mount here).
     const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
+    const gateChip3 = sb3.canvas.querySelector('[data-preset="custom"]');
+    if (gateChip3) {
+      (gateChip3._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
     const st3 = sb3.sandbox.window.__tripDesignerState;
     st3.origin = 'Lone Pine, CA';
     st3.activity = 'hike';
@@ -696,7 +787,6 @@ async function runTests() {
     st3.startDate = '2026-08-14T06:00';
     st3.durationDays = 4;
     st3.forecastSource = 'live';
-    sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
     // Completion refresh runs in the mount's deferred setTimeout — flush.
     await new Promise(function (r) { setTimeout(r, 10); });
     const hint3 = sb3.canvas.querySelector('#td-sticky-hint');
@@ -726,44 +816,53 @@ async function runTests() {
     t.assert(st.crew.indexOf('sam') !== -1, 'state.crew contains sam after click');
   });
 
-  // Group 7 — Duration interaction (P3.5-refresh): the old #td-duration
-  // slider was replaced (2026-07-22…26) by timing-panel quick-pick chips
-  // (.td-duration-chip, data-days 0.25/1/2/3/custom) + a visual slider over
-  // a native range (#td-panel-slider-range, min 0.25 / max 14 / step 0.5).
-  // The visual slider click path is the canonical state-update route
-  // (tdSetDuration → state.durationDays).
-  await tester.group('duration quick-pick chips + visual slider update state (0.25..14)', (t) => {
+  // Group 7 — Duration interaction: preset chips (0.25/1/2/3) set
+  // state.durationDays directly; the ⚙️ CUSTOM chip toggles the inline
+  // canonical TripDurationPicker (which confirms through the same
+  // tdSetDuration path — the old timing-panel slider is gone).
+  await tester.group('duration chips + inline duration picker (CUSTOM)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
-    // (a) Markup: quick-pick panel + chips with the documented data-days.
-    const quickPick = sb.canvas.querySelector('#td-duration-quick-pick');
-    t.assert(quickPick !== null, 'duration quick-pick panel exists');
-    for (const days of ['0.25', '1', '2', '3', 'custom']) {
-      t.assert(sb.canvas.querySelector('[data-days="' + days + '"]') !== null,
-        'quick-pick chip with data-days="' + days + '" present');
+    // (a) Markup: preset chips + the hidden inline duration host.
+    for (const days of ['0.25', '1', '2', '3']) {
+      t.assert(sb.canvas.querySelector('[data-duration-days="' + days + '"]') !== null,
+        'duration chip with data-duration-days="' + days + '" present');
     }
-    // (b) Markup: native range bounds + visual slider role/aria.
-    const nativeRange = sb.canvas.querySelector('#td-panel-slider-range');
-    t.assert(nativeRange !== null, 'native duration range input exists');
-    t.assert(nativeRange.getAttribute('min') === '0.25' && nativeRange.getAttribute('max') === '14',
-      'native range is 0.25..14 (got min=' + nativeRange.getAttribute('min') + ' max=' + nativeRange.getAttribute('max') + ')');
-    const visual = sb.canvas.querySelector('#td-panel-slider');
-    t.assert(visual !== null && visual.getAttribute('role') === 'slider',
-      'visual slider present with role=slider');
+    const host = sb.canvas.querySelector('#td-inline-duration-picker');
+    t.assert(host !== null, 'inline duration picker host exists');
+    t.assert(host.getAttribute('hidden') !== null, 'inline duration host starts hidden');
 
-    // (c) Runtime: click visual slider at left edge → clamped min (0.5),
-    // right edge → clamped max (14). Mirrors the mock getBoundingClientRect
-    // (left:0, width:100) ratio math in the source handler.
-    (visual._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 0 }); });
+    // (b) Preset chip click → state.durationDays.
+    const dayTrip = sb.canvas.querySelector('[data-duration-days="1"]');
+    click(dayTrip);
     let st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 0.5, 'click at left edge → durationDays=0.5 (got ' + st.durationDays + ')');
+    t.assert(st.durationDays === 1, 'Day Trip click → durationDays=1 (got ' + st.durationDays + ')');
 
-    (visual._clickHandlers.click || []).forEach(function (fn) { fn({ clientX: 100 }); });
+    // (c) CUSTOM toggles the inline host + mounts the canonical component.
+    const customChip = sb.canvas.querySelector('[data-duration-days="custom"]');
+    click(customChip);
+    t.assert(host.getAttribute('hidden') === null, 'CUSTOM opens the inline duration picker');
+    const durHost = sb.canvas.querySelector('#td-inline-duration-host');
+    t.assert(durHost && durHost.getAttribute('data-mounted') === '1',
+      'canonical duration picker mounted into the inline host');
+    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-duration'],
+      'duration picker instance registered (prefix td-inline-duration)');
+
+    // (d) CUSTOM again closes it.
+    click(customChip);
+    t.assert(host.getAttribute('hidden') !== null, 'CUSTOM toggles the inline duration picker closed');
+
+    // (e) Confirm path: the component's onConfirm(days) → tdSetDuration →
+    //     state.durationDays + the host closes.
+    click(customChip);
+    sb.win._tripInlinePickers['td-inline-duration'].cbs.onConfirm(4);
     st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st.durationDays === 14, 'click at right edge → durationDays=14 (got ' + st.durationDays + ')');
+    t.assert(st.durationDays === 4, 'duration Confirm → durationDays=4 (got ' + st.durationDays + ')');
+    t.assert(host.getAttribute('hidden') !== null, 'duration Confirm closes the inline picker');
   });
 
   // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
@@ -866,25 +965,27 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const start = sb.canvas.querySelector('#td-panel-start-date');
-    t.assert(start, 'start-date input exists (renamed to #td-panel-start-date in b8cf108)');
-    // type="date" inputs only accept YYYY-MM-DD; the write boundary strips
-    // the time portion (same split as tdSyncPanelFromState).
-    t.assert(start.value && /^\d{4}-\d{2}-\d{2}$/.test(start.value),
-      'start-date value is ISO date format (got ' + start.value + ')');
-    const parsed = Date.parse(start.value);
-    t.assert(!isNaN(parsed), 'start-date value parses as Date');
+    const st = sb.sandbox.window.__tripDesignerState;
+    // The default start date lives in state (seeded 'now' +5min on mount);
+    // the When summary bar reflects it. The old #td-panel-start-date input
+    // is gone with the timing drawer.
+    t.assert(st && st.startDate, 'default startDate seeded on mount');
+    const parsed = Date.parse(st.startDate);
+    t.assert(!isNaN(parsed), 'default startDate parses as Date');
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     t.assert(parsed >= todayStart.getTime(),
-      'start-date date portion is today or later (got ' + start.value + ' → ' + new Date(parsed).toISOString() + ')');
-    // Min attribute must be present, date-only, and ≤ today (allows "now").
-    const min = start.getAttribute && start.getAttribute('min');
-    t.assert(min, 'start-date has min attribute set (' + (min || 'missing') + ')');
-    t.assert(/^\d{4}-\d{2}-\d{2}$/.test(min || ''), 'min attribute is date-only format (got ' + (min || 'missing') + ')');
-    t.assert(min && Date.parse(min) <= Date.now(), 'min attribute parses + is ≤ now (prevents past selections)');
-    // The #td-date-hint element was removed with the 07-26 redesign; the
-    // seeded default value + min attribute are the enforced contract now.
-    t.assert(!/id="td-date-hint"/.test(mjsSrc), 'td-date-hint markup removed (P3.5-refresh)');
+      'default start is today or later (got ' + st.startDate + ' → ' + new Date(parsed).toISOString() + ')');
+    const whenStart = sb.canvas.querySelector('[data-bind="when-start"]');
+    t.assert(whenStart && whenStart.textContent !== '—',
+      'when-summary shows a formatted default start (got ' + (whenStart && whenStart.textContent) + ')');
+    // Inline canonical picker hosts exist for the CUSTOM chips (and the
+    // right-side timing panel is fully removed).
+    t.assert(sb.canvas.querySelector('#td-inline-start-picker') !== null
+      && sb.canvas.querySelector('#td-inline-duration-picker') !== null,
+      'inline start + duration picker hosts present');
+    t.assert(sb.canvas.querySelector('#td-timing-panel') === null,
+      'right-side timing panel removed');
+    t.assert(!/id="td-date-hint"/.test(mjsSrc), 'td-date-hint markup removed');
   });
 
   // Group 12 — T.11 Quick preset chips: render + click fills state, Custom is no-op.
@@ -912,29 +1013,119 @@ async function runTests() {
     const custom  = findChip('custom');
     t.assert(ai && custom, 'both preset chips (ai, custom) resolvable by [data-preset="…"]');
 
-    // (b) Default (preset-first): NO chip is active, the starting-point
-    // gate is shown, and the form sections are hidden behind it.
+    // (b) Default (progressive disclosure): NO chip is active, and the
+    // form renders as a compact roadmap — every section body collapsed.
     t.assert(ai.getAttribute('aria-pressed') === 'false',      'ai starts aria-pressed=false');
     t.assert(custom.getAttribute('aria-pressed') === 'false',  'custom starts aria-pressed=false (no default selection)');
-    const gate = sb.canvas.querySelector('#td-preset-gate');
-    t.assert(gate !== null && gate.hidden === false,
-      'starting-point gate is visible by default');
-    const whenSec = sb.canvas.querySelector('#td-sec-when');
-    t.assert(whenSec && whenSec.hidden === true,
-      'form sections hidden behind the gate until a starting point is chosen');
+    const whereSec0 = sb.canvas.querySelector('#td-sec-where');
+    const whenSec0 = sb.canvas.querySelector('#td-sec-when');
+    const whatSec0 = sb.canvas.querySelector('#td-sec-what');
+    const whoSec0 = sb.canvas.querySelector('#td-sec-who');
+    const detailsSec0 = sb.canvas.querySelector('#td-sec-details');
+    t.assert(whereSec0 && whereSec0.classList.contains('collapsed'),
+      'fresh mount: Where section collapsed (compact roadmap)');
+    t.assert(whatSec0 && whatSec0.classList.contains('collapsed'),
+      'fresh mount: What section collapsed');
+    t.assert(whoSec0 && whoSec0.classList.contains('collapsed'),
+      'fresh mount: Who section collapsed');
+    t.assert(whenSec0 && whenSec0.classList.contains('collapsed'),
+      'fresh mount: When section collapsed');
+    t.assert(detailsSec0 && detailsSec0.classList.contains('collapsed'),
+      'fresh mount: Details section collapsed');
 
-    // (c) Click "custom" → reveals the form, expands sections, marks
-    // custom active; form data is preserved (scratch, not destructive).
+    // (c) Click "custom" → expands every section, marks custom active;
+    // form data is preserved (scratch, not destructive).
     (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const stc = sb.sandbox.window.__tripDesignerState;
     t.assert(!stc.activity || stc.activity !== 'unknown',
       'custom click → state.activity unchanged (scratch form preserved)');
     t.assert(custom.getAttribute('aria-pressed') === 'true',
       'after custom click: custom aria-pressed=true (starting point chosen)');
-    t.assert(gate.hidden === true, 'gate hidden after choosing Custom');
-    t.assert(whenSec.hidden === false, 'sections revealed after choosing Custom');
-    t.assert(!whenSec.classList.contains('collapsed'),
-      'custom click expands the sections (full manual control)');
+    t.assert(whereSec0 && !whereSec0.classList.contains('collapsed'),
+      'custom click expands Where (full manual control)');
+    t.assert(whenSec0 && !whenSec0.classList.contains('collapsed'),
+      'custom click expands When');
+    t.assert(detailsSec0 && !detailsSec0.classList.contains('collapsed'),
+      'custom click expands Details too (approved: all sections expand)');
+  });
+
+  // Group 12b — Surprise Me activity MIX (user request): the generated trip
+  // mostly keeps the preset's own activity; only ~1 in 4 surprises reuses
+  // the user's most-used activity from trip history (no longer 100%).
+  // Drives the real modal flow: ai chip → __tdOpenSurpriseModal → stubbed
+  // globalShowSharedModal overlay → option click → Generate → state.
+  await tester.group('Surprise Me: activity mix — mostly preset activity, occasionally history favorite', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // The generate handler resolves the canvas via document.getElementById('tripdesigner-view').
+    sb.sandbox.document.getElementById = function (id) {
+      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sb.canvas : null;
+    };
+    // Seed trip history: hike is the most-used activity (3 hikes vs 1 cycle).
+    sb.sandbox.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([
+      { missionParams: { activity: 'hike', durationDays: 2, crew: 'alex' } },
+      { missionParams: { activity: 'hike', durationDays: 1, crew: 'alex' } },
+      { missionParams: { activity: 'hike', durationDays: 3, crew: 'alex' } },
+      { missionParams: { activity: 'cycle', durationDays: 1, crew: 'alex' } }
+    ]));
+    // Stub the shared modal: returns a fresh mock overlay (4 mood options +
+    // a Generate button) on every open — rebuilt per run so click handlers
+    // never accumulate across surprise generations (each run drives a
+    // clean modal).
+    const makeOverlayBtn = (preset) => ({
+      _preset: preset, _clickHandlers: {}, style: {},
+      addEventListener(type, fn) {
+        if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+        this._clickHandlers[type].push(fn);
+      },
+      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
+      setAttribute() {},
+      classList: {
+        _set: {},
+        add(c) { this._set[c] = true; },
+        remove(c) { delete this._set[c]; },
+        toggle(c, on) {
+          const enable = (on !== undefined) ? !!on : !this._set[c];
+          if (enable) this._set[c] = true; else delete this._set[c];
+          return enable;
+        },
+        contains(c) { return !!this._set[c]; },
+      },
+    });
+    let opts, genBtn;
+    sb.sandbox.window.globalShowSharedModal = function () {
+      opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(makeOverlayBtn);
+      genBtn = makeOverlayBtn('__gen__');
+      return {
+        querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
+        querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
+      };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const runSurprise = (rand) => {
+      // Control Math.random inside the vm: the mix gate is `Math.random() < 0.25`.
+      sb.sandbox.Math = Object.create(Math);
+      sb.sandbox.Math.random = function () { return rand; };
+      // Open the modal via the ai preset chip (rebuilds opts/genBtn), then
+      // select the relaxing-weekend mood + generate.
+      const aiChip = sb.canvas.querySelector('[data-preset="ai"]');
+      (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      (opts[0]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      return sb.sandbox.window.__tripDesignerState;
+    };
+
+    // (a) rand ≥ 0.25 → keep the preset's own activity (walk), ignore history favorite.
+    const stA = runSurprise(0.9);
+    t.assert(stA && stA.activity === 'walk',
+      'rand>=0.25: Surprise keeps preset activity walk, does NOT force history favorite (got: ' + (stA && stA.activity) + ')');
+
+    // (b) rand < 0.25 → occasionally nod to the most-used activity from history (hike).
+    const stB = runSurprise(0.1);
+    t.assert(stB && stB.activity === 'hike',
+      'rand<0.25: Surprise occasionally reuses history favorite hike (got: ' + (stB && stB.activity) + ')');
   });
 
   // Group 13 — T.12: Reset CTA + 2-step confirm UX + resetDraft
@@ -977,10 +1168,40 @@ async function runTests() {
     t.assert(sb13.canvas.querySelector('#td-btn-back') !== null, '#td-btn-back is present (re-added with sticky-deploy header)');
     t.assert(!sb13.canvas.querySelector('#td-more-menu'), '#td-more-menu is NOT present');
 
-    // Seed the localStorage draft so resetDraft removal can be asserted.
+    // (2.5) Reset CTA renders in the STICKY DEPLOY BAR head (always
+    //     pinned — the canonical entry point after the ⋯ more-menu and
+    //     canvas-header hosts were removed from the template) and arms the
+    //     2-step confirm on first click.
+    // Seed the localStorage draft first so the second-click reset has a
+    // real draft to drop.
     sb13.sandbox.window.localStorage.setItem('td_shell_designer_draft', '{"origin":"Mt.Whitney"}');
+    const resetBtn = sb13.canvas.querySelector('#td-btn-reset');
+    t.assert(resetBtn !== null, '#td-btn-reset renders in the Trip Designer');
+    if (resetBtn) {
+      // The button lives inside the pinned #td-sticky-deploy bar head.
+      const stickyIdx = sb13.canvas._innerHTML.indexOf('td-sticky-deploy');
+      const resetIdx = sb13.canvas._innerHTML.indexOf('id="td-btn-reset"');
+      t.assert(stickyIdx !== -1 && resetIdx !== -1 && resetIdx > stickyIdx,
+        'reset button renders inside the sticky Create Trip bar');
+      // Mock nodes don't parse inter-tag text, so assert the label + i18n
+      // hook at the source-markup level (the built button reads '↺ Reset').
+      t.assert(/id="td-btn-reset"[^>]*>[^<]*↺ Reset<\/button>/.test(mjsSrc) ||
+               /id="td-btn-reset"[^>]*↺ Reset/.test(mjsSrc),
+        'reset button markup carries the ↺ Reset label');
+      t.assert(/data-i18n="designer\.action\.reset"/.test(mjsSrc),
+        'reset button carries the designer.action.reset i18n hook');
+      (resetBtn._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+      t.assert(resetBtn.classList.contains('confirm-mode'),
+        'reset first click arms the confirm-mode class (got label: ' + resetBtn.textContent + ')');
+      // Second click inside the window actually resets (draft dropped).
+      (resetBtn._clickHandlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+      t.assert(sb13.sandbox.window.localStorage.getItem('td_shell_designer_draft') === null,
+        'reset second click drops the draft (2-step confirm works)');
+    }
 
     // (4) resetDraft() drops the localStorage key + leaves Custom chip active.
+    // Re-seed so the direct API call has something to remove.
+    sb13.sandbox.window.localStorage.setItem('td_shell_designer_draft', '{"origin":"Mt.Whitney"}');
     sb13.sandbox.window.TripDesignerView.resetDraft(sb13.canvas);
     t.assert(sb13.sandbox.window.localStorage.getItem('td_shell_designer_draft') === null,
       'resetDraft() removed td_shell_designer_draft from localStorage');
@@ -994,10 +1215,42 @@ async function runTests() {
     } else {
       t.assert(true, 'Custom chip selector not matched in this build — skipped (covered by T.11)');
     }
-    const gate13 = sb13.canvas.querySelector('#td-preset-gate');
-    if (gate13) {
-      t.assert(gate13.hidden === false,
-        'resetDraft() returns to the starting-point gate');
+    // Reset returns to the compact roadmap — every section collapsed.
+    const where13 = sb13.canvas.querySelector('#td-sec-where');
+    const when13 = sb13.canvas.querySelector('#td-sec-when');
+    t.assert(where13 && where13.classList.contains('collapsed'),
+      'resetDraft() collapses the Where section (back to roadmap)');
+    t.assert(when13 && when13.classList.contains('collapsed'),
+      'resetDraft() collapses the When section');
+
+    // (4.5) Blank-slate reset returns to the top of the designer and
+    //     flashes the Quick Presets banner so the user sees the (A)
+    //     starting-point gate is the next interaction. scrollIntoView is
+    //     a no-op in the mock; assert the attention class lands + the
+    //     self-clear timer is armed (no 3.6s wait in tests).
+    const banner13 = sb13.canvas.querySelector('#td-presets-banner');
+    if (banner13) {
+      t.assert(banner13.classList.contains('td-presets-attention'),
+        'resetDraft() flashes the Quick Presets banner (td-presets-attention class)');
+      t.assert(!!banner13._tdPresetsFlashTimer,
+        'banner flash self-clear timer is armed after reset');
+    } else {
+      t.assert(true, 'presets banner node not matched in this build — skipped');
+    }
+
+    // (4.75) Reset exits the quick-preset full-width layout: simulate the
+    //     preset-pick .preset-active class on the grid, then resetDraft
+    //     must strip it so the compact 2-column roadmap renders again —
+    //     otherwise the invisible forms column keeps its grid height and
+    //     leaves a dead gap under the banner.
+    const grid13 = sb13.canvas.querySelector('.td-canvas-grid');
+    if (grid13) {
+      grid13.classList.add('preset-active');
+      sb13.sandbox.window.TripDesignerView.resetDraft(sb13.canvas);
+      t.assert(!grid13.classList.contains('preset-active'),
+        'resetDraft() removes .preset-active (back to 2-col roadmap layout)');
+    } else {
+      t.assert(true, 'td-canvas-grid node not matched in this build — skipped');
     }
 
     // (5) Idempotency: calling resetDraft twice leaves the key cleared AND
@@ -1015,79 +1268,177 @@ async function runTests() {
     } else {
       t.assert(true, '__tripDesignerState not exposed on sandbox window — idempotency check skipped');
     }
+
+    // (6) TRULY BLANK SLATE (user request): reset zeroes EVERY field — no
+    // duration '4d' prefill, no home-origin prefill, no names, no notes,
+    // no distance, no crew, no auto-generated trip name. Fill a rich state
+    // first so the reset has something to wipe.
+    const stF = sb13.sandbox.window.__tripDesignerState;
+    if (stF) {
+      stF.origin = '38.9839, -3.9298';
+      stF.originName = 'Lone Pine, CA';
+      stF.destination = '34.5, -118.2';
+      stF.destinationName = 'Summit Ridge';
+      stF.destinations = ['stop-a', 'stop-b'];
+      stF['destination-1Name'] = 'Old Stop A';
+      stF['destination-2Name'] = 'Old Stop B';
+      stF.activity = 'hike';
+      stF.intensity = 'mod';
+      stF.customActivityName = 'Kayaking';
+      stF.customIntensity = 'low';
+      stF.crew = 'alex,sam';
+      stF.startDate = '2026-08-20T06:00';
+      stF.durationDays = 4;
+      stF.tripName = 'Big Hike';
+      stF.distance = 42;
+      stF.notes = 'bring microspikes';
+      sb13.sandbox.window.TripDesignerView.resetDraft(sb13.canvas);
+      t.assert(!stF.origin && !stF.originName, 'reset: origin + originName blank');
+      t.assert(!stF.destination && !stF.destinationName, 'reset: destination + destinationName blank');
+      t.assert(!stF.destinations || stF.destinations.length === 0, 'reset: extra destinations cleared');
+      t.assert(!stF['destination-1Name'] && !stF['destination-2Name'],
+        'reset: stale per-stop name caches cleared');
+      const extraDestDom13 = sb13.canvas.querySelector('#td-extra-dests');
+      t.assert(extraDestDom13 === null || extraDestDom13._innerHTML === '' || extraDestDom13.innerHTML === '',
+        'reset: extra destination pill container emptied');
+      t.assert(!stF.activity && !stF.intensity, 'reset: activity + intensity blank');
+      t.assert(!stF.customActivityName && !stF.customIntensity, 'reset: custom-activity sidecars blank');
+      t.assert(!stF.crew, 'reset: crew blank (Who section cleared)');
+      t.assert(!stF.startDate, 'reset: startDate blank (no now prefill)');
+      t.assert(stF.durationDays !== 4 && stF.durationDays !== 0.25 && !stF.durationDays,
+        'reset: durationDays blank — no 4d/0.25d prefill (got: ' + stF.durationDays + ')');
+      t.assert(!stF.tripName, 'reset: tripName blank (no auto-generated name)');
+      t.assert(stF.distance === 0, 'reset: distance zeroed (got: ' + stF.distance + ')');
+      t.assert(!stF.notes, 'reset: notes blank');
+      // DOM mirrors the blank state.
+      const nameIn13 = sb13.canvas.querySelector('#td-trip-name');
+      t.assert(nameIn13 && nameIn13.value === '', 'reset: trip-name input cleared');
+      const distVal13 = sb13.canvas.querySelector('#td-distance-val');
+      t.assert(distVal13 && distVal13.textContent === '0 km',
+        'reset: distance hero shows 0 km (got: ' + (distVal13 && distVal13.textContent) + ')');
+      const durSum13 = sb13.canvas.querySelector('[data-bind="when-duration"]');
+      t.assert(durSum13 && durSum13.textContent === '\u2014',
+        'reset: When summary duration shows — not a Quick Trip/4d prefill (got: ' + (durSum13 && durSum13.textContent) + ')');
+      const startSum13 = sb13.canvas.querySelector('[data-bind="when-start"]');
+      t.assert(startSum13 && startSum13.textContent === '\u2014',
+        'reset: When summary start shows — (no now/date prefill, got: ' + (startSum13 && startSum13.textContent) + ')');
+    } else {
+      t.assert(true, '__tripDesignerState not exposed — blank-slate checks skipped');
+    }
+
+    // (7) Auto-naming resumes on the NEXT fresh mount: the blank-slate
+    // suppression must not leak into a subsequent new trip (a re-mount
+    // re-enables it, so the next trip's name auto-generates as usual).
+    const sb14 = buildSandbox({ overrides: { i18nDict: i18n13, localStorage: _tdTestLocalStorage } });
+    sb14.localStorage = _tdTestLocalStorage;
+    vm.runInContext(stripEsm(mjsSrc), sb14.sandbox);
+    sb14.sandbox.window.globalMountTripDesignerView(sb14.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const st14 = sb14.sandbox.window.__tripDesignerState;
+    // With the default 0.25d mount seed + blank fields, the auto-name
+    // generator produces a name ('Outing' from the duration label) and
+    // writes it into the input — proving suppression did NOT persist.
+    const name14 = sb14.canvas.querySelector('#td-trip-name');
+    t.assert(st14 && (st14.tripName || (name14 && name14.value)),
+      'fresh mount after reset: auto-generated trip name returns (got: ' + (st14 && st14.tripName) + ')');
   });
 
-  // Group 22 — Preset-first gate: full starting-point lifecycle.
-  // Covers the preset-first guided flow (landed 2026-08-07): on a fresh
-  // mount NO preset is selected, the form sections are hidden behind the
-  // "Pick a starting point" gate, and the gate only lifts when the user
-  // chooses a starting point (Custom click) or a draft is restored.
-  // Reset returns to the gate.
-  await tester.group('Preset-first gate: starting-point lifecycle (mount → custom → reset)', (t) => {
+  // Group 22 — Progressive-disclosure roadmap: full starting-point lifecycle.
+  // Covers the approved preset-first flow (landed 2026-08-08): on a fresh
+  // mount NO preset is selected and the form renders as a compact numbered
+  // roadmap — every section body collapsed so the user isn't overwhelmed.
+  // Custom expands all sections; Reset returns to the collapsed roadmap.
+  await tester.group('Progressive disclosure: roadmap lifecycle (mount → custom → reset)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
-    // (a) Static contract: gate template + i18n hook exist in source.
-    t.assert(/id="td-preset-gate"/.test(mjsSrc), 'source renders #td-preset-gate markup');
-    t.assert(/data-i18n="designer.gate.title"/.test(mjsSrc),
-      'gate title carries the designer.gate.title i18n hook');
+    // (a) Static contract: the gate banner is GONE — no #td-preset-gate
+    //     markup, no designer.gate.* i18n keys.
+    t.assert(!/id="td-preset-gate"/.test(mjsSrc), 'gate banner markup removed from source');
+    t.assert(!/designer\.gate\.(title|sub)/.test(mjsSrc),
+      'designer.gate.* i18n keys removed from source');
 
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const gate = sb.canvas.querySelector('#td-preset-gate');
-    const whenSec = sb.canvas.querySelector('#td-sec-when');
     const whereSec = sb.canvas.querySelector('#td-sec-where');
+    const whatSec = sb.canvas.querySelector('#td-sec-what');
+    const whoSec = sb.canvas.querySelector('#td-sec-who');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    const detailsSec = sb.canvas.querySelector('#td-sec-details');
     const custom = sb.canvas.querySelector('[data-preset="custom"]');
     const ai = sb.canvas.querySelector('[data-preset="ai"]');
 
-    // (b) Fresh mount: gate visible, sections hidden, NO chip active.
-    t.assert(gate !== null && gate.hidden === false, 'fresh mount: gate is visible');
-    t.assert(whenSec && whenSec.hidden === true, 'fresh mount: When section hidden behind gate');
-    t.assert(whereSec && whereSec.hidden === true, 'fresh mount: Where section hidden behind gate');
+    // (b) Fresh mount: compact roadmap — all sections collapsed, NO chip
+    //     active, no gate element rendered.
+    t.assert(sb.canvas.querySelector('#td-preset-gate') === null,
+      'fresh mount: no gate element in the DOM');
+    t.assert(whereSec && whereSec.classList.contains('collapsed'),
+      'fresh mount: Where section collapsed (roadmap)');
+    t.assert(whatSec && whatSec.classList.contains('collapsed'),
+      'fresh mount: What section collapsed');
+    t.assert(whoSec && whoSec.classList.contains('collapsed'),
+      'fresh mount: Who section collapsed');
+    t.assert(whenSec && whenSec.classList.contains('collapsed'),
+      'fresh mount: When section collapsed');
+    t.assert(detailsSec && detailsSec.classList.contains('collapsed'),
+      'fresh mount: Details section collapsed');
     t.assert(ai && ai.getAttribute('aria-pressed') === 'false' &&
              custom && custom.getAttribute('aria-pressed') === 'false',
       'fresh mount: NO preset chip active (preset-first, no default selection)');
 
-    // (c) Custom click: starting point chosen → gate lifts, sections
-    //     reveal, custom active, sticky hint asks for required fields.
+    // (c) Custom click: starting point chosen → roadmap expands, custom
+    //     active, sticky hint asks for required fields.
     (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(gate.hidden === true, 'custom click: gate hidden');
-    t.assert(whenSec.hidden === false, 'custom click: When section revealed');
-    t.assert(whereSec.hidden === false, 'custom click: Where section revealed');
+    t.assert(!whereSec.classList.contains('collapsed'), 'custom click: Where expanded');
+    t.assert(!whatSec.classList.contains('collapsed'), 'custom click: What expanded');
+    t.assert(!whoSec.classList.contains('collapsed'), 'custom click: Who expanded');
+    t.assert(!whenSec.classList.contains('collapsed'), 'custom click: When expanded');
+    t.assert(!detailsSec.classList.contains('collapsed'),
+      'custom click: Details expanded too (approved: all sections)');
     t.assert(custom.getAttribute('aria-pressed') === 'true', 'custom click: custom chip active');
     const hint = sb.canvas.querySelector('#td-sticky-hint');
     t.assert(hint.textContent.indexOf('required fields') !== -1,
       'custom click: sticky hint explains required-field progress (got: ' + hint.textContent + ')');
 
-    // (d) Reset: returns to the gate, no chip active, sections hidden again.
+    // (d) Reset: returns to the collapsed roadmap, no chip active.
     sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
-    t.assert(gate.hidden === false, 'reset: gate visible again');
-    t.assert(whenSec.hidden === true, 'reset: When section hidden again');
+    t.assert(whereSec.classList.contains('collapsed'), 'reset: Where collapsed again');
+    t.assert(whenSec.classList.contains('collapsed'), 'reset: When collapsed again');
     t.assert(custom.getAttribute('aria-pressed') === 'false', 'reset: custom chip deactivated');
   });
 
-  // Group 23 — Preset-first gate: restored-draft bypass + suggested-chip reveal.
-  // (a) A persisted draft (in-progress work) must NEVER be hidden behind
-  //     the gate on mount — the form renders with the draft visible.
-  // (b) A suggested chip is a starting point: clicking one reveals the
-  //     form and fills state.
-  await tester.group('Preset-first gate: restored draft bypasses + suggested chip reveals', async (t) => {
+  // Group 23 — Progressive-disclosure roadmap: drafts are IGNORED on
+  // mount (auto-restore disabled — user request) + suggested-chip reveal.
+  // (a) A persisted draft in localStorage must NOT be loaded on mount:
+  //     the designer always starts fresh with the collapsed roadmap.
+  // (b) A suggested chip is a starting point (A1): it fills state + the
+  //     Trip Summary, and the sections whose REQUIRED fields the preset
+  //     did not fill (origin here — no home location in the sandbox)
+  //     expand + get the amber attention highlight. Filled sections stay
+  //     collapsed — their values live in the summary card.
+  await tester.group('Progressive disclosure: drafts ignored on mount, suggested chip reveals missing required', async (t) => {
     const i18n = minimalI18nDict();
 
-    // (a) Draft bypass on mount.
+    // (a) Draft auto-restore disabled → a stored draft is ignored: the
+    //     form mounts with the collapsed roadmap and empty state.
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ destination: 'Lakeside Trail', activity: 'hike', tripName: 'Peak Trip' }));
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const gate = sb.canvas.querySelector('#td-preset-gate');
-    const whenSec = sb.canvas.querySelector('#td-sec-when');
-    t.assert(gate && gate.hidden === true, 'draft restored: gate NOT shown (in-progress work revealed)');
-    t.assert(whenSec && whenSec.hidden === false, 'draft restored: sections visible');
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
+    const whatSec = sb.canvas.querySelector('#td-sec-what');
+    t.assert(whereSec && whereSec.classList.contains('collapsed'),
+      'draft ignored: Where stays collapsed on mount (fresh start)');
+    t.assert(whatSec && whatSec.classList.contains('collapsed'),
+      'draft ignored: What stays collapsed on mount');
     const st = sb.sandbox.window.__tripDesignerState;
-    t.assert(st && st.destination === 'Lakeside Trail', 'draft restored: destination carried into state');
+    t.assert(st && st.destination !== 'Lakeside Trail',
+      'draft ignored: destination NOT loaded into state');
+    t.assert(st && !st.activity,
+      'draft ignored: What activity NOT loaded from draft (blank default, got: ' + (st && st.activity) + ')');
 
-    // (b) Suggested chip reveal. Chips render in the mount's deferred
+    // (b) Suggested chip fill. Chips render in the mount's deferred
     //     init — flush a macrotask, then click the first rendered chip.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
@@ -1103,31 +1454,321 @@ async function runTests() {
     if (chip) {
       (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     }
-    const gate2 = sb2.canvas.querySelector('#td-preset-gate');
     const when2 = sb2.canvas.querySelector('#td-sec-when');
+    const where2 = sb2.canvas.querySelector('#td-sec-where');
     const st2 = sb2.sandbox.window.__tripDesignerState;
-    t.assert(gate2 && gate2.hidden === true, 'suggested click: gate hidden');
-    t.assert(when2 && when2.hidden === false, 'suggested click: sections revealed');
     t.assert(st2 && st2.destination === 'Scenic River Trail',
       'suggested click: Relaxing Getaway filled destination');
+    // The preset did NOT fill origin (no home location in the sandbox) →
+    // the Where section expands + gets the amber attention highlight (A1).
+    // Filled sections (When: startDate + durationDays seeded) stay collapsed.
+    t.assert(where2 && !where2.classList.contains('collapsed'),
+      'suggested click: Where EXPANDS (missing required origin → A1 reveal)');
+    t.assert(where2 && where2.classList.contains('td-sec-needs-attention'),
+      'suggested click: Where gets the required attention highlight');
+    t.assert(when2 && when2.classList.contains('collapsed'),
+      'suggested click: When STAYS collapsed (dates already filled)');
+    // The presets banner steps aside (collapses) after the pick.
+    const banner2 = sb2.canvas.querySelector('#td-presets-banner');
+    t.assert(banner2 && banner2.classList.contains('collapsed'),
+      'suggested click: Quick Presets banner collapses after the pick');
 
-    // (c) Resume path (tdLoadMostRecentDraft) must also lift the gate — a
+    // (c) Resume path (tdLoadMostRecentDraft) must EXPAND the roadmap — a
     //     draft saved after mount reveals the form when resumed. Uses a
     //     duration-only draft to prove the When-section heuristic works
     //     (durationDays 2 ≠ the 0.25d mount seed).
     const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
-    const gate3 = sb3.canvas.querySelector('#td-preset-gate');
-    t.assert(gate3 && gate3.hidden === false, 'resume precondition: fresh mount shows the gate');
+    const when3 = sb3.canvas.querySelector('#td-sec-when');
+    t.assert(when3 && when3.classList.contains('collapsed'),
+      'resume precondition: fresh mount roadmap is collapsed');
     sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ durationDays: 2 }));
     sb3.sandbox.tdLoadMostRecentDraft(sb3.canvas);
     const st3 = sb3.sandbox.window.__tripDesignerState;
     t.assert(st3 && st3.durationDays === 2, 'resume: duration-only draft applied to state');
-    t.assert(gate3.hidden === true, 'resume: gate lifted after loading a draft');
-    const when3 = sb3.canvas.querySelector('#td-sec-when');
-    t.assert(when3 && when3.hidden === false, 'resume: sections revealed');
+    t.assert(when3 && !when3.classList.contains('collapsed'),
+      'resume: roadmap expanded after loading a draft');
+    const where3 = sb3.canvas.querySelector('#td-sec-where');
+    t.assert(where3 && !where3.classList.contains('collapsed'),
+      'resume: Where expanded too');
+  });
+
+  // Group 23a2 — Quick presets seed a SMART start date (user request): the
+  // suggested chips + Surprise Me moods no longer leave the mount's 'now'
+  // default — each duration kind lands on its natural weekday at sunrise:
+  //   1d → today at sunrise (or NOW if sunrise passed)
+  //   2d → next Saturday at sunrise (or NOW if today is Sat/Sun)
+  //   3d → next Friday at sunrise (long weekend)
+  //   5d → next Monday at sunrise (expedition)
+  await tester.group('quick presets seed a smart start date (weekday + sunrise)', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const startFor = (days) => sb.sandbox.tdStartISOForPreset(days);
+    const weekday = (iso) => new Date(iso).getDay(); // 0 Sun .. 6 Sat
+    const today = new Date();
+    const todayDow = today.getDay();
+    const isoDateOf = (iso) => iso.split('T')[0];
+    const todayISO = () => {
+      const p = (n) => String(n).padStart(2, '0');
+      return today.getFullYear() + '-' + p(today.getMonth() + 1) + '-' + p(today.getDate());
+    };
+    const sunriseHour = (iso) => parseInt(iso.split('T')[1].substring(0, 2), 10);
+
+    // (a) Pure helper: 1-day preset → today, at (or after) sunrise.
+    const iso1 = startFor(1);
+    t.assert(iso1 && isoDateOf(iso1) === todayISO(),
+      '1d preset: startDate lands today (got ' + iso1 + ')');
+
+    // (b) 2-day (weekend): Sat/Sun → now (today); Mon–Fri → next Saturday.
+    const iso2 = startFor(2);
+    if (todayDow === 6 || todayDow === 0) {
+      t.assert(isoDateOf(iso2) === todayISO(),
+        '2d preset on a weekend: starts today/NOW (got ' + iso2 + ')');
+    } else {
+      t.assert(weekday(iso2) === 6,
+        '2d preset Mon–Fri: lands on Saturday (got ' + iso2 + ' weekday ' + weekday(iso2) + ')');
+      t.assert(sunriseHour(iso2) >= 5 && sunriseHour(iso2) <= 8,
+        '2d preset: start time is sunrise-ish (~05:15–07:45, got ' + iso2 + ')');
+    }
+
+    // (c) 3-day → Friday at sunrise.
+    const iso3 = startFor(3);
+    t.assert(weekday(iso3) === 5, '3d preset: lands on Friday (got ' + iso3 + ')');
+
+    // (d) 5-day → Monday at sunrise.
+    const iso5 = startFor(5);
+    t.assert(weekday(iso5) === 1, '5d preset: lands on Monday (got ' + iso5 + ')');
+
+    // (e) Integration: clicking the Relaxing Getaway suggestion chip seeds
+    //     the weekend start date into state (not the mount's 'now').
+    const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const container2 = sb2.canvas.querySelector('#td-suggested-presets');
+    const chip2 = container2 && container2._children && container2._children.filter(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested') === 'relax';
+    })[0];
+    t.assert(chip2 !== undefined, 'suggestion chip rendered for relax');
+    if (chip2) {
+      (chip2._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
+    const st2 = sb2.sandbox.window.__tripDesignerState;
+    t.assert(st2 && st2.startDate && !isNaN(Date.parse(st2.startDate)),
+      'relax chip: startDate seeded into state (got: ' + (st2 && st2.startDate) + ')');
+    if (st2 && st2.startDate) {
+      if (todayDow === 6 || todayDow === 0) {
+        t.assert(isoDateOf(st2.startDate) === todayISO(),
+          'relax chip on a weekend: starts today (got ' + st2.startDate + ')');
+      } else {
+        t.assert(weekday(st2.startDate) === 6,
+          'relax chip Mon–Fri: startDate is a Saturday (got ' + st2.startDate + ')');
+      }
+    }
+    // The When section stays collapsed (dates already filled) — A1 reveal.
+    const when2 = sb2.canvas.querySelector('#td-sec-when');
+    t.assert(when2 && when2.classList.contains('collapsed'),
+      'relax chip: When stays collapsed (smart start date filled)');
+  });
+
+  // Group 23b — The What section always starts fresh and BLANK: a stale
+  // in-memory activity from a previous designer session (e.g. left over
+  // after CREATE TRIP) must NOT survive into a new mount, and the mount
+  // must not force a default either — nothing is pre-selected so the
+  // preset-first flow can highlight What as a missing required field (A1).
+  await tester.group('What activity starts blank on every mount (no default, no stale session pre-fill)', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && !st.activity,
+      'fresh mount: What starts blank, no forced default (got: ' + (st && st.activity) + ')');
+
+    // Simulate a previous session leaving 'hike' behind in the state
+    // singleton (what CREATE TRIP / Resume used to do), then re-mount.
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    t.assert(!st.activity,
+      're-mount resets stale activity back to blank (got: ' + st.activity + ')');
+    t.assert(st.intensity !== 'mod',
+      're-mount resets stale intensity with the activity (got: ' + st.intensity + ')');
+
+    // The resume seam (tdLoadMostRecentDraft) must also NOT restore the
+    // activity — a draft carrying 'hike' resumes with What still blank.
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra Pass', activity: 'hike' }));
+    sb.sandbox.tdLoadMostRecentDraft(sb.canvas);
+    t.assert(!st.activity,
+      'resume seam: activity NOT restored from draft (stays blank, got: ' + st.activity + ')');
+    t.assert(st.origin === 'Sierra Pass',
+      'resume seam: origin still restored (only activity stays fresh)');
+  });
+
+  // Group 23c — Preset-first flow A: a fresh plan keeps the compact roadmap
+  // even AFTER the deferred mount init runs (the legacy expand-all-no-
+  // restored-preset block is gone), and the Quick Presets banner is the
+  // visible starting-point gate.
+  await tester.group('preset-first A: fresh roadmap stays collapsed after deferred init; banner expanded', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Let the deferred init (preset restore, suggested chips, banner
+    // state) run — the roadmap must survive it.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        'fresh plan after deferred init: ' + id + ' stays collapsed (roadmap)');
+    }
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    const toggle = sb.canvas.querySelector('#td-presets-toggle');
+    t.assert(banner && !banner.classList.contains('collapsed'),
+      'fresh plan: Quick Presets banner expanded (starting-point gate)');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
+      'fresh plan: banner toggle aria-expanded=true');
+  });
+
+  // Group 23d — Preset-first flow A1: after a preset pick, sections whose
+  // required fields are still missing expand + get the amber attention
+  // highlight; filled sections stay collapsed. Attention clears the moment
+  // the field is filled; a fresh/Reset roadmap shows no attention.
+  await tester.group('preset-first A1: reveal expands + highlights missing required sections', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Simulate a suggested preset: fills activity/crew/duration/startDate,
+    // but origin stays empty (no home location in the sandbox).
+    st.origin = '';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 3;
+    st.forecastSource = 'live';
+
+    sb.sandbox.tdSetStartingPoint(sb.canvas, true, { expand: [], attention: true });
+    sb.sandbox.tdRevealMissingRequired(sb.canvas, st);
+
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('collapsed'),
+      'missing required origin → Where section expanded (A1)');
+    t.assert(where && where.classList.contains('td-sec-needs-attention'),
+      'missing required origin → Where section highlighted (amber attention)');
+    const what = sb.canvas.querySelector('#td-sec-what');
+    t.assert(what && what.classList.contains('collapsed'),
+      'filled activity → What section stays collapsed');
+    const who = sb.canvas.querySelector('#td-sec-who');
+    t.assert(who && who.classList.contains('collapsed'),
+      'filled crew → Who section stays collapsed');
+    const when = sb.canvas.querySelector('#td-sec-when');
+    t.assert(when && when.classList.contains('collapsed'),
+      'filled dates → When section stays collapsed');
+    // The section badge flips to the Required label while attention is on.
+    const whereBadge = sb.canvas.querySelector('[data-badge="where"]');
+    t.assert(whereBadge && whereBadge.textContent === 'Required',
+      'attention section badge reads Required (got: ' + (whereBadge && whereBadge.textContent) + ')');
+
+    // Fill origin → attention clears on the next completion refresh.
+    st.origin = 'Lone Pine, CA';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(where && !where.classList.contains('td-sec-needs-attention'),
+      'filled origin → Where loses the attention highlight');
+    t.assert(where && where.classList.contains('collapsed') === false,
+      'filled origin → Where stays expanded (user can see the value)');
+  });
+
+  // Group 23e — Preset-first flow A2/A3: Custom expands EVERY section and
+  // collapses the banner (A3); once all required fields are set the Trip
+  // Summary card flips to the green ready state (A2).
+  await tester.group('preset-first A2/A3: custom expands all + banner collapses; summary turns green when complete', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const custom = sb.canvas.querySelector('[data-preset="custom"]');
+    (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+
+    // (a) Custom expands every visible section (A3).
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && !sec.classList.contains('collapsed'), 'custom click expands ' + id);
+    }
+    // (b) The Quick Presets banner collapses after the pick (A).
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    const toggle = sb.canvas.querySelector('#td-presets-toggle');
+    t.assert(banner && banner.classList.contains('collapsed'),
+      'banner collapses after picking a starting point');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'false',
+      'banner toggle aria-expanded=false after pick');
+
+    // (c) Fill every required field → Trip Summary goes green (A2).
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = '2026-08-14T06:00';
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    const summaryCard = sb.canvas.querySelector('.td-summary-card');
+    t.assert(summaryCard && summaryCard.classList.contains('td-summary-complete'),
+      'all required set → Trip Summary card gets .td-summary-complete (green border + ✓)');
+
+    // (d) Sanity: an incomplete form does NOT carry the green class.
+    st.origin = '';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(summaryCard && !summaryCard.classList.contains('td-summary-complete'),
+      'missing required field → summary green class removed');
+  });
+
+  // Group 23f — Preset-first flow Reset: like starting a new trip — every
+  // section collapses again, the banner re-opens, and no attention highlight
+  // remains (back to A).
+  await tester.group('preset-first reset: back to collapsed roadmap + expanded banner (A)', (t) => {
+    const _tdTestLocalStorage = {
+      data: {},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+      setItem(k, v) { this.data[k] = String(v); },
+      removeItem(k) { delete this.data[k]; },
+      clear() { this.data = {}; }
+    };
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: _tdTestLocalStorage } });
+    sb.localStorage = _tdTestLocalStorage;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    // Pick Custom (expands all + collapses banner), then reset.
+    const custom = sb.canvas.querySelector('[data-preset="custom"]');
+    (custom._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('collapsed'), 'precondition: Custom expanded the form');
+    sb.sandbox.window.TripDesignerView.resetDraft(sb.canvas);
+
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'), 'reset: ' + id + ' collapsed again (back to A)');
+    }
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    const toggle = sb.canvas.querySelector('#td-presets-toggle');
+    t.assert(banner && !banner.classList.contains('collapsed'),
+      'reset: banner re-expanded (choices visible again)');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
+      'reset: banner aria-expanded=true');
+    t.assert(where && !where.classList.contains('td-sec-needs-attention'),
+      'reset: no attention highlight on the roadmap');
   });
 
   // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
@@ -1203,9 +1844,10 @@ async function runTests() {
       'designer-card header washes are token color-mixes (purple → cyan)');
     t.assert(/\.td-insp-card:hover \{[\s\S]*color-mix\(in srgb, var\(--td-accent, #06b6d4\) 30%, transparent\)/.test(htmlSrc),
       'td-insp-card hover accents follow the theme accent');
-    t.assert(/\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\) 20%, transparent\)/.test(htmlSrc)
-      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color: var\(--td-success, #10b981\);/.test(htmlSrc),
-      'td-sticky-deploy launch button follows the theme green accent');
+    t.assert(/\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*linear-gradient\(135deg, #34d399 0%, var\(--td-success, #10b981\) 100%\)/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn \{[\s\S]*color: #052e16;/.test(htmlSrc)
+      && /\.td-sticky-deploy \.td-deploy-btn:hover \{[\s\S]*color-mix\(in srgb, var\(--td-success, #10b981\) 50%, transparent\)/.test(htmlSrc),
+      'td-sticky-deploy launch button follows the theme green accent (solid emerald gradient + green glow)');
     t.assert(!/rgba\(6, 182, 212|rgba\(16, 185, 129|rgba\(167, 139, 250/.test(htmlSrc),
       'no hardcoded brand washes remain in the designer CSS');
     t.assert(!mjsSrc.includes('style.borderColor'),
@@ -1244,10 +1886,10 @@ async function runTests() {
       'fresh plan: Quick (2-3h) chip is the selected duration');
 
     // (b) Restored draft — custom future start date + non-preset duration
-    //     (4d matches no preset chip). Open the timing panel via the CUSTOM
-    //     start chip click (tdSetStartSegment → tdOpenTimingPanel →
-    //     tdSyncPanelFromState → tdSyncWhenChips): both groups must settle
-    //     on exactly one chip, CUSTOM in both.
+    //     (4d matches no preset chip). Open the inline start pickers via the
+    //     CUSTOM start chip click (tdSetStartSegment → tdOpenInlineStartPicker
+    //     → tdSyncWhenChips): both groups must settle on exactly one chip,
+    //     CUSTOM in both, and the inline host must open.
     const st = sb.sandbox.window.__tripDesignerState;
     st.startDate = '2026-12-25T08:00';
     st.durationDays = 4;
@@ -1262,6 +1904,8 @@ async function runTests() {
       'non-preset duration (4d) → CUSTOM duration chip selected');
     t.assert(st.startDate === '2026-12-25T08:00',
       'tdSyncWhenChips is read-only — restored startDate not clobbered');
+    t.assert(sb.canvas.querySelector('#td-inline-start-picker').getAttribute('hidden') === null,
+      'CUSTOM start chip opens the inline canonical pickers');
 
     // (c) Clicking a preset duration chip re-selects it (single-select).
     const dayTrip = sb.canvas.querySelector('[data-duration-days="1"]');
@@ -1273,101 +1917,185 @@ async function runTests() {
     t.assert(st.durationDays === 1, 'state.durationDays = 1 after Day Trip click');
   });
 
-  // Group 16 — Timing panel header is canonical: a title + a right-aligned
-  // ✕ close button, NOT the legacy "← Trip Timing" back button. The close
-  // is wired by tdWireTimingPanel (#td-timing-panel .td-picker-close →
-  // tdCloseTimingPanel), so clicking it must close the panel.
-  await tester.group('Timing panel: canonical header (title + ✕ close)', (t) => {
+  // Group 16 — The right-side timing drawer is GONE: the ⚙️ CUSTOM start
+  // chip now opens the inline canonical Date + Time pickers (mounted into
+  // #td-inline-date-host / #td-inline-time-host), toggles open/closed, and
+  // the combined Cancel / ✓ Apply footer drives it.
+  await tester.group('When CUSTOM → inline canonical pickers (no right-side panel)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
-    const panel = sb.canvas.querySelector('#td-timing-panel');
-    t.assert(panel !== null, 'timing panel exists');
+    // (a) The right-side timing panel is fully removed.
+    t.assert(sb.canvas.querySelector('#td-timing-panel') === null,
+      'timing panel element removed from the mount');
+    t.assert(!/id="td-timing-panel"/.test(mjsSrc),
+      'timing panel markup removed from the source');
+    const host = sb.canvas.querySelector('#td-inline-start-picker');
+    t.assert(host !== null, 'inline start picker host exists');
+    t.assert(host.getAttribute('hidden') !== null, 'inline start host starts hidden');
 
-    // (a) Legacy left-arrow back button is gone; canonical chrome present.
-    t.assert(!sb.canvas.querySelector('#td-timing-back'),
-      'legacy ← Trip Timing back button removed');
-    t.assert(sb.canvas.querySelector('.td-picker-title') !== null
-      && sb.canvas._innerHTML.indexOf('Trip Timing') !== -1,
-      'header shows the canonical Trip Timing title');
-    const close = sb.canvas.querySelector('#td-timing-panel .td-picker-close');
-    t.assert(close !== null, 'canonical ✕ close button present in the header');
+    // (b) Clicking the CUSTOM start chip opens it + mounts both pickers.
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    t.assert(host.getAttribute('hidden') === null, 'CUSTOM opens the inline start pickers');
+    const dateHost = sb.canvas.querySelector('#td-inline-date-host');
+    const timeHost = sb.canvas.querySelector('#td-inline-time-host');
+    t.assert(dateHost && dateHost.getAttribute('data-mounted') === '1',
+      'canonical date picker mounted into the inline calendar host');
+    t.assert(timeHost && timeHost.getAttribute('data-mounted') === '1',
+      'canonical time picker mounted into the inline clock host');
+    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-date'],
+      'date picker instance registered (prefix td-inline-date)');
+    t.assert(sb.win._tripInlinePickers && sb.win._tripInlinePickers['td-inline-time'],
+      'time picker instance registered (prefix td-inline-time)');
 
-    // (b) Clicking ✕ closes the panel (tdCloseTimingPanel → aria-hidden).
-    (close._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(panel.getAttribute('aria-hidden') === 'true',
-      '✕ close marks the timing panel aria-hidden=true');
+    // (c) Clicking CUSTOM again closes it (toggle).
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    t.assert(host.getAttribute('hidden') !== null, 'CUSTOM toggles the inline pickers closed');
+
+    // (d) Cancel closes without applying.
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    const st0 = sb.sandbox.window.__tripDesignerState;
+    const before = st0.startDate;
+    click(sb.canvas.querySelector('#td-inline-start-cancel'));
+    t.assert(host.getAttribute('hidden') !== null, 'Cancel closes the inline pickers');
+    t.assert(st0.startDate === before, 'Cancel does not change the start date');
+
+    // (e) ✓ Apply combines the canonical pickers into state.startDate.
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    sb.win._tripInlinePickers['td-inline-date'].api.getValue =
+      function () { return '2026-08-20'; };
+    sb.win._tripInlinePickers['td-inline-time'].api.getValue =
+      function () { return '09:30'; };
+    click(sb.canvas.querySelector('#td-inline-start-apply'));
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st.startDate === '2026-08-20T09:30:00',
+      '✓ Apply writes date+time into state.startDate (got ' + st.startDate + ')');
+    t.assert(host.getAttribute('hidden') !== null, '✓ Apply closes the inline pickers');
   });
 
-  // Group 17 — Custom start-time picker: a 15-min step dropdown (00:00 →
-  // 23:45) with free-text entry preserved, replacing the bare type=time
-  // field. #td-panel-start-time keeps its value/change contract.
-  await tester.group('Timing panel: custom start-time picker (15-min dropdown + free text)', (t) => {
+  // Group 16b — The pickers are POPOVERS: opening adds the .open class,
+  // the ⚙️ CUSTOM trigger chips carry aria-expanded, an outside click or
+  // Escape dismisses, and only one picker popover is open at a time.
+  await tester.group('When CUSTOM → popover dismissal (outside click, Escape, exclusion)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    const docClick = (target) => {
+      const arr = sb.sandbox.document._handlers['click'] || [];
+      arr.forEach((fn) => fn({ target: target }));
+    };
+    const docKey = (key) => {
+      const arr = sb.sandbox.document._handlers['keydown'] || [];
+      arr.forEach((fn) => fn({ key: key }));
+    };
 
-    const menu = sb.canvas.querySelector('#td-time-picker-menu');
-    const btn = sb.canvas.querySelector('#td-time-picker-btn');
-    const pickerVal = sb.canvas.querySelector('#td-time-picker-val');
-    const timeInput = sb.canvas.querySelector('#td-panel-start-time');
-    const customChip = sb.canvas.querySelector('#td-time-chips .td-time-custom');
+    const startHost = sb.canvas.querySelector('#td-inline-start-picker');
+    const durHost = sb.canvas.querySelector('#td-inline-duration-picker');
+    const startChip = sb.canvas.querySelector('[data-start-segment="custom"]');
+    const durChip = sb.canvas.querySelector('[data-duration-days="custom"]');
+    const inside = { closest: () => ({}) };      // click inside a popover
+    const outside = { closest: () => null };     // click on the page
 
-    t.assert(btn && menu && pickerVal && timeInput && customChip,
-      'picker button/menu/value/time-input/custom-chip all mounted');
-    t.assert(btn.getAttribute('aria-haspopup') === 'true',
-      'picker button declares a popup (ARIA)');
+    // (a) Opening the start popover: .open class + aria-expanded on chip.
+    t.assert(startChip.getAttribute('aria-haspopup') === 'dialog'
+      && durChip.getAttribute('aria-haspopup') === 'dialog',
+      'CUSTOM trigger chips declare aria-haspopup=dialog');
+    click(startChip);
+    t.assert(startHost.classList.contains('open'), 'start popover gets .open when opened');
+    t.assert(startChip.getAttribute('aria-expanded') === 'true',
+      'CUSTOM start chip aria-expanded=true while the popover is open');
 
-    // (a) The grid renders all 96 fifteen-minute options (00:00 → 23:45).
-    const menuHtml = menu ? (menu.innerHTML || '') : '';
-    const optCount = (menuHtml.match(/td-time-picker-opt/g) || []).length;
-    t.assert(optCount === 96, 'picker grid renders 96 fifteen-minute options (got ' + optCount + ')');
-    t.assert(menuHtml.indexOf('00:00') !== -1 && menuHtml.indexOf('23:45') !== -1,
-      'grid spans 00:00 through 23:45');
-    t.assert(sb.canvas._innerHTML.indexOf('td-time-picker-native') !== -1
-      && sb.canvas._innerHTML.indexOf('id="td-panel-start-time"') !== -1,
-      'free-text native time input preserved in the picker markup');
+    // (b) Clicking inside the popover keeps it open.
+    docClick(inside);
+    t.assert(startHost.getAttribute('hidden') === null, 'click inside the popover keeps it open');
 
-    // (b) Menu starts closed; button toggles it open (hidden attr + ARIA).
-    t.assert(menu.getAttribute('hidden') !== null, 'picker menu starts closed');
-    btn._clickHandlers.click[0]();
-    t.assert(menu.getAttribute('hidden') === null, 'button click opens the picker menu');
-    t.assert(btn.getAttribute('aria-expanded') === 'true', 'aria-expanded reflects open state');
+    // (c) Outside click dismisses.
+    docClick(outside);
+    t.assert(startHost.getAttribute('hidden') !== null, 'outside click dismisses the start popover');
+    t.assert(!startHost.classList.contains('open'), '.open removed on dismissal');
+    t.assert(startChip.getAttribute('aria-expanded') === 'false',
+      'CUSTOM start chip aria-expanded=false after dismissal');
 
-    // (c) Picking an option applies the value, activates the Custom chip,
-    //     updates the button label, and closes the menu.
-    menu._clickHandlers.click[0]({
-      target: { getAttribute: function (name) { return name === 'data-time' ? '10:15' : null; } },
-    });
-    t.assert(timeInput.value === '10:15', 'option pick writes 10:15 into #td-panel-start-time');
-    t.assert(pickerVal.textContent === '10:15', 'option pick updates the picker button label');
-    t.assert(customChip.getAttribute('aria-checked') === 'true',
-      'option pick activates the Custom time chip');
-    t.assert(menu.getAttribute('hidden') !== null, 'option pick closes the menu');
+    // (d) Escape dismisses.
+    click(startChip);
+    t.assert(startHost.getAttribute('hidden') === null, 'reopened before Escape test');
+    docKey('Escape');
+    t.assert(startHost.getAttribute('hidden') !== null, 'Escape dismisses the start popover');
 
-    // (d) Free text: typing a time syncs the label and keeps Custom active.
-    timeInput.value = '22:30';
-    timeInput._clickHandlers.change[0]();
-    t.assert(pickerVal.textContent === '22:30', 'free-text change updates the button label');
-    t.assert(customChip.getAttribute('aria-checked') === 'true',
-      'free-text entry keeps the Custom chip active');
+    // (e) Mutual exclusion: opening the duration popover closes start.
+    click(startChip);
+    click(durChip);
+    t.assert(durHost.getAttribute('hidden') === null, 'duration popover opens');
+    t.assert(startHost.getAttribute('hidden') !== null, 'opening duration closes the start popover');
+    t.assert(durChip.getAttribute('aria-expanded') === 'true',
+      'CUSTOM duration chip aria-expanded=true while open');
 
-    // (e) Toggle closes again.
-    menu.removeAttribute('hidden');
-    btn._clickHandlers.click[0]();
-    t.assert(menu.getAttribute('hidden') !== null, 'button toggles the menu closed');
-    t.assert(btn.getAttribute('aria-expanded') === 'false', 'aria-expanded reflects closed state');
+    // (f) And vice versa: reopening start closes duration.
+    click(startChip);
+    t.assert(startHost.getAttribute('hidden') === null, 'start popover reopens');
+    t.assert(durHost.getAttribute('hidden') !== null, 'opening start closes the duration popover');
+    t.assert(durChip.getAttribute('aria-expanded') === 'false',
+      'CUSTOM duration chip aria-expanded=false after exclusion close');
+  });
 
-    // (f) Closing the timing panel closes the picker menu too (no stale
-    //     open dropdown when the drawer is reopened with a custom time).
-    menu.removeAttribute('hidden');
-    const closeBtn = sb.canvas.querySelector('#td-timing-panel .td-picker-close');
-    (closeBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(menu.getAttribute('hidden') !== null,
-      'closing the timing panel also closes the picker menu');
+  // Group 17 — The inline canonical pickers are seeded from state: the
+  // date picker gets the date portion, the time picker the time portion
+  // (inline modes, combined-footer opts), and the time picker's
+  // sunrise/sunset pills are updated for the seeded date.
+  await tester.group('When CUSTOM → canonical pickers seeded from state.startDate', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+
+    click(sb.canvas.querySelector('[data-start-segment="custom"]'));
+    const dateReg = sb.win._tripInlinePickers['td-inline-date'];
+    const timeReg = sb.win._tripInlinePickers['td-inline-time'];
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // (a) Both canonical pickers were inited in inline (non-popover) mode
+    //     with the combined-layout opts.
+    t.assert(dateReg && dateReg.opts.popover === false && dateReg.opts.hideConfirm === true,
+      'date picker: inline mode + hideConfirm (combined footer)');
+    t.assert(timeReg && timeReg.opts.popover === false && timeReg.opts.hideFooter === true,
+      'time picker: inline mode + hideFooter (combined footer)');
+
+    // (b) Seeded values split from state.startDate ('now' → date + time).
+    const datePart = st.startDate.split('T')[0];
+    const timePart = st.startDate.split('T')[1].substring(0, 5);
+    t.assert(dateReg.opts.initial === datePart,
+      'date picker seeded with the state date portion (got ' + dateReg.opts.initial + ')');
+    t.assert(timeReg.opts.initial === timePart,
+      'time picker seeded with the state time portion (got ' + timeReg.opts.initial + ')');
+
+    // (c) The date picker enforces a minDate of today (no past starts).
+    t.assert(dateReg.opts.minDate && /^\d{4}-\d{2}-\d{2}$/.test(dateReg.opts.minDate),
+      'date picker minDate is date-only (got ' + (dateReg && dateReg.opts.minDate) + ')');
+
+    // (d) The time picker exposes setSunTimes (drives the sunrise/sunset
+    //     pills from the seeded date).
+    t.assert(timeReg && typeof timeReg.api.setSunTimes === 'function',
+      'time picker api exposes setSunTimes');
+
+    // (e) Re-opening re-seeds the same instances from the current state.
+    const dateApi = dateReg.api;
+    const timeApi = timeReg.api;
+    click(sb.canvas.querySelector('[data-start-segment="custom"]')); // close
+    st.startDate = '2026-12-25T08:00';
+    click(sb.canvas.querySelector('[data-start-segment="custom"]')); // re-open → re-seed
+    t.assert(sb.win._tripInlinePickers['td-inline-date'].api === dateApi
+      && sb.win._tripInlinePickers['td-inline-time'].api === timeApi,
+      're-open re-seeds the same instances (no re-mount)');
+    t.assert(dateApi._lastValue === '2026-12-25',
+      're-open pushes the new state date into the date picker (got ' + dateApi._lastValue + ')');
+    t.assert(timeApi._lastValue === '08:00',
+      're-open pushes the new state time into the time picker (got ' + timeApi._lastValue + ')');
   });
 
   // Group 18 — Details section: compact 2-col grid (Trip Name | Distance)
@@ -1396,7 +2124,9 @@ async function runTests() {
     t.assert(st.notes === 'Resupply at White Pass, start before 6am',
       'notes input writes state.notes');
 
-    // (c) CREATE TRIP draft includes notes.
+    // (c) CREATE TRIP still persists the trip so ActiveTripView can
+    //     render it (functional handoff — the auto-save/restore + pill
+    //     are what got disabled, not the trip handoff).
     st.origin = 'Lone Pine, CA';
     st.activity = 'hike';
     st.intensity = 'mod';
@@ -1408,9 +2138,9 @@ async function runTests() {
     (deploy._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const rawDraft = sb.sandbox.window.localStorage.getItem('td_shell_designer_draft');
     const draft = rawDraft ? JSON.parse(rawDraft) : null;
-    t.assert(draft !== null, 'CREATE TRIP stores a draft');
+    t.assert(draft !== null, 'CREATE TRIP stores the trip for ActiveTripView');
     t.assert(draft.notes === 'Resupply at White Pass, start before 6am',
-      'draft persists notes');
+      'trip handoff persists notes');
   });
 
   // Group 19 — Conditions Preview: when the trip start equals the user's
@@ -1632,16 +2362,13 @@ async function runTests() {
     t.assert(envSunrise && envSunrise.textContent === '05:39',
       'env card: sunrise still shows the day sun-up (got: ' + (envSunrise && envSunrise.textContent) + ')');
 
-    // (d) Timing-panel Daylight Outlook uses the same remaining logic.
+    // (d) The canonical Time picker receives the day's sun times as pills
+    //     (the old timing-panel Daylight Outlook is gone with the drawer).
     st.startDate = '2026-08-07T12:00';
-    sb.sandbox.tdRefreshDaylight(sb.canvas);
-    const dlDur = sb.canvas.querySelector('[data-bind="daylight-duration"]');
-    t.assert(dlDur && dlDur.textContent === '8h 31m',
-      'timing panel: 12:00 start → "8h 31m" remaining (got: ' + (dlDur && dlDur.textContent) + ')');
-    st.startDate = '2026-08-07T21:44';
-    sb.sandbox.tdRefreshDaylight(sb.canvas);
-    t.assert(dlDur && dlDur.textContent === '0h 0m · after sunset',
-      'timing panel: after-sunset start → "0h 0m · after sunset" (got: ' + (dlDur && dlDur.textContent) + ')');
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const sunCalc = sb.sandbox.tdComputeSunTimes(new Date('2026-08-07T12:00'));
+    t.assert(sunCalc && typeof sunCalc.sunrise === 'number' && typeof sunCalc.sunset === 'number',
+      'tdComputeSunTimes still yields sunrise/sunset minutes');
 
     // (e) Multi-day trips: a per-day context sub-line appears under the
     //     remaining value ("≈ 14h 52m/day") so a night start doesn't read
@@ -1688,45 +2415,49 @@ async function runTests() {
       'no start date: no night highlight, sun icon restored');
   });
 
-  // Group 25 — Preset-first gate: the mount auto-prefills origin from the
-  // home location (coords or a named place). That auto-fill must NOT count
-  // as user work — the gate stays up on a fresh mount even with a home set.
-  await tester.group('Preset-first gate: home-location origin prefill stays gated', (t) => {
+  // Group 25 — Progressive-disclosure roadmap: the mount auto-prefills
+  // origin from the home location (coords or a named place). That auto-fill
+  // must NOT count as user work — the roadmap stays collapsed on a fresh
+  // mount even with a home set.
+  await tester.group('Progressive disclosure: home-location origin prefill keeps the roadmap collapsed', (t) => {
     const i18n = minimalI18nDict();
 
     // (a) Named home (e.g. 'Madrid', no coords): prefill sets origin to the
-    //     name — a regression once bypassed the gate ("I see all the
+    //     name — a regression once expanded the form ("I see all the
     //     sections displayed by default").
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.userlocation = { name: 'Madrid' };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    const gate = sb.canvas.querySelector('#td-preset-gate');
     const whenSec = sb.canvas.querySelector('#td-sec-when');
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st && st.origin === 'Madrid', 'named home: origin prefilled to the home name');
-    t.assert(gate && gate.hidden === false, 'named home: gate still visible (prefill ≠ user work)');
-    t.assert(whenSec && whenSec.hidden === true, 'named home: sections stay hidden behind the gate');
+    t.assert(whereSec && whereSec.classList.contains('collapsed'),
+      'named home: roadmap stays collapsed (prefill ≠ user work)');
+    t.assert(whenSec && whenSec.classList.contains('collapsed'),
+      'named home: When stays collapsed');
 
-    // (b) Coords home: prefill sets coords origin — already excluded, gated.
+    // (b) Coords home: prefill sets coords origin — already excluded, collapsed.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     sb2.sandbox.window.userlocation = { lat: 40.4168, lon: -3.7038, name: 'Madrid' };
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     sb2.sandbox.window.globalMountTripDesignerView(sb2.canvas);
-    const gate2 = sb2.canvas.querySelector('#td-preset-gate');
-    t.assert(gate2 && gate2.hidden === false, 'coords home: gate still visible');
+    const where2 = sb2.canvas.querySelector('#td-sec-where');
+    t.assert(where2 && where2.classList.contains('collapsed'),
+      'coords home: roadmap stays collapsed');
 
-    // (c) A real draft on top of the home prefill still bypasses the gate
-    //     (in-progress work is never hidden).
+    // (c) A stored draft on top of the home prefill is IGNORED (draft
+    //     auto-restore disabled) — the roadmap stays collapsed.
     const sb3 = buildSandbox({ overrides: { i18nDict: i18n } });
     sb3.sandbox.window.userlocation = { name: 'Madrid' };
     sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ destination: 'Lakeside Trail' }));
     vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
     sb3.sandbox.window.globalMountTripDesignerView(sb3.canvas);
-    const gate3 = sb3.canvas.querySelector('#td-preset-gate');
-    t.assert(gate3 && gate3.hidden === true,
-      'named home + draft: gate bypassed (draft is real user work)');
+    const where3 = sb3.canvas.querySelector('#td-sec-where');
+    t.assert(where3 && where3.classList.contains('collapsed'),
+      'named home + stored draft: roadmap stays collapsed (draft ignored)');
 
     // (d) Inverse guard: only the AUTO-generated name is excluded — a
     //     user-typed trip name still counts as content (protects against a
@@ -1738,6 +2469,63 @@ async function runTests() {
       'user-typed trip name counts as content (only auto names are excluded)');
     t.assert(sb4.sandbox.tdHasFormContent({ tripName: 'Outing in Madrid' }) === false,
       'auto-generated trip name does NOT count as content');
+  });
+
+  // Group 26 — Trip Summary rows are the navigation hub: clicking a row
+  // (or pressing Enter/Space) expands the target section, flashes it, and
+  // flashes + focuses the specific field control (progressive disclosure:
+  // "click destination on the summary → Where expands + destination field
+  // highlights").
+  await tester.group('Trip Summary: row click expands section + highlights field', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    // (a) Rows are stamped with data-field + carry the ✎ edit hint.
+    const rows = sb.canvas.querySelectorAll('.td-insp-summary-row[data-field]');
+    t.assert(rows.length === 7, 'summary renders 7 field rows (got ' + rows.length + ')');
+    const destRow = rows.filter(function (r) {
+      return r.getAttribute && r.getAttribute('data-field') === 'destination';
+    })[0];
+    t.assert(destRow !== undefined, 'destination row resolves by data-field');
+    const destText = sb.canvas._innerHTML.match(/data-field="destination"[^>]*>/)[0];
+    t.assert(/sr-edit-hint/.test(sb.canvas._innerHTML), 'rows carry the ✎ tap-to-edit hint');
+
+    // (b) Fresh mount roadmap: Where + When collapsed.
+    const whereSec = sb.canvas.querySelector('#td-sec-where');
+    const whenSec = sb.canvas.querySelector('#td-sec-when');
+    t.assert(whereSec.classList.contains('collapsed'), 'precondition: Where collapsed');
+
+    // (c) Click destination row → Where expands + flashes, dest pill
+    //     flashes + is focused.
+    (destRow._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!whereSec.classList.contains('collapsed'),
+      'destination row click: Where section expanded');
+    t.assert(whenSec.classList.contains('collapsed'),
+      'destination row click: unrelated When stays collapsed');
+    t.assert(whereSec.classList.contains('td-section-flash'),
+      'destination row click: Where section flashed');
+    const destPill = sb.canvas.querySelector('#td-pill-dest');
+    t.assert(destPill && destPill.classList.contains('td-field-flash'),
+      'destination row click: destination pill flashed (field-level highlight)');
+
+    // (d) Activity row keyboard parity: Enter expands What + flashes the
+    //     activity grid.
+    const actRow = rows.filter(function (r) {
+      return r.getAttribute && r.getAttribute('data-field') === 'activity';
+    })[0];
+    const whatSec = sb.canvas.querySelector('#td-sec-what');
+    t.assert(whatSec.classList.contains('collapsed'), 'precondition: What collapsed');
+    (actRow._clickHandlers.keydown || []).forEach(function (fn) {
+      fn({ key: 'Enter', preventDefault: function () {} });
+    });
+    t.assert(!whatSec.classList.contains('collapsed'),
+      'activity row Enter: What section expanded');
+    const actGrid = sb.canvas.querySelector('#td-activity-grid');
+    t.assert(actGrid && actGrid.classList.contains('td-field-flash'),
+      'activity row Enter: activity grid flashed');
   });
 
   // Group 21 — Trip Summary Crew row shows a mini avatar preview of the

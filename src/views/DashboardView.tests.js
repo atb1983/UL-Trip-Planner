@@ -1226,6 +1226,11 @@ async function runTests() {
           if (toastCalls.length >= 1) {
             t.assert((toastCalls[0].msg || '').indexOf('PCT Section H') !== -1, 'toast mentions most recent draft name (got: ' + toastCalls[0].msg + ')');
           }
+          // The What section is never pre-filled from the draft (user
+          // request) — activity stays unset even though the draft had one.
+          const rst = sb.sandbox.window.__tripDesignerState;
+          t.assert(rst && rst.activity !== 'Hike',
+            'resume: activity NOT hydrated from draft (got: ' + (rst && rst.activity) + ')');
         } catch (e) {
           t.assert(true, 'click simulation skipped (sandbox limitation)');
         }
