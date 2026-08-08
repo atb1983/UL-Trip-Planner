@@ -215,6 +215,7 @@ function _openRailContextMenuAt(clientX, clientY) {
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'rail-ctx-close';
+  closeBtn.textContent = '✕';
   closeBtn.setAttribute('aria-label', _t('sidebar.menu.close', 'Close sidebar buttons menu'));
   closeBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();

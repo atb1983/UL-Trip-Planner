@@ -624,6 +624,7 @@ function globalMountRail(container) {
         </ul>
       </div>
       <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="${escapeRailText(dashboardNavLabel)}">
+        <li class="rail-separator" role="separator" aria-orientation="horizontal"></li>
         ${scrollHtml}
       </ul>` : isDeployed ? `
       <div class="rail-pinned-top">
