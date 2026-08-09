@@ -1376,8 +1376,11 @@ var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" da
 
 var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '<span class="canvas-filters">'
-  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all">'
-  + '<span class="cat-count">0</span>'
+  // The All pill shows a literal label + its count. data-i18n lives on the
+  // inner label span (NOT the button) so the i18n walker's textContent write
+  // never wipes the .cat-count sibling (user request: pill labeled All).
+  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true">'
+  + '<span data-i18n="dashboard.canvas.filter.all">All</span> <span class="cat-count">0</span>'
   + '</button>'
   + '<span id="dw-cat-pills"></span>'
   + '</span>'

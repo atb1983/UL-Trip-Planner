@@ -953,6 +953,11 @@ async function runTests() {
       // only child of canvas-tools now, and it uses the standard .ul-cta button
       // (UI-kit _buttons.css spec) instead of a bespoke .pill-customize.
       t.assert(/data-filter="all"/.test(sb.canvas._innerHTML || ''), 'All filter pill rendered');
+      // User request: the All pill shows a literal label + its count, with
+      // data-i18n on the inner label span (the walker must not wipe count).
+      const allPillHtml = (sb.canvas._innerHTML || '').match(/<button type="button" class="pill on" data-filter="all"[\s\S]*?<\/button>/);
+      t.assert(allPillHtml && /<span\s+data-i18n="dashboard\.canvas\.filter\.all">All<\/span>/.test(allPillHtml[0]) && /<span class="cat-count">0<\/span>/.test(allPillHtml[0]),
+        'All pill renders label + count with i18n on the inner span (got: ' + (allPillHtml ? allPillHtml[0].slice(0, 160) : 'NO PILL') + ')');
       const ctButtons = sb.canvas.querySelectorAll('#dashboard-canvas-tools .ul-cta');
       t.assert(ctButtons.length === 1, 'customize renders as standard ul-cta button (' + ctButtons.length + ' found)');
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
