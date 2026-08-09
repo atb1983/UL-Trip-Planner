@@ -142,6 +142,9 @@
   }
 
   .at-qa-btn {
+    /* Fit content — the global `_buttons.css` `button { width: 100% }`
+       reset stretches these nav badges full-width otherwise. */
+    width: auto;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--text-secondary, #94a3b8);
@@ -237,6 +240,11 @@
   }
 
   .at-trip-more-btn {
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — this button sits in flex rows (trip card /
+       hero row 1) with align-items: center, where the leak shoves it
+       25px off the center line (same fix as .at-qa-btn). */
+    margin: 0;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--text-secondary, #94a3b8);
@@ -2048,6 +2056,12 @@
     justify-content: center;
     gap: 8px;
     padding: 0 20px;
+    /* Fit-to-content + zero margin: the legacy unscoped leaks
+       (_buttons.css `button { width: 100% }` and _forms.css
+       `button { margin-top: 25px }`) otherwise stretch the button
+       full-width and push it down inside .ha-deploy-row (AGENTS.md §5.2). */
+    width: auto;
+    margin: 0;
     font-family: 'Sora';
     font-weight: 800;
     font-size: 11px;
@@ -4114,6 +4128,11 @@
   }
 
   .at-trip-more-btn {
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — the ⋯ button sits in the hero header flex row
+       (align-items: center); the leak shoves it 25px off the center
+       line (same fix as .at-qa-btn). */
+    margin: 0;
     width: 34px;
     height: 34px;
     border-radius: 9px;
@@ -4135,16 +4154,19 @@
   }
 
   .at-trip-more-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
+    /* Fixed + viewport-relative inline coords from atWireHeaderMore:
+       the hero has overflow:hidden, so absolute anchoring to the
+       .at-trip-more wrapper would clip the menu — and mixing the two
+       (absolute CSS + viewport inline top/right) makes it render offset.
+       Must match the earlier block (position: fixed; z-index: 9999). */
+    position: fixed;
+    z-index: 9999;
     background: rgba(15, 23, 42, 0.96);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 10px;
     padding: 6px;
     min-width: 170px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-    z-index: 50;
     display: none;
   }
 
@@ -4792,7 +4814,7 @@
     margin: 0;
     flex: 1;
     min-width: 0;
-    text-align: center;
+    text-align: left;
   }
   /* ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
      Same muted treatment as the Trip Designer's td-qa-btn-back so the head
@@ -4802,6 +4824,10 @@
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
+    /* Fit content — the global `_buttons.css` `button { width: 100% }`
+       reset makes the flex-basis 100%, and flex-shrink: 0 keeps it there,
+       stretching the ← Dashboard badge across the whole canvas head. */
+    width: auto;
     /* Neutralize the legacy `_forms.css` `button { margin-top: 25px }`
        leak so the ← Dashboard / ✏️ Trip Designer badges sit vertically
        centered in the canvas head (AGENTS.md §5.2; mirrors .td-qa-btn). */
@@ -5142,6 +5168,7 @@
   .ha-deploy-row {
     margin-top: 10px;
     display: flex;
+    align-items: center;
     justify-content: flex-end;
   }
   .ha-deploy-row .deploy-btn {
@@ -5155,7 +5182,10 @@
     display: grid;
     grid-template-columns: 1fr 420px;
     gap: 16px;
-    align-items: start;
+    /* The sticky side column (briefing + map preview) floats vertically
+       centered against the main column (focus section etc.) instead of
+       pinning to the top (user request). */
+    align-items: center;
     padding: 0 18px 18px 14px;
   }
 
@@ -5272,20 +5302,17 @@
     text-transform: uppercase;
   }
 
-  /* ⚙️ Customize canvas-tools — same .ul-cta kit as the dashboard;
-     the span keeps the canvas-head flex row balanced (button pushes to
-     the far right). */
-  .at-canvas-tools {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   /* Briefing side panel — TODO-item polish: the top border now reads the
      deployed mode chroma (var(--shell-chroma), was a hardcoded hex) and
      the copy styles moved out of inline attributes into classes. */
-  .at-side-briefing { border-top: 3px solid var(--shell-chroma, #06b6d4); }
+  .at-side-briefing {
+    border-top: 3px solid var(--shell-chroma, #06b6d4);
+    /* A bit more presence than the shared .at-side-panel glass: deeper
+       opacity + a faint deployed-mode chroma wash under the border. */
+    background:
+      linear-gradient(180deg, rgba(6, 182, 212, 0.07), rgba(6, 182, 212, 0) 30%),
+      rgba(7, 10, 19, 0.9);
+  }
   .at-side-briefing-copy {
     font-size: 12px;
     line-height: 1.6;

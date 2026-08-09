@@ -496,7 +496,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
     html += '<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:8px;">' +
       '<button type="button" id="gop-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">Open Full Rules Engine ⛶</button>' +
-      '<button type="button" id="gop-add-rule-condensed" style="width:100%;padding:8px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">➕ Add Rule</button>' +
       '</div>';
 
     html += '</div>'; // close .sheet-condensed
@@ -808,16 +807,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       window.cachedSleepRules = undefined;
       _fetchRulesFromServer(container, props);
     };
-
-    // ── Add Rule (condensed) ─────────────────────────────────────
-    var addRuleBtn = container.querySelector('#gop-add-rule-condensed');
-    if (addRuleBtn) {
-      addRuleBtn.addEventListener('click', function () {
-        if (typeof window.globalAddNewLogicRulePrompt === 'function') {
-          window.globalAddNewLogicRulePrompt(_activeTab === 'sleep' ? 'sleep' : 'clothing', null, _onRuleAdded);
-        }
-      });
-    }
 
     // ── Tabs ─────────────────────────────────────────────────────
     var tabs = container.querySelectorAll('[data-gop-tab]');

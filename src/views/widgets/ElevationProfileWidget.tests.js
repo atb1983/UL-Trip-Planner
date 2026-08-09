@@ -47,6 +47,19 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ElevationProfileWidget.mjs'), 'utf8');
+// Shared elevation helpers (js/elevation-profile.mjs) — the widget delegates
+// extraction to window.ElevationProfile, so the sandbox provides the real
+// module. `.mjs` is ESM in plain Node, so load it via a vm sandbox (window
+// attach) instead of require().
+function loadElevationProfile() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const win = {};
+  const sb = { console: console, window: win, module: { exports: {} } };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return win.ElevationProfile;
+}
+const ElevationProfile = loadElevationProfile();
 
 // Sample route: 100 → 250 → 480 (peak) → 200 → 50 (trough) on a 300x48 chart.
 // Total ascent = 380m, descent = 430m — auto-derived from elevation points.
@@ -118,7 +131,8 @@ function buildSandbox(opts) {
           '>' + body + '</div>';
       }
     },
-    WidgetRegistry: { register() {}, has() { return false; } }
+    WidgetRegistry: { register() {}, has() { return false; } },
+    ElevationProfile: ElevationProfile
   };
   const sb = {
     console: console,
@@ -186,6 +200,19 @@ async function runTests() {
     sb.sandbox.window.mountElevationProfileWidget(slot);
     t.assert(/\+380\b/.test(slot._innerHTML), 'auto-computed ascent ~380 reaches rendered HTML');
     t.assert(/-430\b/.test(slot._innerHTML), 'auto-computed descent ~430 reaches rendered HTML');
+  });
+
+  await tester.group('reskin stat tiles: Gain / Descent / High / Low', (t) => {
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    t.assert(/ep-tile--gain/.test(slot._innerHTML), 'gain tile present');
+    t.assert(/ep-tile--loss/.test(slot._innerHTML), 'descent tile present');
+    t.assert(/ep-tile--high/.test(slot._innerHTML), 'high tile present');
+    t.assert(/ep-tile--low/.test(slot._innerHTML), 'low tile present');
+    t.assert(/High<\/span><strong>480 m/.test(slot._innerHTML), 'high tile shows the peak 480 m');
+    t.assert(/Low<\/span><strong>50 m/.test(slot._innerHTML), 'low tile shows the trough 50 m');
   });
 
   await tester.group('CSS prefers-reduced-motion keeps the chart line visible (source-level)', (t) => {

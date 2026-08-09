@@ -34,11 +34,11 @@ function _inspirationConfigBuildBodyHtml() {
     var on = localStorage.getItem('insp_' + item.key) !== 'false';
     return ''
       + '<div class="insp-cfg-row">'
-      +   '<button type="button" role="switch" class="pref-switch insp-cfg-switch" data-insp-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
       +   '<div class="insp-cfg-body">'
       +     '<div class="insp-cfg-title">' + item.icon + ' ' + item.title + '</div>'
       +     '<div class="insp-cfg-desc">' + item.desc + '</div>'
       +   '</div>'
+      +   '<button type="button" role="switch" class="pref-switch insp-cfg-switch" data-insp-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
       + '</div>';
   }).join('');
 

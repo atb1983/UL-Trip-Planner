@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════════ */
 .insp-cfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
 .insp-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
-.insp-cfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
+.insp-cfg-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
 .insp-cfg-body { flex: 1; min-width: 0; }
 
 /* ── Self-contained switch visuals ───────────────────────────────────

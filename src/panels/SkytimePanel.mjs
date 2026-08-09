@@ -964,11 +964,14 @@
     // ── Condensed view ──
     var hasHome = _hasHomeLocation();
     var html = '<div class="sheet-condensed sky-condensed-simple">'
-      + '<div class="sky-condensed-section">'
-      + '<div class="sky-condensed-badge">🌅 ' + S.t('panel.sky.title', 'Skyline') + '</div>'
-      + '<div class="panel-condensed-emoji" aria-hidden="true">🌅</div>'
-      + '<div class="panel-condensed-title">' + S.t('panel.sky.title', 'Skyline') + '</div>'
-      + '<div class="panel-condensed-sub">' + _buildDayLabel(dayOffset, true) + ' · ' + S.t('panel.sky.condensedSub', 'Solar & lunar outlook') + '</div>'
+      // Hero banner header (widget-gallery .wg-hero pattern) — gradient
+      // surface, glowing emoji tile, Outfit title.
+      + '<div class="sky-condensed-hero">'
+      + '<div class="sky-condensed-hero-ico" aria-hidden="true">🌅</div>'
+      + '<div class="sky-condensed-hero-body">'
+      + '<div class="sky-condensed-hero-title">' + S.t('panel.sky.title', 'Skyline') + '</div>'
+      + '<div class="sky-condensed-hero-sub">' + _buildDayLabel(dayOffset, true) + ' · ' + S.t('panel.sky.condensedSub', 'Solar & lunar outlook') + '</div>'
+      + '</div>'
       + '</div>'
       + (hasHome ? '' : '<div class="sky-loc-warning" role="status" aria-live="polite">⚠️ Set home location for accurate times</div>')
       + '<div class="sky-condensed-simple-content">'

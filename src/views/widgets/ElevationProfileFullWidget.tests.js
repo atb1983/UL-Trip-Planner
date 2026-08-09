@@ -49,6 +49,19 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ElevationProfileFullWidget.mjs'), 'utf8');
+// Shared elevation helpers (js/elevation-profile.mjs) — the widget delegates
+// extraction to window.ElevationProfile, so the sandbox provides the real
+// module. `.mjs` is ESM in plain Node, so load it via a vm sandbox (window
+// attach) instead of require().
+function loadElevationProfile() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const win = {};
+  const sb = { console: console, window: win, module: { exports: {} } };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return win.ElevationProfile;
+}
+const ElevationProfile = loadElevationProfile();
 
 const SAMPLE_ROUTE = {
   id: 'sample-peak',
@@ -123,7 +136,8 @@ function buildSandbox(opts) {
     addEventListener() {},
     console: console,
     BaseWidget: { header() { return ''; }, container() { return ''; } },
-    WidgetRegistry: { register() {}, has() { return false; } }
+    WidgetRegistry: { register() {}, has() { return false; } },
+    ElevationProfile: ElevationProfile
   };
   const sb = {
     console: console,
@@ -141,7 +155,12 @@ async function runTests() {
 
   await tester.group('ElevationProfileFullWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no `import ...;` statements');
-    t.assert(!/^\s*export\s+/m.test(mjsSrc), 'no `export ...` statements');
+    // PR-R4.5 Slice 1 sanctions the trailing named-export (the canonical ESM
+    // API); only default/function/class exports are forbidden.
+    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
+      'no default/function/const export statements');
+    t.assert(/export\s*\{\s*TEMPLATE,\s*mountElevationProfileFull,\s*unmountElevationProfileFull\s*\}/.test(mjsSrc),
+      'sanctioned PR-R4.5 named export present');
     t.assert(/window\.mountElevationProfileFull\s*=/.test(mjsSrc), 'mount attached to window.mountElevationProfileFull');
     t.assert(/window\.unmountElevationProfileFull\s*=/.test(mjsSrc), 'unmount attached to window.unmountElevationProfileFull');
     t.assert(/window\.ElevationProfileFullTemplate\s*=/.test(mjsSrc), 'window.ElevationProfileFullTemplate exported for shared markup');
@@ -184,11 +203,11 @@ async function runTests() {
     // querySelector('[data-bind="at-insp-elev-chart"]').innerHTML = svg).
     // A naive vm stub doesn't propagate the innerHTML write back to slot. So
     // we verify the production source has the necessary elements.
-    t.assert(/'_buildSparkline(elevPts,\s*300,\s*64)'/.test(mjsSrc), 'mount ties elevPts to the chart div at 64px (chart source)');
+    t.assert(/chartEl\.innerHTML\s*=\s*_buildSparkline\(elevPts,\s*300,\s*64\)/.test(mjsSrc), 'mount ties elevPts to the chart div at 64px (chart source)');
     t.assert(/<circle cx=".+" cy=".+" r="3\.5"/.test(mjsSrc), 'peak marker uses 3.5px radius (bigger for the inspector chart)');
     t.assert(/<circle cx=".+" cy=".+" r="3\.5"/.test(mjsSrc), 'trough marker uses 3.5px radius (bigger for the inspector chart)');
-    t.assert(/' \+ pTxt \+ 'm<\/text>'/.test(mjsSrc), 'peak altitude label renders as "NM" (N=number suffix)');
-    t.assert(/' \+ tTxt \+ 'm<\/text>'/.test(mjsSrc), 'trough altitude label renders');
+    t.assert(/\+ " " \+ pTxt \+ 'm<\/text>'/.test(mjsSrc), 'peak altitude label renders as "NM" (N=number suffix)');
+    t.assert(/\+ " " \+ tTxt \+ 'm<\/text>'/.test(mjsSrc), 'trough altitude label renders');
     // Triangle markers \u25B2 (▲) and \u25BC (▼) emitted
     t.assert(/'\u25B2'/i.test(mjsSrc) || /\u25B2/.test(mjsSrc), 'upward triangle marker emitted in label');
     t.assert(/'\u25BC'/i.test(mjsSrc) || /\u25BC/.test(mjsSrc), 'downward triangle marker emitted in label');

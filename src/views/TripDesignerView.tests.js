@@ -27,6 +27,18 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
+// Shared elevation helpers (js/elevation-profile.mjs) — the designer's
+// tdBuildRouteSparkline delegates sampling to window.ElevationProfile.
+// `.mjs` is ESM in plain Node, so load it via a vm sandbox (window attach).
+function loadElevationProfile() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const win = {};
+  const sb = { console: console, window: win, module: { exports: {} } };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return win.ElevationProfile;
+}
+
 class SimpleTester {
   constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
   group(name, fn) {
@@ -391,6 +403,7 @@ function buildSandbox(opts) {
   const win = {
     localStorage: localStorageMock,
     i18nDict: i18n,
+    ElevationProfile: loadElevationProfile(),
     navigator: { language: locale + '-XX' },
     globalShellRegistry: registry,
     globalShellMode: {
@@ -3870,6 +3883,11 @@ async function runTests() {
     t.assert(/packWeight: 5,/.test(mjsSrc), 'suggested presets carry pack-weight goals');
     t.assert(/state\.packWeight = presetData\.packWeight \|\| 0;/.test(mjsSrc),
       'Surprise Me preset fill seeds state.packWeight');
+    // Honesty guard (user request): presets must never fabricate a demo
+    // crew ('alex,sam' was surfacing in the Active Trip hero as if it were
+    // the user's crew). Every preset crew defaults to 'solo'.
+    t.assert(!/crew: 'alex(,sam)?'/.test(mjsSrc),
+      'no preset seeds a demo crew name (alex / alex,sam)');
 
     // (e) Distance pill — popover contract; Cancel doesn't apply.
     (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
@@ -5699,6 +5717,19 @@ async function runTests() {
     t.assert(/tdOpenMapDrillIn = function[\s\S]*?readOnly: true/.test(mjsSrc)
       && /tdMapArea\.addEventListener\('click', tdOpenMapDrillIn\)/.test(mjsSrc),
       'map tap opens the MapPanel read-only drill-in');
+    // User request: the origin/destination PREVIEW map (no route applied) is
+    // tappable too — tapping opens the FULL read-only map at the preview
+    // coordinates. tdTryInitLeafletMap marks the surface tappable + records
+    // _tdPreviewMap on the container; the tap handler falls back to it when
+    // no route is applied; TripMapPreviewCard.refresh keeps the flag set
+    // while a live origin map is showing.
+    t.assert(/function tdMarkPreviewTappable\(/.test(mjsSrc)
+      && /mapContainer\._tdPreviewMap = \{ lat: lat, lon: lon, dest: destCoords \|\| null \}/.test(mjsSrc),
+      'origin preview marks the surface tappable + records preview coords');
+    t.assert(/var pm = tdMapArea\._tdPreviewMap;\s*if \(!pm\) return;[\s\S]*?waypoints: previewWaypoints[\s\S]*?readOnly: true/.test(mjsSrc),
+      'no-route tap falls back to the preview-coordinate read-only map');
+    t.assert(/\|\| !!\(mapArea && mapArea\._leafletMap\)/.test(mapCardSrc),
+      'refresh keeps the map tappable while a live origin preview is showing');
     t.assert(/mapArea\.setAttribute\('data-tappable', tappable \? 'true' : 'false'\)/.test(mapCardSrc),
       'refresh marks the map tappable only when a coordinate route is applied');
     t.assert(/designer\.canvas\.map\.expand/.test(mapCardSrc) && /designer\.canvas\.map\.expand/.test(htmlSrc),
@@ -5795,6 +5826,18 @@ async function runTests() {
         { lat: 37.7200, lon: -119.4600, name: 'Glacier Point', type: 'dest' },
       ],
       transportMode: 'walk',
+      routeFeature: {
+        geometry: {
+          coordinates: [
+            [-119.5337, 37.7456, 1210],
+            [-119.5200, 37.7550, 1560],
+            [-119.5000, 37.7750, 2140],
+            [-119.4800, 37.7900, 2450],
+            [-119.4700, 37.7800, 2320],
+            [-119.4600, 37.7200, 1980]
+          ]
+        }
+      },
       createdAt: Date.now(),
     };
     sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([savedRoute]));
@@ -5821,7 +5864,12 @@ async function runTests() {
     t.assert(rowHtml.indexOf('Sierra Grand Loop') !== -1
       && rowHtml.indexOf('55.2 km') !== -1
       && rowHtml.indexOf('td-route-spark') !== -1,
-      'route row shows name, distance and the sparkline');
+      'route row shows name, distance and the real-elevation sparkline');
+    // Honesty: a route without per-point elevation data renders NO sparkline
+    // (the bars are sampled from real routeFeature z-values, never fabricated).
+    const noElevRoute = Object.assign({}, savedRoute, { id: 'sr-flat', routeFeature: null });
+    t.assert(sandbox.tdBuildRouteRow(noElevRoute).indexOf('td-route-spark') === -1,
+      'route without elevation data renders no sparkline (no fabricated bars)');
     const evilRoute = Object.assign({}, savedRoute, { id: 'sr-evil', name: '<img src=x onerror=alert(1)>' });
     t.assert(sandbox.tdBuildRouteRow(evilRoute).indexOf('<img src=x') === -1,
       'route row escapes the route name (XSS guard at the HTML boundary)');

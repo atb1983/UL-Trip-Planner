@@ -195,9 +195,6 @@
       body += '</div></div></div>';
     }
 
-    // ── CTA button ──
-    body += '<button type="button" class="panel-open-full-btn" id="gc-open-btn"><span data-i18n="dashboard.widget.gearCloset.cta">📦 Open Gear Closet</span></button>';
-
     return window.BaseWidget.container(h + body);
   }
 
@@ -307,10 +304,6 @@
           typeof window.globalRightInspector.mountPanel === 'function') {
         try { window.globalRightInspector.mountPanel('gear-closet'); } catch (_) {}
       }
-    }
-    var cta = slotEl.querySelector('#gc-open-btn');
-    if (cta && typeof cta.addEventListener === 'function') {
-      cta.addEventListener('click', openGearCloset);
     }
     var addBtn = slotEl.querySelector('#gc-add-item-btn');
     if (addBtn && typeof addBtn.addEventListener === 'function') {

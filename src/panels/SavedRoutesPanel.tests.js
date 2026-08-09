@@ -45,6 +45,17 @@ function stripEsm(src) {
 
 const PANEL_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+// Shared elevation helpers (js/elevation-profile.mjs). `.mjs` is ESM in
+// plain Node, so load it via a vm sandbox (window attach) instead of require().
+function loadElevationProfile() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'elevation-profile.mjs'), 'utf8');
+  const win = {};
+  const sb = { console: console, window: win, module: { exports: {} } };
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  return win.ElevationProfile;
+}
+const ElevationProfile = loadElevationProfile();
 
 function buildSandbox(opts) {
   opts = opts || {};
@@ -66,6 +77,9 @@ function buildSandbox(opts) {
     console: console,
     PluginEventBus: bus,
     globalUpdateSidebarBadge: function () {},
+    // Shared elevation helpers (js/elevation-profile.mjs) — the panel
+    // delegates extraction/sampling to window.ElevationProfile.
+    ElevationProfile: ElevationProfile,
   };
   const sb = {
     console: console,
@@ -105,6 +119,45 @@ async function runTests() {
       'header New Route pill + empty-state CTA remain as draw-mode entry points');
   });
 
+  await tester.group('SavedRoutesPanel: course sparkline is real elevation (no fabricated bars)', (t) => {
+    // The 10-bar course-item sparkline must be sampled from the route's real
+    // elevation points (routeFeature geometry z-values) — never seeded-random.
+    t.assert(/function _extractElevationPoints/.test(mjsSrc),
+      'real elevation-point extraction helper present');
+    t.assert(!/seed \* 9301/.test(mjsSrc),
+      'seeded-random sparkline fabrication gone');
+    t.assert(/if \(!pts \|\| pts\.length < 2\) return '';/.test(mjsSrc),
+      'sparkline omitted when the route has no elevation data');
+  });
+
+  await tester.group('SavedRoutesPanel: course row polyline preview (real geometry)', (t) => {
+    // Each course row renders a small SVG polyline thumbnail drawn from the
+    // route's REAL coordinates — the saved ORS polyline when present, else
+    // the waypoints. No fabricated shapes; omitted when <2 valid points.
+    t.assert(/function _routePreviewPoints/.test(mjsSrc),
+      'coordinate-collection helper present');
+    t.assert(/function _buildRoutePreview/.test(mjsSrc),
+      'polyline preview builder present');
+    t.assert(/_buildRoutePreview\(route\) \+/.test(mjsSrc),
+      'course item renders the polyline preview');
+    // Geometry preference: saved ORS coordinates first, waypoints fallback.
+    // Array.isArray guard exists only in _routePreviewPoints (the map
+    // preview's _drawPreviewRoute uses a bare `|| []` read).
+    t.assert(/Array\.isArray\(feat\.geometry\.coordinates\)/.test(mjsSrc),
+      'prefers the saved ORS route geometry when present');
+    t.assert(/waypoints \|\| \[\]/.test(mjsSrc) && /wp\.lat !== 'number'/.test(mjsSrc),
+      'falls back to waypoint lat/lon pairs, filtering invalid points');
+    t.assert(/if \(pts\.length < 2\) return '';/.test(mjsSrc),
+      'preview omitted when the route has no usable coordinates');
+    // No fabricated/shape-derived polylines: the path is built from the
+    // normalized real points only.
+    t.assert(!/sr-route-preview.*Math\.sin/.test(mjsSrc) && !/sr-route-preview.*seed/.test(mjsSrc),
+      'no seeded/fabricated preview shapes');
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-route-preview \{/.test(cssSrc) && /\.sr-route-preview-svg \{/.test(cssSrc),
+      'preview strip + svg styles present');
+  });
+
   await tester.group('SavedRoutesPanel.css: sidebar component separation', (t) => {
     const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
     const contentBlock = /\/\([\s\S]*?sidebar-content\{[\s\S]*?\}/.exec(cssSrc);
@@ -118,6 +171,23 @@ async function runTests() {
     t.assert(/\.sr-sidebar-content > \* \{ flex-shrink: 0; \}/.test(cssSrc)
       && /\.sr-sidebar-content \.sr-course-list \{ flex-shrink: 1; \}/.test(cssSrc),
       'search + sort keep their size while the course list flexes/shrinks');
+  });
+
+  await tester.group('SavedRoutesPanel.css: sidebar grip toggle flush positioning', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    // Grip is flush top-to-bottom in both states (no 6px insets).
+    t.assert(/\.sr-sidebar-toggle \{[\s\S]*?top: 0; bottom: 0;/.test(cssSrc),
+      'grip toggle has no top/bottom gap');
+    // Collapsed: the grip fills the whole 42px rail (no left gap) — width
+    // must be auto so left+right both apply (otherwise `right` is dropped).
+    const collapsed = /\.sr-sidebar\.collapsed \.sr-sidebar-toggle \{([\s\S]*?)\}/.exec(cssSrc);
+    t.assert(!!collapsed, 'collapsed grip rule present');
+    t.assert(collapsed && /left: 0; right: 0;/.test(collapsed[1]),
+      'collapsed grip anchors to both edges (no left gap)');
+    t.assert(collapsed && /width: auto/.test(collapsed[1]),
+      'collapsed grip width is auto (left+right both apply)');
+    t.assert(/collapsed \.sr-sidebar-toggle:hover \{ width: auto; \}/.test(cssSrc),
+      'collapsed hover keeps the grip full-width');
   });
 
   await tester.group('SavedRoutesPanel.css: full-panel reskin contract', (t) => {
@@ -159,8 +229,11 @@ async function runTests() {
       'activity + distance filter chips present');
     t.assert(/id="sr-filter-clear"/.test(mjsSrc),
       'clear-filters button present in popover');
-    // Overflow menu consolidates Duplicate / Export / Delete.
-    t.assert(/id="sr-actions-overflow"/.test(mjsSrc) && /sr-actions-overflow-menu/.test(mjsSrc),
+    // Overflow menu consolidates Duplicate / Export / Delete. The ⋯
+    // trigger is injected into the sheet head next to ＋ New Route
+    // (DOM-built, id assigned programmatically) while the menu itself
+    // stays in the body beside the selected route's actions.
+    t.assert(/(ofBtn\.id = 'sr-actions-overflow')/.test(mjsSrc) && /sr-actions-overflow-menu/.test(mjsSrc),
       '⋯ overflow menu present');
     t.assert(/sr-overflow-danger/.test(mjsSrc),
       'delete action is danger-tinted inside the overflow menu');
@@ -234,8 +307,12 @@ async function runTests() {
       'sheet head title + count sub populated from the panel');
     t.assert(/actions\.querySelector\('#sr-new-btn'\)/.test(mjsSrc),
       'New Route button injected into the sheet head actions');
-    t.assert(/insertBefore\(btn, closeBtn \|\| null\)/.test(mjsSrc),
-      'New Route button inserted before the sheet close button');
+    t.assert(/insertBefore\(btn, exitBtn \|\| actions\.firstChild\)/.test(mjsSrc),
+      'New Route button inserted before the ⛶ Full screen / Exit toggle');
+    t.assert(/insertBefore\(ofBtn, btn\.nextSibling \|\| exitBtn \|\| actions\.firstChild\)/.test(mjsSrc),
+      '⋯ button injected into head actions right next to ＋ New Route');
+    t.assert(/_overflowBtnWired/.test(mjsSrc),
+      'head ⋯ button wired once per mount (no stacked listeners across re-renders)');
     // Unmount removes the injected button so it can't leak into other panels.
     t.assert(/parentNode\.classList[\s\S]*?contains\('actions'\)[\s\S]*?removeChild\(injected\)/.test(mjsSrc),
       'unmount removes the injected head button');

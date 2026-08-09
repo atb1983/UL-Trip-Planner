@@ -191,7 +191,13 @@
     // surface becomes keyboard-focusable + labelled only when a route with
     // real coordinates is applied (opens the read-only MapPanel drill-in).
     var mapArea = rootEl.querySelector('#td-canvas-map-card .td-insp-map');
-    var tappable = !!(route && routePts.length >= 2);
+    // Tappable when a coordinate route is applied OR when a live
+    // origin/destination preview map (host-initiated, e.g. the designer's
+    // tdTryInitLeafletMap) is showing — tapping opens the full read-only map
+    // at the preview coordinates (user request). initRouteMap nulls
+    // _leafletMap when a route replaces the origin map, so the flag can
+    // never stay stale behind a real route.
+    var tappable = !!(route && routePts.length >= 2) || !!(mapArea && mapArea._leafletMap);
     if (mapArea) {
       mapArea.setAttribute('data-tappable', tappable ? 'true' : 'false');
       if (tappable) {

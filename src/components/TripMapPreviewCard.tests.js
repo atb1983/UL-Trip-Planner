@@ -217,7 +217,7 @@ tester.group('refresh — origin pin mode', (t) => {
 
 tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => {
   const { win } = runModule();
-  const { canvas, bySel } = buildCardTree();
+  const { canvas, bySel, mapCont } = buildCardTree();
   const route = {
     id: 'r1', name: 'Waypoint 1 → Waypoint 2', activity: 'hiking',
     distance: 1.0, duration: 0.25, ascent: 40,
@@ -247,7 +247,7 @@ tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => 
 
 tester.group('refresh — route with <2 coordinate waypoints falls back to origin', (t) => {
   const { win } = runModule();
-  const { canvas, bySel } = buildCardTree();
+  const { canvas, bySel, mapCont } = buildCardTree();
   const route = { id: 'r2', name: 'Single point', activity: 'walking', waypoints: [{ name: 'Only' }] };
   win.TripMapPreviewCard.refresh(canvas, { origin: 'Yosemite Valley' }, route);
   t.assert(bySel['#td-canvas-map-route'].hidden === true,
@@ -256,6 +256,27 @@ tester.group('refresh — route with <2 coordinate waypoints falls back to origi
     'origin pin mode restored');
   t.assert(mapCont.getAttribute('data-tappable') === 'false',
     'map surface not tappable without a coordinate route');
+});
+
+tester.group('refresh — live origin-preview map stays tappable (no route)', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel, mapCont } = buildCardTree();
+  // A host (Trip Designer's tdTryInitLeafletMap) rendered a live origin map
+  // into the container with a coordinate origin and NO route applied — the
+  // whole surface must stay tappable so a tap opens the full read-only map.
+  mapCont._leafletMap = { setView() {}, remove() {} };
+  win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null);
+  t.assert(mapCont.getAttribute('data-tappable') === 'true',
+    'live origin preview keeps the map tappable');
+  t.assert(mapCont.getAttribute('role') === 'button' && mapCont.getAttribute('tabindex') === '0',
+    'keyboard affordance present for the tappable origin map');
+  t.assert(bySel['#td-canvas-map-route'].hidden === true,
+    'SVG layer stays hidden — no route');
+  // No live origin map → surface is inert again.
+  mapCont._leafletMap = null;
+  win.TripMapPreviewCard.refresh(canvas, { origin: '40.1, -3.1' }, null);
+  t.assert(mapCont.getAttribute('data-tappable') === 'false',
+    'without a live origin map the surface is not tappable');
 });
 
 tester.group('refreshRouteDetails — saved-route details strip', (t) => {

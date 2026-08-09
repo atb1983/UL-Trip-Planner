@@ -77,6 +77,36 @@ function run() {
   const unavailable = loadMapLeaflet(null).openReadOnlyLocationsMap([{ lat: 40, lon: -3 }]);
   t.assert(unavailable === false, 'fails safely when Inspector navigation is unavailable');
 
+  // ── Firefox deprecation-warning suppression ─────────────────────────
+  // Regression: the shim must REPLACE the deprecated native accessors even
+  // when they already exist on MouseEvent.prototype (Firefox) — the old
+  // `!('prop' in ...)` guard skipped exactly that case, so Leaflet's reads
+  // kept logging "MouseEvent.mozPressure is deprecated" to the console.
+  let nativeReads = 0;
+  function MouseEventStub() {}
+  Object.defineProperty(MouseEventStub.prototype, 'mozPressure', {
+    get() { nativeReads++; return 0.5; }, configurable: true
+  });
+  Object.defineProperty(MouseEventStub.prototype, 'mozInputSource', {
+    get() { nativeReads++; return 1; }, configurable: true
+  });
+  const sbWin = { console: { log() {}, warn() {}, error() {} } };
+  const sb = { window: sbWin, document: { head: { appendChild() {} } }, console, MouseEvent: MouseEventStub };
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sb);
+
+  t.assert(MouseEventStub.prototype.mozPressure === 0,
+    'existing mozPressure accessor is replaced with the silent 0 getter');
+  t.assert(MouseEventStub.prototype.mozInputSource === 0,
+    'existing mozInputSource accessor is replaced with the silent 0 getter');
+  t.assert(nativeReads === 0,
+    'the deprecated native getters are never invoked (no console warnings)');
+
+  const mjsSrc = fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8');
+  t.assert(!/\'mozPressure\' in MouseEvent\.prototype/.test(mjsSrc)
+    && /\['mozPressure', 'mozInputSource'\]\.forEach/.test(mjsSrc),
+    'shim overrides both accessors unconditionally (no existence guard)');
+
   if (!t.report()) process.exit(1);
 }
 

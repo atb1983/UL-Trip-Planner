@@ -59,11 +59,6 @@
     + '.inspiration-travel-pill{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600}'
     + '.insp-cta-arrow{font-size:10px}'
     + '.insp-retry-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 14px;font-size:9px;font-weight:800;border-radius:99px;border:1px solid rgba(255,255,255,0.12);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.15s ease}'
-    // 32×32px: still compact for a header icon button; a full 44px target would
-    // break the widget header row height (documented exception to the 44px rule).
-    + '.insp-settings-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-size:13px;cursor:pointer;transition:all 0.15s ease;flex-shrink:0;padding:0;font-family:inherit}'
-    + '.insp-settings-btn:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.28)}'
-    + '.insp-settings-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.insp-retry-btn:hover{background:rgba(6,182,212,0.20);border-color:rgba(255,255,255,0.20);transform:translateY(-1px)}'
     + '.insp-loading{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(6,182,212,0.06)),#0f172a;min-height:124px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#94a3b8);position:relative;overflow:hidden}'
     + '.insp-loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.08) 45%,transparent 70%);transform:translateX(-100%);animation:inspLoadingSweep 1.8s ease-in-out infinite}'
@@ -405,40 +400,13 @@
     }
   }
 
-  // Settings button (⚙) — opens the Inspiration config in the right panel.
-  // The canonical seam is globalRightInspector.mountPanel('inspiration-config')
-  // (the same panel the Preferences modal routes to); falls back to the modal.
-  var _SETTINGS_BTN_HTML = ''
-    + '<button type="button" class="insp-settings-btn" id="insp-settings-btn" '
-    +   'aria-label="Inspiration settings" title="Inspiration settings" '
-    +   'data-i18n-aria-label="widget.inspiration.settings">⚙</button>';
-
-  function _wireSettings(slotEl) {
-    var btn = slotEl.querySelector('#insp-settings-btn');
-    if (!btn || typeof btn.addEventListener !== 'function' || btn.dataset.inspSettingsWired) return;
-    btn.dataset.inspSettingsWired = 'true';
-    btn.addEventListener('click', function (ev) {
-      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      try {
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('inspiration-config');
-          return;
-        }
-      } catch (_) {}
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-          window.globalOpenPreferencesModal('inspiration');
-        }
-      } catch (_) {}
-    });
-  }
-
+  // The Inspiration config (source toggles) opens from the extension tile's
+  // Configure button (globalRightInspector.mountPanel('inspiration-config')) —
+  // the legacy ⚙ header button was removed as redundant (2026-08-09).
   function _headerHtml() {
     return window.BaseWidget.header('✨', 'Inspiration', null, {
       titleId: 'insp-widget-title',
-      i18nKey: 'widget.title.inspiration',
-      metaHtml: _SETTINGS_BTN_HTML
+      i18nKey: 'widget.title.inspiration'
     });
   }
 
@@ -578,7 +546,7 @@
         chipsHtml +
         '<div class="insp-cta-row">' +
           '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Create plan' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
+            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? '✏️ Create plan' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
           '</button>' +
         '</div>' +
       '</div>';
@@ -616,7 +584,6 @@
     // generator finished. The loading shell remains stable until onChoice.
     if (canGenerate) {
       slotEl.innerHTML = _buildLoadingMarkup();
-      _wireSettings(slotEl);
       slotEl.__inspLoadTimeout = setTimeout(function () {
         if (slotEl.__inspRequestId !== requestId) return;
         slotEl.__inspRequestId += 1;
@@ -642,7 +609,6 @@
     var data = props.data;
     if (!data) {
       slotEl.innerHTML = _buildErrorMarkup();
-      _wireSettings(slotEl);
       _bindRetry(slotEl, props);
       return;
     }
@@ -677,7 +643,6 @@
       );
 
     slotEl.innerHTML = html;
-    _wireSettings(slotEl);
 
     if (_isRenderableImage(bgUrl)) {
       var hero = slotEl.querySelector('#insp-hero-root');

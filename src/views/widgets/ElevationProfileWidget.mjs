@@ -7,6 +7,11 @@
  * sparkline for the elevation profile if routeFeature geometry
  * is available, otherwise shows ascent/descent stats only.
  *
+ * Reskinned (2026-08-09): matches the current glass/token design
+ * language — gradient mini-tile, Gain / Descent / High / Low stat
+ * tiles, ambient chart well. Also fixed the elevation-points
+ * ordering bug that zeroed auto-derived gain/loss.
+ *
  * Mount: window.mountElevationProfileWidget(slotEl, props)
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
@@ -15,23 +20,29 @@
 
   var CSS = ''
     + '.ep-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.ep-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}'
-    + '.ep-title{font-family:Outfit,sans-serif;font-weight:800;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:6px}'
-    + '.ep-emoji{font-size:14px}'
-    + '.ep-route{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.ep-stats{display:flex;gap:12px;margin-bottom:6px}'
-    + '.ep-stat{font-size:10px;color:var(--text-secondary,#94a3b8)}'
-    + '.ep-stat strong{color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;font-weight:800;font-size:11px}'
-    + '.ep-chart{width:100%;height:48px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:8px;overflow:hidden;position:relative}'
-    + '.ep-chart svg{display:block;width:100%;height:100%}'
-    + '.ep-empty{text-align:center;padding:8px 0;font-size:10px;color:var(--text-tertiary,#64748b)}'
-    + '.ep-mini-preview{display:flex;align-items:center;gap:8px;padding:4px 2px 6px}'
-    + '.ep-mini-ico{width:36px;height:36px;border-radius:8px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}'
+    + '.ep-mini-preview{display:flex;align-items:center;gap:10px;padding:4px 2px 10px}'
+    + '.ep-mini-ico{width:38px;height:38px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:19px;background:linear-gradient(135deg,rgba(6,182,212,0.22),rgba(167,139,250,0.16));border:1px solid rgba(6,182,212,0.35);box-shadow:0 4px 14px rgba(6,182,212,0.18),inset 0 1px 1px rgba(255,255,255,0.12)}'
     + '.ep-mini-body{flex:1;min-width:0}'
-    + '.ep-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.ep-mini-gain{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:1px}'
+    + '.ep-mini-name{font-family:Outfit,sans-serif;font-weight:800;font-size:12.5px;color:var(--text-primary,#f8fafc);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ep-mini-gain{font-size:9.5px;color:var(--accent,#06b6d4);font-weight:800;margin-top:2px;letter-spacing:0.2px}'
+    + '.ep-body{display:block}'
     + '.widget-mini-preview .ep-body{display:none}'
     + '[data-widget-state="mini"] .ep-body{display:none!important}'
+    + '.ep-route-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
+    + '.ep-route{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ep-peak-chip{flex-shrink:0;font-size:8.5px;font-weight:900;letter-spacing:0.4px;color:#22d3ee;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.28);padding:2px 7px;border-radius:999px}'
+    + '.ep-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}'
+    + '.ep-tile{background:linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:7px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,0.04)}'
+    + '.ep-tile .l{display:block;font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:2px}'
+    + '.ep-tile strong{display:block;font-family:Outfit,sans-serif;font-size:12.5px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1}'
+    + '.ep-tile--gain strong{color:var(--accent,#06b6d4)}'
+    + '.ep-tile--loss strong{color:var(--warning,#f59e0b)}'
+    + '.ep-tile--high strong{color:var(--accent-purple,#a78bfa)}'
+    + '.ep-tile--low strong{color:#38bdf8}'
+    + '.ep-chart{width:100%;height:52px;background:linear-gradient(180deg,rgba(6,182,212,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden;position:relative}'
+    + '.ep-chart svg{display:block;width:100%;height:100%}'
+    + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
+    + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
     + '.ep-spark-peak-label{font-family:Outfit,sans-serif;font-size:8px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
     + '.ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
@@ -48,15 +59,12 @@
   /** Compute ascent (+Delta) + descent (-Delta) in metres from a series of {elev} points.
    *  Used as a fallback when the saved route doc doesn't persist ascent/descent. */
   function _computeAscentDescent(pts) {
-    if (!pts || pts.length < 2) return { ascent: 0, descent: 0 };
-    var a = 0, d = 0;
-    for (var k = 1; k < pts.length; k++) {
-      var delta = pts[k].elev - pts[k - 1].elev;
-      if (!isFinite(delta)) continue;
-      if (delta > 0) a += delta;
-      else d -= delta;
+    // Shared helper (js/elevation-profile.mjs) — same delta-sum math.
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.computeAscentDescent === 'function') {
+      return window.ElevationProfile.computeAscentDescent(pts);
     }
-    return { ascent: a, descent: d };
+    return { ascent: 0, descent: 0 };
   }
 
   function _esc(s) {
@@ -78,20 +86,12 @@
   }
 
   function _extractElevationPoints(route) {
-    if (!route) return [];
-    var pts = [];
-    try {
-      if (route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates) {
-        var coords = route.routeFeature.geometry.coordinates;
-        for (var i = 0; i < coords.length; i++) {
-          var c = coords[i];
-          if (c && typeof c[2] === 'number') {
-            pts.push({ dist: i, elev: c[2] });
-          }
-        }
-      }
-    } catch (_) {}
-    return pts;
+    // Shared extraction (js/elevation-profile.mjs) — never fabricate.
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.extractPoints === 'function') {
+      return window.ElevationProfile.extractPoints(route);
+    }
+    return [];
   }
 
   function _buildSparkline(pts, width, height) {
@@ -129,9 +129,9 @@
       + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
       + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
       + '<circle cx="' + pX + '" cy="' + pY + '" r="2.5" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.5"/>'
-      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(pX) + 4).toFixed(1) + "\" y=\"" + pLabelY + "\">" + '▲' + " " + pTxt + 'm</text>'
+      + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 4).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">' + '▲' + " " + pTxt + 'm</text>'
       + '<circle cx="' + tX + '" cy="' + tY + '" r="2.5" fill="rgba(245,158,11,0.95)" stroke="#0f172a" stroke-width="1.5"/>'
-      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(tX) + 4).toFixed(1) + "\" y=\"" + tLabelY + "\">" + '▼' + " " + tTxt + 'm</text>'
+      + '<text class="ep-spark-peak-label" x="' + (parseFloat(tX) + 4).toFixed(1) + '" y="' + tLabelY + '" aria-hidden="true">' + '▼' + " " + tTxt + 'm</text>'
     + '</svg>';
   }
 
@@ -142,11 +142,12 @@
     var routes = _loadRoutes();
     var route = routes.length > 0 ? routes[0] : null;
 
+    var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
+
     if (!route) {
-      var emptyH = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
       slotEl.innerHTML = '<style>' + CSS + '</style>'
         + window.BaseWidget.container(
-          '<div class="ep-root">' + emptyH +
+          '<div class="ep-root">' + h +
             '<div class="ep-mini-preview">' +
               '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>' +
               '<div class="ep-mini-body">' +
@@ -162,12 +163,19 @@
       return;
     }
 
-    // Prefer persisted ascent/descent; fall back to a point-derived estimate.
+    // Elevation points FIRST — the auto-derived gain/loss fallback below
+    // must read the extracted points, not the (still undefined) variable.
+    var elevPts = _extractElevationPoints(route);
     var computedAD = _computeAscentDescent(elevPts);
     var ascent = Math.round((typeof route.ascent === 'number' && route.ascent > 0) ? route.ascent : computedAD.ascent);
     var descent = Math.round((typeof route.descent === 'number' && route.descent > 0) ? route.descent : computedAD.descent);
-    var elevPts = _extractElevationPoints(route);
     var hasChart = elevPts.length >= 2;
+
+    var high = null, low = null;
+    for (var ei = 0; ei < elevPts.length; ei++) {
+      if (high == null || elevPts[ei].elev > high) high = elevPts[ei].elev;
+      if (low == null || elevPts[ei].elev < low) low = elevPts[ei].elev;
+    }
 
     var miniPreview = '<div class="widget-mini-preview ep-mini-preview">'
       + '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>'
@@ -179,18 +187,21 @@
 
     var chartHtml = hasChart
       ? '<div class="ep-chart">' + _buildSparkline(elevPts, 300, 48) + '</div>'
-      : '<div class="ep-chart" style="display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--text-tertiary,#64748b);">No elevation data</div>';
+      : '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
 
     var bodyHtml = '<div class="ep-body">'
-      + '<div class="ep-route">' + _esc(route.name || 'Latest Route') + '</div>'
-      + '<div class="ep-stats">'
-        + '<div class="ep-stat"><span>Gain</span> <strong>+' + ascent + ' m</strong></div>'
-        + '<div class="ep-stat"><span>Descent</span> <strong>-' + descent + ' m</strong></div>'
+      + '<div class="ep-route-row">'
+        + '<div class="ep-route">' + _esc(route.name || 'Latest Route') + '</div>'
+        + (hasChart ? '<span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span>' : '')
+      + '</div>'
+      + '<div class="ep-tiles">'
+        + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>+' + ascent + ' m</strong></div>'
+        + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>-' + descent + ' m</strong></div>'
+        + '<div class="ep-tile ep-tile--high"><span class="l">High</span><strong>' + (high != null ? Math.round(high) + ' m' : '--') + '</strong></div>'
+        + '<div class="ep-tile ep-tile--low"><span class="l">Low</span><strong>' + (low != null ? Math.round(low) + ' m' : '--') + '</strong></div>'
       + '</div>'
       + chartHtml
     + '</div>';
-
-    var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 
     slotEl.innerHTML = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(

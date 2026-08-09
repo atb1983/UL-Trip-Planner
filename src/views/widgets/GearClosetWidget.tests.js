@@ -190,8 +190,6 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearClosetWidget(slot, { locale: 'es' });
-    t.assert(slot._innerHTML.includes('Abrir Armario'),
-      'locale=es: CTA text renders Spanish via data-i18n');
     t.assert(slot._innerHTML.includes('armario de equipo vacío') || slot._innerHTML.includes('vacío'),
       'locale=es: empty state renders Spanish via data-i18n');
   });

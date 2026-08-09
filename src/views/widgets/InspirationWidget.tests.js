@@ -122,8 +122,8 @@ async function runTests() {
       'CTA flags the Trip Designer mount for the create-plan prefill');
     t.assert(/localStorage\.setItem\('td_shell_designer_draft'/.test(source),
       'CTA still writes the draft before flagging the prefill');
-    t.assert(/insp-settings-btn\{display:inline-flex/.test(source),
-      'settings button styles exist (26px icon button)');
+    t.assert(!/insp-settings-btn/.test(source),
+      'legacy ⚙ header settings button removed (config opens from the tile Configure button)');
     t.assert(/grid-template-columns:minmax\(0,1fr\) auto/.test(source),
       'hero content uses the two-column wide layout for the grid-span-2 slot');
     t.assert(/function _buildLoadingMarkup\(\)/.test(source),
@@ -227,17 +227,17 @@ async function runTests() {
       'night overlay uses the deep-indigo dark-sky scrim');
   });
 
-  await tester.group('settings button opens the inspiration-config right panel', (t) => {
+  await tester.group('gear settings button removed — config opens from the tile Configure button', (t) => {
     const { sandbox } = buildSandbox({ noGenerator: true });
     const slot = buildSlot();
     sandbox.window.mountInspirationWidget(slot, {
       data: { tag: 'Saved', title: 'Known place', sub: 'Use the saved idea.', emoji: '🌍' }
     });
-    t.assert(slot._innerHTML.includes('id="insp-settings-btn"'), 'widget header renders the ⚙ settings button');
-    t.assert(/globalRightInspector\.mountPanel\(['"]inspiration-config['"]\)/.test(source),
-      'settings click routes to the inspiration-config right panel');
-    t.assert(/data-i18n-aria-label="widget\.inspiration\.settings"/.test(source),
-      'settings button has a translatable accessible label');
+    t.assert(!slot._innerHTML.includes('insp-settings-btn'), 'widget header no longer renders the ⚙ settings button');
+    t.assert(!/insp-settings-btn/.test(source), 'source no longer ships the legacy settings button styles/markup');
+    const panelSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'panels', 'InspirationConfigPanel.mjs'), 'utf8');
+    t.assert(/INSPIRATION_CONFIG_PANEL_ID = 'inspiration-config'/.test(panelSrc) && /window\.InspirationConfigPanel/.test(panelSrc),
+      'the inspiration-config panel stays mounted via the tile Configure seam');
   });
 
   await tester.group('old mount callback cannot repaint a remounted widget', (t) => {

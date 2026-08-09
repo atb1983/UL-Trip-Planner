@@ -1712,9 +1712,13 @@ function tdRenderSuggestedPresets(canvasEl) {
   // Define the 4 suggested trip presets (mirroring the Surprise Me modal data).
   var suggestions = [
     { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  dest: 'Scenic River Trail', distance: 8,  packWeight: 5,  tripName: 'Relaxing Getaway' },
-    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'alex,sam', dest: 'Summit Ridge',        distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+    // Crew is NEVER preset with demo names (a fabricated 'alex,sam' would
+    // surface in the Active Trip hero as if it were the user's crew) —
+    // presets fill trip structure only; crew stays 'solo' until the user
+    // picks their people in the form.
+    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'solo',  dest: 'Summit Ridge',        distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
     { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  dest: 'Lakeside Trail',       distance: 25, packWeight: 8,  tripName: 'Scenic Loop' },
-    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'alex,sam', dest: 'Wilderness Basin',     distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
+    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  dest: 'Wilderness Basin',     distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
   ];
 
   // Reorder by relevance: the user's top activity comes first.
@@ -3435,17 +3439,39 @@ function tdRouteActivityMeta(act) {
   return TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
 }
 
-/** Deterministic 10-bar sparkline seeded from the route id — mirrors
- *  SavedRoutesPanel._buildSparkline so the light list looks like the
- *  full panel. Pure string, no DOM side effects. */
+/** Pull real per-point elevations from a saved route's GeoJSON geometry
+ *  (z-value on each coordinate). Returns [] when the route has none —
+ *  callers must never fabricate a profile from thin air.
+ *  Delegates to the shared js/elevation-profile.mjs helper. */
+function tdExtractElevationPoints(route) {
+  if (typeof window !== 'undefined' && window.ElevationProfile
+      && typeof window.ElevationProfile.extractPoints === 'function') {
+    return window.ElevationProfile.extractPoints(route);
+  }
+  return [];
+}
+
+/** Real-elevation 10-bar sparkline: bars are sampled from the route's
+ *  actual elevation profile (routeFeature geometry z-values), so the
+ *  picker list mirrors the true shape of the climb. Returns '' when the
+ *  route has no per-point elevation data — never random/fabricated bars.
+ *  Pure string, no DOM side effects. */
 function tdBuildRouteSparkline(route) {
-  var seed = 0;
-  var id = (route && route.id) || '';
-  for (var s = 0; s < id.length; s++) seed += id.charCodeAt(s);
+  var pts = tdExtractElevationPoints(route);
+  if (!pts || pts.length < 2) return '';
+  // Shared sampling (js/elevation-profile.mjs) — same bar math the
+  // SavedRoutesPanel uses; only the CSS classes are local.
+  var sampled;
+  if (typeof window !== 'undefined' && window.ElevationProfile
+      && typeof window.ElevationProfile.sampleBars === 'function') {
+    sampled = window.ElevationProfile.sampleBars(pts, 10);
+  } else {
+    sampled = [];
+  }
+  if (!sampled.length) return '';
   var bars = '';
-  for (var b = 0; b < 10; b++) {
-    seed = (seed * 9301 + 49297) % 233280;
-    bars += '<span class="td-route-spark-bar" style="height:' + (5 + (seed % 9)) + 'px"></span>';
+  for (var b = 0; b < sampled.length; b++) {
+    bars += '<span class="td-route-spark-bar" style="height:' + (3 + Math.round(sampled[b].norm * 11)) + 'px"></span>';
   }
   return '<span class="td-route-spark" aria-hidden="true">' + bars + '</span>';
 }
@@ -3808,15 +3834,29 @@ function tdWireRouteBar(canvasEl) {
       }
       tdMapDown = null;
       var route = canvasEl._tdRoute;
-      if (!route || !window.globalRightInspector
+      if (!window.globalRightInspector
           || typeof window.globalRightInspector.mountPanel !== 'function') return;
       try {
+        if (route) {
+          window.globalRightInspector.mountPanel('map', {
+            routeId: route.id,
+            routeName: route.name || '',
+            waypoints: route.waypoints || [],
+            transportMode: route.transportMode || 'walk',
+            routeFeature: route.routeFeature || null,
+            readOnly: true
+          }, { push: true, fullscreen: true });
+          return;
+        }
+        // No route applied — the live origin/destination preview map: open
+        // the FULL read-only map at the preview coordinates. A lone origin
+        // gets a local zoom; origin + destination fit together in bounds.
+        var pm = tdMapArea._tdPreviewMap;
+        if (!pm) return;
+        var previewWaypoints = [{ lat: pm.lat, lon: pm.lon, name: 'Origin' }];
+        if (pm.dest) previewWaypoints.push({ lat: pm.dest[0], lon: pm.dest[1], name: 'Destination' });
         window.globalRightInspector.mountPanel('map', {
-          routeId: route.id,
-          routeName: route.name || '',
-          waypoints: route.waypoints || [],
-          transportMode: route.transportMode || 'walk',
-          routeFeature: route.routeFeature || null,
+          waypoints: previewWaypoints,
           readOnly: true
         }, { push: true, fullscreen: true });
       } catch (_) {}
@@ -4656,10 +4696,12 @@ function tdSetupAiModal(canvasEl) {
           'multi-day': homeOrigin || 'PCT Section J'
         };
         var presetData = {
-      'weekend-relax': { origin: smartOrigins['weekend-relax'], dest: 'Trailhead Vista', activity: 'walk', durationDays: 2, crew: 'alex', distance: 8, packWeight: 5, tripName: 'Weekend Escape' },
-      'peak-challenge': { origin: smartOrigins['peak-challenge'], dest: 'Summit Base Camp', activity: 'hike', durationDays: 1, crew: 'alex,sam', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
-      'scenic-views': { origin: smartOrigins['scenic-views'], dest: 'Overlook Point', activity: 'hike', durationDays: 3, crew: 'alex', distance: 25, packWeight: 8, tripName: 'Scenic Route' },
-      'multi-day': { origin: smartOrigins['multi-day'], dest: 'Section Trailhead', activity: 'hike', durationDays: 5, crew: 'alex,sam', distance: 50, packWeight: 15, tripName: 'Multi-Day Trek' }
+      // No demo crew names (same rule as the suggested presets above):
+      // Surprise Me fills structure, crew stays 'solo' until chosen.
+      'weekend-relax': { origin: smartOrigins['weekend-relax'], dest: 'Trailhead Vista', activity: 'walk', durationDays: 2, crew: 'solo', distance: 8, packWeight: 5, tripName: 'Weekend Escape' },
+      'peak-challenge': { origin: smartOrigins['peak-challenge'], dest: 'Summit Base Camp', activity: 'hike', durationDays: 1, crew: 'solo', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
+      'scenic-views': { origin: smartOrigins['scenic-views'], dest: 'Overlook Point', activity: 'hike', durationDays: 3, crew: 'solo', distance: 25, packWeight: 8, tripName: 'Scenic Route' },
+      'multi-day': { origin: smartOrigins['multi-day'], dest: 'Section Trailhead', activity: 'hike', durationDays: 5, crew: 'solo', distance: 50, packWeight: 15, tripName: 'Multi-Day Trek' }
         }[selectedPreset];
         if (!presetData) return;
 
@@ -8110,6 +8152,7 @@ function tdTryInitLeafletMap(rootEl, state) {
           color: '#06b6d4', weight: 2, dashArray: '6 8', opacity: 0.8
         }).addTo(mapContainer._leafletMap);
       }
+      tdMarkPreviewTappable(mapContainer, lat, lon, destCoords);
       return;
     }
     // First init — clear the decorative overlay content and create the map.
@@ -8154,7 +8197,28 @@ function tdTryInitLeafletMap(rootEl, state) {
 
     mapContainer._leafletMap = map;
     mapContainer._leafletMarker = marker;
+    tdMarkPreviewTappable(mapContainer, lat, lon, destCoords);
   } catch (_) { /* Leaflet may not be loaded — best-effort */ }
+}
+
+/** A live origin/destination preview map is itself tappable (user request:
+ *  tapping it opens the FULL read-only map at the preview coordinates).
+ *  Records the current preview coords on the element so the canvas tap
+ *  handler (tdOpenMapDrillIn) can open them when no route is applied. */
+function tdMarkPreviewTappable(mapContainer, lat, lon, destCoords) {
+  if (!mapContainer) return;
+  mapContainer._tdPreviewMap = { lat: lat, lon: lon, dest: destCoords || null };
+  // Only the CANVAS host wires the tap handler (tdWireRouteBar). Marking the
+  // inspector-side preview tappable too would give it a pointer cursor +
+  // keyboard focus with no action — so the affordance stays canvas-only.
+  var isCanvasHost = typeof mapContainer.closest === 'function'
+    ? !!mapContainer.closest('#td-canvas-map-card')
+    : false;
+  if (!isCanvasHost) return;
+  mapContainer.setAttribute('data-tappable', 'true');
+  mapContainer.setAttribute('role', 'button');
+  mapContainer.setAttribute('tabindex', '0');
+  mapContainer.setAttribute('aria-label', 'Open map fullscreen');
 }
 
 /** Loaded-route mode for the CANVAS-side Trip Map Preview card

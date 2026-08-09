@@ -51,14 +51,21 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
 
     // ─── Suppress Firefox deprecation warnings (must run at load time,
     //     before any MouseEvent fires — not just before Leaflet loads) ──
+    // Override the accessors UNCONDITIONALLY: when the deprecated native
+    // properties are absent (older engines) this installs silent
+    // 0-returning getters; when they exist (Firefox) it REPLACES the
+    // deprecated native accessor so library reads (Leaflet's browser
+    // sniffing) hit our getter instead — reading the native accessor is
+    // what logs "MouseEvent.mozPressure is deprecated" in the console.
+    // The old `!('prop' in MouseEvent.prototype)` guard skipped exactly
+    // the Firefox case that needed the override (`in` never touches the
+    // accessor, and these properties are configurable, so defineProperty
+    // replaces them cleanly).
     if (typeof MouseEvent !== 'undefined') {
       try {
-        if (!('mozPressure' in MouseEvent.prototype)) {
-          Object.defineProperty(MouseEvent.prototype, 'mozPressure', { get: function () { return 0; }, configurable: true });
-        }
-        if (!('mozInputSource' in MouseEvent.prototype)) {
-          Object.defineProperty(MouseEvent.prototype, 'mozInputSource', { get: function () { return 0; }, configurable: true });
-        }
+        ['mozPressure', 'mozInputSource'].forEach(function (prop) {
+          Object.defineProperty(MouseEvent.prototype, prop, { get: function () { return 0; }, configurable: true });
+        });
       } catch (_) {}
     }
 
