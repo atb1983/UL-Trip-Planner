@@ -272,6 +272,13 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-btn-customize"', 'Customize button lives inside the filter bar');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="canvas-tools"', 'Customize sits in a dashboard-style .canvas-tools wrapper');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-cat-pills"', 'filter bar has the dynamic category-pill container');
+  // User request: the All pill carries a literal label + its count; the
+  // i18n hook lives on the inner label span so the walker never wipes the
+  // .cat-count sibling (previously the pill showed only a bare number).
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'data-i18n="dashboard.canvas.filter.all">All</span> <span class="cat-count">0</span>', 'All pill renders its label and count');
+  tester.assert(!/data-i18n="dashboard\.canvas\.filter\.all">[\s\S]*<span class="cat-count">/.test(sandbox.window.AT_CANVAS_TEMPLATE)
+    || /<span\s+data-i18n="dashboard\.canvas\.filter\.all">All<\/span>/.test(sandbox.window.AT_CANVAS_TEMPLATE),
+    'data-i18n hook lives on the inner label span, not the button');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"', 'focus slots carry dashboard-taxonomy data-widget-cat');
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="slot-weather-at" data-widget="Weather" data-widget-cat="weather"', 'secondary slots carry dashboard-taxonomy data-widget-cat');
   // TODO batch: Briefing side panel polish — token classes, no hardcoded hex.
@@ -644,9 +651,10 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   tester.assertContains(ct, 'ov-focus-grid', 'Focus grid container id present');
   // User request (restored): the section head carries the count badge again.
   tester.assertContains(ct, 'id="ov-focus-count"', 'Focus head has the count badge');
-  // User request: the primary section is labeled "All" (matches the
-  // icon-less All pill in the filter bar; ids stay ov-focus-* internally).
-  tester.assertContains(ct, '<span class="lbl">All</span>', 'primary section head is labeled All');
+  // The primary section keeps its original label (🎯 Focus) — it is NOT
+  // renamed to match the filter bar's All pill.
+  tester.assertContains(ct, '<span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>', 'primary section head is labeled Focus');
+  tester.assert(!/<span class="lbl">All<\/span>/.test(ct), 'primary section head is not labeled All');
   tester.assertContains(ct, 'class="cnt" id="ov-focus-count" data-bind="ov-focus-count"', 'count badge keeps its data-bind hook');
   // User request: the badge sits at the right, between the flex spacer
   // rule and the chevron (lbl → rule → cnt → chevron).
@@ -684,7 +692,9 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   // Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) mirror the
   // Trip Designer's back button so the user can always navigate back.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
-  tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ✏️ Trip Designer badge');
+  // User request: the ✏️ Trip Designer head badge was removed — the ←
+  // Dashboard badge is the only canvas-head navigation.
+  tester.assert(!/at-btn-back-designer/.test(ct), '✏️ Trip Designer badge removed from canvas head');
   // User request: the shared Trip Map Preview card renders BELOW the
   // Briefing panel in the side column (briefing is the primary surface).
   const briefIdx = ct.indexOf('at-side-briefing');
@@ -694,13 +704,17 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
 });
 
 tester.group('Group 13-D — canvas-head badges neutralize the legacy button margin leak', function () {
-  // The AT .at-qa-btn (← Dashboard / ✏️ Trip Designer) must reset the
-  // unscoped `_forms.css` `button { margin-top: 25px }` leak, otherwise the
-  // badge is shoved 25px below the canvas-head center line. Mirrors the
-  // Trip Designer's .td-qa-btn fix (AGENTS.md §5.2).
+  // The AT .at-qa-btn (← Dashboard) must reset the unscoped `_forms.css`
+  // `button { margin-top: 25px }` leak, otherwise the badge is shoved 25px
+  // below the canvas-head center line. Mirrors the Trip Designer's
+  // .td-qa-btn fix (AGENTS.md §5.2).
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.at-qa-btn \{[\s\S]*?margin: 0/.test(htmlSrc),
     'CSS: .at-qa-btn neutralizes the legacy button margin leak (vertically centered)');
+  // User request: the sticky side column floats vertically centered against
+  // the main column instead of pinning to the top of the grid row.
+  tester.assert(/\.at-canvas-grid \{[\s\S]*?align-items: center/.test(htmlSrc),
+    'CSS: .at-canvas-grid centers the side column vertically');
 });
 
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
@@ -785,10 +799,10 @@ tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry'
   tester.assert(profileCalls.some(function (n) { return n === 'at-pre-deploy'; }), 'pre-deploy profile mounted by default');
 });
 
-tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard / ✏️ Trip Designer)', function () {
+tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const modeCalls = [];
-  const btnState = { dashHandlers: [], designerHandlers: [] };
+  const btnState = { dashHandlers: [] };
   // Non-deployed check() so the module-load mount does NOT wire the buttons
   // — the explicit atWireCanvasHead call below is the code under test.
   sandboxWindow.globalShellMode = {
@@ -798,34 +812,25 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
     check: function () { return 'dashboard'; },
   };
   const doc = makeDefaultDocumentStub();
-  // Give the canvas real-ish buttons that capture click handlers.
+  // Give the canvas a real-ish button that captures click handlers. The
+  // ✏️ Trip Designer badge was removed (user request) — only ← Dashboard.
   const btnDash = {
     _wired: null,
     getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
     setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
     addEventListener: function (type, fn) { if (type === 'click') btnState.dashHandlers.push(fn); },
   };
-  const btnDesigner = {
-    _wired: null,
-    getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
-    setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
-    addEventListener: function (type, fn) { if (type === 'click') btnState.designerHandlers.push(fn); },
-  };
   const origQs = doc.querySelector;
   doc.querySelector = function (sel) {
     if (sel === '#at-btn-back-dashboard') return btnDash;
-    if (sel === '#at-btn-back-designer') return btnDesigner;
     return origQs.call(doc, sel);
   };
   sandboxWindow.__document__ = doc;
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atWireCanvasHead({ querySelector: doc.querySelector });
   tester.assert(btnState.dashHandlers.length >= 1, '← Dashboard click handler attached');
-  tester.assert(btnState.designerHandlers.length >= 1, '✏️ Trip Designer click handler attached');
   btnState.dashHandlers[0]();
   tester.assertEq(modeCalls[modeCalls.length - 1], 'dashboard', '← Dashboard flips shellMode to dashboard');
-  btnState.designerHandlers[0]();
-  tester.assertEq(modeCalls[modeCalls.length - 1], 'designing', '✏️ Trip Designer flips shellMode to designing');
 });
 
 tester.group('Group 15 — every widget slot carries id + data-widget (hide-key source of truth)', function () {

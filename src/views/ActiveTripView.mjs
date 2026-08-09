@@ -176,7 +176,7 @@ var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-p
 var AT_FOCUS_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-focus-section">
     <div class="ov-section-head" id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true">
-      <span class="lbl">All</span>
+      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
@@ -238,8 +238,11 @@ var AT_SECONDARY_GRID_TEMPLATE = `
 // no new CSS. Customize wiring stays in atWireCanvasHead (unchanged).
 var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-bar">'
   + '<span class="canvas-filters">'
-  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all">'
-  + '<span class="cat-count">0</span>'
+  // The All pill shows a literal label + its count. data-i18n lives on the
+  // inner label span (NOT the button) so the i18n walker's textContent write
+  // never wipes the .cat-count sibling (user request: pill labeled All).
+  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true">'
+  + '<span data-i18n="dashboard.canvas.filter.all">All</span> <span class="cat-count">0</span>'
   + '</button>'
   + '<span id="at-cat-pills"></span>'
   + '</span>'
@@ -250,9 +253,9 @@ var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-ba
 
 // 2-column grid: hero full-width above, card grid + side panel below.
 var AT_CANVAS_TEMPLATE =
-  // Canvas head carries the same back-navigation badges as the Trip Designer:
-  // ← Dashboard returns to the dashboard; ✏️ Trip Designer re-opens the form
-  // for editing. Both flip globalShellMode so the owning view re-mounts.
+  // Canvas head carries the back-navigation badge: ← Dashboard returns to
+  // the dashboard (flips globalShellMode so the owning view re-mounts). The
+  // ✏️ Trip Designer badge was removed (user request).
   // TODO-item: the ⚙️ Customize canvas-tools bar is reused here — the SAME
   // .ul-cta button + globalOpenDashboardCustomize popover the dashboard
   // uses (generalized to resolve the ov-* grids when deployed). Wiring in
@@ -260,7 +263,6 @@ var AT_CANVAS_TEMPLATE =
   '<div class="at-canvas-head">' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<h2 class="at-canvas-title">Active Trip</h2>' +
-    '<button type="button" class="at-qa-btn at-qa-btn-designer" id="at-btn-back-designer" aria-label="Edit this trip in the Trip Designer">✏️ Trip Designer</button>' +
   '</div>' +
   AT_HERO_TEMPLATE +
   // Filter bar (dashboard parity): the ⚙️ Customize button moved out of the
@@ -1040,10 +1042,11 @@ function atWireJournalSidebar() {
 // atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
 // (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
 // CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
-// ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
+// ── Canvas-head navigation badge (← Dashboard) ──
 // Mirrors TripDesignerView's td-btn-back wiring: clicking flips
 // globalShellMode so the owning view re-mounts. Guarded against double
-// wiring on mode transitions (same pattern as atWireHeaderMore).
+// wiring on mode transitions (same pattern as atWireHeaderMore). The
+// ✏️ Trip Designer badge was removed (user request).
 function atWireCanvasHead(canvas) {
   if (!canvas) return;
   var dashBtn = canvas.querySelector('#at-btn-back-dashboard');
@@ -1056,18 +1059,6 @@ function atWireCanvasHead(canvas) {
           window.globalShellMode.set('dashboard');
         }
       } catch (_) { /* defensive — never break nav on shellMode absence */ }
-    });
-  }
-  var designerBtn = canvas.querySelector('#at-btn-back-designer');
-  if (designerBtn && designerBtn.getAttribute('data-wired-head') === null &&
-      typeof designerBtn.addEventListener === 'function') {
-    designerBtn.setAttribute('data-wired-head', '');
-    designerBtn.addEventListener('click', function () {
-      try {
-        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('designing');
-        }
-      } catch (_) { /* defensive */ }
     });
   }
   // ⚙️ Customize — reuses the dashboard's globalOpenDashboardCustomize
