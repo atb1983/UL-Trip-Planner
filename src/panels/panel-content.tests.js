@@ -898,6 +898,24 @@ async function runTests() {
   await tester.group('SetLocationPicker: canonical shared picker surface component', (t) => {
     const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
 
+    // GPS/Map action buttons sit below the validation row (user request:
+    // text labels + row placement). They must neutralize the legacy
+    // unscoped `button { margin-top: 25px }` leak from _forms.css — the
+    // buttons were pushed 25px low in their grid cells (same leak the
+    // presets / env-action / pill-edit buttons already neutralize).
+    const pickerCssActionsRow = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+    t.assert(/sl-actions-row/.test(pickerCssActionsRow)
+      && /sl-actions-row > \.sl-gps-btn,[\s\S]*?margin: 0;/.test(pickerCssActionsRow),
+      'actions-row GPS/Map buttons neutralize the legacy button margin-top leak (vertically centered)');
+    // Group headers (🕐 Recent / ⭐ Favourites + "All →") must sit on ONE
+    // row with All right-justified: flex row + align-items:center, the
+    // legacy button margin-top leak neutralized (margin-top: 0 keeps
+    // margin-left:auto), so the All button doesn't drop 25px below the
+    // label.
+    t.assert(/sl-chip-group-header \{[\s\S]*?display: flex;[\s\S]*?align-items: center;/.test(pickerCssActionsRow)
+      && /sl-chip-group-all \{[\s\S]*?margin-left: auto;[\s\S]*?margin-top: 0;/.test(pickerCssActionsRow),
+      'chip group header is one flex row with All right-justified and the button margin-top leak neutralized');
+
     // Three-global contract, exposed on window (module include).
     t.assert(pickerSrc.indexOf('window.globalGetSetLocationPickerHtml = globalGetSetLocationPickerHtml') !== -1
       && pickerSrc.indexOf('window.globalInitSetLocationPicker = globalInitSetLocationPicker') !== -1
@@ -984,6 +1002,70 @@ async function runTests() {
       && /bootInlineMap bailed — #map-inline-container not in the DOM/.test(leafletSrc)
       && /bootInlineMap threw:/.test(leafletSrc),
       'bootInlineMap logs reason-aware warnings when it returns null');
+
+    // "Pick on map shows only an ✕": the page can hold SEVERAL
+    // #map-inline-container singletons at once (MapPanel, SavedRoutes panel,
+    // this picker's hidden preview), and rescueMapModal() hands the modal
+    // back to <body> without clearing its inline layout overrides. The old
+    // fullscreen restore only cleared styles when the modal sat in the FIRST
+    // getElementById container, so it could silently skip the restore and
+    // leave the modal collapsed with stale inline styles (position:relative,
+    // z-index:auto, transparent bg). Lock in the robust contract:
+    //   (1) globalOpenMapView's fullscreen branch ALWAYS re-parents the
+    //       modal to <body> (mEl.parentNode !== document.body) and clears
+    //       every inline override unconditionally — no container guard;
+    //   (2) rescueMapModal also clears the inline overrides it leaves behind.
+    const mapViewSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+    t.assert(/mEl\.parentNode !== document\.body/.test(mapViewSrc)
+      && /window\.mapLeaflet\.resetModalToFullscreen\(mEl\)/.test(mapViewSrc)
+      && mapViewSrc.indexOf('mEl.parentNode === inlineContainer') === -1,
+      'globalOpenMapView fullscreen branch unconditionally re-parents to body and clears inline overrides via the shared helper (no first-container guard)');
+    t.assert(/var _preferredInline = \(arg1 && typeof arg1 === 'object' && arg1\.container\) \|\| null;/.test(mapViewSrc)
+      && /var inlineContainer = _preferredInline \|\| document\.getElementById\('map-inline-container'\);/.test(mapViewSrc)
+      && /delete opts\.container;/.test(mapViewSrc),
+      'globalOpenMapView honors an explicit inline container (caller-owned) with getElementById fallback');
+    t.assert(/function resetModalToFullscreen\(mapModal\)/.test(leafletSrc)
+      && /mapPanel\.style\.borderRadius = '';/.test(leafletSrc)
+      && /resetModalToFullscreen: resetModalToFullscreen/.test(leafletSrc)
+      && /function rescueMapModal[\s\S]*?resetModalToFullscreen\(mapModal\)/.test(leafletSrc),
+      'resetModalToFullscreen is the shared single-source clear (exported + used by rescueMapModal)');
+    t.assert(/var preferredContainer = \(opts && opts\.container\) \|\| null;/.test(leafletSrc)
+      && /container: preferredContainer \}/.test(leafletSrc),
+      'bootInlineMap honors an explicit container and forwards it to globalOpenMapView');
+    // The modal ✕ close button is a <button> — it must neutralize the
+    // legacy unscoped `button { margin-top: 25px }` leak from _forms.css
+    // (same fix as every other button in the app) or it drops 25px low
+    // inside the header row.
+    t.assert(/map-close-btn \{[\s\S]*?height: 44px/.test(mapViewSrc)
+      && /map-close-btn \{[\s\S]*?margin: 0;/.test(mapViewSrc),
+      'map modal close button neutralizes the legacy button margin-top leak (header stays vertically centered)');
+    // The modal fills the screen — no outer ring or width/height caps (the
+    // old 28px padding + 1280px/100vh-56px caps created empty dark space
+    // around the map, the "unnecessary padding or gap" the user flagged).
+    t.assert(/padding: 0 — no outer ring/.test(mapViewSrc)
+      && /align-items: stretch; justify-content: stretch/.test(mapViewSrc)
+      && mapViewSrc.indexOf('max-width: 1280px') === -1
+      && mapViewSrc.indexOf('max-height: calc(100vh - 56px)') === -1,
+      'map modal has no outer padding or width/height caps (panel fills the viewport)');
+    // Blank preview after "Pick on map" + close: closing the fullscreen
+    // modal must return it to the caller's #map-inline-container (the
+    // preview's "inline home") — otherwise the picker preview's container
+    // stays empty and renders blank. The fullscreen branch records the
+    // previous container on the modal, and _closeMapModal re-parents it
+    // there (shared inlineMapModal helper) when still connected.
+    t.assert(/mEl\._tdInlineHome = \(prevParent && prevParent\.id === 'map-inline-container'\) \? prevParent : null;/.test(mapViewSrc)
+      && /function _closeMapModal\(modalEl\)/.test(mapViewSrc)
+      && /_closeMapModal\(modalEl\);/.test(mapViewSrc)
+      && /window\.mapLeaflet\.inlineMapModal\(modalEl, home\)/.test(mapViewSrc),
+      'fullscreen close returns the modal to its inline home so the preview never goes blank');
+    t.assert(/function inlineMapModal\(mapModal, container\)/.test(leafletSrc)
+      && /inlineMapModal: inlineMapModal/.test(leafletSrc)
+      && /function inlineMapModal[\s\S]*?mapModal\.classList\.remove\('hidden'\);/.test(leafletSrc),
+      'inlineMapModal is the shared inline-mount helper (re-parent + inline styles + unhide), exported');
+    t.assert(/window\.__mapViewOnClose = _mapOnClose;/.test(pickerSrc),
+      'doMap wires the picked-center callback to window.__mapViewOnClose (Pick on map sets the location)');
+    t.assert(/bootInlineMap\(\{[\s\S]*?container: container,/.test(pickerSrc),
+      'picker boots its preview into its OWN #map-inline-container (never a hidden panel container)');
 
     // No favourite/home WRITE knowledge in the component (hierarchy
     // guard). It READS favourite/discovery places for suggestion chips

@@ -293,17 +293,28 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
       var onReady = (opts && opts.onReady) || function () {};
+      // Explicit container wins (SetLocationPicker passes its own preview
+      // container): the page can hold several #map-inline-container ids at
+      // once, and getElementById alone can't tell the picker's preview from
+      // a hidden MapPanel/SavedRoutes step container. Without this the
+      // preview could boot into the WRONG container and strand the modal
+      // there with stale inline styles.
+      var preferredContainer = (opts && opts.container) || null;
       if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') {
         console.warn('[mapLeaflet] bootInlineMap bailed — window.globalOpenMapView not available');
         return null;
       }
-      var inlineContainer = document.getElementById('map-inline-container');
+      var inlineContainer = preferredContainer || document.getElementById('map-inline-container');
       if (!inlineContainer || !document.body.contains(inlineContainer)) {
         console.warn('[mapLeaflet] bootInlineMap bailed — #map-inline-container not in the DOM');
         return null;
       }
       try {
-        var p = window.globalOpenMapView(home.lat, home.lon, home.name);
+        // Object form with an explicit container when the caller knows its
+        // own; legacy 3-arg form otherwise (MapPanel / SavedRoutesPanel).
+        var p = preferredContainer
+          ? window.globalOpenMapView({ mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer })
+          : window.globalOpenMapView(home.lat, home.lon, home.name);
         if (p && typeof p.then === 'function') {
           p.then(onReady).catch(function (err) {
             console.warn('[mapLeaflet] bootInlineMap open rejected:', err && err.message ? err.message : err);
@@ -327,12 +338,77 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * finds null → blank map. Shared by MapPanel + SavedRoutesPanel (was
      * duplicated 3×; that drift let the blank-map bug slip through).
      */
+    /**
+     * Reset the shared #map-view-modal to the clean CSS fullscreen state:
+     * clears every inline layout override applied by the inline mount
+     * (position: relative, z-index: auto, transparent bg, …). The page can
+     * hold SEVERAL #map-inline-container singletons (MapPanel, SavedRoutes
+     * panel, SetLocationPicker preview), and the modal may be handed back to
+     * <body> (rescueMapModal) or re-opened fullscreen while still carrying
+     * those stale styles — which rendered the modal collapsed ("Pick on map
+     * shows only an ✕"). Single source of truth, shared by rescueMapModal
+     * and MapView.html's globalOpenMapView.
+     */
+    function resetModalToFullscreen(mapModal) {
+      if (!mapModal) return;
+      mapModal.style.position = '';
+      mapModal.style.inset = '';
+      mapModal.style.zIndex = '';
+      mapModal.style.background = '';
+      mapModal.style.backdropFilter = '';
+      mapModal.style.webkitBackdropFilter = '';
+      mapModal.style.padding = '';
+      mapModal.style.display = '';
+      mapModal.style.alignItems = '';
+      mapModal.style.justifyContent = '';
+      var mapPanel = mapModal.querySelector('.map-panel');
+      if (mapPanel) {
+        mapPanel.style.maxWidth = '';
+        mapPanel.style.width = '';
+        mapPanel.style.height = '';
+        mapPanel.style.maxHeight = '';
+        mapPanel.style.borderRadius = '';
+      }
+    }
+
+    /**
+     * Re-parent the shared #map-view-modal into an inline container and
+     * apply the inline preview styling (mirror of the inline mount inside
+     * globalOpenMapView). Used when a fullscreen open returns the modal to
+     * the caller's preview (SetLocationPicker) after close — without this
+     * the preview's container stays empty after "Pick on map" (blank).
+     */
+    function inlineMapModal(mapModal, container) {
+      if (!mapModal || !container) return;
+      container.appendChild(mapModal);
+      mapModal.style.position = 'relative';
+      mapModal.style.inset = 'auto';
+      mapModal.style.zIndex = 'auto';
+      mapModal.style.background = 'transparent';
+      mapModal.style.backdropFilter = 'none';
+      mapModal.style.webkitBackdropFilter = 'none';
+      mapModal.style.padding = '0';
+      mapModal.style.display = 'flex';
+      mapModal.style.alignItems = 'stretch';
+      mapModal.style.justifyContent = 'stretch';
+      var mapPanel = mapModal.querySelector('.map-panel');
+      if (mapPanel) {
+        mapPanel.style.maxWidth = 'none';
+        mapPanel.style.width = '100%';
+        mapPanel.style.height = '100%';
+        mapPanel.style.maxHeight = 'none';
+        mapPanel.style.borderRadius = '0';
+      }
+      mapModal.classList.remove('hidden');
+    }
+
     function rescueMapModal(container) {
       if (!container) return;
       var mapModal = document.getElementById('map-view-modal');
       if (mapModal && container.contains(mapModal)) {
         document.body.appendChild(mapModal);
         mapModal.classList.add('hidden');
+        resetModalToFullscreen(mapModal);
       }
     }
 
@@ -530,6 +606,8 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       bootInlineMap: bootInlineMap,
       makeWaypointMarker: makeWaypointMarker,
       applyMarkerColors: applyMarkerColors,
+      resetModalToFullscreen: resetModalToFullscreen,
+      inlineMapModal: inlineMapModal,
       rescueMapModal: rescueMapModal,
       routeCoordsToLatLngs: routeCoordsToLatLngs,
       createRoutePolyline: createRoutePolyline,

@@ -91,6 +91,12 @@ var PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
     <span class="presets-banner-title">⚡ Quick Presets</span>
+    <!-- Starting-point gate hint: an OVERLAY that floats above the
+         banner (CSS positions it absolutely over the title) while the
+         banner is the ACTIVE gate — fresh plan / after Reset. Bigger than
+         a header pill, bounces, and auto-dismisses after a few seconds.
+         aria-hidden: decorative; the banner header is the toggle. -->
+    <span class="td-gate-hint" id="td-gate-hint" aria-hidden="true">👇 <span data-i18n="designer.presets.startHere">Start here</span></span>
     <span class="td-preset-picked" id="td-preset-picked" hidden></span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
@@ -173,20 +179,58 @@ function tdSetPresetsBanner(canvasEl, collapsed) {
 // attention class self-clears (matches the 3× 1.1s tdPresetsFlash pulses
 // plus a small buffer so the last frame is not cut short).
 var TD_PRESETS_FLASH_MS = 3600;
+// How long the '👇 Start here' gate-hint overlay stays up before it
+// auto-dismisses (JS adds .td-gate-hint-out → CSS fades it up). Reset
+// re-arms it so the gate is re-explained after a blank-slate reset.
+var TD_GATE_HINT_DISMISS_MS = 4800;
+// Entry attention: how long after the banner's expand transition settles
+// the fresh-plan pulse starts (so the glow lands on a settled card, not
+// mid-expansion). Kept small — the expand transition is ~0.4s.
+var TD_PRESETS_ENTRY_FLASH_DELAY_MS = 450;
 
 // After Reset: return the user to the top of the designer and pulse the
 // Quick Presets banner for a few seconds so they see the (A) starting-
 // point gate is the next interaction (pick a preset / Custom / Surprise).
-function tdFlashPresetsBanner(canvasEl) {
+// Gate-hint overlay auto-dismiss: the '👇 Start here' overlay floats
+// above the Quick Presets banner only while it is the active starting-
+// point gate (fresh plan / after Reset). It is decorative (aria-hidden)
+// and auto-dismisses after a few seconds so it never lingers over the
+// form. Re-showing (Reset) removes the dismiss class and re-arms.
+function tdArmGateHintDismiss(canvasEl) {
   if (!canvasEl) return;
+  var hint = canvasEl.querySelector('#td-gate-hint');
+  if (hint && hint.classList) hint.classList.remove('td-gate-hint-out');
+  if (canvasEl._tdGateHintTimer) {
+    try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
+    canvasEl._tdGateHintTimer = null;
+  }
+  canvasEl._tdGateHintTimer = setTimeout(function () {
+    canvasEl._tdGateHintTimer = null;
+    var h = canvasEl.querySelector('#td-gate-hint');
+    if (h && h.classList && h.isConnected !== false) h.classList.add('td-gate-hint-out');
+  }, TD_GATE_HINT_DISMISS_MS);
+}
+
+function tdFlashPresetsBanner(canvasEl, opts) {
+  if (!canvasEl) return;
+  opts = opts || {};
   // Scroll the whole designer back into view — the Reset CTA lives in the
-  // pinned sticky bar, so the top of the form is usually off-screen.
-  var view = canvasEl.querySelector('#tripdesigner-view') || canvasEl;
-  try { view.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
-    try { view.scrollIntoView(); } catch (__) {}
+  // pinned sticky bar, so the top of the form is usually off-screen. The
+  // entry flash passes opts.scroll === false: a fresh plan mounts at the
+  // top, and an unwanted smooth-scroll would fight the user.
+  if (opts.scroll !== false) {
+    var view = canvasEl.querySelector('#tripdesigner-view') || canvasEl;
+    try { view.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+      try { view.scrollIntoView(); } catch (__) {}
+    }
   }
   var banner = canvasEl.querySelector('#td-presets-banner');
   if (!banner || !banner.classList) return;
+  // Never flash a COLLAPSED banner — the attention glow belongs to the
+  // expanded gate. The entry flash could otherwise land after the user
+  // already picked a preset (banner collapsed within the 450ms window)
+  // and glow the collapsed header for the whole flash window.
+  if (banner.classList.contains('collapsed')) return;
   banner.classList.add('td-presets-attention');
   // Orphan-timer safety (mirrors the reveal-flash pattern): never mutate a
   // node that has already been collected from the DOM mid-flash.
@@ -242,11 +286,24 @@ function tdRestorePresetsBannerState(canvasEl) {
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
           <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set starting point</span>
+          <!-- Pencil edit affordance (mockup pattern): hidden until the
+               pill holds a valid starting point. Mouse/touch-only visual
+               hint — aria-hidden + tabindex=-1 so it never appears as a
+               nested interactive control (the pill itself is the keyboard
+               + screen-reader control for the same action, Enter/Space). -->
+          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit starting point">✏️</button>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set destination location">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
           <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add destination (optional)</span>
+          <!-- Destination pill pencil edit affordance (mirrors the origin
+               pill): hidden until the pill holds a value, then
+               right-aligned; tapping it re-opens the destination location
+               picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
+               nested interactive control (the pill itself is the keyboard
+               + screen-reader control for the same action, Enter/Space). -->
+          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit destination">✏️</button>
         </div>
       </div>
       <!-- Extra stops + the Add stop trigger. The wiring (tdWireAddStop →
@@ -315,7 +372,7 @@ var WHO_TEMPLATE = `
     <div class="crew-members" id="td-crew-members-list">
       <!-- Rendered dynamically -->
     </div>
-    <div class="td-field-sub" data-i18n="designer.who.help">Tap avatars to toggle. Supports people and pet companions.</div>
+    <div class="td-field-sub" data-i18n="designer.who.help" aria-live="polite">Tap avatars to toggle. Supports people and pet companions.</div>
   </div>
 </section>
 `;
@@ -470,11 +527,6 @@ var SUMMARY_TEMPLATE = `
       <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance">
-      <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
-      <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
-      <span class="sr-edit-hint" aria-hidden="true">✎</span>
-    </div>
     <div class="td-insp-summary-row incomplete" data-field="activity" tabindex="0" role="button" aria-label="Edit activity">
       <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
       <span class="sr-status" data-bind="insp-sum-activity">Pending</span>
@@ -493,6 +545,14 @@ var SUMMARY_TEMPLATE = `
     <div class="td-insp-summary-row incomplete" data-field="duration" tabindex="0" role="button" aria-label="Edit duration">
       <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-status" data-bind="insp-sum-duration">Pending</span>
+      <span class="sr-edit-hint" aria-hidden="true">✎</span>
+    </div>
+    <!-- Details (optional) rows come last — the summary reads top-to-
+         bottom like the roadmap sections: Where → What → Who → When →
+         Details (user request). -->
+    <div class="td-insp-summary-row incomplete" data-field="distance" tabindex="0" role="button" aria-label="Edit distance">
+      <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
+      <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
   </div>
@@ -715,7 +775,7 @@ var    TRIPDESIGNER_TEMPLATE =
         DETAILS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<div class="td-sticky-head">' +
-            '<span class="td-sticky-label" data-i18n="designer.sticky.label">Create your trip</span>' +
+            '<span class="td-sticky-label" data-i18n="designer.sticky.label">Your trip</span>' +
             '<div class="td-sticky-actions">' +
               '<button type="button" class="td-sticky-reset" id="td-btn-reset" data-i18n="designer.action.reset" data-i18n-aria-label="designer.action.reset">↺ Reset</button>' +
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
@@ -1190,18 +1250,19 @@ function tdSyncSidebarHeight(canvasEl) {
   if (!canvasEl) return null;
   var side = canvasEl.querySelector('.td-canvas-side');
   if (!side || !side.style) return null;
-  // Stacked layout (≤1180px) resets the sidebar to flow normally — clear
-  // any prior inline cap so the media query's max-height: none wins the
-  // cascade (inline styles would otherwise defeat it).
+  // No independent scrollview (user request): the sidebar flows with the
+  // main workspace scroll, so it takes NO height cap — just clear any
+  // stale inline cap from an older build so the flow layout always wins
+  // the cascade. The measured scroller is still returned so the resize
+  // observer can watch it for shell-chrome changes (re-cushion + spine
+  // re-layout); stacked layout (≤1180px) needs no measurement.
+  side.style.maxHeight = '';
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
       window.matchMedia('(max-width: 1180px)').matches) {
-    side.style.maxHeight = '';
     return null;
   }
   var m = tdFindCanvasScroller(canvasEl);
-  if (!m.vh) return null;
-  side.style.maxHeight = Math.max(160, m.vh - 28) + 'px';
-  return m.scroller;
+  return m && m.scroller ? m.scroller : null;
 }
 
 /* Scroll cushion: keep a full scrollport of bottom padding under the
@@ -2598,6 +2659,20 @@ function globalMountTripDesignerView(canvasEl, props) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tdTogglePresetsBanner(canvasEl); }
       });
     }
+    // Whole-component toggle (collapsed only): when the banner is collapsed,
+    // tapping ANYWHERE on the card — padding and gaps included — re-expands
+    // it. Exclusions: the header row (owns its own clicks), the Next-step
+    // callout (status text pointing at the sections, not a toggle) and ANY
+    // button — a preset-chip click already collapses the banner synchronously
+    // in the pick flow, and the bubbled event must not re-expand it.
+    var presetBanner = canvasEl.querySelector('#td-presets-banner');
+    if (presetBanner) {
+      presetBanner.addEventListener('click', function (e) {
+        if (!presetBanner.classList.contains('collapsed')) return;
+        if (e.target && e.target.closest && e.target.closest('button, #td-presets-toggle, #td-next-step')) return;
+        tdTogglePresetsBanner(canvasEl);
+      });
+    }
 
     // Fresh plan: the Quick Presets banner IS the starting-point gate —
     // keep it expanded so the choices (preset / custom / surprise me) are
@@ -2607,6 +2682,17 @@ function globalMountTripDesignerView(canvasEl, props) {
       tdRestorePresetsBannerState(canvasEl);
     } else {
       tdSetPresetsBanner(canvasEl, false);
+      // Entry attention: on a fresh plan the Quick Presets banner IS the
+      // starting-point gate — pulse it once the expand transition settles
+      // so the user's eye lands on the choices. No scroll (fresh mounts at
+      // the top; the Reset path keeps its scroll-to-top via the default).
+      canvasEl._tdEntryFlashTimer = setTimeout(function () {
+        canvasEl._tdEntryFlashTimer = null;
+        tdFlashPresetsBanner(canvasEl, { scroll: false });
+      }, TD_PRESETS_ENTRY_FLASH_DELAY_MS);
+      // The '👇 Start here' overlay floats above the banner while the gate
+      // is active; auto-dismiss it after a few seconds (Reset re-arms).
+      tdArmGateHintDismiss(canvasEl);
     }
 
     // Last-preset auto-restore removed (user request): the designer always
@@ -3056,6 +3142,34 @@ function tdWireLocationPills(canvasEl) {
         e.preventDefault();
         if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'origin');
       }
+    });
+  }
+
+  // Pencil edit affordance on the FILLED origin pill (mockup pattern):
+  // taps open the same origin picker. It is aria-hidden + tabindex=-1
+  // (mouse/touch-only hint — the pill is the keyboard control), so only
+  // the click path is wired. stopPropagation so the pill's own click
+  // handler (which would also open the picker) doesn't double-fire.
+  var originEdit = canvasEl.querySelector('#td-pill-origin-edit');
+  if (originEdit) {
+    originEdit.setAttribute('aria-label', tdResolveBadgeText('designer.where.origin.edit', 'Edit starting point'));
+    originEdit.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'origin');
+    });
+  }
+
+  // Destination pill pencil: same edit affordance as the origin pill —
+  // hidden until the pill holds a value, then right-aligned. Also
+  // aria-hidden + tabindex=-1 (mouse/touch-only hint; the pill is the
+  // keyboard control), so only the click path is wired, with
+  // stopPropagation so the pill's own click doesn't double-open.
+  var destEdit = canvasEl.querySelector('#td-pill-dest-edit');
+  if (destEdit) {
+    destEdit.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.edit', 'Edit destination'));
+    destEdit.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
     });
   }
 
@@ -3633,6 +3747,25 @@ function tdCrewAvatarStackHtml(state) {
   return html;
 }
 
+// Transient keep-one hint: when the user tries to deselect the last crew
+// member, swap the Who hint line to explain the refusal and restore it
+// shortly after. The hint line carries aria-live="polite", so screen
+// readers announce the refusal too (the shake is visual-only).
+function tdFlashCrewKeepOneNote(canvasEl) {
+  var subEl = canvasEl && canvasEl.querySelector ? canvasEl.querySelector('.td-field-sub') : null;
+  if (!subEl) return;
+  var msg = tdResolveBadgeText('designer.who.keepOne', 'Keep at least one adventurer');
+  if (subEl._tdKeepOnePrev === undefined) subEl._tdKeepOnePrev = subEl.textContent;
+  subEl.textContent = msg;
+  clearTimeout(subEl._tdKeepOneMsgTimer);
+  subEl._tdKeepOneMsgTimer = setTimeout(function () {
+    if (subEl._tdKeepOnePrev !== undefined) {
+      subEl.textContent = subEl._tdKeepOnePrev;
+      subEl._tdKeepOnePrev = undefined;
+    }
+  }, 1500);
+}
+
 function tdRenderCrewMembers(canvasEl, opts) {
   const container = canvasEl.querySelector('#td-crew-members-list');
   if (!container) return;
@@ -3712,6 +3845,21 @@ function tdRenderCrewMembers(canvasEl, opts) {
     const el = canvasEl.querySelector('[data-id="' + memberId + '"]');
     if (el && typeof el.addEventListener === 'function') {
       el.addEventListener('click', function () {
+        if (selectedIds.has(memberId) && selectedIds.size === 1) {
+          // At least one adventurer must stay in the crew (user request):
+          // the last selected member cannot be deselected. A brief shake
+          // on the avatar + a hint-line note announce the refusal — no
+          // toast, no dialog (aria-live on the hint line announces it).
+          if (el.classList) {
+            el.classList.add('crew-keep-one');
+            clearTimeout(el._tdKeepOneTimer);
+            el._tdKeepOneTimer = setTimeout(function () {
+              if (el.classList) el.classList.remove('crew-keep-one');
+            }, 600);
+          }
+          tdFlashCrewKeepOneNote(canvasEl);
+          return;
+        }
         if (selectedIds.has(memberId)) {
           selectedIds.delete(memberId);
         } else {
@@ -5081,31 +5229,35 @@ var INTENSITY_ADJECTIVES = {
 function tdBuildTripPreview(state) {
   if (!state) return '';
   var parts = [];
-  // Activity + intensity: "A moderate hike"
+  // Activity + intensity: "A moderate hike" — only once an activity is
+  // actually chosen. With no activity (or a nameless custom pick) we must
+  // not invent one, so lead with a neutral "A trip" instead.
   var activity = state.activity;
   var intensity = tdIntensityFor(state);
-  var activityName = (activity && activity !== 'custom')
-    ? (ACTIVITY_DISPLAY_NAMES[activity] || activity)
-    : (state.customActivityName ? state.customActivityName.toLowerCase() : 'adventure');
-  var adj = INTENSITY_ADJECTIVES[intensity] || '';
-  if (adj && activityName) {
-    parts.push('A <span class="tp-accent">' + tdEscapeHtml(adj) + ' ' + tdEscapeHtml(activityName) + '</span>');
-  } else if (activityName) {
-    parts.push('A <span class="tp-accent">' + tdEscapeHtml(activityName) + '</span>');
+  var hasNamedActivity = !!(activity && (activity !== 'custom' || (state.customActivityName || '').trim()));
+  if (hasNamedActivity) {
+    var activityName = (activity !== 'custom')
+      ? (ACTIVITY_DISPLAY_NAMES[activity] || activity)
+      : state.customActivityName.toLowerCase();
+    var adj = INTENSITY_ADJECTIVES[intensity] || '';
+    parts.push('A <span class="tp-accent" data-field="activity">' +
+      (adj ? tdEscapeHtml(adj) + ' ' : '') + tdEscapeHtml(activityName) + '</span>');
+  } else {
+    parts.push('A <span class="tp-accent" data-field="activity">trip</span>');
   }
   // From origin — prefer the reverse-geocoded display name over raw coords.
   var originDisplay = (state.originName && !tdLooksLikeCoords(state.originName))
     ? state.originName
     : ((state.origin && !tdLooksLikeCoords(state.origin)) ? state.origin : (state.origin ? 'My Location' : null));
   if (originDisplay) {
-    parts.push('from <span class="tp-accent">' + tdEscapeHtml(originDisplay) + '</span>');
+    parts.push('from <span class="tp-accent" data-field="origin">' + tdEscapeHtml(originDisplay) + '</span>');
   }
   // To destination (if set)
   var destDisplay = (state.destinationName && !tdLooksLikeCoords(state.destinationName))
     ? state.destinationName
     : ((state.destination && !tdLooksLikeCoords(state.destination)) ? state.destination : null);
   if (destDisplay) {
-    parts.push('to <span class="tp-accent">' + tdEscapeHtml(destDisplay) + '</span>');
+    parts.push('to <span class="tp-accent" data-field="destination">' + tdEscapeHtml(destDisplay) + '</span>');
   }
   // Starting date
   if (state.startDate) {
@@ -5113,7 +5265,7 @@ function tdBuildTripPreview(state) {
       var d = new Date(state.startDate);
       if (!isNaN(d.getTime())) {
         var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        parts.push('starting <span class="tp-accent">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
+        parts.push('starting <span class="tp-accent" data-field="start">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
         var rel = tdRelativeStart(state.startDate);
         if (rel && rel !== '\u2014') {
           parts.push('<span class="tp-rel">\u00b7 ' + tdEscapeHtml(rel) + '</span>');
@@ -5123,7 +5275,7 @@ function tdBuildTripPreview(state) {
   }
   // Duration
   if (typeof state.durationDays === 'number' && state.durationDays >= 1) {
-    parts.push('for <span class="tp-accent">' + state.durationDays + ' ' + (state.durationDays === 1 ? 'day' : 'days') + '</span>');
+    parts.push('for <span class="tp-accent" data-field="duration">' + state.durationDays + ' ' + (state.durationDays === 1 ? 'day' : 'days') + '</span>');
   }
   if (parts.length === 0) return '';
   return parts.join(' ') + '.';
@@ -5220,6 +5372,128 @@ function tdRefreshHeroChips(canvasEl, state) {
     if (!chips[i].hidden) { anyVisible = true; break; }
   }
   container.style.display = anyVisible ? '' : 'none';
+}
+
+// ── Recent-change amber flash (diff-driven) ────────────────────────────
+// A short-lived amber glow on the elements that reflect a field the user
+// just edited (user request): the Trip Summary row, the matching
+// trip-preview sentence segment and the hero chip text pulse a few times
+// then settle. tdRefreshCompletion diffs the current state against the
+// last snapshot and flashes ONLY the fields that changed — never on the
+// initial mount (the first call just snapshots). The trip-preview
+// sentence is re-rendered on the debounced inspector refresh, so its
+// segment flash is re-applied there via tdReapplyPreviewFlashes.
+var tdLastFlashState = null;
+var tdLastChangedFields = [];
+var tdFlashTimestamps = {};
+// Set while tdClearForm's refresh pass runs so the amber "recent change"
+// flash never pulses every section as Reset empties them.
+var tdSuppressFlash = false;
+
+function tdSnapshotField(field, state) {
+  if (!state) return '';
+  switch (field) {
+    case 'activity':
+      return (state.activity || '') + '|' + tdIntensityFor(state) + '|' + (state.customActivityName || '');
+    case 'crew':
+      return String(state.crew || '');
+    case 'start':
+      return (state.startDate || '') + '|' + (state.startSegment || '');
+    case 'duration':
+      return (typeof state.durationDays === 'number' ? String(state.durationDays) : '') + '|' + (state.durationSegment || '');
+    case 'origin':
+      return (state.origin || '') + '|' + (state.originName || '');
+    case 'destination':
+      return (state.destination || '') + '|' + (state.destinationName || '');
+    case 'distance':
+      return state.distance == null ? '' : String(state.distance);
+    default:
+      return '';
+  }
+}
+
+function tdHeroChipForField(field) {
+  return (field === 'activity' || field === 'crew' || field === 'start' || field === 'duration') ? field : null;
+}
+
+/** Flash the elements reflecting `field`. scope: 'persistent' (summary
+ *  rows + hero chip text — nodes updated in place, flash survives),
+ *  'preview' (the trip-preview segment — re-rendered on the debounced
+ *  refresh, so it pulses after the fresh nodes exist), or 'all'. */
+function tdFlashFieldElements(canvasEl, field, scope) {
+  if (!canvasEl) return;
+  var els = [];
+  if (scope !== 'preview') {
+    // Summary rows — inspector-side and canvas-side mirrors share the class.
+    var rows = canvasEl.querySelectorAll('.td-insp-summary-row[data-field="' + field + '"]');
+    for (var r = 0; r < rows.length; r++) els.push(rows[r]);
+    // Hero chip text (only chips that exist for this field).
+    var heroChip = tdHeroChipForField(field);
+    if (heroChip) {
+      var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .td-hero-chip-txt');
+      for (var t = 0; t < txts.length; t++) els.push(txts[t]);
+    }
+  }
+  if (scope !== 'persistent') {
+    var segs = canvasEl.querySelectorAll('#trip-preview .tp-accent[data-field="' + field + '"]');
+    for (var s = 0; s < segs.length; s++) els.push(segs[s]);
+  }
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (!el || !el.classList) continue;
+    // Restart the animation if the node is already flashing — cancel the
+    // previous removal timer first, so a stale timer can't kill the new
+    // flash early (ownership is tracked on the node itself).
+    el.classList.remove('td-amber-flash');
+    void el.offsetWidth;
+    el.classList.add('td-amber-flash');
+    (function (node) {
+      if (node._tdFlashTimer) clearTimeout(node._tdFlashTimer);
+      node._tdFlashTimer = setTimeout(function () {
+        node._tdFlashTimer = null;
+        if (node && node.classList) node.classList.remove('td-amber-flash');
+      }, 1900);
+    })(el);
+  }
+}
+
+function tdFlashChangedFields(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var fields = ['activity', 'crew', 'start', 'duration', 'origin', 'destination', 'distance'];
+  var next = {};
+  for (var i = 0; i < fields.length; i++) next[fields[i]] = tdSnapshotField(fields[i], state);
+  if (tdLastFlashState) {
+    var changed = [];
+    for (var k = 0; k < fields.length; k++) {
+      if (next[fields[k]] !== tdLastFlashState[fields[k]]) changed.push(fields[k]);
+    }
+    if (changed.length) {
+      tdLastChangedFields = changed;
+      // Skip element flashes during a deliberate wipe (Reset) — the
+      // snapshot still advances so the next real change diffs cleanly.
+      if (!tdSuppressFlash) {
+        for (var c = 0; c < changed.length; c++) {
+          tdFlashTimestamps[changed[c]] = Date.now();
+          tdFlashFieldElements(canvasEl, changed[c], 'persistent');
+        }
+      }
+    }
+  }
+  tdLastFlashState = next;
+}
+
+/** Re-pulse the trip-preview segments after the debounced refresh
+ *  re-rendered the sentence (fresh .tp-accent nodes), but only for
+ *  changes still "live" (< 2.2s old) so stale flashes never repeat. */
+function tdReapplyPreviewFlashes(canvasEl) {
+  if (!canvasEl) return;
+  var now = Date.now();
+  for (var i = 0; i < tdLastChangedFields.length; i++) {
+    var f = tdLastChangedFields[i];
+    if (now - (tdFlashTimestamps[f] || 0) < 2200) {
+      tdFlashFieldElements(canvasEl, f, 'preview');
+    }
+  }
 }
 
 /**
@@ -5338,6 +5612,10 @@ function tdAutoGenerateTripName(canvasEl, state) {
 
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
+  // Recent-change amber flash: pulse the elements that reflect a field
+  // that just changed (diff against the last snapshot). Runs first so
+  // the flash lands on the freshly-updated nodes.
+  tdFlashChangedFields(canvasEl, state);
   // Keep the amber required-attention highlight in sync: sections whose
   // required field is now filled lose the highlight immediately.
   tdRefreshRequiredAttention(canvasEl, state);
@@ -5385,7 +5663,14 @@ function tdRefreshCompletion(canvasEl, state) {
   if (!tdIsPluginEnabled('adventureTeam')) hiddenSections.push('who');
   for (const sec in map) {
     if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
-    if (hiddenSections.indexOf(sec) !== -1) continue;
+    if (hiddenSections.indexOf(sec) !== -1) {
+      // Plugin-hidden section: clear any stale marker classes so a
+      // leftover red/green bar can't leak back when the plugin is
+      // re-enabled (the section has no UI while hidden).
+      const hEl = canvasEl.querySelector('#td-sec-' + sec);
+      if (hEl && hEl.classList) hEl.classList.remove('td-sec-set', 'td-sec-missing');
+      continue;
+    }
     const badge = canvasEl.querySelector('[data-badge="' + sec + '"]');
     if (badge) {
       const on = !!filled[map[sec]];
@@ -5394,6 +5679,18 @@ function tdRefreshCompletion(canvasEl, state) {
       // field reads "Required" (amber via .td-sec-needs-attention CSS)
       // until it's filled.
       const secEl = canvasEl.querySelector('#td-sec-' + sec);
+      // Obvious 'done' marker on the section card itself — a green accent
+      // bar + soft glow (CSS). The green badge alone was easy to miss; the
+      // card-level state makes the roadmap read complete at a glance, even
+      // while the section stays collapsed.
+      if (secEl && secEl.classList) {
+        secEl.classList.toggle('td-sec-set', on);
+        // Missing-required status — the inverted state of the done marker:
+        // a required section with no data yet carries a red accent bar
+        // (CSS ::before) so the roadmap reads green=done / red=pending at
+        // a glance, alongside the amber attention pulse when active.
+        secEl.classList.toggle('td-sec-missing', !on);
+      }
       const attentionOn = !!(secEl && secEl.classList && secEl.classList.contains('td-sec-needs-attention'));
       if (attentionOn) {
         badge.textContent = tdResolveBadgeText('designer.badge.required', 'Required');
@@ -5565,6 +5862,10 @@ function tdScheduleInspectorRefresh(canvasEl) {
     tdScheduleForecastForLocation(canvasEl, state);
     tdRefreshTripSummary(canvasEl, state);
     tdRefreshTripPreview(canvasEl, state);
+    // The preview sentence was just re-rendered (fresh .tp-accent nodes) —
+    // re-pulse the segments for changes that are still live so the amber
+    // recent-change flash survives the re-render.
+    tdReapplyPreviewFlashes(canvasEl);
   }, INSPECTOR_DEBOUNCE_MS);
 }
 
@@ -5711,6 +6012,16 @@ function tdWireSectionHeaders(canvasEl) {
       hdr.addEventListener('click', function () {
         tdToggleFormSection(canvasEl, section);
       });
+      // Whole-card toggle (collapsed only): the entire section card is a tap
+      // target to expand — clicks on its padding/gap area included, not just
+      // the narrow header row. The header already handles its own row, so
+      // skip clicks inside it to avoid a double toggle; expanded cards keep
+      // header-only toggling (the body holds interactive controls).
+      section.addEventListener('click', function (e) {
+        if (!section.classList.contains('collapsed')) return;
+        if (e.target && e.target.closest && e.target.closest('.sec-h')) return;
+        tdToggleFormSection(canvasEl, section);
+      });
     })(headers[i], section);
   }
 }
@@ -5841,14 +6152,21 @@ function tdWeatherDemoReason() {
 
 /** Demo-mode activation: localized warning toast + route to the owning setup
  *  surface (Preferences → API Keys, or → Plugins when the plugin is off). */
-function tdOpenEnvSetup() {
+function tdOpenEnvSetup(opts) {
   if (typeof window === 'undefined') return;
   var reason = tdWeatherDemoReason();
-  var msg = (reason === 'plugin-off')
-    ? tdI18nText('designer.env.demo.toast.pluginOff', 'Demo weather — the weather plugin is off. Enable it for live conditions.')
-    : tdI18nText('designer.env.demo.toast.apiKey', 'Demo weather — add an OpenWeather API key to see live conditions.');
-  if (typeof window.globalShowToast === 'function') {
-    try { window.globalShowToast(msg, 'warning'); } catch (_) {}
+  // The demo-action button navigates DIRECTLY to the setup panel — no
+  // toast (user request: it should take you to the API-key/plugin
+  // configuration, and toasts interfere with the sticky bar). The card
+  // click keeps the explanatory warning toast as the secondary
+  // affordance; opts.silent === true (button path) skips it.
+  if (!(opts && opts.silent)) {
+    var msg = (reason === 'plugin-off')
+      ? tdI18nText('designer.env.demo.toast.pluginOff', 'Demo weather — the weather plugin is off. Enable it for live conditions.')
+      : tdI18nText('designer.env.demo.toast.apiKey', 'Demo weather — add an OpenWeather API key to see live conditions.');
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast(msg, 'warning'); } catch (_) {}
+    }
   }
   try {
     if (reason === 'plugin-off') {
@@ -5875,7 +6193,10 @@ function tdWireEnvDemoCard(canvasEl) {
   if (action && typeof action.addEventListener === 'function') {
     action.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      tdOpenEnvSetup();
+      // Direct navigation: no toast — the button label already says what
+      // it does ("Add API key" / "Enable plugin"), so it should land the
+      // user straight in the setup panel (user request).
+      tdOpenEnvSetup({ silent: true });
     });
   }
   if (card && typeof card.addEventListener === 'function') {
@@ -6792,6 +7113,40 @@ function tdRecommendedDurationInfo(state) {
   return { days: days, label: tdDurationLabel(days), reason: reason };
 }
 
+// Pure viewport-aware placement for the recommended-chip why-tooltip:
+// centered on the anchor, clamped inside the viewport, and flipped BELOW
+// the anchor when there's no room above (mirrors tdAnchorPopoverOver's
+// anchoring philosophy). Pure so the sandbox can unit-test the math.
+function tdRecTipPlacement(anchorRect, tipW, tipH, vw) {
+  var centerX = anchorRect.left + anchorRect.width / 2;
+  var left = Math.max(tipW / 2 + 8, Math.min(centerX, vw - tipW / 2 - 8));
+  var aboveTop = anchorRect.top - tipH - 8;
+  if (aboveTop >= 8) {
+    return { left: left, top: aboveTop, transform: 'translate(-50%, -100%)' };
+  }
+  return { left: left, top: anchorRect.bottom + 8, transform: 'translate(-50%, 0)' };
+}
+
+// Apply viewport-aware anchoring to the why-tooltip: measure the tip
+// (falling back to offsets/estimates), center on the anchor, clamp inside
+// the viewport, flip below when there's no room above. Reads the CURRENT
+// anchor at call time, so a scroll/resize re-anchor always targets the
+// chip the user is actually hovering.
+function tdPlaceRecTip(tip, anchorEl) {
+  if (!tip || !tip.style || !anchorEl || typeof anchorEl.getBoundingClientRect !== 'function') return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
+  var r = anchorEl.getBoundingClientRect();
+  var tipRect = (typeof tip.getBoundingClientRect === 'function') ? tip.getBoundingClientRect() : null;
+  var tipW = (tipRect && tipRect.width) ? tipRect.width : (tip.offsetWidth || 300);
+  var tipH = (tipRect && tipRect.height) ? tipRect.height : (tip.offsetHeight || 80);
+  var vw = (win && win.innerWidth) || (doc && doc.documentElement && doc.documentElement.clientWidth) || 0;
+  var p = tdRecTipPlacement(r, tipW, tipH, vw);
+  tip.style.left = p.left + 'px';
+  tip.style.top = p.top + 'px';
+  tip.style.transform = p.transform;
+}
+
 function tdShowRecommendedTip(canvasEl, kind, anchorEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   // The tooltip may already be portaled to <body> (hovering the second rec
@@ -6814,6 +7169,7 @@ function tdShowRecommendedTip(canvasEl, kind, anchorEl) {
   // fixed pinning is true viewport math. Guarded: no <body> in the test
   // sandbox, so the tooltip stays put and the old behavior holds there.
   var doc = (typeof document !== 'undefined') ? document : null;
+  var win = (typeof window !== 'undefined') ? window : null;
   if (doc && doc.body && typeof doc.body.appendChild === 'function'
       && tip.parentNode && tip.parentNode !== doc.body) {
     if (!_tdRecTipOverlay.restore) {
@@ -6823,12 +7179,27 @@ function tdShowRecommendedTip(canvasEl, kind, anchorEl) {
   }
   if (tip.removeAttribute) tip.removeAttribute('hidden');
   if (tip.classList) tip.classList.add('open');
-  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-    var r = anchorEl.getBoundingClientRect();
-    if (tip.style) {
-      tip.style.left = (r.left + r.width / 2) + 'px';
-      tip.style.top = (r.top - 8) + 'px';
-      tip.style.transform = 'translate(-50%, -100%)';
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function' && tip.style) {
+    // Viewport-aware anchoring (same philosophy as tdAnchorPopoverOver):
+    // center on the chip, clamp inside the viewport, and flip BELOW the
+    // chip when there's no room above (e.g. the When section near the top
+    // of the screen). Re-anchor on scroll/resize while the tip is open so
+    // it stays glued to its chip instead of drifting. The re-anchor
+    // handler reads the overlay's CURRENT anchor at fire time, so hovering
+    // the second rec chip re-points it without a stale-closure jump.
+    _tdRecTipOverlay.tipEl = tip;
+    _tdRecTipOverlay.anchorEl = anchorEl;
+    tdPlaceRecTip(tip, anchorEl);
+    if (!_tdRecTipOverlay.anchorHandler) {
+      _tdRecTipOverlay.anchorHandler = function () {
+        if (_tdRecTipOverlay.tipEl && _tdRecTipOverlay.anchorEl) {
+          tdPlaceRecTip(_tdRecTipOverlay.tipEl, _tdRecTipOverlay.anchorEl);
+        }
+      };
+      if (win && win.addEventListener) {
+        win.addEventListener('scroll', _tdRecTipOverlay.anchorHandler, true);
+        win.addEventListener('resize', _tdRecTipOverlay.anchorHandler);
+      }
     }
   }
 }
@@ -6851,6 +7222,16 @@ function tdHideRecommendedTip(canvasEl) {
   if (!tip) return;
   if (tip.setAttribute) tip.setAttribute('hidden', '');
   if (tip.classList) tip.classList.remove('open');
+  // Drop any re-anchor listeners registered by a sandbox show (the
+  // portaled path clears them via tdRestoreOverlayPopover).
+  if (_tdRecTipOverlay.anchorHandler) {
+    var win = (typeof window !== 'undefined') ? window : null;
+    if (win && win.removeEventListener) {
+      win.removeEventListener('scroll', _tdRecTipOverlay.anchorHandler, true);
+      win.removeEventListener('resize', _tdRecTipOverlay.anchorHandler);
+    }
+    _tdRecTipOverlay.anchorHandler = null;
+  }
 }
 
 // Minutes of daylight remaining AFTER the trip's start time on the start
@@ -7190,8 +7571,12 @@ function tdClearForm(canvasEl) {
   // a group unselected.
   if (typeof tdSyncWhenChips === 'function') tdSyncWhenChips(canvasEl);
 
-  // Refresh completion UI.
+  // Refresh completion UI. Suppress the amber "recent change" flash for
+  // this pass — Reset is a deliberate wipe, not a user edit; pulsing every
+  // section amber as it empties would read as an error state.
+  tdSuppressFlash = true;
   tdRefreshCompletion(canvasEl, state);
+  tdSuppressFlash = false;
   // P3.2: debounced inspector refresh.
   tdScheduleInspectorRefresh(canvasEl);
 }
@@ -7231,6 +7616,9 @@ function resetDraft(canvasEl) {
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);
+  // Re-show + re-arm the '👇 Start here' overlay — Reset returns to the
+  // starting-point gate (A), so the hint re-explains where to begin.
+  tdArmGateHintDismiss(canvasEl);
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
@@ -7568,6 +7956,18 @@ function globalUnmountTripDesignerView(canvasEl) {
   if (canvasEl._tdSpineObserver) {
     try { canvasEl._tdSpineObserver.disconnect(); } catch (_) {}
     canvasEl._tdSpineObserver = null;
+  }
+  // Clear the pending entry-attention timer — a stray flash must never
+  // fire against a torn-down view (or a different one).
+  if (canvasEl._tdEntryFlashTimer) {
+    try { clearTimeout(canvasEl._tdEntryFlashTimer); } catch (_) {}
+    canvasEl._tdEntryFlashTimer = null;
+  }
+  // Clear the pending gate-hint auto-dismiss timer — a stray dismissal
+  // must never fire against a torn-down view (or a different one).
+  if (canvasEl._tdGateHintTimer) {
+    try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
+    canvasEl._tdGateHintTimer = null;
   }
   // Clear pending section-toggle settle timers — a stray scroll restore
   // must never fire against a torn-down view (or a different one).

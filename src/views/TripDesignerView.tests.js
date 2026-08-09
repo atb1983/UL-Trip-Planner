@@ -566,6 +566,9 @@ function minimalI18nDict() {
     'designer.strip.origin':     { en: 'Origin set', es: 'Origen fijado' },
     'designer.where.origin.empty': { en: 'Set starting point', es: 'Fijar punto de partida' },
     'designer.where.origin.aria': { en: 'Set origin location', es: 'Fijar ubicación de origen' },
+    'designer.where.origin.edit': { en: 'Edit starting point', es: 'Editar punto de partida' },
+    'designer.where.dest.edit': { en: 'Edit destination', es: 'Editar destino' },
+    'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
     'designer.picker.origin.title': { en: 'Set starting point', es: 'Fijar punto de partida' },
     'designer.picker.dest.title': { en: 'Set destination', es: 'Fijar destino' },
@@ -689,6 +692,15 @@ async function runTests() {
       );
       t.assert(entryRe.test(htmlSrc), 'i18nDict entry `' + key + '` has BOTH en and es translations');
     }
+    // Sticky bar header label must NOT echo the CREATE TRIP button
+    // (user-reported duplication: "Create your trip" header + "🚀 CREATE
+    // TRIP" button right below it).
+    t.assert(/designer\.sticky\.label[^\n]*en: 'Your trip'/.test(htmlSrc),
+      'sticky label EN is "Your trip" (does not echo the CREATE TRIP button)');
+    t.assert(/'designer\.sticky\.label'[^\n]*es: 'Tu viaje'/.test(htmlSrc),
+      'sticky label ES is "Tu viaje"');
+    t.assert(/td-sticky-label[^\n]*>Your trip</.test(mjsSrc),
+      'sticky label template fallback is "Your trip"');
   });
 
   // Group 3 — Mount fills the canvas with header + 4 sections.
@@ -752,10 +764,12 @@ async function runTests() {
       'template renders the .td-forms-spine roadmap rail');
     t.assert(/\.td-forms-spine \{[\s\S]*?linear-gradient\(180deg,[\s\S]*?#a78bfa[\s\S]*?#3b82f6[\s\S]*?#06b6d4[\s\S]*?#34d399[\s\S]*?#059669/.test(htmlSrc),
       'spine rail uses the spectrum gradient (purple → blue → cyan → green → forest)');
-    t.assert(/@keyframes tdSpineFlow/.test(htmlSrc),
-      'spine has the drifting light-band animation');
-    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-forms-spine::after[^}]*animation: none/.test(htmlSrc),
-      'spine light band disabled for reduced motion');
+    // No glow (user request): the rail is a clean spectrum connector —
+    // no box-shadow halo and no animated light band. Lock both out.
+    t.assert(!/\.td-forms-spine \{[^}]*?box-shadow:/.test(htmlSrc),
+      'spine has NO glow (no box-shadow halo)');
+    t.assert(!/@keyframes tdSpineFlow/.test(htmlSrc),
+      'spine has no animated light band (no ::after sheen)');
     t.assert(/@media \(max-width: 640px\) \{[\s\S]*?\.td-forms-spine[^}]*display: none/.test(htmlSrc),
       'spine hidden on narrow screens (badges become inline)');
     // The old implementation is gone: no ::before rail on the forms host
@@ -1050,6 +1064,20 @@ async function runTests() {
       'SUMMARY_TEMPLATE declares insp-summary-counter');
     t.assert(!/id="td-canvas-summary"/.test(mjsSrc),
       'canvas-side #td-canvas-summary removed (summary moved to inspector)');
+    // Summary row order mirrors the roadmap sections (Where → What → Who →
+    // When → Details), so the card reads top-to-bottom like the form.
+    const tplStart = mjsSrc.indexOf('var SUMMARY_TEMPLATE');
+    const tplEnd = mjsSrc.indexOf('var TD_INSPECTOR_TEMPLATE', tplStart);
+    const tpl = mjsSrc.slice(tplStart, tplEnd);
+    const wantOrder = ['origin', 'destination', 'activity', 'crew', 'start', 'duration', 'distance'];
+    let lastIdx = -1;
+    const ordered = wantOrder.every(function (f) {
+      const idx = tpl.indexOf('data-field="' + f + '"', lastIdx + 1);
+      if (idx === -1 || idx <= lastIdx) return false;
+      lastIdx = idx;
+      return true;
+    });
+    t.assert(ordered, 'SUMMARY_TEMPLATE rows ordered: Where → What → Who → When → Details (distance last)');
 
     // (b) Functional: host the summary rows in a mock canvas, fill state,
     // call tdRefreshTripSummary directly, assert each bind mirrors the value.
@@ -1139,6 +1167,122 @@ async function runTests() {
   // Group 12 — T.11 Quick preset chips: render + click fills state, Custom is no-op.
   // Confirms the P3.3 ship (markup + CSS + PRESETS table + click handler +
   // tdApplyPreset) is wired end-to-end without regressions.
+  // ── Recent-change amber flash (user request): a temporal amber glow on
+  // the elements that reflect a field just edited — Trip Summary row, the
+  // matching trip-preview segment and the hero chip text. Diff-driven: only
+  // fields whose value actually changed pulse, and never on the initial
+  // mount (first call snapshots). The preview sentence re-renders on the
+  // debounced inspector refresh, so tdReapplyPreviewFlashes re-pulses the
+  // fresh .tp-accent segments there.
+  await tester.group('recent-change amber flash: diff-driven field glow (tdFlashChangedFields)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // NOTE: no globalMountTripDesignerView — the mount itself runs a
+    // tdRefreshCompletion pass that would consume the first snapshot, so
+    // the diff runtime assertions below start from a clean module state.
+
+    // Static contract — the trip-preview segments carry data-field so the
+    // flash can target the exact sentence fragment (e.g. only "easy walk").
+    t.assert(/<span class="tp-accent" data-field="activity">/.test(mjsSrc)
+      && /<span class="tp-accent" data-field="origin">/.test(mjsSrc)
+      && /<span class="tp-accent" data-field="destination">/.test(mjsSrc)
+      && /<span class="tp-accent" data-field="start">/.test(mjsSrc)
+      && /<span class="tp-accent" data-field="duration">/.test(mjsSrc),
+      'trip-preview segments carry data-field attributes (activity/origin/destination/start/duration)');
+
+    // Static contract — amber flash CSS (temporal, ~3 pulses, reduced-motion off).
+    t.assert(/\.td-amber-flash \{[\s\S]*?animation: tdAmberFlash 1\.7s ease-out;/.test(htmlSrc)
+      && /@keyframes tdAmberFlash \{[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc)
+      && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-amber-flash \{ animation: none; \}/.test(htmlSrc),
+      'amber flash class + keyframes exist (amber rgba(245,158,11), temporal, reduced-motion off)');
+
+    // Static contract — the diff hook runs inside tdRefreshCompletion, and
+    // the preview re-pulse runs after the debounced re-render.
+    t.assert(/function tdRefreshCompletion\(canvasEl, state\) \{[\s\S]*?tdFlashChangedFields\(canvasEl, state\);/.test(mjsSrc),
+      'tdRefreshCompletion diffs changed fields on every refresh (tdFlashChangedFields wired)');
+    t.assert(/function tdScheduleInspectorRefresh\(canvasEl\) \{[\s\S]*?tdRefreshTripPreview\(canvasEl, state\);/.test(mjsSrc)
+      && mjsSrc.indexOf('tdReapplyPreviewFlashes(canvasEl);') > mjsSrc.indexOf('function tdScheduleInspectorRefresh'),
+      'debounced inspector refresh re-pulses the freshly re-rendered preview segments');
+
+    // Static contract — Reset suppression: tdClearForm wraps its completion
+    // refresh in the tdSuppressFlash guard so a deliberate wipe never pulses
+    // every section amber as it empties; the diff hook skips element flashes
+    // while suppression is active (bookkeeping still advances).
+    t.assert(/tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, state\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+      'tdClearForm suppresses the amber flash for its reset refresh pass');
+    t.assert(/if \(!tdSuppressFlash\) \{[\s\S]*?tdFlashFieldElements\(canvasEl, changed\[c\], 'persistent'\);/.test(mjsSrc),
+      'tdFlashChangedFields skips element flashes while suppression is active');
+
+    // Static contract — per-node timer ownership: a re-flash cancels the
+    // previous removal timer (tracked as node._tdFlashTimer) so a stale
+    // timer can't kill the new flash early.
+    t.assert(/node\._tdFlashTimer = setTimeout\(function \(\) \{[\s\S]*?node\._tdFlashTimer = null;/.test(mjsSrc)
+      && /if \(node\._tdFlashTimer\) clearTimeout\(node\._tdFlashTimer\);/.test(mjsSrc),
+      'flash removal timer is owned per node and cancelled on re-flash');
+
+    // Runtime — the diff only flags fields that actually changed, never on
+    // the first call. (The sandbox mock returns [] for the flash selectors,
+    // so class application no-ops; the diff bookkeeping is what we assert.)
+    const sandbox = sb.sandbox;
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'hike', intensity: 'mod', crew: 'alex' });
+    t.assert(sandbox.tdLastChangedFields.length === 0,
+      'first flash pass only snapshots (no flash on mount)');
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'run', intensity: 'high', crew: 'alex' });
+    t.assert(sandbox.tdLastChangedFields.indexOf('activity') !== -1
+      && sandbox.tdLastChangedFields.indexOf('crew') === -1,
+      'only the changed field (activity) is flagged for the amber flash');
+    // Same values again → the changed set is not extended (diff-driven:
+    // unchanged fields never get re-flagged for a flash).
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'run', intensity: 'high', crew: 'alex' });
+    t.assert(sandbox.tdLastChangedFields.length === 1
+      && sandbox.tdLastChangedFields.indexOf('activity') !== -1,
+      'unchanged fields never re-flash (changed set not extended)');
+
+    // Runtime — suppression flag: while set (Reset wipe), changed values are
+    // still bookkept so the snapshot advances, but nothing is flagged for a
+    // flash; a subsequent pass with identical values stays silent.
+    sandbox.tdSuppressFlash = true;
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'hike', crew: 'bob' });
+    sandbox.tdSuppressFlash = false;
+    t.assert(sandbox.tdLastChangedFields.indexOf('activity') !== -1
+      && sandbox.tdLastChangedFields.indexOf('crew') !== -1,
+      'suppressed pass still advances the snapshot (reset wipe bookkeeping)');
+    var beforeLen = sandbox.tdLastChangedFields.length;
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'hike', crew: 'bob' });
+    t.assert(sandbox.tdLastChangedFields.length === beforeLen,
+      'post-reset state matches the suppressed snapshot — no phantom flash');
+  });
+
+  // ── Trip preview copy (user request): never invent an activity. With no
+  // activity chosen (or a nameless custom pick) the sentence must lead with
+  // a neutral "A trip" instead of claiming "A moderate adventure".
+  await tester.group('trip preview: neutral lead when activity unset (tdBuildTripPreview)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const build = (st) => sb.sandbox.tdBuildTripPreview(st);
+
+    const unset = build({ origin: 'Yosemite', startDate: '2026-08-14T06:00:00', durationDays: 2 });
+    t.assert(/^A <span class="tp-accent" data-field="activity">trip<\/span> from /.test(unset)
+      && /data-field="origin">Yosemite<\/span>/.test(unset),
+      'unset activity leads with a neutral "A trip" + origin (got: ' + unset + ')');
+    t.assert(unset.indexOf('adventure') === -1 && unset.indexOf('moderate') === -1,
+      'unset activity never claims an activity/intensity (got: ' + unset + ')');
+
+    const namelessCustom = build({ activity: 'custom', origin: 'Yosemite' });
+    t.assert(/data-field="activity">trip<\/span>/.test(namelessCustom),
+      'nameless custom pick also leads with "A trip" (got: ' + namelessCustom + ')');
+
+    const named = build({ activity: 'hike', origin: 'Yosemite', startDate: '2026-08-14T06:00:00', durationDays: 2 });
+    t.assert(/data-field="activity">moderate hike<\/span>/.test(named),
+      'named activity still renders the intensity + activity (got: ' + named + ')');
+
+    const namedCustom = build({ activity: 'custom', customActivityName: 'Ruck March', customIntensity: 'high', origin: 'Yosemite' });
+    t.assert(/data-field="activity">challenging ruck march<\/span>/.test(namedCustom),
+      'named custom activity renders its own name + intensity (got: ' + namedCustom + ')');
+  });
+
   // 2 presets remain: ai (Surprise Me), custom.
   // dayhike, quickfix, weekend, backcountry, thruhike removed per user request.
   // Covers:
@@ -2043,6 +2187,10 @@ async function runTests() {
       'fresh plan: Quick Presets banner expanded (starting-point gate)');
     t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
       'fresh plan: banner toggle aria-expanded=true');
+    // Preset chip row is a strictly horizontal scroller (user request:
+    // no vertical scrolling in td-presets).
+    t.assert(/\.presets-banner \.td-presets \{[\s\S]*?overflow-x: auto[\s\S]*?overflow-y: hidden/.test(htmlSrc),
+      'CSS: td-presets row clips vertical overflow (horizontal-only scroller)');
   });
 
   // Group 23c2 — Last-preset auto-restore removed (user request): a stale
@@ -2315,6 +2463,18 @@ async function runTests() {
     t.assert(/tdDeployBtnPop/.test(htmlSrc)
       && /\.td-sticky-deploy\.td-sticky-ready-pop:has\(\.td-deploy-btn:not\(:disabled\)\) \.td-deploy-btn \{[\s\S]*?animation:[\s\S]*?tdDeployBtnPop 0\.5s/.test(htmlSrc),
       'css: unlock moment pops the CREATE TRIP button scale');
+    // The sticky bar's BORDER carries the Quick-Presets-style amber pulse
+    // while CREATE TRIP is enabled (user request) — tdDeployReadyGlow is
+    // amber (rgba 245,158,11), runs infinite on the bar only when the
+    // button is not :disabled, and the reduced-motion fallback keeps the
+    // static amber edge.
+    t.assert(/@keyframes tdDeployReadyGlow[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc)
+      && !/@keyframes tdDeployReadyGlow \{[^}]*?--td-success/.test(htmlSrc),
+      'css: bar glow keyframes are amber (Quick-Presets palette), not green');
+    t.assert(/\.td-sticky-deploy:has\(\.td-deploy-btn:not\(:disabled\)\) \{\s*animation: tdDeployReadyGlow 2\.2s ease-in-out infinite/.test(htmlSrc),
+      'css: amber bar border pulse runs ONLY while CREATE TRIP is enabled');
+    t.assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.td-sticky-deploy:has\(\.td-deploy-btn:not\(:disabled\)\) \{\s*animation: none;[\s\S]*?border-color: rgba\(245, 158, 11/.test(htmlSrc),
+      'css: reduced motion keeps a static amber edge on the enabled bar');
     // Reduced motion must disable every deploy-btn effect: the breath and
     // the pop both resolve to animation: none on their exact selectors
     // (the pop selector needs the same :has(...) specificity as the
@@ -2645,6 +2805,35 @@ async function runTests() {
     (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(!banner.classList.contains('collapsed'), 'collapsed class removed after second click');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true when re-expanded');
+
+    // Whole-component toggle (user request): when collapsed, ANY tap on the
+    // banner card re-expands it — the header row still owns its own clicks,
+    // and the Next-step callout is status text pointing at the sections.
+    // Static: the banner-level listener guards on .collapsed + excludes the
+    // header, callout and ALL buttons (a preset-chip click collapses the
+    // banner synchronously in the pick flow — the bubbled event must never
+    // re-expand it); CSS shows the pointer affordance on the card.
+    t.assert(/presetBanner\.addEventListener\('click', function \(e\) \{[^}]*?presetBanner\.classList\.contains\('collapsed'\)/.test(mjsSrc)
+      && /closest\('button, #td-presets-toggle, #td-next-step'\).*return;/.test(mjsSrc),
+      'collapsed banner is a whole-card tap target (header + next-step + buttons excluded)');
+    t.assert(/\.presets-banner\.collapsed \{\s*cursor: pointer;/.test(htmlSrc),
+      'collapsed banner shows the pointer affordance (whole card is a toggle)');
+    // Runtime: collapse via the header, then a card tap (mock passes {} —
+    // no e.target, so the closest() guard no-ops) re-expands the banner.
+    (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(banner.classList.contains('collapsed'), 'collapsed before card tap');
+    (banner._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!banner.classList.contains('collapsed'), 'card tap re-expands the collapsed banner');
+    // Regression (reviewer): a bubbled click from a preset chip — the pick
+    // flow already collapsed the banner synchronously — must NOT re-expand
+    // it; a bare chrome tap (no interactive child) still toggles.
+    (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); }); // collapse again
+    var chipBubble = { target: { closest: function () { return {}; } } }; // inside a button/chip
+    (banner._clickHandlers.click || []).forEach(function (fn) { fn(chipBubble); });
+    t.assert(banner.classList.contains('collapsed'), 'bubbled preset-chip click does not re-expand the banner');
+    var bareChrome = { target: { closest: function () { return null; } } }; // card padding
+    (banner._clickHandlers.click || []).forEach(function (fn) { fn(bareChrome); });
+    t.assert(!banner.classList.contains('collapsed'), 'bare card chrome tap re-expands the banner');
   });
 
   // ─── Theme adaptivity: the designer surface follows the selected color
@@ -2864,6 +3053,24 @@ async function runTests() {
     fire(recDur, 'blur');
     t.assert(tip.getAttribute('hidden') !== null,
       'blur hides the tooltip');
+
+    // (d) Placement: the why-tooltip is viewport-aware (the naive
+    //     top-8px-above math used to land offset near the viewport edges
+    //     and drift on scroll) — centered on the chip, clamped inside the
+    //     viewport, and flipped BELOW the chip when there's no room above.
+    //     The placement is a pure helper, so the sandbox can assert the
+    //     math directly.
+    const place = sb.sandbox.tdRecTipPlacement;
+    t.assert(place && typeof place === 'function', 'placement helper exists');
+    const pAbove = place({ left: 300, top: 200, width: 80, height: 24, bottom: 224 }, 260, 80, 1200);
+    t.assert(pAbove.transform === 'translate(-50%, -100%)' && pAbove.top === 112,
+      'room above → tip sits above the chip (bottom 8px clear)');
+    const pBelow = place({ left: 300, top: 40, width: 80, height: 24, bottom: 64 }, 260, 80, 1200);
+    t.assert(pBelow.transform === 'translate(-50%, 0)' && pBelow.top === 72,
+      'no room above → tip flips below the chip');
+    const pClamp = place({ left: 1100, top: 300, width: 80, height: 24, bottom: 324 }, 260, 80, 1200);
+    t.assert(pClamp.left === 1062,
+      'near the right edge → left clamped so the tip stays in the viewport');
   });
 
   // Group 15c — the 🛡️ tooltip is a body-level overlay: the When section's
@@ -2887,6 +3094,9 @@ async function runTests() {
     };
     sb.canvas.appendChild = function (node) { node.parentNode = this; return node; };
     sb.canvas.insertBefore = function (node) { node.parentNode = this; return node; };
+    // Desktop viewport so the placement clamp/centering math is realistic
+    // (the sandbox window has no innerWidth by default).
+    sb.sandbox.window.innerWidth = 1280;
 
     const recStart = sb.canvas.querySelector('[data-start-segment="recommended"]');
     const tip = sb.canvas.querySelector('#td-when-rec-tip');
@@ -2896,11 +3106,12 @@ async function runTests() {
     };
 
     // (a) Hover portals the tooltip to <body> and anchors it with viewport
-    //     coordinates just above the chip (400 − 8 → top 392, centered).
+    //     coordinates just above the chip. The mock tip measures 100×6, so
+    //     bottom-8px-above = top 386 (400 − 6 − 8); centered on the chip.
     fire(recStart, 'mouseenter');
     t.assert(moved.length === 1 && moved[0] === tip,
       'hover: tooltip portaled to document.body');
-    t.assert(tip.style.top === '392px',
+    t.assert(tip.style.top === '386px',
       'hover: tooltip anchored 8px above the chip (got top ' + tip.style.top + ')');
     t.assert(tip.style.left === '200px',
       'hover: tooltip centered on the chip (got left ' + tip.style.left + ')');
@@ -2917,7 +3128,7 @@ async function runTests() {
     fire(recDur, 'focus');
     t.assert(moved.length === 1,
       're-anchor: tooltip not re-portaled while already on <body>');
-    t.assert(tip.style.top === '292px',
+    t.assert(tip.style.top === '286px',
       're-anchor: tooltip re-anchored to the duration chip (got top ' + tip.style.top + ')');
 
     // (c) Hide restores the tooltip to its original host and forces the
@@ -3854,6 +4065,14 @@ async function runTests() {
   await tester.group('Conditions Preview: demo badge + notice when weather setup is missing', (t) => {
     const i18n = minimalI18nDict();
 
+    // Static contract: the demo-action button is vertically centered in
+    // the notice row (align-self + margin:0 kills the legacy `_forms.css`
+    // button margin leak) and hugs its label.
+    t.assert(/\.td-env-demo-action \{[\s\S]*?align-self: center/.test(htmlSrc),
+      'CSS: demo action button vertically centered (align-self: center)');
+    t.assert(/\.td-env-demo-action \{[\s\S]*?margin: 0/.test(htmlSrc),
+      'CSS: demo action button neutralizes the legacy button margin leak');
+
     // (a) No API key + plugin on → demo mode: card tint, Demo badge, notice
     //     with the Add API key action, and seasonal sample temp/wind.
     const sbA = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -3942,8 +4161,8 @@ async function runTests() {
     t.assert(actionD && actionD.textContent === 'Enable plugin',
       'plugin off: setup action = Enable plugin');
     (actionD._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(toastsD.length === 1 && toastsD[0].kind === 'warning',
-      'plugin off: tapping setup fires a warning toast');
+    t.assert(toastsD.length === 0,
+      'plugin off: action button navigates DIRECTLY to Plugins (no toast)');
     t.assert(modalCallsD.length === 1 && modalCallsD[0] === 'plugins',
       'plugin off: tapping setup routes to Preferences → Plugins');
 
@@ -3958,10 +4177,19 @@ async function runTests() {
     sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
     const actionE = sbE.canvas.querySelector('[data-bind="env-demo-action"]');
     (actionE._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(toastsE.length === 1 && toastsE[0].kind === 'warning',
-      'api-key demo: tapping setup fires a warning toast');
+    t.assert(toastsE.length === 0,
+      'api-key demo: action button navigates DIRECTLY to API Keys (no toast)');
     t.assert(modalCallsE.length === 1 && modalCallsE[0] === 'apikeys',
       'api-key demo: tapping setup routes to Preferences → API Keys');
+
+    // (e2) Card click (secondary affordance) keeps the explanatory
+    //     warning toast + navigation — the notice copy teaches the why.
+    const cardE = sbE.canvas.querySelector('#td-canvas-env');
+    (cardE._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(toastsE.length === 1 && toastsE[0].kind === 'warning',
+      'card click: keeps the warning toast (secondary affordance)');
+    t.assert(modalCallsE.length === 2 && modalCallsE[1] === 'apikeys',
+      'card click: still routes to Preferences → API Keys');
 
     // (f) Spanish locale renders the demo copy (both supported locales).
     const sbF = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
@@ -4087,6 +4315,54 @@ async function runTests() {
       return el && el.classList.contains('collapsed');
     });
     t.assert(allCollapsed3, 'no roster: fallback alex seed stays collapsed too');
+  });
+
+  // Group — Who (Adventure Crew) keeps at least one member selected:
+  // clicking the last selected avatar refuses the deselect (state.crew is
+  // untouched) and shakes the avatar as the refusal cue (user request).
+  await tester.group('Who crew: last member cannot be deselected (keep-one guard)', (t) => {
+    // (a) Static contract: the guard + refusal cue exist in source.
+    t.assert(/selectedIds\.has\(memberId\) && selectedIds\.size === 1/.test(mjsSrc),
+      'avatar click guard refuses when only one member is selected');
+    t.assert(/tdFlashCrewKeepOneNote\(canvasEl\)/.test(mjsSrc),
+      'refusal calls the keep-one hint helper');
+    t.assert(/class="td-field-sub"[^>]*aria-live="polite"/.test(mjsSrc),
+      'crew hint line is aria-live (screen readers hear the refusal)');
+    t.assert(/\.crew-member\.crew-keep-one \{[\s\S]*?animation: tdCrewKeepOneShake/.test(htmlSrc),
+      'CSS: crew-keep-one shake rule exists');
+    t.assert(/@keyframes tdCrewKeepOneShake/.test(htmlSrc),
+      'CSS: shake keyframes exist');
+    t.assert(/prefers-reduced-motion: reduce\)[\s\S]*?\.crew-member\.crew-keep-one \{[^}]*?animation: none/.test(htmlSrc),
+      'CSS: shake disabled for reduced motion');
+    t.assert(/'designer\.who\.keepOne'/.test(htmlSrc),
+      'i18n: designer.who.keepOne key added (EN/ES)');
+
+    // (b) Runtime: one member can never be deselected to zero.
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
+      { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
+    ]));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+
+    t.assert(st.crew === 'alex', 'mount auto-seeds crew with first explorer (got ' + st.crew + ')');
+    click(sb.canvas.querySelector('[data-id="sam"]'));
+    t.assert(st.crew === 'alex,sam', 'clicking Sam adds them (got ' + st.crew + ')');
+    click(sb.canvas.querySelector('[data-id="sam"]'));
+    t.assert(st.crew === 'alex', 'deselecting Sam with 2 selected works (got ' + st.crew + ')');
+
+    const last = sb.canvas.querySelector('[data-id="alex"]');
+    click(last);
+    t.assert(st.crew === 'alex', 'last member deselect refused: crew stays populated (got ' + st.crew + ')');
+    t.assert(last.classList.contains('crew-keep-one'),
+      'refused deselect shakes the avatar (crew-keep-one class added)');
+    const sub = sb.canvas.querySelector('.td-field-sub');
+    t.assert(sub && sub.textContent === 'Keep at least one adventurer',
+      'refusal announces the keep-one hint in the hint line (got ' + (sub && sub.textContent) + ')');
   });
 
   // Group 26 — Trip Summary rows are the navigation hub: clicking a row
@@ -4541,23 +4817,33 @@ async function runTests() {
       'pure decision tdIsAnchoringJump exists');
     t.assert(/hdr\.addEventListener\('click', function \(\) \{[\s\S]*?tdToggleFormSection\(canvasEl, section\);/.test(mjsSrc),
       'section-header clicks route through tdToggleFormSection');
-    // The sidebar is its own viewport-sized scroll view — decoupled from
-    // the forms' height so section collapse/expand can never move it (the
-    // user's diagnosis: the main scroll and the sidebar were tied). The
-    // height cap is applied precisely from JS (tdSyncSidebarHeight measures
-    // the real canvas scroller) — the CSS is only a px fallback because vh
-    // units are banned on fixed-shell descendants (zoom viewport-unit
-    // trap, Shell.html).
-    t.assert(/\.td-canvas-side \{[\s\S]*?max-height: 720px[\s\S]*?overflow-y: auto[\s\S]*?overscroll-behavior-y: contain/.test(htmlSrc),
-      'sidebar is a decoupled scroll view (own scroll view, no forms-height tie)');
-    t.assert(/function tdSyncSidebarHeight/.test(mjsSrc),
-      'JS-measured sidebar cap tdSyncSidebarHeight exists');
+    // Whole-card toggle (user request): when a section is collapsed, the
+    // entire card is a tap target to re-expand — its padding/gap included,
+    // not just the narrow header row. The header still owns its own clicks
+    // (excluded to avoid a double toggle); expanded cards keep header-only
+    // toggling since the body holds interactive controls.
+    t.assert(/section\.addEventListener\('click', function \(e\) \{[^}]*?section\.classList\.contains\('collapsed'\)/.test(mjsSrc)
+      && /closest\('\.sec-h'\).*return;/.test(mjsSrc),
+      'collapsed sections are whole-card tap targets (header excluded)');
+    t.assert(/\.td-form-section\.collapsed \{\s*cursor: pointer;/.test(htmlSrc),
+      'collapsed sections show the pointer affordance (whole card is a toggle)');
+    // The sidebar has NO independent scrollview (user request): it flows
+    // with the main workspace scroll — no internal scrollbar, no sticky
+    // pinning, no height cap. tdSyncSidebarHeight clears stale inline
+    // caps only (still returns the measured scroller for the resize
+    // observer); tdSyncScrollCushion still guards the sticky CREATE bar.
+    t.assert(!/\.td-canvas-side \{[^}]*?overflow-y: auto/.test(htmlSrc),
+      'sidebar has no internal scrollbar (no overflow-y: auto)');
+    t.assert(!/\.td-canvas-side \{[^}]*?position: sticky/.test(htmlSrc),
+      'sidebar is not sticky (no independent pinning)');
+    t.assert(!/\.td-canvas-side \{[^}]*?max-height/.test(htmlSrc),
+      'sidebar takes no height cap (flows with the page)');
+    t.assert(!/function tdSyncSidebarHeight[\s\S]*?Math\.max\(160/.test(mjsSrc),
+      'tdSyncSidebarHeight no longer applies a JS height cap');
     t.assert(/function tdSyncScrollCushion/.test(mjsSrc),
       'scroll cushion tdSyncScrollCushion exists (prevents scroll clamping on collapse)');
-    t.assert(!/\\.td-canvas-side \{[\s\S]*?max-height: calc\(100vh/.test(htmlSrc),
-      'sidebar cap avoids vh units (zoom trap)');
-    t.assert(/@media \(max-width: 1180px\) \{[\s\S]*?\.td-canvas-side[\s\S]*?max-height: none[\s\S]*?overflow-y: visible/.test(htmlSrc),
-      'stacked (≤1180px) sidebar drops the scroll-view constraints');
+    t.assert(/@media \(max-width: 1180px\) \{[\s\S]*?\.td-canvas-side[\s\S]*?grid-column: 1[\s\S]*?position: static/.test(htmlSrc),
+      'stacked (≤1180px) sidebar flows full-width below the form');
 
     // (b) Decision matrix: restore exactly the anchoring-jump signature.
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
@@ -4635,13 +4921,12 @@ async function runTests() {
       'unmount clears the pending settle timer');
   });
 
-  // Group — Sidebar decoupling: the inspector's height cap is measured
-  // from the real canvas scroller (not a vh unit — the fixed shell
-  // multiplies vh on descendants under the root font-scale zoom, the
-  // Shell.html viewport-unit trap). tdSyncSidebarHeight walks up to the
-  // nearest overflow scroller, caps the sidebar to its height − 28, and
-  // falls back to the documentElement height when there is no scroller.
-  await tester.group('sidebar decoupling: height cap measured from the canvas scroller', (t) => {
+  // Group — Sidebar flows with the main workspace scroll (user request:
+  // no independent scrollview). tdSyncSidebarHeight now clears stale
+  // inline caps only and returns the measured scroller for the resize
+  // observer; tdSyncScrollCushion still pads the form so collapsing
+  // sections can't clamp the canvas scroll (sticky CREATE bar).
+  await tester.group('sidebar flows with the canvas scroll (no independent cap)', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     sb.sandbox.window.getComputedStyle = function () { return { overflowY: 'auto' }; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -4659,8 +4944,8 @@ async function runTests() {
     const used = sb.sandbox.tdSyncSidebarHeight(sb.canvas);
     t.assert(used === scroller,
       'the measured scroller is reported for observing');
-    t.assert(sideNode.style.maxHeight === '672px',
-      'cap = scroller height − 28 (700 − 28, got: ' + sideNode.style.maxHeight + ')');
+    t.assert(sideNode.style.maxHeight === '',
+      'no cap applied — sidebar flows with the canvas scroll (got: ' + sideNode.style.maxHeight + ')');
 
     // Scroll cushion: a full scrollport of bottom padding under the form
     // keeps collapsing sections from clamping the canvas scroll position
@@ -4676,16 +4961,16 @@ async function runTests() {
     t.assert(formsNode.style.paddingBottom === '700px',
       'cushion = full scrollport height under the form (700, got: ' + formsNode.style.paddingBottom + ')');
     sb.sandbox.tdSyncSidebarHeight(sb.canvas); // re-measure with the same scroller
-    t.assert(sideNode.style.maxHeight === '672px',
-      'sidebar cap still correct after the cushion measurement');
+    t.assert(sideNode.style.maxHeight === '',
+      'still no cap after the cushion measurement (flows with the page)');
 
     // The designer mounts DIRECTLY into the canvas scroller — canvasEl
     // itself is checked first, so its own clientHeight wins over the
     // ancestor walk (which would fall back to the full-window height).
     sb.canvas.clientHeight = 900; // canvasEl IS the scroller (#shell-canvas)
     sb.sandbox.tdSyncSidebarHeight(sb.canvas);
-    t.assert(sideNode.style.maxHeight === '872px',
-      'canvasEl itself is the scroller → its clientHeight wins (900 − 28, got: ' + sideNode.style.maxHeight + ')');
+    t.assert(sideNode.style.maxHeight === '',
+      'canvasEl itself is the scroller → still no cap (got: ' + sideNode.style.maxHeight + ')');
     sb.sandbox.tdSyncScrollCushion(sb.canvas);
     t.assert(formsNode.style.paddingBottom === '900px',
       'cushion uses the canvasEl height when it is the scroller (got: ' + formsNode.style.paddingBottom + ')');
@@ -4695,17 +4980,17 @@ async function runTests() {
     sb.canvas.parentElement = null;
     sb.sandbox.document.documentElement = { clientHeight: 800 };
     sb.sandbox.tdSyncSidebarHeight(sb.canvas);
-    t.assert(sideNode.style.maxHeight === '772px',
-      'no scroller → documentElement fallback (800 − 28, got: ' + sideNode.style.maxHeight + ')');
+    t.assert(sideNode.style.maxHeight === '',
+      'no scroller → documentElement fallback still clears the cap (got: ' + sideNode.style.maxHeight + ')');
 
     // Missing sidebar → clean no-op.
     sb.canvas.querySelector = function () { return null; };
     t.assert(sb.sandbox.tdSyncSidebarHeight(sb.canvas) === null,
       'missing sidebar → no-op, returns null');
 
-    // Stacked layout (≤1180px): the inline cap is cleared so the media
-    // query's max-height: none wins the cascade — a prior inline cap must
-    // never defeat the stacked reset.
+    // Stacked layout (≤1180px): no measurement — the stale inline cap
+    // (from a wider viewport) must still be cleared so the sidebar flows
+    // full-width with the page.
     sb.canvas.querySelector = function (sel) {
       if (sel === '.td-canvas-side') return sideNode;
       return origQuery(sel);
@@ -4714,7 +4999,356 @@ async function runTests() {
     sideNode.style.maxHeight = '672px'; // stale cap from a wider viewport
     sb.sandbox.window.matchMedia = function () { return { matches: true }; };
     t.assert(sb.sandbox.tdSyncSidebarHeight(sb.canvas) === null && sideNode.style.maxHeight === '',
-      'stacked (≤1180px) clears the inline cap (media query wins the cascade)');
+      'stacked (≤1180px) clears any stale inline cap (sidebar flows with the page)');
+  });
+
+  // Group — Entry attention: on a FRESH plan the Quick Presets banner
+  // pulses once the expand transition settles so the starting-point gate
+  // grabs the user's eye; a restored draft (hasFormContent) must NOT
+  // flash (the draft resumes the form, the banner is not the gate); and
+  // the Reset path keeps its scroll-to-top (default opts).
+  await tester.group('entry attention: fresh plan pulses the presets banner, drafts skip', async (t) => {
+    // Speed up the flash cycle — module globals are read at call time, so
+    // reassigning them on the sandbox shrinks the delay + flash window.
+    const sbE = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sbE.sandbox);
+    sbE.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbE.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbE.sandbox.window.globalMountTripDesignerView(sbE.canvas);
+
+    // (1) Fresh plan (no draft): the attention class lands after the
+    //     expand-settle delay...
+    await new Promise(function (r) { setTimeout(r, 30); });
+    const bannerE = sbE.canvas.querySelector('#td-presets-banner');
+    t.assert(bannerE && bannerE.classList.contains('td-presets-attention'),
+      'fresh plan flashes the Quick Presets banner on entry (attention class)');
+    // ...and self-clears once the flash window elapses.
+    await new Promise(function (r) { setTimeout(r, 60); });
+    t.assert(bannerE && !bannerE.classList.contains('td-presets-attention'),
+      'entry flash self-clears after the flash window');
+
+    // (2) The entry flash never scrolls (fresh mounts at the top) while
+    //     the Reset path keeps its scroll-to-top (default opts).
+    const viewE = sbE.canvas.querySelector('#tripdesigner-view');
+    const before = (viewE && viewE._scrollIntoViewCalls ? viewE._scrollIntoViewCalls.length : 0);
+    sbE.sandbox.tdFlashPresetsBanner(sbE.canvas, { scroll: false });
+    t.assert(viewE && (viewE._scrollIntoViewCalls || []).length === before,
+      'entry flash (scroll: false) does not scroll the designer');
+    sbE.sandbox.tdFlashPresetsBanner(sbE.canvas);
+    t.assert(viewE && (viewE._scrollIntoViewCalls || []).length === before + 1,
+      'reset-style flash (default opts) still scrolls the designer into view');
+
+    // (3) A restored draft (hasFormContent) does NOT flash on entry.
+    const sbD = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sbD.sandbox.window.localStorage.setItem('td_shell_designer_draft', '{"destination":"Yosemite"}');
+    vm.runInContext(stripEsm(mjsSrc), sbD.sandbox);
+    sbD.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbD.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    await new Promise(function (r) { setTimeout(r, 60); });
+    const bannerD = sbD.canvas.querySelector('#td-presets-banner');
+    t.assert(bannerD && !bannerD.classList.contains('td-presets-attention'),
+      'a restored draft does not flash the presets banner on entry');
+
+    // (4) Race: the user picks a preset (banner collapses) BEFORE the
+    //     entry flash fires → the glow must NOT land on the collapsed
+    //     header. Collapse within the shortened delay window.
+    const sbR = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    sbR.sandbox.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 10;
+    sbR.sandbox.TD_PRESETS_FLASH_MS = 40;
+    sbR.sandbox.window.globalMountTripDesignerView(sbR.canvas);
+    await new Promise(function (r) { setTimeout(r, 5); }); // deferred init scheduled the entry timer
+    const bannerR = sbR.canvas.querySelector('#td-presets-banner');
+    if (bannerR) bannerR.classList.add('collapsed'); // user acted first
+    await new Promise(function (r) { setTimeout(r, 40); }); // past the entry flash window
+    t.assert(bannerR && !bannerR.classList.contains('td-presets-attention'),
+      'flash skips a banner the user already collapsed (no amber glow on the header)');
+  });
+
+  // Group — Obvious 'done' marker: a section whose required field is set
+  // carries .td-sec-set on the card (green accent bar + glow via CSS), so
+  // the roadmap reads complete at a glance even while collapsed. The badge
+  // already flips green; the card-level marker makes it unmistakable.
+  await tester.group('section set state: filled sections carry .td-sec-set on the card', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Static: the marker + its CSS treatment exist.
+    t.assert(/classList\.toggle\('td-sec-set', on\)/.test(mjsSrc),
+      'completion refresh toggles .td-sec-set on the section card');
+    t.assert(/\.td-form-section\.td-sec-set::before \{[\s\S]*?width: 4px[\s\S]*?var\(--td-success/.test(htmlSrc),
+      'set sections get the green left accent bar as a ::before marker (CSS)');
+    // Hover never drops the accent: the marker is a pseudo-element with
+    // its own background + box-shadow, so the per-section #td-sec-*:hover
+    // rules (which REPLACE the card's box-shadow — IDs beat classes)
+    // cannot wipe it. Hover only brightens it to full intensity.
+    t.assert(/\.td-form-section\.td-sec-set:hover::before \{[\s\S]*?background: var\(--td-success, #10b981\)/.test(htmlSrc),
+      'hovering a set section brightens the accent bar — never hides it');
+    t.assert(!/\.td-form-section\.td-sec-set \{[\s\S]*?inset 4px 0 0/.test(htmlSrc),
+      'the bar no longer lives on the card box-shadow (ID hover rules cannot wipe it)');
+    t.assert(/classList\.toggle\('td-sec-missing', !on\)/.test(mjsSrc),
+      'completion refresh toggles .td-sec-missing for required sections without data');
+    t.assert(/\.td-form-section\.td-sec-missing::before \{[^}]*?width: 4px[^}]*?var\(--td-critical/.test(htmlSrc),
+      'missing sections get the red left accent bar as a ::before marker (CSS)');
+
+    // Runtime: missing origin → no marker; filled → marker lands; cleared → gone.
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('td-sec-set') && where.classList.contains('td-sec-missing'),
+      'fresh: unfilled Where has the red missing marker (no done marker)');
+    st.origin = 'Lone Pine, CA';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(where && where.classList.contains('td-sec-set') && !where.classList.contains('td-sec-missing'),
+      'filled origin → Where swaps red → green done marker');
+    st.origin = '';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    t.assert(where && !where.classList.contains('td-sec-set') && where.classList.contains('td-sec-missing'),
+      'cleared origin → Where loses the done marker and regains the red one');
+    // A section filled by state (activity — the mount seeds it BLANK per
+    // the no-default-walk fix) keeps the marker even while collapsed —
+    // the roadmap reads done at a glance.
+    st.activity = 'hike';
+    st.activityIntensity = 'mod';
+    sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    const what = sb.canvas.querySelector('#td-sec-what');
+    t.assert(what && what.classList.contains('td-sec-set') && what.classList.contains('collapsed'),
+      'filled activity → What carries the done marker while collapsed');
+  });
+
+  // Group — The done marker is DERIVED from state and re-synced by every
+  // completion refresh, including the starting-point pick path (preset /
+  // custom pick → tdSetStartingPoint → tdRefreshCompletion). The designer
+  // mounts fresh (no auto draft-restore), so the pick path is the real
+  // restore flow.
+  await tester.group('section set state: starting-point pick re-syncs the done marker', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    // Activity seeds BLANK on a fresh mount (no walk default) — use What
+    // for the fresh-state assertion (Who is auto-seeded with the user's
+    // crew profile, so it legitimately starts set).
+    const what = sb.canvas.querySelector('#td-sec-what');
+    t.assert(what && !what.classList.contains('td-sec-set'),
+      'fresh: blank activity → What has no done marker');
+    // Simulate a preset pick filling the required state.
+    st.activity = 'hike';
+    st.activityIntensity = 'mod';
+    st.crew = 'alex,sam';
+    st.startDate = '2026-08-10T07:00';
+    st.durationDays = 2;
+    sb.sandbox.tdSetStartingPoint(sb.canvas, true, { expand: [] });
+    t.assert(what && what.classList.contains('td-sec-set'),
+      'pick path (tdSetStartingPoint) re-syncs the marker from filled state');
+  });
+
+  // Group — Filled origin pill gets a pencil edit affordance (mockup
+  // pattern): hidden until the pill holds a valid starting point, then
+  // right-aligned; tapping it re-opens the origin location picker without
+  // double-firing the pill's own click.
+  await tester.group('where pills: filled origin shows the pencil edit affordance', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Static: pencil button in the template + CSS only shows it when the
+    // pill is filled + the i18n key exists (EN/ES). The pencil is a
+    // mouse/touch-only affordance: aria-hidden + tabindex=-1 (the pill is
+    // the keyboard control for the same action, so no nested interactive
+    // element in the a11y tree).
+    t.assert(/id="td-pill-origin-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✏️<\/button>/.test(mjsSrc),
+      'origin pill template includes the pencil (aria-hidden, tabindex=-1)');
+    t.assert(/\.td-location-pill\.filled \.td-pill-edit \{[\s\S]*?display: inline-flex/.test(htmlSrc),
+      'pencil is visible only on a filled pill (CSS)');
+    // Filled pill matches the destination pill's neutral look (user
+    // request): solid border + faint lift, NO green success tint.
+    t.assert(/\.td-location-pill\.filled \{[^}]*?border-style: solid[^}]*?rgba\(255, 255, 255, 0\.26\)/.test(htmlSrc),
+      'filled pill is solid neutral (matches the dest pill look)');
+    t.assert(!/\.td-location-pill\.filled \{[^}]*?--td-success/.test(htmlSrc),
+      'filled pill has NO green success tint');
+    // Pill controls are vertically centered: the ✏️ pencil and ✕ remove
+    // buttons neutralize the legacy `_forms.css` button margin-top leak
+    // (AGENTS.md §5.2 convention — same as the preset / env-action buttons).
+    t.assert(/\.td-location-pill \.td-pill-edit \{[\s\S]*?margin: 0;[\s\S]*?margin-left: auto/.test(htmlSrc),
+      'pencil button neutralizes the legacy margin leak (vertically centered)');
+    t.assert(/\.td-pill-remove \{[^}]*?margin: 0;[^}]*?margin-left: auto/.test(htmlSrc),
+      'stop-pill remove button neutralizes the legacy margin leak (vertically centered)');
+    t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit starting point', es: 'Editar punto de partida' \}/.test(htmlSrc),
+      'i18n key for the pencil aria-label exists (EN/ES)');
+
+    // Runtime: fresh (no origin) → pill unfilled + pencil not in filled
+    // mode; set origin → pill filled; pencil click opens the origin picker
+    // exactly once (stopPropagation stops the pill's own click).
+    const pill = sb.canvas.querySelector('#td-pill-origin');
+    const pencil = sb.canvas.querySelector('#td-pill-origin-edit');
+    t.assert(pill && pencil && !pill.classList.contains('filled'),
+      'fresh: origin pill unfilled (pencil hidden by CSS)');
+    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit starting point',
+      'pencil aria-label set from i18n (EN fallback)');
+
+    st.origin = '38.9839, -3.9305';
+    sb.sandbox.tdRenderLocationPills(sb.canvas, st);
+    t.assert(pill.classList.contains('filled'),
+      'valid origin → pill marked filled (pencil revealed by CSS)');
+
+    const opened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { opened.push(field); };
+    const stopped = [];
+    const fakeEvt = { stopPropagation: function () { stopped.push(1); } };
+    (pencil._clickHandlers['click'] || []).forEach(function (fn) { fn(fakeEvt); });
+    t.assert(opened.length === 1 && opened[0] === 'origin',
+      'pencil tap opens the origin location picker');
+    t.assert(stopped.length >= 1,
+      'pencil tap stops propagation (no pill double-open)');
+    // The pill itself remains the keyboard control for the same action.
+    const pillOpened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { pillOpened.push(field); };
+    (pill._clickHandlers['click'] || []).forEach(function (fn) { fn({}); });
+    t.assert(pillOpened.length === 1 && pillOpened[0] === 'origin',
+      'pill click still opens the origin picker (keyboard/AT control intact)');
+  });
+
+  // Group — Filled destination pill gets the same pencil edit affordance
+  // as the origin pill: hidden until the pill holds a value, then
+  // right-aligned; tapping it re-opens the destination location picker
+  // without double-firing the pill's own click.
+  await tester.group('where pills: filled destination shows the pencil edit affordance', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Static: pencil button in the template + the shared CSS gates it to
+    // a filled pill + the i18n key exists (EN/ES). aria-hidden +
+    // tabindex=-1 so the dest pill stays the keyboard/AT control (no
+    // nested interactive element in the a11y tree).
+    t.assert(/id="td-pill-dest-edit"[^>]*aria-hidden="true"[^>]*tabindex="-1"[^>]*>✏️<\/button>/.test(mjsSrc),
+      'destination pill template includes the pencil (aria-hidden, tabindex=-1)');
+    t.assert(/\.td-location-pill\.filled \.td-pill-edit \{[\s\S]*?display: inline-flex/.test(htmlSrc),
+      'pencil is visible only on a filled pill (shared CSS)');
+    t.assert(/\'designer\.where\.dest\.edit\'\s*:\s*\{ en: 'Edit destination', es: 'Editar destino' \}/.test(htmlSrc),
+      'i18n key for the dest pencil aria-label exists (EN/ES)');
+
+    // Runtime: fresh (no destination) → pill unfilled + pencil hidden;
+    // set destination → pill filled; pencil click opens the destination
+    // picker exactly once (stopPropagation stops the pill's own click).
+    const pill = sb.canvas.querySelector('#td-pill-dest');
+    const pencil = sb.canvas.querySelector('#td-pill-dest-edit');
+    t.assert(pill && pencil && !pill.classList.contains('filled'),
+      'fresh: destination pill unfilled (pencil hidden by CSS)');
+    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit destination',
+      'pencil aria-label set from i18n (EN fallback)');
+
+    st.destination = 'Yosemite Valley';
+    sb.sandbox.tdRenderLocationPills(sb.canvas, st);
+    t.assert(pill.classList.contains('filled'),
+      'valid destination → pill marked filled (pencil revealed by CSS)');
+
+    const opened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { opened.push(field); };
+    const stopped = [];
+    const fakeEvt = { stopPropagation: function () { stopped.push(1); } };
+    (pencil._clickHandlers['click'] || []).forEach(function (fn) { fn(fakeEvt); });
+    t.assert(opened.length === 1 && opened[0] === 'destination',
+      'pencil tap opens the destination location picker');
+    t.assert(stopped.length >= 1,
+      'pencil tap stops propagation (no pill double-open)');
+    // The pill itself remains the keyboard control for the same action.
+    const pillOpened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { pillOpened.push(field); };
+    (pill._clickHandlers['click'] || []).forEach(function (fn) { fn({}); });
+    t.assert(pillOpened.length === 1 && pillOpened[0] === 'destination',
+      'pill click still opens the destination picker (keyboard/AT control intact)');
+  });
+
+  // Group — Starting-point gate prominence: while the Quick Presets
+  // banner is the ACTIVE gate (fresh plan / after Reset — the forms host
+  // lacks .td-start-chosen) and expanded, CSS gives it a stronger accent
+  // glow + a bouncing '👇 Start here' hint in its header. Picking a
+  // starting point lands .td-start-chosen → the gate treatment drops.
+  await tester.group('gate prominence: presets banner glows + hints while it is the active gate', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const formsHost = sb.canvas.querySelector('.td-canvas-forms');
+    const hint = sb.canvas.querySelector('#td-gate-hint');
+
+    // Static: hint markup + i18n key + the :has-gated CSS (glow, hint,
+    // bounce keyframes, reduced-motion).
+    t.assert(hint && /data-i18n="designer\.presets\.startHere"/.test(mjsSrc),
+      'banner header includes the Start here hint (data-i18n key)');
+    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?box-shadow/.test(htmlSrc),
+      'gate-active banner gets the stronger accent glow (CSS :has gate)');
+    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?inset 0 1px 0 rgba\(255, 255, 255, 0\.07\)/.test(htmlSrc),
+      'gate glow ADDS to the banner base glass edge (inset top highlight preserved)');
+    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?position: absolute[\s\S]*?bottom: calc\(100% - 6px\)/.test(htmlSrc),
+      'gate-active hint is an overlay floating ABOVE the banner (absolute, straddles its top edge)');
+    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?font-size: 12\.5px/.test(htmlSrc),
+      'the overlay hint is bigger than the old header pill (12.5px)');
+    t.assert(/@keyframes tdGateHintBounce/.test(htmlSrc) &&
+      /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-gate-hint \{ animation: none/.test(htmlSrc),
+      'hint bounce has keyframes + a reduced-motion off-switch');
+    t.assert(/\.td-gate-hint\.td-gate-hint-out \{[\s\S]*?opacity: 0/.test(htmlSrc) &&
+      /\.td-gate-hint\.td-gate-hint-out \{[\s\S]*?animation: none/.test(htmlSrc),
+      'auto-dismiss class fades the hint out (opacity 0 + bounce stops)');
+    t.assert(/\.presets-banner \{[\s\S]*?transition: box-shadow 0\.3s ease/.test(htmlSrc),
+      'banner fades the gate glow in/out via transition (no snap)');
+    t.assert(/\'designer\.presets\.startHere\'\s*:\s*\{ en: 'Start here', es: 'Empieza aquí' \}/.test(htmlSrc),
+      'i18n key for the hint exists (EN/ES)');
+
+    // Runtime: fresh plan → gate active (forms host lacks td-start-chosen);
+    // a starting-point pick lands the class → the gate treatment drops.
+    t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
+      'fresh plan: gate active (no td-start-chosen → hint + glow shown by CSS)');
+    sb.sandbox.tdSetStartingPoint(sb.canvas, true, { expand: [] });
+    t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
+      'picking a starting point deactivates the gate (hint + glow drop)');
+    sb.sandbox.tdSetStartingPoint(sb.canvas, false);
+    t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
+      'Reset re-activates the gate (hint + glow return)');
+  });
+
+  // Group — Gate-hint auto-dismiss: the '👇 Start here' overlay above the
+  // Quick Presets banner dismisses itself after a few seconds on a fresh
+  // plan (so it never lingers over the form), and re-arming (the Reset
+  // path) re-shows it and re-arms the timer. Mirrors the entry-flash
+  // timing test: shorten the module const on the sandbox.
+  await tester.group('gate hint: auto-dismisses after a few seconds, re-armed on Reset', async (t) => {
+    const sbH = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sbH.sandbox);
+    sbH.sandbox.TD_GATE_HINT_DISMISS_MS = 25;
+    sbH.sandbox.window.globalMountTripDesignerView(sbH.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); }); // mount armed the timer
+    const hint = sbH.canvas.querySelector('#td-gate-hint');
+    t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
+      'fresh plan: hint visible (no dismiss class yet)');
+    await new Promise(function (r) { setTimeout(r, 40); }); // past the dismiss window
+    t.assert(hint && hint.classList.contains('td-gate-hint-out'),
+      'hint auto-dismisses after the delay (dismiss class lands)');
+    // Re-arm (the Reset path calls tdArmGateHintDismiss): the class is
+    // cleared → hint re-shown → and a fresh timer dismisses it again.
+    sbH.sandbox.tdArmGateHintDismiss(sbH.canvas);
+    t.assert(hint && !hint.classList.contains('td-gate-hint-out'),
+      're-arming (Reset) re-shows the hint (dismiss class cleared)');
+    await new Promise(function (r) { setTimeout(r, 40); }); // past the re-armed window
+    t.assert(hint && hint.classList.contains('td-gate-hint-out'),
+      're-armed hint dismisses again after its own window');
+    // Static wiring: the dismiss const + helper exist, and resetDraft
+    // re-arms right after the banner flash.
+    t.assert(/var TD_GATE_HINT_DISMISS_MS = \d+/.test(mjsSrc) &&
+      /function tdArmGateHintDismiss[\s\S]*?TD_GATE_HINT_DISMISS_MS/.test(mjsSrc),
+      'dismiss delay const + the scheduling helper exist');
+    // (Comment sits between the two calls in resetDraft — relax the match;
+    // the exact 'tdFlashPresetsBanner(canvasEl);' suffix only occurs there.)
+    t.assert(/tdFlashPresetsBanner\(canvasEl\);\s*\n\s*\/\/[\s\S]*?tdArmGateHintDismiss\(canvasEl\);/.test(mjsSrc),
+      'resetDraft re-arms the hint right after the banner flash');
   });
 
   return tester.report();
