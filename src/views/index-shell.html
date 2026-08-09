@@ -1436,6 +1436,11 @@
     import '/js/widgets/PitchFullWidget.mjs';
     import '/js/widgets/PitchWidget.mjs';
     import '/js/widgets/JournalFullWidget.mjs';
+   /* Shared Trip Map Preview card (extracted from TripDesignerView so the
+        Active Trip can mount the same preview surface). Exposes
+        window.TripMapPreviewCard; MUST load BEFORE the views that consume
+        its TEMPLATE at module-eval time. */
+   <?!= include('src/components/TripMapPreviewCard.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

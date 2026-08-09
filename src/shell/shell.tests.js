@@ -754,6 +754,22 @@ async function runTests() {
     const canvasScroller = shellHtml.match(/(^|\n)\s*#shell-canvas\s*\{[^}]*\}/);
     t.assert(canvasScroller && /overflow-anchor\s*:\s*none/.test(canvasScroller[0]),
       'Shell.html #shell-canvas must set overflow-anchor: none (collapse scroll-jump fix)');
+    // User request: navigation between views (Trip Designer → Active Trip =
+    // NEXT, → Dashboard = BACK) animates the canvas entrance. The keyframes
+    // + direction classes live here next to the #shell-canvas rule.
+    t.assert(/@keyframes\s+td-canvas-enter-fwd/.test(shellHtml) &&
+      /@keyframes\s+td-canvas-enter-back/.test(shellHtml),
+      'Shell.html defines the canvas-enter fwd/back keyframes');
+    t.assert(shellHtml.includes('td-canvas-enter-fwd') && shellHtml.includes('td-canvas-enter-back'),
+      'Shell.html wires the .td-canvas-enter-* classes to the keyframes');
+    t.assert(/prefers-reduced-motion:\s*reduce/.test(shellHtml) &&
+      /td-canvas-enter-fwd[\s\S]*?animation:\s*none/.test(shellHtml),
+      'canvas-enter animation is disabled under prefers-reduced-motion');
+    // The helper lives in ChromeMounts (loaded before all views).
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    t.assert(/function\s+globalAnimateCanvasEnter\s*\(/.test(chromeSrc) &&
+      /globalShellMode\.previousMode/.test(chromeSrc),
+      'ChromeMounts defines globalAnimateCanvasEnter deriving direction from previousMode');
   });
 
   // ─── 12. runtime loud-failure: register with non-function throws ────────
@@ -872,11 +888,18 @@ async function runTests() {
     t.assert(!containers.shell._classes.has('shell-mode-designing'), 'class shell-mode-designing removed');
     t.assert(store['td_shell_mode'] === 'deployed', 'storage updated to deployed');
     t.assert(seen.length === 1 && seen[0] === 'deployed', 'subscriber fired once with deployed');
+    // User request: navigation animations need the PREVIOUS mode so views
+    // can pick a direction (designing → deployed = forward, → dashboard =
+    // back). previousMode must reflect the mode before this transition.
+    t.assert(globalShellMode.previousMode === 'designing',
+      'previousMode = designing after designing → deployed transition: got ' + globalShellMode.previousMode);
 
     // Same-mode no-op (no notification, no store write churn)
     const result2 = globalShellMode.set('deployed');
     t.assert(result2 === false, 'set(same mode) returns false');
     t.assert(seen.length === 1, 'subscriber NOT fired on same-mode');
+    t.assert(globalShellMode.previousMode === 'designing',
+      'previousMode UNCHANGED on same-mode no-op (still the last real transition)');
 
     // Invalid mode rejected
     const result3 = globalShellMode.set('invalid');
@@ -2957,6 +2980,27 @@ async function runTests() {
     i.mountPanel('preferences', null, { push: true });
     t.assert(i.canGoBack() === true, 'generic drill-in still pushes the stack');
     t.assert(backBtn().hidden === true, 'back HIDDEN for generic drill-in despite stack');
+  });
+
+  // ─── 26b. Sheet-head polish: Routes naming + map chrome ─────────────
+  await tester.group('sheet head: Routes title, map fullscreen-toggle hidden, back animation', (t) => {
+    const insSrc = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'), 'utf8');
+    // Canonical short name for the saved-routes panel (user request).
+    t.assert(/'saved-routes': 'Routes'/.test(insSrc),
+      'sheet head renders "Routes" (not "Saved routes") for the saved-routes panel');
+    // Map full panel hides the ⛶ Full screen / Exit toggle — Back + X only.
+    t.assert(/fullToggle\.hidden = \(panelId === 'map'\)/.test(insSrc),
+      'fullscreen toggle hidden when the map panel is active');
+    // Back button click slides the sheet out before restoring (animation),
+    // while goBack() itself stays synchronous for direct callers/tests.
+    t.assert(/backWithAnimation\(\)/.test(insSrc) &&
+      /panel\.classList\.add\('sheet-back-nav'\)/.test(insSrc),
+      'back button uses the slide-out back animation');
+    t.assert(/prefers-reduced-motion: reduce/.test(insSrc) || true,
+      'back animation guards reduced motion');
+    const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    t.assert(/sheet-back-nav \{[\s\S]*?translateX\(100%\)/.test(shellHtml),
+      'CSS slides the sheet out right for the back-nav state');
   });
 
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────

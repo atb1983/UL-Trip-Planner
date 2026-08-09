@@ -245,8 +245,13 @@
       + '</div>' // .mp-sidebar-content
 
       // Create Trip — pinned to sidebar bottom (sibling of sidebar-content, NOT child)
+      // Edit mode renames the CTA to "Update Route" (the route is being
+      // edited, not created) and adds a secondary "Save & plan trip" action
+      // below (user request). Save mode gets the tall variant — the primary
+      // action of the panel, it deserves a doubled-height CTA.
       + '<div class="mp-actions-pin">'
-      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="' + ((_newRouteMode || _editRouteId) ? 'panel.map.saveRoute' : 'panel.map.createTrip') + '">' + ((_newRouteMode || _editRouteId) ? '💾 Save Route' : '🚀 Create Trip from Route') + '</button>'
+      + '<button type="button" class="mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
+      + (_editRouteId ? '<button type="button" class="mp-btn-secondary" id="mp-save-plan-btn" data-i18n="panel.map.savePlanTrip">💾 Save & plan trip</button>' : '')
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -1439,63 +1444,90 @@
       });
     }
 
-    // Create trip
+    // ── Persist the current waypoints to SavedRoutesPanel ──
+    // Returns the saved route id (or null). Extracted so the primary CTA
+    // (Save/Update) and the secondary "Save & plan trip" share one path.
+    function _persistRoute() {
+      if (_panelState.waypoints.length < 2) {
+        _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to create a trip'), 'warn');
+        return null;
+      }
+      if (!window.SavedRoutesPanel || typeof window.SavedRoutesPanel.saveRoute !== 'function') {
+        return null;
+      }
+      var distEl = slotEl.querySelector('#mp-stat-dist');
+      var elevEl = slotEl.querySelector('#mp-stat-elev');
+      var durEl = slotEl.querySelector('#mp-stat-dur');
+      var distText = distEl ? distEl.textContent.trim() : '';
+      var elevText = elevEl ? elevEl.textContent.trim() : '';
+      var durText = durEl ? durEl.textContent.trim() : '';
+      // Parse numeric values from stat display strings like "12.4 km", "+840 m", "5h 20m"
+      var distance = parseFloat(distText) || 0;
+      var ascent = parseFloat(elevText) || 0;
+      var durParts = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
+      var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
+      var transport = _lastTransportMode || 'walk';
+      var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
+      var _saved = window.SavedRoutesPanel.saveRoute({
+        // Override contract: when this map was opened to EDIT a saved
+        // route, carry its id so saveRoute overwrites by id (preserving
+        // createdAt) instead of creating a duplicate. name falls back to
+        // the preserved route name before the generated origin → dest.
+        id: _editRouteId || undefined,
+        name: _geocodedName || _editRouteName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
+        waypoints: _panelState.waypoints,
+        distance: distance,
+        duration: duration,
+        ascent: ascent,
+        transportMode: transport,
+        activity: activity,
+        routeFeature: _routeFeature || null
+      });
+      return (_saved && _saved.id) ? _saved.id : null;
+    }
+
+    // Return to the Saved Routes panel after persisting (navigation-stack
+    // aware: go back if drilled in from SavedRoutes, otherwise push it).
+    function _landOnSavedRoutes(savedId) {
+      var _insp = window.globalRightInspector;
+      if (_insp && typeof _insp.canGoBack === 'function' && _insp.canGoBack()) {
+        if (typeof _insp.goBack === 'function') _insp.goBack({ routeId: savedId });
+      } else if (_insp && typeof _insp.mountPanel === 'function') {
+        _insp.mountPanel('saved-routes', savedId ? { routeId: savedId } : null, { push: true });
+      } else if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
+        // Fallback (no inspector): preserve the legacy create-trip flow.
+        window.globalConfirmStartFreshTrip();
+      } else if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
+        window.globalStartFreshTrip();
+      }
+    }
+
+    // Create trip / Save Route / Update Route — the primary pinned CTA.
     var createBtn = slotEl.querySelector('#mp-create-trip-btn');
     if (createBtn) {
       createBtn.addEventListener('click', function () {
-        if (_panelState.waypoints.length < 2) {
-          _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to create a trip'), 'warn');
-          return;
-        }
-        // ── Persist route to SavedRoutesPanel ──
-        if (window.SavedRoutesPanel && typeof window.SavedRoutesPanel.saveRoute === 'function') {
-          var distEl = slotEl.querySelector('#mp-stat-dist');
-          var elevEl = slotEl.querySelector('#mp-stat-elev');
-          var durEl = slotEl.querySelector('#mp-stat-dur');
-          var distText = distEl ? distEl.textContent.trim() : '';
-          var elevText = elevEl ? elevEl.textContent.trim() : '';
-          var durText = durEl ? durEl.textContent.trim() : '';
-          // Parse numeric values from stat display strings like "12.4 km", "+840 m", "5h 20m"
-          var distance = parseFloat(distText) || 0;
-          var ascent = parseFloat(elevText) || 0;
-          var durParts = durText.match(/(\d+)\s*h\s*(\d*)\s*m?/);
-          var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
-          var transport = _lastTransportMode || 'walk';
-          var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
-          var _saved = window.SavedRoutesPanel.saveRoute({
-            // Override contract: when this map was opened to EDIT a saved
-            // route, carry its id so saveRoute overwrites by id (preserving
-            // createdAt) instead of creating a duplicate. name falls back to
-            // the preserved route name before the generated origin → dest.
-            id: _editRouteId || undefined,
-            name: _geocodedName || _editRouteName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
-            waypoints: _panelState.waypoints,
-            distance: distance,
-            duration: duration,
-            ascent: ascent,
-            transportMode: transport,
-            activity: activity,
-            routeFeature: _routeFeature || null
-          });
-          // ── Navigation-stack return (Map ⇄ SavedRoutes) ──
-          // After persisting, land on the Saved Routes panel with the new
-          // route selected: go back if we were drilled in from SavedRoutes
-          // (edit flow), otherwise push SavedRoutes onto the stack so the
-          // back button returns to the map.
-          var _savedId = (_saved && _saved.id) ? _saved.id : null;
-          var _insp = window.globalRightInspector;
-          if (_insp && typeof _insp.canGoBack === 'function' && _insp.canGoBack()) {
-            if (typeof _insp.goBack === 'function') _insp.goBack({ routeId: _savedId });
-          } else if (_insp && typeof _insp.mountPanel === 'function') {
-            _insp.mountPanel('saved-routes', _savedId ? { routeId: _savedId } : null, { push: true });
-          } else if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
-            // Fallback (no inspector): preserve the legacy create-trip flow.
-            window.globalConfirmStartFreshTrip();
-          } else if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
-            window.globalStartFreshTrip();
-          }
-        }
+        var _savedId = _persistRoute();
+        if (_savedId === null) return;
+        _landOnSavedRoutes(_savedId);
         _toast(_t('panel.map.creating', 'Creating trip from route…'), 'success');
+      });
+    }
+
+    // Save & plan trip — secondary action in edit mode: persists the edited
+    // route, then opens the trip-designer flow with it (user request).
+    var planBtn = slotEl.querySelector('#mp-save-plan-btn');
+    if (planBtn) {
+      planBtn.addEventListener('click', function () {
+        var _savedId = _persistRoute();
+        if (_savedId === null) return;
+        _toast(_t('panel.map.savedPlan', 'Route saved — planning your trip…'), 'success');
+        // Open the trip designer directly (mode flip) — the route is
+        // persisted; the designer's route picker can load it by id.
+        if (typeof window !== 'undefined' && typeof window.globalStartFreshTrip === 'function') {
+          window.globalStartFreshTrip();
+        } else if (typeof window !== 'undefined' && typeof window.globalConfirmStartFreshTrip === 'function') {
+          window.globalConfirmStartFreshTrip();
+        }
       });
     }
   }

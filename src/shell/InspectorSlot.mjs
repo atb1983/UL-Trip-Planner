@@ -341,9 +341,12 @@ export class InspectorSlot {
       btn.addEventListener('click', () => this.close());
     });
 
-    // Bind back button → navigation-stack goBack
+    // Bind back button → navigation-stack goBack. Slides the sheet out to
+    // the right first (sheet-back-nav), swaps the panel, then slides back in
+    // — a real "back" nav animation instead of an instant content swap.
+    // goBack() itself stays synchronous so tests/direct callers are unchanged.
     const backBtn = c.querySelector('[data-sheet-back]');
-    if (backBtn) backBtn.addEventListener('click', () => this.goBack());
+    if (backBtn) backBtn.addEventListener('click', () => this.backWithAnimation());
 
     // Bind fullscreen toggle button
     const wrapper = c.querySelector('.rail-sheet-wrapper');
@@ -445,6 +448,10 @@ export class InspectorSlot {
       // WidgetRegistry name. Falls back to the prettified panelId.
       const TITLES = {
         'TipsFull': "Today's Tips",
+        // Canonical short name (user request): the rail + panel headers
+        // already say "Routes"; the sheet head must match, not echo the
+        // legacy "Saved routes" wording.
+        'saved-routes': 'Routes',
       };
 
       if (iconEl) iconEl.textContent = ICONS[panelId]
@@ -459,6 +466,13 @@ export class InspectorSlot {
           return (meta && meta.icon) ? meta.icon : null;
         })()
         || '📋';
+
+      // Map full panel: the fullscreen toggle (⛶ Full screen / Exit) is
+      // redundant inside the map's own fullscreen drill-in — the user
+      // navigates with Back (←) + X instead (user request). Hide it for
+      // the map panel only; every other panel keeps the toggle.
+      const fullToggle = c.querySelector('[data-sheet-fullscreen]');
+      if (fullToggle) fullToggle.hidden = (panelId === 'map');
       if (textEl) textEl.textContent = TITLES[panelId]
         || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
@@ -470,6 +484,31 @@ export class InspectorSlot {
     this.open();
     this._syncBackButton(c);
     return true;
+  }
+
+  /**
+   * Back-button click path: slide the sheet out right (back-nav cue), then
+   * restore the previous panel and slide back in. Falls back to a plain
+   * goBack() when there's nothing to animate (reduced motion, no panel).
+   */
+  backWithAnimation() {
+    const c = this.container;
+    const panel = c && c.querySelector('.rail-sheet-panel');
+    const reduceMotion = (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!panel || reduceMotion || this._navStack.length === 0) {
+      this.goBack();
+      return;
+    }
+    const self = this;
+    panel.classList.add('sheet-back-nav');
+    // Wait out the 0.3s slide (matches the .rail-sheet-panel transition)
+    // so the content swap happens off-screen, then slide the restored
+    // panel back in by removing the class.
+    setTimeout(function () {
+      self.goBack();
+      panel.classList.remove('sheet-back-nav');
+    }, 300);
   }
 
   /**

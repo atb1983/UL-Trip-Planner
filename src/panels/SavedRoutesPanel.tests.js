@@ -220,6 +220,100 @@ async function runTests() {
       'moreActions + selected i18n keys present');
   });
 
+  await tester.group('SavedRoutesPanel: header integrated into the rail sheet head', (t) => {
+    // When mounted inside the inspector sheet, the panel skips its in-body
+    // .sr-header (the sheet head already carries title + actions) — saves a
+    // header row and avoids duplicated "Routes" text (user request).
+    t.assert(/function _hasSheetHead/.test(mjsSrc),
+      'sheet-head detection helper present');
+    t.assert(/function _syncSheetHead/.test(mjsSrc),
+      'sheet-head sync helper present');
+    t.assert(/if \(_hasSheetHead\(\)\) return '';/.test(mjsSrc),
+      'in-body header skipped when a sheet head exists');
+    t.assert(/sheet-title-text/.test(mjsSrc) && /sheet-title-sub/.test(mjsSrc),
+      'sheet head title + count sub populated from the panel');
+    t.assert(/actions\.querySelector\('#sr-new-btn'\)/.test(mjsSrc),
+      'New Route button injected into the sheet head actions');
+    t.assert(/insertBefore\(btn, closeBtn \|\| null\)/.test(mjsSrc),
+      'New Route button inserted before the sheet close button');
+    // Unmount removes the injected button so it can't leak into other panels.
+    t.assert(/parentNode\.classList[\s\S]*?contains\('actions'\)[\s\S]*?removeChild\(injected\)/.test(mjsSrc),
+      'unmount removes the injected head button');
+    // Standalone mounts (no sheet head) keep the in-body header fallback.
+    t.assert(/var total = routes \? routes\.length : 0;[\s\S]*?sr-header/.test(mjsSrc),
+      'in-body header fallback retained for standalone mounts');
+    // Condensed view: the in-body .panel-condensed-header (title + count)
+    // duplicates the sheet head "Routes · N routes", so it is skipped with
+    // the same guard instead of echoing the sheet title twice.
+    t.assert(/!_hasSheetHead\(\)[\s\S]*?panel-condensed-header/.test(mjsSrc),
+      'condensed in-body header skipped when a sheet head exists');
+  });
+
+  await tester.group('SavedRoutesPanel: Elevation Profile collapses by default (header toggle)', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    // Markup: chart hidden behind a real <button> header with a chevron,
+    // collapsed class set at build time, aria-expanded + aria-controls.
+    t.assert(/class="sr-elev-wrap collapsed"/.test(mjsSrc),
+      'elevation card builds collapsed by default');
+    t.assert(/sr-elev-wrap-header/.test(mjsSrc) && /type="button"/.test(mjsSrc),
+      'header is a real <button> (native keyboard toggle)');
+    t.assert(/aria-expanded="false"[^>]*aria-controls/.test(mjsSrc)
+      || /aria-controls="[^"]+"[^>]*aria-expanded="false"/.test(mjsSrc),
+      'header exposes aria-expanded=false + aria-controls');
+    t.assert(/sr-elev-chev/.test(mjsSrc) && /sr-elev-minmax/.test(mjsSrc),
+      'chevron indicator + min/max/gain readout present in the header');
+    // Wiring: click toggles .collapsed off + aria-expanded=true.
+    t.assert(/classList\.toggle\('collapsed'\) === false/.test(mjsSrc)
+      && /setAttribute\('aria-expanded', String\(open\)\)/.test(mjsSrc),
+      'header click opens the chart and syncs aria-expanded');
+    // CSS: chart hidden while .collapsed; chevron rotates when open.
+    t.assert(/\.sr-elev-wrap\.collapsed \.sr-elev-chart \{ display: none/.test(cssSrc)
+      || /\.sr-elev-wrap\.collapsed \.sr-elev-chart\{display:none/.test(cssSrc),
+      'CSS hides the chart while collapsed (visible only on demand)');
+    t.assert(/sr-elev-chev/.test(cssSrc),
+      'chevron rotation CSS present');
+    // i18n: toggle label in EN + ES.
+    t.assert(/'panel\.savedRoutes\.elevationToggle': 'Toggle elevation profile'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.elevationToggle': 'Alternar perfil de elevación'/.test(i18nSrc),
+      'elevationToggle i18n key in EN + ES');
+  });
+
+  await tester.group('route preview map has locate-me + zoom-to-waypoints tools', (t) => {
+    const cssSrc = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    // Markup: the two toolbar buttons ride the .sr-map (only in the real
+    // map branch — the no-waypoints fallback stays plain).
+    t.assert(/class="sr-map-tools"/.test(mjsSrc)
+      && /id="sr-map-locate"/.test(mjsSrc)
+      && /id="sr-map-fit"/.test(mjsSrc),
+      'preview map markup includes the locate-me + zoom-to-waypoints toolbar');
+    // The buttons carry the panel's _t() aria-labels (not static English),
+    // following the elevationToggle/overflow-menu i18n pattern.
+    t.assert(/aria-label="' \+ _t\('panel\.savedRoutes\.mapLocate'/.test(mjsSrc)
+      && /aria-label="' \+ _t\('panel\.savedRoutes\.mapFit'/.test(mjsSrc),
+      'toolbar buttons use the _t() aria-label pattern (EN/ES)');
+    // The fit button reads the CURRENT route group off the map instance,
+    // never a stale captured closure.
+    t.assert(/mi\._srPreviewGroup/.test(mjsSrc),
+      'fit button reads mi._srPreviewGroup (no stale closure on route redraw)');
+    // Wiring: _wirePreviewMapTools binds both buttons against the inline map.
+    t.assert(/function _wirePreviewMapTools\(mi, group\)/.test(mjsSrc)
+      && /sr-map-locate/.test(mjsSrc) && /sr-map-fit/.test(mjsSrc),
+      'map tools wired (locate → setView, fit → fitBounds on the route group)');
+    // CSS: toolbar overlays top-right; buttons are 30px round targets.
+    t.assert(/\.sr-map-tools \{[^}]*?position: absolute;[^}]*?top: 10px;[^}]*?right: 10px/.test(cssSrc),
+      'toolbar CSS overlays the map top-right');
+    t.assert(/\.sr-map-tool \{[^}]*?width: 30px;[^}]*?height: 30px/.test(cssSrc),
+      'tool buttons are 30px touch-sized targets');
+    // i18n: both aria-labels declared EN + ES.
+    const i18nSrc = fs.readFileSync(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.mapLocate': 'Center on my location'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.mapLocate': 'Centrar en mi ubicación'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.mapFit': 'Zoom to route waypoints'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.mapFit': 'Acercar a los waypoints de la ruta'/.test(i18nSrc),
+      'mapLocate + mapFit i18n keys present in EN and ES');
+  });
+
   await tester.group('saveRoute persists the route to localStorage', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

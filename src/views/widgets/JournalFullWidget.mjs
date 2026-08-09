@@ -124,7 +124,21 @@
       '.jf-entry-text { font-size:11px;line-height:1.5;color:var(--text-secondary,#94a3b8); }' +
       '.jf-entry-text strong { color:var(--text-primary,#f8fafc); }' +
       '.jf-empty { font-size:11px;color:var(--text-tertiary,#64748b);padding:10px 0;text-align:center; }' +
-      '.jf-empty strong { color:var(--text-secondary,#94a3b8); }';
+      '.jf-empty strong { color:var(--text-secondary,#94a3b8); }' +
+      // Trip Log (structured ratings)
+      '.jf-log-fields { display:flex;flex-direction:column;gap:6px;margin-bottom:10px; }' +
+      '.jf-log-row { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px; }' +
+      '.jf-log-label { font-size:8.5px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px; }' +
+      '.jf-log-chips { display:inline-flex;gap:3px; }' +
+      '.jf-rate-chip { width:22px;height:20px;padding:0;border-radius:5px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.12s; }' +
+      '.jf-rate-chip:hover { border-color:rgba(255,255,255,0.2);color:var(--text-primary,#f8fafc); }' +
+      '.jf-rate-chip.active { background:rgba(6,182,212,0.16);border-color:rgba(6,182,212,0.45);color:var(--accent,#06b6d4);box-shadow:0 0 6px rgba(6,182,212,0.2); }' +
+      // Ratings strip inside timeline entries
+      '.jf-ratings { display:flex;flex-wrap:wrap;gap:4px 9px;margin:5px 0 2px; }' +
+      '.jf-rating { display:inline-flex;align-items:center;gap:4px;font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;text-transform:uppercase; }' +
+      '.jf-rating-dots { display:inline-flex;gap:2px; }' +
+      '.jf-rating-dots i { width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.15); }' +
+      '.jf-rating-dots i.on { background:var(--accent,#06b6d4); }';
 
     var styleEl = document.createElement('style');
     styleEl.textContent = css;
@@ -136,6 +150,41 @@
 
   var MOODS = ['🤩', '😊', '😐', '😴', '😤'];
 
+  // Trip Log structured fields (mirrors JournalService's trip-log shape:
+  // vibe, comfort, forecast accuracy, gear, terrain, navigation). Each
+  // entry can carry an optional `ratings` object { key: 1..5 }.
+  var LOG_FIELDS = [
+    { key: 'vibe',     label: 'Vibe' },
+    { key: 'comfort',  label: 'Comfort' },
+    { key: 'forecast', label: 'Forecast' },
+    { key: 'gear',     label: 'Gear' },
+    { key: 'terrain',  label: 'Terrain' },
+    { key: 'nav',      label: 'Nav' }
+  ];
+
+  function _ratingDots(v) {
+    var s = '';
+    for (var di = 0; di < 5; di++) {
+      s += '<i' + (di < v ? ' class="on"' : '') + '></i>';
+    }
+    return s;
+  }
+
+  function _buildRatingsStrip(note) {
+    if (!note || !note.ratings) return '';
+    var out = '<div class="jf-ratings">';
+    for (var i = 0; i < LOG_FIELDS.length; i++) {
+      var f = LOG_FIELDS[i];
+      var v = note.ratings[f.key];
+      if (v >= 1 && v <= 5) {
+        out += '<span class="jf-rating" title="' + f.label + ': ' + v + '/5">' +
+          '<span>' + f.label + '</span><span class="jf-rating-dots">' + _ratingDots(v) + '</span></span>';
+      }
+    }
+    out += '</div>';
+    return out;
+  }
+
   function _buildEntryHtml(note) {
     var mood = note.mood || '😊';
     return '<div class="jf-entry">' +
@@ -143,8 +192,40 @@
         '<span class="jf-entry-mood">' + mood + '</span>' +
         '<span class="jf-entry-time">' + _esc(_formatTime(note.createdAt)) + '</span>' +
       '</div>' +
+      _buildRatingsStrip(note) +
       '<div class="jf-entry-text">' + _esc(note.text || '') + '</div>' +
     '</div>';
+  }
+
+  function _buildLogRow(field) {
+    var chips = '';
+    for (var c = 1; c <= 5; c++) {
+      chips += '<button type="button" class="jf-rate-chip" data-jf-rate="' + c + '" aria-pressed="false" role="radio" aria-checked="false" title="' + field.label + ' ' + c + '/5">' + c + '</button>';
+    }
+    return '<div class="jf-log-row" data-jf-field="' + field.key + '">' +
+      '<span class="jf-log-label">' + field.label + '</span>' +
+      '<span class="jf-log-chips" role="radiogroup" aria-label="' + field.label + '">' + chips + '</span>' +
+    '</div>';
+  }
+
+  function _buildLogCardHtml() {
+    var rows = '';
+    for (var i = 0; i < LOG_FIELDS.length; i++) rows += _buildLogRow(LOG_FIELDS[i]);
+    return '' +
+      '<div class="jf-card" id="jf-log-card">' +
+        '<div class="jf-head">' +
+          '<div class="jf-head-l">' +
+            '<span class="jf-head-icon">📊</span>' +
+            '<span class="jf-head-title">Trip Log</span>' +
+          '</div>' +
+          '<span class="jf-chip">Rate your day</span>' +
+        '</div>' +
+        '<div class="jf-log-fields" id="jf-log-fields">' + rows + '</div>' +
+        '<div class="jf-input-row">' +
+          '<input type="text" class="jf-input" id="jf-log-note" placeholder="💬 Day note (optional)…" autocomplete="off">' +
+          '<button type="button" class="jf-add-btn" id="jf-log-save">💾 Save log</button>' +
+        '</div>' +
+      '</div>';
   }
 
   function _buildEntriesHtml(notes, filterFn) {
@@ -237,6 +318,9 @@
         '</div>' +
       '</div>' +
 
+      // ── Trip Log (structured ratings) ──────────────
+      _buildLogCardHtml() +
+
       // ── Today's Notes ──────────────────────────────
       '<div class="jf-card">' +
         '<div class="jf-head">' +
@@ -286,6 +370,66 @@
         return MOODS[idx] || '😊';
       }
       return '😊';
+    }
+
+    // ── Trip Log wiring ───────────────────────────────
+    var logFields = panel.querySelector('#jf-log-fields');
+    var logSave = panel.querySelector('#jf-log-save');
+    var logNote = panel.querySelector('#jf-log-note');
+
+    if (logFields) {
+      // Rating chips: single-select within each row (radio semantics).
+      logFields.addEventListener('click', function (e) {
+        var chip = e.target && e.target.closest ? e.target.closest('.jf-rate-chip') : null;
+        if (!chip) return;
+        var row = chip.parentNode;
+        var siblings = row.querySelectorAll('.jf-rate-chip');
+        for (var si = 0; si < siblings.length; si++) {
+          siblings[si].classList.remove('active');
+          siblings[si].setAttribute('aria-checked', 'false');
+          siblings[si].setAttribute('aria-pressed', 'false');
+        }
+        chip.classList.add('active');
+        chip.setAttribute('aria-checked', 'true');
+        chip.setAttribute('aria-pressed', 'true');
+      });
+    }
+
+    if (logSave && logFields) {
+      function saveLog() {
+        var ratings = {};
+        var rows = logFields.querySelectorAll('.jf-log-row');
+        for (var ri = 0; ri < rows.length; ri++) {
+          var activeChip = rows[ri].querySelector('.jf-rate-chip.active');
+          if (activeChip) {
+            var fieldKey = rows[ri].getAttribute('data-jf-field');
+            ratings[fieldKey] = parseInt(activeChip.getAttribute('data-jf-rate'), 10) || 0;
+          }
+        }
+        var hasAny = Object.keys(ratings).length > 0;
+        var note = logNote ? logNote.value.trim() : '';
+        if (!hasAny && !note) return;
+        var allNotes = _getNotes();
+        allNotes.push({
+          text: note || 'Day log',
+          createdAt: new Date().toISOString(),
+          mood: getActiveMood(),
+          log: true,
+          ratings: hasAny ? ratings : null
+        });
+        _saveNotes(allNotes);
+        slotEl.innerHTML = '';
+        mountJournalFull(slotEl, props);
+      }
+      logSave.addEventListener('click', saveLog);
+      if (logNote) {
+        logNote.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            saveLog();
+          }
+        });
+      }
     }
 
     function saveNote() {

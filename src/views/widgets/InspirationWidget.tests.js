@@ -78,7 +78,12 @@ function buildSandbox(options) {
   const callbacks = [];
   const timers = [];
   const baseWidget = {
-    header: () => '<header>Inspiration</header>',
+    // Mirror the real BaseWidget.header: metaHtml (e.g. the ⚙ settings button)
+    // is appended after the title, so the slot markup exposes it to tests.
+    header: (emoji, title, meta, opts) => {
+      const metaHtml = (opts && opts.metaHtml) ? opts.metaHtml : (meta ? '<span>' + meta + '</span>' : '');
+      return '<header>' + title + metaHtml + '</header>';
+    },
     container: (content, classes) => '<section class="' + classes + '">' + content + '</section>'
   };
   const win = {
@@ -113,6 +118,10 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('static loading lifecycle contract', (t) => {
+    t.assert(/insp-settings-btn\{display:inline-flex/.test(source),
+      'settings button styles exist (26px icon button)');
+    t.assert(/grid-template-columns:minmax\(0,1fr\) auto/.test(source),
+      'hero content uses the two-column wide layout for the grid-span-2 slot');
     t.assert(/function _buildLoadingMarkup\(\)/.test(source),
       'a dedicated loading shell exists');
     t.assert(/if \(canGenerate\) \{[\s\S]+?slotEl\.innerHTML = _buildLoadingMarkup\(\)/.test(source),
@@ -186,6 +195,45 @@ async function runTests() {
 
     t.assert(slot._innerHTML.includes('The Cairngorms'), 'canonical choice is rendered');
     t.assert(!slot._innerHTML.includes('insp-loading'), 'loading shell is removed after the result');
+    t.assert(slot._innerHTML.includes('insp-cta-row'), 'CTA sits in the two-column .insp-cta-row wrapper');
+    t.assert(slot._innerHTML.includes('Create plan'), 'local trips use the "Create plan" CTA (renamed from Explore Nearby)');
+    t.assert(!slot._innerHTML.includes('Explore Nearby'), 'old "Explore Nearby" label is gone');
+  });
+
+  await tester.group('moon-themed choice gets the night-sky treatment', (t) => {
+    const { sandbox, callbacks } = buildSandbox();
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot);
+    callbacks[0]({
+      badge: '🌕 FULL MOON — NIGHT HIKE',
+      text: 'Moonlit <span class="insp-highlight-loc">Yosemite</span> night hike.',
+      place: { name: 'Yosemite', lat: 37, lon: -119 },
+      activity: 'Hiking 🏔️',
+      time: '1',
+      img: 'https://images.unsplash.com/moon.jpg'
+    });
+
+    // The canonical render swaps the loading shell class to .insp-hero and
+    // appends the night variant — the glass overlay must apply (TODO: dark-sky bg).
+    const nightSwap = /hero\.className\s*=\s*['"]insp-hero(\s+insp-hero-night)?['"]/.test(source);
+    t.assert(nightSwap, 'render swaps the shell class to .insp-hero (+ optional night variant)');
+    t.assert(/insp-hero-night/.test(source), 'night-sky variant class is defined');
+    t.assert(/MOON\/i/.test(source), 'night variant keys off the MOON badge');
+    t.assert(/background:linear-gradient\(180deg,rgba\(9,11,32/.test(source),
+      'night overlay uses the deep-indigo dark-sky scrim');
+  });
+
+  await tester.group('settings button opens the inspiration-config right panel', (t) => {
+    const { sandbox } = buildSandbox({ noGenerator: true });
+    const slot = buildSlot();
+    sandbox.window.mountInspirationWidget(slot, {
+      data: { tag: 'Saved', title: 'Known place', sub: 'Use the saved idea.', emoji: '🌍' }
+    });
+    t.assert(slot._innerHTML.includes('id="insp-settings-btn"'), 'widget header renders the ⚙ settings button');
+    t.assert(/globalRightInspector\.mountPanel\(['"]inspiration-config['"]\)/.test(source),
+      'settings click routes to the inspiration-config right panel');
+    t.assert(/data-i18n-aria-label="widget\.inspiration\.settings"/.test(source),
+      'settings button has a translatable accessible label');
   });
 
   await tester.group('old mount callback cannot repaint a remounted widget', (t) => {

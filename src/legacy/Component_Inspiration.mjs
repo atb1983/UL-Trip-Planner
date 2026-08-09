@@ -258,7 +258,7 @@ export const InspirationComponent = {
           </div>
           ${isActionable ? '<button class="insp-cta-btn" type="button">PLAN THIS →</button>' : ''}
           <div class="insp-card-actions">
-            <button type="button" class="insp-card-action-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration');">⚙</button>
+            <button type="button" class="insp-card-action-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if(window.globalRightInspector&&window.globalRightInspector.mountPanel)window.globalRightInspector.mountPanel('inspiration-config'); else if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration');">⚙</button>
             <button type="button" class="insp-card-action-btn" aria-label="Refresh inspiration" title="Re-roll ideas" onclick="event.stopPropagation(); if(window.globalRefreshInspiration)window.globalRefreshInspiration(event);">🔄</button>
           </div>
         </div>

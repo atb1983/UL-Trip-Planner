@@ -46,10 +46,11 @@
  * MAP PREVIEW CLICK-TO-EXPAND: the live preview is the shared
  * #map-view-modal singleton mounted inline. Clicking it (or the ⛶
  * affordance) moves that SAME modal to <body> as a fullscreen READ-ONLY
- * overlay (.sl-map-expanded — editing chrome hidden), with an injected
- * close button + Escape handling; collapsing re-parents the modal back
- * into #map-inline-container and re-sizes it. One map, two containers —
- * no second Leaflet boot.
+ * overlay (.sl-map-expanded — editing chrome hidden). The modal's own
+ * header ✕ (#map-view-close) collapses it (capture listener routes the
+ * close through the picker's cleanup), Escape works too; collapsing
+ * re-parents the modal back into #map-inline-container and re-sizes it.
+ * One map, two containers — no second Leaflet boot.
  *
  * NOTE: no `import`/`export` statements — GAS include-pipeline gotcha.
  */
@@ -487,8 +488,8 @@
     // <body> as a fullscreen read-only overlay (.sl-map-expanded);
     // collapsing moves it back. One map, two containers.
     var expanded = false;
-    var expandCloseBtn = null;
     var expandKeydownBound = false;
+    var expandCloseClickBound = false;
 
     /** Mirror of globalOpenMapView's fullscreen-restore branch: re-parent
      *  the shared modal to <body> and clear the inline styles so its base
@@ -558,6 +559,21 @@
       }
     }
 
+    /** The modal's own header ✕ (#map-view-close) collapses the overlay
+     *  while it is expanded. Capture-phase + stopPropagation so MapView's
+     *  bubble handler never runs (collapsePreviewMap is the single close
+     *  path here — it re-parents + strips fullscreen styles). */
+    function onExpandCloseClick(e) {
+      if (!expanded) return;
+      var closeBtn = document.getElementById('map-view-close');
+      if (!closeBtn) return;
+      if (e.target === closeBtn || (closeBtn.contains && closeBtn.contains(e.target))) {
+        e.preventDefault();
+        e.stopPropagation();
+        collapsePreviewMap();
+      }
+    }
+
     function expandPreviewMap() {
       if (expanded) return;
       if (state.lat == null || state.lon == null) return;
@@ -569,28 +585,25 @@
       expanded = true;
       mEl.classList.add('sl-map-expanded');
       mEl.classList.remove('hidden');
-      // Injected close button — the shared modal has none in fullscreen.
-      // Focus moves to it so keyboard users land in the overlay.
-      if (!mEl.querySelector('.sl-map-expand-close')) {
-        var closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.className = 'sl-map-expand-close';
-        closeBtn.setAttribute('aria-label', 'Close expanded map');
-        closeBtn.textContent = '✕';
-        closeBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          collapsePreviewMap();
-        });
-        var panel = mEl.querySelector('.map-panel') || mEl;
-        panel.appendChild(closeBtn);
-        expandCloseBtn = closeBtn;
-      }
+      // No injected close button (user request): the shared modal's own
+      // header ✕ (#map-view-close) is visible in this fullscreen state —
+      // clicking it routes through the capture listener below so the
+      // picker's collapse cleanup still runs. Focus the native ✕ so
+      // keyboard users land in the overlay.
       if (!expandKeydownBound) {
         document.addEventListener('keydown', onExpandKeydown, true);
         expandKeydownBound = true;
       }
-      if (expandCloseBtn && typeof expandCloseBtn.focus === 'function') {
-        try { expandCloseBtn.focus(); } catch (_) {}
+      if (!expandCloseClickBound) {
+        // Capture-phase: run BEFORE MapView.html's own #map-view-close
+        // handler (bubble) so collapsePreviewMap() is the single close path
+        // while this overlay is open — no double re-parenting.
+        document.addEventListener('click', onExpandCloseClick, true);
+        expandCloseClickBound = true;
+      }
+      var nativeClose = document.getElementById('map-view-close');
+      if (nativeClose && typeof nativeClose.focus === 'function') {
+        try { nativeClose.focus(); } catch (_) {}
       }
       // Leaflet needs a size refresh after the DOM move.
       setTimeout(function () {
@@ -609,10 +622,10 @@
         document.removeEventListener('keydown', onExpandKeydown, true);
         expandKeydownBound = false;
       }
-      if (expandCloseBtn && expandCloseBtn.parentNode) {
-        expandCloseBtn.parentNode.removeChild(expandCloseBtn);
+      if (expandCloseClickBound) {
+        document.removeEventListener('click', onExpandCloseClick, true);
+        expandCloseClickBound = false;
       }
-      expandCloseBtn = null;
       _collapseInlineMapStyles();
       // Restore focus to the preview's expand affordance (or the preview
       // itself when the map plugin is off and there is no ⛶ button).

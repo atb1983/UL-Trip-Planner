@@ -364,6 +364,43 @@ async function runTests() {
   t.assert(slotEl8._innerHTML.indexOf('After') !== -1, 'refresh() HTML contains new location name');
 
   // ── 9. HTML escaping ─────────────────────────────────────────────────
+  // ── 8b. Save/Update CTA contract ────────────────────────────────────
+  console.log('\n8b. Save/Update CTA + secondary action');
+  var mpSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  // Edit mode renames the CTA to "Update Route" (data-i18n + visible text).
+  t.assert(/panel\.map\.updateRoute/.test(mpSrc) && /'💾 Update Route'/.test(mpSrc),
+    'edit mode uses panel.map.updateRoute key + "Update Route" label');
+  // Save mode keeps "Save Route" with the tall (doubled-height) variant.
+  t.assert(/mp-btn-primary--tall/.test(mpSrc),
+    'Save/Update CTA gets the tall (doubled-height) variant');
+  // Secondary "Save & plan trip" action renders only in edit mode (the
+  // template emits it inside the _editRouteId ternary, nowhere else).
+  t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.savePlanTrip/.test(mpSrc),
+    'edit mode adds the secondary Save & plan trip button');
+  t.assert(/\(_editRouteId \? '<button type="button" class="mp-btn-secondary" id="mp-save-plan-btn"/.test(mpSrc),
+    'secondary button gated by the edit-mode ternary');
+  // The id appears once in the template markup + once in the querySelector
+  // binding — exactly two occurrences, no stray duplicates.
+  t.assert((mpSrc.match(/mp-save-plan-btn/g) || []).length === 2,
+    'secondary button id appears exactly twice (markup + binding)');
+  // Shared persist helper so both CTAs save exactly the same way.
+  t.assert(/function _persistRoute/.test(mpSrc) && /function _landOnSavedRoutes/.test(mpSrc),
+    'persist + land helpers extracted (single save path)');
+  // Read-only mounts never surface the save CTA's waypoint requirement in a
+  // blocking way — the persist helper guards waypoint count.
+  t.assert(/Add at least 2 waypoints to create a trip/.test(mpSrc),
+    'waypoint guard retained in persist helper');
+
+  var mpCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
+  t.assert(/\.mp-btn-primary--tall \{[\s\S]*?height: 64px/.test(mpCss),
+    'tall CTA CSS doubles the height (64px)');
+  t.assert(/\.mp-btn-secondary \{/.test(mpCss),
+    'secondary button CSS present');
+  t.assert(/radial-gradient\([^)]*#a78bfa/.test(mpCss) || /--violet/.test(mpCss),
+    'sidebar gets the violet color wash');
+  t.assert(/radial-gradient\([^)]*#06b6d4/.test(mpCss) || /--accent/.test(mpCss),
+    'header gets the cyan color wash');
+
   console.log('\n9. HTML escaping');
   var escWin = loadMapPanel();
   var escContent = escWin.MapPanel.getContent({ lat: 40.0, lon: -3.0, name: '<script>alert("xss")</script>' });

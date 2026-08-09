@@ -1,0 +1,435 @@
+/**
+ * TripMapPreviewCard.tests.js — Shared Trip Map Preview card suite.
+ * ==================================================================
+ * SimpleTester pattern (mirrors src/views/TripDesignerView.tests.js).
+ * Loads src/components/TripMapPreviewCard.mjs via vm.runInContext with a
+ * minimal DOM mock (the module queries #td-canvas-map-card + its children
+ * by id / data-bind), then exercises:
+ *
+ *   1. TEMPLATE structure (ids + i18n keys + both route-detail layers)
+ *   2. refresh: empty-state guidance (no origin)
+ *   3. refresh: origin pin mode
+ *   4. refresh: loaded-route mode (SVG fallback, no window.L)
+ *   5. refresh: route with <2 coordinate waypoints falls back to origin
+ *   6. refreshRouteDetails fills the saved-route details strip
+ *   7. initRouteMap: no Leaflet → false; live map init + fitBounds
+ *   8. initRouteMap: teardown removes a stale host map; container-level
+ *      map survives the no-route teardown (blank-preview fix)
+ *   9. window.TripMapPreviewCard API surface
+ *
+ * Run: `node src/components/TripMapPreviewCard.tests.js`
+ */
+
+// ─── SimpleTester harness ────────────────────────────────────────────────────
+
+function makeTester() {
+  const groups = [];
+  let current = null;
+  let pass = 0;
+  let fail = 0;
+  function group(name, fn) {
+    current = { name, assertions: [] };
+    groups.push(current);
+    fn(api);
+  }
+  function assert(cond, msg) {
+    current.assertions.push({ ok: !!cond, msg });
+    if (cond) pass++; else fail++;
+  }
+  function report() {
+    console.log(`\nTripMapPreviewCard: ${pass} passed, ${fail} failed`);
+    for (const g of groups) {
+      const bad = g.assertions.filter((a) => !a.ok);
+      if (bad.length) {
+        console.log(`  ✗ ${g.name}`);
+        for (const a of bad) console.log(`    - ${a.msg}`);
+      }
+    }
+    process.exitCode = fail ? 1 : 0;
+  }
+  const api = { group, assert, report, counts: () => ({ pass, fail }) };
+  return api;
+}
+
+const tester = makeTester();
+
+// ─── Module load ─────────────────────────────────────────────────────────────
+
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const MODULE_SRC = fs.readFileSync(__dirname + '/TripMapPreviewCard.mjs', 'utf8');
+
+// ─── Minimal DOM mock for the card tree ─────────────────────────────────────
+
+function makeEl(sel) {
+  const el = {
+    _sel: sel,
+    _attrs: {},
+    hidden: false,
+    textContent: '',
+    style: { display: '' },
+    _klass: '',
+    _children: [],
+    _clicks: [],
+    _leafletMap: null,
+    _leafletMarker: null,
+    _tdLeafletMap: null,
+    _tdLeafletPolyline: null,
+    _tdLeafletMarkers: null,
+    classList: {
+      contains(c) { return el._klass.split(/\s+/).indexOf(c) !== -1; },
+      add(c) { if (el._klass.split(/\s+/).indexOf(c) === -1) el._klass = (el._klass + ' ' + c).trim(); },
+      remove(c) { el._klass = el._klass.split(/\s+/).filter((x) => x !== c).join(' '); },
+      toggle(c, on) {
+        const enable = (on !== undefined) ? !!on : !el.classList.contains(c);
+        if (enable) el.classList.add(c); else el.classList.remove(c);
+        return enable;
+      },
+    },
+    setAttribute(n, v) { el._attrs[String(n).toLowerCase()] = String(v); },
+    getAttribute(n) { return Object.prototype.hasOwnProperty.call(el._attrs, String(n).toLowerCase()) ? el._attrs[String(n).toLowerCase()] : null; },
+    removeAttribute(n) { delete el._attrs[String(n).toLowerCase()]; },
+    addEventListener(type, fn) { el._clicks.push({ type, fn }); },
+    insertBefore(child) { el._children.unshift(child); },
+  };
+  return el;
+}
+
+/** Build the full card tree the module expects. Returns { canvas, card }. */
+function buildCardTree() {
+  const card = makeEl('#td-canvas-map-card');
+  const mapCont = makeEl('.td-insp-map'); // no id — resolved via compound selector
+  const host = makeEl('#td-canvas-leaflet-host');
+  const empty = makeEl('#td-canvas-map-empty');
+  const details = makeEl('#td-canvas-route-details');
+
+  const bySel = {
+    '#td-canvas-map-card': card,
+    '#td-canvas-map-expand': makeEl('#td-canvas-map-expand'),
+    '[data-bind="canvas-map-pill"]': makeEl('canvas-map-pill'),
+    '[data-bind="canvas-map-pin"]': makeEl('canvas-map-pin'),
+    '[data-bind="canvas-map-hint"]': makeEl('canvas-map-hint'),
+    '[data-bind="canvas-map-coords"]': makeEl('canvas-map-coords'),
+    '#td-canvas-map-route': makeEl('#td-canvas-map-route'),
+    '#td-canvas-map-route-line': makeEl('#td-canvas-map-route-line'),
+    '#td-canvas-map-route-start': makeEl('#td-canvas-map-route-start'),
+    '#td-canvas-map-route-end': makeEl('#td-canvas-map-route-end'),
+    '#td-canvas-leaflet-host': host,
+    '#td-canvas-map-empty': empty,
+    '#td-canvas-route-details': details,
+    '#td-route-details-name': makeEl('#td-route-details-name'),
+    '#td-route-details-act': makeEl('#td-route-details-act'),
+    '#td-route-details-path': makeEl('#td-route-details-path'),
+    '[data-bind="rd-dist"]': makeEl('rd-dist'),
+    '[data-bind="rd-dur"]': makeEl('rd-dur'),
+    '[data-bind="rd-ascent"]': makeEl('rd-ascent'),
+    '[data-bind="rd-stops"]': makeEl('rd-stops'),
+  };
+
+  // card.querySelector resolves any descendant by exact selector.
+  card.querySelector = (sel) => bySel[sel] || null;
+  details.querySelector = (sel) => bySel[sel] || null;
+
+  // The canvas root resolves the card, the compound map container, the
+  // route-details strip, and the host (initRouteMap / refreshRouteDetails
+  // query rootEl for all of them).
+  const canvas = {
+    querySelector(sel) {
+      if (sel === '#td-canvas-map-card') return card;
+      if (sel === '#td-canvas-map-card .td-insp-map') return mapCont;
+      if (sel === '#td-canvas-leaflet-host') return host;
+      if (sel === '#td-canvas-route-details') return details;
+      return null;
+    },
+  };
+
+  return { canvas, card, bySel, mapCont, host };
+}
+
+function runModule(windowOverrides) {
+  const win = Object.assign({
+    i18nDict: null,
+    console: console,
+    L: null,
+  }, windowOverrides || {});
+  const sandbox = {
+    window: win,
+    document: { createElement: function () { return makeEl('created'); } },
+    console: console,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(MODULE_SRC, sandbox);
+  return { sandbox, win };
+}
+
+// ─── Groups ──────────────────────────────────────────────────────────────────
+
+tester.group('TEMPLATE structure — shared card markup', (t) => {
+  const { win } = runModule();
+  const T = win.TripMapPreviewCard.TEMPLATE;
+  t.assert(win.TripMapPreviewCard && typeof win.TripMapPreviewCard === 'object',
+    'window.TripMapPreviewCard attached');
+  t.assert(/id="td-canvas-map-card"/.test(T), 'card root id');
+  t.assert(/id="td-canvas-map-expand"[\s\S]*?aria-label="Open map fullscreen"/.test(T),
+    'expand button with aria-label');
+  t.assert(/id="td-canvas-map-empty"[\s\S]*?designer\.canvas\.map\.empty\.title/.test(T),
+    'empty-state guidance + i18n key');
+  t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(T),
+    'real-map host present, hidden by default');
+  t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(T),
+    'SVG route layer (line + start/end dots)');
+  t.assert(/id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(T),
+    'saved-route details strip (dist·duration·ascent·stops)');
+});
+
+tester.group('refresh — empty-state guidance until an origin is set', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refresh(canvas, { origin: '' }, null);
+  t.assert(bySel['#td-canvas-map-empty'].hidden === false,
+    'empty-state visible with no origin');
+  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '⏳ Set origin',
+    'pill falls back to "⏳ Set origin"');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '—',
+    'coords read "—"');
+  t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
+    'pin hidden without origin');
+});
+
+tester.group('refresh — origin pin mode', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Yosemite Valley' }, null);
+  t.assert(bySel['#td-canvas-map-empty'].hidden === true,
+    'empty-state hidden once origin set');
+  t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'flex',
+    'pin shown for origin');
+  t.assert(bySel['[data-bind="canvas-map-hint"]'].textContent === 'Yosemite Valley',
+    'hint carries the origin name');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === 'Yosemite Valley',
+    'coords carry the origin name');
+  t.assert(bySel['#td-canvas-map-route'].hidden === true,
+    'SVG layer stays hidden without a route');
+});
+
+tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  const route = {
+    id: 'r1', name: 'Waypoint 1 → Waypoint 2', activity: 'hiking',
+    distance: 1.0, duration: 0.25, ascent: 40,
+    waypoints: [
+      { name: 'Waypoint 1', lat: 40.1, lon: -3.1 },
+      { name: 'Waypoint 2', lat: 40.2, lon: -3.0 },
+    ],
+  };
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Waypoint 1' }, route);
+  // No window.L → initRouteMap returns false → SVG fallback renders.
+  t.assert(bySel['#td-canvas-map-route'].hidden === false,
+    'SVG polyline layer shown (no tiles)');
+  t.assert(bySel['#td-canvas-map-route-line'].getAttribute('d') && /^M[\s\S]*L/.test(bySel['#td-canvas-map-route-line'].getAttribute('d')),
+    'polyline path built from waypoint bounds');
+  t.assert(bySel['#td-canvas-map-route-start'].getAttribute('cx') !== null
+    && bySel['#td-canvas-map-route-end'].getAttribute('cx') !== null,
+    'start/end dots positioned');
+  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '🗺️ Waypoint 1 → Wa…',
+    'pill shows the route name (truncated past 16 chars)');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '0 stops · 1.0 km',
+    'coords read stops · km');
+  t.assert(bySel['#td-canvas-map-expand'].hidden === false,
+    'expand affordance appears with a coordinate route');
+  t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
+    'decorative pin never overlaps the route layer');
+});
+
+tester.group('refresh — route with <2 coordinate waypoints falls back to origin', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  const route = { id: 'r2', name: 'Single point', activity: 'walking', waypoints: [{ name: 'Only' }] };
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Yosemite Valley' }, route);
+  t.assert(bySel['#td-canvas-map-route'].hidden === true,
+    'SVG layer hidden — no coordinate route');
+  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '📍 Yosemite Valley',
+    'origin pin mode restored');
+  t.assert(bySel['#td-canvas-map-expand'].hidden === true,
+    'expand hidden without a coordinate route');
+});
+
+tester.group('refreshRouteDetails — saved-route details strip', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  const route = {
+    name: 'Sierra Loop', activity: 'cycling', distance: 12.5, duration: 2, ascent: 800,
+    waypoints: [{ name: 'Start' }, { name: 'Mid' }, { name: 'End' }],
+  };
+  win.TripMapPreviewCard.refreshRouteDetails(canvas, route);
+  t.assert(bySel['#td-canvas-route-details'].hidden === false,
+    'details strip revealed');
+  t.assert(bySel['#td-route-details-name'].textContent === 'Sierra Loop', 'name');
+  t.assert(bySel['#td-route-details-act'].textContent === '🚴 Cycle', 'activity meta');
+  t.assert(bySel['#td-route-details-path'].textContent === 'Start → End', 'start → end path');
+  t.assert(bySel['[data-bind="rd-dist"]'].textContent === '12.5 km', 'distance');
+  t.assert(bySel['[data-bind="rd-dur"]'].textContent === '2d', 'duration (days)');
+  t.assert(bySel['[data-bind="rd-ascent"]'].textContent === '800 m', 'ascent');
+  t.assert(bySel['[data-bind="rd-stops"]'].textContent === '1', 'stops = waypoints - 2');
+});
+
+tester.group('initRouteMap — no Leaflet → false; live map init + fitBounds', (t) => {
+  const { win } = runModule();
+  const { canvas, host } = buildCardTree();
+  const route = {
+    waypoints: [
+      { name: 'A', lat: 40.1, lon: -3.1 },
+      { name: 'B', lat: 40.2, lon: -3.0 },
+    ],
+  };
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === false,
+    'returns false without window.L (SVG fallback path)');
+
+  let fitCalls = 0;
+  let removeCalls = 0;
+  win.L = {
+    map: function () { return { fitBounds: function () { fitCalls++; }, remove: function () { removeCalls++; } }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () {}, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () {}, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === true,
+    'live map init returns true with Leaflet');
+  t.assert(host.hidden === false, 'host revealed');
+  t.assert(host._tdLeafletMap && fitCalls === 1, 'map created + fitBounds called');
+  t.assert(host._tdLeafletPolyline && host._tdLeafletMarkers.length === 2,
+    'polyline + start/end markers stored');
+});
+
+tester.group('initRouteMap — teardown removes stale host; container map survives no-route', (t) => {
+  const { win } = runModule();
+  const { canvas, host, mapCont } = buildCardTree();
+  const route = {
+    waypoints: [
+      { name: 'A', lat: 40.1, lon: -3.1 },
+      { name: 'B', lat: 40.2, lon: -3.0 },
+    ],
+  };
+  win.L = {
+    map: function () { return { fitBounds: function () {}, remove: function () {} }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () {}, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () {}, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  win.TripMapPreviewCard.initRouteMap(canvas, route);
+  const map = host._tdLeafletMap;
+  let removed = false;
+  map.remove = function () { removed = true; };
+  // No-route teardown: stale host map is removed + hidden, container map survives.
+  const contMap = { remove: function () {} };
+  mapCont._leafletMap = contMap;
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, null) === false,
+    'no-route teardown returns false');
+  t.assert(removed === true, 'stale host Leaflet map removed');
+  t.assert(host.hidden === true, 'host hidden again');
+  t.assert(host._tdLeafletMap === null, 'host map handle cleared');
+  t.assert(mapCont._leafletMap === contMap,
+    'container-level origin map SURVIVES the no-route teardown (blank-preview fix)');
+  // Route-drawn branch kills the container map (no stacked tile layers).
+  win.TripMapPreviewCard.initRouteMap(canvas, route);
+  t.assert(mapCont._leafletMap === null,
+    'route-drawn branch removes the container-level map');
+});
+
+tester.group('initRouteMap — in-place route-swap branch (existing map updates)', (t) => {
+  const { win } = runModule();
+  const { canvas, host } = buildCardTree();
+  const routeA = { waypoints: [{ name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 }] };
+  const routeB = { waypoints: [{ name: 'C', lat: 41.0, lon: -4.0 }, { name: 'D', lat: 41.1, lon: -4.1 }] };
+  let setLatLngsCalls = 0;
+  let setLatLngCalls = 0;
+  win.L = {
+    map: function () { return { fitBounds: function () {}, remove: function () {} }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () { setLatLngsCalls++; }, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () { setLatLngCalls++; }, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, routeA) === true, 'first route draws a fresh map');
+  t.assert(setLatLngsCalls === 0, 'fresh draw uses the constructor path');
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, routeB) === true, 'second route reuses the map');
+  t.assert(setLatLngsCalls === 1 && setLatLngCalls === 2,
+    'route swap updates the polyline + both markers in place (no re-init)');
+});
+
+tester.group('refresh — live-Leaflet path hides the SVG fallback layer', (t) => {
+  const { win } = runModule();
+  const { canvas, bySel } = buildCardTree();
+  const route = {
+    name: 'Ridge Loop', distance: 5, waypoints: [
+      { name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 },
+    ],
+  };
+  win.L = {
+    map: function () { return { fitBounds: function () {}, remove: function () {} }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () {}, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () {}, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'A' }, route);
+  t.assert(bySel['#td-canvas-map-route'].hidden === true,
+    'live tile map renders — SVG fallback layer hidden');
+  t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '🗺️ Ridge Loop',
+    'pill still carries the route name in live-map mode');
+});
+
+tester.group('initRouteMap — re-creates a missing host (edge case)', (t) => {
+  const { win } = runModule();
+  const { card, mapCont } = buildCardTree();
+  // Canvas WITHOUT the host — the module must re-create it via
+  // document.createElement + insertBefore.
+  const created = [];
+  const canvas = {
+    querySelector(sel) {
+      if (sel === '#td-canvas-map-card') return card;
+      if (sel === '#td-canvas-map-card .td-insp-map') return mapCont;
+      return null; // #td-canvas-leaflet-host missing
+    },
+  };
+  const doc = {
+    createElement: function () { const el = makeEl('recreated-host'); created.push(el); return el; },
+  };
+  const sb = { window: win, document: doc, console: console };
+  vm.createContext(sb);
+  vm.runInContext(MODULE_SRC, sb);
+  const route = { waypoints: [{ name: 'A', lat: 40.1, lon: -3.1 }, { name: 'B', lat: 40.2, lon: -3.0 }] };
+  win.L = {
+    map: function () { return { fitBounds: function () {}, remove: function () {} }; },
+    tileLayer: function () { return { addTo: function () {} }; },
+    polyline: function () { const p = { setLatLngs: function () {}, addTo: function () { return p; } }; return p; },
+    marker: function () { const m = { setLatLng: function () {}, addTo: function () { return m; } }; return m; },
+    divIcon: function (o) { return o; },
+    latLngBounds: function () { return {}; },
+  };
+  t.assert(win.TripMapPreviewCard.initRouteMap(canvas, route) === true,
+    'route still draws when the host was missing');
+  t.assert(created.length === 1 && created[0].id === 'td-canvas-leaflet-host'
+    && created[0]._tdLeafletMap,
+    'host re-created with the right id + live map');
+});
+
+tester.group('window.TripMapPreviewCard API surface', (t) => {
+  const { win } = runModule();
+  t.assert(typeof win.TripMapPreviewCard.TEMPLATE === 'string' && win.TripMapPreviewCard.TEMPLATE.length > 100,
+    'TEMPLATE is a non-trivial string');
+  for (const fn of ['refresh', 'refreshRouteDetails', 'initRouteMap']) {
+    t.assert(typeof win.TripMapPreviewCard[fn] === 'function', fn + ' is a function');
+  }
+});
+
+tester.report();

@@ -1,0 +1,374 @@
+/**
+ * TripMapPreviewCard.mjs — Shared Trip Map Preview card (Trip Designer + Active Trip).
+ * =================================================================================
+ * Extracted from TripDesignerView.mjs (P3.x canvas-side card) so the SAME
+ * preview surface — placeholder / origin pin / loaded-route SVG + Leaflet
+ * polyline + route details — can mount in both the Trip Designer's
+ * .td-canvas-side column and the Active Trip's .at-canvas-side column
+ * (user request: "extract the trip designer preview card for reuse").
+ *
+ * Include contract:
+ *   - Loaded via `<?!= include('src/components/TripMapPreviewCard.mjs'); ?>`
+ *     in index-shell.html's <script type="module"> block, BEFORE
+ *     TripDesignerView.mjs + ActiveTripView.mjs (they reference
+ *     window.TripMapPreviewCard.TEMPLATE at module-eval time).
+ *   - No `import`/`export` statements (GAS include-pipeline convention).
+ *   - Attaches ONE documented global: window.TripMapPreviewCard (registered
+ *     in scripts/window-namespace-repo-baseline.json).
+ *
+ * API:
+ *   - TEMPLATE             — the card markup string (exact ids as the
+ *                            designer's MAP_PREVIEW_CANVAS_PLACEHOLDER).
+ *   - refresh(rootEl, state, route)
+ *       rootEl = any ancestor holding #td-canvas-map-card (pass the canvas).
+ *       state  = { origin, ... } (trip form state).
+ *       route  = applied saved route or null (waypoints carry lat/lon).
+ *       Toggles empty-state guidance / origin pin / SVG polyline / live
+ *       Leaflet map + the ⛶ expand affordance.
+ *   - refreshRouteDetails(rootEl, route)
+ *       Fills the card's saved-route details strip (name · activity ·
+ *       start → end path · distance · duration · ascent · stops).
+ *   - initRouteMap(rootEl, route)
+ *       Best-effort Leaflet host init/teardown; returns true when a live
+ *       tile map is showing, false otherwise (SVG fallback path).
+ *
+ * Styling note: the card's CSS (.td-canvas-map-card, .td-insp-map,
+ * .td-map-empty, .td-canvas-leaflet-host, .td-canvas-route-details …) lives
+ * in src/views/TripDesignerView.html — BOTH views are unconditionally
+ * included in index-shell.html, so the always-present <style> block styles
+ * the card in either host. Keep the card's selectors unique (td-* ids) so
+ * the shared markup never depends on its host's class scope.
+ *
+ * Duplication note: this module carries its own copies of the tiny
+ * waypoint-label / duration / activity-meta / looks-like-coords helpers
+ * (the Trip Designer keeps its tdRouteWaypointLabel / tdFormatDuration /
+ * tdRouteActivityMeta / tdLooksLikeCoords for legacy call sites). The
+ * module MUST stay self-contained (it loads before both views with no
+ * cross-dependency), so keep the pairs in sync when one of them changes.
+ */
+
+(function () {
+  // ─── Activity metadata for the saved-route details strip ────────────────
+  var ACTIVITY_META = {
+    hiking:  { ico: '🥾', label: 'Hike' },
+    walking: { ico: '🚶', label: 'Walk' },
+    running: { ico: '🏃', label: 'Run' },
+    cycling: { ico: '🚴', label: 'Cycle' },
+    bike:    { ico: '🚴', label: 'Cycle' }
+  };
+
+  /** i18n resolver for bind-area fallback text (pill/hint/empty). The
+   *  data-i18n walker handles static labels; these are dynamic strings
+   *  built at refresh time, so we read the same flat-key dict. Locale
+   *  preference: shell locale → designer locale → en. */
+  function resolveText(key, fallback) {
+    if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+    try {
+      var locale = window.__shellLocale || window.__tripDesignerLocale || 'en';
+      var entry = window.i18nDict[key];
+      return (entry && (entry[locale] || entry.en)) || fallback;
+    } catch (_) { return fallback; }
+  }
+
+  function looksLikeCoords(str) {
+    if (!str) return false;
+    return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
+  }
+
+  function waypointLabel(wp) {
+    if (!wp) return '';
+    if (wp.name && String(wp.name).trim() && !looksLikeCoords(String(wp.name))) return String(wp.name).trim();
+    if (typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+      return wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3);
+    }
+    return '';
+  }
+
+  function formatDuration(days) {
+    if (typeof days !== 'number' || days <= 0) return '';
+    if (days < 1) return Math.round(days * 24) + 'h';
+    return days + 'd';
+  }
+
+  function activityMeta(act) {
+    return ACTIVITY_META[act] || ACTIVITY_META.hiking;
+  }
+
+  // ─── Card template — exact ids shared with the Trip Designer ─────────────
+  var TEMPLATE = `
+<div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📍</span>
+      <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
+    </div>
+    <!-- Open the applied route fullscreen (read-only MapPanel drill-in).
+         Shown only when a route with coordinates is applied; the live
+         tile map hosts the real polyline (see initRouteMap). -->
+    <button type="button" class="td-map-expand-btn" id="td-canvas-map-expand"
+      data-i18n-aria-label="designer.canvas.map.expand" aria-label="Open map fullscreen"
+      title="Open map fullscreen" hidden><span aria-hidden="true">⛶</span></button>
+    <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
+  </div>
+  <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
+    <!-- Real-map host (loaded-route mode): when the applied route's
+         waypoints carry lat/lon and Leaflet is loaded, a live tile map
+         with the full waypoint polyline + start/end markers is rendered
+         HERE (initRouteMap). The SVG layer below is the no-tiles /
+         no-coords fallback — exactly one of them is visible at a time.
+         Hidden by default. -->
+    <div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>
+    <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
+    <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
+         drawn from the applied route's waypoints (viewBox 0 0 100 100,
+         preserveAspectRatio="none" so it stretches to the card). Hidden
+         until a route is applied; refresh builds the path from lat/lon
+         bounds. -->
+    <svg class="td-map-route" id="td-canvas-map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
+      <path class="td-map-route-line" id="td-canvas-map-route-line" d="" />
+      <circle class="td-map-route-dot td-map-route-start" id="td-canvas-map-route-start" cx="0" cy="0" r="3" />
+      <circle class="td-map-route-dot td-map-route-end" id="td-canvas-map-route-end" cx="0" cy="0" r="3" />
+    </svg>
+    <!-- Empty-state guidance: shown until an origin is set, then hidden.
+         Explains what appears (route line, origin/destination pins) so the
+         placeholder reads as a live preview waiting for input, not a
+         broken tile. refresh toggles it. -->
+    <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty">
+      <span class="td-map-empty-ico" aria-hidden="true">🗺️</span>
+      <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
+      <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>
+      <span class="td-map-empty-list" aria-hidden="true">
+        <span>📍 <span data-i18n="designer.canvas.map.empty.origin">Start point</span></span>
+        <span>➖ <span data-i18n="designer.canvas.map.empty.route">Route line</span></span>
+        <span>🏁 <span data-i18n="designer.canvas.map.empty.dest">End point</span></span>
+      </span>
+    </div>
+    <div class="map-overlay">
+      <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
+      <span data-bind="canvas-map-coords">—</span>
+    </div>
+  </div>
+  <!-- Saved-route mode: when a route is applied, this card ALSO shows the
+       route's identity + stats under the map (name, activity, start → end
+       path, distance · duration · ascent · stops) — ONE card for both
+       surfaces instead of a separate Route details card (user request).
+       Filled by refreshRouteDetails; hidden until a route applies. -->
+  <div class="td-canvas-route-details" id="td-canvas-route-details" hidden>
+    <div class="td-route-details-name" id="td-route-details-name"></div>
+    <div class="td-route-details-act" id="td-route-details-act"></div>
+    <div class="td-route-details-path" id="td-route-details-path"></div>
+    <div class="td-route-details-grid">
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.distance">Distance</span><span class="rd-val" data-bind="rd-dist"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.duration">Duration</span><span class="rd-val" data-bind="rd-dur"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.stops">Stops</span><span class="rd-val" data-bind="rd-stops"></span></div>
+    </div>
+  </div>
+</div>
+`;
+
+  /** Refresh the whole card from trip state + applied route. */
+  function refresh(rootEl, state, route) {
+    if (!rootEl || !state) return;
+    // Query by id (same pattern as the designer's env card) so any host
+    // canvas / sandboxed DOM resolves it too.
+    var mapCard = rootEl.querySelector('#td-canvas-map-card');
+    if (!mapCard) return;
+    var pill = mapCard.querySelector('[data-bind="canvas-map-pill"]');
+    var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
+    var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
+    var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
+    // Loaded-route layer: a normalized SVG polyline + start/end dots drawn
+    // from the applied route's waypoints (viewBox 0 0 100 100). Hidden until
+    // a route is applied; the empty-state layer hides too (origin is set).
+    var routeSvg = mapCard.querySelector('#td-canvas-map-route');
+    var routeLine = mapCard.querySelector('#td-canvas-map-route-line');
+    var routeStart = mapCard.querySelector('#td-canvas-map-route-start');
+    var routeEnd = mapCard.querySelector('#td-canvas-map-route-end');
+    var routePts = route && Array.isArray(route.waypoints) && route.waypoints.length >= 2
+      ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
+      : [];
+    // Fullscreen expand affordance: only meaningful when a route with real
+    // coordinates is applied (opens the MapPanel read-only drill-in).
+    var expandBtn = mapCard.querySelector('#td-canvas-map-expand');
+    if (expandBtn) expandBtn.hidden = !(route && routePts.length >= 2);
+    // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
+    // start/end markers via initRouteMap); the SVG layer below is only the
+    // no-tiles / no-coords fallback. Teardown for the no-route case happens
+    // inside the same helper (route null → host hidden, map removed).
+    var liveMap = initRouteMap(rootEl, route);
+    if (route && routePts.length >= 2) {
+      if (liveMap) {
+        // Real map showing — hide the SVG fallback layer (the map's own
+        // 📍/🏁 markers carry the start/end role). The decorative pin is
+        // hidden below for BOTH branches: the SVG dots replace it in the
+        // fallback, and applying a route after a manual origin set must
+        // never leave it overlapping the route line.
+        if (routeSvg) routeSvg.hidden = true;
+      } else {
+        // Normalize waypoints into the 100×100 viewBox with a small inset pad.
+        var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        for (var wi = 0; wi < routePts.length; wi++) {
+          if (routePts[wi].lat < minLat) minLat = routePts[wi].lat;
+          if (routePts[wi].lat > maxLat) maxLat = routePts[wi].lat;
+          if (routePts[wi].lon < minLon) minLon = routePts[wi].lon;
+          if (routePts[wi].lon > maxLon) maxLon = routePts[wi].lon;
+        }
+        var spanLat = (maxLat - minLat) || 0.0001;
+        var spanLon = (maxLon - minLon) || 0.0001;
+        var pad = 10;
+        var d = '';
+        var startXY = null;
+        var endXY = null;
+        for (var wj = 0; wj < routePts.length; wj++) {
+          var x = pad + ((routePts[wj].lon - minLon) / spanLon) * (100 - pad * 2);
+          var y = pad + ((maxLat - routePts[wj].lat) / spanLat) * (100 - pad * 2); // lat up = y down
+          d += (wj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+          if (wj === 0) startXY = { x: x, y: y };
+          if (wj === routePts.length - 1) endXY = { x: x, y: y };
+        }
+        if (routeLine) routeLine.setAttribute('d', d);
+        if (routeStart && startXY) { routeStart.setAttribute('cx', startXY.x); routeStart.setAttribute('cy', startXY.y); }
+        if (routeEnd && endXY) { routeEnd.setAttribute('cx', endXY.x); routeEnd.setAttribute('cy', endXY.y); }
+        if (routeSvg) routeSvg.hidden = false;
+      }
+      var stops = Math.max(0, route.waypoints.length - 2);
+      var routeName = String(route.name || 'Route');
+      if (pill) pill.textContent = '🗺️ ' + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
+      if (pin) pin.style.display = 'none';
+      if (coords) coords.textContent = stops + ' stops · ' + ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0') + ' km';
+      if (hint) hint.textContent = routeName;
+    } else {
+      if (routeSvg) routeSvg.hidden = true;
+      if (state.origin) {
+        var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
+        if (pill) pill.textContent = '📍 ' + shortOrigin;
+        if (pin) pin.style.display = 'flex';
+        if (coords) coords.textContent = state.origin;
+        if (hint) hint.textContent = state.origin;
+      } else {
+        if (pill) pill.textContent = resolveText('designer.canvas.map.pill.set', '⏳ Set origin');
+        if (pin) pin.style.display = 'none';
+        if (coords) coords.textContent = '—';
+        if (hint) hint.textContent = resolveText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
+      }
+    }
+    // Empty-state guidance layer — visible only until an origin is set, so
+    // the placeholder explains what the map will show (route, pins) instead
+    // of looking broken.
+    var empty = mapCard.querySelector('#td-canvas-map-empty');
+    if (empty) empty.hidden = !!state.origin;
+  }
+
+  /** Fill the card's saved-route details strip (identity + stats). */
+  function refreshRouteDetails(rootEl, route) {
+    if (!rootEl || !route) return;
+    var meta = activityMeta(route.activity);
+    var wps = route.waypoints || [];
+    var stops = Math.max(0, wps.length - 2);
+    var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+    var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? formatDuration(route.duration) : '—';
+    var startLabel = wps.length ? waypointLabel(wps[0]) : '';
+    var endLabel = wps.length >= 2 ? waypointLabel(wps[wps.length - 1]) : '';
+    var set = function (root, sel, txt) {
+      var el = root.querySelector(sel);
+      if (el) el.textContent = txt;
+    };
+    var details = rootEl.querySelector('#td-canvas-route-details');
+    if (!details) return;
+    details.hidden = false;
+    set(details, '#td-route-details-name', route.name || 'Untitled Route');
+    set(details, '#td-route-details-act', meta.ico + ' ' + meta.label);
+    set(details, '#td-route-details-path',
+      (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
+    set(details, '[data-bind="rd-dist"]', distTxt);
+    set(details, '[data-bind="rd-dur"]', durTxt);
+    set(details, '[data-bind="rd-ascent"]', ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m');
+    set(details, '[data-bind="rd-stops"]', String(stops));
+  }
+
+  /** Best-effort Leaflet host init/teardown for the loaded-route polyline. */
+  function initRouteMap(rootEl, route) {
+    if (!rootEl || typeof window === 'undefined' || !window.L) return false;
+    var cont = rootEl.querySelector('#td-canvas-map-card .td-insp-map');
+    if (!cont) return false;
+    // Teardown — nothing to preview (no route, <2 coordinate waypoints).
+    // A container-level origin/destination map created by a host (e.g. the
+    // designer's tdTryInitLeafletMap on a coord origin) must SURVIVE here:
+    // killing it with no route to replace it blanks the preview, because
+    // the origin map's innerHTML="" init already wiped the decorative
+    // overlay and nothing renders in its place. Only a lingering host map
+    // from a previously applied route is torn down.
+    var routePts = route && Array.isArray(route.waypoints)
+      ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
+      : [];
+    if (routePts.length < 2) {
+      var staleHost = rootEl.querySelector('#td-canvas-leaflet-host');
+      if (staleHost) {
+        if (staleHost._tdLeafletMap) {
+          try { staleHost._tdLeafletMap.remove(); } catch (_) {}
+          staleHost._tdLeafletMap = null;
+          staleHost._tdLeafletPolyline = null;
+          staleHost._tdLeafletMarkers = null;
+        }
+        staleHost.hidden = true;
+      }
+      return false;
+    }
+    // A route IS being drawn — the host map is the single live map, so any
+    // container-level map must die to avoid two stacked tile layers.
+    if (cont._leafletMap) {
+      try { cont._leafletMap.remove(); } catch (_) {}
+      cont._leafletMap = null;
+      cont._leafletMarker = null;
+    }
+    var host = rootEl.querySelector('#td-canvas-leaflet-host');
+    if (!host) {
+      // Edge case: a prior coord-origin init wiped the container children.
+      // Re-create the host as the first child.
+      if (typeof document === 'undefined') return false;
+      host = document.createElement('div');
+      host.className = 'td-canvas-leaflet-host';
+      host.id = 'td-canvas-leaflet-host';
+      host.hidden = true;
+      cont.insertBefore(host, cont.firstChild);
+    }
+    var latlngs = routePts.map(function (w) { return [w.lat, w.lon]; });
+    try {
+      if (!host._tdLeafletMap) {
+        host.hidden = false;
+        var map = window.L.map(host, {
+          zoomControl: false, attributionControl: true, dragging: false,
+          scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+          keyboard: false, tap: false, touchZoom: false
+        });
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+        var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
+        var startM = window.L.marker(latlngs[0], {
+          icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
+        }).addTo(map);
+        var endM = window.L.marker(latlngs[latlngs.length - 1], {
+          icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
+        }).addTo(map);
+        host._tdLeafletMap = map;
+        host._tdLeafletPolyline = poly;
+        host._tdLeafletMarkers = [startM, endM];
+      } else {
+        // Update the existing map in place (route swap).
+        host.hidden = false;
+        host._tdLeafletPolyline.setLatLngs(latlngs);
+        host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
+        host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
+      }
+      host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: [24, 24] });
+      return true;
+    } catch (_) { /* Leaflet may not be loaded — best-effort */ return false; }
+  }
+
+  window.TripMapPreviewCard = {
+    TEMPLATE: TEMPLATE,
+    refresh: refresh,
+    refreshRouteDetails: refreshRouteDetails,
+    initRouteMap: initRouteMap
+  };
+})();
