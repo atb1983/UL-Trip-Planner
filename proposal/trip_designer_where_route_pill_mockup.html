@@ -153,8 +153,8 @@
       align-items: center;
       gap: 9px;
       width: 100%;
-      min-height: 44px;
-      padding: 10px 14px;
+      min-height: 46px;
+      padding: 11px 14px;
       font-size: 11.5px;
       font-weight: 700;
       font-family: inherit;
@@ -170,7 +170,7 @@
       border-color: rgba(6, 182, 212, 0.5);
       background: rgba(6, 182, 212, 0.07);
       color: var(--accent);
-      box-shadow: 0 0 16px rgba(6, 182, 212, 0.12);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.12);
     }
     .td-route-bar .rb-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* The flex display above would otherwise override the UA [hidden]
@@ -182,30 +182,38 @@
     }
     .td-route-bar .rb-ico {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 22px; height: 22px; border-radius: 7px; font-size: 13px; line-height: 1; flex-shrink: 0;
+      width: 24px; height: 24px; border-radius: 8px; font-size: 13px; line-height: 1; flex-shrink: 0;
       background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.25);
     }
     .td-route-bar .rb-hint { font-size: 10px; color: var(--dim); font-weight: 600; margin-left: auto; }
     .td-route-bar .rb-chev { font-size: 10px; opacity: 0.7; flex-shrink: 0; }
 
-    /* Applied chip — replaces BOTH the trigger and the pills chain while a
-       route is loaded: purely informational, the only interactive part is
-       the ✕ clear button. The route's details live here, so the start /
-       end-point / add-stop pills are hidden (the chip carries them). */
-    .td-route-bar .rb-applied {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      width: 100%;
-      padding: 11px 14px;
-      font-family: inherit;
-      color: var(--text);
-      background: rgba(16, 185, 129, 0.07);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 10px;
-      text-align: left;
-      animation: tdRouteIn 0.3s ease;
-    }
+     /* Applied chip — replaces the idle trigger while a route is loaded.
+        The chip itself is clickable (re-opens the routes picker for editing).
+        It carries an "Edit route" affordance. The pills chain below switches
+        to a compact read-only summary instead of being hidden. */
+     .td-route-bar .rb-applied {
+       display: flex;
+       flex-direction: column;
+       gap: 5px;
+       width: 100%;
+       padding: 12px 14px;
+       font-family: inherit;
+       color: var(--text);
+       background: rgba(16, 185, 129, 0.07);
+       border: 1px solid rgba(16, 185, 129, 0.35);
+       border-radius: 10px;
+       text-align: left;
+       cursor: pointer;
+       transition: all 0.2s ease;
+       animation: tdRouteIn 0.3s ease;
+     }
+     .td-route-bar .rb-applied:hover {
+       border-color: rgba(16, 185, 129, 0.6);
+       background: rgba(16, 185, 129, 0.1);
+       box-shadow: 0 0 18px rgba(16, 185, 129, 0.15);
+     }
+     .td-route-bar .rb-applied:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     @keyframes tdRouteIn {
       from { opacity: 0; transform: translateY(-4px); }
       to   { opacity: 1; transform: translateY(0); }
@@ -218,7 +226,7 @@
       min-width: 0;
     }
     .td-route-bar .rb-applied .rb-ico {
-      width: 22px; height: 22px; border-radius: 7px;
+      width: 24px; height: 24px; border-radius: 8px;
       display: inline-flex; align-items: center; justify-content: center;
       font-size: 13px; line-height: 1; flex-shrink: 0;
       background: rgba(16, 185, 129, 0.14);
@@ -234,130 +242,158 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
-      padding-left: 31px;  /* aligns under the name, past the icon */
+      padding-left: 33px;  /* aligns under the name, past the icon */
     }
-    .td-route-bar .rb-applied .rb-detail .sep { color: var(--dim); }
-    .td-route-bar .rb-applied .rb-clear {
-      margin-left: auto;
-      width: 26px; height: 26px; border-radius: 7px;
-      border: 1px solid transparent; background: none; color: var(--dim);
-      cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      transition: all 0.12s;
-    }
-    .td-route-bar .rb-applied .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
-    .td-route-bar .rb-applied .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     .td-route-bar .rb-applied .rb-detail .sep { color: var(--dim); }
+     .td-route-bar .rb-applied .rb-clear {
+       margin-left: 4px;
+       width: 28px; height: 28px; border-radius: 7px;
+       border: 1px solid transparent; background: none; color: var(--dim);
+       cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
+       display: inline-flex; align-items: center; justify-content: center;
+       transition: all 0.12s;
+     }
+     .td-route-bar .rb-applied .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+     .td-route-bar .rb-applied .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     .td-route-bar .rb-applied .rb-edit {
+       margin-left: 4px;
+       width: 28px; height: 28px; border-radius: 7px;
+       border: 1px solid transparent; background: none; color: var(--dim);
+       cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
+       display: inline-flex; align-items: center; justify-content: center;
+       transition: all 0.12s;
+     }
+     .td-route-bar .rb-applied .rb-edit:hover { color: var(--accent); background: rgba(6, 182, 212, 0.1); }
+     .td-route-bar .rb-applied .rb-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* Applied state */
-    .td-route-bar.applied .rb-trigger {
-      border-style: solid;
-      border-color: rgba(16, 185, 129, 0.35);
-      background: rgba(16, 185, 129, 0.07);
-      color: var(--text);
-    }
-    .td-route-bar.applied .rb-trigger:hover {
-      border-color: rgba(16, 185, 129, 0.6);
-      background: rgba(16, 185, 129, 0.1);
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.15);
-    }
-    .td-route-bar.applied .rb-ico {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(16, 185, 129, 0.4);
-    }
-    .td-route-bar .rb-name {
-      font-weight: 800;
-      color: #fff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
-    }
-    .td-route-bar .rb-meta { font-size: 10px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-    .td-route-bar .rb-check { font-size: 9.5px; font-weight: 800; color: var(--green); letter-spacing: 0.6px; text-transform: uppercase; flex-shrink: 0; }
-    .td-route-bar .rb-clear {
-      width: 26px; height: 26px; border-radius: 7px;
-      border: 1px solid transparent; background: none; color: var(--dim);
-      cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      transition: all 0.12s;
-    }
-    .td-route-bar .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
-    .td-route-bar .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     /* Applied state */
+     .td-route-bar.applied .rb-trigger {
+       border-style: solid;
+       border-color: rgba(16, 185, 129, 0.35);
+       background: rgba(16, 185, 129, 0.07);
+       color: var(--text);
+     }
+     .td-route-bar.applied .rb-trigger:hover {
+       border-color: rgba(16, 185, 129, 0.6);
+       background: rgba(16, 185, 129, 0.1);
+       box-shadow: 0 0 18px rgba(16, 185, 129, 0.15);
+     }
+     .td-route-bar.applied .rb-ico {
+       background: rgba(16, 185, 129, 0.14);
+       border-color: rgba(16, 185, 129, 0.4);
+     }
+     .td-route-bar .rb-name {
+       font-weight: 800;
+       color: #fff;
+       white-space: nowrap;
+       overflow: hidden;
+       text-overflow: ellipsis;
+       min-width: 0;
+     }
+     .td-route-bar .rb-meta { font-size: 10px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+     .td-route-bar .rb-check { font-size: 9.5px; font-weight: 800; color: var(--green); letter-spacing: 0.6px; text-transform: uppercase; flex-shrink: 0; }
+     .td-route-bar .rb-clear {
+       width: 28px; height: 28px; border-radius: 7px;
+       border: 1px solid transparent; background: none; color: var(--dim);
+       cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
+       display: inline-flex; align-items: center; justify-content: center;
+       transition: all 0.12s;
+     }
+     .td-route-bar .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+     .td-route-bar .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* ── Route pills row ──────────────────────────────────────────── */
-    .td-route-pills-row { display: flex; align-items: center; gap: 10px; width: 100%; }
-    .td-route-pills-row .td-location-pill { flex: 1; min-width: 0; }
+     /* ── Route pills row ──────────────────────────────────────────── */
+     .td-route-pills-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+     .td-route-pills-row .td-location-pill { flex: 1; min-width: 0; }
 
-    .td-location-pill {
-      display: flex; align-items: center; gap: 10px;
-      padding: 12px 14px;
-      border: 1px dashed rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.02);
-      cursor: pointer;
-      min-height: 48px;
-      transition: all 0.2s ease;
-    }
-    .td-location-pill:hover { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); }
-    .td-location-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .td-location-pill.filled { border-style: solid; border-color: rgba(255, 255, 255, 0.26); background: rgba(255, 255, 255, 0.05); }
-    .td-location-pill.filled .td-pill-text { color: #fff; }
-    .td-location-pill.from-route { border-color: rgba(16, 185, 129, 0.35); }
+     /* Compact read-only chain shown while a route is applied */
+     .td-route-chain.compact .td-location-pill {
+       cursor: default;
+       border-style: solid;
+       border-color: rgba(255, 255, 255, 0.18);
+       background: rgba(255, 255, 255, 0.04);
+       opacity: 0.9;
+     }
+     .td-route-chain.compact .td-location-pill:hover {
+       border-color: rgba(255, 255, 255, 0.18);
+       background: rgba(255, 255, 255, 0.04);
+     }
+     .td-route-chain.compact .td-pill-chevron { display: none; }
+     .td-route-chain.compact .td-route-arrow { opacity: 0.7; }
+     .td-route-chain.compact .td-pill-remove { display: none; }
+     .td-route-chain.compact .td-add-stop-btn { display: none; }
+     .td-route-chain.compact + .td-stops-hint { display: none; }
 
-    .td-pill-ico { font-size: 18px; flex-shrink: 0; }
-    .td-pill-text {
-      flex: 1; font-size: 13px; font-weight: 600; color: var(--muted);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
-    }
-    .td-pill-chevron { font-size: 11px; color: var(--accent); opacity: 0.55; flex-shrink: 0; margin-left: auto; }
-    .td-route-arrow {
-      font-size: 18px; color: #67e8f9;
-      display: flex; align-items: center; justify-content: center;
-      padding: 0 2px; flex-shrink: 0;
-      filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.5));
-    }
+     .td-location-pill {
+       display: flex; align-items: center; gap: 10px;
+       padding: 13px 15px;
+       border: 1px dashed rgba(255, 255, 255, 0.15);
+       border-radius: 10px;
+       background: rgba(255, 255, 255, 0.02);
+       cursor: pointer;
+       min-height: 50px;
+       transition: all 0.2s ease;
+     }
+     .td-location-pill:hover { border-color: rgba(255, 255, 255, 0.30); background: rgba(255, 255, 255, 0.05); }
+     .td-location-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     .td-location-pill.filled { border-style: solid; border-color: rgba(255, 255, 255, 0.26); background: rgba(255, 255, 255, 0.05); }
+     .td-location-pill.filled .td-pill-text { color: #fff; }
+     .td-location-pill.from-route { border-color: rgba(16, 185, 129, 0.35); }
 
-    /* ── Extra stops ──────────────────────────────────────────────── */
-    .td-extra-dests { display: flex; flex-direction: column; gap: 8px; }
-    .td-extra-dest-row { display: flex; align-items: center; gap: 8px; }
-    .td-extra-dest-row .td-location-pill { flex: 1; min-width: 0; }
-    .td-pill-remove {
-      width: 34px; height: 34px; border-radius: 8px;
-      border: 1px solid transparent; background: none; color: var(--dim);
-      cursor: pointer; font-size: 13px;
-      transition: all 0.12s;
-      display: inline-flex; align-items: center; justify-content: center;
-      flex-shrink: 0; font-family: inherit;
-    }
-    .td-pill-remove:hover { color: #ef4444; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.25); }
-    .td-pill-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     .td-pill-ico { font-size: 18px; flex-shrink: 0; }
+     .td-pill-text {
+       flex: 1; font-size: 13px; font-weight: 600; color: var(--muted);
+       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+     }
+     .td-pill-chevron { font-size: 11px; color: var(--accent); opacity: 0.55; flex-shrink: 0; margin-left: auto; }
+     .td-route-arrow {
+       font-size: 18px; color: #67e8f9;
+       display: flex; align-items: center; justify-content: center;
+       padding: 0 2px; flex-shrink: 0;
+       filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.5));
+     }
 
-    /* ── Builder toolbar (only Add stop remains) ──────────────────── */
-    .td-builder-toolbar { display: flex; gap: 10px; width: 100%; }
-    .td-builder-toolbar > * { flex: 1; min-width: 0; }
+     /* ── Extra stops ──────────────────────────────────────────────── */
+     .td-extra-dests { display: flex; flex-direction: column; gap: 8px; }
+     .td-extra-dest-row { display: flex; align-items: center; gap: 8px; }
+     .td-extra-dest-row .td-location-pill { flex: 1; min-width: 0; }
+     .td-pill-remove {
+       width: 34px; height: 34px; border-radius: 8px;
+       border: 1px solid transparent; background: none; color: var(--dim);
+       cursor: pointer; font-size: 13px;
+       transition: all 0.12s;
+       display: inline-flex; align-items: center; justify-content: center;
+       flex-shrink: 0; font-family: inherit;
+     }
+     .td-pill-remove:hover { color: #ef4444; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.25); }
+     .td-pill-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    .td-add-stop-btn {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 46px; padding: 10px 14px;
-      font-size: 11px; font-weight: 700; font-family: inherit;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px dashed rgba(255, 255, 255, 0.15);
-      border-radius: 10px; cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .td-add-stop-btn:hover { border-color: rgba(6, 182, 212, 0.45); background: rgba(6, 182, 212, 0.07); color: #fff; }
-    .td-add-stop-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .td-add-stop-ico {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 20px; height: 20px; border-radius: 50%;
-      font-size: 13px; font-weight: 800; line-height: 1;
-      color: var(--accent);
-      background: rgba(6, 182, 212, 0.14);
-      border: 1px solid rgba(6, 182, 212, 0.4);
-      flex-shrink: 0;
-    }
-    .td-stops-hint { font-size: 9.5px; color: var(--dim); font-style: italic; text-align: center; }
+     /* ── Builder toolbar (only Add stop remains) ──────────────────── */
+     .td-builder-toolbar { display: flex; gap: 10px; width: 100%; }
+     .td-builder-toolbar > * { flex: 1; min-width: 0; }
+
+     .td-add-stop-btn {
+       display: flex; align-items: center; justify-content: center; gap: 8px;
+       min-height: 48px; padding: 11px 14px;
+       font-size: 11px; font-weight: 700; font-family: inherit;
+       color: var(--muted);
+       background: rgba(255, 255, 255, 0.02);
+       border: 1px dashed rgba(255, 255, 255, 0.15);
+       border-radius: 10px; cursor: pointer;
+       transition: all 0.2s ease;
+     }
+     .td-add-stop-btn:hover { border-color: rgba(6, 182, 212, 0.45); background: rgba(6, 182, 212, 0.07); color: #fff; }
+     .td-add-stop-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+     .td-add-stop-ico {
+       display: inline-flex; align-items: center; justify-content: center;
+       width: 20px; height: 20px; border-radius: 50%;
+       font-size: 13px; font-weight: 800; line-height: 1;
+       color: var(--accent);
+       background: rgba(6, 182, 212, 0.14);
+       border: 1px solid rgba(6, 182, 212, 0.4);
+       flex-shrink: 0;
+     }
+     .td-stops-hint { font-size: 9.5px; color: var(--dim); font-style: italic; text-align: center; }
 
     /* ═══════════════════════════════════════════════════════════════════
        Right inspector
@@ -373,24 +409,30 @@
 
     .td-insp-card {
       border-radius: var(--radius-md);
-      border: 1px solid var(--border-strong);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.02);
       overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .td-insp-card:hover {
+      border-color: rgba(255, 255, 255, 0.20);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
     }
     .td-insp-head {
       display: flex;
       align-items: center;
       gap: 9px;
-      padding: 12px 13px;
+      padding: 13px 14px;
       cursor: pointer;
       user-select: none;
+      transition: background 0.15s;
     }
-    .td-insp-head:hover { background: rgba(255, 255, 255, 0.02); }
+    .td-insp-head:hover { background: rgba(255, 255, 255, 0.025); }
     .td-insp-head .h { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .td-insp-head .emoji { font-size: 14px; flex-shrink: 0; }
     .td-insp-head .title {
       font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 10.5px;
-      letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+      letter-spacing: 1px; text-transform: uppercase; color: var(--text);
       white-space: nowrap;
     }
     .td-insp-head .ic {
@@ -400,7 +442,7 @@
     .td-insp-head .ic.green { color: var(--green); }
     .td-insp-chev { font-size: 10px; color: var(--dim); transition: transform 0.2s ease; flex-shrink: 0; }
     .td-insp-card.collapsed .td-insp-chev { transform: rotate(-90deg); }
-    .td-insp-body { padding: 0 13px 13px; display: flex; flex-direction: column; gap: 10px; }
+    .td-insp-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
     .td-insp-card.collapsed .td-insp-body { display: none; }
 
     /* Trip Summary rows */
@@ -466,17 +508,17 @@
     .map-overlay .mo-coords { margin-left: auto; font-size: 9px; color: var(--muted); }
 
     /* Route details card — appears in the inspector when a route is loaded */
-    .td-route-details { display: flex; flex-direction: column; gap: 10px; }
+    .td-route-details { display: flex; flex-direction: column; gap: 11px; }
     .rd-name {
       font-family: var(--font-h);
       font-weight: 800;
-      font-size: 14px;
+      font-size: 15px;
       color: #fff;
     }
-    .rd-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .rd-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .rd-badge {
       font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
-      padding: 2px 8px; border-radius: 99px;
+      padding: 3px 9px; border-radius: 99px;
       background: rgba(167, 139, 250, 0.12);
       border: 1px solid rgba(167, 139, 250, 0.3);
       color: var(--purple);
@@ -486,10 +528,10 @@
     .rd-path {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       flex-wrap: wrap;
-      padding: 9px 10px;
-      border-radius: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
       background: rgba(16, 185, 129, 0.06);
       border: 1px solid rgba(16, 185, 129, 0.2);
       font-size: 11px;
@@ -503,28 +545,33 @@
     .rd-stats {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 7px;
+      gap: 8px;
     }
     .rd-stat {
-      padding: 8px 10px;
-      border-radius: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.02);
       border: 1px solid var(--border);
+      transition: all 0.18s ease;
+    }
+    .rd-stat:hover {
+      border-color: rgba(255, 255, 255, 0.20);
+      background: rgba(255, 255, 255, 0.04);
     }
     .rd-stat-label {
       font-size: 8.5px; font-weight: 800; color: var(--dim);
       text-transform: uppercase; letter-spacing: 0.5px;
     }
     .rd-stat-val {
-      font-size: 13px; font-weight: 800; font-family: var(--font-h);
-      color: var(--text); margin-top: 2px;
+      font-size: 14px; font-weight: 800; font-family: var(--font-h);
+      color: var(--text); margin-top: 3px;
     }
     .rd-stat-val.accent { color: #67e8f9; }
 
     /* ── Inspector-hosted Saved Routes panel ──────────────────────── */
     .sr-panel {
       border-radius: var(--radius-md);
-      border: 1px solid var(--border-strong);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.02);
       overflow: hidden;
       animation: tdSlideIn 0.25s ease;
@@ -538,11 +585,11 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      padding: 12px 13px;
-      border-bottom: 1px solid var(--border);
+      padding: 13px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .sr-head .sh-back {
-      width: 28px; height: 28px; border-radius: 8px;
+      width: 30px; height: 30px; border-radius: 8px;
       border: 1px solid transparent; background: none; color: var(--dim);
       cursor: pointer; font-size: 13px; font-family: inherit;
       display: inline-flex; align-items: center; justify-content: center;
@@ -550,21 +597,21 @@
     }
     .sr-head .sh-back:hover { color: var(--accent); background: rgba(6, 182, 212, 0.08); }
     .sr-head .sh-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .sr-head .sh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; }
+    .sr-head .sh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; color: var(--text); }
     .sr-head .sh-count { font-size: 9.5px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.4px; }
 
-    .sr-search { margin: 10px 13px 4px; position: relative; }
+    .sr-search { margin: 10px 13px 6px; position: relative; }
     .sr-search input {
-      width: 100%; height: 36px; padding: 0 11px 0 32px;
-      border-radius: var(--radius-sm);
+      width: 100%; height: 38px; padding: 0 12px 0 34px;
+      border-radius: 8px;
       background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: var(--text); font-size: 11.5px; font-family: inherit;
       outline: none; transition: border-color 0.15s, box-shadow 0.15s;
     }
     .sr-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12); }
     .sr-search input::placeholder { color: var(--dim); }
-    .sr-search .ss-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; opacity: 0.6; pointer-events: none; }
+    .sr-search .ss-ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 12px; opacity: 0.6; pointer-events: none; }
 
     .sr-list {
       max-height: 292px;
@@ -574,16 +621,16 @@
       flex-direction: column;
       gap: 6px;
     }
-    .sr-list::-webkit-scrollbar { width: 8px; }
-    .sr-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+    .sr-list::-webkit-scrollbar { width: 6px; }
+    .sr-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.10); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
 
     .sr-item {
       display: flex;
       flex-direction: column;
       gap: 7px;
-      padding: 10px;
+      padding: 11px;
       border-radius: 10px;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       background: rgba(255, 255, 255, 0.02);
       cursor: pointer;
       transition: all 0.15s;
@@ -602,7 +649,7 @@
 
     .sr-item .si-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .sr-item .si-ico {
-      width: 30px; height: 30px; border-radius: 8px;
+      width: 32px; height: 32px; border-radius: 8px;
       display: grid; place-items: center; font-size: 14px;
       background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.2);
       flex-shrink: 0;
@@ -612,12 +659,12 @@
     .sr-item.selected .si-check { opacity: 1; }
 
     .sr-item .si-thumb {
-      height: 52px;
+      height: 56px;
       border-radius: 7px;
       background: linear-gradient(135deg, #172031 0%, #1b2b3f 55%, #172b23 100%);
       position: relative;
       overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.06);
     }
     .sr-item .si-thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .sr-item .si-meta {
@@ -633,14 +680,14 @@
 
     .sr-foot {
       padding: 10px 13px 13px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
     .sr-use {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      width: 100%; min-height: 40px;
+      width: 100%; min-height: 42px;
       border-radius: 10px;
       background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.15));
       border: 1px solid rgba(6, 182, 212, 0.45);
@@ -649,15 +696,15 @@
       cursor: pointer;
       transition: all 0.15s;
     }
-    .sr-use:hover:not(:disabled) { box-shadow: 0 0 18px rgba(6, 182, 212, 0.25); transform: translateY(-1px); }
+    .sr-use:hover:not(:disabled) { box-shadow: 0 0 20px rgba(6, 182, 212, 0.3); transform: translateY(-1px); }
     .sr-use:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .sr-use:disabled { opacity: 0.35; cursor: not-allowed; }
     .sr-new {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      width: 100%; min-height: 36px;
+      width: 100%; min-height: 38px;
       border-radius: 9px;
       background: rgba(255, 255, 255, 0.03);
-      border: 1px dashed var(--border-strong);
+      border: 1px dashed rgba(255, 255, 255, 0.15);
       color: var(--muted);
       font-size: 10.5px; font-weight: 700; font-family: inherit;
       cursor: pointer;
@@ -667,10 +714,10 @@
     .sr-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     /* Draw mode (inside inspector) */
-    .dr-panel { border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.02); overflow: hidden; animation: tdSlideIn 0.25s ease; }
-    .dr-head { display: flex; align-items: center; gap: 9px; padding: 12px 13px; border-bottom: 1px solid var(--border); }
+    .dr-panel { border-radius: var(--radius-md); border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.02); overflow: hidden; animation: tdSlideIn 0.25s ease; }
+    .dr-head { display: flex; align-items: center; gap: 9px; padding: 13px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
     .dr-head .dh-back {
-      width: 28px; height: 28px; border-radius: 8px;
+      width: 30px; height: 30px; border-radius: 8px;
       border: 1px solid transparent; background: none; color: var(--dim);
       cursor: pointer; font-size: 13px; font-family: inherit;
       display: inline-flex; align-items: center; justify-content: center;
@@ -678,14 +725,14 @@
     }
     .dr-head .dh-back:hover { color: var(--accent); background: rgba(6, 182, 212, 0.08); }
     .dr-head .dh-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .dr-head .dh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; }
+    .dr-head .dh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; color: var(--text); }
     .dr-head .dh-hint { margin-left: auto; font-size: 9px; color: var(--dim); font-weight: 600; }
     .dr-map {
       height: 190px; margin: 10px 13px 0;
       border-radius: 9px;
       background: linear-gradient(135deg, #131c2b 0%, #16263a 55%, #12281f 100%);
       position: relative; overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .dr-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .dr-map .mp-start { left: 20%; top: 60%; }
@@ -695,16 +742,16 @@
     .dr-stats b { color: var(--text); font-family: var(--font-h); }
     .dr-foot { padding: 10px 13px 13px; display: flex; gap: 8px; }
     .dr-cancel {
-      flex: 1; min-height: 38px;
-      border-radius: 9px; border: 1px solid var(--border);
+      flex: 1; min-height: 40px;
+      border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.12);
       background: none; color: var(--muted);
       font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer;
       transition: all 0.15s;
     }
-    .dr-cancel:hover { color: #fff; border-color: var(--border-strong); }
+    .dr-cancel:hover { color: #fff; border-color: rgba(255, 255, 255, 0.25); }
     .dr-cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .dr-save {
-      flex: 1.6; min-height: 38px;
+      flex: 1.6; min-height: 40px;
       border-radius: 9px;
       background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.15));
       border: 1px solid rgba(6, 182, 212, 0.45);
@@ -712,26 +759,26 @@
       font-size: 11px; font-weight: 800; font-family: inherit; cursor: pointer;
       transition: all 0.15s;
     }
-    .dr-save:hover { box-shadow: 0 0 18px rgba(6, 182, 212, 0.25); transform: translateY(-1px); }
+    .dr-save:hover { box-shadow: 0 0 20px rgba(6, 182, 212, 0.3); transform: translateY(-1px); }
     .dr-save:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     .mock-stage { display: none; }
     .mock-stage.on { display: block; }
 
     .note {
-      font-size: 10px; color: var(--dim); line-height: 1.7;
+      font-size: 10px; color: var(--dim); line-height: 1.8;
       max-width: 1060px; text-align: center;
     }
     .note code {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
-      border-radius: 5px; padding: 1px 5px; font-size: 9.5px; color: #67e8f9;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 5px; padding: 1px 6px; font-size: 9.5px; color: #67e8f9;
     }
 
-    @media (max-width: 900px) {
+    @media (max-width: 940px) {
       .designer-shell { flex-direction: column; align-items: stretch; }
       .td-inspector { width: 100%; }
     }
-    @media (max-width: 560px) {
+    @media (max-width: 600px) {
       .td-route-pills-row { flex-direction: column; align-items: stretch; }
       .td-route-arrow { text-align: center; transform: rotate(90deg); }
       .td-builder-toolbar { flex-direction: column; }
@@ -776,27 +823,28 @@
               <span class="rb-hint" id="td-route-hint">fills start · stops · end</span>
               <span class="rb-chev" aria-hidden="true">▸</span>
             </button>
-            <!-- Applied chip — informational; only ✕ (clear) is interactive.
-                 While a route is loaded the pills chain below is hidden: the
-                 chip carries the details (start → end point, stops, km). -->
-            <div class="rb-applied" id="td-route-applied" hidden>
-              <div class="rb-row">
-                <span class="rb-ico" aria-hidden="true">🗺️</span>
-                <span class="rb-name" id="td-route-name">Sierra Grand Loop</span>
-                <span class="rb-meta" id="td-route-meta">· 6 stops · 55 km</span>
-                <span class="rb-check" aria-hidden="true">✓ Route</span>
-                <button type="button" class="rb-clear" id="td-route-clear" aria-label="Clear loaded route">✕</button>
-              </div>
-              <div class="rb-detail">
-                <span id="td-route-detail-start">Yosemite Valley</span>
-                <span class="sep" aria-hidden="true">→</span>
-                <span id="td-route-detail-end">Half Dome Trailhead</span>
-              </div>
-            </div>
+             <!-- Applied chip — clickable to re-open routes picker for editing.
+                  While a route is loaded the pills chain below switches to a
+                  compact read-only summary (start → end · stops · km). -->
+             <div class="rb-applied" id="td-route-applied" hidden tabindex="0" role="button" aria-label="Edit applied route">
+               <div class="rb-row">
+                 <span class="rb-ico" aria-hidden="true">🗺️</span>
+                 <span class="rb-name" id="td-route-name">Sierra Grand Loop</span>
+                 <span class="rb-meta" id="td-route-meta">· 6 stops · 55 km</span>
+                 <span class="rb-check" aria-hidden="true">✓ Route</span>
+                 <button type="button" class="rb-edit" id="td-route-edit" aria-label="Edit route">✎</button>
+                 <button type="button" class="rb-clear" id="td-route-clear" aria-label="Clear loaded route">✕</button>
+               </div>
+               <div class="rb-detail">
+                 <span id="td-route-detail-start">Yosemite Valley</span>
+                 <span class="sep" aria-hidden="true">→</span>
+                 <span id="td-route-detail-end">Half Dome Trailhead</span>
+               </div>
+             </div>
           </div>
 
-          <!-- Pills chain — hidden while a route is loaded (chip carries it) -->
-          <div class="td-route-chain" id="td-route-chain">
+           <!-- Pills chain — switches to compact read-only summary when a route is loaded -->
+           <div class="td-route-chain" id="td-route-chain">
 
           <!-- Route pills row -->
           <div class="td-route-pills-row">
@@ -982,7 +1030,7 @@
       <div class="mock-stage" id="insp-routes">
         <div class="sr-panel">
           <div class="sr-head">
-            <button type="button" class="sh-back" id="sr-back" aria-label="Back to summary">‹</button>
+            <button type="button" class="sh-back" id="sr-back" aria-label="Back to Builder">‹</button>
             <span class="sh-title">Saved Routes</span>
             <span class="sh-count">3 saved</span>
           </div>
@@ -1059,7 +1107,7 @@
       <div class="mock-stage" id="insp-draw">
         <div class="dr-panel">
           <div class="dr-head">
-            <button type="button" class="dh-back" id="dr-back" aria-label="Back to saved routes">‹</button>
+            <button type="button" class="dh-back" id="dr-back" aria-label="Back to Builder">‹</button>
             <span class="dh-title">New route</span>
             <span class="dh-hint">tap map to place</span>
           </div>
@@ -1087,12 +1135,15 @@
     <b>Concept (decided):</b> the saved-routes picker lives in the <b>right inspector</b> — the existing SavedRoutesPanel
     surface is reused (search · list with real map thumbnails · <code>Use this route in this trip</code> · <code>Draw a new route</code>),
     with a <code>‹ back</code> affordance to return to Summary / Conditions / Map. A slim <b>route bar sits above the pills</b>
-    so it reads top-down: <i>route → its chain</i>. Applying a route <b>hides the whole pills chain</b> — the route chip itself
-    carries the details (<i>start → end point · stops · km</i>), and only its <code>✕</code> clears the route and restores the
-    pills. The final pill is the <b>end point</b> (the last waypoint), and the toolbar keeps only <code>＋ Add stop</code> — with
-    the hint <i>"Stops go between start and end point."</i> The right panel gains a <b>Route details card</b> while a route is
+    so it reads top-down: <i>route → its chain</i>. Applying a route <b>switches the pills chain to a compact read-only summary</b>
+    (start → end · stops · km) instead of hiding it. The applied chip is clickable (or via its <code>✎</code> edit button) to
+    re-open the routes picker for editing, and only <code>✕</code> clears the route and restores the editable pills. The final pill
+    is the <b>end point</b> (the last waypoint), and the toolbar keeps only <code>＋ Add stop</code> — with the hint
+    <i>"Stops go between start and end point."</i> The right panel gains a <b>Route details card</b> while a route is
     loaded (name · activity · difficulty · start → end point · distance · duration · ascent · stops) above the Trip Summary,
-    and the map preview redraws to confirm. The default scenario starts clean — no applied route anywhere.
+    and the map preview redraws to confirm. The default scenario starts clean — no applied route anywhere. Draw mode drills
+    into MapPanel via <code>globalRightInspector.mountPanel('map', { newRoute: true }, { push: true })</code> rather than
+    being inline inspector state, with back labeled <b>Back to Builder</b>.
   </div>
 
   <script>
@@ -1161,11 +1212,10 @@
 
       function applyRoute(name, stops, dist, endPoint, details) {
         var d = details || {};
-        // Route bar → applied chip replaces the idle trigger, and the pills
-        // chain hides — the chip carries start → end point + stops + km.
         routeOpen.hidden = true;
         routeAppliedChip.hidden = false;
-        routeChain.style.display = 'none';
+        routeChain.classList.add('compact');
+        routeChain.style.display = '';
         routeName.textContent = name;
         routeMeta.textContent = '· ' + stops + ' stops · ' + dist;
         routeDetailStart.textContent = d.start || 'Yosemite Valley';
@@ -1173,7 +1223,6 @@
         badge.textContent = '✓ Route';
         badge.className = 'badge complete';
         sumRouteStatus.textContent = name;
-        // Right panel: Route details card + map preview confirm
         cardRouteDetails.hidden = false;
         rdName.textContent = name;
         rdActivity.textContent = d.activity || '🏔️ Hike';
@@ -1191,9 +1240,9 @@
       function clearRoute() {
         selectedRoute = null;
         srUse.disabled = true;
-        // Swap the applied chip back to the idle trigger + restore the pills chain
         routeOpen.hidden = false;
         routeAppliedChip.hidden = true;
+        routeChain.classList.remove('compact');
         routeChain.style.display = '';
         routeOpen.setAttribute('aria-expanded', 'false');
         destText.textContent = 'Add end point';
@@ -1202,7 +1251,6 @@
         badge.textContent = 'Set';
         badge.className = 'badge';
         sumRouteStatus.textContent = '—';
-        // Hide the route details card — no applied route in the default state
         cardRouteDetails.hidden = true;
         drawRouteOnInspector(false);
       }
@@ -1228,13 +1276,32 @@
         }
       });
 
-      // The applied chip is informational — its only action is ✕ (clear),
-      // which restores the idle trigger + the pills chain.
+      // Applied chip: click chip or ✎ edit to re-open routes picker;
+      // ✕ clear resets to idle trigger + pills chain.
       routeBar.addEventListener('click', function (e) {
         var clear = e.target.closest('#td-route-clear');
+        var edit = e.target.closest('#td-route-edit');
         if (clear) {
           e.stopPropagation();
           clearRoute();
+        } else if (edit) {
+          e.stopPropagation();
+          clearSelection();
+          showStage('routes');
+          routeOpen.setAttribute('aria-expanded', 'true');
+        }
+      });
+      routeAppliedChip.addEventListener('click', function () {
+        clearSelection();
+        showStage('routes');
+        routeOpen.setAttribute('aria-expanded', 'true');
+      });
+      routeAppliedChip.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          clearSelection();
+          showStage('routes');
+          routeOpen.setAttribute('aria-expanded', 'true');
         }
       });
 

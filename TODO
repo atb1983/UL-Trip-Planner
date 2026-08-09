@@ -1,0 +1,27 @@
+Inspiration widget. it is good but the bg needs some glass overlay, otherwise the text and buttons aren´t visible
+
+rename explore nearby -> to create plan 
+
+make sure the labels, text and so on , are placed correctly, we waste too much width. as teh widget is quite large. but it is unutilzied 
+
+the settings should take us directly to the inspiration´s setting right panel
+
+full moon and similar should have a nice dark sky bg
+
+
+Saved routes condesed and full panel . rename the headers and titles to just Routes
+
+Saved route full panel got the   class="sr-header" and the class="rail-sheet-head". I wonder if there is a way to integrate the sr_header on the sheet head. so we can save some height . we need to eliminate duplicates text too. is it possible?
+
+can we do the same for the full map version too ? . also make the map full panel header and sidebar with a bit more color 
+
+- if clicking 
+- Save route should have doubled height as it is important
+
+- if edit route let´s rename SAve route to Update route
+also have a ´Save and Use it in a new trip ´ (use a better and shorter name ) button below the update route button
+
+- the map full panel can´t have the EXIT button, it should have a back button and a X button .  the back button should takes us back to the saved route full panel (with a ´back´ nav animation)
+
+- Trip Map Preview we need to be able to open (in read mode/quick mode) the route in full screen (we already have this somwhere)
+

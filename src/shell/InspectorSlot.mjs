@@ -419,6 +419,10 @@ export class InspectorSlot {
         // Drill-in (push) preserves the current fullscreen state so a full
         // SavedRoutes opens the Map full too; top-level nav collapses.
         if (!(opts && opts.push) && !this._navBacking) wrapper.classList.remove('fullscreen');
+        // Force-fullscreen drill-ins (e.g. the designer's route-edit ✎ opens
+        // the Map full directly with the loaded route). goBack() still
+        // restores the pre-push state captured on the nav stack.
+        if (opts && opts.fullscreen) wrapper.classList.add('fullscreen');
         wrapper.id = 'sheet-' + panelId;
       }
 

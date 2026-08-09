@@ -2713,6 +2713,11 @@ async function runTests() {
 
   // ─── 26. InspectorSlot: panel registry (P5.1) ──────────────────────
   await tester.group('InspectorSlot: registerPanel / mountPanel / unmountCurrent (P5.1)', (t) => {
+    // Force-fullscreen drill-ins: the designer's route-edit ✎ opens the Map
+    // full directly with the loaded route (opts.fullscreen adds the sheet's
+    // .fullscreen class at mount; goBack restores the pre-push state).
+    t.assert(/if \(opts && opts\.fullscreen\) wrapper\.classList\.add\('fullscreen'\)/.test(inspectorSrc),
+      'mountPanel supports opts.fullscreen (force-open the sheet full on drill-in)');
     const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
     const sb = buildSandbox({ document: buildMockDocument(containers) });
     vm.runInContext(combined, sb);

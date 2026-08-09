@@ -1448,6 +1448,28 @@
     .td-qa-btn.confirm-mode {
       transition: none;
     }
+    /* Route bar / picker / details — kill transitions + hover lift. */
+    .td-route-trigger,
+    .td-route-trigger .td-pill-chevron,
+    .td-route-clear,
+    .td-route-picker-back,
+    .td-route-search,
+    .td-route-row,
+    .td-route-row-edit,
+    .td-route-create,
+    .td-route-use,
+    .td-route-picker-panel {
+      transition: none !important;
+    }
+    .td-route-use:hover:not(:disabled) {
+      transform: none;
+    }
+    .td-route-trigger:hover .td-pill-chevron {
+      transform: none;
+    }
+    .td-location-pill .td-pill-chevron {
+      transition: none;
+    }
   }
 
   /* ── Status strip (.td-strip) + chips (.td-chip) ────────────────── */
@@ -1910,21 +1932,23 @@
     left: -37px;
     top: 50%;
     transform: translateY(-50%);
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--td-accent-purple, #a78bfa) 0%, var(--td-accent, #06b6d4) 100%);
     color: #ffffff;
     font-family: 'Sora', sans-serif;
     font-weight: 850;
-    font-size: 11.5px;
+    font-size: 10.5px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 12px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 50%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    /* Refined node: crisp 2px ring + soft outer glow + a top inner
+       highlight for a glassy, defined edge — tighter than the old blob. */
+    box-shadow: 0 0 10px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 45%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 2px 4px rgba(0, 0, 0, 0.35);
     border: 2px solid rgba(15, 23, 42, 0.95);
     /* Above the pinned sticky-deploy bar (z-index 10) + section content so
-       the number badge never falls behind them (TODO). */
+       the number badge never falls behind them. */
     z-index: 30;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
@@ -2005,6 +2029,53 @@
   }
   #td-sec-details:hover .sec-h .num {
     box-shadow: 0 0 16px color-mix(in srgb, #065f46 70%, transparent), inset 0 1px 1px rgba(255,255,255,0.6);
+  }
+
+  /* ── Progressive spectrum backplates (subtle) ──────────────────────
+     The .num node backplate (the disc that masks the spine behind each
+     step number) now carries its step's OWN spectrum hue as a soft
+     radial tint — purple → blue → cyan → green → forest, mirroring the
+     badge gradients and the spine rail — so the roadmap reads as one
+     connected progressive journey even before the numbers register.
+     The hue band runs to ~90% of the disc (visible as a colored halo
+     just behind each badge), then fades to the opaque canvas dark
+     (#0f172a) for the outermost ~10%, so the rail stays masked around
+     the node; the tint center sits behind the opaque badge disc and
+     never shows through it. Deliberately subtle (~32-34% peak, no
+     glow) yet perceptible on dark surfaces. Washes use color-mix over
+     transparent (established designer convention — no hardcoded rgba
+     brand washes). NOTE: the 55%→90% band is translucent; the rail
+     crosses the disc's top/bottom arcs there — if the mid-band alpha
+     is ever brightened, re-verify the rail does not ghost through. */
+  #td-sec-where .sec-h .num::before {
+    background: radial-gradient(circle at 50% 45%,
+      color-mix(in srgb, #a78bfa 34%, transparent) 0%,
+      color-mix(in srgb, #a78bfa 20%, transparent) 55%,
+      rgba(15, 23, 42, 1) 90%);
+  }
+  #td-sec-what .sec-h .num::before {
+    background: radial-gradient(circle at 50% 45%,
+      color-mix(in srgb, #3b82f6 34%, transparent) 0%,
+      color-mix(in srgb, #3b82f6 20%, transparent) 55%,
+      rgba(15, 23, 42, 1) 90%);
+  }
+  #td-sec-who .sec-h .num::before {
+    background: radial-gradient(circle at 50% 45%,
+      color-mix(in srgb, #06b6d4 34%, transparent) 0%,
+      color-mix(in srgb, #06b6d4 20%, transparent) 55%,
+      rgba(15, 23, 42, 1) 90%);
+  }
+  #td-sec-when .sec-h .num::before {
+    background: radial-gradient(circle at 50% 45%,
+      color-mix(in srgb, #34d399 32%, transparent) 0%,
+      color-mix(in srgb, #34d399 18%, transparent) 55%,
+      rgba(15, 23, 42, 1) 90%);
+  }
+  #td-sec-details .sec-h .num::before {
+    background: radial-gradient(circle at 50% 45%,
+      color-mix(in srgb, #059669 34%, transparent) 0%,
+      color-mix(in srgb, #059669 20%, transparent) 55%,
+      rgba(15, 23, 42, 1) 90%);
   }
 
   .td-form-section .sec-h .title {
@@ -2091,11 +2162,14 @@
   .td-form-section.td-sec-set::before {
     content: '';
     position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
+    /* Inset 1px from the card edges so the accent hugs the card's rounded
+       corners (a full-height 0-edge bar looked like an un-rounded sliver
+       against the 16px-radius card — user request). */
+    left: 1px;
+    top: 1px;
+    bottom: 1px;
     width: 4px;
-    border-radius: var(--td-radius-lg, 16px) 0 0 var(--td-radius-lg, 16px);
+    border-radius: calc(var(--td-radius-lg, 16px) - 3px) 0 0 calc(var(--td-radius-lg, 16px) - 3px);
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--td-success, #10b981) 82%, transparent),
       var(--td-success, #10b981));
@@ -2114,14 +2188,15 @@
        marker. Same pseudo-element approach — its own background +
        box-shadow, so the per-section #td-sec-*:hover/:focus-within rules
        (which replace the card's box-shadow) cannot wipe it. The amber
-       attention pulse (border ring) can still sit on top when active. */
+       attention pulse (border ring) can still sit on top when active.
+       Inset 1px so the red bar hugs the card's rounded corners too. */
     content: '';
     position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
+    left: 1px;
+    top: 1px;
+    bottom: 1px;
     width: 4px;
-    border-radius: var(--td-radius-lg, 16px) 0 0 var(--td-radius-lg, 16px);
+    border-radius: calc(var(--td-radius-lg, 16px) - 3px) 0 0 calc(var(--td-radius-lg, 16px) - 3px);
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--td-critical, #ef4444) 80%, transparent),
       var(--td-critical, #ef4444));
@@ -2569,6 +2644,22 @@
 
   .td-location-pill:hover .td-pill-chevron {
     opacity: 1;
+  }
+
+  /* Chevron inside the origin/end pills: the pencil button owns the
+     right-edge push (its own margin-left: auto), so the chevron must NOT
+     also auto-push — two auto margins would split the free space and leave
+     the pencil stranded mid-pill. With margin-left: 0 the chevron sits
+     flush after the pencil when filled. While the pill is UNFILLED (pencil
+     hidden, no auto margin in the row) the chevron pins itself to the
+     right edge — same affordance as the route-trigger chevron — instead of
+     floating after the text's 28ch cap on wide pills. */
+  .td-location-pill .td-pill-chevron {
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .td-location-pill:not(.filled) .td-pill-chevron {
+    margin-left: auto;
   }
 
   .td-pill-arrow {
@@ -3814,6 +3905,26 @@
     border-radius: 50%;
     border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
     animation: tdRadarPing 3s infinite cubic-bezier(0, 0.2, 0.8, 1);
+  }
+
+  /* Loaded-route real-map host — absolute fill inside .td-insp-map so the
+     Leaflet instance gets a sized container. z-index 1 keeps the radar
+     ping + pin (z 5) and the coords overlay (z 6) above the tiles while
+     still under everything else; the SVG fallback layer is hidden by JS
+     whenever this host is live. */
+  .td-canvas-leaflet-host {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    overflow: hidden;
+    background: linear-gradient(160deg, #0c1526 0%, #070b16 100%);
+  }
+  .td-canvas-leaflet-host[hidden] {
+    display: none;
+  }
+  .td-canvas-leaflet-host .leaflet-container {
+    background: #0c1526;
   }
 
   @keyframes tdRadarPing {
@@ -5680,6 +5791,609 @@
     background: rgba(239, 68, 68, 0.12);
   }
 
+  /* ── Saved-route loading (WHERE Route bar) ────────────────────────
+     Route bar sits ABOVE the pills chain (mockup: route → its chain).
+     Idle: a quiet Load-trigger. Applied: an informational chip with a ✕
+     clear; the pills chain is hidden while loaded — the chip carries the
+     details. CRITICAL: every element toggled with the hidden attribute
+     that also sets display (flex/grid) gets an explicit [hidden] guard,
+     otherwise the UA [hidden] rule loses to the display property (the
+     mockup audit caught exactly this class of bug). */
+  .td-route-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .td-route-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: inherit;
+    color: var(--td-text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+  }
+  .td-route-trigger[hidden] {
+    display: none;
+  }
+  .td-route-trigger:hover {
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 7%, transparent);
+    color: #fff;
+  }
+  .td-route-trigger:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-ico {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .td-route-hint {
+    margin-left: auto;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #64748b);
+    white-space: nowrap;
+  }
+  .td-route-trigger .td-pill-chevron {
+    font-size: 10px;
+    color: var(--td-text-tertiary, #64748b);
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+  }
+  .td-route-trigger:hover .td-pill-chevron {
+    transform: translateX(2px);
+  }
+
+  /* Applied chip — shows the loaded route's name + info. The info row is
+     a real <button> (tapping it re-opens the drawer to SWAP routes); the
+     ✕ is a sibling clear control. Both are vertically centered and match
+     the section header height. */
+  .td-route-applied {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 12%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
+    border-radius: 10px;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--td-success, #10b981) 12%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .td-route-applied[hidden] {
+    display: none;
+  }
+  .td-route-applied-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 34px;
+  }
+  .td-route-applied-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .td-route-applied-btn:hover {
+    background: color-mix(in srgb, var(--td-success, #10b981) 8%, transparent);
+  }
+  .td-route-applied-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 1px;
+  }
+  .td-route-name {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .td-route-meta {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #64748b);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .td-route-check {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--td-success, #10b981);
+    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+    border-radius: 999px;
+    padding: 0 9px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .td-route-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    font-size: 11px;
+    color: var(--td-text-tertiary, #64748b);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+  .td-route-clear:hover {
+    color: #fff;
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(239, 68, 68, 0.45);
+  }
+  .td-route-clear:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-applied-detail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #94a3b8);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .td-route-applied-detail .td-route-stat {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .td-route-applied-detail .td-route-stat[hidden] {
+    display: none;
+  }
+  /* Separator dot between stats — sibling ::before so a hidden stat
+     (e.g. zero ascent) never leaves a dangling "·". */
+  .td-route-applied-detail .td-route-stat + .td-route-stat::before {
+    content: '·';
+    margin-right: 6px;
+    color: color-mix(in srgb, var(--td-success, #10b981) 70%, transparent);
+  }
+
+  /* Stops micro-hint under the chain — hidden while a route is applied
+     (the route owns the stops then). */
+  .td-stops-hint {
+    margin-top: 6px;
+    font-size: 9.5px;
+    font-style: italic;
+    color: var(--td-text-tertiary, #64748b);
+    text-align: center;
+  }
+  .td-stops-hint[hidden] {
+    display: none;
+  }
+
+  /* ── Route picker stage — RIGHT-PANEL drawer ───────────────────── */
+  /* The picker is a right-panel drawer (same shell as Set Location /
+     Custom Pack), NOT a side-column card (user request). The
+     .td-route-picker-card class above keeps the [hidden] guard beating
+     .td-picker-panel's display:flex; the panel class here adds the
+     drawer accent + width. .td-picker-body's padding is the drawer's
+     only padding (this panel adds none to avoid a double inset). */
+  .td-route-picker-card[hidden] {
+    display: none;
+  }
+  .td-route-picker-panel {
+    width: 400px;
+    max-width: 100vw;
+    border-left: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 28%, transparent);
+    background: rgba(9, 13, 24, 0.95);
+    backdrop-filter: blur(28px) saturate(140%);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
+  }
+  /* Fills the drawer: .td-picker-body (flex:1) gives this wrapper a
+     definite height, so height:100% + the list's flex:1 make the list
+     scroll internally while the footer stays pinned and visible. */
+  .td-route-picker-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .td-route-picker-body .td-route-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    margin-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .td-route-picker-body .td-route-picker-empty {
+    margin: auto 0;
+  }
+  .td-route-picker-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--td-text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .td-route-picker-back:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  .td-route-picker-back:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-search-wrap {
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .td-route-search-ico {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .td-route-search {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px 0 30px;
+    margin: 0;
+    box-sizing: border-box;
+    font-size: 11.5px;
+    font-family: inherit;
+    color: var(--td-text-primary, #f8fafc);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .td-route-search:focus {
+    border-color: var(--td-accent, #06b6d4);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+  }
+  .td-route-search::placeholder {
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 260px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+  }
+  .td-route-row {
+    padding: 9px 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    outline: none;
+  }
+  .td-route-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  .td-route-row:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-row.selected {
+    border-color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, rgba(255, 255, 255, 0.02));
+    box-shadow: 0 0 0 1px var(--td-accent, #06b6d4);
+  }
+  /* .td-route-row.selected is a token color-mix (no hardcoded brand wash) */
+  .td-route-row-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .td-route-row-ico {
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .td-route-row-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--td-text-primary, #f8fafc);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-route-row-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    font-size: 12px;
+    color: var(--td-text-tertiary, #94a3b8);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 7px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+  .td-route-row-edit:hover {
+    color: #fff;
+    border-color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+  }
+  .td-route-row-edit:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-row-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-row-badge {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+  .td-route-row-sep {
+    opacity: 0.5;
+  }
+  .td-route-spark {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+    margin-top: 7px;
+  }
+  .td-route-spark-bar {
+    flex: 1;
+    max-width: 8px;
+    border-radius: 2px 2px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--td-accent, #06b6d4) 65%, transparent), color-mix(in srgb, var(--td-success, #10b981) 35%, transparent));
+    opacity: 0.85;
+  }
+  .td-route-picker-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 18px 12px;
+    text-align: center;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+  }
+  .td-route-picker-empty[hidden] {
+    display: none;
+  }
+  .td-route-empty-ico {
+    font-size: 22px;
+  }
+  .td-route-empty-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--td-text-secondary, #94a3b8);
+  }
+  .td-route-empty-desc {
+    font-size: 10px;
+    color: var(--td-text-tertiary, #64748b);
+    line-height: 1.5;
+    max-width: 240px;
+  }
+  .td-route-picker-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .td-route-create,
+  .td-route-use {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: inherit;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .td-route-create {
+    color: var(--td-text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+  }
+  .td-route-create:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .td-route-create:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-use {
+    color: #04242c;
+    background: linear-gradient(135deg, var(--td-accent, #06b6d4), #22d3ee);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--td-accent, #06b6d4) 28%, transparent);
+  }
+  .td-route-use:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
+  }
+  .td-route-use:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .td-route-use:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* ── Saved-route mode on the Trip Map Preview card ─────────────── */
+  /* When a route is applied, the MAP card shows the route's identity +
+     stats under the map (ONE card for both surfaces — user request). */
+  .td-canvas-route-details[hidden] {
+    display: none;
+  }
+  .td-canvas-route-details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--td-success, #10b981) 5%, transparent), transparent);
+  }
+  .td-route-details-name {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+    line-height: 1.25;
+  }
+  .td-route-details-act {
+    font-size: 10px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--td-accent, #06b6d4) 80%, white);
+  }
+  .td-route-details-path {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--td-text-tertiary, #94a3b8);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-route-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .td-route-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 9px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+  }
+  .td-route-detail .rd-label {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-detail .rd-val {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+    font-family: 'Outfit', system-ui, sans-serif;
+  }
+
+  /* ── Loaded-route layer on the canvas map preview ──────────────── */
+  .td-map-route {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .td-map-route[hidden] {
+    display: none;
+  }
+  .td-map-route-line {
+    fill: none;
+    stroke: var(--td-accent, #06b6d4);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 4 3;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--td-accent, #06b6d4) 60%, transparent));
+  }
+  .td-map-route-dot {
+    fill: var(--td-accent, #06b6d4);
+    stroke: rgba(4, 36, 44, 0.9);
+    stroke-width: 1.4;
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 80%, transparent));
+  }
+  .td-map-route-start {
+    fill: var(--td-success, #10b981);
+  }
+  .td-map-route-end {
+    fill: var(--critical, #ef4444);
+  }
+
   /* ── P0 — Extracted from inline style= in JS templates ──────────── */
   .td-header-content {
     flex: 1;
@@ -5833,6 +6547,30 @@
     'designer.where.addStop': { en: 'Add stop', es: 'Añadir parada' },
     'designer.where.stop.empty': { en: 'Stop {n}', es: 'Parada {n}' },
     'designer.where.stop.remove': { en: 'Remove stop', es: 'Eliminar parada' },
+    // Saved-route loading (Route bar above the pills + light picker).
+    'designer.where.loadRoute': { en: 'Load a route…', es: 'Cargar una ruta…' },
+    'designer.where.loadRouteHint': { en: 'fills start · stops · end', es: 'rellena inicio · paradas · final' },
+    'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
+    'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
+    'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
+    'designer.where.stopsHint': { en: 'Stops go between start and end point.', es: 'Las paradas van entre el inicio y el punto final.' },
+    'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
+    // Route picker stage (.td-canvas-side) + Route details card.
+    'designer.routePicker.title': { en: 'Saved routes', es: 'Rutas guardadas' },
+    'designer.routePicker.backAria': { en: 'Close saved routes', es: 'Cerrar rutas guardadas' },
+    'designer.routePicker.searchPh': { en: 'Search routes…', es: 'Buscar rutas…' },
+    'designer.routePicker.emptyTitle': { en: 'No saved routes yet', es: 'Aún no hay rutas guardadas' },
+    'designer.routePicker.emptyDesc': { en: 'Draw a route on the map and it will show up here.', es: 'Dibuja una ruta en el mapa y aparecerá aquí.' },
+    'designer.routePicker.create': { en: '➕ Create a new route', es: '➕ Crear una nueva ruta' },
+    'designer.routePicker.use': { en: 'Use this route in this trip', es: 'Usar esta ruta en este viaje' },
+    'designer.routePicker.editAria': { en: 'Open route in map', es: 'Abrir ruta en el mapa' },
+    'designer.routePicker.editTitle': { en: 'Edit route on map', es: 'Editar ruta en el mapa' },
+    'designer.routePicker.stops': { en: 'stops', es: 'paradas' },
+    'designer.route.details.title': { en: 'Route', es: 'Ruta' },
+    'designer.route.details.distance': { en: 'Distance', es: 'Distancia' },
+    'designer.route.details.duration': { en: 'Duration', es: 'Duración' },
+    'designer.route.details.ascent': { en: 'Ascent', es: 'Desnivel' },
+    'designer.route.details.stops': { en: 'Stops', es: 'Paradas' },
     // SetLocationPicker surface passed by tdOpenLocationPicker.
     'designer.picker.origin.title': { en: 'Set starting point', es: 'Fijar punto de partida' },
     'designer.picker.origin.sub': { en: 'Where does your trip begin? Search, use your current location, or pick on the map.', es: '¿Dónde empieza tu viaje? Busca, usa tu ubicación actual o elige en el mapa.' },

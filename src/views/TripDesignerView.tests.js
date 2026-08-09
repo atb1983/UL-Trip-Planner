@@ -344,11 +344,16 @@ function makeMockNode(canvas, fingerprint) {
       const tagEndIdx = html.indexOf('>', fpIdx);
       if (tagEndIdx === -1) return;
       const openingTag = html.substring(fpIdx, tagEndIdx);
-      const dqRe = new RegExp('(' + name + '\\s*=\\s*")[^"]*(")');
-      const sqRe = new RegExp("(" + name + "\\s*=\\s*')[^']*(')");
+      // Attribute-name boundary: the attribute must NOT be a suffix of a
+      // longer name (e.g. `d=` inside `id="…"`). Without this, patching a
+      // short attribute (d, cx, cy, r…) corrupts a sibling `id="…"`
+      // fingerprint and later #id lookups return null. The `(^|…)` group
+      // lets an attribute that opens the substring match at position 0.
+      const dqRe = new RegExp('([^a-z0-9-]|^)(' + name + '\\s*=\\s*")[^"]*(")');
+      const sqRe = new RegExp("([^a-z0-9-]|^)(" + name + "\\s*=\\s*')[^']*(')");
       let newOpeningTag;
-      if (dqRe.test(openingTag)) newOpeningTag = openingTag.replace(dqRe, '$1' + value + '$2');
-      else if (sqRe.test(openingTag)) newOpeningTag = openingTag.replace(sqRe, '$1' + value + '$2');
+      if (dqRe.test(openingTag)) newOpeningTag = openingTag.replace(dqRe, '$1$2' + value + '$3');
+      else if (sqRe.test(openingTag)) newOpeningTag = openingTag.replace(sqRe, '$1$2' + value + '$3');
       else newOpeningTag = openingTag + ' ' + name + '="' + value + '"';
       canvas._innerHTML = html.substring(0, fpIdx) + newOpeningTag + html.substring(tagEndIdx);
     },
@@ -784,6 +789,33 @@ async function runTests() {
     // under the number and reappears on the other side.
     t.assert(/\.td-form-section \.sec-h \.num::before \{[\s\S]*?inset: -8px[\s\S]*?z-index: -1/.test(htmlSrc),
       'badge node backplate masks the rail behind each step number');
+    // Refined backplate (spectrum gradient per step): each step's node
+    // disc tints with its OWN spectrum hue (purple → blue → cyan → green
+    // → forest) as a subtle progressive indicator — the badge gradients
+    // and the spine rail both follow the same spectrum, so the roadmap
+    // reads as one connected journey. Each radial tint fades to the
+    // opaque canvas dark (rgba(15,23,42,1)) by ~84% so the outer ring
+    // still masks the rail around the node (no glow, deliberate subtlety).
+    // Spectrum washes use color-mix over transparent (the designer's
+    // established "no hardcoded rgba brand washes" convention) and the
+    // outer edge stays opaque canvas-dark so the rail masking holds.
+    const backplateSpectrum = [
+      ['where',    '#a78bfa'],  // purple
+      ['what',     '#3b82f6'],  // blue
+      ['who',      '#06b6d4'],  // cyan
+      ['when',     '#34d399'],  // light green
+      ['details',  '#059669'],  // forest green
+    ];
+    for (const [sec, hue] of backplateSpectrum) {
+      t.assert(new RegExp('#td-sec-' + sec + ' \\.sec-h \\.num::before \\{[\\s\\S]*?color-mix\\(in srgb, ' + hue + ' 3[24]%').test(htmlSrc),
+        'step ' + sec + ' backplate carries its spectrum tint (' + hue + ')');
+      // The hue band must fade to opaque canvas-dark by ~90% of the disc
+      // (perceptible halo while the outermost ring still masks the rail).
+      t.assert(new RegExp('#td-sec-' + sec + ' \\.sec-h \\.num::before \\{[\\s\\S]*?color-mix\\(in srgb, ' + hue + ' (1[89]|20)%').test(htmlSrc),
+        'step ' + sec + ' backplate mid-band carries a perceptible halo (' + hue + ')');
+      t.assert(new RegExp('#td-sec-' + sec + ' \\.sec-h \\.num::before \\{[\\s\\S]*?rgba\\(15, 23, 42, 1\\) 90%').test(htmlSrc),
+        'step ' + sec + ' backplate stays opaque at the edge (rail masking preserved)');
+    }
     t.assert(/@media \(max-width: 640px\) \{[\s\S]*?\.td-form-section \.sec-h \.num::before \{[\s\S]*?display: none/.test(htmlSrc),
       'mobile: inline badges drop the backplate with the hidden spine');
   });
@@ -5271,6 +5303,22 @@ async function runTests() {
       'stop-pill remove button neutralizes the legacy margin leak (vertically centered)');
     t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit starting point', es: 'Editar punto de partida' \}/.test(htmlSrc),
       'i18n key for the pencil aria-label exists (EN/ES)');
+    // Chevron affordance on the origin + end pills (user request): tells
+    // the user the pill is clickable and opens the picker. Decorative span
+    // (aria-hidden, no i18n), sits flush after the pencil — the pencil
+    // owns the right-edge push, so the chevron must not auto-margin too.
+    t.assert(/id="td-pill-origin"[\s\S]*?id="td-pill-origin-edit"[^>]*>✏️<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
+      'origin pill template ends with the chevron span (aria-hidden)');
+    t.assert(/id="td-pill-dest"[\s\S]*?id="td-pill-dest-edit"[^>]*>✏️<\/button>[\s\S]*?<span class="td-pill-chevron" aria-hidden="true">▸<\/span>/.test(mjsSrc),
+      'destination pill template ends with the chevron span (aria-hidden)');
+    t.assert(/\.td-location-pill \.td-pill-chevron \{[^}]*?margin-left: 0;[^}]*?font-size: 12px/.test(htmlSrc),
+      'pill chevron overrides the auto-margin (pencil owns the right-edge push)');
+    t.assert(/\.td-location-pill:not\(\.filled\) \.td-pill-chevron \{\s*margin-left: auto;/.test(htmlSrc),
+      'unfilled pill chevron pins to the right edge (route-trigger convention)');
+    t.assert(/\.td-location-pill:hover \.td-pill-chevron \{\s*opacity: 1;/.test(htmlSrc),
+      'pill chevron brightens on hover');
+    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-location-pill \.td-pill-chevron \{\s*transition: none;/.test(htmlSrc),
+      'pill chevron transition killed under reduced motion');
 
     // Runtime: fresh (no origin) → pill unfilled + pencil not in filled
     // mode; set origin → pill filled; pencil click opens the origin picker
@@ -5440,6 +5488,275 @@ async function runTests() {
     // the exact 'tdFlashPresetsBanner(canvasEl);' suffix only occurs there.)
     t.assert(/tdFlashPresetsBanner\(canvasEl\);\s*\n\s*\/\/[\s\S]*?tdArmGateHintDismiss\(canvasEl\);/.test(mjsSrc),
       'resetDraft re-arms the hint right after the banner flash');
+  });
+
+  // ── Saved-route loading in the WHERE section (user request): the Route
+  // bar above the pills loads a saved route into the trip — origin = first
+  // waypoint, stops = middle, end point = last; while loaded the pills
+  // chain hides and an informational chip + Route details card carry the
+  // info; the canvas map preview draws the route. Pick-on-map-style
+  // [hidden] guards (the display:flex-vs-hidden bug class from the mockup
+  // audit) are locked statically.
+  await tester.group('saved routes: WHERE route bar, light picker, fill/clear + map route layer', async (t) => {
+    // ── Static: markup ─────────────────────────────────────────────
+    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-clear"/.test(mjsSrc),
+      'WHERE template has the Route bar: idle Load trigger + applied chip with ✕ clear');
+    t.assert(/id="td-route-chain"[\s\S]*?id="td-pill-origin"[\s\S]*?id="td-pill-dest"/.test(mjsSrc),
+      'pills chain (origin → dest) wrapped in #td-route-chain for hide-on-apply');
+    t.assert(/>Add end point<\/span>/.test(mjsSrc),
+      'destination pill renamed to "Add end point" (chain mental model)');
+    t.assert(/id="td-route-picker"[\s\S]*?id="td-route-search"[\s\S]*?id="td-route-list"[\s\S]*?(id="td-route-create"[\s\S]*?id="td-route-use"|id="td-route-use"[\s\S]*?id="td-route-create")/.test(mjsSrc),
+      'light route picker stage (search/list/Use/Create) is present');
+    // User request: the saved-routes picker is a RIGHT-PANEL drawer (like
+    // Set Location / Custom Pack), NOT a side-column card.
+    t.assert(/class="td-picker-panel td-route-picker-panel td-route-picker-card"/.test(mjsSrc)
+      && /<header class="td-picker-head">[\s\S]*?id="td-route-picker-back"/.test(mjsSrc)
+      && /<div class="td-picker-body td-route-picker-body">/.test(mjsSrc),
+      'route picker is a right-panel drawer (td-picker-panel shell + head + body)');
+    t.assert(/ROUTE_PICKER_CANVAS_TEMPLATE\s*\+\s*LOCATION_PICKER_TEMPLATE/.test(mjsSrc),
+      'route picker drawer mounts beside the location/custom-pack drawers (not in the side column)');
+    t.assert(/id="td-canvas-map-card"[\s\S]*?id="td-canvas-route-details"/.test(mjsSrc)
+      && /id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(mjsSrc),
+      'map card carries the saved-route details (name/activity/path + distance·duration·ascent·stops) — one card');
+    t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mjsSrc),
+      'canvas map preview has the SVG route layer (line + start/end dots)');
+    // User request: loaded-route mode shows a REAL map preview when the
+    // waypoints carry coordinates — a Leaflet host inside the card, with
+    // the SVG layer as the no-tiles fallback.
+    t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(mjsSrc),
+      'canvas map card has the real-map host (hidden until a route preview renders)');
+    t.assert(/var liveMap = tdTryInitCanvasRouteMap\(canvasEl, route\);/.test(mjsSrc)
+      && /if \(liveMap\)/.test(mjsSrc)
+      && /if \(routeSvg\) routeSvg\.hidden = true;/.test(mjsSrc),
+      'route preview prefers the live Leaflet map; the SVG layer is the no-tiles fallback');
+    t.assert(/function tdTryInitCanvasRouteMap\(canvasEl, route\)/.test(mjsSrc)
+      && /fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: \[24, 24\] \}\)/.test(mjsSrc)
+      && /td-canvas-leaflet-host/.test(mjsSrc),
+      'tdTryInitCanvasRouteMap renders the full waypoint polyline fitted to bounds');
+    t.assert(/SUMMARY_TEMPLATE\s*\+[\s\S]*?ENVIRONMENT_PREVIEW_TEMPLATE\s*\+[\s\S]*?MAP_PREVIEW_CANVAS_PLACEHOLDER\s*\+/.test(mjsSrc)
+      && !/ROUTE_DETAILS_CANVAS_TEMPLATE/.test(mjsSrc)
+      && !/td-canvas-route-card/.test(mjsSrc),
+      'canvas-side mounts summary + env + map cards only (route picker is a drawer; no separate route card)');
+    t.assert(/id="td-route-applied-btn"/.test(mjsSrc)
+      && /class="td-route-clear" id="td-route-clear"/.test(mjsSrc),
+      'applied chip: swap button + sibling clear (no nested interactive controls)');
+
+    // ── Static: [hidden] CSS guards (display:flex must not defeat hidden)
+    t.assert(/\.td-route-trigger\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-route-trigger[hidden] beats its display:flex');
+    t.assert(/\.td-route-applied\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-route-applied[hidden] beats its display:flex');
+    t.assert(/\.td-route-picker-card\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-route-picker-card[hidden] is really hidden');
+    t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-canvas-route-details[hidden] is really hidden');
+    t.assert(/\.td-stops-hint\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-stops-hint[hidden] hides while a route is applied');
+    t.assert(/\.td-map-route\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-map-route[hidden] is really hidden');
+    t.assert(/\.td-canvas-leaflet-host\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
+      'CSS guard: .td-canvas-leaflet-host[hidden] hides the live-map host');
+
+    // ── Static: i18n en/es for every new string ────────────────────
+    const routeKeys = [
+      'designer.where.loadRoute', 'designer.where.loadRouteHint',
+      'designer.where.routeApplied', 'designer.where.routeClear',
+      'designer.where.stopsHint', 'designer.where.badge.route',
+      'designer.routePicker.title', 'designer.routePicker.backAria',
+      'designer.routePicker.searchPh', 'designer.routePicker.emptyTitle',
+      'designer.routePicker.emptyDesc', 'designer.routePicker.create',
+      'designer.routePicker.use', 'designer.routePicker.stops',
+      'designer.route.details.title', 'designer.route.details.distance',
+      'designer.route.details.duration', 'designer.route.details.ascent',
+      'designer.route.details.stops',
+    ];
+    for (const k of routeKeys) {
+      const re = new RegExp('\'' + k.replace(/\./g, '\.') + '\': \{ en: \'[^\']*\', es: \'[^\']*\' \}');
+      t.assert(re.test(htmlSrc), 'i18n key has en+es: ' + k);
+    }
+
+    // ── Runtime: read + fill + clear through the sandbox ───────────
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const sandbox = sb.sandbox;
+
+    // Seed the canonical store (SavedRoutesPanel key) — the designer reads
+    // it directly when the panel is absent (single source of truth).
+    const savedRoute = {
+      id: 'sr-route-1',
+      name: 'Sierra Grand Loop',
+      activity: 'hiking',
+      difficulty: 2,
+      distance: 55.2,
+      duration: 2,
+      ascent: 1240,
+      waypoints: [
+        { lat: 37.7456, lon: -119.5337, name: 'Yosemite Valley', type: 'origin' },
+        { lat: 37.7600, lon: -119.5100, name: 'Nevada Fall', type: 'waypt' },
+        { lat: 37.7900, lon: -119.4800, name: 'Half Dome Trailhead', type: 'waypt' },
+        { lat: 37.7200, lon: -119.4600, name: 'Glacier Point', type: 'dest' },
+      ],
+      transportMode: 'walk',
+      createdAt: Date.now(),
+    };
+    sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([savedRoute]));
+
+    const routes = sandbox.tdReadSavedRoutes();
+    t.assert(routes.length === 1 && routes[0].name === 'Sierra Grand Loop',
+      'tdReadSavedRoutes reads the canonical store (fallback path without the panel)');
+
+    // The picker is a RIGHT-PANEL drawer: open adds .open (slide-in),
+    // close removes it; Escape closes it too.
+    const picker = sb.canvas.querySelector('#td-route-picker');
+    sandbox.tdOpenRoutePicker(sb.canvas);
+    t.assert(picker && picker.classList.contains('open') && picker.hidden === false,
+      'open: route picker drawer slides in (.open added, hidden removed)');
+    (sb.sandbox.document._handlers['keydown'] || []).forEach(function (fn) {
+      fn({ key: 'Escape' });
+    });
+    t.assert(picker && !picker.classList.contains('open'),
+      'Escape closes the route picker drawer');
+    sandbox.tdOpenRoutePicker(sb.canvas);
+
+    // Row builder: escaped name + activity badge + sparkline present.
+    const rowHtml = sandbox.tdBuildRouteRow(savedRoute);
+    t.assert(rowHtml.indexOf('Sierra Grand Loop') !== -1
+      && rowHtml.indexOf('55.2 km') !== -1
+      && rowHtml.indexOf('td-route-spark') !== -1,
+      'route row shows name, distance and the sparkline');
+    const evilRoute = Object.assign({}, savedRoute, { id: 'sr-evil', name: '<img src=x onerror=alert(1)>' });
+    t.assert(sandbox.tdBuildRouteRow(evilRoute).indexOf('<img src=x') === -1,
+      'route row escapes the route name (XSS guard at the HTML boundary)');
+    t.assert(/tdSetField\(canvasEl, 'destination', ''\)/.test(mjsSrc)
+      && /state\.destination = ''/.test(mjsSrc),
+      'apply: routes with < 2 waypoints clear the destination (no stale end point)');
+    t.assert(/routeName: route\.name \|\| ''/.test(mjsSrc),
+      'open-in-map: edit drill-in passes the route name so save preserves it');
+    t.assert(/push: true, fullscreen: true/.test(mjsSrc),
+      'open-in-map: edit drill-in opens the Map FULL directly (loaded route, edit mode)');
+
+    // Apply — fills origin/stops/end, hides the chain, shows the chip.
+    sandbox.tdApplyRoute(sb.canvas, savedRoute);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st.origin === 'Yosemite Valley', 'apply: origin = first waypoint');
+    t.assert(st.destination === 'Glacier Point', 'apply: end point = last waypoint');
+    t.assert(Array.isArray(st.destinations) && st.destinations.join('|') === 'Nevada Fall|Half Dome Trailhead',
+      'apply: middle waypoints become stops (got: ' + (st.destinations || []).join('|') + ')');
+    t.assert(st.routeId === 'sr-route-1' && st.routeName === 'Sierra Grand Loop',
+      'apply: route id + name recorded on state (badge/peek/draft consumers)');
+    const chain = sb.canvas.querySelector('#td-route-chain');
+    const trigger = sb.canvas.querySelector('#td-route-open');
+    const applied = sb.canvas.querySelector('#td-route-applied');
+    const details = sb.canvas.querySelector('#td-canvas-route-details');
+    const stopsHint = sb.canvas.querySelector('.td-stops-hint');
+
+    // Edge case: a single-waypoint route must clear a STALE end point
+    // (never inherit the destination of a previously loaded route).
+    sandbox.tdApplyRoute(sb.canvas, { id: 'sr-solo', name: 'Solo Marker', waypoints: [{ lat: 37.74, lon: -119.53, name: 'Solo Point' }] });
+    const stSolo = sb.sandbox.window.__tripDesignerState;
+    t.assert(stSolo && stSolo.destination === '' && stSolo.routeId === 'sr-solo',
+      'apply: single-waypoint route clears the stale destination (got: ' + (stSolo && stSolo.destination) + ')');
+    // Zero stats hide under the chip — no "· 0 stops" noise, no dangling
+    // separator (the dot is a sibling ::before, so it hides with its stat).
+    const soloApplied = sb.canvas.querySelector('#td-route-applied');
+    t.assert(soloApplied
+      && soloApplied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
+      && soloApplied.querySelector('#td-route-detail-stops').hidden === true
+      && soloApplied.querySelector('#td-route-detail-ascent').hidden === true,
+      'apply: zero stops + zero ascent stats are hidden (activity still shown)');
+    sandbox.tdClearRoute(sb.canvas);
+    sandbox.tdApplyRoute(sb.canvas, savedRoute);
+
+    t.assert(chain && chain.hidden === true, 'apply: pills chain hides (chip carries the details)');
+    t.assert(trigger && trigger.hidden === true, 'apply: Load trigger hides');
+    t.assert(stopsHint && stopsHint.hidden === true, 'apply: stops micro-hint hides while a route is loaded');
+    t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
+    t.assert(applied && applied.querySelector('#td-route-name')
+      && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
+      && applied.querySelector('#td-route-meta').textContent.indexOf('55.2 km') !== -1
+      && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
+      && applied.querySelector('#td-route-detail-stops').textContent === '2 stops'
+      && applied.querySelector('#td-route-detail-ascent').textContent === '1240 m',
+      'apply: applied chip is filled — name · meta · activity · stops · ascent (no repeated path)');
+    t.assert(details && details.hidden === false
+      && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',
+      'apply: map card saved-route mode shows the route name');
+
+    // Map preview — route layer drawn.
+    const routeSvg = sb.canvas.querySelector('#td-canvas-map-route');
+    const routeLine = sb.canvas.querySelector('#td-canvas-map-route-line');
+    const mapPin = sb.canvas.querySelector('[data-bind="canvas-map-pin"]');
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(routeSvg && routeSvg.hidden === false, 'map preview: route SVG layer visible (no Leaflet → fallback)');
+    t.assert(routeLine && String(routeLine.getAttribute('d') || '').indexOf('M') === 0
+      && String(routeLine.getAttribute('d') || '').indexOf(' L') !== -1,
+      'map preview: route line path built from waypoints (M… L…)');
+    t.assert(mapPin && mapPin.style.display === 'none',
+      'map preview: decorative pin hides in the fallback too (no overlap with the SVG line)');
+
+    // Loaded-route mode shows a REAL map preview when Leaflet is present —
+    // drive the live path with a fake window.L and assert the host/SVG
+    // toggle (user request: preview the route if available).
+    const realL = sb.sandbox.window.L;
+    sb.sandbox.window.L = {
+      map() {
+        const m = {
+          setView() { return m; }, fitBounds() { return m; }, remove() {},
+          _tiles: [],
+        };
+        return m;
+      },
+      tileLayer() { return { addTo() { return this; } }; },
+      polyline() { return { addTo() { return this; }, setLatLngs() {} }; },
+      marker() { return { addTo() { return this; }, setLatLng() {} }; },
+      divIcon() { return {}; },
+      latLngBounds() { return { getCenter() { return [0, 0]; } }; },
+    };
+    const liveHost = sb.canvas.querySelector('#td-canvas-leaflet-host');
+    sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
+    t.assert(liveHost && liveHost.hidden === false, 'map preview: Leaflet host visible when route has coords');
+    t.assert(routeSvg && routeSvg.hidden === true, 'map preview: SVG fallback hides while the live map shows');
+    sandbox.tdClearRoute(sb.canvas);
+    t.assert(liveHost && liveHost.hidden === true, 'map preview: Leaflet host hides after clear');
+    sb.sandbox.window.L = realL;
+    sandbox.tdApplyRoute(sb.canvas, savedRoute);
+
+    // Clear — chain + trigger return, chip/details/route state drop.
+    sandbox.tdClearRoute(sb.canvas);
+    const st2 = sb.sandbox.window.__tripDesignerState;
+    t.assert(chain && chain.hidden === false, 'clear: pills chain returns');
+    t.assert(trigger && trigger.hidden === false, 'clear: Load trigger returns');
+    t.assert(stopsHint && stopsHint.hidden === false, 'clear: stops micro-hint returns');
+    t.assert(applied && applied.hidden === true, 'clear: applied chip hides');
+    t.assert(details && details.hidden === true, 'clear: map card saved-route details hide');
+    t.assert(routeSvg && routeSvg.hidden === true, 'clear: map route layer hides');
+    t.assert(st2 && st2.routeId === '' && st2.routeName === '',
+      'clear: route id + name dropped from state');
+    // The chain VALUES (origin/stops/end) persist — they are the trip's data.
+    t.assert(st2.origin === 'Yosemite Valley' && st2.destination === 'Glacier Point',
+      'clear keeps the filled chain values (they are trip data, not the route binding)');
+
+    // Tapping the applied chip re-opens the saved-routes drawer (swap).
+    sandbox.tdApplyRoute(sb.canvas, savedRoute);
+    const appliedBtn = sb.canvas.querySelector('#td-route-applied-btn');
+    if (appliedBtn && typeof appliedBtn._clickHandlers === 'object') {
+      (appliedBtn._clickHandlers.click || []).forEach(function (fn) { fn(); });
+    }
+    const picker2 = sb.canvas.querySelector('#td-route-picker');
+    t.assert(picker2 && picker2.classList.contains('open'),
+      'tapping the applied chip re-opens the route picker drawer (swap routes)');
+    sandbox.tdCloseRoutePicker(sb.canvas);
+
+    // Reset wipes the route too (blank-slate contract).
+    sandbox.tdApplyRoute(sb.canvas, savedRoute);
+    sandbox.resetDraft(sb.canvas);
+    const st3 = sb.sandbox.window.__tripDesignerState;
+    t.assert(st3 && st3.routeId === '' && st3.routeName === '',
+      'resetDraft clears the loaded route (blank slate)');
+    t.assert(applied && applied.hidden === true && trigger && trigger.hidden === false,
+      'resetDraft restores the Load trigger + hides the applied chip');
   });
 
   return tester.report();
