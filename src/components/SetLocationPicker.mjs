@@ -955,9 +955,9 @@
           setValid(name, center.lat, center.lon);
         });
       };
-      // Wire the picked-center callback — MapView's close (✕/Escape) fires
-      // window.__mapViewOnClose. Without this the pick is never delivered
-      // and "Pick on map" couldn't set the location.
+      // Wire the picked-center callback — MapView's ✓ Confirm (or ✕/Escape
+      // cancel with null) fires window.__mapViewOnClose. Without this the
+      // pick is never delivered and "Pick on map" couldn't set the location.
       window.__mapViewOnClose = _mapOnClose;
       if (typeof window.globalOpenMapView === 'function') {
         // forceModal: this picker also renders #map-inline-container (its
@@ -965,17 +965,19 @@
         // presence-based inline detection mount the fullscreen picker map
         // into that hidden container — nothing visible. Force the true
         // fullscreen modal so the 🌍 button actually shows the map.
+        // pick: the fullscreen map is a real picker — the user taps to drop
+        // the pin and presses ✓ Confirm. It centers on the already-validated
+        // location when there is one; with no coords, MapView opens at the
+        // default view and tries the user's live GPS position.
         window.globalOpenMapView({
           mode: 'single',
+          pick: true,
           forceModal: true,
-          lat: state.lat || 48,
-          lon: state.lon || 2,
-          name: 'Pick your location on the map, then close'
+          lat: (typeof state.lat === 'number' && !isNaN(state.lat)) ? state.lat : undefined,
+          lon: (typeof state.lon === 'number' && !isNaN(state.lon)) ? state.lon : undefined,
+          name: 'Tap the map to drop your pin, then Confirm'
         });
       }
-      setTimeout(function () {
-        _mapOnClose = null;
-      }, 500);
     }
 
     function doApply() {

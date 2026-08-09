@@ -1067,6 +1067,33 @@ async function runTests() {
     t.assert(/bootInlineMap\(\{[\s\S]*?container: container,/.test(pickerSrc),
       'picker boots its preview into its OWN #map-inline-container (never a hidden panel container)');
 
+    // ── Pick-on-map flow (user request): the fullscreen map is a real
+    // picker — tap drops the pin, ✓ Confirm accepts it, ✕/Escape cancels,
+    // and the map tries the user's live GPS position when no coords exist.
+    t.assert(/pick: true,/.test(pickerSrc)
+      && /lat: \(typeof state\.lat === 'number' && !isNaN\(state\.lat\)\) \? state\.lat : undefined,/.test(pickerSrc),
+      'doMap opens the fullscreen map in pick mode, centering on the validated location when present');
+    t.assert(/_pickMode = !!\(arg1 && typeof arg1 === 'object' && arg1\.pick === true\);/.test(mapViewSrc),
+      'globalOpenMapView recognizes the { pick: true } option');
+    t.assert(/id="map-view-confirm"/.test(mapViewSrc)
+      && /confirmEl\.hidden = !_pickMode;/.test(mapViewSrc),
+      'fullscreen header has a ✓ Confirm button shown only in pick mode');
+    t.assert(/function _pickClickHandler\(e\) \{[\s\S]*?_placePickMarker\(window\.L \|\| _lastL, e\.latlng\.lat, e\.latlng\.lng\);\n    _setPickConfirmState\(true\);/.test(mapViewSrc)
+      && /mapInstance\.off\('click', _pickClickHandler\);\n      mapInstance\.on\('click', _pickClickHandler\);/.test(mapViewSrc),
+      'dedicated pick tap handler is rebound on every open (works even when the singleton map was first opened inline)');
+    t.assert(/#map-view-modal \.map-confirm-btn\[hidden\] \{\n    display: none;/.test(mapViewSrc),
+      'Confirm button is truly hidden outside pick mode (flex display must not override [hidden])');
+    t.assert(/confirmBtn\.addEventListener\('click', \(\) => \{[\s\S]*?_fireMapPickCallback\(_pickPoint\);/.test(mapViewSrc),
+      '✓ Confirm delivers the tapped pin and closes the modal');
+    t.assert(/if \(_pickMode\) _fireMapPickCallback\(null\);/.test(mapViewSrc),
+      '✕/Escape in pick mode CANCELS (never delivers an unconfirmed point)');
+    t.assert(/function _tryPickGeolocation\(\) \{[\s\S]*?navigator\.geolocation\.getCurrentPosition\(function \(pos\) \{[\s\S]*?if \(_pickPoint\) return;/.test(mapViewSrc),
+      'pick mode tries the live GPS position, but a manual tap always wins over a late GPS fix');
+    t.assert(/return;\n        \}\n        if \(opts\.pick\) \{[\s\S]*?FALL THROUGH/.test(mapViewSrc),
+      'noArgsFallback returns; pick mode FALLS THROUGH the coords gate (map opens without coords — GPS centering reachable)');
+    t.assert(/opts\.lat !== undefined && !isNaN\(opts\.lat\) && opts\.lon !== undefined && !isNaN\(opts\.lon\)\) \{[\s\S]*?_placePickMarker\(L, opts\.lat, opts\.lon\);/.test(mapViewSrc),
+      'pick mode with coords seeds the pin; with none it tries the live GPS position');
+
     // No favourite/home WRITE knowledge in the component (hierarchy
     // guard). It READS favourite/discovery places for suggestion chips
     // (canonical, read-only) but never saves favourites or home.
