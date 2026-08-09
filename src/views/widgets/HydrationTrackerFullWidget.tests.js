@@ -96,5 +96,16 @@ function assert(condition, message) {
   assert(result.totalWater === result.humanWater, 'excluded pet does not change total water');
 })();
 
+(function phase3CrewSubscriptionWiring() {
+  assert(source.includes("appDataStore.subscribe('crew'"),
+    'Phase 3: widget subscribes to keyed crew notifications');
+  assert(source.includes('crewUnsub'),
+    'Phase 3: subscription handle is captured for cleanup');
+  assert(source.includes('crewUnsub();'),
+    'Phase 3: cleanup detaches the store subscription');
+  assert(source.includes('_refreshCrewSection'),
+    'Phase 3: crew refresh helper exists');
+})();
+
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

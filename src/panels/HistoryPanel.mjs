@@ -430,9 +430,13 @@ function historyPanelMount(slotEl, props) {
   var trips = _historyPanelReadTrips();
   slotEl.innerHTML = _historyPanelBuildBodyHtml(props);
 
-  // Update sidebar badge
-  if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-    window.globalUpdateSidebarBadge('trip-history', trips.length);
+  // Update sidebar badge — Phase 1 (reactive badge system): announce on
+  // the app event bus; the rail subscribes to trips:changed and re-syncs.
+  if (typeof window !== 'undefined' && window.globalAppEventBus &&
+      typeof window.globalAppEventBus.emit === 'function') {
+    try {
+      window.globalAppEventBus.emit('trips:changed', { tabId: 'trip-history', count: trips.length });
+    } catch (_) { /* best-effort */ }
   }
 
   // ── Wire "Plan your first trip" CTA (full empty state) ──────────────

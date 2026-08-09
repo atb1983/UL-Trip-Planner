@@ -199,10 +199,13 @@
 
   /** Refresh the sidebar rail badge counter for saved routes. */
   function _refreshSidebarBadge() {
-    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+    // Phase 1 (reactive badge system): announce on the app event bus —
+    // the rail subscribes to saved-routes:changed and re-syncs its badge.
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.emit === 'function') {
       try {
         var routes = _loadRoutes();
-        window.globalUpdateSidebarBadge('saved-routes', routes.length);
+        window.globalAppEventBus.emit('saved-routes:changed', { tabId: 'saved-routes', count: routes.length });
       } catch (_) {}
     }
   }

@@ -2216,9 +2216,13 @@
     var places = _enrichPlaces(_allPlaces || _loadFromLocal() || []);
     slotEl.innerHTML = _buildHtml(places);
 
-    // Update sidebar badge
-    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-      window.globalUpdateSidebarBadge('favourites', places.length);
+    // Update sidebar badge — Phase 1 (reactive badge system): announce
+    // on the app event bus; the rail subscribes to favourites:changed.
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.emit === 'function') {
+      try {
+        window.globalAppEventBus.emit('favourites:changed', { tabId: 'favourites', count: places.length });
+      } catch (_) { /* best-effort */ }
     }
 
     // ── Hero home base click → open set-location subpanel ──────────

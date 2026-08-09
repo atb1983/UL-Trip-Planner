@@ -308,6 +308,36 @@ function loadPanel(file, mockWindow, preloadFiles) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  // ─── Phase 1 reactive badge producers (reactive badge system) ────
+  // Each panel that owns a sidebar badge announces on the app event bus
+  // with its canonical `<domain>:changed` event + a { tabId, count }
+  // payload instead of pushing globalUpdateSidebarBadge() directly.
+  // Locks the event names so a typo on either side (rail BADGE_EVENTS vs
+  // panel emit) fails loudly instead of silently leaving a stale badge.
+  await tester.group('panels announce badge changes via canonical bus events', (t) => {
+    const panelEvents = {
+      'CrewPanel.mjs':         { event: "emit('crew:changed'",            tab: "tabId: 'crew'" },
+      'DiscoveryPanel.mjs':    { event: "emit('discovery:changed'",       tab: "tabId: 'discovery'" },
+      'FavouritesPanel.mjs':   { event: "emit('favourites:changed'",      tab: "tabId: 'favourites'" },
+      'GearOptimizerPanel.mjs':{ event: "emit('gear:updated'",            tab: "tabId: 'gear-optimizer'" },
+      'HistoryPanel.mjs':      { event: "emit('trips:changed'",           tab: "tabId: 'trip-history'" },
+      'SavedRoutesPanel.mjs':  { event: "emit('saved-routes:changed'",    tab: "tabId: 'saved-routes'" },
+    };
+    for (const file of Object.keys(panelEvents)) {
+      const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      const spec = panelEvents[file];
+      t.assert(src.includes(spec.event) && src.includes(spec.tab),
+        file + ' emits ' + spec.event + ' with ' + spec.tab);
+      t.assert(!/globalUpdateSidebarBadge\(/.test(src),
+        file + ' no longer pushes the badge directly (reactive bus emit only)');
+    }
+    // DiscoveryPanel toggles favourites too — both favourite sites must
+    // announce favourites:changed with the fresh count.
+    const disc = fs.readFileSync(path.join(__dirname, 'DiscoveryPanel.mjs'), 'utf8');
+    t.assert((disc.match(/emit\('favourites:changed'/g) || []).length >= 2,
+      'DiscoveryPanel announces favourites:changed at both save + unsave sites');
+  });
+
   // ─── Panel-as-modal fallback regression (A.1) ─────────────────────
   //
   // DashboardView's Customize button → globalShowPanel(panelId) →

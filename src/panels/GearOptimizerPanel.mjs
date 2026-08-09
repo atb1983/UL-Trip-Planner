@@ -679,12 +679,24 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   // ═══ Event binding ══════════════════════════════════════════════════════
 
   function _updateGearBadge() {
-    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-      var count = 0;
-      if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
-        try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) {}
-      }
-      window.globalUpdateSidebarBadge('gear-optimizer', count);
+    // Phase 1 (reactive badge system): announce on the app event bus —
+    // the rail subscribes to gear:updated and re-syncs its badge.
+    var count = 0;
+    if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
+      try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.emit === 'function') {
+      try {
+        window.globalAppEventBus.emit('gear:updated', { tabId: 'gear-optimizer', count: count });
+      } catch (_) { /* best-effort */ }
+    }
+    // Phase 3 (reactive badge system): also announce the keyed store
+    // notification so store subscribers (dashboard GearCloset/Gear widgets,
+    // inspector GearFull) refresh without knowing about the bus.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.notify === 'function') {
+      try { window.appDataStore.notify('gear'); } catch (_) { /* best-effort */ }
     }
   }
 

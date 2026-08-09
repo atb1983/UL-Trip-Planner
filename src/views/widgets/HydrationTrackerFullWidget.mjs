@@ -313,6 +313,39 @@
     '</div>';
   }
 
+  /** Phase 3 (reactive badge system): re-render the Adventure Crew section
+   *  + results when the Crew panel announces 'crew'. Preserves the user's
+   *  per-member selections by id and drops members that no longer exist.
+   *  The crew block is always the LAST .htfp-scenario (scenario controls
+   *  render first) when the adventureTeam plugin is enabled, so it is
+   *  targeted by position rather than translated label text. */
+  function _refreshCrewSection(slotEl, scenario) {
+    if (!slotEl || typeof document === 'undefined' || !document.createElement) return;
+    var members = _readCrewMembers();
+    var selected = {};
+    (scenario.participants || []).forEach(function (member) {
+      if (member && member.selected) selected[member.id] = true;
+    });
+    scenario.participants = members.map(function (member) {
+      return Object.assign({}, member, { selected: !!selected[member.id] });
+    });
+    var blocks = slotEl.querySelectorAll ? slotEl.querySelectorAll('.htfp-scenario') : null;
+    if (blocks && blocks.length > 1) {
+      var crewBlock = blocks[blocks.length - 1];
+      var holder = document.createElement('div');
+      holder.innerHTML = _membersControls(scenario, members);
+      var next = holder.firstChild;
+      if (next) crewBlock.parentNode.replaceChild(next, crewBlock);
+    }
+    var resultEl = slotEl.querySelector('[data-results="true"]');
+    if (resultEl) {
+      var holder2 = document.createElement('div');
+      holder2.innerHTML = _resultsHtml(calculateScenario(scenario));
+      var nextResult = holder2.firstChild;
+      if (nextResult) resultEl.parentNode.replaceChild(nextResult, resultEl);
+    }
+  }
+
   function mountHydrationTrackerFull(slotEl, props) {
     if (!slotEl) return;
     if (typeof slotEl.__htfpCleanup === 'function') slotEl.__htfpCleanup();
@@ -346,6 +379,23 @@
       if (weightOutput) weightOutput.textContent = next.userWeight + ' kg';
     }
 
+    // ── Phase 3 (reactive badge system): reactive Adventure Crew ────────
+    // When crew members change in the Crew panel, re-read the crew list and
+    // re-render the members section + results without wiping the user's
+    // scenario selections. Detached in __htfpCleanup (mount re-calls it,
+    // so a re-mount never stacks a duplicate subscription).
+    var crewUnsub = null;
+    // Gate on the plugin: with adventureTeam disabled there is no crew section
+    // to refresh, so subscribing would only recompute results pointlessly.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.subscribe === 'function' && _pluginEnabled('adventureTeam')) {
+      try {
+        crewUnsub = window.appDataStore.subscribe('crew', function () {
+          _refreshCrewSection(slotEl, scenario);
+        });
+      } catch (_) { /* best-effort */ }
+    }
+
     var onClick = function (event) {
       var button = event.target.closest ? event.target.closest('[data-scenario-activity],[data-scenario-intensity],[data-scenario-temperature]') : null;
       if (!button) return;
@@ -377,6 +427,7 @@
     slotEl.__htfpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('input', onInput);
+      if (typeof crewUnsub === 'function') { try { crewUnsub(); } catch (_) { /* best-effort */ } }
       slotEl.__htfpCleanup = null;
     };
   }

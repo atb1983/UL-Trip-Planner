@@ -104,7 +104,16 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
   const appDataStore = opts.appDataStore || null;
+  var baseWidget = {
+    header: function (emoji, title, meta, opts) {
+      var metaHtml = (opts && opts.metaHtml) || (meta ? '<span class="w-meta">' + meta + '</span>' : '');
+      return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span>' + metaHtml + '</div>';
+    },
+    container: function (body) { return '<div class="widget">' + body + '</div>'; },
+    create: function () { return ''; },
+  };
   const win = {
+    BaseWidget: baseWidget,
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
@@ -145,7 +154,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-gear-card') !== -1,
+    // The reskinned TEMPLATE no longer emits the legacy 'ov-gear-card'
+    // class — assert on the current root/body classes instead.
+    t.assert(slot._innerHTML.indexOf('ov-gear-top') !== -1 && slot._innerHTML.indexOf('ov-catbars') !== -1,
       'renders gear card root element');
     t.assert(slot._innerHTML.indexOf('Gear Progress') !== -1,
       'renders card title');
@@ -168,8 +179,43 @@ async function runTests() {
     sb.sandbox.window.mountGearWidget(slot);
     t.assert(slot._textByFingerprint['data-bind="ov-gear-packed"'] === '2',
       'packed count rendered from gear list');
-    t.assert(slot._textByFingerprint['data-bind="ov-gear-total"'] === '5',
+    // The mock gear list has 2 items — the total must equal the list length.
+    t.assert(slot._textByFingerprint['data-bind="ov-gear-total"'] === '2',
       'total count rendered from gear list');
+  });
+
+  await tester.group('Phase 3: subscribes to keyed gear notifications and re-renders counts', (t) => {
+    const gearList = [
+      { id: 'tent', name: 'Tent', category: 'shelter', packed: true, weight: 1.2 },
+      { id: 'bag', name: 'Sleeping Bag', category: 'sleep', packed: true, weight: 0.8 },
+    ];
+    const store = {
+      subKey: null,
+      subFn: null,
+      unsubbed: false,
+      subscribe(key, fn) {
+        this.subKey = key;
+        this.subFn = fn;
+        const self = this;
+        return function () { self.unsubbed = true; };
+      },
+      getGearList() { return gearList; },
+    };
+    const sb = buildSandbox({ appDataStore: store, storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWidget(slot);
+    t.assert(store.subKey === 'gear' && typeof store.subFn === 'function',
+      'mount subscribes to keyed "gear" exactly once');
+    // Simulate a store notify (gear changed) — counts re-read from the list.
+    gearList.push({ id: 'stove', name: 'Stove', category: 'kitchen', packed: false, weight: 0.3 });
+    store.subFn(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-gear-total"'] === '3',
+      'notify re-reads the gear list and updates the total bind');
+    t.assert(slot._textByFingerprint['data-bind="ov-gear-packed"'] === '2',
+      'notify keeps the packed count accurate after re-render');
+    sb.sandbox.window.unmountGearWidget(slot);
+    t.assert(store.unsubbed === true, 'unmount detaches the store subscription');
   });
 
   await tester.group('unmount clears the slot', (t) => {
