@@ -112,6 +112,7 @@
   var _filterPopoverEl = null;  // current filter popover element
   var _overflowBtnEl = null;    // current ⋯ actions button
   var _overflowMenuEl = null;   // current ⋯ actions menu
+  var _overflowBtnWired = false; // once-per-mount guard (head button persists across re-renders)
   var _docPopoverHandlers = false; // document click/esc attached once
 
   /* Document-level popover dismissal (outside-click + Escape) — attached
@@ -242,9 +243,12 @@
     return !!(panel && panel.querySelector('.rail-sheet-head'));
   }
 
-  // Populate the inspector sheet head with the panel's title + route count,
-  // and move the New Route action into the head actions. Called after every
-  // render so the count stays fresh; the title icon is set once on mount.
+  // Populate the inspector sheet head with the panel's title + route count.
+  // The New Route action is injected into the head actions for the FULL
+  // editor view only — the condensed recent-routes sheet stays a read-only
+  // summary (user request). Called after every render so the count stays
+  // fresh; guarded so re-renders don't stack duplicates, and the button is
+  // removed again when the view collapses back to condensed.
   function _syncSheetHead(routes) {
     if (!_hasSheetHead() || !_slotEl) return;
     var panel = _slotEl.closest('.rail-sheet-panel');
@@ -256,17 +260,47 @@
       var total = routes ? routes.length : 0;
       subEl.textContent = total === 1 ? '1 route' : total + ' routes';
     }
-    // New Route button → head actions (before the close button). Guarded so
-    // re-renders don't stack duplicates.
+    // New Route button → head actions (before the close button). Only shown
+    // in the full view; removed when condensed so it never appears on the
+    // read-only recent-routes sheet.
     var actions = head.querySelector('.actions');
-    if (actions && !actions.querySelector('#sr-new-btn')) {
+    if (!actions) return;
+    var existing = actions.querySelector('#sr-new-btn');
+    if (_view !== 'full') {
+      if (existing && existing.parentNode === actions) actions.removeChild(existing);
+      var existingOverflow = actions.querySelector('#sr-actions-overflow');
+      if (existingOverflow && existingOverflow.parentNode === actions) actions.removeChild(existingOverflow);
+      // Rearm the once-per-mount wiring guard: the next full-view render
+      // injects a FRESH ⋯ button that needs its listener attached.
+      _overflowBtnWired = false;
+      return;
+    }
+    if (!existing) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ul-cta ul-cta--primary';
       btn.id = 'sr-new-btn';
       btn.innerHTML = '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route');
-      var closeBtn = actions.querySelector('[data-sheet-close]');
-      actions.insertBefore(btn, closeBtn || null);
+      // Place the action left of the ⛶ Full screen / Exit toggle (the
+      // head's primary row ends with Exit + ✕; user request).
+      var exitBtn = actions.querySelector('[data-sheet-fullscreen]');
+      actions.insertBefore(btn, exitBtn || actions.firstChild);
+    }
+    // ⋯ More-actions button → head actions, right next to ＋ New Route.
+    // The overflow menu itself stays in the body (it carries the selected
+    // route's Duplicate / Export / Delete actions), so this is only the
+    // trigger — bindEvents wires it to the body menu via the panel scope.
+    var existingOverflow = actions.querySelector('#sr-actions-overflow');
+    if (!existingOverflow) {
+      var ofBtn = document.createElement('button');
+      ofBtn.type = 'button';
+      ofBtn.className = 'ul-cta sr-actions-overflow-btn';
+      ofBtn.id = 'sr-actions-overflow';
+      ofBtn.setAttribute('aria-label', _t('panel.savedRoutes.moreActions', 'More actions'));
+      ofBtn.setAttribute('aria-haspopup', 'true');
+      ofBtn.setAttribute('aria-expanded', 'false');
+      ofBtn.textContent = '⋯';
+      actions.insertBefore(ofBtn, btn.nextSibling || exitBtn || actions.firstChild);
     }
   }
 
@@ -308,23 +342,112 @@
       '<span class="sr-intensity-ico" aria-hidden="true">⚡</span> ' + label + '</span>';
   }
 
-  // ── Sparkline bars ──
-  function _buildSparkline(route) {
-    // Generate 10 random-ish bars seeded from route id for consistency
-    var seed = 0;
-    var id = route.id || '';
-    for (var s = 0; s < id.length; s++) seed += id.charCodeAt(s);
-    var heights = [];
-    for (var b = 0; b < 10; b++) {
-      seed = (seed * 9301 + 49297) % 233280;
-      heights.push(5 + (seed % 9));
+  // ── Sparkline bars — real elevation only ──
+  function _extractElevationPoints(route) {
+    // Shared extraction (js/elevation-profile.mjs) — never fabricate.
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.extractPoints === 'function') {
+      return window.ElevationProfile.extractPoints(route);
     }
+    return [];
+  }
+
+  function _buildSparkline(route) {
+    // Honest profile (user request): bars are sampled from the route's real
+    // elevation points — never fabricated from a seed. Omitted entirely when
+    // the route carries no per-point elevation (same rule as the elevation
+    // chart, which only renders when every point has real z-values).
+    var pts = _extractElevationPoints(route);
+    if (!pts || pts.length < 2) return '';
+    // Shared sampling (js/elevation-profile.mjs) — same bar math the
+    // TripDesignerView route picker uses; only the CSS classes are local.
+    var sampled = (typeof window !== 'undefined' && window.ElevationProfile
+      && typeof window.ElevationProfile.sampleBars === 'function')
+      ? window.ElevationProfile.sampleBars(pts, 10) : [];
+    if (!sampled.length) return '';
     var h = '<div class="sr-spark">';
-    for (var j = 0; j < heights.length; j++) {
-      h += '<span class="sr-spark-bar" style="height:' + heights[j] + 'px"></span>';
+    for (var b = 0; b < sampled.length; b++) {
+      h += '<span class="sr-spark-bar" style="height:' + (3 + Math.round(sampled[b].norm * 11)) + 'px"></span>';
     }
     h += '</div>';
     return h;
+  }
+
+  // ── Mini route-shape preview — real coordinates only ──
+  // Small polyline thumbnail for each course row. Points come from the
+  // route's REAL geometry: the saved ORS polyline (routeFeature GeoJSON
+  // [lon, lat] coordinates) when present, otherwise the waypoints. Both
+  // are real data — never fabricated. Returns '' when fewer than 2 valid
+  // points exist, so rows without coordinates just skip the preview.
+  function _routePreviewPoints(route) {
+    var out = [];
+    if (!route) return out;
+    // Saved ORS geometry wins (denser polyline). GeoJSON positions are
+    // [lon, lat] (optionally [lon, lat, elev]) — same shape the map
+    // preview's routeCoordsToLatLngs consumes.
+    var feat = route.routeFeature;
+    var coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates))
+      ? feat.geometry.coordinates : null;
+    if (coords && coords.length >= 2) {
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (!Array.isArray(c) || c.length < 2) continue;
+        var lon = Number(c[0]);
+        var lat = Number(c[1]);
+        if (!isFinite(lon) || !isFinite(lat)) continue;
+        out.push({ x: lon, y: lat });
+      }
+      if (out.length >= 2) return out;
+      out = [];
+    }
+    // Fallback: waypoints [{ lat, lon, name }]
+    var wps = route.waypoints || [];
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') continue;
+      out.push({ x: wp.lon, y: wp.lat });
+    }
+    return out;
+  }
+
+  function _buildRoutePreview(route) {
+    var pts = _routePreviewPoints(route);
+    if (pts.length < 2) return '';
+    var W = 100, H = 40, pad = 5;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].x < minX) minX = pts[i].x;
+      if (pts[i].x > maxX) maxX = pts[i].x;
+      if (pts[i].y < minY) minY = pts[i].y;
+      if (pts[i].y > maxY) maxY = pts[i].y;
+    }
+    var spanX = Math.max(1e-9, maxX - minX);
+    var spanY = Math.max(1e-9, maxY - minY);
+    var d = '', sx = 0, sy = 0, ex = 0, ey = 0;
+    for (var j = 0; j < pts.length; j++) {
+      var px = pad + ((pts[j].x - minX) / spanX) * (W - pad * 2);
+      // Invert lat so north is up.
+      var py = pad + ((maxY - pts[j].y) / spanY) * (H - pad * 2);
+      px = Math.max(pad, Math.min(W - pad, px));
+      py = Math.max(pad, Math.min(H - pad, py));
+      if (j === 0) {
+        d += 'M' + px.toFixed(1) + ' ' + py.toFixed(1);
+        sx = px; sy = py;
+      } else {
+        d += 'L' + px.toFixed(1) + ' ' + py.toFixed(1);
+      }
+      ex = px; ey = py;
+    }
+    // Decorative (aria-hidden): the row's name/meta carry the real info.
+    // Start/end dots mirror the map preview colours (green start, amber end).
+    // xMidYMid meet keeps the drawn shape honest (no axis stretch) — the
+    // strip's background/border still read as a mini map chip.
+    return '<div class="sr-route-preview">' +
+      '<svg class="sr-route-preview-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">' +
+      '<path d="' + d + '" fill="none" stroke="var(--accent, #06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>' +
+      '<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="3" fill="var(--success, #10b981)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"/>' +
+      '<circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="3" fill="var(--sr-dest, #e67e22)" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="1"/>' +
+      '</svg></div>';
   }
 
   // ── Course item ──
@@ -355,6 +478,7 @@
       '<span>' + dur + '</span><span class="meta-sep">·</span>' +
       '<span>' + relTime + '</span>' +
       '</div>' +
+      _buildRoutePreview(route) +
       _buildSparkline(route) +
       '</div>';
   }
@@ -519,14 +643,13 @@
       '<div class="sr-detail-actions">' +
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '</div>' +
       '<div class="sr-actions-overflow">' +
-      '<button type="button" class="ul-cta sr-actions-overflow-btn" id="sr-actions-overflow" aria-label="' + _t('panel.savedRoutes.moreActions', 'More actions') + '" aria-haspopup="true" aria-expanded="false">⋯</button>' +
       '<div class="sr-actions-overflow-menu" id="sr-actions-overflow-menu">' +
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-duplicate-btn" data-route-id="' + _esc(route.id) + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-btn" data-route-id="' + _esc(route.id) + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" id="sr-delete-btn" data-route-id="' + _esc(route.id) + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>' +
       '</div></div>' +
-      '</div>' +
       _buildElevationChart(route) +
       '</div>';
   }
@@ -798,9 +921,18 @@
     }
 
     // ── ⋯ overflow actions menu ──
-    _overflowBtnEl = slotEl.querySelector('#sr-actions-overflow');
+    // The trigger button is injected into the sheet head (next to ＋ New
+    // Route) while the menu itself stays in the body next to the selected
+    // route's actions — so the button is looked up from the whole sheet
+    // panel scope, not just the slot.
+    var overflowScope = (slotEl && typeof slotEl.closest === 'function')
+      ? (slotEl.closest('.rail-sheet-panel') || slotEl) : slotEl;
+    _overflowBtnEl = overflowScope ? overflowScope.querySelector('#sr-actions-overflow') : null;
     _overflowMenuEl = slotEl.querySelector('#sr-actions-overflow-menu');
-    if (_overflowBtnEl && _overflowMenuEl) {
+    // The head-injected ⋯ button PERSISTS across re-renders (it lives in the
+    // sheet head, outside the re-rendered slot), so a per-render listener
+    // would stack and double-toggle the menu. Wire it once per mount.
+    if (_overflowBtnEl && _overflowMenuEl && !_overflowBtnWired) {
       _overflowBtnEl.addEventListener('click', function (e) {
         e.stopPropagation();
         _closeFilterOnly(); // only one popover open at a time
@@ -824,6 +956,7 @@
         _overflowMenuEl.classList.toggle('open', open);
         _overflowBtnEl.setAttribute('aria-expanded', String(open));
       });
+      _overflowBtnWired = true;
     }
 
     // ── No-results: clear search + filters ──
@@ -1465,8 +1598,9 @@
       _slotEl.style.display = '';
       _slotEl.style.flexDirection = '';
     }
-    // Remove the New Route button we injected into the sheet-head actions
-    // (integrated header) so it can't leak into the next panel's chrome.
+    // Remove the New Route + ⋯ buttons we injected into the sheet-head
+    // actions (integrated header) so they can't leak into the next panel's
+    // chrome.
     if (_slotEl && typeof _slotEl.closest === 'function') {
       var panel = _slotEl.closest('.rail-sheet-panel');
       if (panel) {
@@ -1474,6 +1608,12 @@
         if (injected && injected.parentNode && injected.parentNode.classList
             && injected.parentNode.classList.contains('actions')) {
           injected.parentNode.removeChild(injected);
+        }
+        var injectedOverflow = panel.querySelector('#sr-actions-overflow');
+        if (injectedOverflow && injectedOverflow.parentNode
+            && injectedOverflow.parentNode.classList
+            && injectedOverflow.parentNode.classList.contains('actions')) {
+          injectedOverflow.parentNode.removeChild(injectedOverflow);
         }
       }
     }
@@ -1500,6 +1640,7 @@
     _filterPopoverEl = null;
     _overflowBtnEl = null;
     _overflowMenuEl = null;
+    _overflowBtnWired = false;
     _slotEl = null;
   }
 

@@ -265,9 +265,15 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   const canonNorm = sandbox.window.AT_CANVAS_TEMPLATE.replace(/\s+/g, ' ');
   const briefNorm = sandbox.window.AT_BRIEFING_TEMPLATE.replace(/\s+/g, ' ');
   tester.assert(canonNorm.indexOf(briefNorm) !== -1, 'AT_CANVAS_TEMPLATE includes the briefing grid');
-  // TODO batch: ⚙️ Customize canvas-tools reuse on the Active Trip.
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-btn-customize"', 'AT canvas head renders the ⚙️ Customize button (reuses dashboard canvas-tools)');
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="at-canvas-tools"', 'Customize button sits in the .at-canvas-tools wrapper');
+  // Filter-bar parity (user request): the dashboard's canvas filter pills
+  // (All / Planning / Weather / …) + the ⚙️ Customize button now render on
+  // the Active Trip — the button MOVED out of the canvas head into the bar.
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="canvas-filters-bar" id="at-filters-bar"', 'AT canvas renders the dashboard-parity filter bar');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-btn-customize"', 'Customize button lives inside the filter bar');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="canvas-tools"', 'Customize sits in a dashboard-style .canvas-tools wrapper');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-cat-pills"', 'filter bar has the dynamic category-pill container');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"', 'focus slots carry dashboard-taxonomy data-widget-cat');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="slot-weather-at" data-widget="Weather" data-widget-cat="weather"', 'secondary slots carry dashboard-taxonomy data-widget-cat');
   // TODO batch: Briefing side panel polish — token classes, no hardcoded hex.
   tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-side-panel at-side-briefing', 'Briefing panel carries the .at-side-briefing token class');
   tester.assert(!/border-top:3px solid #06b6d4/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'no hardcoded hex top-border on the briefing panel');
@@ -636,6 +642,25 @@ tester.group('Group 11 — Focus grid declares canonical widget slots', function
   });
   tester.assertContains(ct, 'span-2', 'GearPack spans two columns');
   tester.assertContains(ct, 'ov-focus-grid', 'Focus grid container id present');
+  // User request (restored): the section head carries the count badge again.
+  tester.assertContains(ct, 'id="ov-focus-count"', 'Focus head has the count badge');
+  // User request: the primary section is labeled "All" (matches the
+  // icon-less All pill in the filter bar; ids stay ov-focus-* internally).
+  tester.assertContains(ct, '<span class="lbl">All</span>', 'primary section head is labeled All');
+  tester.assertContains(ct, 'class="cnt" id="ov-focus-count" data-bind="ov-focus-count"', 'count badge keeps its data-bind hook');
+  // User request: the badge sits at the right, between the flex spacer
+  // rule and the chevron (lbl → rule → cnt → chevron).
+  const ruleIdx = ct.indexOf('class="rule"');
+  const cntIdx = ct.indexOf('id="ov-focus-count"');
+  const chevIdx = ct.indexOf('ov-chevron');
+  tester.assert(ruleIdx !== -1 && cntIdx !== -1 && chevIdx !== -1 && ruleIdx < cntIdx && cntIdx < chevIdx,
+    'count badge sits right of the spacer rule and left of the chevron');
+  // Hydration: the window-exported atUpdateCanvasTools writes the visible
+  // focus-slot count into the badge (runs on arrange/mount/customize).
+  const upd = sandbox.window.atUpdateCanvasTools;
+  tester.assert(typeof upd === 'function'
+    && upd.toString().indexOf("getElementById('ov-focus-count')") !== -1,
+    'atUpdateCanvasTools hydrates the focus count badge');
 });
 
 tester.group('Group 12 — Secondary grid declares canonical widget slots', function () {
@@ -660,6 +685,12 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   // Trip Designer's back button so the user can always navigate back.
   tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ✏️ Trip Designer badge');
+  // User request: the shared Trip Map Preview card renders BELOW the
+  // Briefing panel in the side column (briefing is the primary surface).
+  const briefIdx = ct.indexOf('at-side-briefing');
+  const mapIdx = ct.indexOf('td-canvas-map-card');
+  tester.assert(briefIdx !== -1 && mapIdx !== -1 && briefIdx < mapIdx,
+    'map preview card sits below the briefing panel in the side column');
 });
 
 tester.group('Group 13-D — canvas-head badges neutralize the legacy button margin leak', function () {
@@ -1455,6 +1486,138 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
   tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
 });
 
+// ─── Group 34: atUpdateCanvasTools (filter pills — dashboard parity) ──
+// The Active Trip filter bar builds category pills from the ov-grid slots'
+// data-widget-cat, counts only VISIBLE slots (persisted-hidden excluded),
+// and click-to-filter hides non-matching slots while persisted-hidden
+// slots stay hidden. Mirrors the dashboard's globalUpdateCanvasTools.
+
+tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov grids', function () {
+  function mkWidget() {
+    return { style: { display: '' }, getAttribute: function () { return null; } };
+  }
+  function mkSlot(id, cat, widget, templateHidden) {
+    return {
+      id: id, style: { display: templateHidden ? 'none' : '' }, _cat: cat,
+      widget: widget || mkWidget(),
+      getAttribute: function (n) { return n === 'data-widget-cat' ? this._cat : null; },
+      querySelector: function (sel) { return sel === ':scope > .widget' ? this.widget : null; },
+    };
+  }
+  function mkGrid(id, slots) {
+    return {
+      id: id, _slots: slots,
+      querySelectorAll: function (sel) { return sel === '[data-widget-cat]' ? this._slots.slice() : []; },
+    };
+  }
+  const focusSlots = [
+    mkSlot('slot-insights-at', 'planning'),
+    mkSlot('slot-score-at', 'planning'),
+    mkSlot('slot-weather-at', 'weather'), // persisted-hidden below
+    mkSlot('slot-map-at', 'trips', undefined, true), // template-hidden
+  ];
+  const secSlots = [
+    mkSlot('slot-lunar-at', 'celestial'),
+    mkSlot('slot-gearpack-at', 'gear'),
+  ];
+  const focusGrid = mkGrid('ov-focus-grid', focusSlots);
+  const secGrid = mkGrid('ov-secondary-grid', secSlots);
+  const allCount = { textContent: '' };
+  const allPill = {
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+    getAttribute: function () { return 'all'; },
+    setAttribute: function () {},
+    querySelector: function () { return allCount; },
+  };
+  const planningPill = {
+    classList: { toggle: function () {} },
+    getAttribute: function (n) { return n === 'data-filter' ? 'planning' : null; },
+    setAttribute: function () {},
+  };
+  const pillsRef = [allPill];
+  const bar = {
+    id: 'at-filters-bar', _attrs: {}, _clicks: [],
+    setAttribute: function (n, v) { this._attrs[n] = String(v); },
+    getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+    addEventListener: function (t, fn) { this._clicks.push({ type: t, fn: fn }); },
+    querySelector: function (sel) { return sel === '.pill[data-filter="all"]' ? allPill : null; },
+    querySelectorAll: function (sel) { return sel === '.pill[data-filter]' ? pillsRef.slice() : []; },
+  };
+  const catContainer = { innerHTML: '' };
+  const tools = {};
+
+  const sandboxWindow = makeDefaultSandboxWindow();
+  // slot-weather-at is persisted-hidden — it must NOT produce a pill and
+  // must stay hidden even when its category would match.
+  sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-weather-at': false }));
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'at-filters-bar') return bar;
+      if (id === 'at-canvas-tools') return tools;
+      if (id === 'at-cat-pills') return catContainer;
+      if (id === 'ov-focus-grid') return focusGrid;
+      if (id === 'ov-secondary-grid') return secGrid;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+
+  tester.assert(typeof sandbox.window.atUpdateCanvasTools === 'function', 'atUpdateCanvasTools exported on window');
+  sandbox.window.atUpdateCanvasTools();
+  tester.assert(catContainer.innerHTML.indexOf('📋 Planning') !== -1
+    && catContainer.innerHTML.indexOf('🌙 Celestial') !== -1
+    && catContainer.innerHTML.indexOf('🎒 Gear') !== -1,
+    'category pills built for visible slots only');
+  tester.assert(catContainer.innerHTML.indexOf('🌤️ Weather') === -1
+    && catContainer.innerHTML.indexOf('🏔️ Trips') === -1,
+    'persisted-hidden + template-hidden slots produce no category pills');
+  tester.assert(String(allCount.textContent) === '4', 'All pill counts the visible widgets (insights+score+lunar+gearpack)');
+  tester.assert(bar.getAttribute('data-at-filter-wired') === 'true', 'filter click wired once');
+  sandbox.window.atUpdateCanvasTools();
+  tester.assert(bar._clicks.length === 1, 'second call does not re-wire the click handler (idempotent)');
+
+  // Click the Planning pill.
+  pillsRef.push(planningPill);
+  bar._clicks[0].fn({ target: planningPill });
+  tester.assert(focusSlots[0].style.display === '' && focusSlots[1].style.display === '',
+    'planning slots stay visible under the planning filter');
+  tester.assert(secSlots[0].style.display === 'none' && secSlots[1].style.display === 'none',
+    'non-matching categories hidden under the planning filter');
+  tester.assert(focusSlots[2].style.display === 'none',
+    'persisted-hidden slot stays hidden even when its category is active');
+  tester.assert(focusSlots[3].style.display === 'none',
+    'template-hidden slot stays hidden under a category filter');
+  tester.assert(bar.getAttribute('data-active-filter') === 'planning', 'active filter recorded on the bar');
+
+  // Back to All.
+  bar._clicks[0].fn({ target: allPill });
+  tester.assert(secSlots[0].style.display === '' && secSlots[1].style.display === '',
+    'All restores the non-matching categories');
+  tester.assert(focusSlots[2].style.display === 'none',
+    'All keeps the persisted-hidden slot hidden');
+  tester.assert(focusSlots[3].style.display === 'none',
+    'All never reveals a template-hidden slot (map stays hidden)');
+
+  // ── Phase B — explicit Customize override wins: the user enabled the
+  // template-hidden map slot (vis=true). The filter must never re-hide it.
+  sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
+    'slot-weather-at': false, 'slot-map-at': true,
+  }));
+  focusSlots[3].style.display = ''; // arrange applied the override
+  sandbox.window.atUpdateCanvasTools();
+  tester.assert(catContainer.innerHTML.indexOf('🏔️ Trips') !== -1,
+    'explicitly-enabled template-hidden slot now produces its category pill');
+  tester.assert(String(allCount.textContent) === '5',
+    'All pill counts the explicitly-enabled map slot');
+
+  bar._clicks[0].fn({ target: allPill });
+  tester.assert(focusSlots[3].style.display === '',
+    'explicit Customize override wins — All keeps the enabled map slot visible');
+  tester.assert(focusSlots[2].style.display === 'none',
+    'persisted-hidden slot still hidden under the override seed');
+});
+
 // ─── Group 32 removed: atHydrateInspectorPanels was removed in P4.X ────────────
 // Inspector panel hydration moved to individual *FullWidget mount functions
 // (mountWeatherFull, mountInsightsFull, etc.). The monolithic atHydrateInspectorPanels
@@ -1551,6 +1714,32 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   sb3.atRefreshTripMapPreview(canvas3);
   tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
     'no routeId → origin-only preview (route null)');
+});
+
+// ─── Group 11: deploy CTA vertical centering (CSS contract) ────────────────
+
+tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  // The unscoped legacy leaks (_buttons.css `button { width: 100% }` +
+  // _forms.css `button { margin-top: 25px }`) stretched the deploy button
+  // full-width and pushed it down inside .ha-deploy-row — neutralized on
+  // the button itself (same pattern as .ul-cta / .at-qa-btn).
+  tester.assert(/\.deploy-btn \{[\s\S]*?width: auto;/.test(cssSrc),
+    '.deploy-btn neutralizes the global width:100% button reset');
+  tester.assert(/\.deploy-btn \{[\s\S]*?margin: 0;/.test(cssSrc),
+    '.deploy-btn neutralizes the legacy margin-top:25px button push');
+  tester.assert(/\.ha-deploy-row \{[\s\S]*?align-items: center;/.test(cssSrc),
+    '.ha-deploy-row vertically centers the CTA');
+  // User request: the "Active Trip" canvas title is left-aligned.
+  tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
+    '.at-canvas-title is left-aligned');
+  // The ⋯ more-menu popover is FIXED-position (JS sets viewport coords;
+  // absolute anchoring + viewport inline styles rendered it offset, and the
+  // hero's overflow:hidden would clip an absolutely-positioned menu).
+  tester.assert(!/\.at-trip-more-menu \{[^}]*position: absolute/.test(cssSrc),
+    'more-menu never uses absolute positioning');
+  tester.assert(/\.at-trip-more-menu \{[^}]*position: fixed; z-index: 9999/.test(cssSrc),
+    'more-menu is fixed with a high z-index');
 });
 
 const out = tester.report();

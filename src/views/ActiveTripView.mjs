@@ -176,23 +176,26 @@ var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-p
 var AT_FOCUS_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-focus-section">
     <div class="ov-section-head" id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true">
-      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span>Focus</span>
+      <span class="lbl">All</span>
       <span class="rule" aria-hidden="true"></span>
-      <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
+      <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="ov-grid" id="ov-focus-grid">
-      <!-- Cards populated by WidgetRegistry → data-widget attributes -->
-      <div id="slot-insights-at" data-widget="Insights"></div>
-      <div id="slot-score-at" data-widget="Score"></div>
-      <div id="slot-today-at" data-widget="Today"></div>
-      <div id="slot-timer-at" data-widget="Timer"></div>
-      <div id="slot-pitch-at" data-widget="Pitch"></div>
-      <div id="slot-hydration-at" data-widget="Hydration"></div>
-      <div id="slot-map-at" data-widget="Map" style="display:none"></div>
-      <div id="slot-celestial-at" data-widget="Celestial" style="display:none"></div>
-      <div id="slot-debrief-at" data-widget="Debrief" style="display:none"></div>
-      <div id="slot-gearpack-at" data-widget="GearPack" class="span-2"></div>
+      <!-- Cards populated by WidgetRegistry → data-widget attributes.
+           data-widget-cat drives the filter-bar pills (dashboard taxonomy:
+           planning / weather / celestial / discovery / trips / gear /
+           activity) — atUpdateCanvasTools counts + filters on it. -->
+      <div id="slot-insights-at" data-widget="Insights" data-widget-cat="planning"></div>
+      <div id="slot-score-at" data-widget="Score" data-widget-cat="planning"></div>
+      <div id="slot-today-at" data-widget="Today" data-widget-cat="activity"></div>
+      <div id="slot-timer-at" data-widget="Timer" data-widget-cat="activity"></div>
+      <div id="slot-pitch-at" data-widget="Pitch" data-widget-cat="planning"></div>
+      <div id="slot-hydration-at" data-widget="Hydration" data-widget-cat="activity"></div>
+      <div id="slot-map-at" data-widget="Map" data-widget-cat="trips" style="display:none"></div>
+      <div id="slot-celestial-at" data-widget="Celestial" data-widget-cat="celestial" style="display:none"></div>
+      <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" style="display:none"></div>
+      <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -209,16 +212,15 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
       <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
       <span class="rule" aria-hidden="true"></span>
-      <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">—</span>
       <span class="ov-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
-      <div id="slot-weather-at" data-widget="Weather"></div>
-      <div id="slot-lunar-at" data-widget="Lunar"></div>
-      <div id="slot-trends-at" data-widget="Trends"></div>
-      <div id="slot-advice-at" data-widget="Advice"></div>
-      <div id="slot-mission-tips-at" data-widget="MissionTips"></div>
+      <div id="slot-weather-at" data-widget="Weather" data-widget-cat="weather"></div>
+      <div id="slot-lunar-at" data-widget="Lunar" data-widget-cat="celestial"></div>
+      <div id="slot-trends-at" data-widget="Trends" data-widget-cat="trips"></div>
+      <div id="slot-advice-at" data-widget="Advice" data-widget-cat="planning"></div>
+      <div id="slot-mission-tips-at" data-widget="MissionTips" data-widget-cat="planning"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">📋</span>
@@ -226,6 +228,26 @@ var AT_SECONDARY_GRID_TEMPLATE = `
     </div>
   </div>
 `;
+// ── AT filter pills bar (dashboard parity) ─────────────────────────
+// Mirrors the Dashboard's CANVAS_FILTERS_BAR_TEMPLATE: the All pill +
+// dynamic category pills (#at-cat-pills, filled by atUpdateCanvasTools
+// from the ov-grid slots' data-widget-cat) with the ⚙️ Customize button
+// in a dashboard-style .canvas-tools wrapper. The shared .canvas-filters-
+// bar / .pill / .cat-count styles are global (DashboardView.html +
+// _dashboard-widgets.css), so the bar inherits the dashboard look with
+// no new CSS. Customize wiring stays in atWireCanvasHead (unchanged).
+var AT_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar" id="at-filters-bar">'
+  + '<span class="canvas-filters">'
+  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all">'
+  + '<span class="cat-count">0</span>'
+  + '</button>'
+  + '<span id="at-cat-pills"></span>'
+  + '</span>'
+  + '<div class="canvas-tools" id="at-canvas-tools">'
+  + '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  + '</div>'
+  + '</div>';
+
 // 2-column grid: hero full-width above, card grid + side panel below.
 var AT_CANVAS_TEMPLATE =
   // Canvas head carries the same back-navigation badges as the Trip Designer:
@@ -239,11 +261,12 @@ var AT_CANVAS_TEMPLATE =
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
     '<h2 class="at-canvas-title">Active Trip</h2>' +
     '<button type="button" class="at-qa-btn at-qa-btn-designer" id="at-btn-back-designer" aria-label="Edit this trip in the Trip Designer">✏️ Trip Designer</button>' +
-    '<span class="at-canvas-tools" id="at-canvas-tools">' +
-      '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>' +
-    '</span>' +
   '</div>' +
   AT_HERO_TEMPLATE +
+  // Filter bar (dashboard parity): the ⚙️ Customize button moved out of the
+  // head into AT_FILTERS_BAR_TEMPLATE — the same row the dashboard renders
+  // under its hero (user request: filter pills on the Active Trip).
+  AT_FILTERS_BAR_TEMPLATE +
   '<div class="at-canvas-grid" id="at-canvas-grid">' +
     '<div class="at-canvas-main" id="at-canvas-main">' +
 
@@ -254,15 +277,6 @@ var AT_CANVAS_TEMPLATE =
       AT_BRIEFING_TEMPLATE +
     '</div>' +
     '<div class="at-canvas-side" id="at-canvas-side">' +
-      // Shared Trip Map Preview card (window.TripMapPreviewCard — loaded
-      // before this module in index-shell.html). Same surface as the Trip
-      // Designer's canvas-side card; atRefreshTripMapPreview hydrates it
-      // from the draft + the route referenced by draft.routeId. Its CSS
-      // (.td-canvas-map-card & friends) lives in TripDesignerView.html,
-      // which is always included in index-shell.html, so both hosts get
-      // identical styling without a second copy.
-      (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
-        ? window.TripMapPreviewCard.TEMPLATE : '') +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*);
       // the badge gets the mode-chroma treatment with a live pulse dot.
@@ -276,6 +290,16 @@ var AT_CANVAS_TEMPLATE =
         '</div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
+      // Shared Trip Map Preview card (window.TripMapPreviewCard — loaded
+      // before this module in index-shell.html). Same surface as the Trip
+      // Designer's canvas-side card; atRefreshTripMapPreview hydrates it
+      // from the draft + the route referenced by draft.routeId. Its CSS
+      // (.td-canvas-map-card & friends) lives in TripDesignerView.html,
+      // which is always included in index-shell.html, so both hosts get
+      // identical styling without a second copy. Renders BELOW the Briefing
+      // panel (user request).
+      (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
+        ? window.TripMapPreviewCard.TEMPLATE : '') +
       '<div class="at-side-card" id="at-side-gear-weight" style="margin-top:12px;border-top:3px solid var(--accent,#06b6d4);display:none;">' +
         '<div id="at-side-weight-content"></div>' +
       '</div>' +
@@ -1142,6 +1166,184 @@ function globalArrangeActiveTripWidgets() {
         grid.appendChild(byId[orderedIds[k]]); // appendChild moves the node
       }
     }
+  }
+  // Keep the filter pills/counts in sync with the arranged visibility.
+  try { atUpdateCanvasTools(); } catch (_) {}
+}
+
+// ── AT filter pills (dashboard-parity dynamic toolbar) ─────────────
+// Mirrors the Dashboard's globalUpdateCanvasTools for the Active Trip's
+// ov-* widget grids: builds the category pills from the VISIBLE slots'
+// data-widget-cat, wires a delegated click-to-filter on the bar (widgets
+// hidden by persisted visibility stay hidden even when their category is
+// active), and keeps the Focus / Everything-Else section counts in sync.
+// Idempotent — safe to call repeatedly (arrange, mount, customize).
+function _atSlotHasVisibleWidget(el) {
+  if (!el || !el.style || el.style.display === 'none') return false;
+  var widgetEl = (typeof el.querySelector === 'function') ? el.querySelector(':scope > .widget') : null;
+  if (!widgetEl) return false;
+  if (widgetEl.style && widgetEl.style.display === 'none') return false;
+  if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
+  return true;
+}
+
+var _atCatMeta = {
+  'weather': { label: 'Weather', icon: '🌤️' },
+  'planning': { label: 'Planning', icon: '📋' },
+  'trips': { label: 'Trips', icon: '🏔️' },
+  'discovery': { label: 'Discovery', icon: '🧭' },
+  'gear': { label: 'Gear', icon: '🎒' },
+  'celestial': { label: 'Celestial', icon: '🌙' }
+};
+
+// Deployed-mode extras that start hidden in the AT grid template. The
+// filter bar must never reveal them — only a persisted visibility override
+// (applied by globalArrangeActiveTripWidgets via Customize) can show them.
+var _atTemplateHiddenSlots = { 'slot-map-at': true, 'slot-celestial-at': true, 'slot-debrief-at': true };
+
+function _atReadWidgetVisibility() {
+  var vis = {};
+  try {
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.load === 'function') {
+      vis = window.WidgetPersistence.load();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      if (raw) vis = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+  return vis;
+}
+
+function atUpdateCanvasTools() {
+  if (typeof document === 'undefined') return;
+  var bar = document.getElementById('at-filters-bar');
+  if (!bar) return;
+  var tools = document.getElementById('at-canvas-tools');
+  var catContainer = document.getElementById('at-cat-pills');
+  if (!tools || !catContainer) return;
+
+  var visOverride = _atReadWidgetVisibility();
+  var focusGrid = document.getElementById('ov-focus-grid');
+  var secGrid = document.getElementById('ov-secondary-grid');
+  var grids = [];
+  if (focusGrid) grids.push(focusGrid);
+  if (secGrid) grids.push(secGrid);
+
+  var allWidgetSlots = [];
+  for (var gi = 0; gi < grids.length; gi++) {
+    var gslots = grids[gi].querySelectorAll('[data-widget-cat]');
+    for (var s = 0; s < gslots.length; s++) allWidgetSlots.push(gslots[s]);
+  }
+
+  // Count visible widgets + discover their categories.
+  var catSet = {};
+  var visibleCount = 0;
+  for (var i = 0; i < allWidgetSlots.length; i++) {
+    var slot = allWidgetSlots[i];
+    var slotId = slot.id;
+    var isOverridden = visOverride[slotId] === false;
+    if (_atSlotHasVisibleWidget(slot) && !isOverridden) {
+      visibleCount++;
+      var cats = (slot.getAttribute('data-widget-cat') || '').split(/\s+/);
+      for (var c = 0; c < cats.length; c++) {
+        var cat = cats[c].trim();
+        if (cat) catSet[cat] = (catSet[cat] || 0) + 1;
+      }
+    }
+  }
+
+  // Build category pills — only for categories with visible widgets.
+  var currentFilter = bar.getAttribute('data-active-filter') || 'all';
+  var pillsHtml = '';
+  var catKeys = Object.keys(catSet);
+  for (var j = 0; j < catKeys.length; j++) {
+    var ck = catKeys[j];
+    var meta = _atCatMeta[ck] || { label: ck.charAt(0).toUpperCase() + ck.slice(1), icon: '📊' };
+    var isOn = currentFilter === ck;
+    pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
+      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
+      + '</button>';
+  }
+  // UX4: avoid destructive pill rebuild on every render (focus preservation).
+  if (catContainer.innerHTML !== pillsHtml) catContainer.innerHTML = pillsHtml;
+
+  // Update the "All" pill counter and active state.
+  var allPill = bar.querySelector('.pill[data-filter="all"]');
+  if (allPill) {
+    var allOn = currentFilter === 'all';
+    if (allOn && typeof allPill.classList.add === 'function') allPill.classList.add('on');
+    else if (!allOn && typeof allPill.classList.remove === 'function') allPill.classList.remove('on');
+    if (typeof allPill.setAttribute === 'function') allPill.setAttribute('aria-pressed', allOn ? 'true' : 'false');
+    var allCount = allPill.querySelector('.cat-count');
+    if (allCount) allCount.textContent = visibleCount;
+  }
+
+  // Focus section badge: count of VISIBLE focus slots (same predicate the
+  // All pill uses, scoped to #ov-focus-grid). Restored user-request badge;
+  // stays in sync because this runs on arrange, mount, and customize.
+  if (focusGrid) {
+    var focusCount = 0;
+    var focusSlots = focusGrid.querySelectorAll('[data-widget-cat]');
+    for (var fg = 0; fg < focusSlots.length; fg++) {
+      var fslot = focusSlots[fg];
+      if (_atSlotHasVisibleWidget(fslot) && visOverride[fslot.id] !== false) focusCount++;
+    }
+    var focusCntEl = document.getElementById('ov-focus-count');
+    if (focusCntEl) focusCntEl.textContent = String(focusCount);
+  }
+
+  // ── Wire filter pill click (delegated via the bar) ──
+  if (!bar.getAttribute('data-at-filter-wired')) {
+    bar.setAttribute('data-at-filter-wired', 'true');
+    bar.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (!t || typeof t.getAttribute !== 'function') return;
+      var filter = t.getAttribute('data-filter');
+      if (!filter) return;
+
+      // Toggle pill active states + aria-pressed (query the bar: it holds
+      // the All pill + all category pills).
+      var allPills = bar.querySelectorAll('.pill[data-filter]');
+      for (var p = 0; p < allPills.length; p++) {
+        var active = allPills[p] === t;
+        if (typeof allPills[p].classList.toggle === 'function') allPills[p].classList.toggle('on', active);
+        if (typeof allPills[p].setAttribute === 'function') allPills[p].setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      bar.setAttribute('data-active-filter', filter);
+
+      var vis = _atReadWidgetVisibility();
+      // Reset every filtered slot to its arrangement state first so a
+      // previous category filter can't cascade (only slots that actually
+      // carry widget content are reset).
+      var allSlots = [];
+      for (var rgi = 0; rgi < grids.length; rgi++) {
+        var rslots = grids[rgi].querySelectorAll('[data-widget-cat]');
+        for (var rs = 0; rs < rslots.length; rs++) allSlots.push(rslots[rs]);
+      }
+      for (var r = 0; r < allSlots.length; r++) {
+        var rslot = allSlots[r];
+        if (rslot.querySelector(':scope > .widget')) {
+          // Template-default-hidden slots (map/celestial/debrief) stay hidden
+          // unless the user explicitly enabled them via Customize (vis=true).
+          rslot.style.display = (_atTemplateHiddenSlots[rslot.id] && vis[rslot.id] !== true) ? 'none' : '';
+        } else if (rslot.style.display !== 'none') {
+          rslot.style.display = 'none';
+        }
+      }
+      // Apply the category filter (hidden-by-override slots stay hidden).
+      for (var f = 0; f < allSlots.length; f++) {
+        var fslot = allSlots[f];
+        var isHidden = vis[fslot.id] === false;
+        if (filter === 'all') {
+          fslot.style.display = (isHidden || (_atTemplateHiddenSlots[fslot.id] && vis[fslot.id] !== true)) ? 'none' : '';
+        } else {
+          var fcats = fslot.getAttribute('data-widget-cat') || '';
+          var matches = fcats.indexOf(filter) !== -1;
+          fslot.style.display = (matches && !isHidden && _atSlotHasVisibleWidget(fslot)) ? '' : 'none';
+        }
+      }
+    });
   }
 }
 
@@ -2393,6 +2595,12 @@ function globalActiveTripOnModeChange(mode) {
       wr.mountSlots(canvas);
     }
 
+    // Filter-bar refresh: the arrange pass (with its atUpdateCanvasTools
+    // call) runs BEFORE widgets mount, so rebuild the pills now that the
+    // profile's widgets are actually in the slots — otherwise the bar
+    // renders with zero pills on first paint.
+    try { atUpdateCanvasTools(); } catch (_) {}
+
     // ── P5.7 — Attach the canonical widget-action-menu (⋯ hide / collapse /
     // settings) onto every AT widget slot so the AT chrome matches the
     // dashboard. Pass slotId tagged 'at-' so AT hide keys stay namespaced
@@ -3304,6 +3512,7 @@ if (typeof window !== 'undefined') {
   window.AT_HEADER_TEMPLATE = ''; // Legacy — hero replaces the old card header
   window.AT_BRIEFING_TEMPLATE = AT_BRIEFING_TEMPLATE;
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
+  window.AT_FILTERS_BAR_TEMPLATE = AT_FILTERS_BAR_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;
   window.AT_INSPECTOR_TEMPLATE = AT_INSPECTOR_TEMPLATE;
   window.AT_SECONDARY_GRID_TEMPLATE = AT_SECONDARY_GRID_TEMPLATE;
@@ -3341,6 +3550,7 @@ if (typeof window !== 'undefined') {
   window.atWireOverviewToggles = atWireOverviewToggles;
   window.AT_OV_COLLAPSE_KEY = AT_OV_COLLAPSE_KEY;
   window.globalArrangeActiveTripWidgets = globalArrangeActiveTripWidgets;
+  window.atUpdateCanvasTools = atUpdateCanvasTools;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.

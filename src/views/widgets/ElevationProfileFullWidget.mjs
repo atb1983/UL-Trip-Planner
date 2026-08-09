@@ -6,13 +6,46 @@
  * elevation stats for the most recent saved route with SVG sparkline
  * if geometry is available.
  *
+ * Reskinned (2026-08-09): self-contained glass/token styling for the
+ * elevation content (the shared .at-insp-panel chrome comes from
+ * ActiveTripView.html), a 4-stat tile row (Gain / Descent / High / Low),
+ * and the previously-missing High/Low data-bind anchors that the mount
+ * already wired.
+ *
  * Mount: window.mountElevationProfileFull(slotEl, props)
  * NO `import`/`export` — GAS include-pipeline gotcha.
  */
 
   'use strict';
 
+  var FULL_CSS = ''
+    + '.at-insp-elev-hero{margin-bottom:10px}'
+    + '.at-insp-elev-route{font-family:Outfit,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.at-insp-elev-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}'
+    + '.at-insp-elev-tile{background:linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:9px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05)}'
+    + '.at-insp-elev-tile span{display:block;font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:3px}'
+    + '.at-insp-elev-tile strong{display:block;font-family:Outfit,sans-serif;font-size:14px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1}'
+    + '.at-insp-elev-tile--gain strong{color:var(--accent,#06b6d4)}'
+    + '.at-insp-elev-tile--loss strong{color:var(--warning,#f59e0b)}'
+    + '.at-insp-elev-tile--high strong{color:var(--accent-purple,#a78bfa)}'
+    + '.at-insp-elev-tile--low strong{color:#38bdf8}'
+    + '.at-insp-elev-chart{width:100%;height:96px;background:linear-gradient(180deg,rgba(6,182,212,0.06),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden}'
+    + '.at-insp-elev-chart svg{display:block;width:100%;height:100%}'
+    + '.at-insp-elev-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
+    + '.at-insp-elev-empty{display:none;text-align:center;padding:12px 0;font-size:10px;color:var(--text-tertiary,#64748b)}'
+    // Polish -- peak label readability + chart stroke-dash animation.
+    // Sparkline rules are scoped under .at-insp-elev-chart so this injected
+    // <style> can never bleed onto the dashboard mini widget's identical
+    // class names (each widget ships its own style block).
+    + '.at-insp-elev-chart .ep-spark-peak-label{font-family:Outfit,sans-serif;font-size:9px;font-weight:800;paint-order:stroke;stroke:rgba(7,10,19,0.85);stroke-width:2.5;stroke-linejoin:round}'
+    + '.at-insp-elev-chart .ep-spark-area{opacity:0;animation:epSparkFade 0.5s ease 0.25s forwards}'
+    + '.at-insp-elev-chart .ep-spark-line{stroke-dasharray:1200;stroke-dashoffset:1200;animation:epSparkDraw 0.9s cubic-bezier(0.16,1,0.3,1) 0.1s forwards}'
+    + '@keyframes epSparkDraw{to{stroke-dashoffset:0}}'
+    + '@keyframes epSparkFade{to{opacity:1}}'
+    + '@media (prefers-reduced-motion:reduce){.at-insp-elev-chart .ep-spark-line,.at-insp-elev-chart .ep-spark-area{animation:none !important}.at-insp-elev-chart .ep-spark-line{stroke-dasharray:none;stroke-dashoffset:0}.at-insp-elev-chart .ep-spark-area{opacity:1}}';
+
   var TEMPLATE =
+    '<style>' + FULL_CSS + '</style>' +
     '<div class="at-insp-panel" data-panel-name="elevation" id="at-insp-elevation" role="region" aria-labelledby="at-insp-elevation-title">' +
       '<div class="at-insp-panel-head">' +
         '<span class="at-insp-panel-icon" aria-hidden="true">⛰️</span>' +
@@ -21,13 +54,15 @@
       '</div>' +
       '<div class="at-insp-elev-hero">' +
         '<div class="at-insp-elev-route" data-bind="at-insp-elev-route">--</div>' +
-        '<div class="at-insp-elev-stats">' +
-          '<div class="at-insp-elev-stat"><span>Gain</span> <strong data-bind="at-insp-elev-gain">--</strong></div>' +
-          '<div class="at-insp-elev-stat"><span>Descent</span> <strong data-bind="at-insp-elev-loss">--</strong></div>' +
+        '<div class="at-insp-elev-tiles">' +
+          '<div class="at-insp-elev-tile at-insp-elev-tile--gain"><span>Gain</span><strong data-bind="at-insp-elev-gain">--</strong></div>' +
+          '<div class="at-insp-elev-tile at-insp-elev-tile--loss"><span>Descent</span><strong data-bind="at-insp-elev-loss">--</strong></div>' +
+          '<div class="at-insp-elev-tile at-insp-elev-tile--high"><span>High</span><strong data-bind="at-insp-elev-high">--</strong></div>' +
+          '<div class="at-insp-elev-tile at-insp-elev-tile--low"><span>Low</span><strong data-bind="at-insp-elev-low">--</strong></div>' +
         '</div>' +
       '</div>' +
-      '<div class="at-insp-elev-chart" id="at-insp-elev-chart" data-bind="at-insp-elev-chart" style="width:100%;height:96px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:8px;overflow:hidden;margin-top:8px;"></div>' +
-      '<div class="at-insp-elev-empty" data-bind="at-insp-elev-empty" style="text-align:center;padding:10px 0;font-size:10px;color:var(--text-tertiary,#64748b);display:none;">No elevation data available.</div>' +
+      '<div class="at-insp-elev-chart" id="at-insp-elev-chart" data-bind="at-insp-elev-chart"></div>' +
+      '<div class="at-insp-elev-empty" data-bind="at-insp-elev-empty">No elevation data available.</div>' +
     '</div>';
 
   function setBind(slotEl, key, value) {
@@ -37,15 +72,12 @@
 
   /** Compute ascent (+Delta) + descent (-Delta) in metres from a series of {elev} points. */
   function _computeAscentDescent(pts) {
-    if (!pts || pts.length < 2) return { ascent: 0, descent: 0 };
-    var a = 0, d = 0;
-    for (var k = 1; k < pts.length; k++) {
-      var delta = pts[k].elev - pts[k - 1].elev;
-      if (!isFinite(delta)) continue;
-      if (delta > 0) a += delta;
-      else d -= delta;
+    // Shared helper (js/elevation-profile.mjs) — same delta-sum math.
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.computeAscentDescent === 'function') {
+      return window.ElevationProfile.computeAscentDescent(pts);
     }
-    return { ascent: a, descent: d };
+    return { ascent: 0, descent: 0 };
   }
 
   function _esc(s) {
@@ -67,20 +99,12 @@
   }
 
   function _extractElevationPoints(route) {
-    if (!route) return [];
-    var pts = [];
-    try {
-      if (route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates) {
-        var coords = route.routeFeature.geometry.coordinates;
-        for (var i = 0; i < coords.length; i++) {
-          var c = coords[i];
-          if (c && typeof c[2] === 'number') {
-            pts.push({ dist: i, elev: c[2] });
-          }
-        }
-      }
-    } catch (_) {}
-    return pts;
+    // Shared extraction (js/elevation-profile.mjs) — never fabricate.
+    if (typeof window !== 'undefined' && window.ElevationProfile
+        && typeof window.ElevationProfile.extractPoints === 'function') {
+      return window.ElevationProfile.extractPoints(route);
+    }
+    return [];
   }
 
   function _buildSparkline(pts, width, height) {
@@ -115,12 +139,12 @@
         + '<stop offset="0%" stop-color="rgba(6,182,212,0.35)"/>'
         + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
       + '</linearGradient></defs>'
-      + '<path d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
-      + '<path d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
+      + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
       + '<circle cx="' + pX + '" cy="' + pY + '" r="3.5" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
-      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(pX) + 5).toFixed(1) + "\" y=\"" + pLabelY + "\" style=\"font-size:10px;\">" + '▲' + " " + pTxt + 'm</text>'
+      + '<text class="ep-spark-peak-label" x="' + (parseFloat(pX) + 5).toFixed(1) + '" y="' + pLabelY + '" aria-hidden="true">' + '▲' + " " + pTxt + 'm</text>'
       + '<circle cx="' + tX + '" cy="' + tY + '" r="3.5" fill="rgba(245,158,11,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
-      + "<text class=\"ep-spark-peak-label\" x=\"" + (parseFloat(tX) + 5).toFixed(1) + "\" y=\"" + tLabelY + "\" style=\"font-size:10px;\">" + '▼' + " " + tTxt + 'm</text>'
+      + '<text class="ep-spark-peak-label" x="' + (parseFloat(tX) + 5).toFixed(1) + '" y="' + tLabelY + '" aria-hidden="true">' + '▼' + " " + tTxt + 'm</text>'
     + '</svg>';
   }
 
@@ -143,11 +167,12 @@
       return;
     }
 
-    // Prefer persisted ascent/descent; fall back to a point-derived estimate.
+    // Elevation points FIRST — the auto-derived gain/loss fallback below
+    // must read the extracted points, not the (still undefined) variable.
+    var elevPts = _extractElevationPoints(route);
     var computedAD = _computeAscentDescent(elevPts);
     var ascent = Math.round((typeof route.ascent === 'number' && route.ascent > 0) ? route.ascent : computedAD.ascent);
     var descent = Math.round((typeof route.descent === 'number' && route.descent > 0) ? route.descent : computedAD.descent);
-    var elevPts = _extractElevationPoints(route);
     var hasChart = elevPts.length >= 2;
 
     setBind(slotEl, 'at-insp-elev-route', route.name || 'Latest Route');
@@ -167,7 +192,7 @@
       if (hasChart) {
         chartEl.innerHTML = _buildSparkline(elevPts, 300, 64);
       } else {
-        chartEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b);">No elevation data</div>';
+        chartEl.innerHTML = '<div class="at-insp-elev-chart-fallback">No elevation data</div>';
       }
     }
   }

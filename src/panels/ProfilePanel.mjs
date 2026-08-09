@@ -146,12 +146,7 @@
     // Edit / Sign out are full-view actions (they were duplicated here and
     // made the small sheet cluttered); dummy placeholder data (default
     // level 'Explorer', default activity 'Hiking') is no longer rendered.
-    var html = '<div class="sheet-condensed">'
-      + '<div class="prof-condensed-hero">'
-      + '<span class="prof-condensed-icon" aria-hidden="true">👤</span>'
-      + '<div class="prof-condensed-title">' + _t('panel.profile.title', 'User Profile') + '</div>'
-      + '<div class="prof-condensed-sub">' + tierLabel + ' ' + _t('panel.profile.member', 'Member') + '</div>'
-      + '</div>';
+    var html = '<div class="sheet-condensed">';
 
     // Condensed avatar row — show photo or initial
     html += '<div class="prof-condensed-avatar-row">'
