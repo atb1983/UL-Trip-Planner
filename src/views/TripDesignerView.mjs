@@ -1151,7 +1151,12 @@ function tdSetStartingPoint(canvasEl, chosen, opts) {
   // tdRefreshCompletion re-syncs the attention classes at its top, so no
   // separate call is needed here.
   // Keep the sticky deploy-bar hint honest about the starting-point state.
+  // Suppress the amber flash: every starting-point flow (preset pick,
+  // Surprise fill, suggestion, mount/draft, Reset) prefills state
+  // programmatically — the flash is reserved for manual edits only.
+  tdSuppressFlash = true;
   tdRefreshCompletion(canvasEl, tdGetState());
+  tdSuppressFlash = false;
 }
 
 /** Stretch the vertical roadmap spine (.td-forms-spine) so it runs from
@@ -1573,6 +1578,15 @@ function tdRoundDistanceKm(km) {
 }
 
 /** Saved routes from localStorage as { name, distance } pairs ([] when none). */
+/** Auto-generated saved-route names from unnamed waypoints — SavedRoutesPanel
+ *  joins the first/last waypoint labels when a drawn route has no real name
+ *  ("Waypoint 1 → Waypoint 2") — are junk as destination labels. They must
+ *  never surface in the suggestion chips or the destination pill; real
+ *  user-entered names ("Scenic River Trail") pass through untouched. */
+function tdIsJunkWaypointName(name) {
+  return typeof name === 'string' && /waypoint\s*\d/i.test(name);
+}
+
 function tdReadSavedSuggestionRoutes() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -1581,7 +1595,7 @@ function tdReadSavedSuggestionRoutes() {
     var arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
     return arr
-      .filter(function (r) { return r && r.name; })
+      .filter(function (r) { return r && r.name && !tdIsJunkWaypointName(r.name); })
       .map(function (r) {
         return {
           name: r.name,
@@ -1736,7 +1750,9 @@ function tdRenderSuggestedPresets(canvasEl) {
         // resume (Reset's blank-slate suppression ends here).
         tdAutoNameDisabled = false;
         state.activity = suggest.activity;
-        state.destination = suggest.dest;
+        // Destination is applied below — the origin pill is filled FIRST,
+        // and the destination only when it's a real place (never an
+        // auto-generated waypoint label like "Waypoint 1 → Waypoint 2").
         state.durationDays = suggest.durationDays;
         state.crew = suggest.crew;
         state.distance = suggest.distance;
@@ -1760,11 +1776,18 @@ function tdRenderSuggestedPresets(canvasEl) {
           actBtns[a].classList.toggle('active', isMatch);
         }
 
-        // Set destination pill.
+        // Set destination pill — only when the suggestion carries a REAL
+        // destination (never an auto-generated waypoint label). Otherwise
+        // the pill stays at its optional empty state and the destination
+        // stays unset, so the trip preview can't claim "to Waypoint 1 → …".
+        var realDest = (!tdIsJunkWaypointName(suggest.dest) && String(suggest.dest || '').trim())
+          ? suggest.dest
+          : '';
+        state.destination = realDest;
         var destPill = canvasEl.querySelector('#td-pill-dest-text');
-        if (destPill) destPill.textContent = suggest.dest;
+        if (destPill && realDest) destPill.textContent = realDest;
         var destInput = canvasEl.querySelector('#td-dest');
-        if (destInput) destInput.value = suggest.dest;
+        if (destInput) destInput.value = realDest;
 
         // Set duration.
         if (typeof tdSetDuration === 'function') {
@@ -1791,10 +1814,13 @@ function tdRenderSuggestedPresets(canvasEl) {
         // Set weather source to live.
         state.forecastSource = 'live';
 
-        // Refresh completion and inspector.
+        // Refresh completion and inspector. Suppress the amber flash — a
+        // suggested-trip pick is prefilling, not a manual edit.
+        tdSuppressFlash = true;
         if (typeof tdRefreshCompletion === 'function') {
           tdRefreshCompletion(canvasEl, state);
         }
+        tdSuppressFlash = false;
         if (typeof tdScheduleInspectorRefresh === 'function') {
           tdScheduleInspectorRefresh(canvasEl);
         }
@@ -4042,7 +4068,11 @@ function tdSetupAiModal(canvasEl) {
 
         state.forecastSource = 'live';
         tdSetWeatherService('live');
+        // Suppress the amber flash — an AI-generated surprise trip is
+        // prefilling, not a manual edit.
+        tdSuppressFlash = true;
         tdRefreshCompletion(el, state);
+        tdSuppressFlash = false;
         tdScheduleInspectorRefresh(el);
         // Preset-first: the AI-generated trip is a starting point — values
         // land in state + the summary, and any still-missing required
@@ -5386,9 +5416,16 @@ function tdRefreshHeroChips(canvasEl, state) {
 var tdLastFlashState = null;
 var tdLastChangedFields = [];
 var tdFlashTimestamps = {};
-// Set while tdClearForm's refresh pass runs so the amber "recent change"
-// flash never pulses every section as Reset empties them.
+// Set while a *programmatic* fill runs — Reset (tdClearForm), preset /
+// Surprise / suggested-trip picks, and draft restore all prefill many
+// fields at once, so the amber "recent change" flash must NOT pulse every
+// summary row as data lands. The snapshot still advances, so the next
+// *manual* edit diffs cleanly and flashes only the field the user touched.
 var tdSuppressFlash = false;
+// Nodes currently mid-flash. Every new flash pass clears the previous set
+// (class + timers) before starting the fresh set, so all recently-changed
+// fields pulse in lock-step instead of drifting out of phase.
+var tdFlashingNodes = [];
 
 function tdSnapshotField(field, state) {
   if (!state) return '';
@@ -5416,43 +5453,64 @@ function tdHeroChipForField(field) {
   return (field === 'activity' || field === 'crew' || field === 'start' || field === 'duration') ? field : null;
 }
 
-/** Flash the elements reflecting `field`. scope: 'persistent' (summary
- *  rows + hero chip text — nodes updated in place, flash survives),
- *  'preview' (the trip-preview segment — re-rendered on the debounced
- *  refresh, so it pulses after the fresh nodes exist), or 'all'. */
-function tdFlashFieldElements(canvasEl, field, scope) {
+/** Flash the elements reflecting `fields` as ONE synchronized pass:
+ *  everything already flashing is stopped and cleared first, then every
+ *  target starts its pulse together — so the summary rows, hero chips and
+ *  preview segments never drift out of phase. scope: 'persistent'
+ *  (summary rows + hero chip text — nodes updated in place, flash
+ *  survives), 'preview' (the trip-preview segment — re-rendered on the
+ *  debounced refresh, so it pulses after the fresh nodes exist), or
+ *  'all' (rows + hero + preview — used when the preview re-renders so
+ *  the whole set restarts in lock-step). */
+function tdFlashElementSet(canvasEl, fields, scope) {
   if (!canvasEl) return;
-  var els = [];
-  if (scope !== 'preview') {
-    // Summary rows — inspector-side and canvas-side mirrors share the class.
-    var rows = canvasEl.querySelectorAll('.td-insp-summary-row[data-field="' + field + '"]');
-    for (var r = 0; r < rows.length; r++) els.push(rows[r]);
-    // Hero chip text (only chips that exist for this field).
-    var heroChip = tdHeroChipForField(field);
-    if (heroChip) {
-      var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .td-hero-chip-txt');
-      for (var t = 0; t < txts.length; t++) els.push(txts[t]);
+  var targets = [];
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    if (scope !== 'preview') {
+      // Summary rows — inspector-side and canvas-side mirrors share the class.
+      var rows = canvasEl.querySelectorAll('.td-insp-summary-row[data-field="' + field + '"]');
+      for (var r = 0; r < rows.length; r++) targets.push(rows[r]);
+      // Hero chip text (only chips that exist for this field).
+      var heroChip = tdHeroChipForField(field);
+      if (heroChip) {
+        var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .td-hero-chip-txt');
+        for (var t = 0; t < txts.length; t++) targets.push(txts[t]);
+      }
+    }
+    if (scope !== 'persistent') {
+      var segs = canvasEl.querySelectorAll('#trip-preview .tp-accent[data-field="' + field + '"]');
+      for (var s = 0; s < segs.length; s++) targets.push(segs[s]);
     }
   }
-  if (scope !== 'persistent') {
-    var segs = canvasEl.querySelectorAll('#trip-preview .tp-accent[data-field="' + field + '"]');
-    for (var s = 0; s < segs.length; s++) els.push(segs[s]);
+  // Global restart — stop everything already flashing so the new set
+  // starts together (sync across fields and re-rendered segments).
+  for (var n = 0; n < tdFlashingNodes.length; n++) {
+    var prev = tdFlashingNodes[n];
+    if (prev && prev.classList) {
+      if (prev._tdFlashTimer) {
+        clearTimeout(prev._tdFlashTimer);
+        prev._tdFlashTimer = null;
+      }
+      prev.classList.remove('td-amber-flash');
+    }
   }
-  for (var i = 0; i < els.length; i++) {
-    var el = els[i];
+  tdFlashingNodes = [];
+  for (var m = 0; m < targets.length; m++) {
+    var el = targets[m];
     if (!el || !el.classList) continue;
-    // Restart the animation if the node is already flashing — cancel the
-    // previous removal timer first, so a stale timer can't kill the new
-    // flash early (ownership is tracked on the node itself).
-    el.classList.remove('td-amber-flash');
-    void el.offsetWidth;
     el.classList.add('td-amber-flash');
+    tdFlashingNodes.push(el);
     (function (node) {
-      if (node._tdFlashTimer) clearTimeout(node._tdFlashTimer);
+      // Per-node removal-timer ownership: a re-flash cancels the previous
+      // timer (see the global restart above), and the timer nulls itself
+      // when it fires so a stale one can't kill a new flash.
       node._tdFlashTimer = setTimeout(function () {
         node._tdFlashTimer = null;
+        var idx = tdFlashingNodes.indexOf(node);
+        if (idx !== -1) tdFlashingNodes.splice(idx, 1);
         if (node && node.classList) node.classList.remove('td-amber-flash');
-      }, 1900);
+      }, 2900);
     })(el);
   }
 }
@@ -5469,31 +5527,38 @@ function tdFlashChangedFields(canvasEl, state) {
     }
     if (changed.length) {
       tdLastChangedFields = changed;
-      // Skip element flashes during a deliberate wipe (Reset) — the
-      // snapshot still advances so the next real change diffs cleanly.
+      // Skip element flashes during a programmatic fill (Reset wipe,
+      // preset / Surprise / suggestion fill, draft restore) — the
+      // snapshot still advances so the next manual change diffs cleanly.
       if (!tdSuppressFlash) {
-        for (var c = 0; c < changed.length; c++) {
-          tdFlashTimestamps[changed[c]] = Date.now();
-          tdFlashFieldElements(canvasEl, changed[c], 'persistent');
-        }
+        for (var c = 0; c < changed.length; c++) tdFlashTimestamps[changed[c]] = Date.now();
+        // One pass for every changed field → a single synced pulse.
+        tdFlashElementSet(canvasEl, changed, 'persistent');
+      } else {
+        // Manual-only rule: expire the re-pulse gate for any field the
+        // prefill changed, so the debounced refresh can never re-pulse a
+        // flash the user didn't manually trigger.
+        for (var d = 0; d < changed.length; d++) tdFlashTimestamps[changed[d]] = 0;
       }
     }
   }
   tdLastFlashState = next;
 }
 
-/** Re-pulse the trip-preview segments after the debounced refresh
- *  re-rendered the sentence (fresh .tp-accent nodes), but only for
- *  changes still "live" (< 2.2s old) so stale flashes never repeat. */
+/** Re-pulse after the debounced inspector refresh re-rendered the
+ *  trip-preview sentence (fresh .tp-accent nodes), but only for changes
+ *  still "live" (< 3.2s old — the 2.6s pulse + debounce margin) so stale
+ *  flashes never repeat. Restarts the WHOLE set (rows + hero + preview)
+ *  in one pass so everything stays in sync. */
 function tdReapplyPreviewFlashes(canvasEl) {
   if (!canvasEl) return;
   var now = Date.now();
+  var live = [];
   for (var i = 0; i < tdLastChangedFields.length; i++) {
     var f = tdLastChangedFields[i];
-    if (now - (tdFlashTimestamps[f] || 0) < 2200) {
-      tdFlashFieldElements(canvasEl, f, 'preview');
-    }
+    if (now - (tdFlashTimestamps[f] || 0) < 3200) live.push(f);
   }
+  if (live.length) tdFlashElementSet(canvasEl, live, 'all');
 }
 
 /**
@@ -7460,8 +7525,11 @@ function tdApplyPreset(canvasEl, presetId) {
   state.forecastSource = 'live';
   tdSetWeatherService('live');
 
-  // Refresh completion state (chips + progress + CREATE button).
+  // Refresh completion state (chips + progress + CREATE button). Suppress
+  // the amber flash — a preset pick is prefilling, not a manual edit.
+  tdSuppressFlash = true;
   tdRefreshCompletion(canvasEl, state);
+  tdSuppressFlash = false;
   // Debounced inspector refresh.
   tdScheduleInspectorRefresh(canvasEl);
 }
@@ -7877,8 +7945,11 @@ function tdLoadMostRecentDraft(canvasEl) {
     tdSetDuration(canvasEl, st.durationDays);
     // Always-LIVE weather service.
     tdSetWeatherService('live');
-    // Completion refresh.
+    // Completion refresh. Suppress the amber flash — a restored draft is
+    // prefilling, not a manual edit.
+    tdSuppressFlash = true;
     tdRefreshCompletion(canvasEl, st);
+    tdSuppressFlash = false;
     tdScheduleInspectorRefresh(canvasEl);
     // Preset-first: a resumed draft is in-progress work — expand the
     // roadmap sections so the form is visible (no fill path may leave

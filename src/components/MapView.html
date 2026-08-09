@@ -45,6 +45,9 @@
   #map-view-modal .map-view-title-wrap {
     display: flex; align-items: center; gap: 9px; min-width: 0;
   }
+  #map-view-modal .map-view-actions {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
   #map-view-modal .map-view-title-ico {
     font-size: 15px; filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.5));
   }
@@ -80,6 +83,40 @@
     transform: scale(1.05);
   }
   #map-view-modal .map-close-btn:focus-visible {
+    outline: 2px solid #00f2fe; outline-offset: 2px;
+  }
+  /* ✓ Confirm — pick-mode-only header action. Same legacy-leak
+     neutralization as the close button (margin: 0 + width: auto), so the
+     label hugs its content and stays vertically centered. */
+  #map-view-modal .map-confirm-btn {
+    height: 44px; padding: 0 18px;
+    margin: 0; width: auto;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(16, 185, 129, 0.12));
+    border: 1px solid rgba(6, 182, 212, 0.5);
+    color: #00f2fe; font-size: 13px; font-weight: 800; letter-spacing: 0.3px;
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s, opacity 0.15s;
+    font-family: inherit;
+    flex-shrink: 0;
+  }
+  /* The flex display above (needed to center the ✓ glyph) would otherwise
+     override the UA [hidden] { display: none } rule, leaking the Confirm
+     button into every non-pick map open. Keep it explicit. */
+  #map-view-modal .map-confirm-btn[hidden] {
+    display: none;
+  }
+  #map-view-modal .map-confirm-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.34), rgba(16, 185, 129, 0.2));
+    border-color: #00f2fe;
+    transform: translateY(-1px);
+  }
+  #map-view-modal .map-confirm-btn:disabled {
+    opacity: 0.35; cursor: not-allowed;
+  }
+  #map-view-modal .map-confirm-btn:focus-visible {
     outline: 2px solid #00f2fe; outline-offset: 2px;
   }
   #map-view-modal .map-loading {
@@ -224,9 +261,18 @@
         <span class="map-view-title-ico" aria-hidden="true">🗺️</span>
         <span class="map-view-title" data-i18n="panel.map.title">Map</span>
       </div>
-      <button type="button" class="map-close-btn" id="map-view-close" aria-label="Close map">
-        <span aria-hidden="true">✕</span>
-      </button>
+      <div class="map-view-actions">
+        <!-- ✓ Confirm — location-picker action ({ pick: true }): delivers
+             the tapped pin (or the map center if none was tapped) and
+             closes. Hidden for every other open; disabled until a pin
+             exists (initial coords, live GPS, or a tap). -->
+        <button type="button" class="map-confirm-btn" id="map-view-confirm" aria-label="Confirm location" hidden>
+          <span aria-hidden="true">✓</span> Confirm
+        </button>
+        <button type="button" class="map-close-btn" id="map-view-close" aria-label="Close map">
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
     </div>
     <div class="map-body">
       <div style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
@@ -375,6 +421,12 @@
   var _standaloneReadOnly = true;      // standalone fullscreen maps default to read-only previews; waypoint drafting is opt-in via { editable: true }.
                                        // NOTE: also true for inline opens (MapPanel passes no editable) — every consumer of this flag
                                        // must scope with _mapIsInline so inline MapPanel drafting is never suppressed.
+  var _pickMode = false;               // true when the map is a location picker ({ pick: true }): click drops the pick pin,
+                                       // the header shows a ✓ Confirm button, and closing via ✕/Escape cancels instead of
+                                       // delivering the map center. Never drafted as waypoints, never read-only-blocked.
+  var _pickPoint = null;               // the user's tapped point in pick mode ({ lat, lon }), null until they click (or GPS seeds it)
+  var _pickMarker = null;              // the pick pin layer (separate from leafletMarker so pick mode never clashes with single-mode rendering)
+  var _lastL = null;                   // cached Leaflet lib (used by the async GPS recenter, which may fire after ensureMap)
 
   // -------- Public entry point --------
   /**
@@ -429,7 +481,18 @@
     // draft waypoints. Editing on the fullscreen map is opt-in via
     // { editable: true }; inline MapPanel owns drafting through its controls.
     _standaloneReadOnly = !(arg1 && typeof arg1 === 'object' && arg1.editable === true);
+    _pickMode = !!(arg1 && typeof arg1 === 'object' && arg1.pick === true);
+    // Fresh pick state on every open (the singleton persists across opens).
+    _pickPoint = null;
+    _pickMarker = null;
     var mEl = document.getElementById('map-view-modal');
+    // The ✓ Confirm button is a pick-mode-only affordance in the fullscreen
+    // header — hidden for every other open (previews, waypoint drafting).
+    var confirmEl = document.getElementById('map-view-confirm');
+    if (confirmEl) {
+      confirmEl.hidden = !_pickMode;
+      _setPickConfirmState(false);
+    }
     // Self-heal: the singleton modal can be destroyed when a panel that
     // mounted it inline (MapPanel / SavedRoutesPanel full view) has its
     // slot's innerHTML wiped without the rescueMapModal handshake. In that
@@ -638,11 +701,18 @@
             // the user understands the actual state they're in.
             globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'info');
           }
+          return;
+        }
+        if (opts.pick) {
+          // Pick mode: coordinates are OPTIONAL — FALL THROUGH and open the
+          // map at the default view, try the user's live GPS position to
+          // center, and let the user tap to drop the pin. (Do NOT return
+          // here: the whole point is to open without coords.)
         } else {
           console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
           if (typeof globalShowToast === 'function') globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'error');
+          return;
         }
-        return;
       }
     }
 
@@ -675,26 +745,78 @@
     }
   };
 
-  // -------- Modal close --------
-  function _fireMapPickCallback() {
-    if (typeof window.__mapViewOnClose === 'function') {
-      var cb = window.__mapViewOnClose;
-      window.__mapViewOnClose = null;
-      // Resolve the LIVE map instance through the shared window.mapLeaflet
-      // accessor rather than this IIFE's closure var. After a
-      // FragmentLoader.remount self-heal the IIFE re-runs, so the modal's
-      // freshly-bound close/X handler lives in a scope whose `mapInstance`
-      // is still null while the actual map sits in the earlier scope's
-      // closure. window.mapLeaflet.mapInstance is synced on every map
-      // creation (ensureMap), so it is authoritative in both scopes —
-      // without this, pick-on-map after a self-heal delivered a null
-      // center and silently no-op'd in the caller.
+  // -------- Modal close / pick delivery --------
+  /** Enable/disable the ✓ Confirm button (pick mode). Disabled until a pin
+   *  exists — initial coords, a live GPS fix, or a tap. */
+  function _setPickConfirmState(has) {
+    var btn = document.getElementById('map-view-confirm');
+    if (!btn) return;
+    btn.disabled = !has;
+    btn.setAttribute('aria-disabled', has ? 'false' : 'true');
+  }
+  /** Dedicated pick-mode tap handler (module-level so it can be rebound on
+   *  EVERY open). The main click handlers are registered only inside the
+   *  one-time `if (!mapInstance)` block — if the singleton map was first
+   *  opened inline (MapPanel), that one-time registration bound the inline
+   *  waypoint handler instead, and later fullscreen "Pick on map" opens
+   *  would reuse the map with NO tap handler (no pin, Confirm stays
+   *  disabled). Rebinding here on every ensureMap call fixes that. */
+  function _pickClickHandler(e) {
+    if (!_pickMode || !mapInstance || !e || !e.latlng) return;
+    _placePickMarker(window.L || _lastL, e.latlng.lat, e.latlng.lng);
+    _setPickConfirmState(true);
+  }
+
+  /** Drop (or move) the pick pin. Uses the passed Leaflet lib so it works
+   *  from both the ensureMap dispatch and the standalone click handler. */
+  function _placePickMarker(Lib, lat, lon) {
+    if (!mapInstance || !Lib) return;
+    if (_pickMarker) { try { mapInstance.removeLayer(_pickMarker); } catch (_) {} }
+    _pickMarker = Lib.marker([lat, lon], { icon: buildMarkerIcon(Lib, '#06b6d4') }).addTo(mapInstance);
+    _pickPoint = { lat: lat, lon: lon };
+  }
+  /** Pick mode with no coords yet: try the user's live position to center
+   *  the map and seed the pin. Permission/timeout failures fall back to the
+   *  default view — the user can still tap anywhere to pick. */
+  function _tryPickGeolocation() {
+    if (!navigator || typeof navigator.geolocation !== 'object' ||
+        typeof navigator.geolocation.getCurrentPosition !== 'function') return;
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      // If the user already tapped the map (or an initial pin exists),
+      // never clobber their choice with the GPS fix — the tap wins.
+      if (_pickPoint) return;
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      _placePickMarker(window.L || _lastL, lat, lon);
+      if (mapInstance) mapInstance.setView([lat, lon], 13, { animate: true });
+      _setPickConfirmState(true);
+    }, function () { /* denied / timeout — leave the default view */ },
+    { timeout: 6000, maximumAge: 120000 });
+  }
+  function _fireMapPickCallback(override) {
+    if (typeof window.__mapViewOnClose !== 'function') return;
+    var cb = window.__mapViewOnClose;
+    window.__mapViewOnClose = null;
+    // Resolve the LIVE map instance through the shared window.mapLeaflet
+    // accessor rather than this IIFE's closure var. After a
+    // FragmentLoader.remount self-heal the IIFE re-runs, so the modal's
+    // freshly-bound close/X handler lives in a scope whose `mapInstance`
+    // is still null while the actual map sits in the earlier scope's
+    // closure. window.mapLeaflet.mapInstance is synced on every map
+    // creation (ensureMap), so it is authoritative in both scopes —
+    // without this, pick-on-map after a self-heal delivered a null
+    // center and silently no-op'd in the caller.
+    var lat, lon;
+    if (override && typeof override.lat === 'number' && typeof override.lon === 'number' &&
+        !isNaN(override.lat) && !isNaN(override.lon)) {
+      lat = override.lat; lon = override.lon;
+    } else {
       var live = (window.mapLeaflet && typeof window.mapLeaflet.mapInstance !== 'undefined')
         ? window.mapLeaflet.mapInstance
         : mapInstance;
       var center = live ? live.getCenter() : null;
-      try { cb(center ? { lat: center.lat, lon: center.lng } : null); } catch (_) {}
+      if (center) { lat = center.lat; lon = center.lng; }
     }
+    try { cb((lat !== undefined) ? { lat: lat, lon: lon } : null); } catch (_) {}
   }
   /** Close the fullscreen modal. If it was pulled out of a caller's
    *  #map-inline-container (SetLocationPicker preview) for the fullscreen
@@ -722,6 +844,17 @@
     modalEl._tdInlineHome = null;
   }
 
+  var confirmBtn = document.getElementById('map-view-confirm');
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', () => {
+      // Accept: deliver the tapped pin (or the center if none was tapped)
+      // and close. _fireMapPickCallback nulls the shared callback, so the
+      // _closeMapModal-internal fire is a no-op — no double delivery.
+      var modalEl = document.getElementById('map-view-modal');
+      _fireMapPickCallback(_pickPoint);
+      _closeMapModal(modalEl);
+    });
+  }
   var closeBtn = document.getElementById('map-view-close');
   if (closeBtn) {
     closeBtn.addEventListener('click', () => {
@@ -730,6 +863,9 @@
         _fireMapPickCallback();
         if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
       } else {
+        // Pick mode: ✕ is CANCEL — never deliver a point the user didn't
+        // confirm. Non-pick opens keep the legacy center-on-close delivery.
+        if (_pickMode) _fireMapPickCallback(null);
         _closeMapModal(modalEl);
       }
     });
@@ -751,6 +887,7 @@
           _fireMapPickCallback();
           if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
         } else {
+          if (_pickMode) _fireMapPickCallback(null);  // Escape = cancel in pick mode
           _closeMapModal(modalEl);
         }
       }
@@ -761,12 +898,16 @@
 
   // -------- Map init / mode dispatch --------
   function ensureMap(L, opts) {
+    _lastL = L;  // cache for the async GPS recenter in pick mode
     const config = getConfig();
     const initialCenter = (opts.mode === 'multi')
       ? [opts.points[0].lat, opts.points[0].lon]
       : (opts.mode === 'route')
         ? [opts.destination.lat, opts.destination.lon]
-        : [opts.lat, opts.lon];
+        : [
+            (opts.lat !== undefined && !isNaN(opts.lat)) ? opts.lat : 48,
+            (opts.lon !== undefined && !isNaN(opts.lon)) ? opts.lon : 2
+          ]; // pick mode may open with no coords → shared app default (48, 2)
 
     if (!mapInstance) {
       const container = document.getElementById('map-view-container');
@@ -1036,6 +1177,9 @@
       // added exclusively via the "+ Add Waypoint" button.
       if (!_mapIsInline) {
       mapInstance.on('click', (e) => {
+        // Pick mode is handled by the dedicated _pickClickHandler rebound on
+        // every open (see ensureMap) — taps drop the pin and arm ✓ Confirm.
+        if (_pickMode) return;
         // Standalone preview maps are read-only — no waypoint drafting.
         if (_standaloneReadOnly) return;
         const lat = e.latlng.lat;
@@ -1056,6 +1200,8 @@
         // ── Inline mode: map click sets a pending draft waypoint in MapPanel ──
         mapInstance.on('click', function (e) {
           // Read-only preview (condensed mini-map or saved-routes preview) — no waypoint drafting.
+          // Pick mode never drafts into MapPanel — the dedicated handler owns taps.
+          if (_pickMode) return;
           if (_isReadOnlyMap()) return;
           if (window.MapPanel && typeof window.MapPanel.setPendingWaypoint === 'function') {
             window.MapPanel.setPendingWaypoint(e.latlng.lat, e.latlng.lng);
@@ -1184,8 +1330,27 @@
       // helper falls back to a dashed straight line if no ORS key is set,
       // so the user always sees something useful.
       maybeAutoFireRoute(opts.origin, opts.destination);
+    } else if (opts.pick) {
+      // Pick mode: drop the pin at the given coords when present; with no
+      // coords, open at the default view and try the live GPS position.
+      if (opts.lat !== undefined && !isNaN(opts.lat) && opts.lon !== undefined && !isNaN(opts.lon)) {
+        _placePickMarker(L, opts.lat, opts.lon);
+        mapInstance.setView([opts.lat, opts.lon], (config.defaults && config.defaults.zoom) || 12);
+        _setPickConfirmState(true);
+      } else {
+        _tryPickGeolocation();
+      }
     } else {
       renderSingleMarker(L, opts.lat, opts.lon, opts.name);
+    }
+
+    // Pick mode: (re)bind the dedicated tap handler on EVERY open — the
+    // one-time click registration above is skipped when the singleton map
+    // was first created inline, so without this, taps would never drop the
+    // pin and ✓ Confirm would stay disabled. off-then-on prevents stacking.
+    if (mapInstance) {
+      mapInstance.off('click', _pickClickHandler);
+      mapInstance.on('click', _pickClickHandler);
     }
 
     // Force a size invalidation in case the modal was hidden when the map mounted.
@@ -1197,6 +1362,7 @@
     if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }
     if (leafletMarkerGroup && mapInstance) { try { mapInstance.removeLayer(leafletMarkerGroup); } catch (e) {} leafletMarkerGroup = null; }
     if (leafletRoute && mapInstance) { try { mapInstance.removeLayer(leafletRoute); } catch (e) {} leafletRoute = null; }
+    if (_pickMarker && mapInstance) { try { mapInstance.removeLayer(_pickMarker); } catch (e) {} _pickMarker = null; _pickPoint = null; }
   }
 
   var createBaseLayer = window.mapLeaflet.createBaseLayer;

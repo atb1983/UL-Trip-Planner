@@ -1192,10 +1192,10 @@ async function runTests() {
       'trip-preview segments carry data-field attributes (activity/origin/destination/start/duration)');
 
     // Static contract — amber flash CSS (temporal, ~3 pulses, reduced-motion off).
-    t.assert(/\.td-amber-flash \{[\s\S]*?animation: tdAmberFlash 1\.7s ease-out;/.test(htmlSrc)
+    t.assert(/\.td-amber-flash \{[\s\S]*?animation: tdAmberFlash 2\.6s ease-out;/.test(htmlSrc)
       && /@keyframes tdAmberFlash \{[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc)
       && /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-amber-flash \{ animation: none; \}/.test(htmlSrc),
-      'amber flash class + keyframes exist (amber rgba(245,158,11), temporal, reduced-motion off)');
+      'amber flash class + keyframes exist (amber rgba(245,158,11), slow 2.6s pulse, reduced-motion off)');
 
     // Static contract — the diff hook runs inside tdRefreshCompletion, and
     // the preview re-pulse runs after the debounced re-render.
@@ -1211,15 +1211,26 @@ async function runTests() {
     // while suppression is active (bookkeeping still advances).
     t.assert(/tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, state\);\n  tdSuppressFlash = false;/.test(mjsSrc),
       'tdClearForm suppresses the amber flash for its reset refresh pass');
-    t.assert(/if \(!tdSuppressFlash\) \{[\s\S]*?tdFlashFieldElements\(canvasEl, changed\[c\], 'persistent'\);/.test(mjsSrc),
+    t.assert(/if \(!tdSuppressFlash\) \{[\s\S]*?tdFlashElementSet\(canvasEl, changed, 'persistent'\);/.test(mjsSrc),
       'tdFlashChangedFields skips element flashes while suppression is active');
 
-    // Static contract — per-node timer ownership: a re-flash cancels the
-    // previous removal timer (tracked as node._tdFlashTimer) so a stale
-    // timer can't kill the new flash early.
+    // Static contract — per-node removal-timer ownership + the global
+    // restart set: a new flash pass clears every currently-flashing node
+    // (class + timer) BEFORE starting the fresh set, so all recently
+    // changed fields pulse in lock-step (synced, as the user asked) and a
+    // stale timer can't kill a new flash.
     t.assert(/node\._tdFlashTimer = setTimeout\(function \(\) \{[\s\S]*?node\._tdFlashTimer = null;/.test(mjsSrc)
-      && /if \(node\._tdFlashTimer\) clearTimeout\(node\._tdFlashTimer\);/.test(mjsSrc),
-      'flash removal timer is owned per node and cancelled on re-flash');
+      && /var tdFlashingNodes = \[\];/.test(mjsSrc)
+      && /for \(var n = 0; n < tdFlashingNodes\.length; n\+\+\) \{[\s\S]*?clearTimeout\(prev\._tdFlashTimer\);[\s\S]*?prev\.classList\.remove\('td-amber-flash'\);/.test(mjsSrc),
+      'flash removal timer is owned per node and the sync restart clears the previous set first');
+
+    // Static contract — the debounced re-pulse restarts the WHOLE set in
+    // one pass (rows + hero + preview, scope "all") while the change is
+    // still live (< 3.2s — 2.6s pulse + debounce margin), so the freshly
+    // re-rendered preview segments never drift out of phase with the rows.
+    t.assert(/function tdReapplyPreviewFlashes\(canvasEl\) \{[\s\S]*?now - \(tdFlashTimestamps\[f\] \|\| 0\) < 3200/.test(mjsSrc)
+      && /tdFlashElementSet\(canvasEl, live, 'all'\);/.test(mjsSrc),
+      're-pulse restarts rows + hero + preview together for live changes only');
 
     // Runtime — the diff only flags fields that actually changed, never on
     // the first call. (The sandbox mock returns [] for the flash selectors,
@@ -1252,6 +1263,86 @@ async function runTests() {
     sandbox.tdFlashChangedFields(sb.canvas, { activity: 'hike', crew: 'bob' });
     t.assert(sandbox.tdLastChangedFields.length === beforeLen,
       'post-reset state matches the suppressed snapshot — no phantom flash');
+  });
+
+  // ── Amber flash: manual edits only (user request). Every *programmatic*
+  // fill — preset pick, Surprise trip, suggested chip, mount/draft restore,
+  // Reset — wraps its completion refresh in the tdSuppressFlash guard, so
+  // prefilled data never pulses every summary row amber; only real user
+  // edits (activity tap, when/duration chips, range pill, distance picker)
+  // flash, since those flow through tdRefreshCompletion un-suppressed.
+  await tester.group('amber flash: suppressed during programmatic fills (preset/surprise/suggestion/draft)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const sandbox = sb.sandbox;
+
+    // tdSetStartingPoint wraps its refresh — covers preset picks, Surprise,
+    // suggestion, mount and Reset (all starting-point flows prefill).
+    t.assert(/function tdSetStartingPoint\(canvasEl, chosen, opts\) \{[\s\S]*?tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, tdGetState\(\)\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+      'tdSetStartingPoint suppresses the amber flash for its refresh pass');
+    // tdApplyPreset (the real quick-preset fill) suppresses too.
+    t.assert(/function tdApplyPreset\(canvasEl, presetId\) \{[\s\S]*?tdSuppressFlash = true;\n  tdRefreshCompletion\(canvasEl, state\);\n  tdSuppressFlash = false;/.test(mjsSrc),
+      'tdApplyPreset suppresses the amber flash for its refresh pass');
+    // Suggested-trip chip fill.
+    t.assert(/tdSuppressFlash = true;\n        if \(typeof tdRefreshCompletion === 'function'\) \{/.test(mjsSrc),
+      'suggested-trip chip fill suppresses the amber flash');
+    // Surprise Me (AI trip) fill.
+    t.assert(/tdSuppressFlash = true;\n        tdRefreshCompletion\(el, state\);\n        tdSuppressFlash = false;/.test(mjsSrc),
+      'Surprise Me fill suppresses the amber flash');
+    // Draft restore.
+    t.assert(/tdSuppressFlash = true;\n    tdRefreshCompletion\(canvasEl, st\);\n    tdSuppressFlash = false;/.test(mjsSrc),
+      'draft restore suppresses the amber flash');
+
+    // Runtime — a suppressed pass leaves the flash node set untouched and
+    // still advances the snapshot (so the next manual edit diffs cleanly).
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'hike', crew: 'alex' });
+    sandbox.tdSuppressFlash = true;
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'run', crew: 'alex' });
+    sandbox.tdSuppressFlash = false;
+    t.assert(Array.isArray(sandbox.tdFlashingNodes) && sandbox.tdFlashingNodes.length === 0,
+      'suppressed prefill never starts a flash (tdFlashingNodes stays empty)');
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'run', crew: 'alex' });
+    t.assert(sandbox.tdLastChangedFields.indexOf('activity') !== -1
+      && sandbox.tdLastChangedFields.indexOf('crew') === -1,
+      'suppressed prefill advanced the snapshot — activity flagged for bookkeeping only');
+    // A subsequent MANUAL edit diffs against the prefill snapshot and flags
+    // only the field the user touched (crew), replacing the prefilled set.
+    sandbox.tdFlashChangedFields(sb.canvas, { activity: 'run', crew: 'bob' });
+    t.assert(sandbox.tdLastChangedFields.indexOf('crew') !== -1
+      && sandbox.tdLastChangedFields.indexOf('activity') === -1,
+      'manual post-prefill edit diffs cleanly — only the touched field is flagged');
+  });
+
+  // ── Suggestion destination hygiene (user request): auto-generated waypoint
+  // names ("Waypoint 1 → Waypoint 2" — SavedRoutesPanel joins unnamed waypoint
+  // labels) must never land in the suggestion chips or the destination pill.
+  // The origin pill fills first, then the destination — only with a real place.
+  await tester.group('suggestion destinations: junk waypoint names filtered, dest pill gets real places only', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const sandbox = sb.sandbox;
+
+    // Runtime — the predicate classifies auto-generated waypoint labels.
+    t.assert(sandbox.tdIsJunkWaypointName('Waypoint 1 → Waypoint 2') === true,
+      'auto-generated waypoint route name is flagged as junk');
+    t.assert(sandbox.tdIsJunkWaypointName('Scenic River Trail') === false
+      && sandbox.tdIsJunkWaypointName('River → Lake') === false,
+      'real user-entered names (even with an arrow) pass through');
+
+    // Runtime — the saved-route suggestion pool excludes junk names.
+    sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
+      { name: 'Waypoint 1 → Waypoint 2', distance: 8, waypoints: [] },
+      { name: 'Yosemite Loop', distance: 21, waypoints: [] }
+    ]));
+    const routes = sandbox.tdReadSavedSuggestionRoutes();
+    t.assert(routes.length === 1 && routes[0].name === 'Yosemite Loop',
+      'saved-route suggestion pool excludes auto-generated waypoint names');
+
+    // Static contract — the fill applies only a REAL destination to the pill.
+    t.assert(/var realDest = \(!tdIsJunkWaypointName\(suggest\.dest\) && String\(suggest\.dest \|\| ''\)\.trim\(\)\)/.test(mjsSrc),
+      'suggestion fill guards the destination pill against junk waypoint labels');
   });
 
   // ── Trip preview copy (user request): never invent an activity. With no
@@ -5174,8 +5265,8 @@ async function runTests() {
     // Pill controls are vertically centered: the ✏️ pencil and ✕ remove
     // buttons neutralize the legacy `_forms.css` button margin-top leak
     // (AGENTS.md §5.2 convention — same as the preset / env-action buttons).
-    t.assert(/\.td-location-pill \.td-pill-edit \{[\s\S]*?margin: 0;[\s\S]*?margin-left: auto/.test(htmlSrc),
-      'pencil button neutralizes the legacy margin leak (vertically centered)');
+    t.assert(/\.td-location-pill \.td-pill-edit \{[\s\S]*?margin: 0;[\s\S]*?margin-left: auto;[\s\S]*?width: auto/.test(htmlSrc),
+      'pencil button neutralizes the legacy margin + width:100% leaks (compact, vertically centered)');
     t.assert(/\.td-pill-remove \{[^}]*?margin: 0;[^}]*?margin-left: auto/.test(htmlSrc),
       'stop-pill remove button neutralizes the legacy margin leak (vertically centered)');
     t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit starting point', es: 'Editar punto de partida' \}/.test(htmlSrc),
