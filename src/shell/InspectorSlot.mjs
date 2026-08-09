@@ -427,15 +427,13 @@ export class InspectorSlot {
       const subEl = c.querySelector('.sheet-title-sub');
 
       const ICONS = {
-        preferences: '⚙️', map: '🌍', favourites: '⭐', crew: '👥',
+        preferences: '⚙️', favourites: '⭐', crew: '👥',
         celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
         widgets: '🧩', 'gear-optimizer': '⚖️',
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
         profile: '👤', 'set-location': '📍',
-        'saved-routes': '📂',
+        'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
-        // Full-widget inspector panels: friendlier header than the raw
-        // 'TipsFull' panel id prettification (TODO list item).
         'TipsFull': '💡',
       };
 
@@ -505,16 +503,19 @@ export class InspectorSlot {
     return this._navStack.length > 0;
   }
 
-  /** Human-readable back-button label, e.g. 'Back to Saved Routes'. */
+  /** Human-readable back-button label, e.g. 'Back to Routes'. */
   getBackLabel() {
     const top = this._navStack[this._navStack.length - 1];
     if (!top) return '';
-    const name = top.panelId.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+    const raw = top.panelId;
+    if (raw === 'saved-routes') return 'Back to Routes';
+    if (raw === 'map') return 'Back to Builder';
+    const name = raw.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
     return 'Back to ' + name;
   }
 
   /**
-   * True when the active stack is the Map ⇄ SavedRoutes drill-in flow
+   * True when the active stack is the Routes ⇄ Builder drill-in flow
    * (SavedRoutes → Map via Edit/New Route, or Map → SavedRoutes after
    * saving). Other drill-ins (if any) never surface the back button.
    */

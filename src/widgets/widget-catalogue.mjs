@@ -38,7 +38,7 @@
       { id: 'slot-map', label: 'Map', icon: '🌍', accent: '#10b981', category: 'discovery', type: 'grid', pluginId: 'map', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'achievements', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
-      { id: 'slot-saved-routes', label: 'Saved Routes', icon: '📂', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your saved routes with route count and recent activity.' },
+      { id: 'slot-saved-routes', label: 'Routes', icon: '🗺️', accent: '#10b981', category: 'planning', type: 'grid', pluginId: 'map', tier: 'pro', galleryFeatured: true, desc: 'Quick overview of your routes with route count and recent activity.' },
       { id: 'slot-pitch', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'pitch', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
     ];
 

@@ -2004,13 +2004,13 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    // P2.10-refresh: PINNED_TOP (overview) + FALLBACK_DASHBOARD_TABS (16) +
-    // PINNED_BOTTOM (preferences) = 18 dashboard rail tabs in fallback mode.
+    // P2.10-refresh: PINNED_TOP (overview) + FALLBACK_DASHBOARD_TABS (15) +
+    // PINNED_BOTTOM (preferences) = 17 dashboard rail tabs in fallback mode.
     // (lifetime split: stats + achievements are separate tabs;
     // gear-closet2 panel removed 2026-08).
-    t.assert(tabRoleMatches.length === 18,
-      `dashboard rail renders exactly 18 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'saved-routes', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'achievements', 'map', 'discovery', 'skytime', 'widgets', 'preferences']) {
+    t.assert(tabRoleMatches.length === 17,
+      `dashboard rail renders exactly 17 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'saved-routes', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'achievements', 'discovery', 'skytime', 'widgets', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
@@ -2205,7 +2205,7 @@ async function runTests() {
       'RailMounts.mjs wires the ⋯ trigger to globalOpenRailContextMenu');
 
     // (b) buildDashboardTabs(includeHidden): hidden tabs survive when true.
-    const store = { 'sidebar_hide_map': 'true' };
+    const store = { 'sidebar_hide_saved-routes': 'true' };
     const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store }) });
     vm.runInContext(combined, sb);
     vm.runInContext(
@@ -2214,12 +2214,12 @@ async function runTests() {
       sb
     );
     const hidden = sb.buildDashboardTabs(true);
-    const hiddenMap = hidden.find(function (tab) { return tab.id === 'map'; });
-    t.assert(!!hiddenMap && hiddenMap.hidden === true,
-      'buildDashboardTabs(true) keeps map with hidden=true (re-showable in menu)');
+    const hiddenRoutes = hidden.find(function (tab) { return tab.id === 'saved-routes'; });
+    t.assert(!!hiddenRoutes && hiddenRoutes.hidden === true,
+      'buildDashboardTabs(true) keeps saved-routes with hidden=true (re-showable in menu)');
     const visible = sb.buildDashboardTabs(false);
-    t.assert(!visible.some(function (tab) { return tab.id === 'map'; }),
-      'buildDashboardTabs(false) omits map when sidebar_hide_map=true');
+    t.assert(!visible.some(function (tab) { return tab.id === 'saved-routes'; }),
+      'buildDashboardTabs(false) omits saved-routes when sidebar_hide_saved-routes=true');
     const pinnedVisible = visible.find(function (tab) { return tab.id === 'overview'; });
     t.assert(!!pinnedVisible && pinnedVisible.hidden === false,
       'pinned overview tab is never hideable');
@@ -2238,31 +2238,31 @@ async function runTests() {
     }
     const container = buildMockContainer('shell-rail');
     sb2.globalMountRail(container);
-    // Hide map via the persisted override → re-mount drops the tab.
-    sb2.window.globalSetSidebarItemVisibility('map', false);
-    t.assert(store2['sidebar_hide_map'] === 'true',
-      'globalSetSidebarItemVisibility(map,false) writes sidebar_hide_map=true');
+    // Hide routes via the persisted override → re-mount drops the tab.
+    sb2.window.globalSetSidebarItemVisibility('saved-routes', false);
+    t.assert(store2['sidebar_hide_saved-routes'] === 'true',
+      'globalSetSidebarItemVisibility(saved-routes,false) writes sidebar_hide_saved-routes=true');
     const container2 = buildMockContainer('shell-rail');
     sb2.globalMountRail(container2);
-    t.assert(container2._innerHTML.indexOf('data-tab="map"') === -1,
-      'hidden map tab is absent from re-rendered dashboard rail');
+    t.assert(container2._innerHTML.indexOf('data-tab="saved-routes"') === -1,
+      'hidden saved-routes tab is absent from re-rendered dashboard rail');
     t.assert(container2._innerHTML.indexOf('rail-ctx-trigger') !== -1,
       'dashboard rail renders the inline ⋯ visibility trigger');
     t.assert(container2._innerHTML.indexOf('data-tab="overview"') !== -1,
       'pinned overview tab is always present (never hideable)');
     // Un-hide → tab comes back.
-    sb2.window.globalSetSidebarItemVisibility('map', true);
+    sb2.window.globalSetSidebarItemVisibility('saved-routes', true);
     const container3 = buildMockContainer('shell-rail');
     sb2.globalMountRail(container3);
-    t.assert(container3._innerHTML.indexOf('data-tab="map"') !== -1,
-      'un-hiding map restores it to the dashboard rail');
+    t.assert(container3._innerHTML.indexOf('data-tab="saved-routes"') !== -1,
+      'un-hiding saved-routes restores it to the dashboard rail');
 
     // (d) Reorder persistence: sidebar_priority_<id> re-sorts the FALLBACK
     // path too (the drag-reorder writes these keys; the plugin path already
-    // honored them, the fallback now must as well). Seed map → priority 5 so
-    // it must jump ahead of trip-designer (default 10) while pinned tabs
-    // (overview / preferences) stay pinned at the edges.
-    const store3 = { 'sidebar_priority_map': '5' };
+    // honored them, the fallback now must as well). Seed saved-routes →
+    // priority 5 so it must jump ahead of trip-designer (default 10) while
+    // pinned tabs (overview / preferences) stay pinned at the edges.
+    const store3 = { 'sidebar_priority_saved-routes': '5' };
     const sb3 = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store3 }) });
     vm.runInContext(combined, sb3);
     vm.runInContext(
@@ -2271,10 +2271,10 @@ async function runTests() {
       sb3
     );
     const reordered = sb3.buildDashboardTabs(false);
-    const idxMap = reordered.findIndex(function (tab) { return tab.id === 'map'; });
+    const idxRoutes = reordered.findIndex(function (tab) { return tab.id === 'saved-routes'; });
     const idxDesigner = reordered.findIndex(function (tab) { return tab.id === 'trip-designer'; });
-    t.assert(idxMap !== -1 && idxDesigner !== -1 && idxMap < idxDesigner,
-      'sidebar_priority_map=5 reorders map before trip-designer in the fallback path');
+    t.assert(idxRoutes !== -1 && idxDesigner !== -1 && idxRoutes < idxDesigner,
+      'sidebar_priority_saved-routes=5 reorders routes before trip-designer in the fallback path');
     t.assert(reordered[0].id === 'overview' && reordered[reordered.length - 1].id === 'preferences',
       'pinned tabs (overview / preferences) stay at the edges after priority reorder');
 
@@ -2936,12 +2936,12 @@ async function runTests() {
 
     // SavedRoutes → Map drill-in (Edit / New Route) — back visible
     i.mountPanel('map', { newRoute: true }, { push: true });
-    t.assert(backBtn().hidden === false, 'back visible after SavedRoutes → Map drill-in');
-    t.assert(backBtn().getAttribute('aria-label') === 'Back to Saved Routes', 'back label is Back to Saved Routes');
+    t.assert(backBtn().hidden === false, 'back visible after Routes → Builder drill-in');
+    t.assert(backBtn().getAttribute('aria-label') === 'Back to Routes', 'back label is Back to Routes');
 
     // Map → SavedRoutes drill-in (after save) — back visible
     i.mountPanel('saved-routes', { routeId: 'sr-1' }, { push: true });
-    t.assert(backBtn().hidden === false, 'back visible after Map → SavedRoutes drill-in');
+    t.assert(backBtn().hidden === false, 'back visible after Builder → Routes drill-in');
 
     // goBack pops to the map, stack empties
     t.assert(i.canGoBack() === true, 'canGoBack true on map/saved stack');
@@ -3040,7 +3040,7 @@ async function runTests() {
 
     // RailMounts routes all panel tabs through mountPanel
     const railSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
-    for (const tabId of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements']) {
+    for (const tabId of ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements']) {
       t.assert(new RegExp("'" + tabId + "'").test(railSrc), `RailMounts.mjs PANEL_TABS includes ${tabId}`);
     }
     t.assert(/PANEL_TABS/.test(railSrc), 'RailMounts.mjs uses PANEL_TABS array for routing');

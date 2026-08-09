@@ -363,12 +363,11 @@
     location: 'plugin',
     surfaces: {
       sidebar: [
-        { mode: 'dashboard', tab: 'map', label: 'Map' },
+        // Single "Routes" tab replaces the old separate Map + Saved Routes tabs.
+        // The route builder (MapPanel) is reached via drill-in from the
+        // SavedRoutesPanel, not as a top-level rail tab.
+        { mode: 'dashboard', tab: 'saved-routes', label: 'Routes', icon: '🗺️', priority: 100 },
         { mode: 'deployed',  tab: 'map', label: 'Route Map' },
-        // Saved Routes is a Map sub-feature: it reuses the Map plugin's
-        // surfaces + enablement (a plugin can own multiple sidebar tabs,
-        // widgets, and panels). The rail shows both tabs while Map is on.
-        { mode: 'dashboard', tab: 'saved-routes', label: 'Saved Routes', priority: 150 },
       ],
       widget: [
         { slot: 'slot-map', span: 2, tint: 'cyan', label: 'Map Preview', focus: ['active'] },

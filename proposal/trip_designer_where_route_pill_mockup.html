@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trip Designer — Where Section · Load Route Pill Mockup</title>
+  <title>Trip Designer — Where · Route bar + Inspector-hosted Saved Routes Mockup</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;850&display=swap" rel="stylesheet"/>
@@ -35,11 +35,11 @@
       color: var(--text);
       font-family: var(--font);
       min-height: 100vh;
-      padding: 48px 20px 80px;
+      padding: 44px 20px 80px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 28px;
+      gap: 26px;
     }
 
     .demo-label {
@@ -54,12 +54,7 @@
     .demo-label b { color: var(--muted); }
 
     /* ── State switcher (mockup only) ─────────────────────────────── */
-    .state-switcher {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
+    .state-switcher { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
     .state-btn {
       padding: 7px 13px;
       border-radius: var(--radius-sm);
@@ -74,44 +69,36 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
-    .state-btn:hover {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: var(--border-strong);
-      color: var(--text);
-    }
-    .state-btn.active {
-      background: rgba(6, 182, 212, 0.1);
-      border-color: rgba(6, 182, 212, 0.3);
-      color: var(--accent);
-    }
-    .state-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+    .state-btn:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--border-strong); color: var(--text); }
+    .state-btn.active { background: rgba(6, 182, 212, 0.1); border-color: rgba(6, 182, 212, 0.3); color: var(--accent); }
+    .state-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     /* ═══════════════════════════════════════════════════════════════════
-       Trip Designer — Where Section mockup
-       Mirrors src/views/TripDesignerView.html tokens & pill language.
+       Designer shell — center canvas + right inspector (two columns)
        ═══════════════════════════════════════════════════════════════════ */
 
-    .designer-card {
-      position: relative;
+    .designer-shell {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
       width: 100%;
-      max-width: 720px;
+      max-width: 1060px;
+    }
+
+    .designer-card {
+      flex: 1;
+      min-width: 0;
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      overflow: visible;
+      overflow: hidden;
     }
 
     /* ── Section chrome ───────────────────────────────────────────── */
-    .td-form-section {
-      border-bottom: 1px solid var(--border);
-      position: relative;
-    }
+    .td-form-section { border-bottom: 1px solid var(--border); }
     .td-form-section:last-child { border-bottom: none; }
 
     .sec-h {
@@ -126,52 +113,26 @@
     .sec-h:hover { background: rgba(255, 255, 255, 0.02); }
 
     .sec-h .num {
-      width: 26px;
-      height: 26px;
-      border-radius: 999px;
-      display: grid;
-      place-items: center;
-      font-family: var(--font-h);
-      font-weight: 800;
-      font-size: 12px;
-      color: #fff;
+      width: 26px; height: 26px; border-radius: 999px;
+      display: grid; place-items: center;
+      font-family: var(--font-h); font-weight: 800; font-size: 12px; color: #fff;
       flex-shrink: 0;
       background: linear-gradient(135deg, #a78bfa 0%, #c4b5fd 100%);
       box-shadow: 0 0 12px rgba(167, 139, 250, 0.35);
     }
-
     .sec-h .title {
-      font-family: 'Outfit', sans-serif;
-      font-weight: 800;
-      font-size: 12.5px;
-      letter-spacing: 1.2px;
-      text-transform: uppercase;
-      color: var(--text);
+      font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12.5px;
+      letter-spacing: 1.2px; text-transform: uppercase; color: var(--text);
     }
-    .sec-h .sec-sub-label {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--dim);
-      letter-spacing: 0.4px;
-    }
-
+    .sec-h .sec-sub-label { font-size: 10px; font-weight: 700; color: var(--dim); letter-spacing: 0.4px; }
     .sec-h .badge {
-      margin-left: auto;
-      font-size: 9.5px;
-      font-weight: 800;
-      letter-spacing: 0.8px;
-      padding: 3px 9px;
-      border-radius: 99px;
-      background: rgba(167, 139, 250, 0.1);
-      border: 1px solid rgba(167, 139, 250, 0.3);
-      color: var(--purple);
-      text-transform: uppercase;
+      margin-left: auto; font-size: 9.5px; font-weight: 800; letter-spacing: 0.8px;
+      padding: 3px 9px; border-radius: 99px;
+      background: rgba(167, 139, 250, 0.1); border: 1px solid rgba(167, 139, 250, 0.3);
+      color: var(--purple); text-transform: uppercase;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
     }
-    .sec-h .badge.complete {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: rgba(16, 185, 129, 0.35);
-      color: var(--green);
-    }
+    .sec-h .badge.complete { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: var(--green); }
     .td-sec-chevron { font-size: 11px; color: var(--dim); margin-left: 4px; }
 
     .td-section-body {
@@ -181,19 +142,154 @@
       gap: 12px;
     }
 
-    /* ── Route pills row (app-mirror) ─────────────────────────────── */
-    .td-route-pills-row {
+    /* ── Route bar (above the pills — top-down: route → its chain) ── */
+    .td-route-bar {
+      border-radius: 10px;
+      overflow: hidden;
+      transition: all 0.25s ease;
+    }
+    .td-route-bar .rb-trigger {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
     }
+    .td-route-bar .rb-trigger:hover {
+      border-color: rgba(6, 182, 212, 0.5);
+      background: rgba(6, 182, 212, 0.07);
+      color: var(--accent);
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.12);
+    }
+    .td-route-bar .rb-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* The flex display above would otherwise override the UA [hidden]
+       rule, keeping BOTH the trigger and the applied chip visible at once
+       (and the chip visible in the default state). Keep it explicit. */
+    .td-route-bar .rb-trigger[hidden],
+    .td-route-bar .rb-applied[hidden] {
+      display: none;
+    }
+    .td-route-bar .rb-ico {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 7px; font-size: 13px; line-height: 1; flex-shrink: 0;
+      background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.25);
+    }
+    .td-route-bar .rb-hint { font-size: 10px; color: var(--dim); font-weight: 600; margin-left: auto; }
+    .td-route-bar .rb-chev { font-size: 10px; opacity: 0.7; flex-shrink: 0; }
+
+    /* Applied chip — replaces BOTH the trigger and the pills chain while a
+       route is loaded: purely informational, the only interactive part is
+       the ✕ clear button. The route's details live here, so the start /
+       end-point / add-stop pills are hidden (the chip carries them). */
+    .td-route-bar .rb-applied {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      padding: 11px 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: rgba(16, 185, 129, 0.07);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      text-align: left;
+      animation: tdRouteIn 0.3s ease;
+    }
+    @keyframes tdRouteIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .td-route-bar .rb-applied .rb-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-width: 0;
+    }
+    .td-route-bar .rb-applied .rb-ico {
+      width: 22px; height: 22px; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; line-height: 1; flex-shrink: 0;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .td-route-bar .rb-applied .rb-name { font-weight: 800; color: #fff; }
+    .td-route-bar .rb-applied .rb-detail {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-weight: 600;
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-left: 31px;  /* aligns under the name, past the icon */
+    }
+    .td-route-bar .rb-applied .rb-detail .sep { color: var(--dim); }
+    .td-route-bar .rb-applied .rb-clear {
+      margin-left: auto;
+      width: 26px; height: 26px; border-radius: 7px;
+      border: 1px solid transparent; background: none; color: var(--dim);
+      cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.12s;
+    }
+    .td-route-bar .rb-applied .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .td-route-bar .rb-applied .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Applied state */
+    .td-route-bar.applied .rb-trigger {
+      border-style: solid;
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.07);
+      color: var(--text);
+    }
+    .td-route-bar.applied .rb-trigger:hover {
+      border-color: rgba(16, 185, 129, 0.6);
+      background: rgba(16, 185, 129, 0.1);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.15);
+    }
+    .td-route-bar.applied .rb-ico {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+    .td-route-bar .rb-name {
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .td-route-bar .rb-meta { font-size: 10px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .td-route-bar .rb-check { font-size: 9.5px; font-weight: 800; color: var(--green); letter-spacing: 0.6px; text-transform: uppercase; flex-shrink: 0; }
+    .td-route-bar .rb-clear {
+      width: 26px; height: 26px; border-radius: 7px;
+      border: 1px solid transparent; background: none; color: var(--dim);
+      cursor: pointer; font-size: 12px; font-family: inherit; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.12s;
+    }
+    .td-route-bar .rb-clear:hover { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .td-route-bar .rb-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ── Route pills row ──────────────────────────────────────────── */
+    .td-route-pills-row { display: flex; align-items: center; gap: 10px; width: 100%; }
     .td-route-pills-row .td-location-pill { flex: 1; min-width: 0; }
 
     .td-location-pill {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+      display: flex; align-items: center; gap: 10px;
       padding: 12px 14px;
       border: 1px dashed rgba(255, 255, 255, 0.15);
       border-radius: 10px;
@@ -202,140 +298,23 @@
       min-height: 48px;
       transition: all 0.2s ease;
     }
-    .td-location-pill:hover {
-      border-color: rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.05);
-    }
-    .td-location-pill:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .td-location-pill.filled {
-      border-style: solid;
-      border-color: rgba(255, 255, 255, 0.26);
-      background: rgba(255, 255, 255, 0.05);
-    }
+    .td-location-pill:hover { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); }
+    .td-location-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .td-location-pill.filled { border-style: solid; border-color: rgba(255, 255, 255, 0.26); background: rgba(255, 255, 255, 0.05); }
     .td-location-pill.filled .td-pill-text { color: #fff; }
     .td-location-pill.from-route { border-color: rgba(16, 185, 129, 0.35); }
 
     .td-pill-ico { font-size: 18px; flex-shrink: 0; }
     .td-pill-text {
-      flex: 1;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
+      flex: 1; font-size: 13px; font-weight: 600; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
     }
-    .td-pill-chevron {
-      font-size: 11px;
-      color: var(--accent);
-      opacity: 0.55;
-      flex-shrink: 0;
-      margin-left: auto;
-    }
+    .td-pill-chevron { font-size: 11px; color: var(--accent); opacity: 0.55; flex-shrink: 0; margin-left: auto; }
     .td-route-arrow {
-      font-size: 18px;
-      color: #67e8f9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0 2px;
-      flex-shrink: 0;
+      font-size: 18px; color: #67e8f9;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0 2px; flex-shrink: 0;
       filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.5));
-    }
-
-    /* ── Builder toolbar: Load route pill + Add stop ──────────────── */
-    .td-builder-toolbar {
-      display: flex;
-      gap: 10px;
-      width: 100%;
-    }
-    .td-builder-toolbar > * { flex: 1; min-width: 0; }
-
-    .td-load-route-pill {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 46px;
-      padding: 10px 14px;
-      font-size: 11.5px;
-      font-weight: 700;
-      font-family: inherit;
-      color: var(--accent);
-      background: rgba(6, 182, 212, 0.07);
-      border: 1px solid rgba(6, 182, 212, 0.3);
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      position: relative;
-    }
-    .td-load-route-pill:hover {
-      background: rgba(6, 182, 212, 0.14);
-      border-color: rgba(6, 182, 212, 0.55);
-      color: #fff;
-      box-shadow: 0 0 16px rgba(6, 182, 212, 0.18);
-    }
-    .td-load-route-pill:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .td-load-route-pill .lr-ico {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      font-size: 13px;
-      line-height: 1;
-      flex-shrink: 0;
-    }
-    .td-load-route-pill .lr-chev { font-size: 10px; opacity: 0.7; margin-left: auto; }
-
-    .td-add-stop-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 46px;
-      padding: 10px 14px;
-      font-size: 11px;
-      font-weight: 700;
-      font-family: inherit;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px dashed rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .td-add-stop-btn:hover {
-      border-color: rgba(6, 182, 212, 0.45);
-      background: rgba(6, 182, 212, 0.07);
-      color: #fff;
-    }
-    .td-add-stop-btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .td-add-stop-ico {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      font-size: 13px;
-      font-weight: 800;
-      line-height: 1;
-      color: var(--accent);
-      background: rgba(6, 182, 212, 0.14);
-      border: 1px solid rgba(6, 182, 212, 0.4);
-      flex-shrink: 0;
     }
 
     /* ── Extra stops ──────────────────────────────────────────────── */
@@ -343,221 +322,268 @@
     .td-extra-dest-row { display: flex; align-items: center; gap: 8px; }
     .td-extra-dest-row .td-location-pill { flex: 1; min-width: 0; }
     .td-pill-remove {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: none;
-      color: var(--dim);
-      cursor: pointer;
-      font-size: 13px;
+      width: 34px; height: 34px; border-radius: 8px;
+      border: 1px solid transparent; background: none; color: var(--dim);
+      cursor: pointer; font-size: 13px;
       transition: all 0.12s;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-family: inherit;
     }
-    .td-pill-remove:hover {
-      color: #ef4444;
-      background: rgba(239, 68, 68, 0.08);
-      border-color: rgba(239, 68, 68, 0.25);
-    }
-    .td-pill-remove:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+    .td-pill-remove:hover { color: #ef4444; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.25); }
+    .td-pill-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* ── Route-applied banner (loaded from a saved route) ─────────── */
-    .td-route-applied {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(16, 185, 129, 0.07);
-      border: 1px solid rgba(16, 185, 129, 0.28);
-      font-size: 11px;
-      animation: tdRouteIn 0.35s ease;
-    }
-    @keyframes tdRouteIn {
-      from { opacity: 0; transform: translateY(-4px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .td-route-applied .ra-ico {
-      font-size: 15px;
-      flex-shrink: 0;
-    }
-    .td-route-applied .ra-name {
-      font-weight: 800;
-      color: #fff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
-    }
-    .td-route-applied .ra-meta {
+    /* ── Builder toolbar (only Add stop remains) ──────────────────── */
+    .td-builder-toolbar { display: flex; gap: 10px; width: 100%; }
+    .td-builder-toolbar > * { flex: 1; min-width: 0; }
+
+    .td-add-stop-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 46px; padding: 10px 14px;
+      font-size: 11px; font-weight: 700; font-family: inherit;
       color: var(--muted);
-      font-weight: 600;
-      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 10px; cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .td-add-stop-btn:hover { border-color: rgba(6, 182, 212, 0.45); background: rgba(6, 182, 212, 0.07); color: #fff; }
+    .td-add-stop-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .td-add-stop-ico {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 50%;
+      font-size: 13px; font-weight: 800; line-height: 1;
+      color: var(--accent);
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(6, 182, 212, 0.4);
       flex-shrink: 0;
     }
-    .td-route-applied .ra-check {
-      margin-left: auto;
-      color: var(--green);
-      font-weight: 800;
-      font-size: 10.5px;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
+    .td-stops-hint { font-size: 9.5px; color: var(--dim); font-style: italic; text-align: center; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       Right inspector
+       ═══════════════════════════════════════════════════════════════════ */
+
+    .td-inspector {
+      width: 316px;
       flex-shrink: 0;
-    }
-    .td-route-applied .ra-clear {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: none;
-      color: var(--dim);
-      cursor: pointer;
-      font-size: 12px;
-      font-family: inherit;
-      flex-shrink: 0;
-      transition: all 0.12s;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .td-route-applied .ra-clear:hover {
-      color: #ef4444;
-      background: rgba(239, 68, 68, 0.1);
-    }
-    .td-route-applied .ra-clear:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
-    /* ── Saved-route picker popover ───────────────────────────────── */
-    .td-route-popover {
-      position: absolute;
-      left: 20px;
-      right: 20px;
-      top: 100%;
-      z-index: 60;
-      margin-top: 8px;
-      border-radius: var(--radius-lg);
-      background: rgba(13, 17, 27, 0.98);
+    .td-insp-card {
+      border-radius: var(--radius-md);
       border: 1px solid var(--border-strong);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(6, 182, 212, 0.06);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background: rgba(255, 255, 255, 0.02);
       overflow: hidden;
-      animation: tdPopIn 0.22s ease;
     }
-    @keyframes tdPopIn {
-      from { opacity: 0; transform: translateY(-6px) scale(0.99); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    .td-pop-head {
+    .td-insp-head {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 14px 16px 10px;
+      gap: 9px;
+      padding: 12px 13px;
+      cursor: pointer;
+      user-select: none;
     }
-    .td-pop-title {
+    .td-insp-head:hover { background: rgba(255, 255, 255, 0.02); }
+    .td-insp-head .h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .td-insp-head .emoji { font-size: 14px; flex-shrink: 0; }
+    .td-insp-head .title {
+      font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 10.5px;
+      letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+      white-space: nowrap;
+    }
+    .td-insp-head .ic {
+      margin-left: auto; font-size: 9.5px; font-weight: 800; color: var(--dim);
+      letter-spacing: 0.5px; text-transform: uppercase; flex-shrink: 0;
+    }
+    .td-insp-head .ic.green { color: var(--green); }
+    .td-insp-chev { font-size: 10px; color: var(--dim); transition: transform 0.2s ease; flex-shrink: 0; }
+    .td-insp-card.collapsed .td-insp-chev { transform: rotate(-90deg); }
+    .td-insp-body { padding: 0 13px 13px; display: flex; flex-direction: column; gap: 10px; }
+    .td-insp-card.collapsed .td-insp-body { display: none; }
+
+    /* Trip Summary rows */
+    .td-insp-summary-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid transparent;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .td-insp-summary-row:hover { background: rgba(6, 182, 212, 0.06); border-color: rgba(6, 182, 212, 0.2); }
+    .td-insp-summary-row .sr-l { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .td-insp-summary-row .sr-ico { font-size: 13px; }
+    .td-insp-summary-row .sr-name { font-weight: 700; color: var(--muted); }
+    .td-insp-summary-row .sr-status { margin-left: auto; font-weight: 700; color: var(--text); white-space: nowrap; }
+    .td-insp-summary-row .sr-status.accent { color: var(--accent); }
+
+    /* Conditions preview */
+    .td-env-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .td-env-cell {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+    }
+    .td-env-label { font-size: 9px; font-weight: 800; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .td-env-val { font-size: 13px; font-weight: 800; font-family: var(--font-h); margin-top: 2px; }
+    .td-env-val.accent { color: #67e8f9; }
+
+    /* Trip map preview */
+    .td-insp-map {
+      position: relative;
+      height: 150px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #1a2332 0%, #1e2d3d 50%, #1a2e28 100%);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .td-insp-map svg { width: 100%; height: 100%; position: absolute; inset: 0; }
+    .map-pin {
+      position: absolute; transform: translate(-50%, -100%);
+      font-size: 20px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); z-index: 2;
+    }
+    .map-pin.mp-start { left: 22%; top: 62%; }
+    .map-pin.mp-mid { left: 50%; top: 42%; }
+    .map-pin.mp-end { left: 80%; top: 26%; }
+    .map-overlay {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 8px 10px;
+      background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.75) 100%);
+      font-size: 10px; font-weight: 700; color: var(--text); z-index: 3;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .map-overlay .mo-coords { margin-left: auto; font-size: 9px; color: var(--muted); }
+
+    /* Route details card — appears in the inspector when a route is loaded */
+    .td-route-details { display: flex; flex-direction: column; gap: 10px; }
+    .rd-name {
       font-family: var(--font-h);
       font-weight: 800;
-      font-size: 13px;
-      letter-spacing: 0.4px;
-    }
-    .td-pop-count {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--dim);
-      letter-spacing: 0.4px;
-      text-transform: uppercase;
-    }
-    .td-pop-close {
-      margin-left: auto;
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: none;
-      color: var(--dim);
-      cursor: pointer;
-      font-size: 13px;
-      font-family: inherit;
-      transition: all 0.12s;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .td-pop-close:hover {
+      font-size: 14px;
       color: #fff;
-      background: rgba(255, 255, 255, 0.06);
-      border-color: var(--border);
     }
-    .td-pop-close:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .rd-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .rd-badge {
+      font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(167, 139, 250, 0.12);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      color: var(--purple);
+    }
+    .rd-diff { font-size: 9.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.3px; }
+    .rd-diff .d-on { color: var(--sunrise); }
+    .rd-path {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(16, 185, 129, 0.06);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .rd-path .rd-ico { font-size: 12px; flex-shrink: 0; }
+    .rd-path .rd-arrow { color: var(--green); flex-shrink: 0; }
+    .rd-path span:not(.rd-ico):not(.rd-arrow) {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    }
+    .rd-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .rd-stat {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+    }
+    .rd-stat-label {
+      font-size: 8.5px; font-weight: 800; color: var(--dim);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .rd-stat-val {
+      font-size: 13px; font-weight: 800; font-family: var(--font-h);
+      color: var(--text); margin-top: 2px;
+    }
+    .rd-stat-val.accent { color: #67e8f9; }
+
+    /* ── Inspector-hosted Saved Routes panel ──────────────────────── */
+    .sr-panel {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.02);
+      overflow: hidden;
+      animation: tdSlideIn 0.25s ease;
+    }
+    @keyframes tdSlideIn {
+      from { opacity: 0; transform: translateX(8px); }
+      to   { opacity: 1; transform: translateX(0); }
     }
 
-    .td-pop-search {
-      margin: 0 16px 8px;
-      position: relative;
+    .sr-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 13px;
+      border-bottom: 1px solid var(--border);
     }
-    .td-pop-search input {
-      width: 100%;
-      height: 38px;
-      padding: 0 12px 0 34px;
+    .sr-head .sh-back {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 1px solid transparent; background: none; color: var(--dim);
+      cursor: pointer; font-size: 13px; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.12s; flex-shrink: 0;
+    }
+    .sr-head .sh-back:hover { color: var(--accent); background: rgba(6, 182, 212, 0.08); }
+    .sr-head .sh-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-head .sh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; }
+    .sr-head .sh-count { font-size: 9.5px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.4px; }
+
+    .sr-search { margin: 10px 13px 4px; position: relative; }
+    .sr-search input {
+      width: 100%; height: 36px; padding: 0 11px 0 32px;
       border-radius: var(--radius-sm);
       background: rgba(0, 0, 0, 0.3);
       border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 12px;
-      font-family: inherit;
-      outline: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      color: var(--text); font-size: 11.5px; font-family: inherit;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .td-pop-search input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
-    }
-    .td-pop-search input::placeholder { color: var(--dim); }
-    .td-pop-search .sp-ico {
-      position: absolute;
-      left: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 13px;
-      opacity: 0.6;
-      pointer-events: none;
-    }
+    .sr-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12); }
+    .sr-search input::placeholder { color: var(--dim); }
+    .sr-search .ss-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; opacity: 0.6; pointer-events: none; }
 
-    .td-pop-list {
-      max-height: 264px;
+    .sr-list {
+      max-height: 292px;
       overflow-y: auto;
-      padding: 0 10px 10px;
+      padding: 8px 10px 10px;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-    .td-pop-list::-webkit-scrollbar { width: 8px; }
-    .td-pop-list::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.12);
-      border-radius: 99px;
-      border: 2px solid transparent;
-      background-clip: content-box;
-    }
+    .sr-list::-webkit-scrollbar { width: 8px; }
+    .sr-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
 
-    .td-route-item {
+    .sr-item {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px;
       border-radius: 10px;
-      border: 1px solid transparent;
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.02);
       cursor: pointer;
       transition: all 0.15s;
@@ -566,277 +592,145 @@
       color: var(--text);
       width: 100%;
     }
-    .td-route-item:hover {
-      background: rgba(6, 182, 212, 0.07);
-      border-color: rgba(6, 182, 212, 0.25);
+    .sr-item:hover { border-color: rgba(6, 182, 212, 0.3); background: rgba(6, 182, 212, 0.05); }
+    .sr-item.selected {
+      border-color: rgba(6, 182, 212, 0.6);
+      background: rgba(6, 182, 212, 0.08);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.1);
     }
-    .td-route-item:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .td-route-item .ri-ico {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-      background: rgba(6, 182, 212, 0.1);
-      border: 1px solid rgba(6, 182, 212, 0.2);
+    .sr-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .sr-item .si-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .sr-item .si-ico {
+      width: 30px; height: 30px; border-radius: 8px;
+      display: grid; place-items: center; font-size: 14px;
+      background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.2);
       flex-shrink: 0;
     }
-    .td-route-item .ri-body {
-      flex: 1;
-      min-width: 0;
-    }
-    .td-route-item .ri-name {
-      font-size: 12.5px;
-      font-weight: 700;
-      white-space: nowrap;
+    .sr-item .si-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+    .sr-item .si-check { color: var(--accent); font-weight: 900; font-size: 12px; flex-shrink: 0; opacity: 0; }
+    .sr-item.selected .si-check { opacity: 1; }
+
+    .sr-item .si-thumb {
+      height: 52px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #172031 0%, #1b2b3f 55%, #172b23 100%);
+      position: relative;
       overflow: hidden;
-      text-overflow: ellipsis;
+      border: 1px solid var(--border);
     }
-    .td-route-item .ri-meta {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 10.5px;
-      color: var(--muted);
-      font-weight: 600;
-      margin-top: 2px;
-      white-space: nowrap;
+    .sr-item .si-thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .sr-item .si-meta {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10px; color: var(--muted); font-weight: 600; white-space: nowrap;
     }
-    .td-route-item .ri-meta .sep { color: var(--dim); }
-    .td-route-item .ri-badge {
-      font-size: 9px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      padding: 1px 6px;
-      border-radius: 99px;
-      background: rgba(167, 139, 250, 0.12);
-      border: 1px solid rgba(167, 139, 250, 0.3);
-      color: var(--purple);
-    }
-    .td-route-item .ri-use {
-      font-size: 10px;
-      font-weight: 800;
-      color: var(--accent);
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      opacity: 0;
-      transform: translateX(-3px);
-      transition: all 0.15s;
-      flex-shrink: 0;
-    }
-    .td-route-item:hover .ri-use {
-      opacity: 1;
-      transform: translateX(0);
+    .sr-item .si-meta .sep { color: var(--dim); }
+    .sr-item .si-badge {
+      font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+      padding: 1px 6px; border-radius: 99px;
+      background: rgba(167, 139, 250, 0.12); border: 1px solid rgba(167, 139, 250, 0.3); color: var(--purple);
     }
 
-    .td-pop-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 16px 14px;
+    .sr-foot {
+      padding: 10px 13px 13px;
       border-top: 1px solid var(--border);
-    }
-    .td-pop-create {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 14px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px dashed var(--border-strong);
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .td-pop-create:hover {
-      color: var(--accent);
-      border-color: var(--accent);
-      background: rgba(6, 182, 212, 0.07);
-    }
-    .td-pop-create:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .td-pop-hint {
-      font-size: 9.5px;
-      color: var(--dim);
-      font-style: italic;
-      text-align: right;
-      line-height: 1.5;
-    }
-
-    /* ── Empty state (no saved routes) ────────────────────────────── */
-    .td-pop-empty {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 26px 20px 22px;
-      text-align: center;
+      gap: 8px;
     }
-    .td-pop-empty .pe-ico { font-size: 30px; opacity: 0.7; }
-    .td-pop-empty .pe-title {
-      font-family: var(--font-h);
-      font-weight: 800;
-      font-size: 13px;
-    }
-    .td-pop-empty .pe-desc {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.6;
-      max-width: 300px;
-    }
-
-    /* ── Create-new-route panel (map draw state) ──────────────────── */
-    .td-draw-panel {
-      position: relative;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-strong);
-      overflow: hidden;
-      background: linear-gradient(135deg, #131c2b 0%, #16263a 55%, #12281f 100%);
-    }
-    .td-draw-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      background: rgba(10, 14, 22, 0.85);
-      border-bottom: 1px solid var(--border);
-      backdrop-filter: blur(6px);
-    }
-    .td-draw-head .dh-title {
-      font-family: var(--font-h);
-      font-weight: 800;
-      font-size: 11.5px;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .td-draw-head .dh-hint {
-      font-size: 10px;
-      color: var(--dim);
-      font-weight: 600;
-    }
-    .td-draw-map {
-      position: relative;
-      height: 170px;
-    }
-    .td-draw-map .dm-route {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .td-draw-map svg {
-      width: 100%;
-      height: 100%;
-    }
-    .td-draw-pin {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      font-size: 20px;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
-      z-index: 2;
-    }
-    .td-draw-pin.dp-start { left: 18%; top: 58%; }
-    .td-draw-pin.dp-mid1 { left: 40%; top: 34%; }
-    .td-draw-pin.dp-mid2 { left: 62%; top: 50%; }
-    .td-draw-pin.dp-end { left: 84%; top: 24%; }
-    .td-draw-foot {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px;
-      background: rgba(10, 14, 22, 0.85);
-      border-top: 1px solid var(--border);
-    }
-    .td-draw-stats {
-      flex: 1;
-      font-size: 10.5px;
-      color: var(--muted);
-      font-weight: 600;
-      line-height: 1.6;
-    }
-    .td-draw-stats b { color: var(--text); font-family: var(--font-h); }
-    .td-draw-cancel {
-      padding: 9px 14px;
-      border-radius: 9px;
-      background: none;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 700;
-      font-family: inherit;
+    .sr-use {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      width: 100%; min-height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.15));
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #67e8f9;
+      font-size: 11.5px; font-weight: 800; font-family: inherit;
       cursor: pointer;
       transition: all 0.15s;
     }
-    .td-draw-cancel:hover {
-      color: #fff;
-      border-color: var(--border-strong);
+    .sr-use:hover:not(:disabled) { box-shadow: 0 0 18px rgba(6, 182, 212, 0.25); transform: translateY(-1px); }
+    .sr-use:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-use:disabled { opacity: 0.35; cursor: not-allowed; }
+    .sr-new {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      width: 100%; min-height: 36px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed var(--border-strong);
+      color: var(--muted);
+      font-size: 10.5px; font-weight: 700; font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
     }
-    .td-draw-cancel:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .sr-new:hover { color: var(--accent); border-color: var(--accent); background: rgba(6, 182, 212, 0.06); }
+    .sr-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Draw mode (inside inspector) */
+    .dr-panel { border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.02); overflow: hidden; animation: tdSlideIn 0.25s ease; }
+    .dr-head { display: flex; align-items: center; gap: 9px; padding: 12px 13px; border-bottom: 1px solid var(--border); }
+    .dr-head .dh-back {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 1px solid transparent; background: none; color: var(--dim);
+      cursor: pointer; font-size: 13px; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all 0.12s; flex-shrink: 0;
     }
-    .td-draw-save {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 16px;
+    .dr-head .dh-back:hover { color: var(--accent); background: rgba(6, 182, 212, 0.08); }
+    .dr-head .dh-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .dr-head .dh-title { font-family: var(--font-h); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; }
+    .dr-head .dh-hint { margin-left: auto; font-size: 9px; color: var(--dim); font-weight: 600; }
+    .dr-map {
+      height: 190px; margin: 10px 13px 0;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #131c2b 0%, #16263a 55%, #12281f 100%);
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .dr-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .dr-map .mp-start { left: 20%; top: 60%; }
+    .dr-map .mp-mid { left: 48%; top: 38%; }
+    .dr-map .mp-end { left: 78%; top: 24%; }
+    .dr-stats { margin: 8px 13px 0; font-size: 10.5px; color: var(--muted); font-weight: 600; line-height: 1.6; }
+    .dr-stats b { color: var(--text); font-family: var(--font-h); }
+    .dr-foot { padding: 10px 13px 13px; display: flex; gap: 8px; }
+    .dr-cancel {
+      flex: 1; min-height: 38px;
+      border-radius: 9px; border: 1px solid var(--border);
+      background: none; color: var(--muted);
+      font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .dr-cancel:hover { color: #fff; border-color: var(--border-strong); }
+    .dr-cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .dr-save {
+      flex: 1.6; min-height: 38px;
       border-radius: 9px;
       background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.15));
       border: 1px solid rgba(6, 182, 212, 0.45);
       color: #67e8f9;
-      font-size: 11px;
-      font-weight: 800;
-      font-family: inherit;
-      cursor: pointer;
+      font-size: 11px; font-weight: 800; font-family: inherit; cursor: pointer;
       transition: all 0.15s;
     }
-    .td-draw-save:hover {
-      box-shadow: 0 0 18px rgba(6, 182, 212, 0.25);
-      transform: translateY(-1px);
-    }
-    .td-draw-save:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
+    .dr-save:hover { box-shadow: 0 0 18px rgba(6, 182, 212, 0.25); transform: translateY(-1px); }
+    .dr-save:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* Mockup stage areas */
-    .mock-stage {
-      position: relative;
-      display: none;
-    }
+    .mock-stage { display: none; }
     .mock-stage.on { display: block; }
-    .mock-stage-draw { display: none; }
-    .mock-stage-draw.on { display: block; }
 
     .note {
-      font-size: 10px;
-      color: var(--dim);
-      line-height: 1.7;
-      max-width: 720px;
-      text-align: center;
+      font-size: 10px; color: var(--dim); line-height: 1.7;
+      max-width: 1060px; text-align: center;
     }
     .note code {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 1px 5px;
-      font-size: 9.5px;
-      color: #67e8f9;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border);
+      border-radius: 5px; padding: 1px 5px; font-size: 9.5px; color: #67e8f9;
     }
 
+    @media (max-width: 900px) {
+      .designer-shell { flex-direction: column; align-items: stretch; }
+      .td-inspector { width: 100%; }
+    }
     @media (max-width: 560px) {
       .td-route-pills-row { flex-direction: column; align-items: stretch; }
       .td-route-arrow { text-align: center; transform: rotate(90deg); }
@@ -847,319 +741,590 @@
 <body>
 
   <div class="demo-label">
-    Trip Designer — <b>Where</b> section · "Load route" pill<br/>
-    <span style="opacity:0.75">pick a saved route (or draw a new one) → fills the origin / stops / destination pills</span>
+    Trip Designer — <b>Where</b> · Route bar above pills · Saved routes hosted in the <b>right inspector</b><br/>
+    <span style="opacity:0.75">decisions: reuse SavedRoutesPanel surface in the inspector · route bar reads top-down into the pills</span>
   </div>
 
   <!-- State switcher -->
   <div class="state-switcher" id="state-switcher">
-    <button class="state-btn active" data-state="empty" type="button">No routes yet</button>
-    <button class="state-btn" data-state="picker" type="button">Picker open</button>
+    <button class="state-btn active" data-state="default" type="button">Default</button>
+    <button class="state-btn" data-state="open" type="button">Inspector: saved routes</button>
     <button class="state-btn" data-state="applied" type="button">Route applied</button>
-    <button class="state-btn" data-state="draw" type="button">Create new route</button>
+    <button class="state-btn" data-state="draw" type="button">Inspector: draw</button>
   </div>
 
-  <div class="designer-card">
+  <div class="designer-shell">
 
-    <!-- ── Where section ─────────────────────────────────────────── -->
-    <section class="td-form-section" id="td-sec-where">
-      <div class="sec-h" tabindex="0" role="button" aria-expanded="true">
-        <span class="num">1</span>
-        <span class="title" id="td-where-title">Where</span>
-        <span class="sec-sub-label">— Origin &amp; Route</span>
-        <span class="badge" id="td-where-badge">Set</span>
-        <span class="td-sec-chevron" aria-hidden="true">▾</span>
-      </div>
-
-      <div class="td-section-body">
-
-        <!-- Route pills row -->
-        <div class="td-route-pills-row">
-          <div class="td-location-pill filled" id="td-pill-origin" tabindex="0" role="button" aria-label="Edit origin location">
-            <span class="td-pill-ico" aria-hidden="true">📍</span>
-            <span class="td-pill-text" id="td-pill-origin-text">Yosemite Valley</span>
-            <span class="td-pill-chevron" aria-hidden="true">✎</span>
-          </div>
-
-          <span class="td-route-arrow" aria-hidden="true">➔</span>
-
-          <div class="td-location-pill" id="td-pill-dest" tabindex="0" role="button" aria-label="Set destination location">
-            <span class="td-pill-ico" aria-hidden="true">🏁</span>
-            <span class="td-pill-text" id="td-pill-dest-text">Add destination (optional)</span>
-            <span class="td-pill-chevron" aria-hidden="true">▾</span>
-          </div>
+    <!-- ══════════════ Center canvas — WHERE section ══════════════ -->
+    <div class="designer-card">
+      <section class="td-form-section">
+        <div class="sec-h" tabindex="0" role="button" aria-expanded="true">
+          <span class="num">1</span>
+          <span class="title">Where</span>
+          <span class="sec-sub-label">— Origin &amp; Route</span>
+          <span class="badge" id="td-where-badge">Set</span>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
         </div>
 
-        <!-- Extra stops (route stops) -->
-        <div class="td-extra-dests" id="td-extra-dests" style="display:none">
-          <div class="td-extra-dest-row">
-            <div class="td-location-pill filled from-route" tabindex="0" role="button" aria-label="Edit stop 1">
+        <div class="td-section-body">
+
+          <!-- Route bar (above the pills: route → its chain) -->
+          <div class="td-route-bar" id="td-route-bar">
+            <button type="button" class="rb-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
+              <span class="rb-ico" aria-hidden="true">🗺️</span>
+              <span id="td-route-label">Load a route…</span>
+              <span class="rb-hint" id="td-route-hint">fills start · stops · end</span>
+              <span class="rb-chev" aria-hidden="true">▸</span>
+            </button>
+            <!-- Applied chip — informational; only ✕ (clear) is interactive.
+                 While a route is loaded the pills chain below is hidden: the
+                 chip carries the details (start → end point, stops, km). -->
+            <div class="rb-applied" id="td-route-applied" hidden>
+              <div class="rb-row">
+                <span class="rb-ico" aria-hidden="true">🗺️</span>
+                <span class="rb-name" id="td-route-name">Sierra Grand Loop</span>
+                <span class="rb-meta" id="td-route-meta">· 6 stops · 55 km</span>
+                <span class="rb-check" aria-hidden="true">✓ Route</span>
+                <button type="button" class="rb-clear" id="td-route-clear" aria-label="Clear loaded route">✕</button>
+              </div>
+              <div class="rb-detail">
+                <span id="td-route-detail-start">Yosemite Valley</span>
+                <span class="sep" aria-hidden="true">→</span>
+                <span id="td-route-detail-end">Half Dome Trailhead</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pills chain — hidden while a route is loaded (chip carries it) -->
+          <div class="td-route-chain" id="td-route-chain">
+
+          <!-- Route pills row -->
+          <div class="td-route-pills-row">
+            <div class="td-location-pill filled" id="td-pill-origin" tabindex="0" role="button" aria-label="Edit origin location">
               <span class="td-pill-ico" aria-hidden="true">📍</span>
-              <span class="td-pill-text">Tuolumne Meadows</span>
+              <span class="td-pill-text" id="td-pill-origin-text">Yosemite Valley</span>
               <span class="td-pill-chevron" aria-hidden="true">✎</span>
             </div>
-            <button type="button" class="td-pill-remove" aria-label="Remove stop 1">✕</button>
+
+            <span class="td-route-arrow" aria-hidden="true">➔</span>
+
+            <div class="td-location-pill" id="td-pill-dest" tabindex="0" role="button" aria-label="Set end point">
+              <span class="td-pill-ico" aria-hidden="true">🏁</span>
+              <span class="td-pill-text" id="td-pill-dest-text">Add end point</span>
+              <span class="td-pill-chevron" aria-hidden="true">▾</span>
+            </div>
+          </div>
+
+          <!-- Extra stops (rendered from the route) -->
+          <div class="td-extra-dests" id="td-extra-dests" style="display:none">
+            <div class="td-extra-dest-row">
+              <div class="td-location-pill filled from-route" tabindex="0" role="button" aria-label="Edit stop 1">
+                <span class="td-pill-ico" aria-hidden="true">📍</span>
+                <span class="td-pill-text">Tuolumne Meadows</span>
+                <span class="td-pill-chevron" aria-hidden="true">✎</span>
+              </div>
+              <button type="button" class="td-pill-remove" aria-label="Remove stop 1">✕</button>
+            </div>
+            <div class="td-extra-dest-row">
+              <div class="td-location-pill filled from-route" tabindex="0" role="button" aria-label="Edit stop 2">
+                <span class="td-pill-ico" aria-hidden="true">📍</span>
+                <span class="td-pill-text">Tenaya Lake</span>
+                <span class="td-pill-chevron" aria-hidden="true">✎</span>
+              </div>
+              <button type="button" class="td-pill-remove" aria-label="Remove stop 2">✕</button>
+            </div>
+          </div>
+
+          <!-- Builder toolbar — only Add stop remains -->
+          <div class="td-builder-toolbar">
+            <button type="button" class="td-add-stop-btn" id="td-add-stop" aria-label="Add a stop">
+              <span class="td-add-stop-ico" aria-hidden="true">＋</span>
+              <span>Add stop</span>
+            </button>
+          </div>
+          <div class="td-stops-hint">Stops go between start and end point.</div>
+
+          </div><!-- /td-route-chain -->
+
+        </div>
+      </section>
+
+      <!-- Ghost sections for context -->
+      <section class="td-form-section">
+        <div class="sec-h">
+          <span class="num">2</span>
+          <span class="title">What</span>
+          <span class="sec-sub-label">— Activity &amp; Intensity</span>
+          <span class="badge complete">✓ Set</span>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
+        </div>
+      </section>
+      <section class="td-form-section">
+        <div class="sec-h">
+          <span class="num">3</span>
+          <span class="title">Who</span>
+          <span class="sec-sub-label">— Adventure Crew</span>
+          <span class="badge complete">✓ 1 selected</span>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- ══════════════ Right inspector ══════════════ -->
+    <aside class="td-inspector">
+
+      <!-- Default: Route details (hidden) + Summary / Conditions / Map -->
+      <div class="mock-stage on" id="insp-default">
+
+        <!-- Route details — only shown once a route is applied -->
+        <div class="td-insp-card" id="card-route-details" hidden>
+          <div class="td-insp-head" tabindex="0" role="button">
+            <span class="h">
+              <span class="emoji" aria-hidden="true">🗺️</span>
+              <span class="title">Route</span>
+            </span>
+            <span class="ic green">✓ Loaded</span>
+            <span class="td-insp-chev" aria-hidden="true">▾</span>
+          </div>
+          <div class="td-insp-body td-route-details">
+            <div class="rd-name" id="rd-name">Sierra Grand Loop</div>
+            <div class="rd-badges">
+              <span class="rd-badge" id="rd-activity">🏔️ Hike</span>
+              <span class="rd-diff" id="rd-diff"><span class="d-on">◆◆◆</span>◆◆ Moderate</span>
+            </div>
+            <div class="rd-path">
+              <span class="rd-ico" aria-hidden="true">📍</span>
+              <span id="rd-start">Yosemite Valley</span>
+              <span class="rd-arrow" aria-hidden="true">→</span>
+              <span class="rd-ico" aria-hidden="true">🏁</span>
+              <span id="rd-end">Half Dome Trailhead</span>
+            </div>
+            <div class="rd-stats">
+              <div class="rd-stat"><div class="rd-stat-label">📏 Distance</div><div class="rd-stat-val accent" id="rd-dist">55 km</div></div>
+              <div class="rd-stat"><div class="rd-stat-label">⏱️ Duration</div><div class="rd-stat-val" id="rd-dur">4 days</div></div>
+              <div class="rd-stat"><div class="rd-stat-label">⛰️ Ascent</div><div class="rd-stat-val" id="rd-ascent">1,840 m</div></div>
+              <div class="rd-stat"><div class="rd-stat-label">📍 Stops</div><div class="rd-stat-val" id="rd-stops">6</div></div>
+            </div>
           </div>
         </div>
 
-        <!-- Route applied banner (visible when a route is loaded) -->
-        <div class="td-route-applied" id="td-route-applied" style="display:none">
-          <span class="ra-ico" aria-hidden="true">🗺️</span>
-          <span class="ra-name" id="td-route-name">Sierra Grand Loop</span>
-          <span class="ra-meta" id="td-route-meta">· 6 stops · 55 km</span>
-          <span class="ra-check">✓ Route</span>
-          <button type="button" class="ra-clear" id="td-route-clear" aria-label="Clear loaded route">✕</button>
-        </div>
-
-        <!-- Builder toolbar: Load route + Add stop -->
-        <div class="td-builder-toolbar">
-          <button type="button" class="td-load-route-pill" id="td-load-route" aria-haspopup="dialog" aria-expanded="false">
-            <span class="lr-ico" aria-hidden="true">🗺️</span>
-            <span>Load route</span>
-            <span class="lr-chev" aria-hidden="true">▾</span>
-          </button>
-
-          <button type="button" class="td-add-stop-btn" id="td-add-stop" aria-label="Add a stop">
-            <span class="td-add-stop-ico" aria-hidden="true">＋</span>
-            <span>Add stop</span>
-          </button>
-        </div>
-
-      </div>
-
-      <!-- ── Saved-route picker popover ──────────────────────────── -->
-      <div class="td-route-popover" id="td-route-popover" style="display:none" role="dialog" aria-label="Load a saved route">
-        <div class="td-pop-head">
-          <span style="font-size:15px" aria-hidden="true">🗺️</span>
-          <span class="td-pop-title">Load a saved route</span>
-          <span class="td-pop-count" id="td-pop-count">3 saved</span>
-          <button type="button" class="td-pop-close" id="td-pop-close" aria-label="Close route picker">✕</button>
-        </div>
-
-        <div class="td-pop-search">
-          <span class="sp-ico" aria-hidden="true">🔍</span>
-          <input type="text" placeholder="Search routes…" aria-label="Search saved routes" autocomplete="off"/>
-        </div>
-
-        <!-- List of saved routes -->
-        <div class="td-pop-list" id="td-pop-list">
-          <button type="button" class="td-route-item" data-route="Sierra Grand Loop">
-            <span class="ri-ico" aria-hidden="true">🏔️</span>
-            <span class="ri-body">
-              <span class="ri-name">Sierra Grand Loop</span>
-              <span class="ri-meta"><span class="ri-badge">Hike</span><span>55 km</span><span class="sep">·</span><span>4 days</span><span class="sep">·</span><span>2h ago</span></span>
+        <div class="td-insp-card" id="card-summary">
+          <div class="td-insp-head" tabindex="0" role="button">
+            <span class="h">
+              <span class="emoji" aria-hidden="true">📋</span>
+              <span class="title">Trip Summary</span>
             </span>
-            <span class="ri-use">Use →</span>
-          </button>
-          <button type="button" class="td-route-item" data-route="Half Dome Day">
-            <span class="ri-ico" aria-hidden="true">🥾</span>
-            <span class="ri-body">
-              <span class="ri-name">Half Dome Day</span>
-              <span class="ri-meta"><span class="ri-badge">Hike</span><span>23 km</span><span class="sep">·</span><span>10 h</span><span class="sep">·</span><span>Yesterday</span></span>
-            </span>
-            <span class="ri-use">Use →</span>
-          </button>
-          <button type="button" class="td-route-item" data-route="Marin Headlands Roll">
-            <span class="ri-ico" aria-hidden="true">🚴</span>
-            <span class="ri-body">
-              <span class="ri-name">Marin Headlands Roll</span>
-              <span class="ri-meta"><span class="ri-badge">Cycle</span><span>42 km</span><span class="sep">·</span><span>3 h</span><span class="sep">·</span><span>3d ago</span></span>
-            </span>
-            <span class="ri-use">Use →</span>
-          </button>
-        </div>
-
-        <!-- Empty state (no saved routes) -->
-        <div class="td-pop-empty" id="td-pop-empty" style="display:none">
-          <span class="pe-ico" aria-hidden="true">🗺️</span>
-          <span class="pe-title">No saved routes yet</span>
-          <span class="pe-desc">Draw a route on the map and it will show up here for future trips.</span>
-        </div>
-
-        <div class="td-pop-footer">
-          <button type="button" class="td-pop-create" id="td-pop-create">
-            <span aria-hidden="true">➕</span>
-            <span>Create a new route</span>
-          </button>
-          <span class="td-pop-hint">Routes fill the origin, stops<br/>and destination pills.</span>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ── Create-new-route panel (map draw state) ────────────────── -->
-    <section class="td-form-section">
-      <div class="mock-stage-draw" id="td-draw-panel">
-        <div class="td-draw-panel">
-          <div class="td-draw-head">
-            <span style="font-size:14px" aria-hidden="true">🖊️</span>
-            <span class="dh-title">Create a new route</span>
-            <span class="dh-hint" style="margin-left:auto">Tap the map to drop waypoints</span>
+            <span class="ic green">✓ Ready</span>
+            <span class="td-insp-chev" aria-hidden="true">▾</span>
           </div>
-          <div class="td-draw-map">
-            <div class="dm-route">
-              <svg viewBox="0 0 720 170" preserveAspectRatio="none">
-                <path d="M 130 98 Q 260 40 300 58 T 455 84 T 600 40"
-                      fill="none" stroke="#06b6d4" stroke-width="3" stroke-dasharray="7 6" opacity="0.9"/>
-                <path d="M 130 98 Q 260 40 300 58 T 455 84 T 600 40"
-                      fill="none" stroke="rgba(6,182,212,0.25)" stroke-width="9"/>
+          <div class="td-insp-body">
+            <div class="td-insp-summary-row">
+              <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏔️</span><span class="sr-name">Activity</span></span>
+              <span class="sr-status">Easy walk</span>
+            </div>
+            <div class="td-insp-summary-row">
+              <span class="sr-l"><span class="sr-ico" aria-hidden="true">🗺️</span><span class="sr-name">Route</span></span>
+              <span class="sr-status accent" id="sum-route-status">—</span>
+            </div>
+            <div class="td-insp-summary-row">
+              <span class="sr-l"><span class="sr-ico" aria-hidden="true">📅</span><span class="sr-name">When</span></span>
+              <span class="sr-status">Tomorrow · 2d</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="td-insp-card collapsed">
+          <div class="td-insp-head" tabindex="0" role="button">
+            <span class="h">
+              <span class="emoji" aria-hidden="true">☀️</span>
+              <span class="title">Conditions</span>
+            </span>
+            <span class="ic">Live</span>
+            <span class="td-insp-chev" aria-hidden="true">▾</span>
+          </div>
+          <div class="td-insp-body">
+            <div class="td-env-grid">
+              <div class="td-env-cell"><div class="td-env-label">Temp</div><div class="td-env-val">18°</div></div>
+              <div class="td-env-cell"><div class="td-env-label">Wind</div><div class="td-env-val">9 km/h</div></div>
+              <div class="td-env-cell"><div class="td-env-label">Sky</div><div class="td-env-val accent">Clear</div></div>
+              <div class="td-env-cell"><div class="td-env-label">UV</div><div class="td-env-val">5 · Mod</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="td-insp-card">
+          <div class="td-insp-head" tabindex="0" role="button">
+            <span class="h">
+              <span class="emoji" aria-hidden="true">📍</span>
+              <span class="title">Trip Map Preview</span>
+            </span>
+            <span class="ic" id="map-ic">Set</span>
+            <span class="td-insp-chev" aria-hidden="true">▾</span>
+          </div>
+          <div class="td-insp-body">
+            <div class="td-insp-map" id="insp-map">
+              <svg id="insp-map-svg" viewBox="0 0 290 150" preserveAspectRatio="none">
+                <path id="insp-route-path" d="" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="7 6" opacity="0"/>
               </svg>
+              <span class="map-pin mp-start" id="insp-pin-start" aria-hidden="true" style="opacity:0">📍</span>
+              <span class="map-pin mp-mid" id="insp-pin-mid" aria-hidden="true" style="opacity:0">🚩</span>
+              <span class="map-pin mp-end" id="insp-pin-end" aria-hidden="true" style="opacity:0">🏁</span>
+              <div class="map-overlay">
+                <span id="map-overlay-label">Set your origin to see your trip on the map.</span>
+                <span class="mo-coords" id="map-overlay-coords"></span>
+              </div>
             </div>
-            <span class="td-draw-pin dp-start" aria-hidden="true">📍</span>
-            <span class="td-draw-pin dp-mid1" aria-hidden="true">🚩</span>
-            <span class="td-draw-pin dp-mid2" aria-hidden="true">🚩</span>
-            <span class="td-draw-pin dp-end" aria-hidden="true">🏁</span>
-          </div>
-          <div class="td-draw-foot">
-            <div class="td-draw-stats">
-              <b>4</b> waypoints · <b>18.4 km</b> · <b>620 m</b> ascent
-            </div>
-            <button type="button" class="td-draw-cancel" id="td-draw-cancel">Cancel</button>
-            <button type="button" class="td-draw-save" id="td-draw-save">💾 Save &amp; use</button>
           </div>
         </div>
       </div>
-    </section>
 
+      <!-- Inspector-hosted Saved Routes panel -->
+      <div class="mock-stage" id="insp-routes">
+        <div class="sr-panel">
+          <div class="sr-head">
+            <button type="button" class="sh-back" id="sr-back" aria-label="Back to summary">‹</button>
+            <span class="sh-title">Saved Routes</span>
+            <span class="sh-count">3 saved</span>
+          </div>
+
+          <div class="sr-search">
+            <span class="ss-ico" aria-hidden="true">🔍</span>
+            <input type="text" placeholder="Search routes…" aria-label="Search saved routes" autocomplete="off"/>
+          </div>
+
+          <div class="sr-list" id="sr-list">
+            <button type="button" class="sr-item" data-route="Sierra Grand Loop">
+              <span class="si-top">
+                <span class="si-ico" aria-hidden="true">🏔️</span>
+                <span class="si-name">Sierra Grand Loop</span>
+                <span class="si-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="si-thumb">
+                <svg viewBox="0 0 290 52" preserveAspectRatio="none">
+                  <path d="M 40 36 Q 120 10 150 20 T 250 16" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="6 5" opacity="0.85"/>
+                  <circle cx="40" cy="36" r="3" fill="#06b6d4"/><circle cx="250" cy="16" r="3" fill="#10b981"/>
+                </svg>
+              </span>
+              <span class="si-meta">
+                <span class="si-badge">Hike</span>
+                <span>55 km</span><span class="sep">·</span><span>4 days</span><span class="sep">·</span><span>6 stops</span><span class="sep">·</span><span>2h ago</span>
+              </span>
+            </button>
+
+            <button type="button" class="sr-item" data-route="Half Dome Day">
+              <span class="si-top">
+                <span class="si-ico" aria-hidden="true">🥾</span>
+                <span class="si-name">Half Dome Day</span>
+                <span class="si-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="si-thumb">
+                <svg viewBox="0 0 290 52" preserveAspectRatio="none">
+                  <path d="M 45 40 Q 130 18 245 22" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="6 5" opacity="0.85"/>
+                  <circle cx="45" cy="40" r="3" fill="#06b6d4"/><circle cx="245" cy="22" r="3" fill="#10b981"/>
+                </svg>
+              </span>
+              <span class="si-meta">
+                <span class="si-badge">Hike</span>
+                <span>23 km</span><span class="sep">·</span><span>10 h</span><span class="sep">·</span><span>3 stops</span><span class="sep">·</span><span>Yesterday</span>
+              </span>
+            </button>
+
+            <button type="button" class="sr-item" data-route="Marin Headlands Roll">
+              <span class="si-top">
+                <span class="si-ico" aria-hidden="true">🚴</span>
+                <span class="si-name">Marin Headlands Roll</span>
+                <span class="si-check" aria-hidden="true">✓</span>
+              </span>
+              <span class="si-thumb">
+                <svg viewBox="0 0 290 52" preserveAspectRatio="none">
+                  <path d="M 35 34 Q 110 22 160 30 T 255 26" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="6 5" opacity="0.85"/>
+                  <circle cx="35" cy="34" r="3" fill="#06b6d4"/><circle cx="255" cy="26" r="3" fill="#10b981"/>
+                </svg>
+              </span>
+              <span class="si-meta">
+                <span class="si-badge">Cycle</span>
+                <span>42 km</span><span class="sep">·</span><span>3 h</span><span class="sep">·</span><span>5 stops</span><span class="sep">·</span><span>3d ago</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="sr-foot">
+            <button type="button" class="sr-use" id="sr-use" disabled>Use this route in this trip</button>
+            <button type="button" class="sr-new" id="sr-new">➕ Draw a new route</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Draw mode (inside inspector) -->
+      <div class="mock-stage" id="insp-draw">
+        <div class="dr-panel">
+          <div class="dr-head">
+            <button type="button" class="dh-back" id="dr-back" aria-label="Back to saved routes">‹</button>
+            <span class="dh-title">New route</span>
+            <span class="dh-hint">tap map to place</span>
+          </div>
+          <div class="dr-map">
+            <svg viewBox="0 0 290 190" preserveAspectRatio="none">
+              <path d="M 58 114 Q 120 60 140 74 T 205 96 T 226 44" fill="none" stroke="#06b6d4" stroke-width="2.5" stroke-dasharray="7 6" opacity="0.9"/>
+              <path d="M 58 114 Q 120 60 140 74 T 205 96 T 226 44" fill="none" stroke="rgba(6,182,212,0.22)" stroke-width="9"/>
+            </svg>
+            <span class="map-pin mp-start" aria-hidden="true">📍</span>
+            <span class="map-pin mp-mid" aria-hidden="true">🚩</span>
+            <span class="map-pin mp-end" aria-hidden="true">🏁</span>
+          </div>
+          <div class="dr-stats"><b>4</b> waypoints · <b>18.4 km</b> · <b>620 m</b> ascent</div>
+          <div class="dr-foot">
+            <button type="button" class="dr-cancel" id="dr-cancel">Cancel</button>
+            <button type="button" class="dr-save" id="dr-save">💾 Save &amp; use</button>
+          </div>
+        </div>
+      </div>
+
+    </aside>
   </div>
 
   <div class="note">
-    <b>Concept:</b> a compact <code>🗺️ Load route</code> pill beside <code>＋ Add stop</code> in the WHERE section.
-    Tapping it opens a popover of saved routes (<code>td_saved_routes</code>). Choosing one fills the origin pill
-    with the first waypoint, the destination pill with the last, and the middle waypoints as stops — the route
-    chip stays visible for a quick ✕ clear. <code>Create a new route</code> flips into the existing map-draw
-    mode (MapPanel), and saving it applies the fresh route immediately.
+    <b>Concept (decided):</b> the saved-routes picker lives in the <b>right inspector</b> — the existing SavedRoutesPanel
+    surface is reused (search · list with real map thumbnails · <code>Use this route in this trip</code> · <code>Draw a new route</code>),
+    with a <code>‹ back</code> affordance to return to Summary / Conditions / Map. A slim <b>route bar sits above the pills</b>
+    so it reads top-down: <i>route → its chain</i>. Applying a route <b>hides the whole pills chain</b> — the route chip itself
+    carries the details (<i>start → end point · stops · km</i>), and only its <code>✕</code> clears the route and restores the
+    pills. The final pill is the <b>end point</b> (the last waypoint), and the toolbar keeps only <code>＋ Add stop</code> — with
+    the hint <i>"Stops go between start and end point."</i> The right panel gains a <b>Route details card</b> while a route is
+    loaded (name · activity · difficulty · start → end point · distance · duration · ascent · stops) above the Trip Summary,
+    and the map preview redraws to confirm. The default scenario starts clean — no applied route anywhere.
   </div>
 
   <script>
     (function () {
       var stateBtns = document.querySelectorAll('.state-btn');
-      var whereSec = document.getElementById('td-sec-where');
-      var popover = document.getElementById('td-route-popover');
-      var popList = document.getElementById('td-pop-list');
-      var popEmpty = document.getElementById('td-pop-empty');
-      var popCount = document.getElementById('td-pop-count');
-      var loadRouteBtn = document.getElementById('td-load-route');
-      var drawPanel = document.getElementById('td-draw-panel');
-      var routeApplied = document.getElementById('td-route-applied');
-      var extraDests = document.getElementById('td-extra-dests');
-      var originText = document.getElementById('td-pill-origin-text');
-      var destText = document.getElementById('td-pill-dest-text');
-      var destPill = document.getElementById('td-pill-dest');
-      var badge = document.getElementById('td-where-badge');
+
+      var routeBar = document.getElementById('td-route-bar');
+      var routeOpen = document.getElementById('td-route-open');
+      var routeAppliedChip = document.getElementById('td-route-applied');
       var routeName = document.getElementById('td-route-name');
       var routeMeta = document.getElementById('td-route-meta');
-      var routeClear = document.getElementById('td-route-clear');
+      var routeDetailStart = document.getElementById('td-route-detail-start');
+      var routeDetailEnd = document.getElementById('td-route-detail-end');
+      var routeChain = document.getElementById('td-route-chain');
+      var badge = document.getElementById('td-where-badge');
+      var destPill = document.getElementById('td-pill-dest');
+      var destText = document.getElementById('td-pill-dest-text');
+      var extraDests = document.getElementById('td-extra-dests');
+      var sumRouteStatus = document.getElementById('sum-route-status');
+      var mapIc = document.getElementById('map-ic');
+      var mapOverlayLabel = document.getElementById('map-overlay-label');
+      var mapOverlayCoords = document.getElementById('map-overlay-coords');
+      var inspMapPath = document.getElementById('insp-route-path');
+      var pinStart = document.getElementById('insp-pin-start');
+      var pinMid = document.getElementById('insp-pin-mid');
+      var pinEnd = document.getElementById('insp-pin-end');
 
-      var hasRoutes = true;          // scenario: saved routes exist?
-      var routeLoaded = false;       // scenario: a route is applied?
-      var pickerOpen = false;
+      // Route details card (right panel, shown only while a route is loaded)
+      var cardRouteDetails = document.getElementById('card-route-details');
+      var rdName = document.getElementById('rd-name');
+      var rdActivity = document.getElementById('rd-activity');
+      var rdDiff = document.getElementById('rd-diff');
+      var rdStart = document.getElementById('rd-start');
+      var rdEnd = document.getElementById('rd-end');
+      var rdDist = document.getElementById('rd-dist');
+      var rdDur = document.getElementById('rd-dur');
+      var rdAscent = document.getElementById('rd-ascent');
+      var rdStops = document.getElementById('rd-stops');
 
-      function closePopover() {
-        pickerOpen = false;
-        popover.style.display = 'none';
-        loadRouteBtn.setAttribute('aria-expanded', 'false');
+      var stageDefault = document.getElementById('insp-default');
+      var stageRoutes = document.getElementById('insp-routes');
+      var stageDraw = document.getElementById('insp-draw');
+
+      var srList = document.getElementById('sr-list');
+      var srUse = document.getElementById('sr-use');
+
+      var selectedRoute = null;
+
+      function showStage(id) {
+        stageDefault.classList.toggle('on', id === 'default');
+        stageRoutes.classList.toggle('on', id === 'routes');
+        stageDraw.classList.toggle('on', id === 'draw');
       }
-      function openPopover() {
-        pickerOpen = true;
-        popover.style.display = 'block';
-        loadRouteBtn.setAttribute('aria-expanded', 'true');
-        popList.style.display = hasRoutes ? '' : 'none';
-        popEmpty.style.display = hasRoutes ? 'none' : '';
-        popCount.textContent = hasRoutes ? '3 saved' : 'No saved routes';
+
+      function drawRouteOnInspector(show) {
+        var path = show ? 'M 58 130 Q 120 70 150 84 T 235 52' : '';
+        inspMapPath.setAttribute('d', path);
+        inspMapPath.style.opacity = show ? '0.9' : '0';
+        pinStart.style.opacity = show ? '1' : '0';
+        pinMid.style.opacity = show ? '1' : '0';
+        pinEnd.style.opacity = show ? '1' : '0';
+        mapOverlayLabel.textContent = show ? 'Sierra Grand Loop' : 'Set your origin to see your trip on the map.';
+        mapOverlayCoords.textContent = show ? '~55 km' : '';
+        mapIc.textContent = show ? '✓ Route' : 'Set';
       }
-      function applyRoute(name, stops, dist) {
-        routeLoaded = true;
-        routeApplied.style.display = 'flex';
+
+      function applyRoute(name, stops, dist, endPoint, details) {
+        var d = details || {};
+        // Route bar → applied chip replaces the idle trigger, and the pills
+        // chain hides — the chip carries start → end point + stops + km.
+        routeOpen.hidden = true;
+        routeAppliedChip.hidden = false;
+        routeChain.style.display = 'none';
         routeName.textContent = name;
         routeMeta.textContent = '· ' + stops + ' stops · ' + dist;
-        originText.textContent = 'Yosemite Valley';
-        destText.textContent = 'Half Dome Trailhead';
-        destPill.classList.add('filled');
-        extraDests.style.display = '';
+        routeDetailStart.textContent = d.start || 'Yosemite Valley';
+        routeDetailEnd.textContent = endPoint || 'Half Dome Trailhead';
         badge.textContent = '✓ Route';
         badge.className = 'badge complete';
-        closePopover();
+        sumRouteStatus.textContent = name;
+        // Right panel: Route details card + map preview confirm
+        cardRouteDetails.hidden = false;
+        rdName.textContent = name;
+        rdActivity.textContent = d.activity || '🏔️ Hike';
+        rdDiff.innerHTML = (d.diffOn ? '<span class="d-on">' + d.diffOn + '</span>' : '') + (d.diffOff ? d.diffOff : '') + ' ' + (d.diffLabel || 'Moderate');
+        rdStart.textContent = d.start || 'Yosemite Valley';
+        rdEnd.textContent = endPoint || 'Half Dome Trailhead';
+        rdDist.textContent = dist;
+        rdDur.textContent = d.dur || '4 days';
+        rdAscent.textContent = d.ascent || '1,840 m';
+        rdStops.textContent = stops;
+        drawRouteOnInspector(true);
+        showStage('default');
       }
+
       function clearRoute() {
-        routeLoaded = false;
-        routeApplied.style.display = 'none';
-        destText.textContent = 'Add destination (optional)';
+        selectedRoute = null;
+        srUse.disabled = true;
+        // Swap the applied chip back to the idle trigger + restore the pills chain
+        routeOpen.hidden = false;
+        routeAppliedChip.hidden = true;
+        routeChain.style.display = '';
+        routeOpen.setAttribute('aria-expanded', 'false');
+        destText.textContent = 'Add end point';
         destPill.classList.remove('filled');
         extraDests.style.display = 'none';
         badge.textContent = 'Set';
         badge.className = 'badge';
-      }
-      function setDraw(on) {
-        drawPanel.classList.toggle('on', on);
+        sumRouteStatus.textContent = '—';
+        // Hide the route details card — no applied route in the default state
+        cardRouteDetails.hidden = true;
+        drawRouteOnInspector(false);
       }
 
-      // Interactions
-      loadRouteBtn.addEventListener('click', function () {
-        if (drawPanel.classList.contains('on')) return;
-        pickerOpen ? closePopover() : openPopover();
-      });
-      document.getElementById('td-pop-close').addEventListener('click', closePopover);
-      document.getElementById('td-pop-create').addEventListener('click', function () {
-        closePopover();
-        setDraw(true);
-      });
-      document.getElementById('td-draw-cancel').addEventListener('click', function () {
-        setDraw(false);
-      });
-      document.getElementById('td-draw-save').addEventListener('click', function () {
-        setDraw(false);
-        hasRoutes = true;
-        applyRoute('New Drawn Route', 4, '18.4 km');
-      });
-      routeClear.addEventListener('click', function (e) {
-        e.stopPropagation();
-        clearRoute();
-      });
-      popList.addEventListener('click', function (e) {
-        var item = e.target.closest('.td-route-item');
-        if (!item) return;
-        var name = item.getAttribute('data-route');
-        if (name === 'Sierra Grand Loop') applyRoute(name, 6, '55 km');
-        else if (name === 'Half Dome Day') applyRoute(name, 3, '23 km');
-        else applyRoute(name, 5, '42 km');
-      });
-      // Click outside closes
-      document.addEventListener('click', function (e) {
-        if (pickerOpen && !e.target.closest('.td-route-popover') && !e.target.closest('#td-load-route')) {
-          closePopover();
+      function clearSelection() {
+        srList.querySelectorAll('.sr-item').forEach(function (it) {
+          it.classList.remove('selected');
+        });
+        srUse.disabled = true;
+        selectedRoute = null;
+      }
+
+      // Route bar: open saved routes in the inspector
+      routeOpen.addEventListener('click', function () {
+        if (stageDraw.classList.contains('on')) return;
+        if (stageRoutes.classList.contains('on')) {
+          showStage('default');
+          routeOpen.setAttribute('aria-expanded', 'false');
+        } else {
+          clearSelection();
+          showStage('routes');
+          routeOpen.setAttribute('aria-expanded', 'true');
         }
       });
+
+      // The applied chip is informational — its only action is ✕ (clear),
+      // which restores the idle trigger + the pills chain.
+      routeBar.addEventListener('click', function (e) {
+        var clear = e.target.closest('#td-route-clear');
+        if (clear) {
+          e.stopPropagation();
+          clearRoute();
+        }
+      });
+
+      // Back / close affordances
+      document.getElementById('sr-back').addEventListener('click', function () {
+        showStage('default');
+        routeOpen.setAttribute('aria-expanded', 'false');
+      });
+      document.getElementById('dr-back').addEventListener('click', function () {
+        showStage('routes');
+      });
+      document.getElementById('dr-cancel').addEventListener('click', function () {
+        showStage('routes');
+      });
+
+      // Select a route in the list
+      srList.addEventListener('click', function (e) {
+        var item = e.target.closest('.sr-item');
+        if (!item) return;
+        srList.querySelectorAll('.sr-item').forEach(function (it) { it.classList.remove('selected'); });
+        item.classList.add('selected');
+        selectedRoute = item.getAttribute('data-route');
+        srUse.disabled = false;
+      });
+
+      // Use the selected route
+      srUse.addEventListener('click', function () {
+        if (!selectedRoute) return;
+        if (selectedRoute === 'Sierra Grand Loop') {
+          applyRoute(selectedRoute, 6, '55 km', 'Half Dome Trailhead', {
+            activity: '🏔️ Hike', diffOn: '◆◆◆', diffOff: '◆◆', diffLabel: 'Moderate',
+            start: 'Yosemite Valley', dur: '4 days', ascent: '1,840 m'
+          });
+        } else if (selectedRoute === 'Half Dome Day') {
+          applyRoute(selectedRoute, 3, '23 km', 'Glacier Point', {
+            activity: '🥾 Hike', diffOn: '◆◆◆◆', diffOff: '◆', diffLabel: 'Strenuous',
+            start: 'Yosemite Valley', dur: '10 h', ascent: '1,480 m'
+          });
+        } else {
+          applyRoute(selectedRoute, 5, '42 km', 'Marin City', {
+            activity: '🚴 Cycle', diffOn: '◆◆◆', diffOff: '◆◆', diffLabel: 'Moderate',
+            start: 'Golden Gate Bridge', dur: '3 h', ascent: '640 m'
+          });
+        }
+      });
+
+      // Draw mode
+      document.getElementById('sr-new').addEventListener('click', function () {
+        showStage('draw');
+        routeOpen.setAttribute('aria-expanded', 'false');
+      });
+      document.getElementById('dr-save').addEventListener('click', function () {
+        applyRoute('New Drawn Route', 4, '18.4 km', 'Ridge Trailhead', {
+          activity: '🧭 Route', diffOn: '◆◆', diffOff: '◆◆◆', diffLabel: 'Easy',
+          start: 'Meadow Trailhead', dur: '6 h', ascent: '620 m'
+        });
+      });
+
+      // Clear the applied route (✕) — turn the bar back into a trigger
+      // (handled above via routeBar click on #td-route-clear)
 
       // State switcher (mockup only)
       stateBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
           stateBtns.forEach(function (b) { b.classList.remove('active'); });
           btn.classList.add('active');
-          closePopover();
           var s = btn.getAttribute('data-state');
-          if (s === 'empty') {
-            hasRoutes = false; routeLoaded = false;
+          if (s === 'default') {
             clearRoute();
-            setDraw(false);
-            openPopover();
-          } else if (s === 'picker') {
-            hasRoutes = true; routeLoaded = false;
+            showStage('default');
+          } else if (s === 'open') {
             clearRoute();
-            setDraw(false);
-            openPopover();
+            clearSelection();
+            showStage('routes');
+            routeOpen.setAttribute('aria-expanded', 'true');
           } else if (s === 'applied') {
-            hasRoutes = true; routeLoaded = true;
-            setDraw(false);
-            applyRoute('Sierra Grand Loop', 6, '55 km');
+            applyRoute('Sierra Grand Loop', 6, '55 km', 'Half Dome Trailhead', {
+              activity: '🏔️ Hike', diffOn: '◆◆◆', diffOff: '◆◆', diffLabel: 'Moderate',
+              start: 'Yosemite Valley', dur: '4 days', ascent: '1,840 m'
+            });
           } else if (s === 'draw') {
-            hasRoutes = true; routeLoaded = false;
             clearRoute();
-            closePopover();
-            setDraw(true);
+            showStage('draw');
           }
         });
       });
+
+      // Initial state: default scenario, no applied route
+      clearRoute();
+      showStage('default');
     })();
   </script>
 

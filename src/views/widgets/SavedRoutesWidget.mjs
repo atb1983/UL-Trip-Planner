@@ -117,12 +117,12 @@
   }
 
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📂', 'Saved Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
+    var h = window.BaseWidget.header('🗺️', 'Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
     return '<style>' + SR_CSS + '</style>' + window.BaseWidget.container(
       '<div class="sr-widget-root">' + h +
         '<div class="sr-empty-body">' +
           '<div class="sr-empty-ico" aria-hidden="true">🌍</div>' +
-          '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No saved routes yet. Create your first route to see it here.</p>' +
+          '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No routes yet. Create your first route to see it here.</p>' +
           '<button type="button" class="ul-cta ul-cta--primary" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">＋</span> Create Route</button>' +
         '</div>' +
       '</div>',
@@ -132,10 +132,10 @@
   })();
 
   var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📂', 'Saved Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
+    var h = window.BaseWidget.header('🗺️', 'Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
 
     var miniPreview = '<div class="widget-mini-preview sr-mini-preview" id="sr-mini-preview">' +
-      '<div class="sr-mp-ico" aria-hidden="true">📂</div>' +
+      '<div class="sr-mp-ico" aria-hidden="true">🗺️</div>' +
       '<div><div class="sr-mp-count" data-bind="sr-mp-count">0 routes</div>' +
       '<div class="sr-mp-sub" data-bind="sr-mp-sub">--</div></div>' +
     '</div>';
