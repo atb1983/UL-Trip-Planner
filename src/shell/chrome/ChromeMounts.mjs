@@ -2227,6 +2227,77 @@ function globalMountKeyboardShortcuts() {
   } catch (_) { /* best-effort */ }
 })();
 
+/**
+ * globalAnimateCanvasEnter — play the canvas entrance animation after a
+ * view mounts into #shell-canvas (user request: navigation between the
+ * Trip Designer / Active Trip / Dashboard should feel directional).
+ *
+ * Direction decides the slide:
+ *   'fwd'  — NEXT navigation (dashboard → designing → deployed): the new
+ *            view slides in from the right.
+ *   'back' — BACK navigation (any → dashboard, deployed → designing): the
+ *            new view slides in from the left.
+ *
+ * When no explicit direction is given, it is derived from
+ * globalShellMode.previousMode (dashboard < designing < deployed): moving
+ * forward in the chain slides from the right, moving back slides from the
+ * left — correct in every transition.
+ *
+ * The CSS classes (.td-canvas-enter-fwd / -back + keyframes, reduced-motion
+ * guard) live in src/shell/chrome/Shell.html next to the #shell-canvas
+ * rule. The class is removed on animationend (with a timeout fallback) so
+ * a re-mount can restart it cleanly.
+ */
+var _canvasEnterCleanup = null;
+var _canvasEnterTimer = null;
+function globalAnimateCanvasEnter(dir) {
+  if (typeof document === 'undefined') return;
+  var canvas = document.getElementById('shell-canvas');
+  if (!canvas || !canvas.classList || typeof canvas.classList.add !== 'function') return;
+  if (typeof dir !== 'string') {
+    // Derive from the mode transition order (dashboard < designing < deployed).
+    var sm = (typeof window !== 'undefined' && window.globalShellMode) || null;
+    var order = { dashboard: 0, designing: 1, deployed: 2 };
+    var cur = (sm && sm.currentMode) ? order[sm.currentMode] : 0;
+    var prev = (sm && sm.previousMode) ? order[sm.previousMode] : 0;
+    dir = (cur !== undefined && prev !== undefined && cur < prev) ? 'back' : 'fwd';
+  }
+  var cls = dir === 'back' ? 'td-canvas-enter-back' : 'td-canvas-enter-fwd';
+  canvas.classList.remove('td-canvas-enter-fwd', 'td-canvas-enter-back');
+  if (typeof canvas.offsetWidth === 'number') void canvas.offsetWidth; // restart animation on quick re-mounts
+  canvas.classList.add(cls);
+  // Tear down any previous animation's listeners + fallback timer so a
+  // quick re-mount can never have a STALE timer fire the NEW cleanup and
+  // cut the new animation short (reviewer catch: the timer closure reads
+  // the module-scope _canvasEnterCleanup var, not a snapshot).
+  if (_canvasEnterCleanup) {
+    try { canvas.removeEventListener('animationend', _canvasEnterCleanup); } catch (_) {}
+    _canvasEnterCleanup = null;
+  }
+  if (_canvasEnterTimer !== null) {
+    try { clearTimeout(_canvasEnterTimer); } catch (_) {}
+    _canvasEnterTimer = null;
+  }
+  _canvasEnterCleanup = function () {
+    try {
+      canvas.classList.remove('td-canvas-enter-fwd', 'td-canvas-enter-back');
+    } catch (_) {}
+    _canvasEnterCleanup = null;
+    if (_canvasEnterTimer !== null) {
+      try { clearTimeout(_canvasEnterTimer); } catch (_) {}
+      _canvasEnterTimer = null;
+    }
+  };
+  try { canvas.addEventListener('animationend', _canvasEnterCleanup); } catch (_) {}
+  // Fallback: ensure the class is removed even if animationend never fires.
+  try {
+    _canvasEnterTimer = setTimeout(function () {
+      _canvasEnterTimer = null;
+      if (_canvasEnterCleanup) _canvasEnterCleanup();
+    }, 500);
+  } catch (_) {}
+}
+
 // Auto-register with the shell registry when this module evaluates.
 // Both window globals must exist BEFORE this module runs — the include
 // order in src/views/index-shell.html places registry.mjs + shellMode.mjs
@@ -2243,4 +2314,5 @@ if (typeof window !== 'undefined') {
   TripDialed.register('globalUpdateNotificationBadge', globalUpdateNotificationBadge);
   TripDialed.register('_computeSunTimes', _computeSunTimes);
   TripDialed.register('_isWeatherPluginEnabled', _isWeatherPluginEnabled);  // NOAA solar calculator for runtime use
+  TripDialed.register('globalAnimateCanvasEnter', globalAnimateCanvasEnter);
 }

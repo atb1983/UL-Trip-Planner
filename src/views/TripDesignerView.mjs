@@ -273,10 +273,10 @@ function tdRestorePresetsBannerState(canvasEl) {
   // Hidden inputs mirror pill values so tdSetField's querySelector path works.
   var WHERE_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
-    <div class="sec-h">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">1</span>
       <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
-      <span class="sec-sub-label">— Origin & Destination</span>
+      <span class="sec-sub-label">— Start & End point</span>
       <span class="td-sec-peek" data-peek="where"></span>
       <span class="badge" data-badge="where">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
@@ -329,13 +329,13 @@ function tdRestorePresetsBannerState(canvasEl) {
       <div class="td-route-pills-row">
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
-          <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set starting point</span>
+          <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
           <!-- Pencil edit affordance (mockup pattern): hidden until the
                pill holds a valid starting point. Mouse/touch-only visual
                hint — aria-hidden + tabindex=-1 so it never appears as a
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit starting point">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point">✏️</button>
           <!-- Chevron affordance: signals the pill opens the location picker
                (aria-hidden — decorative, the pill is the real control). -->
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
@@ -350,17 +350,18 @@ function tdRestorePresetsBannerState(canvasEl) {
                picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit destination">✏️</button>
+          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point">✏️</button>
           <!-- Chevron affordance: signals the pill opens the location picker
                (aria-hidden — decorative, the pill is the real control). -->
           <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </div>
       </div>
-      <!-- Extra stops + the Add stop trigger. The wiring (tdWireAddStop →
-           tdAddExtraDestination) and CSS were already in place; this markup
-           was missing so the trigger was never rendered. The container holds
-           the dynamically-added stop pills; the button sits below the route
-           row so the section reads as a route builder, not a two-field form. -->
+      <!-- Extra stops + the Add stop trigger. The trigger opens the
+           Set-stop location picker; the stop pill only materializes once a
+           valid location is confirmed (tdSetField creates it on apply).
+           The container holds the dynamically-added stop pills; the button
+           sits below the route row so the section reads as a route
+           builder, not a two-field form. -->
       <div class="td-extra-dests" id="td-extra-dests"></div>
       <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
         <span class="td-add-stop-ico" aria-hidden="true">＋</span>
@@ -380,7 +381,7 @@ function tdRestorePresetsBannerState(canvasEl) {
 // Section 2 — What (activity, intensity derived).
 var WHAT_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-what-title" id="td-sec-what">
-  <div class="sec-h">
+  <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
     <span class="num">2</span>      <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
       <span class="sec-sub-label" data-i18n="designer.what.activityLabel">— Activity & Intensity</span>
       <span class="td-sec-peek" data-peek="what"></span>
@@ -415,7 +416,7 @@ var WHAT_TEMPLATE = `
 // Section 3 — Who (Adventure Crew list of avatars).
 var WHO_TEMPLATE = `
 <section class="td-form-section collapsed" role="region" aria-labelledby="td-who-title" id="td-sec-who">
-  <div class="sec-h">
+  <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
     <span class="num">3</span>      <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
       <span class="sec-sub-label" data-i18n="designer.what.crewLabel">— Adventure Crew</span>
       <span class="td-sec-peek" data-peek="who"></span>
@@ -434,7 +435,7 @@ var WHO_TEMPLATE = `
   // Section 3 — When (start segments + duration presets + detail panel).
   var WHEN_TEMPLATE = `
   <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
-    <div class="sec-h">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="sec-sub-label">— Date & Duration</span>
@@ -490,7 +491,7 @@ var WHO_TEMPLATE = `
   // td-distance-* / td-notes) so tdWireDetails + preset fill paths work.
   var DETAILS_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-details-title" id="td-sec-details">
-    <div class="sec-h">
+    <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">5</span>
       <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
       <span class="sec-sub-label">— Optional</span>
@@ -572,12 +573,12 @@ var SUMMARY_TEMPLATE = `
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
     <div class="td-insp-summary-row incomplete" data-field="origin" tabindex="0" role="button" aria-label="Edit origin">
-      <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
+      <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Start point</span></span>
       <span class="sr-status" data-bind="insp-sum-origin">Pending</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="destination" tabindex="0" role="button" aria-label="Edit destination">
-      <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
+      <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">End point</span></span>
       <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
       <span class="sr-edit-hint" aria-hidden="true">✎</span>
     </div>
@@ -634,71 +635,10 @@ var TD_INSPECTOR_TEMPLATE =
 // the user taps through Where/What/When/Conditions. Uses data-i18n keys
 // `designer.canvas.map.title` + `designer.canvas.map.hint` from
 // TripDesignerView.html so it can stay localized via the same walker.
-var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
-<div class="td-insp-card td-canvas-map-card" id="td-canvas-map-card">
-  <div class="td-insp-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">📍</span>
-      <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
-    </div>
-    <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
-  </div>
-  <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
-    <!-- Real-map host (loaded-route mode): when the applied route's
-         waypoints carry lat/lon and Leaflet is loaded, a live tile map
-         with the full waypoint polyline + start/end markers is rendered
-         HERE (tdTryInitCanvasRouteMap). The SVG layer below is the
-         no-tiles / no-coords fallback — exactly one of them is visible
-         at a time. Hidden by default. -->
-    <div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>
-    <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
-    <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
-         drawn from the applied route's waypoints (viewBox 0 0 100 100,
-         preserveAspectRatio="none" so it stretches to the card). Hidden
-         until a route is applied; tdRefreshCanvasMapPreview builds the
-         path from lat/lon bounds. -->
-    <svg class="td-map-route" id="td-canvas-map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
-      <path class="td-map-route-line" id="td-canvas-map-route-line" d="" />
-      <circle class="td-map-route-dot td-map-route-start" id="td-canvas-map-route-start" cx="0" cy="0" r="3" />
-      <circle class="td-map-route-dot td-map-route-end" id="td-canvas-map-route-end" cx="0" cy="0" r="3" />
-    </svg>
-    <!-- Empty-state guidance: shown until an origin is set, then hidden.
-         Explains what appears (route line, origin/destination pins) so the
-         placeholder reads as a live preview waiting for input, not a
-         broken tile. tdRefreshCanvasMapPreview toggles it. -->
-    <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty">
-      <span class="td-map-empty-ico" aria-hidden="true">🗺️</span>
-      <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
-      <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>
-      <span class="td-map-empty-list" aria-hidden="true">
-        <span>📍 <span data-i18n="designer.canvas.map.empty.origin">Origin pin</span></span>
-        <span>➖ <span data-i18n="designer.canvas.map.empty.route">Route line</span></span>
-        <span>🏁 <span data-i18n="designer.canvas.map.empty.dest">Destination pin</span></span>
-      </span>
-    </div>
-    <div class="map-overlay">
-      <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
-      <span data-bind="canvas-map-coords">—</span>
-    </div>
-  </div>
-  <!-- Saved-route mode: when a route is applied, this card ALSO shows the
-       route's identity + stats under the map (name, activity, start → end
-       path, distance · duration · ascent · stops) — ONE card for both
-       surfaces instead of a separate Route details card (user request).
-       Filled by tdRefreshRouteDetailsCard; hidden until a route applies. -->
-  <div class="td-canvas-route-details" id="td-canvas-route-details" hidden>
-    <div class="td-route-details-name" id="td-route-details-name"></div>
-    <div class="td-route-details-act" id="td-route-details-act"></div>
-    <div class="td-route-details-path" id="td-route-details-path"></div>
-    <div class="td-route-details-grid">
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.distance">Distance</span><span class="rd-val" data-bind="rd-dist"></span></div>
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.duration">Duration</span><span class="rd-val" data-bind="rd-dur"></span></div>
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
-      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.stops">Stops</span><span class="rd-val" data-bind="rd-stops"></span></div>
-    </div>
-  </div>
-</div>
-`;
+var MAP_PREVIEW_CANVAS_PLACEHOLDER =
+  (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE)
+    ? window.TripMapPreviewCard.TEMPLATE
+    : '';
 
 // Root template — header + canvas map placeholder + 4 sections, wrapped in view container.
 // Trip Summary card (canvas-side mirror of the inspector-side summary).
@@ -2572,6 +2512,15 @@ function globalMountTripDesignerView(canvasEl, props) {
   }
   canvasEl.innerHTML = localized;
 
+  // Navigation transition (user request): entering the Trip Designer
+  // derives its direction from the previous mode — deployed → back (slide
+  // in from the left), dashboard → forward (slide in from the right).
+  try {
+    if (typeof window.globalAnimateCanvasEnter === 'function') {
+      window.globalAnimateCanvasEnter();
+    }
+  } catch (_) { /* best-effort */ }
+
   // The inline canonical pickers (Trip Start Date/Time + Duration) are
   // The Start/End range picker is mounted lazily by tdWireRangePicker when
   // the 📐 pill is tapped — nothing to wire at mount time.
@@ -2967,8 +2916,18 @@ function tdWireHeader(canvasEl) {
     if (typeof window !== 'undefined' && window.globalShowToast &&
         typeof window.globalShowToast === 'function') {
       try {
-        window.globalShowToast('Trip created! ' + (state.activity || 'Adventure') + ' in ' + (state.origin || 'the wild') + ' — ' + state.durationDays + 'd', 'success');
+        var deployMsg = tdResolveBadgeText('designer.deploy.toast',
+          'Trip created! Opening your trip — {activity} in {origin}, {days}d')
+          .replace('{activity}', state.activity || 'Adventure')
+          .replace('{origin}', state.origin || 'the wild')
+          .replace('{days}', String(state.durationDays));
+        window.globalShowToast(deployMsg, 'success');
       } catch (_) {}
+      // Post-create handoff: the toast announces the trip is ready and the
+      // mode flip below is the REAL navigation — deployed mode mounts
+      // ActiveTripView, which reads DESIGNER_DRAFT_KEY. The "Opening your
+      // trip" phrasing primes the user for the view swap so the transition
+      // doesn't read as "the form vanished".
     }
     // Flip to deployed mode (cyan).
     if (typeof window !== 'undefined' && window.globalShellMode &&
@@ -3165,7 +3124,7 @@ function tdRenderLocationPills(canvasEl, state) {
       originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
       pillOrigin.classList.add('filled');
     } else {
-      originText.textContent = tdResolveBadgeText('designer.where.origin.empty', 'Set starting point');
+      originText.textContent = tdResolveBadgeText('designer.where.origin.empty', 'Set start point');
       pillOrigin.classList.remove('filled');
     }
   }
@@ -3181,7 +3140,7 @@ function tdRenderLocationPills(canvasEl, state) {
       destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
       pillDest.classList.add('filled');
     } else {
-      destText.textContent = tdResolveBadgeText('designer.where.dest.empty', 'Add destination (optional)');
+      destText.textContent = tdResolveBadgeText('designer.where.dest.empty', 'Add end point (optional)');
       pillDest.classList.remove('filled');
     }
   }
@@ -3233,7 +3192,7 @@ function tdAddExtraDestination(canvasEl) {
   var stopLabel = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(idx));
   var removeStopLabel = tdResolveBadgeText('designer.where.stop.remove', 'Remove stop');
   pill.innerHTML =
-    '<span class="td-pill-ico" aria-hidden="true">📍</span>' +
+    '<span class="td-pill-ico" aria-hidden="true">⚑</span>' +
     '<span class="td-pill-text">' + stopLabel + '</span>' +
     '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
     '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
@@ -3344,7 +3303,7 @@ function tdWireLocationPills(canvasEl) {
   // Destination pill: tap to open picker.
   var destPill = canvasEl.querySelector('#td-pill-dest');
   if (destPill) {
-    destPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.aria', 'Set destination location'));
+    destPill.setAttribute('aria-label', tdResolveBadgeText('designer.where.dest.aria', 'Set end point'));
     destPill.addEventListener('click', function () {
       if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
     });
@@ -3364,7 +3323,14 @@ function tdWireAddStop(canvasEl) {
   var addStopBtn = canvasEl.querySelector('#td-add-stop');
   if (addStopBtn) {
     addStopBtn.addEventListener('click', function () {
-      tdAddExtraDestination(canvasEl);
+      // Add-stop flow (user request): the trigger opens the Set-stop
+      // location picker for the NEXT stop slot instead of appending an
+      // empty pill. The pill only materializes once a valid location is
+      // confirmed (tdSetField creates it on apply), so the WHERE section
+      // never shows a dangling empty stop.
+      var container = canvasEl.querySelector('#td-extra-dests');
+      var childCount = (container && ((container.children && container.children.length) || (container._children && container._children.length) || 0)) || 0;
+      tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));
     });
   }
 }
@@ -3647,8 +3613,9 @@ function tdApplyRoute(canvasEl, route) {
 
 /** Clear the applied route: restore the pills chain + Load trigger + stops
  *  hint, hide the chip + the map card's saved-route details + map route
- *  layer, drop route state. The chain values (origin/stops/end) stay —
- *  they are the trip's data now. */
+ *  layer, drop route state. Per user request, canceling a loaded route
+ *  ALSO clears the location chain it filled — start/destination pills and
+ *  any extra stops are reset to their empty placeholders. */
 function tdClearRoute(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
@@ -3657,6 +3624,17 @@ function tdClearRoute(canvasEl) {
   if (state) {
     state.routeId = '';
     state.routeName = '';
+    // User request: the route's data was the origin/stops/end — canceling
+    // it must not leave stale locations in the pills.
+    state.origin = '';
+    state.originName = '';
+    state.originLat = null;
+    state.originLon = null;
+    state.destination = '';
+    state.destinationName = '';
+    state.destinationLat = null;
+    state.destinationLon = null;
+    state.destinations = [];
   }
   var chain = canvasEl.querySelector('#td-route-chain');
   if (chain) chain.hidden = false;
@@ -3670,6 +3648,22 @@ function tdClearRoute(canvasEl) {
   if (details) details.hidden = true;
   var routeSvg = canvasEl.querySelector('#td-canvas-map-route');
   if (routeSvg) routeSvg.hidden = true;
+  // Clear any materialized extra-stop pills + reset the hidden inputs so
+  // the pills return to their empty placeholders (user request).
+  var extraContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraContainer) {
+    if (typeof extraContainer.replaceChildren === 'function') {
+      extraContainer.replaceChildren();
+    } else {
+      try { while (extraContainer.firstChild) extraContainer.removeChild(extraContainer.firstChild); } catch (_) {}
+      if (extraContainer._children) extraContainer._children.length = 0; // test sandbox
+    }
+  }
+  var originInput = canvasEl.querySelector('#td-origin');
+  if (originInput) originInput.value = '';
+  var destInput = canvasEl.querySelector('#td-dest');
+  if (destInput) destInput.value = '';
+  if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
   tdCloseRoutePicker(canvasEl);
   tdRefreshCompletion(canvasEl, state);
   if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
@@ -3718,20 +3712,12 @@ function tdRefreshRouteDetailsCard(canvasEl, route) {
       ascentEl.hidden = ascentTxt === '0 m';
     }
   }
-  // (2) Map card saved-route mode.
-  var details = canvasEl.querySelector('#td-canvas-route-details');
-  if (!details) return;
-  details.hidden = false;
-  set(details, '#td-route-details-name', route.name || 'Untitled Route');
-  set(details, '#td-route-details-act', meta.ico + ' ' + meta.label);
-  set(details, '#td-route-details-path',
-    (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
-  set(details, '[data-bind="rd-dist"]', distTxt);
-  set(details, '[data-bind="rd-dur"]', durTxt);
-  set(details, '[data-bind="rd-ascent"]', ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m');
-  set(details, '[data-bind="rd-stops"]', String(stops));
+  // (2) Map card saved-route mode — delegated to the shared module so
+  // the route-details strip is the same surface in both hosts.
+  if (typeof window !== 'undefined' && window.TripMapPreviewCard) {
+    try { window.TripMapPreviewCard.refreshRouteDetails(canvasEl, route); } catch (_) {}
+  }
 }
-
 /** Escalate a route to the full MapPanel for editing (drill-in). Opens the
  *  sheet FULL directly with the loaded route in edit mode: opts.fullscreen
  *  forces the .rail-sheet-wrapper.fullscreen class (MapPanel syncs its
@@ -3777,6 +3763,28 @@ function tdWireRouteBar(canvasEl) {
   if (openBtn) {
     openBtn.addEventListener('click', function () {
       tdOpenRoutePicker(canvasEl);
+    });
+  }
+  // Trip Map Preview expand (⛶): open the applied route in the full
+  // MapPanel as a READ-ONLY drill-in (read mode/quick mode — user request).
+  // The route stays uneditable here; editing happens via the route picker's
+  // ✎ which reuses tdOpenRouteInMap.
+  var mapExpandBtn = canvasEl.querySelector('#td-canvas-map-expand');
+  if (mapExpandBtn) {
+    mapExpandBtn.addEventListener('click', function () {
+      var route = canvasEl._tdRoute;
+      if (!route || !window.globalRightInspector
+          || typeof window.globalRightInspector.mountPanel !== 'function') return;
+      try {
+        window.globalRightInspector.mountPanel('map', {
+          routeId: route.id,
+          routeName: route.name || '',
+          waypoints: route.waypoints || [],
+          transportMode: route.transportMode || 'walk',
+          routeFeature: route.routeFeature || null,
+          readOnly: true
+        }, { push: true, fullscreen: true });
+      } catch (_) {}
     });
   }
   // Tapping the applied chip re-opens the saved-routes drawer (swap
@@ -3872,9 +3880,9 @@ function _tdBuildLocationPickerHtml(field) {
   var isOrigin = field === 'origin';
   var isDest = field === 'destination';
   var title = isOrigin
-    ? tdResolveBadgeText('designer.picker.origin.title', 'Set starting point')
+    ? tdResolveBadgeText('designer.picker.origin.title', 'Set start point')
     : (isDest
-      ? tdResolveBadgeText('designer.picker.dest.title', 'Set destination')
+      ? tdResolveBadgeText('designer.picker.dest.title', 'Set end point')
       : tdResolveBadgeText('designer.picker.stop.title', 'Set stop'));
   var icon = isOrigin ? '📍' : (isDest ? '🏁' : '🛤️');
   var sub = isOrigin
@@ -5739,6 +5747,20 @@ function tdSetField(canvasEl, field, value) {
     else if (field === 'destination') inputId = '#td-dest';
     else inputId = '#td-dest-extra-' + field.replace('destination-', '');
 
+    // Add-stop flow: materialize the stop pill only when a location value
+    // is actually being set (the trigger opens the picker instead of
+    // appending an empty pill — the pill is created here on apply). The
+    // guard is STATE-based (destinations array), not DOM-based: the
+    // sandbox's appendChild isn't visible to querySelector, and the route
+    // apply path calls tdAddExtraDestination first — a DOM check would
+    // double-add. As long as the slot already exists in the array the
+    // pill was (or will be) created by its own tdAddExtraDestination call.
+    if (isExtraDest) {
+      var matIdx = parseInt(field.replace('destination-', ''), 10) - 1;
+      var alreadyTracked = !!(state.destinations && matIdx >= 0 && matIdx < state.destinations.length);
+      if (!alreadyTracked) tdAddExtraDestination(canvasEl);
+    }
+
     var input = canvasEl.querySelector(inputId);
     if (input) {
       // Prefer the display-friendly name over raw coordinates.
@@ -6554,94 +6576,16 @@ function tdScheduleInspectorRefresh(canvasEl) {
 // coords, hint) when origin changes. Mirrors the inspector-side
 // map-preview update in tdRefreshInspector.
 function tdRefreshCanvasMapPreview(canvasEl, state) {
+  // Delegates to the shared TripMapPreviewCard module (extracted for
+  // reuse in ActiveTripView). The module owns the empty-state / origin-
+  // pin / loaded-route SVG + Leaflet layers; this wrapper keeps the
+  // designer's public function name + call sites stable.
   if (!canvasEl || !state) return;
-  // Query by id (same pattern as the env card's #td-canvas-env) so the
-  // sandboxed test DOM resolves it too.
-  var mapCard = canvasEl.querySelector('#td-canvas-map-card');
-  if (!mapCard) return;
-  var pill = mapCard.querySelector('[data-bind="canvas-map-pill"]');
-  var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
-  var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
-  var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
-  // Loaded-route layer: a normalized SVG polyline + start/end dots drawn
-  // from the applied route's waypoints (viewBox 0 0 100 100). Hidden until
-  // a route is applied; the empty-state layer hides too (origin is set).
-  var routeSvg = mapCard.querySelector('#td-canvas-map-route');
-  var routeLine = mapCard.querySelector('#td-canvas-map-route-line');
-  var routeStart = mapCard.querySelector('#td-canvas-map-route-start');
-  var routeEnd = mapCard.querySelector('#td-canvas-map-route-end');
-  var route = canvasEl._tdRoute;
-  var routePts = route && Array.isArray(route.waypoints) && route.waypoints.length >= 2
-    ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
-    : [];
-  // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
-  // start/end markers via tdTryInitCanvasRouteMap); the SVG layer below is
-  // only the no-tiles / no-coords fallback. Teardown for the no-route case
-  // happens inside the same helper (route null → host hidden, map removed).
-  var liveMap = tdTryInitCanvasRouteMap(canvasEl, route);
-  if (route && routePts.length >= 2) {
-    if (liveMap) {
-      // Real map showing — hide the SVG fallback layer (the map's own
-      // 📍/🏁 markers carry the start/end role). The decorative pin is
-      // hidden below for BOTH branches: the SVG dots replace it in the
-      // fallback, and applying a route after a manual origin set must
-      // never leave it overlapping the route line.
-      if (routeSvg) routeSvg.hidden = true;
-    } else {
-      // Normalize waypoints into the 100×100 viewBox with a small inset pad.
-      var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-      for (var wi = 0; wi < routePts.length; wi++) {
-        if (routePts[wi].lat < minLat) minLat = routePts[wi].lat;
-        if (routePts[wi].lat > maxLat) maxLat = routePts[wi].lat;
-        if (routePts[wi].lon < minLon) minLon = routePts[wi].lon;
-        if (routePts[wi].lon > maxLon) maxLon = routePts[wi].lon;
-      }
-      var spanLat = (maxLat - minLat) || 0.0001;
-      var spanLon = (maxLon - minLon) || 0.0001;
-      var pad = 10;
-      var d = '';
-      var startXY = null;
-      var endXY = null;
-      for (var wj = 0; wj < routePts.length; wj++) {
-        var x = pad + ((routePts[wj].lon - minLon) / spanLon) * (100 - pad * 2);
-        var y = pad + ((maxLat - routePts[wj].lat) / spanLat) * (100 - pad * 2); // lat up = y down
-        d += (wj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
-        if (wj === 0) startXY = { x: x, y: y };
-        if (wj === routePts.length - 1) endXY = { x: x, y: y };
-      }
-      if (routeLine) routeLine.setAttribute('d', d);
-      if (routeStart && startXY) { routeStart.setAttribute('cx', startXY.x); routeStart.setAttribute('cy', startXY.y); }
-      if (routeEnd && endXY) { routeEnd.setAttribute('cx', endXY.x); routeEnd.setAttribute('cy', endXY.y); }
-      if (routeSvg) routeSvg.hidden = false;
-    }
-    var stops = Math.max(0, route.waypoints.length - 2);
-    var routeName = String(route.name || 'Route');
-    if (pill) pill.textContent = '🗺️ ' + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
-    if (pin) pin.style.display = 'none';
-    if (coords) coords.textContent = stops + ' stops · ' + ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0') + ' km';
-    if (hint) hint.textContent = routeName;
-  } else {
-    if (routeSvg) routeSvg.hidden = true;
-    if (state.origin) {
-      var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
-      if (pill) pill.textContent = '📍 ' + shortOrigin;
-      if (pin) pin.style.display = 'flex';
-      if (coords) coords.textContent = state.origin;
-      if (hint) hint.textContent = state.origin;
-    } else {
-      if (pill) pill.textContent = tdResolveBadgeText('designer.canvas.map.pill.set', '⏳ Set origin');
-      if (pin) pin.style.display = 'none';
-      if (coords) coords.textContent = '—';
-      if (hint) hint.textContent = tdResolveBadgeText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
-    }
-  }
-  // Empty-state guidance layer — visible only until an origin is set, so
-  // the placeholder explains what the map will show (route, pins) instead
-  // of looking broken.
-  var empty = mapCard.querySelector('#td-canvas-map-empty');
-  if (empty) empty.hidden = !!state.origin;
+  if (typeof window === 'undefined' || !window.TripMapPreviewCard) return;
+  try {
+    window.TripMapPreviewCard.refresh(canvasEl, state, canvasEl._tdRoute || null);
+  } catch (_) { /* best-effort — never break the form refresh */ }
 }
-
 /**
  * Wire section header clicks — tapping .sec-h toggles the .collapsed
  * class on the parent .td-form-section, expanding/collapsing the body.
@@ -6709,6 +6653,12 @@ function tdToggleFormSection(canvasEl, section) {
   var token = (section._tdToggleSeq || 0) + 1;
   section._tdToggleSeq = token;
   section.classList.toggle('collapsed');
+  // Keep aria-expanded in sync on the focusable header (a11y: the header
+  // is a role=button with tabindex=0, so its state must match the card).
+  var hdr = section.querySelector ? section.querySelector('.sec-h') : null;
+  if (hdr && typeof hdr.setAttribute === 'function') {
+    hdr.setAttribute('aria-expanded', section.classList.contains('collapsed') ? 'false' : 'true');
+  }
   tdRenumberSections(canvasEl);
   // The collapse transition is max-height 0.4s (+ 0.3s gap/opacity) —
   // wait for the layout to settle, then undo an anchoring jump. The timer
@@ -6749,8 +6699,22 @@ function tdWireSectionHeaders(canvasEl) {
   for (var i = 0; i < headers.length; i++) {
     var section = headers[i].closest('.td-form-section');
     (function (hdr, section) {
+      // Initial aria-expanded must match the card's collapsed class (the
+      // templates render a default; the When section mounts expanded).
+      if (typeof hdr.setAttribute === 'function') {
+        hdr.setAttribute('aria-expanded', section.classList.contains('collapsed') ? 'false' : 'true');
+      }
       hdr.addEventListener('click', function () {
         tdToggleFormSection(canvasEl, section);
+      });
+      // Keyboard toggle (a11y): the header is a role=button with
+      // tabindex=0, so Enter/Space must do what a click does. Same
+      // pattern as the presets-banner toggle and the location pills.
+      hdr.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          tdToggleFormSection(canvasEl, section);
+        }
       });
       // Whole-card toggle (collapsed only): the entire section card is a tap
       // target to expand — clicks on its padding/gap area included, not just
@@ -7159,7 +7123,7 @@ function tdRefreshInspector(canvasEl) {
     if (mapPill) mapPill.textContent = '📍 ' + state.origin.substring(0, 18);
     if (mapPin) mapPin.style.display = 'flex';
     if (mapCoords) mapCoords.textContent = state.origin;
-    if (mapZoom) mapZoom.textContent = 'Origin pinned';
+    if (mapZoom) mapZoom.textContent = 'Start point pinned';
   } else {
     if (mapPill) mapPill.textContent = '⏳ No origin';
     if (mapPin) mapPin.style.display = 'none';
@@ -8107,6 +8071,15 @@ function tdTryInitLeafletMap(rootEl, state) {
       return;
     }
     // First init — clear the decorative overlay content and create the map.
+    // If a loaded-route host map is attached to a child, tear it down
+    // cleanly first so the wipe doesn't orphan a live Leaflet instance.
+    var _routeHost = mapContainer.querySelector('#td-canvas-leaflet-host');
+    if (_routeHost && _routeHost._tdLeafletMap) {
+      try { _routeHost._tdLeafletMap.remove(); } catch (_) {}
+      _routeHost._tdLeafletMap = null;
+      _routeHost._tdLeafletPolyline = null;
+      _routeHost._tdLeafletMarkers = null;
+    }
     mapContainer.innerHTML = "";
     mapContainer.style.background = "none";
     var map = window.L.map(mapContainer, {
@@ -8151,71 +8124,12 @@ function tdTryInitLeafletMap(rootEl, state) {
  *  the decorative overlay returns. Returns true when a live map is
  *  showing (caller then hides the SVG), false otherwise. */
 function tdTryInitCanvasRouteMap(canvasEl, route) {
-  if (!canvasEl || typeof window === 'undefined' || !window.L) return false;
-  var cont = canvasEl.querySelector('#td-canvas-map-card .td-insp-map');
-  if (!cont) return false;
-  // Any container-level map (created by tdTryInitLeafletMap on a coord
-  // origin) must die on every call — the host map is the single live
-  // map for loaded-route mode, otherwise two tile layers stack.
-  if (cont._leafletMap) {
-    try { cont._leafletMap.remove(); } catch (_) {}
-    cont._leafletMap = null;
-    cont._leafletMarker = null;
-  }
-  var host = canvasEl.querySelector('#td-canvas-leaflet-host');
-  if (!host) {
-    // Edge case: a prior coord-origin init wiped the container children.
-    // Re-create the host as the first child.
-    host = document.createElement('div');
-    host.className = 'td-canvas-leaflet-host';
-    host.id = 'td-canvas-leaflet-host';
-    host.hidden = true;
-    cont.insertBefore(host, cont.firstChild);
-  }
-  var routePts = route && Array.isArray(route.waypoints)
-    ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
-    : [];
-  // Teardown — nothing to preview (no route, <2 coordinate waypoints).
-  if (routePts.length < 2) {
-    if (host._tdLeafletMap) {
-      try { host._tdLeafletMap.remove(); } catch (_) {}
-      host._tdLeafletMap = null;
-      host._tdLeafletPolyline = null;
-      host._tdLeafletMarkers = null;
-    }
-    host.hidden = true;
-    return false;
-  }
-  var latlngs = routePts.map(function (w) { return [w.lat, w.lon]; });
-  try {
-    if (!host._tdLeafletMap) {
-      host.hidden = false;
-      var map = window.L.map(host, {
-        zoomControl: false, attributionControl: true, dragging: false,
-        scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
-        keyboard: false, tap: false, touchZoom: false
-      });
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
-      var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
-      var startM = window.L.marker(latlngs[0], {
-        icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
-      }).addTo(map);
-      var endM = window.L.marker(latlngs[latlngs.length - 1], {
-        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
-      }).addTo(map);
-      host._tdLeafletMap = map;
-      host._tdLeafletPolyline = poly;
-      host._tdLeafletMarkers = [startM, endM];
-    } else {
-      // Update the existing map in place (route swap).
-      host.hidden = false;
-      host._tdLeafletPolyline.setLatLngs(latlngs);
-      host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
-      host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
-    }
-    host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: [24, 24] });
-    return true;
-  } catch (_) { /* Leaflet may not be loaded — best-effort */ return false; }
+  // Delegates to the shared TripMapPreviewCard.initRouteMap (Leaflet
+  // host init/teardown for the loaded-route polyline). Kept as a thin
+  // wrapper so the designer's call sites + tests stay stable.
+  if (typeof window === 'undefined' || !window.TripMapPreviewCard) return false;
+  try { return window.TripMapPreviewCard.initRouteMap(canvasEl, route); }
+  catch (_) { return false; }
 }
 // Best-effort probe for an OpenWeather API key (mirrors DashboardView's
 // globalHasOpenWeatherKey so the status strip's apikey chip is coherent).
@@ -8548,7 +8462,7 @@ function handleResetClick(canvasEl, btn) {
  */
 function tdRequestLocation(canvasEl, field) {
   if (typeof window === 'undefined') return;
-  var label = field === 'origin' ? 'Origin' : 'Destination';
+  var label = field === 'origin' ? 'Start point' : 'End point';
 
   // Try the geolocation path first (same pattern as globalRequestHomeLocation).
   if (typeof navigator !== 'undefined' && navigator.geolocation &&
@@ -8601,7 +8515,7 @@ function tdOpenMapLocationPicker(canvasEl, field) {
   // Guard: MapView must be available (not all envs have it).
   if (typeof window.globalOpenMapView !== 'function') {
     if (typeof window.prompt === 'function') {
-      var label = field === 'origin' ? 'Origin' : 'Destination';
+      var label = field === 'origin' ? 'Start point' : 'End point';
       var val = window.prompt(label + ' location');
       if (val) tdSetField(canvasEl, field, val);
     }

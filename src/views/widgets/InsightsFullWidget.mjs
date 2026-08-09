@@ -90,6 +90,57 @@
     return null;
   }
 
+  // ─── Demo / API-key strategy (mirrors ForecastWidget) ───────────────
+  // The advisory synthesis below is only trustworthy with live weather.
+  // When the provider key is missing (or no live data came back), label
+  // the panel honestly and offer an Add API key CTA that jumps straight
+  // to the API-key configuration (right panel).
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+    return fallback || key;
+  }
+
+  function _demoReason(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wData || !wData.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  function _demoBannerHtml(reason) {
+    if (!reason) return '';
+    var msg = reason === 'api-key'
+      ? _t('widget.forecast.demo.apiKey', 'Add an OpenWeather API key to unlock live forecasts.')
+      : _t('widget.forecast.demo.unavailable', 'Live forecast is unavailable right now. Sample data is shown.');
+    var action = reason === 'api-key'
+      ? _t('widget.forecast.demo.action.apiKey', 'Add API key')
+      : '';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
+      '<span>🎭 ' + msg + '</span>' +
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="flex-shrink:0;padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+    '</div>';
+  }
+
   function deriveAdvisories(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -231,6 +282,23 @@
         badgeEl.textContent = 'Limited data';
         badgeEl.style.color = '#fbbf24';
         badgeEl.style.background = 'rgba(245,158,11,0.12)';
+      }
+    }
+
+    // Demo/API-key strategy: honest labeling + setup CTA when the provider
+    // key is missing (or no live data came back).
+    var demoReason = _demoReason(wData);
+    if (demoReason) {
+      var demoHost = slotEl.querySelector('#at-insp-insights-list');
+      if (demoHost && demoHost.parentNode && typeof demoHost.insertAdjacentHTML === 'function') {
+        try { demoHost.insertAdjacentHTML('beforebegin', _demoBannerHtml(demoReason)); } catch (_) {}
+      }
+      var demoBtn = slotEl.querySelector('[data-wf-demo-action]');
+      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+        demoBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openApiKeys();
+        });
       }
     }
 

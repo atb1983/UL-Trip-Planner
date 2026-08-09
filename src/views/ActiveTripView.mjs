@@ -35,6 +35,10 @@
 var AT_DRAFT_KEY = 'td_shell_designer_draft';
 var AT_JOURNAL_KEY = 'td_active_trip_journal';
 var AT_CONFIRM_STATE_KEY = 'td_active_trip_confirm_state';
+// Canonical overview-section collapse persistence (mirrors the dashboard's
+// td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
+// atWireOverviewToggles on every deployed-mode mount.
+var AT_OV_COLLAPSE_KEY = 'td_at_ov_section_collapse';
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
@@ -83,15 +87,18 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Row 2: Compact subtitle pills (location · distance · elevation · duration) -->
+  <!-- Row 2: Compact stat badges (location · distance · duration · elevation).
+       Badge order mirrors the Trip Designer's hero chips + trip-preview
+       sentence (origin → distance → duration), so info reads consistently
+       across views. Empty stats are hidden entirely (no "--" badges). -->
   <div class="ha-row2">
-    <span class="ha-sm"><span class="ico">📍</span><span class="vl" data-bind="at-hero-sub">Loading trip state…</span></span>
-    <span class="ha-sep">·</span>
-    <span class="ha-sm"><span class="ico">📏</span><span class="vl" data-bind="at-hero-distance">--</span> km</span>
-    <span class="ha-sep">·</span>
-    <span class="ha-sm"><span class="ico">⛰️</span><span class="vl" data-bind="at-hero-elevation">--</span></span>
-    <span class="ha-sep">·</span>
-    <span class="ha-sm"><span class="ico">⏳</span><span class="vl" data-bind="at-hero-duration">--</span></span>
+    <span class="ha-sm ha-stat" data-stat="location"><span class="ico">📍</span><span class="vl" data-bind="at-hero-sub">Loading trip state…</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="distance" hidden><span class="ico">📏</span><span class="vl" data-bind="at-hero-distance">--</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="duration" hidden><span class="ico">⏳</span><span class="vl" data-bind="at-hero-duration">--</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="elevation" hidden><span class="ico">⛰️</span><span class="vl" data-bind="at-hero-elevation">--</span></span>
   </div>
   <!-- Row 3: Flat roadmap chips (icon + label + badge, no card body) -->
   <div class="ha-roadmap" id="at-rm-stepper">
@@ -125,6 +132,17 @@ var AT_HERO_TEMPLATE = `
       <span class="ha-sb" data-bind="rm-step-badge-summary">--</span>
     </div>
   </div>
+  <!-- Row 4: NEXT / confirm CTA — drives the confirmation state machine
+       (REVIEW N WARNINGS → CONTINUE → PACK GEAR → START TRIP, and
+       FINISH TRIP / VIEW SUMMARY once deployed/complete). The label +
+       state class are hydrated by atHydrateDeployBtn; the click behavior
+       (open the relevant panel or deploy) lives in atWireDeployBtn. -->
+  <div class="ha-deploy-row">
+    <button type="button" class="deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup">
+      <span class="deploy-icon" aria-hidden="true">→</span>
+      <span class="deploy-label">CONTINUE</span>
+    </button>
+  </div>
 </section>
 `;
 
@@ -156,27 +174,30 @@ var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-p
 // Mirrors mockup :1927–1933 — .ov-section-head "Focus" label with
 // count badge + .ov-grid 2-col container. Cards populated by widget mounts.
 var AT_FOCUS_GRID_TEMPLATE = `
-  <div class="ov-section-head" id="ov-focus-head">
-    <span class="lbl"><span class="ic" aria-hidden="true">🎯</span>Focus</span>
-    <span class="rule" aria-hidden="true"></span>
-    <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
-  </div>
-  <div class="ov-grid" id="ov-focus-grid">
-    <!-- Cards populated by WidgetRegistry → data-widget attributes -->
-    <div id="slot-insights-at" data-widget="Insights"></div>
-    <div id="slot-score-at" data-widget="Score"></div>
-    <div id="slot-today-at" data-widget="Today"></div>
-    <div id="slot-timer-at" data-widget="Timer"></div>
-    <div id="slot-pitch-at" data-widget="Pitch"></div>
-    <div id="slot-hydration-at" data-widget="Hydration"></div>
-    <div id="slot-map-at" data-widget="Map" style="display:none"></div>
-    <div id="slot-celestial-at" data-widget="Celestial" style="display:none"></div>
-    <div id="slot-debrief-at" data-widget="Debrief" style="display:none"></div>
-    <div id="slot-gearpack-at" data-widget="GearPack" class="span-2"></div>
-  </div>
-  <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
-    <span class="ov-empty-ic" aria-hidden="true">🎯</span>
-    <span class="ov-empty-txt">No focus items configured.</span>
+  <div class="ov-section" id="ov-focus-section">
+    <div class="ov-section-head" id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true">
+      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span>Focus</span>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
+      <span class="ov-chevron" aria-hidden="true">▾</span>
+    </div>
+    <div class="ov-grid" id="ov-focus-grid">
+      <!-- Cards populated by WidgetRegistry → data-widget attributes -->
+      <div id="slot-insights-at" data-widget="Insights"></div>
+      <div id="slot-score-at" data-widget="Score"></div>
+      <div id="slot-today-at" data-widget="Today"></div>
+      <div id="slot-timer-at" data-widget="Timer"></div>
+      <div id="slot-pitch-at" data-widget="Pitch"></div>
+      <div id="slot-hydration-at" data-widget="Hydration"></div>
+      <div id="slot-map-at" data-widget="Map" style="display:none"></div>
+      <div id="slot-celestial-at" data-widget="Celestial" style="display:none"></div>
+      <div id="slot-debrief-at" data-widget="Debrief" style="display:none"></div>
+      <div id="slot-gearpack-at" data-widget="GearPack" class="span-2"></div>
+    </div>
+    <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
+      <span class="ov-empty-ic" aria-hidden="true">🎯</span>
+      <span class="ov-empty-txt">No focus items configured.</span>
+    </div>
   </div>
 `;
 // ── AT-10: Everything-else section ────────────────────────────
@@ -184,27 +205,44 @@ var AT_FOCUS_GRID_TEMPLATE = `
 // a secondary grid below the Focus section. Hosts remaining widgets
 // that don't fit in the Focus grid.
 var AT_SECONDARY_GRID_TEMPLATE = `
-  <div class="ov-section-head" id="ov-secondary-head">
-    <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
-    <span class="rule" aria-hidden="true"></span>
-    <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">—</span>
-  </div>
-  <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
-    <!-- Secondary cards populated by WidgetRegistry -->
-    <div id="slot-weather-at" data-widget="Weather"></div>
-    <div id="slot-lunar-at" data-widget="Lunar"></div>
-    <div id="slot-trends-at" data-widget="Trends"></div>
-    <div id="slot-advice-at" data-widget="Advice"></div>
-    <div id="slot-mission-tips-at" data-widget="MissionTips"></div>
-  </div>
-  <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
-    <span class="ov-empty-ic" aria-hidden="true">📋</span>
-    <span class="ov-empty-txt">No additional items configured.</span>
+  <div class="ov-section" id="ov-secondary-section">
+    <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
+      <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">—</span>
+      <span class="ov-chevron" aria-hidden="true">▾</span>
+    </div>
+    <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
+      <!-- Secondary cards populated by WidgetRegistry -->
+      <div id="slot-weather-at" data-widget="Weather"></div>
+      <div id="slot-lunar-at" data-widget="Lunar"></div>
+      <div id="slot-trends-at" data-widget="Trends"></div>
+      <div id="slot-advice-at" data-widget="Advice"></div>
+      <div id="slot-mission-tips-at" data-widget="MissionTips"></div>
+    </div>
+    <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
+      <span class="ov-empty-ic" aria-hidden="true">📋</span>
+      <span class="ov-empty-txt">No additional items configured.</span>
+    </div>
   </div>
 `;
 // 2-column grid: hero full-width above, card grid + side panel below.
 var AT_CANVAS_TEMPLATE =
-  '<div class="at-canvas-head"><h2 class="at-canvas-title">Active Trip</h2></div>' +
+  // Canvas head carries the same back-navigation badges as the Trip Designer:
+  // ← Dashboard returns to the dashboard; ✏️ Trip Designer re-opens the form
+  // for editing. Both flip globalShellMode so the owning view re-mounts.
+  // TODO-item: the ⚙️ Customize canvas-tools bar is reused here — the SAME
+  // .ul-cta button + globalOpenDashboardCustomize popover the dashboard
+  // uses (generalized to resolve the ov-* grids when deployed). Wiring in
+  // atWireCanvasHead; arrangement applied by globalArrangeActiveTripWidgets.
+  '<div class="at-canvas-head">' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" aria-label="Back to Dashboard">← Dashboard</button>' +
+    '<h2 class="at-canvas-title">Active Trip</h2>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-designer" id="at-btn-back-designer" aria-label="Edit this trip in the Trip Designer">✏️ Trip Designer</button>' +
+    '<span class="at-canvas-tools" id="at-canvas-tools">' +
+      '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm" id="at-btn-customize" aria-label="Customize trip widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>' +
+    '</span>' +
+  '</div>' +
   AT_HERO_TEMPLATE +
   '<div class="at-canvas-grid" id="at-canvas-grid">' +
     '<div class="at-canvas-main" id="at-canvas-main">' +
@@ -216,13 +254,25 @@ var AT_CANVAS_TEMPLATE =
       AT_BRIEFING_TEMPLATE +
     '</div>' +
     '<div class="at-canvas-side" id="at-canvas-side">' +
-      '<div class="at-side-panel" style="border-top:3px solid #06b6d4;">' +
+      // Shared Trip Map Preview card (window.TripMapPreviewCard — loaded
+      // before this module in index-shell.html). Same surface as the Trip
+      // Designer's canvas-side card; atRefreshTripMapPreview hydrates it
+      // from the draft + the route referenced by draft.routeId. Its CSS
+      // (.td-canvas-map-card & friends) lives in TripDesignerView.html,
+      // which is always included in index-shell.html, so both hosts get
+      // identical styling without a second copy.
+      (typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
+        ? window.TripMapPreviewCard.TEMPLATE : '') +
+      // Briefing side panel — TODO-item polish: hardcoded hex top border
+      // + inline copy styles moved to token classes (.at-side-briefing*);
+      // the badge gets the mode-chroma treatment with a live pulse dot.
+      '<div class="at-side-panel at-side-briefing">' +
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
-          '<span class="at-side-badge">Active</span>' +
+          '<span class="at-side-badge active"><span class="dot" aria-hidden="true"></span> Active</span>' +
         '</div>' +
-        '<div id="at-side-briefing-content" style="font-size:12px;line-height:1.6;color:#cbd5e1;">' +
-          '<p style="margin-bottom:10px;color:#94a3b8;">Select a panel from the sidebar to view details.</p>' +
+        '<div class="at-side-briefing-copy" id="at-side-briefing-content">' +
+          '<p class="at-side-briefing-hint">Select a panel from the sidebar to view details.</p>' +
         '</div>' +
         '<div id="at-canvas-inspector"></div>' +
       '</div>' +
@@ -232,10 +282,14 @@ var AT_CANVAS_TEMPLATE =
       '<div class="at-side-card" id="at-side-gear-category" style="margin-top:12px;border-top:3px solid var(--warning,#f59e0b);display:none;">' +
         '<div id="at-side-category-content"></div>' +
       '</div>' +
-      '<div class="at-side-legend" id="at-side-gear-legend" style="display:none;">' +
-        '<span><span class="gp-legend-dot" style="background:#fca5a5;"></span> Must-pack</span>' +
-        '<span><span class="gp-legend-dot" style="background:#67e8f9;"></span> Auto</span>' +
-        '<span style="font-size:7px;opacity:0.6;">Tap ⓘ to detail</span>' +
+      // Gear legend — TODO-item fix: this used to render as an unstyled
+      // raw-string run ("Must-packAutoTap ⓘ…"). Colors + layout now live
+      // in .at-side-legend / .gp-legend-dot CSS; hidden via the .on class
+      // (atMount flips it when the GearPack widget is in the profile).
+      '<div class="at-side-legend" id="at-side-gear-legend">' +
+        '<span><span class="gp-legend-dot must" aria-hidden="true"></span> Must-pack</span>' +
+        '<span><span class="gp-legend-dot auto" aria-hidden="true"></span> Auto</span>' +
+        '<span class="legend-hint">Tap ⓘ to detail</span>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -696,39 +750,44 @@ function atDeriveAdvisories(draft) {
       var result = LE.prepare(weather, context);
       if (result) {
         var serviceAdvisories = [
-          { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.' },
-          { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions' },
-          { icon: '🌡', title: 'Temperature: ' + (result.minTemp || targetTemp) + '°C', sub: result.sleepTxt || 'Comfortable' },
+          { icon: result.weatherIcon || '⚠️', title: (result.weatherTooltip || '').split('\n')[0] || 'Weather advisory', sub: result.advice || 'See full weather card for details.', severity: intensity === 'high' ? 'high' : 'med' },
+          { icon: '👕', title: result.clothing || 'Standard layers', sub: result.clothingReason || 'standard conditions', severity: 'med' },
+          { icon: '🌡', title: 'Temperature: ' + (result.minTemp || targetTemp) + '°C', sub: result.sleepTxt || 'Comfortable', severity: 'med' },
         ];
         return serviceAdvisories.slice(0, 3);
       }
     } catch (_) { /* LogisticsEvaluator call failed — fall through to heuristics */ }
   }
 
-  // Fallback: deterministic heuristics (pre-P6.1 honest MVP).
+  // Fallback: deterministic heuristics (pre-P6.1 honest MVP). Severity is
+  // explicit per bullet so the NEXT/confirm deploy button + hero warning
+  // teaser can count warnings (high/med) without re-guessing from icons.
   const out = [];
   if (intensity === 'high') {
-    out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.' });
+    out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.', severity: 'high' });
   } else if (intensity === 'low') {
-    out.push({ icon: '🌤', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.' });
+    out.push({ icon: '🌤', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.', severity: 'low' });
   } else {
-    out.push({ icon: '🌬️', title: 'Moderate winds forecast', sub: '20–28 km/h expected. Plan for exposed ridge crossings.' });
+    out.push({ icon: '🌬️', title: 'Moderate winds forecast', sub: '20–28 km/h expected. Plan for exposed ridge crossings.', severity: 'med' });
   }
 
   if (month && (month === 12 || month <= 2)) {
-    out.push({ icon: '⚠️', title: 'Black-ice risk on trail', sub: 'Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.' });
+    out.push({ icon: '⚠️', title: 'Black-ice risk on trail', sub: 'Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.', severity: 'high' });
   } else if (month && (month >= 3 && month <= 5)) {
-    out.push({ icon: '🌊', title: 'Spring runoff — high creek crossings', sub: 'Snowmelt + rain means water levels peak mid-afternoon. Cross early.' });
+    out.push({ icon: '🌊', title: 'Spring runoff — high creek crossings', sub: 'Snowmelt + rain means water levels peak mid-afternoon. Cross early.', severity: 'med' });
   } else if (duration >= 4) {
-    out.push({ icon: '❄️', title: 'Multi-day cold snap Sat/Sun', sub: 'Pack 20°F quilt + insulated jacket + warm hat.' });
+    // severity 'high' matches atHydrateInsightsCard's icon regex
+    // (/🚩|⚠️|❄️|🐻/ → high) so the same advisory reads consistently
+    // across the insights card and the NEXT-button warning count.
+    out.push({ icon: '❄️', title: 'Multi-day cold snap Sat/Sun', sub: 'Pack 20°F quilt + insulated jacket + warm hat.', severity: 'high' });
   }
 
   if (crew === 'team' || crew === 'group') {
-    out.push({ icon: '🐻', title: 'Bear canister required', sub: 'Group size triggers zone-B canister rules. Bearikade Weekender 700g recommended.' });
+    out.push({ icon: '🐻', title: 'Bear canister required', sub: 'Group size triggers zone-B canister rules. Bearikade Weekender 700g recommended.', severity: 'high' });
   }
 
   while (out.length < 3) {
-    out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.' });
+    out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.', severity: 'low' });
   }
   return out.slice(0, 3);
 }
@@ -957,6 +1016,135 @@ function atWireJournalSidebar() {
 // atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
 // (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
 // CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
+// ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
+// Mirrors TripDesignerView's td-btn-back wiring: clicking flips
+// globalShellMode so the owning view re-mounts. Guarded against double
+// wiring on mode transitions (same pattern as atWireHeaderMore).
+function atWireCanvasHead(canvas) {
+  if (!canvas) return;
+  var dashBtn = canvas.querySelector('#at-btn-back-dashboard');
+  if (dashBtn && dashBtn.getAttribute('data-wired-head') === null &&
+      typeof dashBtn.addEventListener === 'function') {
+    dashBtn.setAttribute('data-wired-head', '');
+    dashBtn.addEventListener('click', function () {
+      try {
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('dashboard');
+        }
+      } catch (_) { /* defensive — never break nav on shellMode absence */ }
+    });
+  }
+  var designerBtn = canvas.querySelector('#at-btn-back-designer');
+  if (designerBtn && designerBtn.getAttribute('data-wired-head') === null &&
+      typeof designerBtn.addEventListener === 'function') {
+    designerBtn.setAttribute('data-wired-head', '');
+    designerBtn.addEventListener('click', function () {
+      try {
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+        }
+      } catch (_) { /* defensive */ }
+    });
+  }
+  // ⚙️ Customize — reuses the dashboard's globalOpenDashboardCustomize
+  // popover (generalized to resolve the ov-* grids in deployed mode).
+  var custBtn = canvas.querySelector('#at-btn-customize');
+  if (custBtn && custBtn.getAttribute('data-wired-head') === null &&
+      typeof custBtn.addEventListener === 'function') {
+    custBtn.setAttribute('data-wired-head', '');
+    custBtn.addEventListener('click', function () {
+      try {
+        if (typeof window.globalOpenDashboardCustomize === 'function') {
+          window.globalOpenDashboardCustomize(custBtn);
+        }
+      } catch (_) { /* defensive */ }
+    });
+  }
+}
+
+// ── AT customize: apply persisted widget visibility + order ──────────
+// Mirrors globalArrangeDashboardWidgets for the active-trip grids
+// (#ov-focus-grid / #ov-secondary-grid) so the shared ⚙️ Customize
+// popover works on the Active Trip too. Only overrides a slot's display
+// when the user has an explicit td_widget_visibility entry (absent keys
+// keep the template default — e.g. map/celestial/debrief start hidden),
+// then re-applies the shared td_widget_order for AT slots (dashboard
+// slot ids in the shared key are ignored here; _commitReorder in
+// DashboardCustomizeMenu merges so neither view wipes the other's order).
+// Safe no-op when the ov grids aren't mounted (dashboard mode, tests
+// without a DOM).
+function globalArrangeActiveTripWidgets() {
+  if (typeof document === 'undefined') return;
+  var focusGrid = document.getElementById('ov-focus-grid');
+  var secGrid = document.getElementById('ov-secondary-grid');
+  if (!focusGrid || !secGrid) return;
+
+  var vis = {};
+  try {
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.load === 'function') {
+      vis = window.WidgetPersistence.load();
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      if (raw) vis = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+
+  var order = [];
+  try {
+    if (typeof window !== 'undefined' && window.WidgetPersistence &&
+        typeof window.WidgetPersistence.loadOrder === 'function') {
+      var o = window.WidgetPersistence.loadOrder();
+      if (Array.isArray(o)) order = o;
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var oraw = window.localStorage.getItem('td_widget_order');
+      if (oraw) {
+        var p = JSON.parse(oraw);
+        if (Array.isArray(p)) order = p;
+      }
+    }
+  } catch (_) {}
+
+  var grids = [focusGrid, secGrid];
+  for (var g = 0; g < grids.length; g++) {
+    var grid = grids[g];
+    if (!grid || typeof grid.querySelectorAll !== 'function') continue;
+    var slots = grid.querySelectorAll('[data-widget]');
+    if (!slots || !slots.length) continue;
+    var byId = {};
+    var domOrder = [];
+    for (var i = 0; i < slots.length; i++) {
+      if (!slots[i] || !slots[i].id) continue;
+      byId[slots[i].id] = slots[i];
+      domOrder.push(slots[i].id);
+    }
+    // 1) Apply explicit visibility preferences (absent key = template default).
+    for (var id in byId) {
+      if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
+      var slot = byId[id];
+      if (!slot.style) continue;
+      if (vis[id] === false) slot.style.display = 'none';
+      else if (vis[id] === true) slot.style.display = '';
+    }
+    // 2) Re-apply the shared order — this view's slots in persisted order
+    //    first, then any unlisted slots in their natural DOM order.
+    var inOrder = [];
+    for (var oi = 0; oi < order.length; oi++) {
+      if (byId[order[oi]] && inOrder.indexOf(order[oi]) === -1) inOrder.push(order[oi]);
+    }
+    var remaining = [];
+    for (var di = 0; di < domOrder.length; di++) {
+      if (inOrder.indexOf(domOrder[di]) === -1) remaining.push(domOrder[di]);
+    }
+    var orderedIds = inOrder.concat(remaining);
+    if (orderedIds.length > 1 && typeof grid.appendChild === 'function') {
+      for (var k = 0; k < orderedIds.length; k++) {
+        grid.appendChild(byId[orderedIds[k]]); // appendChild moves the node
+      }
+    }
+  }
+}
+
 // ── Header more-menu wiring ──────────────────────────────────────────
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
 var _atMoreDocHandler = null;
@@ -1224,8 +1412,19 @@ function atWireDeployBtn(canvas) {
         try { window.globalShowToast('Summary', 'Trip summary ready — export coming soon.'); } catch (_) {}
       }
     } else {
-      // Pre-deploy: use the sub-state machine.
-      if (!cs.weatherConfirmed && (cs.tripWarnings || {}).high > 0) {
+      // Pre-deploy: use the sub-state machine. Warnings are counted from
+      // atDeriveAdvisories (severity high/med) — same source as the
+      // hydrate path, so the button's label and click behavior agree.
+      var _warnCount = 0;
+      try {
+        var _adv = atDeriveAdvisories(atReadTripDraft());
+        if (_adv && _adv.length) {
+          for (var _w = 0; _w < _adv.length; _w++) {
+            if (_adv[_w].severity === 'high' || _adv[_w].severity === 'med') _warnCount++;
+          }
+        }
+      } catch (_) {}
+      if (!cs.weatherConfirmed && _warnCount > 0) {
         // Warnings present → scroll to insights/advisory.
         if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
         var acP = document.querySelector('#slot-insights-at');
@@ -2014,6 +2213,95 @@ function atWireHeaderWeather(canvas) {
 }
 
 
+// ── Overview-section canonical hide/show toggles ──────────────────────
+// Mirrors the dashboard's .dw-section-head collapse: click the head to
+// collapse/expand the section's widget grid, persist under a namespaced
+// key (td_at_ov_section_collapse), keep aria-expanded + title in sync.
+// Wired on every deployed-mode mount (fresh canvas nodes each time, so
+// the data-ov-collapse-wired guard is defensive against double calls).
+function atWireOverviewToggles(canvas) {
+  if (!canvas || typeof window === 'undefined') return;
+  var collapsed = { focus: false, secondary: false };
+  try {
+    if (window.localStorage) {
+      var raw = window.localStorage.getItem(AT_OV_COLLAPSE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          collapsed.focus = !!parsed.focus;
+          collapsed.secondary = !!parsed.secondary;
+        }
+      }
+    }
+  } catch (_) { /* best-effort */ }
+
+  var sections = [
+    { headId: 'ov-focus-head', wrapId: 'ov-focus-section', key: 'focus' },
+    { headId: 'ov-secondary-head', wrapId: 'ov-secondary-section', key: 'secondary' }
+  ];
+  for (var si = 0; si < sections.length; si++) {
+    var cfg = sections[si];
+    var head = canvas.querySelector('#' + cfg.headId);
+    var wrap = canvas.querySelector('#' + cfg.wrapId);
+    if (!head || !wrap) continue;
+    // aria-expanded lives on the head (the role=button control); the wrap
+    // carries only the visual .collapsed state.
+    if (collapsed[cfg.key]) {
+      wrap.classList.add('collapsed');
+      head.setAttribute('aria-expanded', 'false');
+    } else {
+      head.setAttribute('aria-expanded', 'true');
+    }
+    if (head.dataset.ovCollapseWired) continue;
+    head.dataset.ovCollapseWired = 'true';
+    // NOTE: capture head/wrap/canvas refs in the IIFE — the loop uses var,
+    // so bare references would all resolve to the LAST section at click time.
+    head.addEventListener('click', function (cfgRef, headRef, wrapRef, canvasRef) {
+      return function () {
+        var isNowCollapsed = !wrapRef.classList.contains('collapsed');
+        wrapRef.classList.toggle('collapsed');
+        headRef.setAttribute('aria-expanded', isNowCollapsed ? 'false' : 'true');
+        // Count hidden widgets from the LIVE slots (the cnt badge is only
+        // bound on the dashboard — AT never populates it, so parseInt('—')
+        // would always report "0 widgets hidden").
+        var n = 0;
+        try {
+          var slots = wrapRef.querySelectorAll('[data-widget]');
+          for (var si2 = 0; si2 < slots.length; si2++) {
+            var slotEl = slots[si2];
+            if (!slotEl) continue;
+            var hidden = false;
+            try {
+              hidden = slotEl.style && slotEl.style.display === 'none';
+            } catch (_) { /* best-effort */ }
+            if (!hidden) n++;
+          }
+        } catch (_) { /* best-effort */ }
+        headRef.title = isNowCollapsed
+          ? (n + ' widget' + (n !== 1 ? 's' : '') + ' hidden — click to expand')
+          : 'Click to collapse this section';
+        collapsed[cfgRef.key] = isNowCollapsed;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(AT_OV_COLLAPSE_KEY, JSON.stringify(collapsed));
+          }
+        } catch (_) { /* best-effort */ }
+      };
+    }(cfg, head, wrap, canvas));
+    // Keyboard support: the head is a role="button" custom control.
+    head.addEventListener('keydown', function (headRef) {
+      return function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (typeof e.target.click === 'function') e.target.click();
+          else if (headRef && typeof headRef.click === 'function') headRef.click();
+        }
+      };
+    }(head));
+  }
+}
+
+
 // ─── Mode-change listener ───────────────────────────────────────────────────
 
 function globalActiveTripOnModeChange(mode) {
@@ -2044,6 +2332,16 @@ function globalActiveTripOnModeChange(mode) {
   if (!canvas) return;
   canvas.innerHTML = AT_CANVAS_TEMPLATE;
 
+  // Navigation transition (user request): entering the Active Trip is a
+  // NEXT navigation — the canvas slides in from the right. Also auto-scroll
+  // to the top so the trip hero is the first thing the user sees.
+  try {
+    if (typeof window.globalAnimateCanvasEnter === 'function') {
+      window.globalAnimateCanvasEnter('fwd');
+    }
+  } catch (_) { /* best-effort */ }
+  try { canvas.scrollTop = 0; } catch (_) { /* best-effort */ }
+
   if (typeof window.globalRenderScenarioBanners === 'function') {
     try {
       window.globalRenderScenarioBanners(canvas, '.at-hero', 'deployed');
@@ -2055,11 +2353,15 @@ function globalActiveTripOnModeChange(mode) {
 
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
+  // Hydrate the shared Trip Map Preview card (origin pin / loaded-route
+  // polyline + details) from the draft + its routeId.
+  atRefreshTripMapPreview(canvas);
   // P4.2: hydrate briefing cards' expanded state from localStorage
   // BEFORE wiring click handlers — that way the handlers see the correct
   // starting aria-expanded values when they fire.
   atHydrateBriefingCards(canvas);
-  // Wire the Back-to-Dashboard button.
+  // Wire the canvas-head navigation badges (← Dashboard / ✏️ Trip Designer).
+  atWireCanvasHead(canvas);
   // Wire the more menu (⋯) dropdown in the trip header.
   atWireHeaderMore(canvas);
   // Wire the header weather block click → expand Weather card.
@@ -2183,6 +2485,12 @@ function globalActiveTripOnModeChange(mode) {
   }
   // AT-31/32: Sync all UI from confirm state.
   globalUpdateTripUI(canvas);
+  // Apply persisted widget visibility/order for the AT grids (mirrors the
+  // dashboard arrange; no-op when the ov grids or overrides are absent).
+  try { globalArrangeActiveTripWidgets(); } catch (_) {}
+  // Canonical overview hide/show toggles — click the Focus / Everything-Else
+  // heads to collapse their grids; state persisted + restored per mount.
+  try { atWireOverviewToggles(canvas); } catch (_) {}
   // Set inspector content so it's ready when user clicks to open, but
   // don't auto-open — user opens panels from sidebar or roadmap buttons.
   if (window.globalRightInspector) {
@@ -2219,7 +2527,7 @@ function globalActiveTripOnModeChange(mode) {
     var gcCard = document.getElementById('at-side-gear-category');
     if (gcCard) gcCard.style.display = '';
     var glLegend = document.getElementById('at-side-gear-legend');
-    if (glLegend) glLegend.style.display = '';
+    if (glLegend) glLegend.classList.add('on'); // .at-side-legend.on → flex
     try {
       var gwSlot = document.getElementById('at-side-weight-content');
       if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
@@ -2297,6 +2605,48 @@ function atHydrateHeaderFromDraft(canvas) {
     if (titleEl) titleEl.textContent = 'Trip Active';
     if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';
   }
+  // Hero row-2 stat badges: distance · duration · elevation. Each badge is
+  // shown ONLY when the draft carries a real value (no empty "--" pills);
+  // values reuse the designer's canonical formatters (tdFormatDuration /
+  // tdFormatLocation) so every view reads the same way.
+  atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
+    ? String(draft.distance) + ' km' : '');
+  atHydrateHeroStat(canvas, 'duration', draft && typeof draft.durationDays === 'number' && draft.durationDays > 0
+    ? (typeof window.tdFormatDuration === 'function'
+        ? window.tdFormatDuration(draft.durationDays)
+        : String(draft.durationDays) + 'd')
+    : '');
+  atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+}
+
+/**
+ * Hero row-2 badge hydration. Shows the badge (and its preceding separator)
+ * only when `value` is non-empty; hides it otherwise so the row never renders
+ * placeholder dashes. Mirrors the trip designer's hero-chip treatment.
+ */
+function atHydrateHeroStat(canvas, stat, value) {
+  if (!canvas || !stat) return;
+  try {
+    var pill = canvas.querySelector('.ha-stat[data-stat="' + stat + '"]');
+    if (!pill) return;
+    var vl = pill.querySelector('[data-bind]');
+    if (value) {
+      if (vl) vl.textContent = value;
+      if (typeof pill.removeAttribute === 'function') pill.removeAttribute('hidden');
+    } else {
+      if (typeof pill.setAttribute === 'function') pill.setAttribute('hidden', '');
+    }
+    // Hide the preceding separator so a hidden badge never leaves an
+    // orphaned "·" between visible pills (e.g. location · · duration).
+    var prev = pill.previousElementSibling;
+    if (prev && prev.classList && prev.classList.contains('ha-sep')) {
+      if (value) {
+        if (typeof prev.removeAttribute === 'function') prev.removeAttribute('hidden');
+      } else {
+        if (typeof prev.setAttribute === 'function') prev.setAttribute('hidden', '');
+      }
+    }
+  } catch (_) { /* badge may be missing in test stubs */ }
 }
 
 function atFormatDate(value) {
@@ -2419,6 +2769,63 @@ function atInit() {
       globalActiveTripOnModeChange(resolved);
     }
   } catch (_) {}
+}
+
+// ── Shared Trip Map Preview card ──────────────────────────────────────
+// Hydrate the reusable TripMapPreviewCard (window.TripMapPreviewCard,
+// loaded before this module in index-shell.html) from the trip draft.
+// When the trip was created from a saved route, the route is looked up by
+// draft.routeId via SavedRoutesPanel.getRoutes() (synchronous localStorage
+// read — single source of truth) so the full waypoint polyline + route
+// details render; otherwise the card shows the origin pin / empty-state
+// guidance. Module-scope (no window export): only consumed by the
+// deployed-mode mount handler.
+function atRefreshTripMapPreview(canvas) {
+  if (!canvas || typeof window === 'undefined') return;
+  if (!window.TripMapPreviewCard) {
+    // Load-order regression guard (index-shell.html must include the module
+    // BEFORE this view): never break the mount, but surface the missing
+    // card once so the silent drop is diagnosable.
+    if (!atRefreshTripMapPreview._warned && window.console && window.console.warn) {
+      atRefreshTripMapPreview._warned = true;
+      window.console.warn('[ActiveTripView] TripMapPreviewCard not loaded — Trip Map Preview card skipped (check index-shell.html include order).');
+    }
+    return;
+  }
+  var draft = atReadTripDraft() || {};
+  var route = null;
+  if (draft.routeId && window.SavedRoutesPanel &&
+      typeof window.SavedRoutesPanel.getRoutes === 'function') {
+    try {
+      var routes = window.SavedRoutesPanel.getRoutes() || [];
+      for (var i = 0; i < routes.length; i++) {
+        if (routes[i] && routes[i].id === draft.routeId) { route = routes[i]; break; }
+      }
+    } catch (_) { /* best-effort — fall back to origin-only preview */ }
+  }
+  try {
+    window.TripMapPreviewCard.refresh(canvas, { origin: draft.origin || '' }, route);
+    if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
+  } catch (_) { /* best-effort */ }
+  // ⛶ expand affordance — opens the route read-only in the full MapPanel
+  // (same drill-in as the Trip Designer). Wired once per mount.
+  var expandBtn = canvas.querySelector('#td-canvas-map-expand');
+  if (expandBtn && expandBtn.getAttribute('data-wired-at-map-expand') === null &&
+      typeof expandBtn.addEventListener === 'function') {
+    expandBtn.setAttribute('data-wired-at-map-expand', '');
+    expandBtn.addEventListener('click', function () {
+      if (!route) return;
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('map', {
+            routeId: route.id, routeName: route.name || '', waypoints: route.waypoints || [],
+            transportMode: route.transportMode || 'walk', routeFeature: route.routeFeature || null,
+            readOnly: true
+          }, { push: true, fullscreen: true });
+        }
+      } catch (_) { /* best-effort */ }
+    });
+  }
 }
 
 function globalMountActiveTripView(canvasEl, props) {
@@ -2903,6 +3310,11 @@ if (typeof window !== 'undefined') {
   window.atInit = atInit;
   window.atFormatDate = atFormatDate;
   window.atHydrateBriefingCards = atHydrateBriefingCards;
+  window.atHydrateHeroStat = atHydrateHeroStat;
+  window.atWireCanvasHead = atWireCanvasHead;
+  window.atWireOverviewToggles = atWireOverviewToggles;
+  window.AT_OV_COLLAPSE_KEY = AT_OV_COLLAPSE_KEY;
+  window.globalArrangeActiveTripWidgets = globalArrangeActiveTripWidgets;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
@@ -2912,6 +3324,10 @@ if (typeof window !== 'undefined') {
   window.atReadTripDraft = atReadTripDraft;
   window.atDeriveTripState = atDeriveTripState;
   window.atLoadConfirmState = atLoadConfirmState;
+  // NEXT/confirm deploy button — hydrate + wire are exported so tests can
+  // drive the state machine (REVIEW N WARNINGS → CONTINUE → START TRIP).
+  window.atHydrateDeployBtn = atHydrateDeployBtn;
+  window.atWireDeployBtn = atWireDeployBtn;
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;

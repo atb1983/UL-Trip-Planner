@@ -78,11 +78,6 @@ export default [
       'src/widgets/widget-catalogue.mjs',
       'src/widgets/widget-persistence.mjs',
       'src/widgets/widget-renderer.mjs',
-      // ActiveTripView.tests.js is a WIP suite with an in-progress
-      // structural edit (not wired into `npm test`); it currently fails
-      // espree parsing. Tracked under PR-R5.1 follow-up; excluded from
-      // lint until the edit lands.
-      'src/views/ActiveTripView.tests.js',
       ...BARE_LOCALSTORAGE_BAN_FILES, // exempted from the bare-localStorage ban (abstraction + scripts that OWN the rule)
     ],
   },

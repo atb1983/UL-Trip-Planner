@@ -1974,6 +1974,29 @@
     align-items: center;
     gap: 10px;
     margin: 20px 2px 6px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+  }
+  .ov-section-head:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .ov-section-head:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .ov-section-head .ov-chevron {
+    font-size: 10px;
+    opacity: 0.4;
+    transition: transform 0.2s ease;
+  }
+  .ov-section.collapsed .ov-chevron {
+    transform: rotate(-90deg);
+  }
+  .ov-section.collapsed .ov-grid,
+  .ov-section.collapsed .ov-empty-state {
+    display: none;
   }
 
   .ov-section-head .lbl {
@@ -4748,6 +4771,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 4px 4px 6px;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
   }
@@ -4760,6 +4784,40 @@
     color: var(--text-secondary, #94a3b8);
     padding-left: 6px;
     margin: 0;
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+  /* ── Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) ──
+     Same muted treatment as the Trip Designer's td-qa-btn-back so the head
+     reads "navigate", not "primary action". */
+  .at-qa-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 8%, rgba(255, 255, 255, 0.04));
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: all 0.15s ease;
+  }
+  .at-qa-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 14%, rgba(255, 255, 255, 0.05));
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #06b6d4) 15%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .at-qa-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -4907,18 +4965,31 @@
     margin-bottom: 10px;
     flex-wrap: wrap;
   }
+  /* Hero row-2 stats are badges (pill chrome), not bare text — same visual
+     language as the designer's hero chips. Empty stats are hidden by
+     atHydrateHeroStat, so the row never shows placeholder dashes. */
   .ha-sm {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
     font-size: 9px;
+    font-weight: 600;
     color: var(--text-tertiary, #64748b);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
   }
   .ha-sm .ico { font-size: 10px; }
   .ha-sm .vl {
     color: var(--text-secondary, #94a3b8);
     font-weight: 600;
   }
+  /* .ha-sm sets display: inline-flex, which would otherwise override the
+     hidden attribute's UA display:none — the [hidden] selector outranks it
+     by specificity, keeping empty badges genuinely gone. */
+  .ha-sm[hidden], .ha-sep[hidden] { display: none; }
   .ha-sep {
     color: rgba(255,255,255,0.08);
     font-size: 8px;
@@ -4934,9 +5005,10 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 6px 8px;
-    border-radius: 8px;
+    gap: 6px;
+    padding: 11px 10px;
+    min-height: 42px;
+    border-radius: 10px;
     background: rgba(0,0,0,0.15);
     border: 1px solid rgba(255,255,255,0.04);
     cursor: pointer;
@@ -4987,11 +5059,11 @@
 
   .ha-sb {
     margin-left: auto;
-    font-size: 7px;
+    font-size: 7.5px;
     font-weight: 800;
     letter-spacing: 0.3px;
-    padding: 1px 5px;
-    border-radius: 3px;
+    padding: 2px 6px;
+    border-radius: 4px;
     white-space: nowrap;
     background: rgba(255,255,255,0.04);
     color: #475569;
@@ -5054,6 +5126,16 @@
     justify-content: center;
     color: rgba(255,255,255,0.08);
     font-size: 9px;
+  }
+
+  /* ── Row 4: NEXT / confirm CTA (the at-deploy-btn state machine) ── */
+  .ha-deploy-row {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .ha-deploy-row .deploy-btn {
+    min-width: 168px;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -5179,6 +5261,86 @@
     letter-spacing: 0.4px;
     text-transform: uppercase;
   }
+
+  /* ⚙️ Customize canvas-tools — same .ul-cta kit as the dashboard;
+     the span keeps the canvas-head flex row balanced (button pushes to
+     the far right). */
+  .at-canvas-tools {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Briefing side panel — TODO-item polish: the top border now reads the
+     deployed mode chroma (var(--shell-chroma), was a hardcoded hex) and
+     the copy styles moved out of inline attributes into classes. */
+  .at-side-briefing { border-top: 3px solid var(--shell-chroma, #06b6d4); }
+  .at-side-briefing-copy {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-primary, #cbd5e1);
+  }
+  .at-side-briefing-hint {
+    margin: 0 0 10px;
+    color: var(--text-tertiary, #94a3b8);
+  }
+  .at-side-badge.active {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--shell-chroma, #06b6d4);
+    border-color: rgba(6, 182, 212, 0.3);
+    background: rgba(6, 182, 212, 0.1);
+  }
+  .at-side-badge.active .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--shell-chroma, #06b6d4);
+    animation: at-pulse 2s infinite ease-in-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-side-badge.active .dot { animation: none; }
+  }
+
+  /* Gear legend — TODO-item fix: previously rendered as an unstyled raw
+     string run ("Must-packAutoTap ⓘ…"). Now a proper chip row; hidden by
+     default and shown via the .on class (atMount flips it when the
+     GearPack widget is in the active profile). */
+  .at-side-legend {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-side-legend.on { display: flex; }
+  .at-side-legend .legend-hint {
+    margin-left: auto;
+    font-size: 8.5px;
+    font-weight: 600;
+    color: var(--text-tertiary, #64748b);
+    opacity: 0.85;
+  }
+  .gp-legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 3px;
+    margin-right: 5px;
+    vertical-align: middle;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.12);
+  }
+  .gp-legend-dot.must { background: #fca5a5; }
+  .gp-legend-dot.auto { background: #67e8f9; }
 
   /* Responsive collapse */
   @media (max-width: 1080px) {

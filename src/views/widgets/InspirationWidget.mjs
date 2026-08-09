@@ -22,9 +22,28 @@
     + '.insp-widget .w-title{color:var(--palette-purple,#a78bfa)}'
     + '.insp-widget::before{display:none}'
     + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;animation:inspHeroEntrance 0.6s cubic-bezier(0.16,1,0.3,1);transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'
-    + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,19,0.04) 0%,rgba(7,10,19,0.55) 55%,rgba(7,10,19,0.94) 100%);pointer-events:none;z-index:0}'
+    // Glass overlay: stronger scrim + frosted backdrop so text and buttons
+    // stay readable over bright photos (TODO: inspiration bg needs glass overlay).
+    + '.insp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,10,19,0.18) 0%,rgba(7,10,19,0.62) 48%,rgba(7,10,19,0.96) 100%);pointer-events:none;z-index:0}'
     + '.insp-hero:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,0,0,0.45)}'
-    + '.insp-content{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;flex:1;min-width:0;position:relative;z-index:1;margin-top:auto}'
+    // Two-column wide layout: the dashboard grid gives this widget 2 spans,
+    // so the hero content spreads across the width instead of a thin stack.
+    // Col 1 = tag + title + fromTo, col 2 = chips + CTA (bottom-right).
+    + '.insp-content{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;column-gap:18px;row-gap:8px;flex:1;min-width:0;position:relative;z-index:1;margin-top:auto;align-items:start}'
+    + '.insp-tag{grid-column:1 / -1;justify-self:start}'
+    + '.insp-title-html{grid-column:1;grid-row:2}'
+    + '.inspiration-travel-pill{grid-column:1;grid-row:3;margin:0}'
+    // Fallback-data path uses .insp-title/.insp-sub instead of .insp-title-html
+    + '.insp-title{grid-column:1;grid-row:2;margin:0}'
+    + '.insp-sub{grid-column:1;grid-row:3;margin:0}'
+    + '.insp-chips{grid-column:2;grid-row:2;justify-self:end;align-self:start;margin-top:2px}'
+    + '.insp-cta-row{grid-column:2;grid-row:3;justify-self:end;align-self:end;display:flex;gap:8px;flex-wrap:wrap}'
+    + '@media (max-width:560px){.insp-content{grid-template-columns:1fr}.insp-chips,.insp-cta-row{grid-column:1;justify-self:start}}'
+    // Night-sky treatment for moon-themed ideas (full/new/quarter moon): a deep
+    // indigo overlay + violet-tinted tag so the card reads as a stargazing moment.
+    + '.insp-hero.insp-hero-night::after{background:linear-gradient(180deg,rgba(9,11,32,0.22) 0%,rgba(9,11,32,0.68) 50%,rgba(6,8,24,0.97) 100%)}'
+    + '.insp-hero.insp-hero-night .insp-tag{color:var(--palette-purple,#c4b5fd);background:rgba(139,92,246,0.22);border-color:rgba(139,92,246,0.45)}'
+    + '.insp-hero.insp-hero-night .insp-chip{background:rgba(9,11,32,0.6)}'
     + '.insp-tag{display:inline-block;font-size:9.5px;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.35);padding:4px 10px;border-radius:99px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;width:fit-content;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}'
     + '.insp-title{font-family:Outfit,sans-serif;font-weight:850;font-size:18px;line-height:1.25;margin:0;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.insp-sub{font-size:11.5px;color:var(--text-secondary,#cbd5e1);margin:0;line-height:1.5;font-weight:500}'
@@ -40,6 +59,11 @@
     + '.inspiration-travel-pill{font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:6px;font-weight:600}'
     + '.insp-cta-arrow{font-size:10px}'
     + '.insp-retry-btn{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 14px;font-size:9px;font-weight:800;border-radius:99px;border:1px solid rgba(255,255,255,0.12);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;transition:all 0.15s ease}'
+    // 32×32px: still compact for a header icon button; a full 44px target would
+    // break the widget header row height (documented exception to the 44px rule).
+    + '.insp-settings-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-size:13px;cursor:pointer;transition:all 0.15s ease;flex-shrink:0;padding:0;font-family:inherit}'
+    + '.insp-settings-btn:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.28)}'
+    + '.insp-settings-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.insp-retry-btn:hover{background:rgba(6,182,212,0.20);border-color:rgba(255,255,255,0.20);transform:translateY(-1px)}'
     + '.insp-loading{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.10),rgba(6,182,212,0.06)),#0f172a;min-height:124px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#94a3b8);position:relative;overflow:hidden}'
     + '.insp-loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.08) 45%,transparent 70%);transform:translateX(-100%);animation:inspLoadingSweep 1.8s ease-in-out infinite}'
@@ -372,10 +396,47 @@
     }
   }
 
+  // Settings button (⚙) — opens the Inspiration config in the right panel.
+  // The canonical seam is globalRightInspector.mountPanel('inspiration-config')
+  // (the same panel the Preferences modal routes to); falls back to the modal.
+  var _SETTINGS_BTN_HTML = ''
+    + '<button type="button" class="insp-settings-btn" id="insp-settings-btn" '
+    +   'aria-label="Inspiration settings" title="Inspiration settings" '
+    +   'data-i18n-aria-label="widget.inspiration.settings">⚙</button>';
+
+  function _wireSettings(slotEl) {
+    var btn = slotEl.querySelector('#insp-settings-btn');
+    if (!btn || typeof btn.addEventListener !== 'function' || btn.dataset.inspSettingsWired) return;
+    btn.dataset.inspSettingsWired = 'true';
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('inspiration-config');
+          return;
+        }
+      } catch (_) {}
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+          window.globalOpenPreferencesModal('inspiration');
+        }
+      } catch (_) {}
+    });
+  }
+
+  function _headerHtml() {
+    return window.BaseWidget.header('✨', 'Inspiration', null, {
+      titleId: 'insp-widget-title',
+      i18nKey: 'widget.title.inspiration',
+      metaHtml: _SETTINGS_BTN_HTML
+    });
+  }
+
   function _buildLoadingMarkup() {
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
-        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        _headerHtml() +
         '<div class="widget-mini-preview" aria-hidden="true">' +
           '<span class="insp-mini-emoji">✨</span>' +
           '<span class="insp-mini-title">Loading inspiration…</span>' +
@@ -392,7 +453,7 @@
   function _buildErrorMarkup() {
     return '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
-        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        _headerHtml() +
         '<div class="insp-error" role="status" aria-live="polite">' +
           '<p class="insp-error-msg" data-i18n="dashboard.widget.inspiration.error">Could not load inspiration right now.</p>' +
           '<button type="button" class="insp-retry-btn" id="insp-retry-btn" data-i18n="dashboard.widget.inspiration.retry">Try again</button>' +
@@ -447,6 +508,25 @@
     var bgUrl = _isRenderableImage(imgUrl) ? imgUrl : _pickUnsplash();
     hero.style.backgroundImage = "url('" + _safeBgUrl(bgUrl) + "')";
 
+    // Night-sky treatment for moon-themed ideas (badge carries MOON): the card
+    // gets the deep-indigo scrim + violet tag so it reads as a stargazing moment.
+    var isNight = !!(tag && /MOON/i.test(tag));
+    // The canonical path renders INTO the .insp-loading shell, so that class must
+    // be swapped to .insp-hero for the real scrim/overlay/cover styles to apply
+    // (pre-existing quirk: the featured card never got .insp-hero). Surgical swap
+    // keeps any other classes set elsewhere (classList.replace is safe when the
+    // source class is absent).
+    if (hero.classList && typeof hero.classList.replace === 'function') {
+      hero.classList.replace('insp-loading', 'insp-hero');
+    } else {
+      hero.className = 'insp-hero';
+    }
+    if (isNight && hero.classList && typeof hero.classList.add === 'function') {
+      hero.classList.add('insp-hero-night');
+    } else if (isNight) {
+      hero.className = 'insp-hero insp-hero-night';
+    }
+
     // Extract data for accent chips
     var locName = choice.place ? (choice.place.name || '') : '';
     var distMatch = rawText.match(/<span[^>]*class="insp-highlight-val"[^>]*>([^<]+)<\/span>/);
@@ -479,15 +559,19 @@
     }
     chipsHtml += '</div>';
 
+    // Two-column wide layout: title/desc left, chips + CTA right. The CTA row
+    // is a wrapper (.insp-cta-row) so the grid places it bottom-right.
     hero.innerHTML =
       '<div class="insp-content">' +
         '<span class="insp-tag">' + tag + '</span>' +
         '<div class="insp-title-html">' + rawText + '</div>' +
         fromToHtml +
         chipsHtml +
-        '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-          (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Explore Nearby' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
-        '</button>' +
+        '<div class="insp-cta-row">' +
+          '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
+            (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Create plan' : 'Plan This Trip') + ' <span class="insp-cta-arrow">→</span>' +
+          '</button>' +
+        '</div>' +
       '</div>';
 
     _bindCta(slotEl, choice);
@@ -523,6 +607,7 @@
     // generator finished. The loading shell remains stable until onChoice.
     if (canGenerate) {
       slotEl.innerHTML = _buildLoadingMarkup();
+      _wireSettings(slotEl);
       slotEl.__inspLoadTimeout = setTimeout(function () {
         if (slotEl.__inspRequestId !== requestId) return;
         slotEl.__inspRequestId += 1;
@@ -548,6 +633,7 @@
     var data = props.data;
     if (!data) {
       slotEl.innerHTML = _buildErrorMarkup();
+      _wireSettings(slotEl);
       _bindRetry(slotEl, props);
       return;
     }
@@ -559,7 +645,7 @@
     var html =
       '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
-        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
+        _headerHtml() +
         '<div class="widget-mini-preview">' +
           '<span class="insp-mini-emoji" data-bind="insp-mini-emoji" aria-hidden="true">' + (data.emoji || '✨') + '</span>' +
           '<span class="insp-mini-title" data-bind="insp-mini-title">' + data.title + '</span>' +
@@ -570,9 +656,11 @@
             '<span class="insp-tag" data-bind="insp-tag">' + data.tag + '</span>' +
             '<h2 class="insp-title" data-bind="insp-title">' + data.title + '</h2>' +
             '<p class="insp-sub" data-bind="insp-sub">' + data.sub + '</p>' +
-            '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-              'Plan This Trip <span class="insp-cta-arrow">→</span>' +
-            '</button>' +
+            '<div class="insp-cta-row">' +
+              '<button type="button" class="ul-cta ul-cta--solid" id="insp-widget-cta" aria-label="View trip inspiration details">' +
+                'Plan This Trip <span class="insp-cta-arrow">→</span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
         '</div>',
         'featured insp-widget',
@@ -580,6 +668,7 @@
       );
 
     slotEl.innerHTML = html;
+    _wireSettings(slotEl);
 
     if (_isRenderableImage(bgUrl)) {
       var hero = slotEl.querySelector('#insp-hero-root');

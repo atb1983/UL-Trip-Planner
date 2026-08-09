@@ -66,7 +66,16 @@ function buildMockSlot() {
         if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
         return this._mkNode('#' + id);
       }
+      const classMatch = /^\.([\w-]+)$/.exec(selector);
+      if (classMatch) {
+        if (this._innerHTML.indexOf('class="' + classMatch[1]) === -1) return null;
+        return this._mkNode('.' + classMatch[1]);
+      }
       return null;
+    },
+    querySelectorAll(selector) {
+      const single = this.querySelector(selector);
+      return single ? [single] : [];
     },
     _mkNode(fp) {
       const self = this;
@@ -101,6 +110,17 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    __tdWeatherService: opts.weatherService || null,
+    PluginKeyAvailability: opts.pluginKeyAvailability || null,
+    globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
+    // TEMPLATE builds through BaseWidget chrome at module load — stub it.
+    BaseWidget: {
+      header: function(icon, title, badge, o) {
+        return '<div class="w-head">' + (icon || '') + '<span>' + title + '</span>' +
+          (o && o.metaHtml ? o.metaHtml : '') + '</div>';
+      },
+      container: function(inner, cls) { return '<div class="widget ' + (cls || '') + '">' + inner + '</div>'; },
+    },
   };
   const sb = {
     console: console,
@@ -127,9 +147,35 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountInsightsWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-insights-card') !== -1, 'renders insights card');
     t.assert(slot._innerHTML.indexOf('Trip Insights') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'renders advice list');
+    t.assert(slot._innerHTML.indexOf('ov-insight-summary') !== -1, 'renders summary block');
+  });
+
+  await tester.group('demo/API-key strategy: missing key marks card as Demo data', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test"}' },
+      pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    t.assert(slot._textByFingerprint['.w-meta'] === 'Demo data',
+      'card badge reads "Demo data" when the weather key is missing');
+    t.assert(/globalOpenPreferencesModal\(\s*['"]apikeys['"]\s*\)/.test(mjsSrc),
+      'CTA wiring opens the API-key preferences (source check)');
+  });
+
+  await tester.group('demo/API-key strategy: live data marks card as Live data', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInsightsWidget(slot);
+    t.assert(slot._textByFingerprint['.w-meta'] === 'Live data',
+      'card badge reads "Live data" when live weather is available');
   });
 
   await tester.group('mount populates high/med counts from advisories', (t) => {

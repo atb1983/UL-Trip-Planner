@@ -100,6 +100,57 @@
     } catch (_) {}
   }
 
+  function _readOrder() {
+    try {
+      if (typeof window !== 'undefined' && window.WidgetPersistence &&
+          typeof window.WidgetPersistence.loadOrder === 'function') {
+        var o = window.WidgetPersistence.loadOrder();
+        if (Array.isArray(o)) return o;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_widget_order');
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (Array.isArray(p)) return p;
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  // ── Grid resolution + arrange dispatch (dashboard ↔ Active Trip) ──
+  // The ⚙️ Customize popover serves BOTH the dashboard grids (#dw-*) and
+  // the Active Trip grids (#ov-*) — the canvas-tools bar is reused on the
+  // deployed view. The two grid pairs never coexist (dashboard vs deployed
+  // canvases), so whichever pair is mounted wins. After a toggle/reorder
+  // the arrangement is re-applied by the matching view function:
+  // globalArrangeActiveTripWidgets when the ov grids are live, else
+  // globalArrangeDashboardWidgets.
+  function _resolveGrids() {
+    return {
+      focus: document.getElementById('dw-focus-grid') || document.getElementById('ov-focus-grid'),
+      sec: document.getElementById('dw-secondary-grid') || document.getElementById('ov-secondary-grid')
+    };
+  }
+
+  function _arrangeAfterToggle() {
+    if (typeof window === 'undefined') return;
+    try {
+      if (document.getElementById('ov-focus-grid') &&
+          typeof window.globalArrangeActiveTripWidgets === 'function') {
+        window.globalArrangeActiveTripWidgets();
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window.globalArrangeDashboardWidgets === 'function') {
+        window.globalArrangeDashboardWidgets();
+      }
+    } catch (_) {}
+  }
+
   // ── Item builder ─────────────────────────────────────────────
   // opts: { menu, section ('focus'|'secondary'), dragState }
   // Drag + Alt+↑/↓ reorder mirrors RailContextMenu.mjs (grip handle,
@@ -208,10 +259,8 @@
     _writeVis(vis);
     check.textContent = next ? '✓' : '';
     item.setAttribute('aria-checked', next ? 'true' : 'false');
-    // Re-apply the dashboard arrangement (same contract as WidgetActionMenu).
-    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
-      try { window.globalArrangeDashboardWidgets(); } catch (_) {}
-    }
+    // Re-apply the arrangement for whichever view opened the popover.
+    _arrangeAfterToggle();
   }
 
   // ── Plugin enablement — mirrors DashboardView._isWidgetPluginEnabled ──
@@ -412,17 +461,16 @@
     // options — sidebar config lives in the rail ⋯ menu and Preferences →
     // Sidebar (Preferences is reachable from this popover's footer).
 
-    var focusGrid = document.getElementById('dw-focus-grid');
-    var secGrid = document.getElementById('dw-secondary-grid');
+    var grids = _resolveGrids();
     var pluginMap = _resolvePluginMap();
     // Shared drag state: the item-level dragstart/dragend handlers and the
     // menu-level dragover preview read/write the same { id } object.
     var dragState = { id: null };
     var focusCount = _appendSection(
-      menu, _t('dashboard.customize.focus', '🎯 Focus'), focusGrid, vis, true, pluginMap, 'focus', dragState
+      menu, _t('dashboard.customize.focus', '🎯 Focus'), grids.focus, vis, true, pluginMap, 'focus', dragState
     );
     var secCount = _appendSection(
-      menu, _t('dashboard.customize.everything', '📂 Everything else'), secGrid, vis, false, pluginMap, 'secondary', dragState
+      menu, _t('dashboard.customize.everything', '📂 Everything else'), grids.sec, vis, false, pluginMap, 'secondary', dragState
     );
     if (!focusCount && !secCount) {
       var empty = document.createElement('div');
@@ -472,15 +520,19 @@
   function _commitReorder(menu) {
     if (!menu || typeof menu.querySelectorAll !== 'function') return;
     var rows = menu.querySelectorAll('.rail-ctx-item[data-slot]');
-    var order = [];
+    var mine = [];
     for (var r = 0; r < rows.length; r++) {
       var slotId = rows[r].getAttribute('data-slot');
-      if (slotId) order.push(slotId);
+      if (slotId) mine.push(slotId);
     }
-    _writeOrder(order);
-    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
-      try { window.globalArrangeDashboardWidgets(); } catch (_) {}
-    }
+    // Merge with the shared order key: dashboard and active-trip both
+    // persist to td_widget_order, so replace only THIS view's slots and
+    // keep the other view's entries — otherwise reordering on one view
+    // silently wipes the other view's custom order.
+    var existing = _readOrder();
+    var kept = existing.filter(function (id) { return mine.indexOf(id) === -1; });
+    _writeOrder(kept.concat(mine));
+    _arrangeAfterToggle();
   }
 
   // ── Position (anchor below, clamped to viewport) — mirrors RailContextMenu ──
@@ -538,9 +590,8 @@
    */
   function globalOpenDashboardCustomize(anchorEl) {
     if (typeof document === 'undefined' || !document.body) return false;
-    var focusGrid = document.getElementById('dw-focus-grid');
-    var secGrid = document.getElementById('dw-secondary-grid');
-    if (!focusGrid || !secGrid) return false;
+    var grids = _resolveGrids();
+    if (!grids.focus || !grids.sec) return false;
 
     var stale = document.getElementById(MENU_ID);
     if (stale && stale.parentNode) stale.parentNode.removeChild(stale);

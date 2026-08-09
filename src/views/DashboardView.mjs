@@ -397,6 +397,10 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-pack-weight" data-widget="PackWeightSummary" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <!-- TODO-item: Gear Pack on the dashboard — the weather-driven pack
+           widget that previously only existed on the Active Trip. Slot +
+           surface declared in fixtures/plugin-surfaces.json5 (gearManager). -->
+      <div id="slot-gearpack" data-widget="GearPack" class="grid-span-2" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-elevation" data-widget="ElevationProfile" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-hydration" data-widget="HydrationTracker" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
       <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
@@ -427,7 +431,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-forecast', 'slot-saved-routes', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-pack-weight', 'slot-gearpack', 'slot-elevation', 'slot-hydration',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-support', 'slot-sponsor',
@@ -500,6 +504,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
   'GearCloset': 'slot-gear-closet',
+  'GearPack': 'slot-gearpack',
   'Insights': 'slot-insights',
   'Score': 'slot-score',
   'MissionTips': 'slot-mission-tips',
@@ -1852,6 +1857,15 @@ function globalMountDashboardView(canvasEl, props) {
   // Insert into the canvas.
   canvasEl.innerHTML = localized;
 
+  // Navigation transition (user request): returning to the Dashboard is a
+  // BACK navigation — direction derives from the previous mode (deployed /
+  // designing → slide in from the left; first boot → subtle right slide).
+  try {
+    if (typeof window.globalAnimateCanvasEnter === 'function') {
+      window.globalAnimateCanvasEnter();
+    }
+  } catch (_) { /* best-effort */ }
+
   // Hero elements are now inline in the canvas — scope all lookups here.
   const heroRoot = canvasEl;
 
@@ -1969,8 +1983,11 @@ function globalMountDashboardView(canvasEl, props) {
       activeGearChip.hidden = false;
       const gearText = activeGearChip.querySelector('[data-bind="active-trip-gear"]');
       if (gearText) {
-        const act = atDraft && (atDraft.activity || atDraft.origin) ? (atDraft.activity || atDraft.origin) : (locale === 'es' ? 'Equipo' : 'Gear');
-        gearText.textContent = act.charAt(0).toUpperCase() + act.slice(1) + (locale === 'es' ? ' listo' : ' ready');
+        // TODO-item: the old "{activity} ready" label (e.g. "Walk ready")
+        // read as though the activity itself was ready. With the 🎒 icon
+        // a plain "Gear ready" is self-explanatory; the trip/duration
+        // chips already carry the activity context in the same hero row.
+        gearText.textContent = locale === 'es' ? 'Equipo listo' : 'Gear ready';
       }
     }
     // Replace the generic greeting with trip-aware hero.

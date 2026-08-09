@@ -614,6 +614,22 @@ async function runTests() {
       'refresh function attached to window.globalRefreshDashboardView (even if stub)');
     t.assert(/__tripDesignerReady|globalMountTripDesignerView/.test(mjsSrc),
       'PLAN NEW TRIP click handler references globalMountTripDesignerView (mount-guard removed in P2.10)');
+    // TODO batch: the 🎒 active-trip chip previously read "Walk ready"
+    // (activity + ' ready'), which read as though the activity itself was
+    // ready. Now it is the self-explanatory "Gear ready"/"Equipo listo".
+    t.assert(/Gear ready/.test(mjsSrc) && /Equipo listo/.test(mjsSrc),
+      'active-trip gear chip uses the unambiguous "Gear ready" / "Equipo listo" label (both locales)');
+    t.assert(!/slice\(1\)\s*\+\s*\(locale === 'es' \? ' listo' : ' ready'\)/.test(mjsSrc),
+      'the old "{activity} ready" label concatenation is gone');
+    // TODO batch: Gear Pack now also lives on the dashboard (was Active-Trip
+    // only). The grid template + widget map + slot list must all agree.
+    t.assert(/\.td-form-section|dashboard-widget-grid/.test(mjsSrc), 'grid template present (precondition)');
+    t.assert(/id=\"slot-gearpack\"[^>]*data-widget=\"GearPack\"/.test(mjsSrc),
+      'dashboard grid declares the slot-gearpack GearPack widget slot');
+    t.assert(/'GearPack':\s*'slot-gearpack'/.test(mjsSrc),
+      'WIDGET_NAME_TO_SLOTID maps GearPack → slot-gearpack');
+    t.assert(/['"]slot-gearpack['"]/.test(mjsSrc),
+      'DW_ALL_SLOTS includes slot-gearpack (customize menu + profile derive)');
   });
 
   // Group 2 — Static source check on .html's i18nDict.
@@ -818,6 +834,8 @@ async function runTests() {
       'slot-last-adventure div present (LastAdventureWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,
       'slot-history div present (TripHistoryWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-gearpack"') !== -1,
+      'slot-gearpack div present (GearPack widget target on the dashboard)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-activity"') === -1,
       'slot-activity div removed (replaced by slot-history in D.11)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-favourites-rotor"') === -1,

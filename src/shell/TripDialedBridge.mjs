@@ -134,6 +134,10 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',
   },
+  globalAnimateCanvasEnter: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate to module exports',
+  },
   globalUpdateNotificationBadge: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',

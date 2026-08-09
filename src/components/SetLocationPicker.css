@@ -413,25 +413,6 @@
   display: none !important;
 }
 
-.sl-map-expand-close {
-  position: absolute; top: 14px; right: 14px; z-index: 6000;
-  width: 34px; height: 34px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.16);
-  background: rgba(10,14,22,0.8); color: #e2e8f0;
-  font-size: 13px; line-height: 1; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.45); transition: all .18s ease;
-  font-family: inherit;
-}
-.sl-map-expand-close:hover {
-  background: rgba(239,68,68,0.28); color: #fff;
-  border-color: rgba(239,68,68,0.55); transform: scale(1.08);
-}
-.sl-map-expand-close:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
-
 /* ── Footer actions ─────────────────────────────────────────────── */
 .sl-footer { padding-top: 0; display: flex; flex-direction: column; gap: 6px; }
 .sl-apply {

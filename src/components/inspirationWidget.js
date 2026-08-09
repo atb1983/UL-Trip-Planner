@@ -186,7 +186,7 @@
         } catch (_e) {}
         return false;
       } },
-    { key: 'routes', label: 'Saved Routes', icon: '🌍',
+    { key: 'routes', label: 'Routes', icon: '🌍',
       badges: ['SAVED ROUTE'],
       isEnabled: function () { return localStorage.getItem('insp_savedRoutes') !== 'false'; } },
     // Phase 155b PR-N — 'wisdom' category removed from the picker.

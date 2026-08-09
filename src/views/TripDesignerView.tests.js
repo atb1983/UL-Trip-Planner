@@ -57,6 +57,17 @@ function stripEsm(src) {
 const VIEW_DIR = __dirname;
 const htmlSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.html'), 'utf8');
 const mjsSrc = fs.readFileSync(path.join(VIEW_DIR, 'TripDesignerView.mjs'), 'utf8');
+// Shared Trip Map Preview card — the designer delegates to it (extracted
+// for reuse in ActiveTripView). It MUST run in the sandbox BEFORE the
+// designer source: MAP_PREVIEW_CANVAS_PLACEHOLDER reads
+// window.TripMapPreviewCard.TEMPLATE at module-eval time.
+const mapCardSrc = fs.readFileSync(path.join(VIEW_DIR, '../components/TripMapPreviewCard.mjs'), 'utf8');
+
+/** Run the shared map-card module then the designer in the sandbox. */
+function runDesigner(sb) {
+  vm.runInContext(stripEsm(mapCardSrc), sb.sandbox);
+  vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+}
 
 // ─── Mock DOM canvas ────────────────────────────────────────────────────────
 
@@ -569,14 +580,14 @@ function minimalI18nDict() {
     'designer.when.title':       { en: 'When', es: 'Cuándo' },
     'designer.cond.title':       { en: 'Conditions', es: 'Condiciones' },
     'designer.strip.origin':     { en: 'Origin set', es: 'Origen fijado' },
-    'designer.where.origin.empty': { en: 'Set starting point', es: 'Fijar punto de partida' },
-    'designer.where.origin.aria': { en: 'Set origin location', es: 'Fijar ubicación de origen' },
-    'designer.where.origin.edit': { en: 'Edit starting point', es: 'Editar punto de partida' },
-    'designer.where.dest.edit': { en: 'Edit destination', es: 'Editar destino' },
+    'designer.where.origin.empty': { en: 'Set start point', es: 'Fijar punto de inicio' },
+    'designer.where.origin.aria': { en: 'Set start point', es: 'Fijar punto de inicio' },
+    'designer.where.origin.edit': { en: 'Edit start point', es: 'Editar punto de inicio' },
+    'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
-    'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
-    'designer.picker.origin.title': { en: 'Set starting point', es: 'Fijar punto de partida' },
-    'designer.picker.dest.title': { en: 'Set destination', es: 'Fijar destino' },
+    'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
+    'designer.picker.origin.title': { en: 'Set start point', es: 'Fijar punto de inicio' },
+    'designer.picker.dest.title': { en: 'Set end point', es: 'Fijar punto final' },
     'designer.picker.stop.title': { en: 'Set stop', es: 'Fijar parada' },
     'designer.env.live.badge': { en: 'Live', es: 'En vivo' },
     'designer.env.demo.badge': { en: 'Demo', es: 'Demo' },
@@ -823,7 +834,7 @@ async function runTests() {
   await tester.group('globalMountTripDesignerView: fills canvas with header + 4 sections', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { startDateOverride: '2026-08-14T06:00' });
     const h = sb.canvas._innerHTML;
     t.assert(h.includes('designer-card'), 'canvas contains designer-card header');
@@ -848,11 +859,81 @@ async function runTests() {
       'range pill shows a relative departure suffix (got ' + (pillVal && pillVal.textContent) + ')');
   });
 
+  // Group 3b — UI/UX audit fixes: section-header keyboard collapse,
+  // Start point / End point terminology sweep, and 44px touch targets.
+  await tester.group('audit fixes: section headers keyboard-collapsible + Start point / End point terminology', (t) => {
+    // (a) Section headers are focusable role=button with aria-expanded
+    // (the presets banner header already had this pattern). Every form
+    // section header must render the interactive contract.
+    t.assert(/class="sec-h" role="button" tabindex="0" aria-expanded="false"/.test(mjsSrc),
+      'section headers render role=button + tabindex=0 + aria-expanded=false');
+    t.assert(/hdr\.addEventListener\('keydown', function \(e\) \{[\s\S]*?e\.key === 'Enter' \|\| e\.key === ' '\) \{[\s\S]*?e\.preventDefault\(\);[\s\S]*?tdToggleFormSection/.test(mjsSrc),
+      'tdWireSectionHeaders wires Enter/Space keydown to the same toggle as click');
+    t.assert(/hdr\.setAttribute\('aria-expanded', section\.classList\.contains\('collapsed'\) \? 'false' : 'true'\)/.test(mjsSrc),
+      'header aria-expanded initialized from the card collapsed state');
+    t.assert(/section\.classList\.toggle\('collapsed'\);[\s\S]*?aria-expanded'[^;]*collapsed[^;]*'false' : 'true'/.test(mjsSrc),
+      'tdToggleFormSection keeps aria-expanded in sync after each toggle');
+    t.assert(/\.td-form-section \.sec-h:focus-visible \{[\s\S]*?outline: 2px solid var\(--accent, #06b6d4\)/.test(htmlSrc),
+      'focusable section headers have a visible :focus-visible ring');
+
+    // (b) Terminology: canonical "Start point" / "End point" everywhere —
+    // pills, section subtitle, summary rows, map empty state, picker
+    // titles. No stray "Origin & Destination" / "Add destination" copy.
+    t.assert(/>— Start & End point<\/span>/.test(mjsSrc), 'Where subtitle reads "Start & End point"');
+    t.assert(/data-i18n="designer.insp.summary.origin">Start point<\/span>/.test(mjsSrc),
+      'summary origin row labeled "Start point"');
+    t.assert(/data-i18n="designer.insp.summary.dest">End point<\/span>/.test(mjsSrc),
+      'summary destination row labeled "End point"');
+    t.assert(/data-i18n="designer.canvas.map.empty.origin">Start point<\/span>/.test(mapCardSrc),
+      'map empty state origin item labeled "Start point" (shared map card module)');
+    t.assert(/data-i18n="designer.canvas.map.empty.dest">End point<\/span>/.test(mapCardSrc),
+      'map empty state destination item labeled "End point" (shared map card module)');
+    t.assert(!/Origin & Destination/.test(mjsSrc) && !/>Origin<\/span>/.test(mjsSrc)
+      && !/>Destination<\/span>/.test(mjsSrc),
+      'no stale Origin/Destination label copy remains in the designer template');
+    t.assert(/'designer\.where\.origin\.empty'[^\n]*en: 'Set start point'/.test(htmlSrc)
+      && /'designer\.where\.dest\.empty'[^\n]*en: 'Add end point \(optional\)'/.test(htmlSrc),
+      'i18n dict EN uses Start point / End point for the pills');
+    t.assert(/'designer\.where\.origin\.empty'[^\n]*es: 'Fijar punto de inicio'/.test(htmlSrc)
+      && /'designer\.where\.dest\.empty'[^\n]*es: 'Añadir punto final \(opcional\)'/.test(htmlSrc),
+      'i18n dict ES mirrors the new terminology');
+    t.assert(/'designer\.insp\.summary\.origin'[^\n]*en: 'Start point'/.test(htmlSrc)
+      && /'designer\.insp\.summary\.dest'[^\n]*en: 'End point'/.test(htmlSrc),
+      'summary i18n keys EN use Start point / End point');
+    t.assert(/'designer\.insp\.map\.locPin'[^\n]*en: '📍 Start point pinned'/.test(htmlSrc),
+      'inspector map pin label uses Start point');
+
+    // (c) Touch targets: the primary interactive chips/pills already meet
+    // the 44px AA minimum (AGENTS.md §5.2). Lock the min-heights so a
+    // future density pass can't silently shrink them below threshold.
+    t.assert(/\.td-when-chip \{[\s\S]*?min-height: 44px/.test(htmlSrc),
+      'when chips keep 44px touch targets');
+    t.assert(/\.td-location-pill \{[\s\S]*?min-height: 48px/.test(htmlSrc),
+      'location pills keep 48px touch targets');
+    t.assert(/\.td-detail-pill \{[\s\S]*?min-height: 44px/.test(htmlSrc),
+      'distance detail pill keeps 44px touch target');
+    t.assert(/\.td-add-stop-btn \{[\s\S]*?min-height: 48px/.test(htmlSrc),
+      'add-stop button keeps 48px touch target');
+    t.assert(/\.td-route-trigger \{[\s\S]*?min-height: 44px/.test(htmlSrc),
+      'load-route trigger keeps 44px touch target');
+  });
+
+  // Group 3c — Post-create handoff: the toast must tell the user the trip
+  // is opening (the deployed-mode ActiveTripView mounts on the mode flip),
+  // resolved through the i18n dict so the copy is localizable (not hardcoded).
+  await tester.group('audit fix: post-create toast announces the handoff', (t) => {
+    t.assert(/designer\.deploy\.toast/.test(mjsSrc) &&
+      /\{activity\} in \{origin\}, \{days\}d/.test(mjsSrc),
+      'CREATE TRIP toast resolves the deploy.toast i18n key with interpolation');
+    t.assert(/designer\.deploy\.toast\': \{ en: 'Trip created! Opening your trip — \{activity\} in \{origin\}, \{days\}d', es: '¡Viaje creado! Abriendo tu viaje — \{activity\} en \{origin\}, \{days\}d' \}/.test(htmlSrc),
+      'deploy.toast has EN + ES entries in the i18n dict');
+  });
+
   // Group 4 — Locale folding.
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
     t.assert(sb.canvas._innerHTML.includes('TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
     t.assert(sb.canvas._innerHTML.includes('CREAR VIAJE'), 'locale=es: action.create renders Spanish');
@@ -860,12 +941,12 @@ async function runTests() {
     // Where-section pills translate via data-i18n + tdResolveBadgeText resets.
     const originPill = sb.canvas.querySelector('#td-pill-origin-text');
     const destPill = sb.canvas.querySelector('#td-pill-dest-text');
-    t.assert(originPill && originPill.textContent === 'Fijar punto de partida',
+    t.assert(originPill && originPill.textContent === 'Fijar punto de inicio',
       'locale=es: origin pill empty label renders Spanish');
-    t.assert(destPill && destPill.textContent === 'Añadir destino (opcional)',
+    t.assert(destPill && destPill.textContent === 'Añadir punto final (opcional)',
       'locale=es: destination pill empty label renders Spanish');
     const originBtn = sb.canvas.querySelector('#td-pill-origin');
-    t.assert(originBtn && originBtn.getAttribute('aria-label') === 'Fijar ubicación de origen',
+    t.assert(originBtn && originBtn.getAttribute('aria-label') === 'Fijar punto de inicio',
       'locale=es: origin pill aria-label renders Spanish');
   });
 
@@ -881,7 +962,7 @@ async function runTests() {
 
     // Fill all 5 required via state + refresh, then verify enabled.
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.origin = 'Lone Pine, CA';
@@ -908,7 +989,7 @@ async function runTests() {
   await tester.group('sticky deploy bar: pin toggle persists + progress hint updates', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // (a) Markup: label, pin toggle (default pinned), hint slot.
@@ -996,7 +1077,7 @@ async function runTests() {
   await tester.group('activity + crew + forecast clicks update state + completion chips', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     const hike = sb.canvas.querySelector('[data-activity="hike"]');
@@ -1022,7 +1103,7 @@ async function runTests() {
   await tester.group('duration preset chips set state.durationDays (no CUSTOM chip)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -1060,7 +1141,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const modeCalls = [];
     const sb = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     t.assert(modeCalls.indexOf('designing') === -1, 'globalShellMode.set("designing") NOT called on mount (mode set by caller, not mount)');
   });
@@ -1069,7 +1150,7 @@ async function runTests() {
   await tester.group('globalUnmountTripDesignerView clears the canvas', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     t.assert(sb.canvas._innerHTML.length > 0, 'precondition: mount populated canvas');
     sb.sandbox.window.globalUnmountTripDesignerView(sb.canvas);
@@ -1116,7 +1197,7 @@ async function runTests() {
     // Row class flips need el.parentNode which the mock does not provide, so
     // class assertions are skipped (covered by the source contract).
     const sb = buildSandbox({ overrides: { i18nDict: {} } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.canvas.innerHTML =
       '<div class="td-insp-summary" id="td-insp-summary">' +
         '<span data-bind="insp-summary-counter">0/5 required</span>' +
@@ -1166,7 +1247,7 @@ async function runTests() {
   await tester.group('trip start date default is valid (future) + min-constrained', (t) => {
     const i18n = { 'designer.header.title': { en: 'X', es: 'X' } };
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     // The default start date lives in state (seeded 'now' +5min on mount);
@@ -1209,7 +1290,7 @@ async function runTests() {
   await tester.group('recent-change amber flash: diff-driven field glow (tdFlashChangedFields)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     // NOTE: no globalMountTripDesignerView — the mount itself runs a
     // tdRefreshCompletion pass that would consume the first snapshot, so
     // the diff runtime assertions below start from a clean module state.
@@ -1306,7 +1387,7 @@ async function runTests() {
   await tester.group('amber flash: suppressed during programmatic fills (preset/surprise/suggestion/draft)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     const sandbox = sb.sandbox;
 
     // tdSetStartingPoint wraps its refresh — covers preset picks, Surprise,
@@ -1353,7 +1434,7 @@ async function runTests() {
   await tester.group('suggestion destinations: junk waypoint names filtered, dest pill gets real places only', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     const sandbox = sb.sandbox;
 
     // Runtime — the predicate classifies auto-generated waypoint labels.
@@ -1383,7 +1464,7 @@ async function runTests() {
   await tester.group('trip preview: neutral lead when activity unset (tdBuildTripPreview)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     const build = (st) => sb.sandbox.tdBuildTripPreview(st);
 
     const unset = build({ origin: 'Yosemite', startDate: '2026-08-14T06:00:00', durationDays: 2 });
@@ -1417,7 +1498,7 @@ async function runTests() {
   await tester.group('T.11 Quick preset chips: 2 remaining presets (ai, custom)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // (a) Markup: 2 chips render in #td-presets.
@@ -1516,7 +1597,7 @@ async function runTests() {
         querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
       };
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     const runSurprise = (rand) => {
@@ -1764,7 +1845,7 @@ async function runTests() {
       'pack-panel intensity wiring targets .td-int-opt (matches the template)');
 
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -1892,7 +1973,7 @@ async function runTests() {
   await tester.group('Progressive disclosure: roadmap lifecycle (mount → custom → reset)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
 
     // (a) Static contract: the gate banner is GONE — no #td-preset-gate
     //     markup, no designer.gate.* i18n keys.
@@ -1965,7 +2046,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
       JSON.stringify({ destination: 'Lakeside Trail', activity: 'hike', tripName: 'Peak Trip' }));
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const whereSec = sb.canvas.querySelector('#td-sec-where');
     const whatSec = sb.canvas.querySelector('#td-sec-what');
@@ -2046,7 +2127,7 @@ async function runTests() {
   await tester.group('quick presets seed a smart start date (weekday + sunrise)', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const startFor = (days) => sb.sandbox.tdStartISOForPreset(days);
     const weekday = (iso) => new Date(iso).getDay(); // 0 Sun .. 6 Sat
@@ -2141,7 +2222,7 @@ async function runTests() {
     sb.sandbox.window.localStorage.setItem('td_favourite_places', JSON.stringify([
       { id: 'f1', name: 'Alpine Meadow' }
     ]));
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
     const container = sb.canvas.querySelector('#td-suggested-presets');
@@ -2221,7 +2302,7 @@ async function runTests() {
     sb.sandbox.window.localStorage.setItem('td_saved_routes', JSON.stringify([
       { id: 'r1', name: 'River Loop', distance: 42 }
     ]));
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
     const container = sb.canvas.querySelector('#td-suggested-presets');
@@ -2255,7 +2336,7 @@ async function runTests() {
   await tester.group('What activity starts blank on every mount (no default, no stale session pre-fill)', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st && !st.activity,
@@ -2294,7 +2375,7 @@ async function runTests() {
   await tester.group('preset-first A: fresh roadmap stays collapsed after deferred init; banner expanded', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     // Let the deferred init (suggested chips, banner state) run — the
     // roadmap must survive it.
@@ -2326,7 +2407,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.localStorage.setItem('td_last_preset', 'weekend-relax');
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
     const st = sb.sandbox.window.__tripDesignerState;
@@ -2354,7 +2435,7 @@ async function runTests() {
       init() {},
       onChange(fn) { modeCb = fn; return function () {}; },
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     st.destination = 'Lakeside Trail';
@@ -2378,7 +2459,7 @@ async function runTests() {
   await tester.group('preset pick auto-scrolls + flashes the first missing section', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
     const container = sb.canvas.querySelector('#td-suggested-presets');
@@ -2424,7 +2505,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.localStorage.setItem('td_sec_td-sec-where_collapsed', '0');
     sb.sandbox.window.localStorage.setItem('td_sec_td-sec-what_collapsed', '0');
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details']) {
       const sec = sb.canvas.querySelector(id);
@@ -2506,7 +2587,7 @@ async function runTests() {
   await tester.group('picked-preset label replaces the confirmation toast', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const picked = sb.canvas.querySelector('#td-preset-picked');
     t.assert(picked !== null, 'label element #td-preset-picked present in the banner header');
@@ -2619,7 +2700,7 @@ async function runTests() {
   await tester.group('preset-first A1: reveal expands + highlights missing required sections', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -2672,7 +2753,7 @@ async function runTests() {
   await tester.group('preset-first handoff: Next-step callout + first-missing-section target ring', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -2737,7 +2818,7 @@ async function runTests() {
   await tester.group('preset-first A2/A3: custom expands all + banner collapses; summary turns green when complete', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     const custom = sb.canvas.querySelector('[data-preset="custom"]');
@@ -2785,7 +2866,7 @@ async function runTests() {
   await tester.group('section quick peeks: collapsed headers show selected values or Not set', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -2853,7 +2934,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: _tdTestLocalStorage } });
     sb.localStorage = _tdTestLocalStorage;
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // Pick Custom (expands all + collapses banner), then reset.
@@ -2898,7 +2979,7 @@ async function runTests() {
   await tester.group('T.10 Presets banner: chips, separator + collapse & expand toggle', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // The presets-toggle wiring + banner-state restore run in the mount's
@@ -2998,7 +3079,7 @@ async function runTests() {
   await tester.group('When chips: always exactly one selected per group', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     const startChips = () => sb.canvas.querySelectorAll('.td-when-chip[data-start-segment]');
@@ -3055,7 +3136,7 @@ async function runTests() {
   await tester.group('When → 🛡️ Recommended start + duration chips', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
     const fire = (node, type) => { (node._clickHandlers[type] || []).forEach((fn) => fn({})); };
@@ -3205,7 +3286,7 @@ async function runTests() {
   await tester.group('When → 🛡️ tooltip portals to <body> and restores on hide', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const fire = (node, type) => { (node._clickHandlers[type] || []).forEach((fn) => fn({})); };
 
@@ -3284,7 +3365,7 @@ async function runTests() {
   await tester.group('When → Start/End range pill opens the canonical TripRangePicker', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -3351,7 +3432,7 @@ async function runTests() {
   await tester.group('When → range popover anchors above the pill as a body-level overlay', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -3462,7 +3543,7 @@ async function runTests() {
   await tester.group('Details → distance popover anchors above the 📏 pill as a body-level overlay', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -3533,7 +3614,7 @@ async function runTests() {
   await tester.group('Details → distance picker re-mounts when the activity changes', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -3569,7 +3650,7 @@ async function runTests() {
   await tester.group('When → range pill popover dismissal (outside click, Escape)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
     const docClick = (target) => {
@@ -3619,7 +3700,7 @@ async function runTests() {
   await tester.group('When → range picker seeded from state.startDate/durationDays', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
 
@@ -3657,7 +3738,7 @@ async function runTests() {
   await tester.group('Details: grid (name + distance) + notes textarea (pack-weight picker removed from Details)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // (a) Markup: grid wraps name + distance; notes is a textarea below.
@@ -3770,7 +3851,7 @@ async function runTests() {
   await tester.group('Conditions Preview: home-location weather resolution', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // (a) Pure resolver — name match resolves to home coords.
@@ -3859,7 +3940,7 @@ async function runTests() {
   await tester.group('Conditions Preview: instant home-weather pre-fill', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     sb.sandbox.window.globalLocationStore = {
@@ -4091,7 +4172,7 @@ async function runTests() {
   await tester.group('Daylight reflects remaining time from trip start (after-sunset clamp)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
 
     // Aug 7 sun times: 05:39 (339m) → 20:31 (1231m); full day 14h 52m.
     const sun = { sunrise: 339, sunset: 1231 };
@@ -4344,7 +4425,7 @@ async function runTests() {
     //     sections displayed by default").
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     sb.sandbox.window.userlocation = { name: 'Madrid' };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const whenSec = sb.canvas.querySelector('#td-sec-when');
     const whereSec = sb.canvas.querySelector('#td-sec-where');
@@ -4404,7 +4485,7 @@ async function runTests() {
       { memberId: '__self__', name: 'Alex', emoji: 'A', weight: 75 },
       { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
     ]));
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     const secs = ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when', '#td-sec-details'];
@@ -4467,7 +4548,7 @@ async function runTests() {
       { memberId: 'alex', name: 'Alex', emoji: 'A', weight: 75 },
       { memberId: 'sam', name: 'Sam', emoji: 'S', weight: 72 },
     ]));
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
@@ -4496,7 +4577,7 @@ async function runTests() {
   await tester.group('Trip Summary: row click expands section + highlights field', async (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
 
@@ -4550,7 +4631,7 @@ async function runTests() {
   await tester.group('Trip Summary: crew row renders avatar preview', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.canvas.innerHTML =
       '<div class="td-insp-summary" id="td-insp-summary">' +
         '<div class="td-insp-summary-row incomplete"><span class="sr-status" data-bind="insp-sum-crew">Pending</span></div>' +
@@ -4612,7 +4693,7 @@ async function runTests() {
     //     ring/summary totals read /4 (never the static /5 baseline).
     const sb = buildSandbox();
     sb.win.localStorage.setItem('plugin_adventureTeam', 'false');
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -4701,7 +4782,7 @@ async function runTests() {
 
   await tester.group('Preview cards show empty-state guidance until input arrives (map + conditions)', async (t) => {
     const sb = buildSandbox();
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -4739,15 +4820,16 @@ async function runTests() {
       'env empty-state hides once a start date exists');
 
     // (c) Both layers + their i18n hooks are declared in the templates.
-    t.assert(/designer.canvas.map.empty.title/.test(mjsSrc) && /td-canvas-map-empty/.test(mjsSrc),
-      'map empty-state layer + i18n key declared in MAP_PREVIEW_CANVAS_PLACEHOLDER');
+    t.assert(/designer.canvas.map.empty.title/.test(mapCardSrc) && /td-canvas-map-empty/.test(mapCardSrc)
+      && /TripMapPreviewCard/.test(mjsSrc),
+      'map empty-state layer + i18n key live in the shared TripMapPreviewCard module (aliased as MAP_PREVIEW_CANVAS_PLACEHOLDER)');
     t.assert(/designer.env.empty.title/.test(mjsSrc) && /td-env-empty/.test(mjsSrc),
       'env empty-state strip + i18n key declared in ENVIRONMENT_PREVIEW_TEMPLATE');
   });
 
   await tester.group('Where section exposes the Add stop trigger (route-builder CTA)', async (t) => {
     const sb = buildSandbox();
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -4762,22 +4844,42 @@ async function runTests() {
       'Add stop trigger rendered with an i18n accessible label');
     t.assert(container && container._children.length === 0,
       'extra-stops container starts empty');
+    // Stop pills are visually distinct: ⚑ flag icon (not the 📍 origin pin)
+    // + a dedicated padding rule so the row reads as its own card.
+    t.assert(/td-pill-ico\" aria-hidden=\"true\">⚑<\/span>/.test(mjsSrc),
+      'extra-stop pill uses the ⚑ flag icon (distinct from origin 📍)');
+    t.assert(/\.td-location-pill-extra \{[\s\S]*?padding: 14px 14px/.test(htmlSrc),
+      'extra-stop pill has explicit top/bottom padding (CSS rule)');
 
-    // (b) Clicking the trigger appends a stop pill + grows state.destinations.
+    // (b) Clicking the trigger opens the Set-stop location picker for the
+    //     NEXT stop slot — the pill is NOT created yet (deferred
+    //     materialization: no dangling empty stop pill).
+    const opened = [];
+    sb.sandbox.tdOpenLocationPicker = function (el, field) { opened.push(field); };
     (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(st.destinations && st.destinations.length === 1,
-      'one click appends one extra destination to state (got ' +
-      ((st.destinations && st.destinations.length) || 0) + ')');
+    t.assert(opened.length === 1 && opened[0] === 'destination-1',
+      'click opens the Set-stop picker for destination-1 (got: ' + opened.join(',') + ')');
+    t.assert(container._children.length === 0 && (!st.destinations || st.destinations.length === 0),
+      'no pill is created until a valid location is confirmed');
+    (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(opened.length === 2 && opened[1] === 'destination-1',
+      'second click re-opens the same next slot (still no dangling empty pill)');
+
+    // (c) Confirming a valid location (the picker apply path → tdSetField)
+    //     materializes the stop pill + grows state.destinations.
+    sb.sandbox.tdSetField(sb.canvas, 'destination-1', 'Casa de Campo');
     t.assert(container._children.length === 1,
-      'extra-stops container gained one pill');
+      'valid stop location materializes one stop pill');
+    t.assert(st.destinations && st.destinations.length === 1 && st['destination-1'] === 'Casa de Campo',
+      'confirmed stop lands in state.destinations + destination-1');
     (addBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(st.destinations.length === 2 && container._children.length === 2,
-      'second click appends a second stop');
+    t.assert(opened.length === 3 && opened[2] === 'destination-2',
+      'after one confirmed stop, the next click targets destination-2');
   });
 
   await tester.group('Preset selection: Custom clears suggested picks + collapsed banner blocks preset clicks', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     // Suggested chips render in a deferred init — flush a macrotask.
     await new Promise(function (r) { setTimeout(r, 10); });
@@ -4839,7 +4941,7 @@ async function runTests() {
     t.assert(/\.td-canvas-forms:not\(\.td-start-chosen\) \.td-form-section\.collapsed \.sec-h \.num \{[\s\S]*?animation: tdRoadmapPulse/.test(htmlSrc),
       'static: roadmap pulse animation only runs without .td-start-chosen');
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     // Suggested chips render in the mount's deferred init.
     await new Promise(function (r) { setTimeout(r, 10); });
@@ -4888,7 +4990,7 @@ async function runTests() {
       observe(el) { this._observed.push(el); }
       disconnect() { this._disconnected = true; }
     };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     // Measurement: stub the forms rect + 5 badge rects (distinct Ys) and
@@ -4970,7 +5072,7 @@ async function runTests() {
 
     // (b) Decision matrix: restore exactly the anchoring-jump signature.
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     t.assert(sb.sandbox.tdIsAnchoringJump(500, 560, -60) === true,
       'collapse jump: offset +60 vs card delta -60 → restore');
@@ -5003,7 +5105,7 @@ async function runTests() {
   await tester.group('scroll-stable toggle: restore path rolls back an anchoring jump only', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     sb.sandbox.window.getComputedStyle = function () { return { overflowY: 'auto' }; };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const whereSec = sb.canvas.querySelector('#td-sec-where');
     // Fake scrollable parent: scrollTop is the offset the guard reads + writes.
@@ -5052,7 +5154,7 @@ async function runTests() {
   await tester.group('sidebar flows with the canvas scroll (no independent cap)', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     sb.sandbox.window.getComputedStyle = function () { return { overflowY: 'auto' }; };
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
     const sideNode = { style: {} };
@@ -5196,7 +5298,7 @@ async function runTests() {
   await tester.group('section set state: filled sections carry .td-sec-set on the card', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -5248,7 +5350,7 @@ async function runTests() {
   // restore flow.
   await tester.group('section set state: starting-point pick re-syncs the done marker', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     // Activity seeds BLANK on a fresh mount (no walk default) — use What
@@ -5275,7 +5377,7 @@ async function runTests() {
   await tester.group('where pills: filled origin shows the pencil edit affordance', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -5301,7 +5403,7 @@ async function runTests() {
       'pencil button neutralizes the legacy margin + width:100% leaks (compact, vertically centered)');
     t.assert(/\.td-pill-remove \{[^}]*?margin: 0;[^}]*?margin-left: auto/.test(htmlSrc),
       'stop-pill remove button neutralizes the legacy margin leak (vertically centered)');
-    t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit starting point', es: 'Editar punto de partida' \}/.test(htmlSrc),
+    t.assert(/\'designer\.where\.origin\.edit\'\s*:\s*\{ en: 'Edit start point', es: 'Editar punto de inicio' \}/.test(htmlSrc),
       'i18n key for the pencil aria-label exists (EN/ES)');
     // Chevron affordance on the origin + end pills (user request): tells
     // the user the pill is clickable and opens the picker. Decorative span
@@ -5327,7 +5429,7 @@ async function runTests() {
     const pencil = sb.canvas.querySelector('#td-pill-origin-edit');
     t.assert(pill && pencil && !pill.classList.contains('filled'),
       'fresh: origin pill unfilled (pencil hidden by CSS)');
-    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit starting point',
+    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit start point',
       'pencil aria-label set from i18n (EN fallback)');
 
     st.origin = '38.9839, -3.9305';
@@ -5359,7 +5461,7 @@ async function runTests() {
   await tester.group('where pills: filled destination shows the pencil edit affordance', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
@@ -5371,7 +5473,7 @@ async function runTests() {
       'destination pill template includes the pencil (aria-hidden, tabindex=-1)');
     t.assert(/\.td-location-pill\.filled \.td-pill-edit \{[\s\S]*?display: inline-flex/.test(htmlSrc),
       'pencil is visible only on a filled pill (shared CSS)');
-    t.assert(/\'designer\.where\.dest\.edit\'\s*:\s*\{ en: 'Edit destination', es: 'Editar destino' \}/.test(htmlSrc),
+    t.assert(/\'designer\.where\.dest\.edit\'\s*:\s*\{ en: 'Edit end point', es: 'Editar punto final' \}/.test(htmlSrc),
       'i18n key for the dest pencil aria-label exists (EN/ES)');
 
     // Runtime: fresh (no destination) → pill unfilled + pencil hidden;
@@ -5381,7 +5483,7 @@ async function runTests() {
     const pencil = sb.canvas.querySelector('#td-pill-dest-edit');
     t.assert(pill && pencil && !pill.classList.contains('filled'),
       'fresh: destination pill unfilled (pencil hidden by CSS)');
-    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit destination',
+    t.assert(pencil && pencil.getAttribute('aria-label') === 'Edit end point',
       'pencil aria-label set from i18n (EN fallback)');
 
     st.destination = 'Yosemite Valley';
@@ -5414,7 +5516,7 @@ async function runTests() {
   await tester.group('gate prominence: presets banner glows + hints while it is the active gate', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const formsHost = sb.canvas.querySelector('.td-canvas-forms');
     const hint = sb.canvas.querySelector('#td-gate-hint');
@@ -5515,24 +5617,51 @@ async function runTests() {
       'route picker is a right-panel drawer (td-picker-panel shell + head + body)');
     t.assert(/ROUTE_PICKER_CANVAS_TEMPLATE\s*\+\s*LOCATION_PICKER_TEMPLATE/.test(mjsSrc),
       'route picker drawer mounts beside the location/custom-pack drawers (not in the side column)');
-    t.assert(/id="td-canvas-map-card"[\s\S]*?id="td-canvas-route-details"/.test(mjsSrc)
-      && /id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(mjsSrc),
+    // The card markup + refresh logic moved to the shared TripMapPreviewCard
+    // module (extracted for reuse in ActiveTripView); the designer keeps
+    // thin wrappers (MAP_PREVIEW_CANVAS_PLACEHOLDER alias + delegation).
+    t.assert(/id="td-canvas-map-card"[\s\S]*?id="td-canvas-route-details"/.test(mapCardSrc)
+      && /id="td-canvas-route-details"[\s\S]*?data-bind="rd-dist"[\s\S]*?data-bind="rd-ascent"/.test(mapCardSrc),
       'map card carries the saved-route details (name/activity/path + distance·duration·ascent·stops) — one card');
-    t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mjsSrc),
+    t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mapCardSrc),
       'canvas map preview has the SVG route layer (line + start/end dots)');
+    // User request: the Trip Map Preview card can open the applied route
+    // FULLSCREEN in read-only mode — a ⛶ expand button in the card head,
+    // wired to a readOnly MapPanel drill-in, hidden until coords exist.
+    t.assert(/id="td-canvas-map-expand"[\s\S]*?aria-label="Open map fullscreen"/.test(mapCardSrc),
+      'map card head has the ⛶ expand button (fullscreen affordance)');
+    t.assert(/mapExpandBtn.addEventListener\('click'[\s\S]*?readOnly: true/.test(mjsSrc),
+      'expand click opens the MapPanel read-only drill-in');
+    t.assert(/expandBtn\.hidden = !\(route && routePts\.length >= 2\)/.test(mapCardSrc),
+      'expand button hidden until a route with coordinates is applied');
+    t.assert(/designer\.canvas\.map\.expand/.test(mapCardSrc) && /designer\.canvas\.map\.expand/.test(htmlSrc),
+      'expand aria-label has an i18n key');
     // User request: loaded-route mode shows a REAL map preview when the
     // waypoints carry coordinates — a Leaflet host inside the card, with
     // the SVG layer as the no-tiles fallback.
-    t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(mjsSrc),
+    t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(mapCardSrc),
       'canvas map card has the real-map host (hidden until a route preview renders)');
-    t.assert(/var liveMap = tdTryInitCanvasRouteMap\(canvasEl, route\);/.test(mjsSrc)
-      && /if \(liveMap\)/.test(mjsSrc)
-      && /if \(routeSvg\) routeSvg\.hidden = true;/.test(mjsSrc),
-      'route preview prefers the live Leaflet map; the SVG layer is the no-tiles fallback');
+    t.assert(/TripMapPreviewCard\.refresh/.test(mjsSrc)
+      && /TripMapPreviewCard\.initRouteMap/.test(mjsSrc),
+      'designer delegates the map preview to the shared module (live Leaflet preferred, SVG fallback)');
+    t.assert(/if \(routeSvg\) routeSvg\.hidden = true;/.test(mapCardSrc),
+      'shared module hides the SVG layer when the live Leaflet map renders');
     t.assert(/function tdTryInitCanvasRouteMap\(canvasEl, route\)/.test(mjsSrc)
-      && /fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: \[24, 24\] \}\)/.test(mjsSrc)
-      && /td-canvas-leaflet-host/.test(mjsSrc),
-      'tdTryInitCanvasRouteMap renders the full waypoint polyline fitted to bounds');
+      && /TripMapPreviewCard\.initRouteMap/.test(mjsSrc),
+      'designer keeps a thin tdTryInitCanvasRouteMap wrapper delegating to the shared module');
+    t.assert(/fitBounds\(window\.L\.latLngBounds\(latlngs\), \{ padding: \[24, 24\] \}\)/.test(mapCardSrc)
+      && /td-canvas-leaflet-host/.test(mapCardSrc),
+      'shared initRouteMap renders the full waypoint polyline fitted to bounds');
+    // Bug: the Trip Map Preview went BLANK when a coordinate origin was set
+    // (no route applied). tdTryInitLeafletMap wiped the card's children and
+    // created a live origin map; the map teardown then killed that map
+    // unconditionally even with no route, leaving nothing rendered.
+    // Lock-in: the no-route teardown must contain NO container-map kill
+    // (tempered dot stops at any cont._leafletMap reference) and the real
+    // kill must come later, gated behind the route-drawn branch — the
+    // origin map survives when no route replaces it.
+    t.assert(/if \(routePts\.length < 2\) \{(?:(?!cont\._leafletMap)[\s\S])*?return false;[\s\S]*?if \(cont\._leafletMap\)[\s\S]*?cont\._leafletMap\.remove\(\)/.test(mapCardSrc),
+      'no-route teardown contains no container-map kill; the kill is gated behind the route-drawn branch (blank-preview fix)');
     t.assert(/SUMMARY_TEMPLATE\s*\+[\s\S]*?ENVIRONMENT_PREVIEW_TEMPLATE\s*\+[\s\S]*?MAP_PREVIEW_CANVAS_PLACEHOLDER\s*\+/.test(mjsSrc)
       && !/ROUTE_DETAILS_CANVAS_TEMPLATE/.test(mjsSrc)
       && !/td-canvas-route-card/.test(mjsSrc),
@@ -5578,7 +5707,7 @@ async function runTests() {
     // ── Runtime: read + fill + clear through the sandbox ───────────
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const sandbox = sb.sandbox;
 
@@ -5734,9 +5863,12 @@ async function runTests() {
     t.assert(routeSvg && routeSvg.hidden === true, 'clear: map route layer hides');
     t.assert(st2 && st2.routeId === '' && st2.routeName === '',
       'clear: route id + name dropped from state');
-    // The chain VALUES (origin/stops/end) persist — they are the trip's data.
-    t.assert(st2.origin === 'Yosemite Valley' && st2.destination === 'Glacier Point',
-      'clear keeps the filled chain values (they are trip data, not the route binding)');
+    // User request: canceling a loaded route also clears the location chain
+    // it filled — start/destination pills + extra stops reset to empty.
+    t.assert(st2 && st2.origin === '' && st2.destination === ''
+      && (!st2.destinations || st2.destinations.length === 0),
+      'clear also resets start/destination pills + extra stops (got origin: ' +
+      (st2 && st2.origin) + ')');
 
     // Tapping the applied chip re-opens the saved-routes drawer (swap).
     sandbox.tdApplyRoute(sb.canvas, savedRoute);

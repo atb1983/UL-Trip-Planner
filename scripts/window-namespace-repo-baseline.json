@@ -467,6 +467,9 @@
       "globalGenerateMissionCardHtml",
       "globalShuffleAdventurePhoto"
     ],
+    "src/components/TripMapPreviewCard.mjs": [
+      "TripMapPreviewCard"
+    ],
     "src/components/WidgetsPanel.html": [
       "API",
       "AchievementRepository",
@@ -1014,6 +1017,7 @@
       "AT_INSPECTOR_TEMPLATE",
       "AT_JOURNAL_KEY",
       "AT_LUNAR_PHASE_NAMES",
+      "AT_OV_COLLAPSE_KEY",
       "AT_SECONDARY_GRID_TEMPLATE",
       "CURATED_LOCATIONS",
       "__atListenerRegistered",
@@ -1035,6 +1039,7 @@
       "atReadTripDraft",
       "atRenderLatestNote",
       "atSetBind",
+      "atWireOverviewToggles",
       "atWriteJournalNotes",
       "globalActiveTripOnModeChange",
       "globalConfirmWeather",
@@ -1232,7 +1237,24 @@
       "userlocation"
     ],
     "src/views/TripDesignerView.tests.js": [
-      "__tripDesignerReady"
+      "API",
+      "AppCache",
+      "L",
+      "__tdForecastFetchTime",
+      "__tdForecastOrigin",
+      "__tdLastWeatherData",
+      "__tdOpenSurpriseModal",
+      "__tdResumePending",
+      "__tdWeatherService",
+      "__tripDesignerReady",
+      "cachedRpc",
+      "getComputedStyle",
+      "globalApplyPlugins",
+      "globalLocationStore",
+      "globalShowSharedModal",
+      "innerWidth",
+      "matchMedia",
+      "userlocation"
     ],
     "src/views/widgets/AchievementsFullWidget.mjs": [
       "mountAchievementsFull",

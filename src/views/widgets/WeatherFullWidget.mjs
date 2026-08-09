@@ -80,6 +80,58 @@
     return null;
   }
 
+  // ─── Demo / API-key strategy (mirrors ForecastWidget) ───────────────
+  // When the weather provider has no configured key (or no live data came
+  // back), the panel shows honest "Demo data" labeling + an Add API key
+  // CTA that jumps straight to the API-key configuration (right panel).
+  // Detection goes through the canonical PluginKeyAvailability status seam
+  // — no raw key is ever read by this widget.
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+    return fallback || key;
+  }
+
+  function _demoReason(wx) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wx || !wx.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  function _demoBannerHtml(reason) {
+    if (!reason) return '';
+    var msg = reason === 'api-key'
+      ? _t('widget.forecast.demo.apiKey', 'Add an OpenWeather API key to unlock live forecasts.')
+      : _t('widget.forecast.demo.unavailable', 'Live forecast is unavailable right now. Sample data is shown.');
+    var action = reason === 'api-key'
+      ? _t('widget.forecast.demo.action.apiKey', 'Add API key')
+      : '';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
+      '<span>🎭 ' + msg + '</span>' +
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="flex-shrink:0;padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+    '</div>';
+  }
+
   // ─── Compute next 4 days ────────────────────────────────────────────
   function _nextDayNames() {
     var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -275,7 +327,14 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
   i18nKey: 'widget.title.weatherDetail'
 });
 
+    // Demo/API-key strategy: when the provider has no key (or no live
+    // data), label the synthesized conditions honestly + offer the setup CTA.
+    var demoReason = _demoReason(wx);
+
     var body = '' +
+      // Demo banner (missing key / no live data)
+      _demoBannerHtml(demoReason) +
+
       // Location context strip
       locContext +
 
@@ -290,6 +349,15 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
       warningsHtml;
 
     slotEl.innerHTML = window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'weather-full-widget');
+
+    // Wire the demo "Add API key" CTA (if rendered).
+    var demoBtn = slotEl.querySelector('[data-wf-demo-action]');
+    if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+      demoBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openApiKeys();
+      });
+    }
 
     // Subscribe to weather plugin data updates (re-render when fresh data arrives)
     if (typeof window !== 'undefined' && window.PluginEventBus &&

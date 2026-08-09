@@ -87,6 +87,11 @@
   background: rgba(15,23,42,0.85); /* pre-color-mix fallback */
   background: color-mix(in srgb, var(--bg, #0b0f19) 85%, transparent); backdrop-filter: blur(16px);
   flex-shrink: 0; flex-wrap: wrap; position: relative; z-index: 10;
+  /* A bit more color (user request): cyan wash hugging the header top,
+     matching the sr-header treatment from the SavedRoutes panel. */
+  background-image:
+    radial-gradient(420px 120px at 85% -40%, color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
 }
 .mp-header-title {
   font-family: 'Outfit', sans-serif; font-weight: 800;
@@ -207,6 +212,11 @@
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* A bit more color (user request): violet wash from the top corner so the
+     sidebar reads as a distinct surface, not a flat dark strip. */
+  background-image:
+    radial-gradient(520px 380px at -14% -10%, color-mix(in srgb, var(--violet, #a78bfa) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
 }
 /* Reset margins on ALL direct children */
 .mp-sidebar > * { margin-top: 0; margin-bottom: 0; }
@@ -821,6 +831,32 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   width: 100%; transform: translateY(0);
   position: relative; overflow: hidden;
+}
+
+/* Save/Update Route is the panel's PRIMARY action — doubled height so it
+   reads as the main CTA (user request). Applied in new-route + edit modes. */
+.mp-btn-primary--tall {
+  height: 64px;
+  font-size: 12.5px;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(6,182,212,0.28);
+}
+
+/* Secondary "Save & plan trip" action (edit mode only) — sits below the
+   Update Route CTA and defers to it visually. */
+.mp-btn-secondary {
+  height: 40px; padding: 0 14px; border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.14);
+  color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 11px;
+  cursor: pointer; transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: inherit; display: inline-flex; align-items: center;
+  justify-content: center; gap: 6px; width: 100%;
+}
+.mp-btn-secondary:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.24);
+  color: var(--text-primary, #f8fafc);
 }
 .mp-btn-primary::after {
   content: ''; position: absolute; inset: 0;

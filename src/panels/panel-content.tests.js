@@ -1205,10 +1205,18 @@ async function runTests() {
     t.assert(pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-actions-ctrl') !== -1
       && pickerCss.indexOf('#map-view-modal.sl-map-expanded .map-ctx-popover') !== -1,
       'expanded overlay keeps the map read-only (editing chrome stays hidden outside the container)');
-    t.assert(pickerCss.indexOf('.sl-map-expand-close') !== -1
+    // Injected close button removed (user request): the shared modal's own
+    // header ✕ (#map-view-close) collapses the overlay — a capture-phase
+    // listener routes the close through the picker's cleanup. Escape stays.
+    t.assert(pickerCss.indexOf('.sl-map-expand-close') === -1
       && pickerCss.indexOf('.sl-map-expand-btn') !== -1
       && pickerCss.indexOf('.sl-map-preview-expandable') !== -1,
-      'expand affordance + injected close button are styled in the component CSS');
+      'injected close button CSS removed; expand affordance + expandable styles kept');
+    t.assert(!/sl-map-expand-close/.test(pickerSrc)
+      && /onExpandCloseClick/.test(pickerSrc)
+      && /expandCloseClickBound/.test(pickerSrc)
+      && /getElementById\('map-view-close'\)/.test(pickerSrc),
+      'injected close button gone; native ✕ click routed through collapse cleanup');
 
     // The old panel css file is gone — no duplicate source of truth.
     t.assert(!fs.existsSync(path.join(__dirname, 'SetLocationPanel.css')),

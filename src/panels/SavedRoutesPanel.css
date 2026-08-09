@@ -368,6 +368,32 @@
 .sr-map-overlay-info .dot.origin { background: var(--success, #10b981); }
 .sr-map-overlay-info .dot.dest { background: var(--accent, #06b6d4); }
 
+/* Map tools — 📍 locate-me + ⛶ zoom-to-waypoints (overlay top-right) */
+.sr-map-tools {
+  position: absolute; top: 10px; right: 10px; z-index: 3;
+  display: flex; gap: 6px;
+}
+.sr-map-tool {
+  width: 30px; height: 30px; padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(11,15,25,0.85);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 13px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  transition: all 0.15s ease;
+}
+.sr-map-tool:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.45);
+  transform: translateY(-1px);
+}
+.sr-map-tool:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
 /* ── Detail panel ──────────────────────────────────────────────────── */
 .sr-detail {
   border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
@@ -469,21 +495,40 @@
   color: var(--critical, #ef4444);
 }
 
-/* ── Elevation chart ───────────────────────────────────────────────── */
+/* ── Elevation chart — collapsed by default (header toggle) ────────── */
 .sr-elev-wrap {
   margin-top: 2px; padding: 16px; border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.35);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-  cursor: pointer;
+  transition: border-color 0.18s ease;
 }
 .sr-elev-wrap:hover { border-color: rgba(255,255,255,0.14); }
 .sr-elev-wrap-header {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 10px; font-size: 9px; color: var(--text-tertiary, #64748b);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; margin: 0; padding: 0;
+  background: none; border: none; font-family: inherit;
+  font-size: 9px; color: var(--text-tertiary, #64748b);
   font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+  cursor: pointer;
+  text-align: left;
 }
+.sr-elev-wrap-header:hover { color: var(--text-secondary, #94a3b8); }
+.sr-elev-wrap-header:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+  border-radius: 4px;
+}
+.sr-elev-title { display: inline-flex; align-items: center; gap: 6px; }
+.sr-elev-chev {
+  display: inline-block; font-size: 8px; line-height: 1;
+  transition: transform 0.2s ease; color: var(--text-secondary, #94a3b8);
+}
+.sr-elev-wrap:not(.collapsed) .sr-elev-chev { transform: rotate(90deg); }
+.sr-elev-minmax { display: inline-flex; gap: 14px; }
 .sr-elev-wrap-header .gain { color: var(--success, #10b981); }
-.sr-elev-chart { height: 90px; position: relative; }
+/* Hidden by default; opens on header click. No display:none swap animation
+   so the collapse is instant and the detail panel never jumps. */
+.sr-elev-wrap.collapsed .sr-elev-chart { display: none; }
+.sr-elev-chart { height: 90px; position: relative; margin-top: 10px; }
 .sr-elev-chart svg { animation: srChartIn 0.5s ease-out; }
 @keyframes srChartIn { from { opacity: 0; transform: scaleY(0.85); } to { opacity: 1; transform: scaleY(1); } }
 

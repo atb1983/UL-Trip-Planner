@@ -105,6 +105,16 @@ function buildSandbox(opts) {
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atGetDraftMonth: opts.atGetDraftMonth || function() { return 6; },
     __tdWeatherService: opts.weatherService || null,
+    PluginKeyAvailability: opts.pluginKeyAvailability || null,
+    globalOpenPreferencesModal: opts.globalOpenPreferencesModal || function() {},
+    // The mount wraps output in BaseWidget chrome — the harness must stub it.
+    BaseWidget: {
+      header: function(icon, title, badge, o) {
+        return '<div class="w-head">' + (icon || '') + '<span>' + title + '</span>' +
+          (o && o.metaHtml ? o.metaHtml : '') + '</div>';
+      },
+      container: function(inner, cls) { return '<div class="widget ' + (cls || '') + '">' + inner + '</div>'; },
+    },
   };
   const sb = {
     console: console,
@@ -132,9 +142,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountWeatherFull(slot);
-    t.assert(slot._innerHTML.indexOf('at-insp-panel') !== -1, 'renders panel');
+    t.assert(slot._innerHTML.indexOf('widget-body') !== -1, 'renders panel body');
     t.assert(slot._innerHTML.indexOf('Weather Detail') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('at-insp-wx-hero') !== -1, 'renders weather hero');
+    t.assert(slot._innerHTML.indexOf('4-Day Outlook') !== -1, 'renders forecast outlook');
   });
 
   await tester.group('mount populates data from draft', (t) => {
@@ -145,8 +155,34 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountWeatherFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-weather-badge"'] !== undefined, 'badge populated');
-    t.assert(slot._textByFingerprint['data-bind="at-insp-wx-temp"'] !== undefined, 'temp populated');
+    t.assert(slot._innerHTML.indexOf('Mt. Whitney') !== -1, 'renders trip location');
+    t.assert(slot._innerHTML.indexOf('source: live') !== -1, 'renders forecast source');
+    t.assert(slot._innerHTML.indexOf('4 day trip') !== -1, 'renders duration context');
+  });
+
+  await tester.group('demo/API-key strategy: missing key shows banner + CTA', (t) => {
+    // Provider reports the weather key is missing → honest Demo banner + setup CTA.
+    const sb = buildSandbox({
+      pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountWeatherFull(slot);
+    t.assert(slot._innerHTML.indexOf('data-wf-demo-action="apikeys"') !== -1,
+      'Add API key CTA rendered when key missing');
+    t.assert(slot._innerHTML.indexOf('Add API key') !== -1, 'CTA label rendered');
+  });
+
+  await tester.group('demo/API-key strategy: live data suppresses banner', (t) => {
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function() { return { current: { temp: 22, wind: 8, rain: 10, uvi: 3 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountWeatherFull(slot);
+    t.assert(slot._innerHTML.indexOf('data-wf-demo-action') === -1,
+      'no demo CTA when live data is available');
+    t.assert(slot._innerHTML.indexOf('All clear') !== -1, 'renders favorable conditions note');
   });
 
   await tester.group('unmount clears the slot', (t) => {

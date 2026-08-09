@@ -212,7 +212,13 @@
      ═══════════════════════════════════════════════════════════════ */
 
   // ── Header ──
+  // When mounted inside the inspector's rail sheet, the sheet head already
+  // carries the title ("Routes") + New Route action — see _syncSheetHead.
+  // The in-body .sr-header is then skipped to save a header row and avoid
+  // duplicated text (user request). Standalone mounts (no sheet head) keep
+  // the in-body header as a fallback.
   function _buildHeader(routes) {
+    if (_hasSheetHead()) return '';
     var total = routes ? routes.length : 0;
     return '<div class="sr-header">' +
       '<h2><span aria-hidden="true">🗺️</span> ' + _t('panel.savedRoutes.title', 'Routes') +
@@ -222,6 +228,43 @@
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-new-btn"><span aria-hidden="true">＋</span> ' +
       _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
       '</div></div>';
+  }
+
+  // True when this panel is mounted inside the inspector rail sheet (has a
+  // .rail-sheet-head to integrate with). The sheet body is the mount target,
+  // so we look up from it.
+  function _hasSheetHead() {
+    if (!_slotEl || typeof _slotEl.closest !== 'function') return false;
+    var panel = _slotEl.closest('.rail-sheet-panel');
+    return !!(panel && panel.querySelector('.rail-sheet-head'));
+  }
+
+  // Populate the inspector sheet head with the panel's title + route count,
+  // and move the New Route action into the head actions. Called after every
+  // render so the count stays fresh; the title icon is set once on mount.
+  function _syncSheetHead(routes) {
+    if (!_hasSheetHead() || !_slotEl) return;
+    var panel = _slotEl.closest('.rail-sheet-panel');
+    var head = panel.querySelector('.rail-sheet-head');
+    var textEl = head.querySelector('.sheet-title-text');
+    var subEl = head.querySelector('.sheet-title-sub');
+    if (textEl) textEl.textContent = _t('panel.savedRoutes.title', 'Routes');
+    if (subEl) {
+      var total = routes ? routes.length : 0;
+      subEl.textContent = total === 1 ? '1 route' : total + ' routes';
+    }
+    // New Route button → head actions (before the close button). Guarded so
+    // re-renders don't stack duplicates.
+    var actions = head.querySelector('.actions');
+    if (actions && !actions.querySelector('#sr-new-btn')) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ul-cta ul-cta--primary';
+      btn.id = 'sr-new-btn';
+      btn.innerHTML = '＋ ' + _t('panel.savedRoutes.newRoute', 'New Route');
+      var closeBtn = actions.querySelector('[data-sheet-close]');
+      actions.insertBefore(btn, closeBtn || null);
+    }
   }
 
   // ── Empty state ──
@@ -332,6 +375,12 @@
     // interactive so the user can place waypoints by clicking.)
     return '<div class="sr-map">' +
       '<div id="map-inline-container" class="map-readonly pp-fill" ></div>' +
+      // Map tools: locate-me (center on the user's device location) +
+      // zoom-to-waypoints (re-fit the route bounds after panning/zooming).
+      '<div class="sr-map-tools">' +
+        '<button type="button" class="sr-map-tool" id="sr-map-locate" aria-label="' + _t('panel.savedRoutes.mapLocate', 'Center on my location') + '">📍</button>' +
+        '<button type="button" class="sr-map-tool" id="sr-map-fit" aria-label="' + _t('panel.savedRoutes.mapFit', 'Zoom to route waypoints') + '">⛶</button>' +
+      '</div>' +
       '<div class="sr-map-overlay-info">' +
       '<span class="dot origin"></span> Start' +
       '<span class="dot dest"></span> End' +
@@ -380,15 +429,20 @@
     var lineId = 'srElevLine' + uid;
     var areaId = 'srElevArea' + uid;
 
-    var svg = '<div class="sr-elev-wrap">' +
-      '<div class="sr-elev-wrap-header">' +
-      '<span>📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
-      '<div style="display:flex;gap:14px;">' +
+    // Collapsed by default (user request): the chart hides behind the
+    // header toggle (chevron) — the min/max/gain readout stays visible so
+    // the card still earns its space when closed. Toggle wiring in
+    // _bindEvents (header is a real <button>, so keyboard works natively).
+    var chartId = 'sr-elev-chart-' + (uid || 'x');
+    var svg = '<div class="sr-elev-wrap collapsed">' +
+      '<button type="button" class="sr-elev-wrap-header" aria-expanded="false" aria-controls="' + chartId + '" aria-label="' + _t('panel.savedRoutes.elevationToggle', 'Toggle elevation profile') + '">' +
+      '<span class="sr-elev-title"><span class="sr-elev-chev" aria-hidden="true">▸</span> 📈 ' + _t('panel.savedRoutes.elevation', 'Elevation Profile') + '</span>' +
+      '<span class="sr-elev-minmax">' +
       '<span>Min ' + Math.round(minE).toLocaleString() + 'm</span>' +
       '<span>Max ' + Math.round(maxE).toLocaleString() + 'm</span>' +
       '<span class="gain">+' + Math.round(route.ascent || 0) + 'm gain</span>' +
-      '</div></div>' +
-      '<div class="sr-elev-chart">' +
+      '</span></button>' +
+      '<div class="sr-elev-chart" id="' + chartId + '">' +
       '<svg viewBox="0 0 ' + VB.W + ' ' + VB.H + '" style="width:100%;height:100%;overflow:visible;" aria-label="Elevation profile">' +
       '<defs><linearGradient id="' + lineId + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--accent, #06b6d4)"/><stop offset="100%" stop-color="var(--accent-blue, #3b82f6)"/></linearGradient>' +
       '<linearGradient id="' + areaId + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.35"/><stop offset="100%" stop-color="var(--accent, #06b6d4)" stop-opacity="0.02"/></linearGradient></defs>' +
@@ -491,14 +545,20 @@
     }
     var actCount = Object.keys(actSet).length;
 
+    // In the inspector sheet, the rail-sheet-head already carries the
+    // title ("Routes") + route count via _syncSheetHead — skip the in-body
+    // condensed header to avoid duplicated text (same guard as _buildHeader).
+    // Standalone mounts keep the header as a fallback.
     var html = '<div class="sheet-condensed"><div class="panel-condensed">' +
-      '<div class="panel-condensed-header">' +
-        '<div class="panel-condensed-emoji">🗺️</div>' +
-        '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
-        '<div class="panel-condensed-sub">' + (total === 1
-          ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
-          : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
-      '</div>' +
+      (!_hasSheetHead()
+        ? '<div class="panel-condensed-header">' +
+            '<div class="panel-condensed-emoji">🗺️</div>' +
+            '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
+            '<div class="panel-condensed-sub">' + (total === 1
+              ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
+              : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
+          '</div>'
+        : '') +
       '<div class="panel-mini-stats">' +
         '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _t('panel.savedRoutes.condRoutes', 'Routes') + '</div></div>' +
         '<div class="panel-mini-stat"><div class="v v--accent">' + (totalKm > 0 ? totalKm.toFixed(1) : '0') + ' km</div><div class="l">' + _t('panel.savedRoutes.condTotal', 'Total km') + '</div></div>' +
@@ -776,6 +836,18 @@
       });
     }
 
+    // ── Elevation Profile toggle — collapsed by default ──
+    var elevHeaders = slotEl.querySelectorAll('.sr-elev-wrap-header');
+    for (var eh = 0; eh < elevHeaders.length; eh++) {
+      (function (hdr) {
+        hdr.addEventListener('click', function () {
+          var wrap = hdr.parentNode;
+          var open = wrap.classList.toggle('collapsed') === false;
+          hdr.setAttribute('aria-expanded', String(open));
+        });
+      })(elevHeaders[eh]);
+    }
+
     // ── Sort pills ──
     var sortPills = slotEl.querySelectorAll('.sr-sort-pill');
     for (var sp = 0; sp < sortPills.length; sp++) {
@@ -814,8 +886,12 @@
       });
     }
 
-    // ── New Route button (header) ──
-    var newBtn = slotEl.querySelector('#sr-new-btn');
+    // ── New Route button (header / sheet-head actions) ──
+    // The button may live in the sheet head (integrated header) or in the
+    // body (standalone fallback) — search the whole sheet panel scope.
+    var newBtnScope = (slotEl && typeof slotEl.closest === 'function')
+      ? (slotEl.closest('.rail-sheet-panel') || slotEl) : slotEl;
+    var newBtn = newBtnScope ? newBtnScope.querySelector('#sr-new-btn') : null;
     if (newBtn) {
       newBtn.addEventListener('click', function () {
         _enterDrawMode();
@@ -1071,6 +1147,45 @@
 
     // Fit bounds to the whole route
     try { mi.fitBounds(group.getBounds(), { padding: [24, 24] }); } catch (_) {}
+
+    _wirePreviewMapTools(mi, group);
+  }
+
+  // Map tools (user request): 📍 locate-me centers the map on the device's
+  // GPS position; ⛶ fit re-fits the route bounds after the user pans/zooms.
+  // The buttons live in the freshly rendered .sr-map-tools markup, so a
+  // per-render bind flag prevents listener stacking across re-renders.
+  function _wirePreviewMapTools(mi, group) {
+    if (!_slotEl || !mi) return;
+    var tools = _slotEl.querySelector('.sr-map-tools');
+    if (!tools || tools._srToolsBound) return;
+    tools._srToolsBound = true;
+    var locateBtn = tools.querySelector('#sr-map-locate');
+    if (locateBtn) {
+      locateBtn.addEventListener('click', function () {
+        if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+          if (typeof globalShowToast === 'function') globalShowToast('Location isn\'t available in this browser.', 'error');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          try { mi.setView([pos.coords.latitude, pos.coords.longitude], 13, { animate: true }); } catch (_) {}
+        }, function () {
+          if (typeof globalShowToast === 'function') globalShowToast('Could not get your location.', 'error');
+        }, { timeout: 8000, maximumAge: 30000 });
+      });
+    }
+    var fitBtn = tools.querySelector('#sr-map-fit');
+    if (fitBtn) {
+      fitBtn.addEventListener('click', function () {
+        // Read the CURRENT preview group off the map instance instead of
+        // the captured `group` param: _drawPreviewRoute stores it as
+        // mi._srPreviewGroup, so a route redraw in place never leaves a
+        // stale bounds closure.
+        var cur = mi._srPreviewGroup;
+        if (!cur) return;
+        try { mi.fitBounds(cur.getBounds(), { padding: [24, 24] }); } catch (_) {}
+      });
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1316,6 +1431,9 @@
     }
     var routes = _loadRoutes();
     _slotEl.innerHTML = _buildHtml(routes);
+    // Integrate into the sheet head (title + count + New Route action) when
+    // mounted inside the inspector rail sheet.
+    _syncSheetHead(routes);
     bindEvents(_slotEl);
     // Apply i18n
     if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
@@ -1334,6 +1452,18 @@
     if (_slotEl && _slotEl.style) {
       _slotEl.style.display = '';
       _slotEl.style.flexDirection = '';
+    }
+    // Remove the New Route button we injected into the sheet-head actions
+    // (integrated header) so it can't leak into the next panel's chrome.
+    if (_slotEl && typeof _slotEl.closest === 'function') {
+      var panel = _slotEl.closest('.rail-sheet-panel');
+      if (panel) {
+        var injected = panel.querySelector('#sr-new-btn');
+        if (injected && injected.parentNode && injected.parentNode.classList
+            && injected.parentNode.classList.contains('actions')) {
+          injected.parentNode.removeChild(injected);
+        }
+      }
     }
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to <body>
     // if a preview or draw map is mounted inside this panel's DOM.  Without

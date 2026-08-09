@@ -73,6 +73,10 @@ function buildMockSlot() {
         classList: { add() {}, remove() {}, contains() { return false; } },
         setAttribute: function() {},
         getAttribute: function() { return null; },
+        // Wiring walks from the panel node into children; delegate back to
+        // the slot so #id / data-bind lookups resolve against the rendered HTML.
+        querySelector(sel) { return self.querySelector(sel); },
+        querySelectorAll() { return []; },
       };
       return node;
     },
@@ -86,6 +90,10 @@ function buildSandbox(opts) {
     getElementById: function() { return null; },
     querySelector: function() { return null; },
     querySelectorAll: function() { return []; },
+    // _injectCSS() appends a <style> element on mount — the harness must
+    // provide createElement + head.appendChild or mount crashes.
+    createElement: function() { return { textContent: '', setAttribute: function() {} }; },
+    head: { appendChild: function() {} },
   };
   const win = {
     console: console,
@@ -121,8 +129,39 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountJournalFull(slot);
-    t.assert(slot._innerHTML.indexOf('Quick Add Note') !== -1, 'renders input card');
-    t.assert(slot._innerHTML.indexOf('Latest Note') !== -1, 'renders note card');
+    t.assert(slot._innerHTML.indexOf('Quick Note') !== -1, 'renders input card');
+    t.assert(slot._innerHTML.indexOf("Today's Notes") !== -1, 'renders notes timeline card');
+  });
+
+  await tester.group('Trip Log card renders 6 rated fields + save control', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountJournalFull(slot);
+    t.assert(slot._innerHTML.indexOf('id="jf-log-card"') !== -1, 'renders Trip Log card');
+    t.assert(slot._innerHTML.indexOf('Trip Log') !== -1, 'renders Trip Log title');
+    const rowCount = (slot._innerHTML.match(/class="jf-log-row"/g) || []).length;
+    t.assert(rowCount === 6, 'exactly 6 rated fields (vibe/comfort/forecast/gear/terrain/nav), got ' + rowCount);
+    const chipCount = (slot._innerHTML.match(/class="jf-rate-chip"/g) || []).length;
+    t.assert(chipCount === 30, '6 fields × 5 rating chips = 30, got ' + chipCount);
+    t.assert(slot._innerHTML.indexOf('id="jf-log-save"') !== -1, 'renders Save log button');
+  });
+
+  await tester.group('ratings strip renders for rated notes, absent otherwise', (t) => {
+    const rated = [{ text: 'Summit day', createdAt: new Date().toISOString(), mood: '😊', ratings: { vibe: 4, gear: 2 } }];
+    const sb = buildSandbox({ atReadJournalNotes: function() { return rated; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountJournalFull(slot);
+    t.assert(slot._innerHTML.indexOf('jf-ratings') !== -1, 'rated note shows ratings strip in timeline');
+    t.assert(slot._innerHTML.indexOf('jf-rating-dots') !== -1, 'ratings strip contains dot markers');
+
+    const plain = [{ text: 'Plain note', createdAt: new Date().toISOString(), mood: '😊' }];
+    const sb2 = buildSandbox({ atReadJournalNotes: function() { return plain; } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountJournalFull(slot2);
+    t.assert(slot2._innerHTML.indexOf('jf-ratings') === -1, 'unrated note renders no ratings strip');
   });
 
   await tester.group('unmount clears the slot', (t) => {

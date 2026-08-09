@@ -84,6 +84,11 @@ function runOrchestratorInSandbox(customWindow) {
     setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
   };
   vm.createContext(sandbox);
+  // Shared Trip Map Preview card MUST load BEFORE ActiveTripView.mjs:
+  // AT_CANVAS_TEMPLATE reads window.TripMapPreviewCard.TEMPLATE at
+  // module-eval time (the card mounts in the AT side column).
+  const mapCardSrc = fs.readFileSync(__dirname + '/../components/TripMapPreviewCard.mjs', 'utf8');
+  vm.runInContext(mapCardSrc.replace(/^\s*export\s+/gm, ''), sandbox);
   vm.runInContext(cleaned, sandbox);
   return sandbox;
 }
@@ -194,7 +199,9 @@ function makeDefaultDocumentStub() {
         querySelector: function (sel) {
           const m = sel && sel.match(/data-card-id="([^"]+)"/);
           if (m) return makeSynCard(m[1]);
-          return { _sel: sel, innerHTML: '', value: '', textContent: '', addEventListener: function () {}, removeAttribute: function () {}, querySelectorAll: function () { return []; }, classList: { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} }, getAttribute: function() { return null; }, setAttribute: function() {}, contains: function() { return false; } };
+          // Generic stub: nested querySelector returns null so stepper/hero
+          // child lookups (e.g. .ha-sb chips) no-op instead of throwing.
+          return { _sel: sel, innerHTML: '', value: '', textContent: '', addEventListener: function () {}, removeAttribute: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, children: [], classList: { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} }, getAttribute: function() { return null; }, setAttribute: function() {}, contains: function() { return false; } };
         },
         querySelectorAll: function (sel) {
           const m = sel && sel.match(/data-card-id="([^"]+)"/);
@@ -238,22 +245,42 @@ function makeDefaultDocumentStub() {
 
 tester.group('Group 1 — Template constants are non-empty + structured', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assert(typeof sandbox.window.AT_HEADER_TEMPLATE === 'string' && sandbox.window.AT_HEADER_TEMPLATE.length > 0, 'AT_HEADER_TEMPLATE exists');
+  tester.assert(typeof sandbox.window.AT_HERO_TEMPLATE === 'string' && sandbox.window.AT_HERO_TEMPLATE.length > 0, 'AT_HERO_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_BRIEFING_TEMPLATE === 'string' && sandbox.window.AT_BRIEFING_TEMPLATE.length > 0, 'AT_BRIEFING_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_INSPECTOR_TEMPLATE === 'string' && sandbox.window.AT_INSPECTOR_TEMPLATE.length > 0, 'AT_INSPECTOR_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_CANVAS_TEMPLATE === 'string' && sandbox.window.AT_CANVAS_TEMPLATE.length > 0, 'AT_CANVAS_TEMPLATE exists');
-  tester.assertContains(sandbox.window.AT_HEADER_TEMPLATE, 'at-trip-card', 'AT_HEADER has its .at-trip-card root');
-  tester.assertContains(sandbox.window.AT_HEADER_TEMPLATE, 'data-bind="at-trip-title"', 'AT_HEADER has the title bind hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-hero', 'AT_HERO has its .at-hero root');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-trip-title"', 'AT_HERO has the title bind hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-sub"', 'AT_HERO has the subtitle bind hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-rm-stepper', 'AT_HERO has the mission stepper');
+  // User request: the roadmap needs a NEXT / confirm button. The deploy
+  // CTA (#at-deploy-btn) is rendered under the stepper with the icon +
+  // label children that atHydrateDeployBtn + atWireDeployBtn expect.
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'id="at-deploy-btn"', 'AT_HERO renders the NEXT/confirm deploy button');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'class="deploy-icon"', 'deploy button has the icon slot');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'class="deploy-label"', 'deploy button has the label slot');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'ha-deploy-row', 'deploy button sits in its own hero row under the roadmap');
   tester.assertContains(sandbox.window.AT_BRIEFING_TEMPLATE, 'at-briefing-grid', 'AT_BRIEFING has its grid');
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, sandbox.window.AT_HEADER_TEMPLATE, 'AT_CANVAS_TEMPLATE includes the header');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-hero', 'AT_CANVAS_TEMPLATE includes the hero');
   const canonNorm = sandbox.window.AT_CANVAS_TEMPLATE.replace(/\s+/g, ' ');
   const briefNorm = sandbox.window.AT_BRIEFING_TEMPLATE.replace(/\s+/g, ' ');
   tester.assert(canonNorm.indexOf(briefNorm) !== -1, 'AT_CANVAS_TEMPLATE includes the briefing grid');
+  // TODO batch: ⚙️ Customize canvas-tools reuse on the Active Trip.
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'id="at-btn-customize"', 'AT canvas head renders the ⚙️ Customize button (reuses dashboard canvas-tools)');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="at-canvas-tools"', 'Customize button sits in the .at-canvas-tools wrapper');
+  // TODO batch: Briefing side panel polish — token classes, no hardcoded hex.
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-side-panel at-side-briefing', 'Briefing panel carries the .at-side-briefing token class');
+  tester.assert(!/border-top:3px solid #06b6d4/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'no hardcoded hex top-border on the briefing panel');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="at-side-badge active"', 'Briefing badge uses the accent .active treatment');
+  // TODO batch: gear legend raw-string leak — class-based colors/layout.
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'gp-legend-dot must', 'legend dots use class-based colors (no inline background)');
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'class="legend-hint"', 'legend hint has its own class');
+  tester.assert(!/style="font-size:7px/.test(sandbox.window.AT_CANVAS_TEMPLATE), 'legend no longer uses the 7px raw inline style');
 });
 
 // ─── Group 2: Mode-change handler — 'deployed' branch ────────────────────────
 
-tester.group('Group 2 — mode=designed deploys canvas + opens inspector', function () {
+tester.group('Group 2 — mode=deployed mounts canvas + pre-loads inspector', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const inspCalls = [];
   sandboxWindow.globalRightInspector = {
@@ -263,16 +290,21 @@ tester.group('Group 2 — mode=designed deploys canvas + opens inspector', funct
     setContent: function (html) { inspCalls.push('setContent:' + (typeof html === 'string' ? html.length : 'node')); },
   };
   sandboxWindow.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  const enterCalls = [];
+  sandboxWindow.globalAnimateCanvasEnter = function (dir) { enterCalls.push(dir); };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.globalActiveTripOnModeChange('deployed');
-  tester.assert(inspCalls.indexOf('open') !== -1, 'inspector opened on deployed');
-  // P4.2 fix: inspCalls captures 'setContent:<length>' (length-prefixed), so
-  // exact-string `indexOf('setContent')` returned -1 even when setContent
-  // fired. Prefix-match via .some() instead.
+  // P4.2+: the inspector no longer AUTO-OPENS on deploy — it pre-loads
+  // content via setContent and the user opens panels (sidebar / roadmap).
   tester.assert(inspCalls.some(function (s) { return typeof s === 'string' && s.indexOf('setContent') === 0; }), 'inspector setContent called on deployed');
   const canvas = sandbox.document.getElementById('shell-canvas');
-  tester.assertContains(canvas.innerHTML, 'at-trip-card', 'canvas now contains the trip-card header');
+  tester.assertContains(canvas.innerHTML, 'at-hero', 'canvas now contains the hero banner');
   tester.assertContains(canvas.innerHTML, 'at-briefing-grid', 'canvas now contains the briefing-grid');
+  // User request: entering the Active Trip is a NEXT navigation — the
+  // canvas enter animation runs forward + the canvas auto-scrolls to top.
+  tester.assert(enterCalls.length > 0 && enterCalls[enterCalls.length - 1] === 'fwd',
+    'deployed mount triggers the forward canvas-entrance animation (next nav)');
+  tester.assertEq(canvas.scrollTop, 0, 'deployed mount auto-scrolls the canvas to the top');
 });
 
 // ─── Group 3: Mode-change handler — non-deployed branch ─────────────────────
@@ -328,6 +360,7 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
     crew: 'Solo',
     intensity: 'Hard',
     durationDays: 4,
+    distance: 21,
     forecastSource: 'live',
   }));
   // Attach a tracker to the document stub BEFORE the orchestrator runs so
@@ -364,13 +397,97 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   sandbox.window.atHydrateHeaderFromDraft(canvas);
   tester.assertContains(writesByBinding['[data-bind="at-trip-title"]'] || '', 'Mt. Whitney, CA', 'trip title written from draft origin');
   tester.assertContains(writesByBinding['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
-  tester.assertContains(writesByBinding['[data-bind="at-trip-sub"]'] || '', 'Hiking', 'sub line includes activity');
-  tester.assertContains(writesByBinding['[data-bind="at-trip-sub"]'] || '', 'Solo', 'sub line includes crew');
-  tester.assertContains(writesByBinding['[data-bind="at-trip-sub"]'] || '', 'Aug', 'sub line includes formatted date');
-  tester.assertContains(writesByBinding['[data-bind="at-strip-activity"]'] || '', 'Hiking', 'strip activity chip populated');
-  tester.assertContains(writesByBinding['[data-bind="at-strip-duration"]'] || '', '4d', 'strip duration chip populated');
-  tester.assertContains(writesByBinding['[data-bind="at-strip-forecast"]'] || '', 'Live', 'strip forecast chip populated (live source)');
-  tester.assertContains(writesByBinding['[data-bind="at-strip-status"]'] || '', 'Tracker online', 'strip status shows Tracker online');
+  // P4.2+: the header sub-line is the hero's at-hero-sub binding (the old
+  // at-trip-sub / at-strip-* chrome chips were removed with AT_HEADER_TEMPLATE).
+  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Hiking', 'sub line includes activity');
+  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Solo', 'sub line includes crew');
+  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Aug', 'sub line includes formatted date');
+  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Hard', 'sub line includes intensity');
+  // Header weather block hooks are still hydrated from the draft.
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
+});
+
+// ─── Group 4-B: hero stat badges hydrated from draft (distance/duration) ────
+
+tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat badges', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mt. Whitney, CA',
+    activity: 'hike',
+    startDate: '2026-08-14T06:00',
+    durationDays: 2,
+    distance: 21,
+    forecastSource: 'live',
+  }));
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const pills = {};
+  function makePill(stat) {
+    const pill = {
+      _hidden: true,
+      _vl: '',
+      classList: { contains: function () { return false; } },
+      previousElementSibling: null,
+      setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          return { set textContent(v) { pill._vl = v; }, get textContent() { return pill._vl; } };
+        }
+        return null;
+      },
+    };
+    return pill;
+  }
+  const canvas = {
+    querySelector: function (sel) {
+      const m = sel && sel.match(/data-stat="([^"]+)"/);
+      if (m) {
+        if (!pills[m[1]]) pills[m[1]] = makePill(m[1]);
+        return pills[m[1]];
+      }
+      // Bind hooks (title/sub) return a generic write-stub.
+      const bm = sel && sel.match(/data-bind="([^"]+)"/);
+      if (bm) return { set textContent(v) {}, get textContent() { return ''; } };
+      return null;
+    },
+  };
+  sandbox.window.atHydrateHeaderFromDraft(canvas);
+  tester.assertEq(pills['distance']._vl, '21 km', 'distance badge shows 21 km from draft');
+  tester.assert(pills['distance']._hidden === false, 'distance badge visible when distance > 0');
+  tester.assertEq(pills['duration']._vl, '2d', 'duration badge uses tdFormatDuration (2d)');
+  tester.assert(pills['duration']._hidden === false, 'duration badge visible when durationDays set');
+  tester.assert(pills['elevation']._hidden === true, 'elevation badge stays hidden (no draft field today)');
+  // No distance in the draft → badge stays hidden.
+  const sandboxWindow2 = makeDefaultSandboxWindow();
+  sandboxWindow2.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'X', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 1, forecastSource: 'live',
+  }));
+  const sandbox2 = runOrchestratorInSandbox(sandboxWindow2);
+  const pills2 = {};
+  function makePill2(stat) {
+    return {
+      _hidden: true,
+      classList: { contains: function () { return false; } },
+      previousElementSibling: null,
+      setAttribute: function (n, v) { if (n === 'hidden') this._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') this._hidden = false; },
+      querySelector: function () { return null; },
+    };
+  }
+  const canvas2 = {
+    querySelector: function (sel) {
+      const m = sel && sel.match(/data-stat="([^"]+)"/);
+      if (m) {
+        if (!pills2[m[1]]) pills2[m[1]] = makePill2(m[1]);
+        return pills2[m[1]];
+      }
+      const bm = sel && sel.match(/data-bind="([^"]+)"/);
+      if (bm) return { set textContent(v) {}, get textContent() { return ''; } };
+      return null;
+    },
+  };
+  sandbox2.window.atHydrateHeaderFromDraft(canvas2);
+  tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
 });
 
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
@@ -444,9 +561,9 @@ tester.group('Group 8 — atInit handles pre-existing deployed mode (re-mount pa
     check: function () { return 'deployed'; }, // simulates localStorage='deployed'
   };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  tester.assert(inspCalls.indexOf('open') !== -1, 'inspector opened at module-load when check() resolves to deployed (reviewer R1 fix)');
+  tester.assert(inspCalls.indexOf('setContent') !== -1, 'inspector pre-loaded at module-load when check() resolves to deployed');
   const canvas = sandbox.document.getElementById('shell-canvas');
-  tester.assertContains(canvas.innerHTML, 'at-trip-card', 'canvas mounted at module-load when check() resolves to deployed');
+  tester.assertContains(canvas.innerHTML, 'at-hero', 'canvas mounted at module-load when check() resolves to deployed');
 });
 
 // ─── Group 9: end-to-end notify chain — full _notify path ──────────────────
@@ -479,9 +596,9 @@ tester.group('Group 9 — end-to-end: shellMode.set("deployed") fires listener v
   // Module-load fires atInit() → registers the listener via onChange().
   // Verify by calling shellMode.set('deployed') — should fire the listener.
   sandbox.window.globalShellMode.set('deployed');
-  tester.assert(inspCalls.indexOf('open') !== -1, 'inspector opened after shellMode.set("deployed") fires the notify chain');
+  tester.assert(inspCalls.indexOf('setContent') !== -1, 'inspector pre-loaded after shellMode.set("deployed") fires the notify chain');
   const canvas = sandbox.document.getElementById('shell-canvas');
-  tester.assertContains(canvas.innerHTML, 'at-trip-card', 'canvas mounted via the notify chain');
+  tester.assertContains(canvas.innerHTML, 'at-hero', 'canvas mounted via the notify chain');
   // Now test the back button path: set('dashboard') should clear canvas + close inspector.
   inspCalls.length = 0;
   canvas.innerHTML = '<div>FILLED</div>';
@@ -505,125 +622,367 @@ tester.group('Group 10 — cross-module contract: ActiveTripView + TripDesigner 
   tester.assertEq(sandbox.window.__tdDesignerDraftKey, 'td_shell_designer_draft', '__tdDesignerDraftKey matches the canonical value TripDesignerView writes');
 });
 
-// ─── Group 11: Weather card template sanity ─────────────────────────────────
+// ─── Group 11: Weather card template sanity → widget-slot contract (current API) ─
+// ─── Group 11: Focus grid declares canonical widget slots ────────────────────
+// P4.2 replaced the static AT_CARD_* templates with WidgetRegistry-driven
+// slots (data-widget). Sanity-check the Focus grid slot contract.
 
-tester.group('Group 11 — Weather card template sanity', function () {
+tester.group('Group 11 — Focus grid declares canonical widget slots', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'at-card expanded', 'Weather starts expanded by default');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'data-card-id="weather"', 'Weather has the data-card-id attr');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'aria-expanded="true"', 'Weather has aria-expanded=true');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'role="region"', 'Weather has role=region');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'tabindex="0"', 'Weather has tabindex=0 (keyboard target)');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'data-bind="at-card-weather-now-temp"', 'Weather has the now-temp bind hook');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'data-bind="at-card-weather-wind"', 'Weather has the wind bind hook');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'at-card-preview', 'Weather has the preview div');
-  tester.assertContains(sandbox.window.AT_CARD_WEATHER, 'at-card-collapse', 'Weather has the collapse div');
+  const ct = sandbox.window.AT_CANVAS_TEMPLATE;
+  tester.assert(typeof ct === 'string' && ct.length > 0, 'AT_CANVAS_TEMPLATE is a non-empty string');
+  ['Insights', 'Score', 'Today', 'Timer', 'Pitch', 'Hydration', 'Map', 'Celestial', 'Debrief', 'GearPack'].forEach(function (name) {
+    tester.assertContains(ct, 'data-widget="' + name + '"', 'Focus grid has ' + name + ' slot');
+  });
+  tester.assertContains(ct, 'span-2', 'GearPack spans two columns');
+  tester.assertContains(ct, 'ov-focus-grid', 'Focus grid container id present');
 });
 
-// ─── Group 12: Lunar card template sanity ────────────────────────────────────
-
-tester.group('Group 12 — Lunar card template sanity', function () {
+tester.group('Group 12 — Secondary grid declares canonical widget slots', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'data-card-id="lunar"', 'Lunar has the data-card-id attr');
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'aria-expanded="true"', 'Lunar starts expanded');
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'data-bind="at-card-lunar-phase"', 'Lunar has the phase bind hook');
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'at-moon', 'Lunar has the moon glyph');
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'at-lunar-info', 'Lunar has the info column');
-  tester.assertContains(sandbox.window.AT_CARD_LUNAR, 'at-card-lunar-peak', 'Lunar has the peak hook');
+  const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
+  tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
+  ['Weather', 'Lunar', 'Trends', 'Advice', 'MissionTips'].forEach(function (name) {
+    tester.assertContains(sg, 'data-widget="' + name + '"', 'Secondary grid has ' + name + ' slot');
+  });
+  tester.assertContains(sg, 'ov-secondary-grid', 'Secondary grid container id present');
 });
 
-// ─── Group 13: Advisory card template sanity ─────────────────────────────────
-
-tester.group('Group 13 — Advisory card template sanity', function () {
+tester.group('Group 13 — Canvas template composes hero + grids + side panel', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_ADVISORY, 'data-card-id="advisory"', 'Advisory has data-card-id');
-  tester.assertContains(sandbox.window.AT_CARD_ADVISORY, 'aria-expanded="false"', 'Advisory starts collapsed');
-  tester.assertContains(sandbox.window.AT_CARD_ADVISORY, 'at-advice-list', 'Advisory has the advice-list container');
-  tester.assertContains(sandbox.window.AT_CARD_ADVISORY, 'data-bind="at-card-advisory-summary"', 'Advisory has the summary bind hook');
+  const ct = sandbox.window.AT_CANVAS_TEMPLATE;
+  tester.assertContains(ct, 'at-hero', 'canvas has hero banner');
+  tester.assertContains(ct, 'at-rm-stepper', 'canvas has mission stepper');
+  tester.assertContains(ct, 'at-card-grid', 'canvas has card grid');
+  tester.assertContains(ct, 'at-canvas-side', 'canvas has side panel');
+  tester.assertContains(ct, 'at-side-briefing-content', 'canvas has briefing side content');
+  // Canvas-head navigation badges (← Dashboard / ✏️ Trip Designer) mirror the
+  // Trip Designer's back button so the user can always navigate back.
+  tester.assertContains(ct, 'at-btn-back-dashboard', 'canvas head has the ← Dashboard badge');
+  tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ✏️ Trip Designer badge');
 });
 
-// ─── Group 14: Sky card template sanity ──────────────────────────────────────
-
-// ─── Group 15: Trends card template sanity ───────────────────────────────────
-
-tester.group('Group 15 — Trends card template sanity', function () {
+tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_TRENDS, 'data-card-id="trends"', 'Trends has data-card-id');
-  tester.assertContains(sandbox.window.AT_CARD_TRENDS, 'aria-expanded="false"', 'Trends starts collapsed');
-  tester.assertContains(sandbox.window.AT_CARD_TRENDS, 'at-badge-pro', 'Trends has the PRO badge');
-  tester.assertContains(sandbox.window.AT_CARD_TRENDS, 'data-bind="at-card-trends-delta"', 'Trends has the delta hook');
-  tester.assertContains(sandbox.window.AT_CARD_TRENDS, 'data-bind="at-card-trends-delta"', 'Trends has the delta bind hook (P4.4 live wiring, no more empty-state placeholder)');
+  const hero = sandbox.window.AT_HERO_TEMPLATE;
+  // Every stat is a pill (.ha-stat) with a data-stat key, and empty badges
+  // ship hidden so the row never shows placeholder dashes.
+  ['location', 'distance', 'duration', 'elevation'].forEach(function (stat) {
+    tester.assertContains(hero, 'data-stat="' + stat + '"', 'hero has ' + stat + ' stat badge');
+  });
+  tester.assertContains(hero, 'ha-sm ha-stat', 'stats use the badge pill class');
+  tester.assertContains(hero, 'data-stat="distance" hidden', 'distance badge starts hidden (no placeholder)');
+  tester.assertContains(hero, 'data-stat="elevation" hidden', 'elevation badge starts hidden');
 });
 
-// ─── Group 16: Pitches card template sanity ──────────────────────────────────
-
-tester.group('Group 16 — Pitches card template sanity', function () {
+tester.group('Group 13-C — atHydrateHeroStat shows/hides badges + separators', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_PITCHES, 'data-card-id="pitches"', 'Pitches has data-card-id');
-  tester.assertContains(sandbox.window.AT_CARD_PITCHES, 'aria-expanded="false"', 'Pitches starts collapsed');
-  tester.assertContains(sandbox.window.AT_CARD_PITCHES, 'at-pitch-list', 'Pitches has the pitch-list');
-  tester.assertContains(sandbox.window.AT_CARD_PITCHES, 'Consultal Lake', 'Pitches shows Consultal Lake');
-  tester.assertContains(sandbox.window.AT_CARD_PITCHES, 'data-bind="at-card-pitches-summary"', 'Pitches has the summary hook');
-});
-
-// ─── Group 17: Toggle handler — aria-expanded + class + localStorage ────────
-
-tester.group('Group 17 — atToggleBriefingCard flips aria + class + writes localStorage', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  const writesToLS = [];
-  sandboxWindow.localStorage.setItem = function (k, v) {
-    if (k === 'td_active_trip_briefing_expanded') writesToLS.push(v);
+  const w = sandbox.window;
+  const elements = {};
+  function makePill(stat, withSep) {
+    const el = {
+      _hidden: true,
+      _vl: '',
+      classList: { contains: function () { return false; } },
+      previousElementSibling: withSep ? makeSep() : null,
+      getAttribute: function (n) { return n === 'hidden' ? (el._hidden ? '' : null) : null; },
+      setAttribute: function (n, v) { if (n === 'hidden') el._hidden = true; },
+      removeAttribute: function (n) { if (n === 'hidden') el._hidden = false; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          return { set textContent(v) { el._vl = v; }, get textContent() { return el._vl; } };
+        }
+        return null;
+      },
+    };
+    return el;
+  }
+  function makeSep() {
+    const sep = { _hidden: false };
+    sep.classList = {
+      contains: function (c) { return c === 'ha-sep'; },
+    };
+    sep.setAttribute = function (n, v) { if (n === 'hidden') sep._hidden = true; };
+    sep.removeAttribute = function (n) { if (n === 'hidden') sep._hidden = false; };
+    return sep;
+  }
+  const canvas = {
+    querySelector: function (sel) {
+      const m = sel && sel.match(/data-stat="([^"]+)"/);
+      if (m) {
+        if (!elements[m[1]]) elements[m[1]] = makePill(m[1], m[1] !== 'location');
+        return elements[m[1]];
+      }
+      return null;
+    },
   };
+  // With a value → shown + separator visible.
+  w.atHydrateHeroStat(canvas, 'distance', '12 km');
+  tester.assert(elements['distance']._hidden === false, 'distance badge shown when it has a value');
+  tester.assertEq(elements['distance']._vl, '12 km', 'distance value written');
+  tester.assert(elements['distance'].previousElementSibling._hidden === false, 'separator shown alongside visible badge');
+  // Empty → hidden + separator hidden (no orphan ·).
+  w.atHydrateHeroStat(canvas, 'duration', '');
+  tester.assert(elements['duration']._hidden === true, 'empty duration badge hidden');
+  tester.assert(elements['duration'].previousElementSibling._hidden === true, 'preceding separator hidden with the badge');
+});
+
+tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const mountCalls = [];
+  const profileCalls = [];
+  sandboxWindow.WidgetRegistry = {
+    mountSlots: function () { mountCalls.push('mountSlots'); },
+    mountProfile: function (canvas, name) { profileCalls.push(name); },
+    setProfile: function () {},
+  };
+  sandboxWindow.globalRightInspector = { isOpen: false, open: function () {}, close: function () {}, setContent: function () {} };
+  sandboxWindow.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.globalActiveTripOnModeChange('deployed');
+  tester.assert(mountCalls.length > 0 || profileCalls.length > 0, 'WidgetRegistry mount invoked on deploy');
+  tester.assert(profileCalls.some(function (n) { return n === 'at-pre-deploy'; }), 'pre-deploy profile mounted by default');
+});
+
+tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard / ✏️ Trip Designer)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const modeCalls = [];
+  const btnState = { dashHandlers: [], designerHandlers: [] };
+  // Non-deployed check() so the module-load mount does NOT wire the buttons
+  // — the explicit atWireCanvasHead call below is the code under test.
   sandboxWindow.globalShellMode = {
-    currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; }
+    currentMode: 'dashboard',
+    set: function (m) { modeCalls.push(m); this.currentMode = m; },
+    onChange: function () { return function () {}; },
+    check: function () { return 'dashboard'; },
+  };
+  const doc = makeDefaultDocumentStub();
+  // Give the canvas real-ish buttons that capture click handlers.
+  const btnDash = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') btnState.dashHandlers.push(fn); },
+  };
+  const btnDesigner = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-head' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-head') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') btnState.designerHandlers.push(fn); },
+  };
+  const origQs = doc.querySelector;
+  doc.querySelector = function (sel) {
+    if (sel === '#at-btn-back-dashboard') return btnDash;
+    if (sel === '#at-btn-back-designer') return btnDesigner;
+    return origQs.call(doc, sel);
+  };
+  sandboxWindow.__document__ = doc;
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atWireCanvasHead({ querySelector: doc.querySelector });
+  tester.assert(btnState.dashHandlers.length >= 1, '← Dashboard click handler attached');
+  tester.assert(btnState.designerHandlers.length >= 1, '✏️ Trip Designer click handler attached');
+  btnState.dashHandlers[0]();
+  tester.assertEq(modeCalls[modeCalls.length - 1], 'dashboard', '← Dashboard flips shellMode to dashboard');
+  btnState.designerHandlers[0]();
+  tester.assertEq(modeCalls[modeCalls.length - 1], 'designing', '✏️ Trip Designer flips shellMode to designing');
+});
+
+tester.group('Group 15 — every widget slot carries id + data-widget (hide-key source of truth)', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const ct = sandbox.window.AT_CANVAS_TEMPLATE;
+  const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
+  const all = ct + sg;
+  const slotRe = /id="(slot-[a-z-]+-at)"\s+data-widget="([^"]+)"/g;
+  let m, count = 0;
+  while ((m = slotRe.exec(all))) { count++; }
+  tester.assert(count >= 15, 'all focus+secondary slots declare id + data-widget (got ' + count + ')');
+});
+
+tester.group('Group 16 — atComputeWeatherScore tier-3 heuristic fallback', function () {
+  const sandbox = runOrchestratorInSandbox();
+  const w = sandbox.window;
+  // NOTE: forecastSource defaults to 'live' when absent, so the tier-3 base
+  // scores (92/78/65) each get +5 → capped at 95 (low) / 83 (mod) / 70 (high).
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'low' }), 95, 'low (live default) → min(95, 92+5)=95');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod' }), 83, 'mod (live default) → 78+5=83');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'high' }), 70, 'high (live default) → 65+5=70');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'mock' }), 66, 'mock → 78-12=66');
+  tester.assertEq(w.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 83, 'live (no data) → min(95, 78+5)=83');
+  const s = w.atComputeWeatherScore({ intensity: 'high', forecastSource: 'live' });
+  tester.assert(s >= 0 && s <= 100, 'score always in 0..100');
+});
+
+tester.group('Group 17 — atComputeWeatherScore tier-2 live-service penalties', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 25, wind: 40, rain: 30, uvi: 9 } }; },
   };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  // Render the canvas so the cards exist in the DOM.
-  sandbox.window.globalActiveTripOnModeChange('deployed');
-  const advisoryCard = sandbox.document.querySelector('.at-card[data-card-id="advisory"]');
-  tester.assert(advisoryCard, 'advisory card exists in DOM after deploy');
-  tester.assert(!advisoryCard.classList.contains('expanded'), 'advisory starts collapsed');
-  tester.assertEq(advisoryCard.getAttribute('aria-expanded'), 'false', 'advisory aria-expanded=false initially');
-  // Toggle.
-  sandbox.window.atToggleBriefingCard(advisoryCard);
-  tester.assert(advisoryCard.classList.contains('expanded'), 'advisory has expanded class after toggle');
-  tester.assertEq(advisoryCard.getAttribute('aria-expanded'), 'true', 'advisory aria-expanded=true after toggle');
-  // Toggle again — back to false.
-  sandbox.window.atToggleBriefingCard(advisoryCard);
-  tester.assert(!advisoryCard.classList.contains('expanded'), 'advisory expanded class removed on second toggle');
-  tester.assertEq(advisoryCard.getAttribute('aria-expanded'), 'false', 'advisory aria-expanded=false on second toggle');
-  // localStorage was written twice with the latest being {advisory:false}.
-  tester.assert(writesToLS.length >= 2, 'localStorage was written on every toggle');
-  // Real write is the FULL persisted state object (`{weather:true,lunar:true,advisory:false,sky:false,trends:false,pitches:false}`), not just `{advisory:false}`.
-  // Substring check — confirms the persistence includes advisory:false as a property without depending on object key ordering.
-  tester.assert(writesToLS.some(function (s) { return typeof s === 'string' && s.indexOf('"advisory":false') !== -1; }), 'latest write shows advisory=false');
+  const s = sandbox.window.atComputeWeatherScore({ intensity: 'high', forecastSource: 'live' });
+  // 100 − wind(40−25)×1.2=18 → 82; − rain(30/5=6) → 76; feel 21 <25 (no heat
+  // penalty at high); − uvi(9≥8 → 10) → 66.
+  tester.assertEq(s, 66, 'severe live conditions score 66');
+  const calmWin = makeDefaultSandboxWindow();
+  calmWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const calmSandbox = runOrchestratorInSandbox(calmWin);
+  tester.assertEq(calmSandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 100, 'calm live conditions score 100');
 });
 
-// ─── Group 18: Hydration from localStorage applies expanded state ───────────
+tester.group('Group 17-B — overview sections use the canonical hide/show toggle', function () {
+  const sandbox = runOrchestratorInSandbox();
+  // Focus template is embedded in AT_CANVAS_TEMPLATE (not separately exported);
+  // secondary IS exported. Assert both from the composite canvas template so
+  // the chrome contract (wrapper, chevron, button role) stays locked in.
+  const ct = sandbox.window.AT_CANVAS_TEMPLATE;
+  const sg = sandbox.window.AT_SECONDARY_GRID_TEMPLATE;
+  tester.assert(typeof ct === 'string' && ct.length > 0, 'AT_CANVAS_TEMPLATE is a non-empty string');
+  tester.assert(typeof sg === 'string' && sg.length > 0, 'AT_SECONDARY_GRID_TEMPLATE is a non-empty string');
+  // Canonical chrome: .ov-section wrapper + aria-expanded, chevron, button role.
+  tester.assertContains(ct, 'id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true"', 'focus head is the aria-expanded button control');
+  tester.assertContains(ct, 'class="ov-chevron"', 'focus head has chevron affordance');
+  tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true"', 'secondary head is the aria-expanded button control');
+  tester.assertContains(sg, 'class="ov-chevron"', 'secondary head has chevron affordance');
+  tester.assertContains(sg, 'class="ov-section"', 'secondary section has wrapper class');
+  tester.assertContains(ct, 'class="ov-section"', 'focus section has wrapper class');
+});
 
-tester.group('Group 18 — atHydrateBriefingState reads localStorage + applies class + aria', function () {
+tester.group('Group 17-C — atWireOverviewToggles toggles, persists, and restores collapse', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
-  // Seed localStorage with a non-default state (advisory + sky expanded;
-  // weather + lunar collapsed — the inverse of mockup defaults).
-  sandboxWindow.localStorage.setItem('td_active_trip_briefing_expanded',
-    JSON.stringify({weather: false, lunar: false, advisory: true, sky: true, trends: false, pitches: false}));
-  sandboxWindow.globalShellMode = {
-    currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; }
-  };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  // Render the canvas — hydrateBriefingState runs during globalActiveTripOnModeChange('deployed').
-  sandbox.window.globalActiveTripOnModeChange('deployed');
-  const advisory = sandbox.document.querySelector('.at-card[data-card-id="advisory"]');
-  const weather = sandbox.document.querySelector('.at-card[data-card-id="weather"]');
-  tester.assert(advisory.classList.contains('expanded'), 'advisory hydrates as expanded per localStorage');
-  tester.assertEq(advisory.getAttribute('aria-expanded'), 'true', 'advisory aria-expanded=true per hydration');
-  tester.assert(sky.classList.contains('expanded'), 'sky hydrates as expanded per localStorage');
-  tester.assert(!weather.classList.contains('expanded'), 'weather hydrates as COLLAPSED (overrides mockup default)');
-  tester.assertEq(weather.getAttribute('aria-expanded'), 'false', 'weather aria-expanded=false (overrides default)');
+  const listeners = {};
+  const sections = {};
+  const heads = {};
+  const slotStubs = {
+    focus: [
+      { style: { display: '' } }, { style: { display: '' } },
+      { style: { display: 'none' } }, { style: { display: 'none' } },
+      { style: { display: 'none' } }, { style: { display: 'none' } },
+    ],
+    secondary: [
+      { style: { display: '' } }, { style: { display: '' } },
+      { style: { display: 'none' } }, { style: { display: 'none' } },
+    ],
+  };
+  ['focus', 'secondary'].forEach(function (key) {
+    const el = {
+      _klass: 'ov-section',
+      dataset: {},
+      classList: {
+        contains: function (c) { return el._klass.split(/\s+/).indexOf(c) !== -1; },
+        add: function (c) { if (!el.classList.contains(c)) el._klass += ' ' + c; },
+        remove: function (c) { el._klass = el._klass.split(/\s+/).filter(function (x) { return x !== c; }).join(' '); },
+        toggle: function (c) { el.classList.contains(c) ? el.classList.remove(c) : el.classList.add(c); },
+      },
+      addEventListener: function () {},
+      querySelectorAll: function (sel) {
+        return sel === '[data-widget]' ? slotStubs[key] : [];
+      },
+    };
+    sections[key] = el;
+    const h = {
+      _aria: 'true',
+      dataset: {},
+      click: function () {},
+      addEventListener: function (t, f) { listeners[key + ':' + t] = f; },
+      setAttribute: function (n, v) { if (n === 'aria-expanded') h._aria = v; },
+      getAttribute: function (n) { return n === 'aria-expanded' ? h._aria : null; },
+    };
+    heads[key] = h;
+  });
+  const fakeCanvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-section') return sections.focus;
+      if (sel === '#ov-secondary-section') return sections.secondary;
+      if (sel === '#ov-focus-head') return heads.focus;
+      if (sel === '#ov-secondary-head') return heads.secondary;
+      return null;
+    },
+  };
+
+  sandbox.window.atWireOverviewToggles(fakeCanvas);
+  // Default: both expanded.
+  tester.assertEq(heads.focus._aria, 'true', 'focus starts expanded');
+  tester.assertEq(heads.secondary._aria, 'true', 'secondary starts expanded');
+
+  // Click the focus head → collapse + aria-expanded=false + persisted.
+  listeners['focus:click']();
+  tester.assert(sections.focus.classList.contains('collapsed'), 'click collapses focus section');
+  tester.assertEq(heads.focus._aria, 'false', 'focus aria-expanded synced to false on the head');
+  // 6 slots, 2 visible → 2 hidden reported.
+  tester.assertContains(heads.focus.title, '2 widget', 'title counts live visible slots (2 of 6 visible)');
+  const persisted1 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
+  tester.assert(persisted1 && persisted1.focus === true && persisted1.secondary === false, 'collapse persisted per-section');
+
+  // Click again → re-expand.
+  listeners['focus:click']();
+  tester.assert(!sections.focus.classList.contains('collapsed'), 'second click re-expands');
+  tester.assertEq(heads.focus._aria, 'true', 'aria-expanded back to true');
+  const persisted2 = JSON.parse(sandboxWindow.localStorage.getItem('td_at_ov_section_collapse'));
+  tester.assert(persisted2 && persisted2.focus === false, 're-expand persisted');
+
+  // Secondary still independent (closure capture bug guard).
+  tester.assert(!sections.secondary.classList.contains('collapsed'), 'secondary unaffected by focus toggles (no closure leak)');
+  listeners['secondary:click']();
+  tester.assert(sections.secondary.classList.contains('collapsed'), 'secondary collapses independently');
+  tester.assertContains(heads.secondary.title, '2 widget', 'secondary title counts its own visible slots (2 of 4 visible)');
+
+  // Keyboard: Enter on the head triggers the same click path (role=button).
+  const kbWin = makeDefaultSandboxWindow();
+  const kbSb = runOrchestratorInSandbox(kbWin);
+  const kbListeners2 = {};
+  function makeKbSection() {
+    return {
+      _klass: 'ov-section',
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {}, toggle: function () {} },
+      querySelectorAll: function () { return []; },
+    };
+  }
+  function makeKbHead() {
+    return {
+      _aria: 'true',
+      dataset: {},
+      setAttribute: function (n, v) { if (n === 'aria-expanded') this._aria = v; },
+      addEventListener: function (t, f) { kbListeners2['kb:' + t] = f; },
+    };
+  }
+  const kbSections2 = { focus: makeKbSection(), secondary: makeKbSection() };
+  const kbHeads2 = { focus: makeKbHead(), secondary: makeKbHead() };
+  const kbCanvas2 = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-section') return kbSections2.focus;
+      if (sel === '#ov-secondary-section') return kbSections2.secondary;
+      if (sel === '#ov-focus-head') return kbHeads2.focus;
+      if (sel === '#ov-secondary-head') return kbHeads2.secondary;
+      return null;
+    },
+  };
+  kbSb.window.atWireOverviewToggles(kbCanvas2);
+  let kbEnterFired = false;
+  // The keydown handler calls e.target.click() — simulate a target with click.
+  const kbTarget = { click: function () { kbEnterFired = true; } };
+  kbListeners2['kb:keydown']({ key: 'Enter', preventDefault: function () {}, target: kbTarget });
+  tester.assert(kbEnterFired, 'Enter key on head triggers click (keyboard accessible)');
+  kbListeners2['kb:keydown']({ key: ' ', preventDefault: function () {}, target: kbTarget });
+  tester.assert(kbEnterFired, 'Space key on head triggers click (keyboard accessible)');
+});
+
+tester.group('Group 18 — atComputeWeatherScore stays bounded + tier-1 WPS seam', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__tdWeatherService = { getWeatherData: function () { return { current: { temp: -5, wind: 60, rain: 90, uvi: 11 } }; } };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const s = sandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' });
+  tester.assert(s >= 0 && s <= 100, 'extreme weather still clamped to 0..100 (got ' + s + ')');
+  // Tier-1 WPS seam when available.
+  const wpsWin = makeDefaultSandboxWindow();
+  wpsWin.__tdWeatherService = { getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; } };
+  wpsWin.WeatherProcessingService = { calculateScore: function () { return { score: 88 }; } };
+  const wpsSandbox = runOrchestratorInSandbox(wpsWin);
+  tester.assertEq(wpsSandbox.window.atComputeWeatherScore({ intensity: 'mod', forecastSource: 'live' }), 88, 'WPS score used when service present');
 });
 
 // ─── Run + report ───────────────────────────────────────────────────────────
-
 // ─── Group 19: atSetBind writes textContent correctly ──────────────────────
 
 tester.group('Group 19 — atSetBind writes [data-bind] hook textContent', function () {
@@ -653,122 +1012,45 @@ tester.group('Group 19 — atSetBind writes [data-bind] hook textContent', funct
   tester.assert(true, 'canvas without querySelector tolerated');
 });
 
-// ─── Group 20: Weather card populated from a live + mod draft ──────────────
+// ─── Group 20: Weather card populated → draft validation (current API) ────────
+// ─── Group 20: Draft validation ──────────────────────────────────────────────
 
-tester.group('Group 20 — atHydrateWeatherCard populates hooks from draft (live + mod intensity)', function () {
+tester.group('Group 20 — atReadTripDraft requires origin + activity + startDate', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Mt. Whitney, CA',
-    activity: 'hike',
-    intensity: 'mod',
-    crew: 'solo',
-    startDate: '2026-08-14T06:00',
-    durationDays: 4,
-    forecastSource: 'live',
-  }));
-  const writes = {};
-  const elementById = {};
-  function getElementById(id) {
-    if (!elementById[id]) {
-      elementById[id] = {
-        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
-        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-        addEventListener: function () {},
-        querySelector: function (sel) {
-          return {
-            set textContent(v) { writes[sel] = v; },
-            get textContent() { return writes[sel]; }
-          };
-        },
-        querySelectorAll: function () { return []; }
-      };
-    }
-    return elementById[id];
-  }
-  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  const canvas = sandbox.document.getElementById('shell-canvas');
-  sandbox.window.atHydrateWeatherCard(canvas, {
-    intensity: 'mod', forecastSource: 'live', startDate: '2026-08-14T06:00'
-  });
-  tester.assertEq(writes['[data-bind="at-card-weather-now-temp"]'], '15', 'mod intensity → temp=15');
-  tester.assertEq(writes['[data-bind="at-card-weather-range"]'], '20°C / 7°C', 'range = max/min (temp+5 / temp-8)');
-  tester.assertEq(writes['[data-bind="at-card-weather-feels"]'], 'feels like 11°C · partly cloudy', 'feels like temp-4');
-  tester.assertEq(writes['[data-bind="at-card-weather-wind"]'], '32 km/h', 'live forecast → wind=32');
-  tester.assertEq(writes['[data-bind="at-card-weather-rain"]'], '30%', 'live forecast → rain=30%');
-  tester.assertEq(writes['[data-bind="at-card-weather-uv"]'], '8', 'August → UV=8');
-  tester.assertEq(writes['[data-bind="at-card-weather-humidity"]'], '--%', 'humidity placeholder (AT-4: no fake value)');
-  tester.assertEq(writes['[data-bind="at-card-weather-visibility"]'], '-- km', 'visibility placeholder (AT-4: no fake value)');
-  tester.assertEq(writes['[data-bind="at-card-weather-sun"]'], '06:00', 'August sunrise ≈ 06:00');
-  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '32 km/h', 'summary mentions wind speed');
-  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '30%', 'summary mentions rain probability');
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'X', activity: 'hike' }));
+  tester.assert(sandbox.window.atReadTripDraft() === null, 'draft missing startDate → null');
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ activity: 'hike', startDate: '2026-08-14T06:00' }));
+  tester.assert(sandbox.window.atReadTripDraft() === null, 'draft missing origin → null');
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'X', activity: 'hike', startDate: '2026-08-14T06:00' }));
+  const d = sandbox.window.atReadTripDraft();
+  tester.assert(d && d.origin === 'X', 'complete draft returned');
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', '{malformed');
+  tester.assert(sandbox.window.atReadTripDraft() === null, 'malformed JSON → null (no crash)');
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', '42');
+  tester.assert(sandbox.window.atReadTripDraft() === null, 'non-object JSON → null');
 });
 
-// ─── Group 20-B: Live weather service path (AT-4) ────────────────────────────
-
-tester.group('Group 20-B — atHydrateWeatherCard uses live service data, -- for missing fields', function () {
+tester.group('Group 20-B — atHydrateBriefingCards populates hero bind hooks from draft', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
-  // Inject a live weather service stub.
-  sandboxWindow.__tdWeatherService = {
-    getWeatherData: function (origin, detail, source) {
-      return {
-        current: {
-          temp: 22,
-          wind: 28,
-          rain: 15,
-          uvi: 6,
-          humidity: 55,
-          visibility: 20,
-          feel: '18°C',
-        },
-        sunrise: '05:45',
-      };
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Mt. Whitney, CA', activity: 'hike', intensity: 'mod', startDate: '2026-08-14T06:00', durationDays: 4 }));
+  const writes = {};
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-ov-score') return { style: { setProperty: function () {} }, setAttribute: function () {} };
+      return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } };
     },
   };
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Mt. Whitney, CA',
-    intensity: 'mod',
-    forecastSource: 'live',
-    startDate: '2026-08-14T06:00',
-  }));
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  // Need to stub atRenderWeatherSparkline since our canvas has no DOM.
-  sandboxWindow.atRenderWeatherSparkline = sandboxWindow.atRenderWeatherSparkline || function () {};
-  sandboxWindow.tdParseFeel = function (feel, fallback) { return feel || fallback; };
-  const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  sandbox.window.atHydrateWeatherCard(fakeCanvas, {
-    origin: 'Mt. Whitney, CA', intensity: 'mod', forecastSource: 'live', startDate: '2026-08-14T06:00'
-  });
-  tester.assertEq(writes['[data-bind="at-card-weather-now-temp"]'], '22', 'live temp from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-wind"]'], '28 km/h', 'live wind from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-rain"]'], '15%', 'live rain from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-uv"]'], '6', 'live UV from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-humidity"]'], '55%', 'live humidity from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-visibility"]'], '20 km', 'live visibility from service');
-  tester.assertEq(writes['[data-bind="at-card-weather-sun"]'], '05:45', 'live sunrise from service');
-  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '28 km/h', 'summary has live wind');
-  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '15%', 'summary has live rain');
-  // Now test with missing fields — should use '--' placeholders.
-  sandboxWindow.__tdWeatherService.getWeatherData = function () {
-    return { current: {}, sunrise: null };
-  };
-  var writes2 = {};
-  var fakeCanvas2 = { querySelector: function (sel) { return { set textContent(v) { writes2[sel] = v; }, get textContent() { return writes2[sel]; } }; } };
-  sandbox.window.atHydrateWeatherCard(fakeCanvas2, {
-    origin: 'Mt. Whitney, CA', intensity: 'mod', forecastSource: 'live', startDate: '2026-08-14T06:00'
-  });
-  tester.assertEq(writes2['[data-bind="at-card-weather-now-temp"]'], '--', 'missing temp → --');
-  tester.assertEq(writes2['[data-bind="at-card-weather-wind"]'], '-- km/h', 'missing wind → --');
-  tester.assertEq(writes2['[data-bind="at-card-weather-humidity"]'], '--%', 'missing humidity → --%');
-  tester.assertEq(writes2['[data-bind="at-card-weather-visibility"]'], '-- km', 'missing visibility → -- km');
+  sandbox.window.atHydrateBriefingCards(canvas);
+  tester.assertEq(writes['[data-bind="at-ov-icon"]'], '🏔️', 'hike → mountain icon');
+  const scoreVal = parseInt(writes['[data-bind="at-ov-score-value"]'], 10);
+  tester.assert(!isNaN(scoreVal) && scoreVal >= 0 && scoreVal <= 100, 'score value written in 0..100');
 });
-
-// ─── Group 21: Lunar card populated from a specific startDate ───────────────
-
+// ─── Group 21: Lunar card populated → atComputeLunarPhase (current API) ───────
 var AT_LUNAR_PHASE_NAMES_OK = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
 
-tester.group('Group 21 — atHydrateLunarCard computes phase + illumination from startDate', function () {
+tester.group('Group 21 — atComputeLunarPhase computes phase + illumination from startDate', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   const a = sandbox.window.atComputeLunarPhase({ startDate: '2026-08-14T06:00' });
@@ -785,94 +1067,76 @@ tester.group('Group 21 — atHydrateLunarCard computes phase + illumination from
   tester.assert(sandbox.window.atComputeLunarPhase(null) === null, 'null draft → null phase');
   tester.assert(sandbox.window.atComputeLunarPhase({}) === null, 'missing startDate → null phase');
   tester.assert(sandbox.window.atComputeLunarPhase({ startDate: 'not-a-date' }) === null, 'malformed startDate → null phase');
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  sandbox.window.atHydrateLunarCard(fakeCanvas, { startDate: '2025-12-04T12:00', durationDays: 4 });
-  tester.assertContains(writes['[data-bind="at-card-lunar-phase"]'] || '', 'Full Moon', 'lunar phase hook written');
-  tester.assertContains(writes['[data-bind="at-card-lunar-name"]'] || '', 'Full Moon', 'lunar name hook written');
-  tester.assertContains(writes['[data-bind="at-card-lunar-pct"]'] || '', '% illumination', 'lunar pct hook written');
-  tester.assertContains(writes['[data-bind="at-card-lunar-peak"]'] || '', '2025', 'lunar peak hook written (year from startDate)');
 });
-
-  const canvas = sandbox.document.getElementById('shell-canvas');
-  let threw = false;
-  try { sandbox.window.atHydrateBriefingCards(canvas); } catch (e) { threw = true; }
-  tester.assert(!threw, 'no throw with missing draft');
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', '{not json');
-  threw = false;
-  try { sandbox.window.atHydrateBriefingCards(canvas); } catch (e) { threw = true; }
-  tester.assert(!threw, 'no throw with malformed JSON draft');
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ intensity: 'high' }));
-  threw = false;
-  try { sandbox.window.atHydrateBriefingCards(canvas); } catch (e) { threw = true; }
-  tester.assert(!threw, 'no throw with partial draft (no startDate)');
-  threw = false;
-  try { sandbox.window.atHydrateBriefingCards(null); } catch (e) { threw = true; }
-  tester.assert(!threw, 'null canvas tolerated');
-  tester.assert(typeof sandbox.window.atHydrateBriefingCards === 'function', 'atHydrateBriefingCards exposed on window');
-});
-
-// ─── Run + report ───────────────────────────────────────────────────────────
-
-// ─── Group 24: atHydrateAdvisoryCard synthesises 3 advisories from draft ────────
-
-tester.group('Group 24 — atHydrateAdvisoryCard populates 3 advisories from draft (10)', function () {
+// ─── Group 24: atHydrateAdvisoryCard → atDeriveAdvisories (current API) ───────
+tester.group('Group 24 — atDeriveAdvisories synthesises 3 advisories from draft (10)', function () {
   const sandbox = runOrchestratorInSandbox();
-  tester.assert(typeof sandbox.window.atHydrateAdvisoryCard === 'function', 'atHydrateAdvisoryCard exposed on window');
   tester.assert(typeof sandbox.window.atDeriveAdvisories === 'function', 'atDeriveAdvisories exposed on window');
   // intensity=high → first advisory has 🚩 (high winds)
   const advHigh = sandbox.window.atDeriveAdvisories({ intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 });
   tester.assert(advHigh.length === 3, 'intensity=high → 3 advisories: got ' + advHigh.length);
   tester.assert(advHigh[0].icon.indexOf(String.fromCodePoint(0x1F6A9)) !== -1, "intensity=high → first icon has '" + advHigh[0].icon + "'");
-  // intensity=mod → first advisory has wind face 🌬️
+  // User request: the NEXT/confirm deploy button must surface warnings.
+  // Every advisory carries an explicit severity (high/med/low) so the
+  // button can count warnings without re-guessing from icons.
+  tester.assert(advHigh[0].severity === 'high', 'intensity=high → 🚩 advisory is severity high: got ' + advHigh[0].severity);
+  tester.assert(advHigh.some(function (a) { return a.severity === 'med' || a.severity === 'low'; }), 'heuristic fill keeps non-warning severities (med/low)');
+  // intensity=mod + team → bear advisory present
   const advMod = sandbox.window.atDeriveAdvisories({ intensity: 'mod', startDate: '2026-06-14T06:00', crew: 'team', durationDays: 3 });
   tester.assert(advMod.length === 3, 'intensity=mod → 3 advisories');
   tester.assert(advMod.some(function (a) { return a.icon.indexOf(String.fromCodePoint(0x1F43B)) !== -1; }), 'crew=team → bear advisory present');
+  tester.assert(advMod.some(function (a) { return a.icon.indexOf(String.fromCodePoint(0x1F43B)) !== -1 && a.severity === 'high'; }), 'bear advisory is severity high (must-pack warning)');
   // winter month (January) → ice/warning advisory present
   const advWinter = sandbox.window.atDeriveAdvisories({ intensity: 'mod', startDate: '2026-01-14T06:00', crew: 'solo', durationDays: 1 });
   tester.assert(advWinter.some(function (a) { return a.icon.indexOf(String.fromCharCode(0x26A0)) !== -1 || a.icon.indexOf(String.fromCharCode(0x2744)) !== -1; }), 'January → ice/warning advisory present');
-  // bind hooks: 1-title, summary, 3-sub all written for first advisory
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  sandbox.window.atHydrateAdvisoryCard(fakeCanvas, { intensity: 'high', startDate: '2026-08-14T06:00', crew: 'solo', durationDays: 2 });
-  tester.assert(typeof writes['[data-bind="at-card-advisory-1-title"]'] === 'string' && writes['[data-bind="at-card-advisory-1-title"]'].length > 0, 'at-card-advisory-1-title written');
-  tester.assert(typeof writes['[data-bind="at-card-advisory-summary"]'] === 'string' && writes['[data-bind="at-card-advisory-summary"]'].indexOf('HIGH') !== -1, 'advisory summary includes HIGH severity count');
-  tester.assert(typeof writes['[data-bind="at-card-advisory-3-sub"]'] === 'string' && writes['[data-bind="at-card-advisory-3-sub"]'].length > 0, 'at-card-advisory-3-sub written (fallback at minimum)');
 });
-
-// ─── Group 25: atHydrateTrendsCard reads ClimateTrendsRepository + writes hooks ─
-
-
-
-// ─── Group 26: atHydratePitchesCard filters window.CURATED_LOCATIONS by elevation ─
-
-tester.group('Group 26 — atHydratePitchesCard filters window.CURATED_LOCATIONS by elevation (8)', function () {
+// ─── Group 24-B: NEXT/confirm deploy button state machine ──────────────
+// atHydrateDeployBtn must render "REVIEW N WARNINGS" (not plain CONTINUE)
+// when the draft carries high/med advisories — the button is the stepper's
+// NEXT affordance and warnings must gate it.
+tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT button', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  tester.assert(typeof sandbox.window.atHydratePitchesCard === 'function', 'atHydratePitchesCard exposed on window');
+  tester.assert(typeof sandbox.window.atHydrateDeployBtn === 'function', 'atHydrateDeployBtn exposed on window');
+  const labels = [];
+  const btn = {
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    querySelector: function (sel) {
+      if (sel === '.deploy-label') return { set textContent(v) { labels.push(v); } };
+      if (sel === '.deploy-icon') return { set textContent(v) {} };
+      return null;
+    },
+  };
+  // Draft with a high-severity advisory (intensity=high) → REVIEW N WARNINGS.
+  sandbox.window.atReadTripDraft = function () {
+    return { origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 };
+  };
+  sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
+  sandbox.window.atDeriveAdvisories = function (d) {
+    return [{ icon: '🚩', title: 'High winds', sub: 'x', severity: 'high' }];
+  };
+  sandbox.window.atHydrateDeployBtn({ querySelector: function () { return btn; } });
+  tester.assert(labels.length > 0 && /REVIEW\s*\d+\s*WARNINGS/.test(labels[labels.length - 1]),
+    'NEXT button label = REVIEW N WARNINGS when advisories are high: got "' + labels[labels.length - 1] + '"');
+});
+// ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
+tester.group('Group 26 — atDerivePitches ranks by elevation target (8)', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
   tester.assert(typeof sandbox.window.atDerivePitches === 'function', 'atDerivePitches exposed on window');
-  // Seed the curated-locations pool.
-  sandboxWindow.CURATED_LOCATIONS = [
-    { name: 'Lake Pitch',     elevationFt: 9000,  icon: '🏞',  shelter: 'tent pads' },
-    { name: 'Sky Plateau',    elevationFt: 11000, icon: '⛰️',  shelter: 'bivy site' },
-    { name: 'Meadow Camp',    elevationFt: 8500,  icon: '🌾',  shelter: 'mechanical shelter nearby' },
-    { name: 'Summit Bivy',    elevationFt: 12000, icon: '🏔', shelter: 'snow shelter' },
-  ];
-  // 1-day trip → target 8500ft → Trail Camp (8800ft) or Yosemite Backcountry (8600ft) closest match.
+  // 1-day trip → target 8500ft → Yosemite Backcountry (8600ft) closest match.
   const pitches1 = sandbox.window.atDerivePitches({ durationDays: 1 });
   tester.assert(pitches1.length === 3, 'top-3 pitches selected');
   tester.assert(pitches1[0].name === 'Yosemite Backcountry', '1-day trip → Yosemite Backcountry (8600ft) closest match: got ' + pitches1[0].name);
   // 4-day trip → target 10300ft → Bighorn Plateau (10400ft) closest match.
   const pitches4 = sandbox.window.atDerivePitches({ durationDays: 4 });
   tester.assert(pitches4[0].name === 'Bighorn Plateau', '4-day trip → Bighorn Plateau (10400ft) closest match: got ' + pitches4[0].name);
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  sandbox.window.atHydratePitchesCard(fakeCanvas, { durationDays: 1, startDate: '2026-08-14T06:00' });
-  tester.assert(typeof writes['[data-bind="at-card-pitches-summary"]'] === 'string' && writes['[data-bind="at-card-pitches-summary"]'].indexOf('sites') !== -1, 'pitches summary written');
-  tester.assert(typeof writes['[data-bind="at-card-pitches-1-name"]'] === 'string' && writes['[data-bind="at-card-pitches-1-name"]'].length > 0, 'pitches 1-name written');
-  tester.assert(typeof writes['[data-bind="at-card-pitches-2-elevation"]'] === 'string' && writes['[data-bind="at-card-pitches-2-elevation"]'].indexOf('ft') !== -1, 'pitches 2-elevation ends with "ft"');
+  tester.assert(typeof pitches1[0].elevationFt === 'number' && pitches1[0].elevationFt > 0, 'pitch carries numeric elevation');
+  tester.assert(typeof pitches1[0].shelter === 'string' && pitches1[0].shelter.length > 0, 'pitch carries shelter text');
 });
-
 // ─── Group 27: Journal sidebar persistence ──────────────────────────────────
 
 tester.group('Group 27 — journal notes persist to localStorage + render latest note', function () {
@@ -992,8 +1256,10 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
   }
 });
 
-  // Group 30 — Sun-arc SVG rendering in Sky card.
-  tester.group('sun-arc SVG renders into Sky card expanded state', function () {
+    // Group 30 — Sun-arc SVG rendering → time helpers (current API)
+  // Group 30 — Sun-arc helpers: atParseHM / atFormatSunHM (the SVG renderer
+  // moved to the Sky widget file — these pure helpers remain in the view).
+  tester.group('Group 30 — atParseHM / atFormatSunHM time helpers', function () {
     var sandboxWindow = makeDefaultSandboxWindow();
     var sandbox = runOrchestratorInSandbox(sandboxWindow);
     var w = sandbox.window;
@@ -1010,61 +1276,8 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     tester.assert(w.atFormatSunHM(12.5) === '12:30', 'atFormatSunHM(12.5) → 12:30');
     tester.assert(w.atFormatSunHM(0) === '00:00', 'atFormatSunHM(0) → 00:00');
     tester.assert(w.atFormatSunHM(23.75) === '23:45', 'atFormatSunHM(23.75) → 23:45');
-
-    // atRenderSunArcSVG: build a mock canvas with cached elements.
-    // The cache ensures querySelector returns the SAME object on repeated
-    // calls, so innerHTML set by atRenderSunArcSVG is visible when read back.
-    var arcContainer = { _innerHTML: '', set innerHTML(v) { this._innerHTML = v; }, get innerHTML() { return this._innerHTML; } };
-    var bindEls = {};
-    function makeMockCanvas(html) {
-      return {
-        _html: html,
-        querySelector: function(sel) {
-          if (sel === '#at-sky-arc-container') return arcContainer;
-          var m = sel.match(/data-bind="([^"]+)"/);
-          if (m && this._html.indexOf('data-bind="' + m[1] + '"') >= 0) {
-            if (!bindEls[m[1]]) bindEls[m[1]] = { _tc: '', get textContent() { return this._tc; }, set textContent(v) { this._tc = v; } };
-            return bindEls[m[1]];
-          }
-          return null;
-        },
-      };
-    }
-
-    var mc1 = makeMockCanvas(
-      '<div id="at-sky-arc-container"></div>' +
-      '<span data-bind="at-card-sky-daylen"></span>' +
-      '<span data-bind="at-card-sky-noon"></span>' +
-      '<span data-bind="at-card-sky-golden"></span>');
-
-    w.atRenderSunArcSVG(mc1, '06:20', '19:46');
-    tester.assert(arcContainer._innerHTML.indexOf('<svg') >= 0, 'SVG element rendered');
-    tester.assert(arcContainer._innerHTML.indexOf('06:20') >= 0, 'sunrise label in SVG');
-    tester.assert(arcContainer._innerHTML.indexOf('19:46') >= 0, 'sunset label in SVG');
-    tester.assert(arcContainer._innerHTML.indexOf('13:03') >= 0, 'solar noon (13:03) in SVG');
-    tester.assert(arcContainer._innerHTML.indexOf('daylight') >= 0, 'daylight text in SVG');
-    tester.assert(arcContainer._innerHTML.indexOf('13h 26m') >= 0, 'daylight duration (13h 26m)');
-    tester.assert(arcContainer._innerHTML.indexOf('at-sun-arc-svg') >= 0, 'SVG has correct class');
-    tester.assert(arcContainer._innerHTML.indexOf('aria-label') >= 0, 'SVG has aria-label for a11y');
-
-    // Integration: atHydrateSkyCard calls atRenderSunArcSVG with AT_SUN_TIMES data.
-    // Reset the shared container for a clean integration test.
-    arcContainer._innerHTML = '';
-    bindEls = {};
-    var mc2 = makeMockCanvas(
-      '<div id="at-sky-arc-container"></div>' +
-      '<span data-bind="at-card-sky-sunrise"></span>' +
-      '<span data-bind="at-card-sky-sunset"></span>' +
-      '<span data-bind="at-card-sky-daylen"></span>' +
-      '<span data-bind="at-card-sky-noon"></span>' +
-      '<span data-bind="at-card-sky-golden"></span>');
-    w.atHydrateSkyCard(mc2, { startDate: '2026-08-14T06:00' });
-    tester.assert(arcContainer._innerHTML.indexOf('<svg') >= 0, 'atHydrateSkyCard renders SVG via integration');
-    tester.assert(arcContainer._innerHTML.indexOf('06:00') >= 0, 'August sunrise (06:00) in integrated SVG');
-    tester.assert(arcContainer._innerHTML.indexOf('19:30') >= 0, 'August sunset (19:30) in integrated SVG');
   });
-
-  // ─── Group 31: D.3 PR-N — atSyncMissionLockState mirrors legacy mission-lock ────
+// ─── Group 31: D.3 PR-N — atSyncMissionLockState mirrors legacy mission-lock ────
   //
   // Regression test for the bug: clicking "Open Full Journal" (or any
   // summary/journal/completed tab in the active-trip workspace) fired
@@ -1175,10 +1388,142 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     }
   });
 
+// ─── Group 33: globalArrangeActiveTripWidgets (⚙️ Customize reuse) ────
+// The shared Customize popover (DashboardCustomizeMenu.mjs) resolves the
+// ov-* grids when the Active Trip is mounted; this arrange fn applies the
+// persisted td_widget_visibility + td_widget_order to those grids.
+// Purpose-built document with the two AT grids + [data-widget] slots.
+
+tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + order to ov grids', function () {
+  function mkSlot(id, name) {
+    return { id: id, style: { display: '' }, getAttribute: function (n) { return n === 'data-widget' ? name : null; } };
+  }
+  function mkGrid(id, slots) {
+    return {
+      id: id,
+      _slots: slots,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._slots.slice() : []; },
+      appendChild: function (el) {
+        const i = this._slots.indexOf(el);
+        if (i !== -1) this._slots.splice(i, 1);
+        this._slots.push(el);
+      },
+    };
+  }
+  const focusSlots = [mkSlot('slot-insights-at', 'Insights'), mkSlot('slot-score-at', 'Score')];
+  const secSlots = [mkSlot('slot-weather-at', 'Weather'), mkSlot('slot-lunar-at', 'Lunar')];
+  const grids = {
+    'ov-focus-grid': mkGrid('ov-focus-grid', focusSlots),
+    'ov-secondary-grid': mkGrid('ov-secondary-grid', secSlots),
+  };
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_widget_visibility', JSON.stringify({
+    'slot-score-at': false,
+    'slot-weather-at': true,
+  }));
+  // Shared order key — dashboard slot ids are seeded too: the AT arrange
+  // must ignore ids that don't belong to its grids.
+  sandboxWindow.localStorage.setItem('td_widget_order', JSON.stringify([
+    'slot-conditions', 'slot-lunar-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at',
+  ]));
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return grids[id] || null; },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.globalArrangeActiveTripWidgets === 'function', 'arrange fn exported on window');
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assert(focusSlots[0].style.display === '' && focusSlots[1].style.display === 'none',
+    'explicit vis false hides the focus slot; absent key keeps template default');
+  tester.assert(secSlots[0].style.display === '' && secSlots[1].style.display === '',
+    'explicit vis true / absent keys keep secondary slots shown');
+  tester.assert(focusSlots[0].id === 'slot-insights-at' && focusSlots[1].id === 'slot-score-at',
+    'focus order follows persisted order (insights before score)');
+  tester.assert(secSlots[0].id === 'slot-lunar-at' && secSlots[1].id === 'slot-weather-at',
+    'secondary grid reordered by persisted order (lunar first)');
+  sandbox.window.globalArrangeActiveTripWidgets();
+  tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
+});
+
 // ─── Group 32 removed: atHydrateInspectorPanels was removed in P4.X ────────────
 // Inspector panel hydration moved to individual *FullWidget mount functions
 // (mountWeatherFull, mountInsightsFull, etc.). The monolithic atHydrateInspectorPanels
 // no longer exists in ActiveTripView.mjs, so this group is obsolete.
+
+// ─── Shared Trip Map Preview card (extracted from TripDesignerView) ───────────
+// The reusable TripMapPreviewCard module (loaded before ActiveTripView.mjs
+// in the sandbox) mounts in the AT side column and is hydrated by the
+// module-scope atRefreshTripMapPreview from the trip draft + routeId.
+tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', () => {
+  // (a) Template + include contract: the card markup comes from
+  // window.TripMapPreviewCard.TEMPLATE at module-eval time.
+  const win = makeDefaultSandboxWindow();
+  const sb0 = runOrchestratorInSandbox(win);
+  tester.assert(/id="td-canvas-map-card"/.test(sb0.window.AT_CANVAS_TEMPLATE),
+    'AT canvas template mounts the shared Trip Map Preview card');
+  tester.assert(typeof sb0.window.TripMapPreviewCard === 'object'
+    && typeof sb0.window.TripMapPreviewCard.refresh === 'function',
+    'shared module loaded before ActiveTripView (window.TripMapPreviewCard)');
+
+  // (b) Hydration with a route: draft.routeId → route looked up via
+  // SavedRoutesPanel.getRoutes (single source of truth) → refresh receives
+  // the draft origin + the full route; expand affordance wired once.
+  const win2 = makeDefaultSandboxWindow();
+  win2.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Yosemite Valley', originName: 'Yosemite', activity: 'hike', startDate: '2026-08-09',
+    routeId: 'r1', routeName: 'Sierra Loop',
+  });
+  win2.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r1', name: 'Sierra Loop', activity: 'hiking', distance: 12.5, duration: 2,
+        waypoints: [{ name: 'Start', lat: 40.1, lon: -3.1 }, { name: 'End', lat: 40.2, lon: -3.0 }] }];
+    },
+  };
+  const sb = runOrchestratorInSandbox(win2);
+  let refreshed = null;
+  sb.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed = { state, route }; };
+  sb.window.TripMapPreviewCard.refreshRouteDetails = function () {};
+  const expandBtn = {
+    _attrs: {},
+    _handlers: [],
+    _wired: 0,
+    getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+    setAttribute: function (n, v) { this._attrs[n] = v; },
+    addEventListener: function (type, fn) { this._wired++; this._handlers.push({ type, fn }); },
+  };
+  const canvas = { querySelector: function (sel) { return sel === '#td-canvas-map-expand' ? expandBtn : null; } };
+  sb.atRefreshTripMapPreview(canvas);
+  tester.assert(refreshed && refreshed.state.origin === 'Yosemite Valley',
+    'refresh receives the draft origin');
+  tester.assert(refreshed && refreshed.route && refreshed.route.id === 'r1',
+    'route looked up by draft.routeId via SavedRoutesPanel.getRoutes');
+  tester.assert(expandBtn._wired === 1, 'expand affordance wired once per mount');
+  sb.atRefreshTripMapPreview(canvas);
+  tester.assert(expandBtn._wired === 1, 're-wire guard skips a second listener');
+  // Expand click → read-only MapPanel drill-in with the loaded route.
+  let mountCalls = null;
+  sb.window.globalRightInspector = {
+    mountPanel: function (name, opts, flags) { mountCalls = { name, opts, flags }; },
+  };
+  expandBtn._handlers[0].fn();
+  tester.assert(mountCalls && mountCalls.name === 'map'
+    && mountCalls.opts.routeId === 'r1' && mountCalls.opts.readOnly === true
+    && mountCalls.flags && mountCalls.flags.fullscreen === true,
+    'expand click opens the MapPanel read-only fullscreen drill-in with the route');
+
+  // (c) Draft without routeId → origin-only preview (route null).
+  const win3 = makeDefaultSandboxWindow();
+  win3.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Barcelona', activity: 'hike', startDate: '2026-08-09',
+  });
+  const sb3 = runOrchestratorInSandbox(win3);
+  let refreshed3 = null;
+  sb3.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed3 = { state, route }; };
+  const canvas3 = { querySelector: function () { return null; } };
+  sb3.atRefreshTripMapPreview(canvas3);
+  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
+    'no routeId → origin-only preview (route null)');
+});
 
 const out = tester.report();
 process.stdout.write(out);

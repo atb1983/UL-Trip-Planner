@@ -222,6 +222,12 @@ async function runTests() {
     t.assert(/WidgetPersistence\.(loadOrder|saveOrder)/.test(mjsSrc), 'routes order through canonical WidgetPersistence adapter');
     t.assert(/rail-ctx-grip/.test(mjsSrc), 'renders drag grip affordance (rail pattern)');
     t.assert(/data-dwc-section/.test(mjsSrc), 'section-constrained reorder attribute present');
+    // TODO batch: canvas-tools reuse on the Active Trip — the popover falls
+    // back to the ov-* grids and dispatches to the matching arrange fn.
+    t.assert(/ov-focus-grid/.test(mjsSrc) && /ov-secondary-grid/.test(mjsSrc), 'resolves the Active Trip ov-* grids as a fallback');
+    t.assert(/globalArrangeActiveTripWidgets/.test(mjsSrc), 're-arranges the active-trip grids after toggle when mounted');
+    t.assert(/globalArrangeDashboardWidgets/.test(mjsSrc), 'still re-arranges the dashboard grids otherwise');
+    t.assert(/kept\s*=\s*existing\.filter/.test(mjsSrc) && /_readOrder/.test(mjsSrc), 'order merge preserves the other views entries in the shared td_widget_order key');
   });
 
   await tester.group('opens popover with sections in DOM order', (t) => {
@@ -414,6 +420,57 @@ async function runTests() {
     footer._listeners.click[0]({ stopPropagation: function () {} });
     t.assert(mounted.indexOf('widgets') !== -1, 'footer mounts the widgets panel');
     t.assert(sb2.doc.body._children.length === 0, 'footer dismisses the popover (no DOM leak over the panel)');
+  });
+
+  await tester.group('opens + toggles for the Active Trip ov grids (canvas-tools reuse)', (t) => {
+    const { sandbox, doc, storage } = buildSandbox({ noGrids: true });
+    doc._byId['ov-focus-grid'] = _mkGrid('ov-focus-grid', [_mkSlot('slot-insights-at', 'Insights')]);
+    doc._byId['ov-secondary-grid'] = _mkGrid('ov-secondary-grid', [_mkSlot('slot-weather-at', 'Weather')]);
+    const atArrange = { count: 0 };
+    sandbox.window.globalArrangeActiveTripWidgets = function () { atArrange.count++; };
+    vm.runInContext(mjsSrc, sandbox);
+    const opened = sandbox.window.globalOpenDashboardCustomize();
+    t.assert(opened === true, 'popover opens when the ov grids are mounted (no dw grids)');
+    const menu = doc.body._children[doc.body._children.length - 1];
+    const items = menu._children.filter(c => c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer'));
+    t.assert(items.length === 2, 'lists the AT focus + secondary slots');
+    items[0]._listeners.click[0]({ stopPropagation: function () {} });
+    t.assert(atArrange.count === 1, 'toggle calls globalArrangeActiveTripWidgets (not the dashboard arrange)');
+    const vis = JSON.parse(storage['td_widget_visibility'] || '{}');
+    t.assert(vis['slot-insights-at'] === false, 'persists the AT slot hide under its namespaced id');
+  });
+
+  await tester.group('reorder merge keeps other views order entries in shared td_widget_order', (t) => {
+    // Same row-wiring trick as the Alt+Arrow group so _commitReorder can
+    // read the menu rows; seeds the shared key with dashboard slot ids to
+    // prove the Active Trip reorder does not wipe the dashboard's order.
+    function wireMenuRows(menu) {
+      menu.querySelectorAll = function (sel) {
+        const sectionMatch = /data-dwc-section="([^"]+)"/.exec(sel);
+        return menu._children.filter(function (c) {
+          if (c.className !== 'rail-ctx-item' || c.className.indexOf('dwc-footer') !== -1) return false;
+          if (!c.getAttribute('data-slot')) return false;
+          if (sectionMatch && c.getAttribute('data-dwc-section') !== sectionMatch[1]) return false;
+          return true;
+        });
+      };
+    }
+    const { sandbox, doc, storage, arrangeCalls } = buildSandbox({});
+    storage['td_widget_order'] = JSON.stringify(['slot-conditions', 'slot-gear-closet']);
+    vm.runInContext(mjsSrc, sandbox);
+    sandbox.window.globalOpenDashboardCustomize();
+    const menu = doc.body._children[doc.body._children.length - 1];
+    wireMenuRows(menu);
+    const skyline = menu._children.find(c =>
+      c.className === 'rail-ctx-item' && !c.className.includes('dwc-footer') &&
+      c.getAttribute('data-slot') === 'slot-skyline');
+    skyline._listeners.keydown[0]({ altKey: true, key: 'ArrowUp', preventDefault: function () {} });
+    const merged = JSON.parse(storage['td_widget_order'] || '[]');
+    t.assert(merged.indexOf('slot-conditions') !== -1 && merged.indexOf('slot-gear-closet') !== -1,
+      'dashboard entries preserved after reorder (merge, not replace)');
+    t.assert(merged.indexOf('slot-skyline') < merged.indexOf('slot-saved-routes'),
+      'current view slots appended in the new relative order');
+    t.assert(arrangeCalls.count === 1, 'reorder still re-arranges the dashboard');
   });
 
   return tester.report();

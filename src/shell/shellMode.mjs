@@ -31,6 +31,7 @@ const DEFAULT_MODE = 'dashboard';
 export class ShellMode {
   constructor() {
     this._currentMode = DEFAULT_MODE;
+    this._previousMode = null;
     this._listeners = [];
     this.VALID_MODES = new Set(['dashboard', 'designing', 'deployed']);
   }
@@ -38,6 +39,14 @@ export class ShellMode {
   /** @returns {string} current mode */
   get currentMode() {
     return this._currentMode;
+  }
+
+  /** @returns {string|null} the mode we were in before the last successful
+   *  set() (null before any transition). Lets views decide their entrance
+   *  animation direction: moving forward (dashboard→designing→deployed)
+   *  slides in from the right, moving back slides in from the left. */
+  get previousMode() {
+    return this._previousMode;
   }
 
   /**
@@ -53,6 +62,7 @@ export class ShellMode {
       return false;
     }
     if (this._currentMode === mode) return false;
+    this._previousMode = this._currentMode;
     this._currentMode = mode;
     // P4.6: Only persist non-transient modes. 'designing' is a transient
     // editing state that must NOT survive a page reload — the user should
