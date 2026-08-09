@@ -146,6 +146,12 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--text-secondary, #94a3b8);
     border-radius: 8px;
+    /* Reset the legacy unscoped `_forms.css` `button { margin-top:
+       25px }` leak — the AT canvas head / hero action rows are flex
+       rows with align-items: center, where the leak shoves the button
+       25px off the center line (AGENTS.md §5.2; same fix as the Trip
+       Designer's .td-qa-btn). */
+    margin: 0;
     padding: 6px 10px;
     font-size: 10px;
     font-weight: 700;
@@ -4796,6 +4802,10 @@
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
+    /* Neutralize the legacy `_forms.css` `button { margin-top: 25px }`
+       leak so the ← Dashboard / ✏️ Trip Designer badges sit vertically
+       centered in the canvas head (AGENTS.md §5.2; mirrors .td-qa-btn). */
+    margin: 0;
     padding: 6px 10px;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.10);

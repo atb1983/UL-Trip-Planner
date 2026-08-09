@@ -829,6 +829,17 @@ async function runTests() {
     }
     t.assert(/@media \(max-width: 640px\) \{[\s\S]*?\.td-form-section \.sec-h \.num::before \{[\s\S]*?display: none/.test(htmlSrc),
       'mobile: inline badges drop the backplate with the hidden spine');
+    // Number badges are glow-free (user request): the roadmap pulse and
+    // the next-target halo are gone — the only badge shadows left are
+    // the inset top highlight + tight dark drop from the base .num rule.
+    t.assert(!/@keyframes tdRoadmapPulse/.test(htmlSrc),
+      'no roadmap pulse keyframes (badges do not glow)');
+    t.assert(!/tdRoadmapPulse/.test(htmlSrc),
+      'no roadmap pulse animation reference remains (badges do not glow)');
+    t.assert(!/\.td-form-section\.td-next-target \.sec-h \.num \{[^}]*0 0 16px/.test(htmlSrc),
+      'next-target badge has no 16px outer halo');
+    t.assert(/\.td-form-section\.td-next-target \.sec-h \.num \{[^}]*box-shadow: inset 0 1px 1px rgba\(255, 255, 255, 0.5\);/.test(htmlSrc),
+      'next-target badge keeps only the inset top highlight');
   });
 
   await tester.group('globalMountTripDesignerView: fills canvas with header + 4 sections', (t) => {
@@ -2366,6 +2377,58 @@ async function runTests() {
       'resume seam: activity NOT restored from draft (stays blank, got: ' + (stR2 && stR2.activity) + ')');
     t.assert(stR2 && stR2.origin === 'Sierra Pass',
       'resume seam: origin still restored (only activity stays fresh)');
+  });
+
+  // Group 23b1 — static lock-ins for the inspiration prefill seam: the
+  // helpers must exist, the mount must consume the flag, and the fresh
+  // What-clear must NOT wipe a prefilled activity.
+  await tester.group('inspiration prefill static contract', (t) => {
+    t.assert(/function tdHydrateInspirationDraft\(canvasEl\)/.test(mjsSrc),
+      'prefill: tdHydrateInspirationDraft helper exists');
+    t.assert(/function tdMapInspirationActivity\(label\)/.test(mjsSrc),
+      'prefill: tdMapInspirationActivity display→canonical mapper exists');
+    t.assert(/inspirationPending = !!window\.__tdInspirationDraft/.test(mjsSrc),
+      'prefill: mount reads the __tdInspirationDraft flag');
+    t.assert(/window\.__tdInspirationDraft = false/.test(mjsSrc),
+      'prefill: mount consumes + clears the flag');
+    t.assert(/if \(inspirationPending\) \{[\s\S]*?tdHydrateInspirationDraft\(canvasEl\)/.test(mjsSrc),
+      'prefill: mount hydrates from the draft when flagged');
+  });
+
+  // Group 23b2 — Inspiration "Create plan" prefill (user request): the
+  // Inspiration widget writes a draft + sets window.__tdInspirationDraft
+  // before flipping to 'designing'. The mount must hydrate the FULL draft
+  // (including activity/distance/trip name — unlike Resume, which keeps
+  // What fresh), consume + clear the flag, and expand the roadmap.
+  await tester.group('inspiration create-plan prefills the custom trip from the draft', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Madrid', destination: 'Sierra Loop',
+      activity: 'Cycling', intensity: 'mod',
+      estimatedDistance: 150, durationDays: 2, tripName: 'Sierra Loop',
+    }));
+    sb.sandbox.window.__tdInspirationDraft = true;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(st && st.activity === 'cycle',
+      'inspiration prefill: Cycling → canonical cycle id (got: ' + (st && st.activity) + ')');
+    t.assert(st && st.intensity === 'high',
+      'inspiration prefill: intensity derived from activity (got: ' + (st && st.intensity) + ')');
+    t.assert(st && st.destination === 'Sierra Loop',
+      'inspiration prefill: destination restored (got: ' + (st && st.destination) + ')');
+    t.assert(st && st.distance === 150,
+      'inspiration prefill: distance restored (got: ' + (st && st.distance) + ')');
+    t.assert(st && st.durationDays === 2,
+      'inspiration prefill: duration restored (got: ' + (st && st.durationDays) + ')');
+    t.assert(st && st.tripName === 'Sierra Loop',
+      'inspiration prefill: trip name restored (got: ' + (st && st.tripName) + ')');
+    t.assert(!sb.sandbox.window.__tdInspirationDraft,
+      'inspiration prefill: __tdInspirationDraft consumed by the mount');
+    const where = sb.canvas.querySelector('#td-sec-where');
+    t.assert(where && !where.classList.contains('collapsed'),
+      'inspiration prefill: roadmap expanded (Where not collapsed)');
   });
 
   // Group 23c — Preset-first flow A: a fresh plan keeps the compact roadmap
@@ -4929,17 +4992,19 @@ async function runTests() {
       'expanded: Surprise Me click fires again (guard released)');
   });
 
-  // Group — Roadmap pulse gate (user request: don't glow sections that are
-  // set). After a starting point is picked, filled sections stay collapsed
-  // but their number badges must stop breathing: tdSetStartingPoint toggles
-  // .td-start-chosen on the .td-canvas-forms host, and the CSS only animates
-  // tdRoadmapPulse while that class is absent. Reset (no starting point)
-  // removes the class so the roadmap pulse resumes.
-  await tester.group('roadmap pulse gate: set sections stop glowing after a pick', async (t) => {
+  // Group — Start-chosen gate lifecycle (user request: remove the number
+  // badges' glow). The badge glow is GONE entirely — no roadmap pulse on
+  // collapsed badges. The .td-start-chosen class still toggles on the
+  // .td-canvas-forms host (tdSetStartingPoint), because it also gates the
+  // presets-banner attention CSS while a fresh roadmap is active. Reset
+  // (no starting point) removes the class so the banner attention re-arms.
+  await tester.group('start-chosen gate: class lifecycle with glow-free badges', async (t) => {
     const i18n = minimalI18nDict();
-    // Static: the CSS pulse rule is gated on the missing class.
-    t.assert(/\.td-canvas-forms:not\(\.td-start-chosen\) \.td-form-section\.collapsed \.sec-h \.num \{[\s\S]*?animation: tdRoadmapPulse/.test(htmlSrc),
-      'static: roadmap pulse animation only runs without .td-start-chosen');
+    // Static: no badge animation of any kind remains (no glow).
+    t.assert(!/tdRoadmapPulse/.test(htmlSrc),
+      'static: no roadmap pulse animation on number badges (no glow)');
+    t.assert(!/\.td-canvas-forms:not\(\.td-start-chosen\) \.td-form-section\.collapsed \.sec-h \.num \{[\s\S]*?animation:/.test(htmlSrc),
+      'static: no badge animation gated on .td-start-chosen (no glow)');
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
@@ -4947,20 +5012,20 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 10); });
     const formsHost = sb.canvas.querySelector('.td-canvas-forms');
     t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
-      'fresh mount: roadmap host starts WITHOUT .td-start-chosen (pulse active)');
+      'fresh mount: host starts WITHOUT .td-start-chosen (banner attention active)');
     // Pick a starting point (Custom reveal) → class lands.
     const customBtn = sb.canvas.querySelector('[data-preset="custom"]');
     (customBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
-      'starting point picked → .td-start-chosen added (filled sections stop glowing)');
-    // Reset → class removed, pulse resumes on the fresh roadmap.
+      'starting point picked → .td-start-chosen added (banner attention released)');
+    // Reset → class removed, banner attention re-arms on the fresh roadmap.
     sb.sandbox.tdSetStartingPoint(sb.canvas, false);
     t.assert(formsHost && !formsHost.classList.contains('td-start-chosen'),
-      'reset → .td-start-chosen removed (roadmap pulse resumes)');
+      'reset → .td-start-chosen removed (banner attention re-armed)');
     // The REAL scenario the gate protects: a suggested pick fills the form
-    // but leaves the filled sections COLLAPSED — those set sections must
-    // stop glowing. Re-expand the banner, pick the relax chip, and assert
-    // the gate lands while the sections stay collapsed.
+    // but leaves the filled sections COLLAPSED — the class still lands so
+    // the banner attention releases. Re-expand the banner, pick the relax
+    // chip, and assert the gate lands while the sections stay collapsed.
     sb.sandbox.tdSetPresetsBanner(sb.canvas, false);
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chip = container && container._children && container._children.filter(function (c) {
@@ -4969,7 +5034,7 @@ async function runTests() {
     t.assert(chip !== undefined, 'suggested chip present for the gate check');
     if (chip) (chip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(formsHost && formsHost.classList.contains('td-start-chosen'),
-      'suggested pick → .td-start-chosen lands (filled sections stop glowing)');
+      'suggested pick → .td-start-chosen lands (banner attention released)');
     const whenSec = sb.canvas.querySelector('#td-sec-when');
     t.assert(whenSec && whenSec.classList.contains('collapsed'),
       'filled When stays collapsed after the suggested pick');
@@ -5625,17 +5690,19 @@ async function runTests() {
       'map card carries the saved-route details (name/activity/path + distance·duration·ascent·stops) — one card');
     t.assert(/id="td-canvas-map-route"[\s\S]*?id="td-canvas-map-route-line"[\s\S]*?id="td-canvas-map-route-start"[\s\S]*?id="td-canvas-map-route-end"/.test(mapCardSrc),
       'canvas map preview has the SVG route layer (line + start/end dots)');
-    // User request: the Trip Map Preview card can open the applied route
-    // FULLSCREEN in read-only mode — a ⛶ expand button in the card head,
-    // wired to a readOnly MapPanel drill-in, hidden until coords exist.
-    t.assert(/id="td-canvas-map-expand"[\s\S]*?aria-label="Open map fullscreen"/.test(mapCardSrc),
-      'map card head has the ⛶ expand button (fullscreen affordance)');
-    t.assert(/mapExpandBtn.addEventListener\('click'[\s\S]*?readOnly: true/.test(mjsSrc),
-      'expand click opens the MapPanel read-only drill-in');
-    t.assert(/expandBtn\.hidden = !\(route && routePts\.length >= 2\)/.test(mapCardSrc),
-      'expand button hidden until a route with coordinates is applied');
+    // User request: the Trip Map Preview card opens the applied route
+    // FULLSCREEN in read-only mode — the ⛶ head button is GONE; the WHOLE
+    // preview map is tappable (click / Enter / Space), wired to a readOnly
+    // MapPanel drill-in, marked tappable only once coords exist.
+    t.assert(!/td-canvas-map-expand/.test(mapCardSrc),
+      'no ⛶ expand button (whole map is the affordance)');
+    t.assert(/tdOpenMapDrillIn = function[\s\S]*?readOnly: true/.test(mjsSrc)
+      && /tdMapArea\.addEventListener\('click', tdOpenMapDrillIn\)/.test(mjsSrc),
+      'map tap opens the MapPanel read-only drill-in');
+    t.assert(/mapArea\.setAttribute\('data-tappable', tappable \? 'true' : 'false'\)/.test(mapCardSrc),
+      'refresh marks the map tappable only when a coordinate route is applied');
     t.assert(/designer\.canvas\.map\.expand/.test(mapCardSrc) && /designer\.canvas\.map\.expand/.test(htmlSrc),
-      'expand aria-label has an i18n key');
+      'map expand aria-label has an i18n key');
     // User request: loaded-route mode shows a REAL map preview when the
     // waypoints carry coordinates — a Leaflet host inside the card, with
     // the SVG layer as the no-tiles fallback.

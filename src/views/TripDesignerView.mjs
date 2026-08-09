@@ -2469,9 +2469,16 @@ function globalMountTripDesignerView(canvasEl, props) {
     // mode is already 'designing') resets leftover state first so a
     // previous trip can never re-expand the roadmap.
     var resumePending = false;
+    var inspirationPending = false;
     if (typeof window !== 'undefined') {
       resumePending = !!window.__tdResumePending;
       window.__tdResumePending = false;
+      // Inspiration "Create plan" prefill (user request): the Inspiration
+      // widget writes a draft + sets this flag before flipping to
+      // 'designing'. Consumed here so a later fresh mount never inherits it
+      // (same pattern as __tdResumePending).
+      inspirationPending = !!window.__tdInspirationDraft;
+      window.__tdInspirationDraft = false;
     }
     if (!resumePending) {
       try { tdStateStore.reset(); } catch (_) {}
@@ -2621,6 +2628,14 @@ function globalMountTripDesignerView(canvasEl, props) {
     state.customIntensity = (savedCustom && savedCustom.intensity) || '';
   }
   tdRenderCustomActivityOpt(canvasEl);
+  // Inspiration "Create plan" prefill (user request): the Inspiration
+  // widget wrote a draft + set window.__tdInspirationDraft. Hydrate the
+  // full draft — INCLUDING activity/distance/trip name — unlike Resume,
+  // which keeps the What section fresh by design. Runs after the
+  // What-fresh clear so the restored activity survives the mount.
+  if (inspirationPending) {
+    try { tdHydrateInspirationDraft(canvasEl); } catch (_) {}
+  }
   // No activity-opt aria sync needed here: activity is always blank after
   // the clear, so every option starts aria-checked="false" in the template
   // and the radio state is driven by tdWireWhat clicks / preset applies.
@@ -3765,13 +3780,33 @@ function tdWireRouteBar(canvasEl) {
       tdOpenRoutePicker(canvasEl);
     });
   }
-  // Trip Map Preview expand (⛶): open the applied route in the full
-  // MapPanel as a READ-ONLY drill-in (read mode/quick mode — user request).
-  // The route stays uneditable here; editing happens via the route picker's
-  // ✎ which reuses tdOpenRouteInMap.
-  var mapExpandBtn = canvasEl.querySelector('#td-canvas-map-expand');
-  if (mapExpandBtn) {
-    mapExpandBtn.addEventListener('click', function () {
+  // Trip Map Preview tap-to-open (user request — no ⛶ button): the whole
+  // preview map opens the applied route in the full MapPanel as a READ-ONLY
+  // drill-in. The route stays uneditable here; editing happens via the route
+  // picker's ✎ which reuses tdOpenRouteInMap. Only acts when the card marks
+  // the map tappable (data-tappable="true" = a coordinate route is applied).
+  var tdMapArea = canvasEl.querySelector('.td-insp-map');
+  // === null (not truthiness): the guard attribute is set to '' on wire,
+  // and '' is falsy — a truthiness check would re-wire on every call.
+  if (tdMapArea && tdMapArea.getAttribute('data-wired-td-map-tap') === null) {
+    tdMapArea.setAttribute('data-wired-td-map-tap', '');
+    // Click-vs-drag disambiguation: when a REAL Leaflet map renders inside
+    // the preview (coordinate route), dragging to pan also fires a click on
+    // release. Track pointer-down so a genuine pan (>6px) does NOT open the
+    // fullscreen drill-in — only a stationary tap does.
+    var tdMapDown = null;
+    tdMapArea.addEventListener('pointerdown', function (e) {
+      tdMapDown = { x: e.clientX, y: e.clientY };
+    });
+    var tdOpenMapDrillIn = function (e) {
+      if (tdMapArea.getAttribute('data-tappable') !== 'true') return;
+      if (tdMapDown && e && typeof e.clientX === 'number') {
+        var dx = e.clientX - tdMapDown.x;
+        var dy = e.clientY - tdMapDown.y;
+        tdMapDown = null;
+        if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
+      }
+      tdMapDown = null;
       var route = canvasEl._tdRoute;
       if (!route || !window.globalRightInspector
           || typeof window.globalRightInspector.mountPanel !== 'function') return;
@@ -3785,6 +3820,13 @@ function tdWireRouteBar(canvasEl) {
           readOnly: true
         }, { push: true, fullscreen: true });
       } catch (_) {}
+    };
+    tdMapArea.addEventListener('click', tdOpenMapDrillIn);
+    tdMapArea.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        tdOpenMapDrillIn();
+      }
     });
   }
   // Tapping the applied chip re-opens the saved-routes drawer (swap
@@ -8635,8 +8677,87 @@ function tdLoadMostRecentDraft(canvasEl) {
   }
 }
 
-/** Restore a radio-group selection (activity, crew, forecast). */
-// Reveal/hide the Custom input pack + populate the name/intensity
+/**
+ * Inspiration → "Create plan" prefill (user request): the Inspiration
+ * widget writes a draft (destination/origin/activity/distance/duration/
+ * tripName) to DESIGNER_DRAFT_KEY and sets window.__tdInspirationDraft
+ * before flipping to 'designing'. The mount calls this AFTER its
+ * What-fresh clear so the inspiration activity survives. Unlike Resume
+ * (which keeps What blank by design), this flow restores the full draft —
+ * the user explicitly picked a suggested trip to plan.
+ */
+function tdHydrateInspirationDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
+  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+  if (!raw) return;
+  var draft;
+  try { draft = JSON.parse(raw); } catch (_) { return; }
+  if (!draft || typeof draft !== 'object') return;
+  var st = tdGetState();
+
+  // Where — origin/destination pills (same helpers as the draft resume).
+  if (draft.origin) {
+    st.origin = draft.origin;
+    st.originName = draft.originName || draft.origin;
+    tdSetField(canvasEl, 'origin', st.origin);
+  }
+  if (draft.destination) {
+    st.destination = draft.destination;
+    st.destinationName = draft.destinationName || draft.destination;
+    tdSetField(canvasEl, 'destination', st.destination);
+  }
+
+  // What — map the display-name activity to a canonical designer id.
+  // Intensity is DERIVED from the canonical activity (walk→low, hike→mod,
+  // run/cycle→high) so the restored selection matches the app's model —
+  // the widget's generic 'mod' default is not authoritative.
+  var actId = tdMapInspirationActivity(draft.activity);
+  if (actId) {
+    st.activity = actId;
+    st.intensity = tdIntensityFor(actId);
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
+  }
+
+  // When — duration (chips + state via the canonical setter).
+  if (typeof draft.durationDays === 'number') {
+    tdSetDuration(canvasEl, draft.durationDays);
+  }
+
+  // Details — distance + trip name.
+  if (typeof draft.estimatedDistance === 'number' && draft.estimatedDistance > 0) {
+    st.distance = draft.estimatedDistance;
+    tdSetDistanceValue(canvasEl, st.distance);
+  }
+  if (draft.tripName) {
+    st.tripName = draft.tripName;
+    var nameInput = canvasEl.querySelector('#td-trip-name');
+    if (nameInput) nameInput.value = draft.tripName;
+  }
+
+  // Completion refresh. Suppress the amber flash — a prefill is not a
+  // manual edit (same as the draft resume path).
+  tdSuppressFlash = true;
+  tdRefreshCompletion(canvasEl, st);
+  tdSuppressFlash = false;
+  tdScheduleInspectorRefresh(canvasEl);
+  // Preset-first: a prefilled trip is in-progress work — expand the
+  // roadmap sections so the form is visible.
+  tdSetStartingPoint(canvasEl, true, { expand: TD_FORM_SECTION_IDS.slice() });
+}
+
+/** Map an Inspiration display-name activity to a designer canonical id. */
+function tdMapInspirationActivity(label) {
+  if (!label) return '';
+  var s = String(label).toLowerCase();
+  if (s.indexOf('hike') !== -1 || s.indexOf('trek') !== -1) return 'hike';
+  if (s.indexOf('walk') !== -1) return 'walk';
+  if (s.indexOf('run') !== -1 || s.indexOf('jog') !== -1) return 'run';
+  if (s.indexOf('cycl') !== -1 || s.indexOf('bike') !== -1) return 'cycle';
+  return '';
+}
+
+/** Restore a radio-group selection (activity, crew, forecast). */// Reveal/hide the Custom input pack + populate the name/intensity
 // fields when a draft with activity === 'custom' is hydrated. Mirrors
 // the click-time behavior in tdWireWhat so reopening a saved draft
 // doesn't leave the pack hidden or the inputs blank.

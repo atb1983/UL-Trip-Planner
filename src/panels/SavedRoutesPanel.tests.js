@@ -277,6 +277,15 @@ async function runTests() {
     t.assert(/'panel\.savedRoutes\.elevationToggle': 'Toggle elevation profile'/.test(i18nSrc)
       && /'panel\.savedRoutes\.elevationToggle': 'Alternar perfil de elevación'/.test(i18nSrc),
       'elevationToggle i18n key in EN + ES');
+    // Honest elevation (user request): the chart renders ONLY when every
+    // waypoint carries real elevation data — the old fake `: 500` and
+    // midpoint fallbacks are gone, so no fabricated profile is shown.
+    t.assert(/for \(var k = 0; k < wps\.length; k\+\+\) \{[\s\S]*?if \(wps\[k\]\.elev == null\) return ''/.test(mjsSrc),
+      'chart gated: omits the section when waypoints lack real elevation');
+    t.assert(!/wps\[i\]\.elev != null \? wps\[i\]\.elev : 500/.test(mjsSrc),
+      'no fake 500m elevation fallback');
+    t.assert(!/minE \+ eRange \/ 2/.test(mjsSrc),
+      'no fake midpoint fallback in the chart');
   });
 
   await tester.group('route preview map has locate-me + zoom-to-waypoints tools', (t) => {

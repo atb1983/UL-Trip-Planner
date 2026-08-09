@@ -102,15 +102,14 @@
       <span class="emoji" aria-hidden="true">📍</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
     </div>
-    <!-- Open the applied route fullscreen (read-only MapPanel drill-in).
-         Shown only when a route with coordinates is applied; the live
-         tile map hosts the real polyline (see initRouteMap). -->
-    <button type="button" class="td-map-expand-btn" id="td-canvas-map-expand"
-      data-i18n-aria-label="designer.canvas.map.expand" aria-label="Open map fullscreen"
-      title="Open map fullscreen" hidden><span aria-hidden="true">⛶</span></button>
+    <!-- The whole preview map is tappable (user request — no ⛶ button):
+         with an applied coordinate route, a tap / Enter / Space opens the
+         route fullscreen in the read-only MapPanel drill-in. refresh toggles
+         data-tappable + tabindex + aria-label; the hosts wire the action. -->
     <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
   </div>
-  <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
+  <div class="td-insp-map" role="img" aria-label="Map preview placeholder"
+    data-tappable="false" data-i18n-aria-label="designer.canvas.map.expand">
     <!-- Real-map host (loaded-route mode): when the applied route's
          waypoints carry lat/lon and Leaflet is loaded, a live tile map
          with the full waypoint polyline + start/end markers is rendered
@@ -188,10 +187,23 @@
     var routePts = route && Array.isArray(route.waypoints) && route.waypoints.length >= 2
       ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
       : [];
-    // Fullscreen expand affordance: only meaningful when a route with real
-    // coordinates is applied (opens the MapPanel read-only drill-in).
-    var expandBtn = mapCard.querySelector('#td-canvas-map-expand');
-    if (expandBtn) expandBtn.hidden = !(route && routePts.length >= 2);
+    // Tap-to-open affordance (user request — no ⛶ button): the whole map
+    // surface becomes keyboard-focusable + labelled only when a route with
+    // real coordinates is applied (opens the read-only MapPanel drill-in).
+    var mapArea = rootEl.querySelector('#td-canvas-map-card .td-insp-map');
+    var tappable = !!(route && routePts.length >= 2);
+    if (mapArea) {
+      mapArea.setAttribute('data-tappable', tappable ? 'true' : 'false');
+      if (tappable) {
+        mapArea.setAttribute('role', 'button');
+        mapArea.setAttribute('tabindex', '0');
+        mapArea.setAttribute('aria-label', 'Open map fullscreen');
+      } else {
+        mapArea.setAttribute('role', 'img');
+        mapArea.setAttribute('aria-label', 'Map preview placeholder');
+        mapArea.removeAttribute('tabindex');
+      }
+    }
     // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
     // start/end markers via initRouteMap); the SVG layer below is only the
     // no-tiles / no-coords fallback. Teardown for the no-route case happens

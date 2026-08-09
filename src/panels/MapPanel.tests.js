@@ -377,8 +377,8 @@ async function runTests() {
   // template emits it inside the _editRouteId ternary, nowhere else).
   t.assert(/id="mp-save-plan-btn"/.test(mpSrc) && /panel\.map\.savePlanTrip/.test(mpSrc),
     'edit mode adds the secondary Save & plan trip button');
-  t.assert(/\(_editRouteId \? '<button type="button" class="mp-btn-secondary" id="mp-save-plan-btn"/.test(mpSrc),
-    'secondary button gated by the edit-mode ternary');
+  t.assert(/\(_editRouteId \? '<button type="button" class="ul-cta ul-cta--ghost" id="mp-save-plan-btn"/.test(mpSrc),
+    'secondary button gated by the edit-mode ternary (canonical ul-cta --ghost)');
   // The id appears once in the template markup + once in the querySelector
   // binding — exactly two occurrences, no stray duplicates.
   t.assert((mpSrc.match(/mp-save-plan-btn/g) || []).length === 2,
@@ -390,12 +390,42 @@ async function runTests() {
   // blocking way — the persist helper guards waypoint count.
   t.assert(/Add at least 2 waypoints to create a trip/.test(mpSrc),
     'waypoint guard retained in persist helper');
+  // Real elevation wiring (user request): _persistRoute re-attaches real
+  // per-waypoint elevation from the cached ORS geometry ([lon,lat,elev])
+  // before saving, and the shared _attachWaypointElevation helper also
+  // powers _pushElevationData — no fake elevation values anywhere.
+  t.assert(/function _attachWaypointElevation\(wps, coords\)/.test(mpSrc),
+    'elevation attach helper extracted');
+  t.assert(/if \(_routeElevCoords\) \{[\s\S]*?_attachWaypointElevation\(_panelState\.waypoints, _routeElevCoords\)/.test(mpSrc),
+    'persist re-attaches real elevation from the ORS geometry cache');
+  t.assert(/\b_attachWaypointElevation\(_panelState\.waypoints, coords\)/.test(mpSrc),
+    '_pushElevationData reuses the shared helper at route time');
+  t.assert(!/elev != null \? [^;]*: 500/.test(mpSrc),
+    'no fake 500m elevation fallback in the panel');
+  // Nearest-coordinate math survives (m/deg lat 111320 + cos-scaled lon).
+  t.assert(/\* 111320[\s\S]*?Math\.cos\(wp\.lat \* Math\.PI \/ 180\)/.test(mpSrc),
+    'elevation matching uses the lat/lon meter scaling (no fabricated values)');
 
   var mpCss = fs.readFileSync(path.join(__dirname, 'MapPanel.css'), 'utf8');
   t.assert(/\.mp-btn-primary--tall \{[\s\S]*?height: 64px/.test(mpCss),
     'tall CTA CSS doubles the height (64px)');
-  t.assert(/\.mp-btn-secondary \{/.test(mpCss),
-    'secondary button CSS present');
+  // Canonical .ul-cta --ghost: the bespoke .mp-btn-secondary rules are
+  // gone; the scoped id rule stretches it full-width, keeps the 40px
+  // height, and adds the 8px breathing gap under the tall primary CTA
+  // (the .ul-cta base already resets the legacy button margin leak).
+  t.assert(/#mp-save-plan-btn \{[\s\S]*?width: 100%[\s\S]*?min-height: 40px[\s\S]*?margin-top: 8px/.test(mpCss),
+    'secondary CTA stretches full-width with a 40px height + 8px gap');
+  // Ghost base colors at --text-tertiary; the scoped rule keeps the old
+  // --text-secondary weight so the meaningful secondary action doesn't
+  // read as disabled (reviewer nit, applied).
+  t.assert(/#mp-save-plan-btn \{[^}]*?color: var\(--text-secondary, #94a3b8\)/.test(mpCss),
+    'secondary CTA keeps a legible --text-secondary color');
+  t.assert(!/\.mp-btn-secondary/.test(mpCss),
+    'bespoke .mp-btn-secondary rules removed (canonical ul-cta --ghost)');
+  // The primary CTA also resets the same legacy `button { margin-top: 25px }`
+  // leak so the pinned action pair stays vertically flush.
+  t.assert(/\.mp-btn-primary \{[\s\S]*?margin: 0;/.test(mpCss),
+    'primary CTA resets the legacy button margin leak');
   t.assert(/radial-gradient\([^)]*#a78bfa/.test(mpCss) || /--violet/.test(mpCss),
     'sidebar gets the violet color wash');
   t.assert(/radial-gradient\([^)]*#06b6d4/.test(mpCss) || /--accent/.test(mpCss),

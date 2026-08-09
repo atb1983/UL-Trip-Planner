@@ -36,7 +36,6 @@
     + '.lunar-next-card{flex-shrink:0;min-width:92px;padding:8px 9px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);text-align:right}'
     + '.lunar-next-label{font-size:7px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:3px}'
     + '.lunar-next{font-size:9px;color:var(--text-primary,#f8fafc);font-weight:800;line-height:1.25}'
-    + '.lunar-open-btn{width:100%;margin:0;padding:9px 12px;font-size:10px;min-height:36px}'
     + '.lunar-phase-widget .widget-mini-preview{gap:10px}'
     + '.lunar-mini-emoji{font-size:22px;line-height:1}'
     + '.lunar-mini-phase{font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
@@ -141,10 +140,8 @@
             '<div class="lunar-next-label" data-i18n="dashboard.widget.lunar.nextTransition">Next transition</div>'+
             '<div class="lunar-next" data-bind="lunar-next">—</div>'+
           '</div>'+
-        '</div>'+
-        '<button type="button" class="panel-open-full-btn lunar-open-btn" id="lunar-phase-open-full"><span aria-hidden="true">⛶</span> <span data-i18n="dashboard.widget.lunar.openForecast">Open Lunar Forecast</span></button>'+
-      '</div>'
-    , 'lunar-phase-widget', { labelledBy: 'lunar-phase-widget-title' });
+        '</div>'
+      , 'lunar-phase-widget', { labelledBy: 'lunar-phase-widget-title' });
   })();
 
 
@@ -247,21 +244,6 @@
     return _t('dashboard.widget.lunar.stargazingGood', 'Good for stargazing');
   }
 
-  function _openLunarForecast() {
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('lunar');
-        return;
-      }
-    } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('lunar');
-      }
-    } catch (_) {}
-  }
-
   function mountLunarPhaseWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -320,12 +302,6 @@
       if (orbPct) orbPct.textContent = safeIllum + '%';
     }
 
-    var openBtn = slotEl.querySelector('#lunar-phase-open-full');
-    if (openBtn && typeof openBtn.addEventListener === 'function' &&
-        (!openBtn.getAttribute || openBtn.getAttribute('data-wired-lunar') === null)) {
-      if (typeof openBtn.setAttribute === 'function') openBtn.setAttribute('data-wired-lunar', '');
-      openBtn.addEventListener('click', _openLunarForecast);
-    }
   }
 
   function unmountLunarPhaseWidget(slotEl) {

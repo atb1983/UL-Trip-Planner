@@ -107,7 +107,6 @@ function buildCardTree() {
 
   const bySel = {
     '#td-canvas-map-card': card,
-    '#td-canvas-map-expand': makeEl('#td-canvas-map-expand'),
     '[data-bind="canvas-map-pill"]': makeEl('canvas-map-pill'),
     '[data-bind="canvas-map-pin"]': makeEl('canvas-map-pin'),
     '[data-bind="canvas-map-hint"]': makeEl('canvas-map-hint'),
@@ -172,8 +171,10 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
   t.assert(win.TripMapPreviewCard && typeof win.TripMapPreviewCard === 'object',
     'window.TripMapPreviewCard attached');
   t.assert(/id="td-canvas-map-card"/.test(T), 'card root id');
-  t.assert(/id="td-canvas-map-expand"[\s\S]*?aria-label="Open map fullscreen"/.test(T),
-    'expand button with aria-label');
+  t.assert(!/td-canvas-map-expand/.test(T),
+    'no ⛶ expand button (user request — the whole map is tappable)');
+  t.assert(/class="td-insp-map"[^>]*data-tappable="false"[^>]*data-i18n-aria-label="designer\.canvas\.map\.expand"/.test(T),
+    'map surface carries the tappable marker + expand aria-label hook');
   t.assert(/id="td-canvas-map-empty"[\s\S]*?designer\.canvas\.map\.empty\.title/.test(T),
     'empty-state guidance + i18n key');
   t.assert(/id="td-canvas-leaflet-host"[\s\S]*?hidden/.test(T),
@@ -238,8 +239,8 @@ tester.group('refresh — loaded-route mode (SVG fallback, no Leaflet)', (t) => 
     'pill shows the route name (truncated past 16 chars)');
   t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '0 stops · 1.0 km',
     'coords read stops · km');
-  t.assert(bySel['#td-canvas-map-expand'].hidden === false,
-    'expand affordance appears with a coordinate route');
+  t.assert(mapCont.getAttribute('data-tappable') === 'true',
+    'map surface marked tappable with a coordinate route');
   t.assert(bySel['[data-bind="canvas-map-pin"]'].style.display === 'none',
     'decorative pin never overlaps the route layer');
 });
@@ -253,8 +254,8 @@ tester.group('refresh — route with <2 coordinate waypoints falls back to origi
     'SVG layer hidden — no coordinate route');
   t.assert(bySel['[data-bind="canvas-map-pill"]'].textContent === '📍 Yosemite Valley',
     'origin pin mode restored');
-  t.assert(bySel['#td-canvas-map-expand'].hidden === true,
-    'expand hidden without a coordinate route');
+  t.assert(mapCont.getAttribute('data-tappable') === 'false',
+    'map surface not tappable without a coordinate route');
 });
 
 tester.group('refreshRouteDetails — saved-route details strip', (t) => {

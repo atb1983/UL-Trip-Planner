@@ -310,6 +310,20 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('disabled') !== -1, 'settings item has disabled attr');
   });
 
+  await tester.group('WidgetActionMenu: Settings routes to the inspector config panel first', function (t) {
+    // User request: the ⋯ Settings action must point at the SAME action as
+    // the widget's in-card settings gear — the plugin's right-inspector
+    // config panel when one exists (inspiration → 'inspiration-config'),
+    // falling back to the Preferences panel section.
+    t.assert(/var CONFIG_PANEL_BY_PLUGIN = \{[\s\S]*?inspiration: 'inspiration-config'/.test(MENU_SRC),
+      'pluginId → config panel map includes inspiration-config');
+    t.assert(/window\.globalRightInspector\.mountPanel\(panelId\)[\s\S]*?globalShowPanel\('preferences'/.test(MENU_SRC),
+      'settings prefers the inspector config panel, falls back to Preferences');
+    t.assert(!/globalShowPanel\('preferences', \{ section: pluginId \}\);[\s\S]*?globalRightInspector/.test(MENU_SRC)
+      && /if \(panelId && window\.globalRightInspector/.test(MENU_SRC),
+      'the inspector path is tried BEFORE the Preferences fallback');
+  });
+
   // ─── 6. Persisted state restored on attach ──────────────
   await tester.group('WidgetActionMenu: persisted state restored on attach', function (t) {
     var sb = buildSandbox({

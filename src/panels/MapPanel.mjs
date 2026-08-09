@@ -251,7 +251,7 @@
       // action of the panel, it deserves a doubled-height CTA.
       + '<div class="mp-actions-pin">'
       + '<button type="button" class="mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
-      + (_editRouteId ? '<button type="button" class="mp-btn-secondary" id="mp-save-plan-btn" data-i18n="panel.map.savePlanTrip">💾 Save & plan trip</button>' : '')
+      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--ghost" id="mp-save-plan-btn" data-i18n="panel.map.savePlanTrip">💾 Save & plan trip</button>' : '')
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -1468,6 +1468,16 @@
       var duration = durParts ? (parseInt(durParts[1], 10) * 3600 + parseInt(durParts[2] || '0', 10) * 60) : 0;
       var transport = _lastTransportMode || 'walk';
       var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
+      // Real elevation at save time (user request): when the ORS geometry
+      // with elevation is cached, re-attach it to the waypoints being
+      // saved. _pushElevationData usually does this when the route lands,
+      // but this covers waypoints added or changed after the elevation
+      // response — so stored routes carry real per-waypoint elevation
+      // whenever it was available. (Saving BEFORE the response lands still
+      // saves without elevation; closing that race needs an await/refetch.)
+      if (_routeElevCoords) {
+        _attachWaypointElevation(_panelState.waypoints, _routeElevCoords);
+      }
       var _saved = window.SavedRoutesPanel.saveRoute({
         // Override contract: when this map was opened to EDIT a saved
         // route, carry its id so saveRoute overwrites by id (preserving
@@ -1726,26 +1736,37 @@
     tipText.style.display = '';
   }
 
+  // ── Attach real elevation (m) to waypoints from ORS geometry coords ──
+  // Each coord is a [lon, lat, elev] triplet; a waypoint inherits the
+  // elevation of the closest geometry point (within 500 m — far enough to
+  // absorb waypoint snapping, tight enough to never attach a foreign
+  // peak). No-op when there is no elevation data, so waypoints keep no
+  // fake values. Shared by _pushElevationData (route time) and
+  // _persistRoute (save-time safety net for async races / late adds).
+  function _attachWaypointElevation(wps, coords) {
+    if (!wps || !coords || !coords.length) return;
+    for (var w = 0; w < wps.length; w++) {
+      var wp = wps[w];
+      if (!wp) continue;
+      var minDist = Infinity, bestElev = null;
+      for (var c = 0; c < coords.length; c++) {
+        if (!coords[c] || coords[c].length < 3) continue;
+        var dLat = (wp.lat - coords[c][1]) * 111320;
+        var dLon = (wp.lon - coords[c][0]) * 111320 * Math.cos(wp.lat * Math.PI / 180);
+        var dist = Math.sqrt(dLat * dLat + dLon * dLon);
+        if (dist < minDist) { minDist = dist; bestElev = coords[c][2]; }
+      }
+      if (bestElev != null && minDist < 500) wps[w].elev = Math.round(bestElev);
+    }
+  }
+
   // ── Push real elevation data from ORS geometry into waypoints ──
   function _pushElevationData(feature) {
     if (!_slotEl) return;
     var coords = (feature.geometry && feature.geometry.coordinates) || [];
     if (!coords.length || coords[0].length < 3) return;  // no elevation in response
     _routeElevCoords = coords;  // cache full geometry for detailed chart
-    var wps = _panelState.waypoints;
-    // For each waypoint, find the closest point on the route geometry
-    for (var w = 0; w < wps.length; w++) {
-      var wp = wps[w];
-      var minDist = Infinity, bestElev = 0;
-      for (var c = 0; c < coords.length; c++) {
-        if (coords[c].length < 3) continue;
-        var dLat = (wp.lat - coords[c][1]) * 111320;
-        var dLon = (wp.lon - coords[c][0]) * 111320 * Math.cos(wp.lat * Math.PI / 180);
-        var dist = Math.sqrt(dLat * dLat + dLon * dLon);
-        if (dist < minDist) { minDist = dist; bestElev = coords[c][2]; }
-      }
-      if (minDist < 500) wps[w].elev = Math.round(bestElev);
-    }
+    _attachWaypointElevation(_panelState.waypoints, coords);
     _evaluateElevationVisibility();
     _renderElevationChart();
   }

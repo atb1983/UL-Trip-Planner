@@ -33,6 +33,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const notificationsCss = fs.readFileSync(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
+const inspirationCss = fs.readFileSync(path.join(__dirname, 'InspirationConfigPanel.css'), 'utf8');
 const rightConfigCss = fs.readFileSync(path.join(__dirname, 'RightConfigPanel.css'), 'utf8');
 const preferencesHtml = fs.readFileSync(path.join(__dirname, '..', 'components', 'PreferencesPanel.html'), 'utf8');
 
@@ -1687,6 +1688,28 @@ async function runTests() {
       && notificationsCss.indexOf("content: '✓'") !== -1,
       'switch: ON state renders the green knob with ✓ glyph');
     t.assert(notificationsCss.indexOf('.notif-cfg-row .notif-cfg-switch:focus-visible') !== -1,
+      'switch: keyboard focus ring is defined for the self-contained switch');
+
+    // Inspiration config panel (user request): canonical switch visuals
+    // must be self-contained (same pattern as Notifications) and the
+    // legacy unscoped `button { width:100%; padding:20px;
+    // margin-top:25px }` leak from _forms.css must not stretch the
+    // toggles or push them off-center.
+    t.assert(inspirationCss.indexOf('.insp-cfg-row .pref-switch {') !== -1
+      && inspirationCss.indexOf('width: 44px;') !== -1
+      && inspirationCss.indexOf('height: 44px;') !== -1,
+      'alignment: inspiration switches are canonical 44px touch targets');
+    t.assert(inspirationCss.indexOf('align-self: center;') !== -1
+      && inspirationCss.indexOf('margin: 0;') !== -1
+      && inspirationCss.indexOf('padding: 0;') !== -1,
+      'alignment: inspiration switch resets neutralize the _forms.css width/padding/margin leak');
+    t.assert(inspirationCss.indexOf('.insp-cfg-row .insp-cfg-switch::before') !== -1
+      && inspirationCss.indexOf('.insp-cfg-row .insp-cfg-switch::after') !== -1,
+      'switch: inspiration panel defines its own track + knob visuals');
+    t.assert(inspirationCss.indexOf('.insp-cfg-row .insp-cfg-switch[aria-checked="true"]::after') !== -1
+      && inspirationCss.indexOf("content: '✓'") !== -1,
+      'switch: ON state renders the green knob with ✓ glyph');
+    t.assert(inspirationCss.indexOf('.insp-cfg-row .insp-cfg-switch:focus-visible') !== -1,
       'switch: keyboard focus ring is defined for the self-contained switch');
 
     // Locked empty state when the Notifications plugin is disabled.

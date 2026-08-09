@@ -662,6 +662,16 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assertContains(ct, 'at-btn-back-designer', 'canvas head has the ✏️ Trip Designer badge');
 });
 
+tester.group('Group 13-D — canvas-head badges neutralize the legacy button margin leak', function () {
+  // The AT .at-qa-btn (← Dashboard / ✏️ Trip Designer) must reset the
+  // unscoped `_forms.css` `button { margin-top: 25px }` leak, otherwise the
+  // badge is shoved 25px below the canvas-head center line. Mirrors the
+  // Trip Designer's .td-qa-btn fix (AGENTS.md §5.2).
+  const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-qa-btn \{[\s\S]*?margin: 0/.test(htmlSrc),
+    'CSS: .at-qa-btn neutralizes the legacy button margin leak (vertically centered)');
+});
+
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
   const sandbox = runOrchestratorInSandbox();
   const hero = sandbox.window.AT_HERO_TEMPLATE;
@@ -1483,33 +1493,51 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   let refreshed = null;
   sb.window.TripMapPreviewCard.refresh = function (root, state, route) { refreshed = { state, route }; };
   sb.window.TripMapPreviewCard.refreshRouteDetails = function () {};
-  const expandBtn = {
-    _attrs: {},
+  const mapArea = {
+    _attrs: { 'data-tappable': 'true' },
     _handlers: [],
     _wired: 0,
     getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
-    setAttribute: function (n, v) { this._attrs[n] = v; },
-    addEventListener: function (type, fn) { this._wired++; this._handlers.push({ type, fn }); },
+    setAttribute: function (n, v) { this._attrs[n] = v; if (n === 'data-wired-at-map-tap') this._wired++; },
+    addEventListener: function (type, fn) { this._handlers.push({ type, fn }); },
   };
-  const canvas = { querySelector: function (sel) { return sel === '#td-canvas-map-expand' ? expandBtn : null; } };
+  const canvas = { querySelector: function (sel) { return sel === '.td-insp-map' ? mapArea : null; } };
   sb.atRefreshTripMapPreview(canvas);
   tester.assert(refreshed && refreshed.state.origin === 'Yosemite Valley',
     'refresh receives the draft origin');
   tester.assert(refreshed && refreshed.route && refreshed.route.id === 'r1',
     'route looked up by draft.routeId via SavedRoutesPanel.getRoutes');
-  tester.assert(expandBtn._wired === 1, 'expand affordance wired once per mount');
+  // _wired counts the data-wired-at-map-tap guard (set once per mount),
+  // not the listener count — the affordance wires both a click and a
+  // keydown listener in a single guarded pass.
+  tester.assert(mapArea._wired === 1, 'tap-to-open affordance wired once per mount');
   sb.atRefreshTripMapPreview(canvas);
-  tester.assert(expandBtn._wired === 1, 're-wire guard skips a second listener');
-  // Expand click → read-only MapPanel drill-in with the loaded route.
+  tester.assert(mapArea._wired === 1, 're-wire guard skips a second listener');
+  // Map tap → read-only MapPanel drill-in with the loaded route.
   let mountCalls = null;
   sb.window.globalRightInspector = {
     mountPanel: function (name, opts, flags) { mountCalls = { name, opts, flags }; },
   };
-  expandBtn._handlers[0].fn();
+  // The click handler (not the pointerdown tracker) opens the drill-in.
+  const clickH = mapArea._handlers.filter(function (h) { return h.type === 'click'; })[0];
+  clickH.fn();
   tester.assert(mountCalls && mountCalls.name === 'map'
     && mountCalls.opts.routeId === 'r1' && mountCalls.opts.readOnly === true
     && mountCalls.flags && mountCalls.flags.fullscreen === true,
-    'expand click opens the MapPanel read-only fullscreen drill-in with the route');
+    'map tap opens the MapPanel read-only fullscreen drill-in with the route');
+
+  // Drag guard: a >6px pointer move (Leaflet pan) must NOT open the
+  // drill-in — only a stationary tap does.
+  mountCalls = null;
+  const pointerH = mapArea._handlers.filter(function (h) { return h.type === 'pointerdown'; })[0];
+  pointerH.fn({ clientX: 10, clientY: 10 });
+  clickH.fn({ clientX: 40, clientY: 30 });
+  tester.assert(mountCalls === null,
+    'map drag (pan) does not open the fullscreen drill-in');
+  pointerH.fn({ clientX: 10, clientY: 10 });
+  clickH.fn({ clientX: 11, clientY: 10 });
+  tester.assert(mountCalls && mountCalls.name === 'map',
+    'stationary tap still opens the drill-in');
 
   // (c) Draft without routeId → origin-only preview (route null).
   const win3 = makeDefaultSandboxWindow();

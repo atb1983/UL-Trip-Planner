@@ -2807,14 +2807,33 @@ function atRefreshTripMapPreview(canvas) {
     window.TripMapPreviewCard.refresh(canvas, { origin: draft.origin || '' }, route);
     if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
   } catch (_) { /* best-effort */ }
-  // ⛶ expand affordance — opens the route read-only in the full MapPanel
-  // (same drill-in as the Trip Designer). Wired once per mount.
-  var expandBtn = canvas.querySelector('#td-canvas-map-expand');
-  if (expandBtn && expandBtn.getAttribute('data-wired-at-map-expand') === null &&
-      typeof expandBtn.addEventListener === 'function') {
-    expandBtn.setAttribute('data-wired-at-map-expand', '');
-    expandBtn.addEventListener('click', function () {
-      if (!route) return;
+  // Tap-to-open affordance (user request — no ⛶ button): the whole preview
+  // map opens the route read-only in the full MapPanel (same drill-in as the
+  // Trip Designer). Wired once per mount; only acts when the card marks the
+  // map tappable (data-tappable="true" = a coordinate route is applied).
+  var mapArea = canvas.querySelector('.td-insp-map');
+  // === null (not truthiness): the guard attribute is set to '' on wire,
+  // and '' is falsy — a truthiness check would re-wire on every call.
+  if (mapArea && mapArea.getAttribute('data-wired-at-map-tap') === null &&
+      typeof mapArea.addEventListener === 'function') {
+    mapArea.setAttribute('data-wired-at-map-tap', '');
+    // Click-vs-drag disambiguation: when a REAL Leaflet map renders inside
+    // the preview (coordinate route), dragging to pan also fires a click on
+    // release. Track pointer-down so a genuine pan (>6px) does NOT open the
+    // fullscreen drill-in — only a stationary tap does.
+    var atMapDown = null;
+    mapArea.addEventListener('pointerdown', function (e) {
+      atMapDown = { x: e.clientX, y: e.clientY };
+    });
+    var atOpenMapDrillIn = function (e) {
+      if (mapArea.getAttribute('data-tappable') !== 'true' || !route) return;
+      if (atMapDown && e && typeof e.clientX === 'number') {
+        var dx = e.clientX - atMapDown.x;
+        var dy = e.clientY - atMapDown.y;
+        atMapDown = null;
+        if (Math.sqrt(dx * dx + dy * dy) > 6) return; // drag = pan, not a tap
+      }
+      atMapDown = null;
       try {
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           window.globalRightInspector.mountPanel('map', {
@@ -2824,6 +2843,13 @@ function atRefreshTripMapPreview(canvas) {
           }, { push: true, fullscreen: true });
         }
       } catch (_) { /* best-effort */ }
+    };
+    mapArea.addEventListener('click', atOpenMapDrillIn);
+    mapArea.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        atOpenMapDrillIn();
+      }
     });
   }
 }
