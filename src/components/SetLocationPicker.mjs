@@ -324,15 +324,21 @@
       + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="Clear" hidden>✕</button>'
       + '</div>'
       + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="Verify location" disabled>✓</button>'
-      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="Use my current location">📍</button>'
-      + (mapEnabled
-        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍</button>'
-        : '')
       + '</div>'
       + '<div class="sl-validation-row" id="' + id('validation') + '" role="status" aria-live="polite">'
       + '<span class="sl-validation-icon" id="' + id('validation-icon') + '"></span>'
       + '<span class="sl-validation-text" id="' + id('validation-text') + '"></span>'
       + '<span class="sl-validation-coords" id="' + id('validation-coords') + '"></span>'
+      + '</div>'
+      // Location action buttons sit BELOW the validation row with text
+      // labels (user request): the input row stays a tight input + ✓
+      // verify control, while 📍 My location / 🌍 Pick on map become two
+      // equal side-by-side actions.
+      + '<div class="sl-actions-row">'
+      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="Use my current location">📍 My location</button>'
+      + (mapEnabled
+        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍 Pick on map</button>'
+        : '')
       + '</div>'
       + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
       + '</div>';
@@ -806,6 +812,11 @@
         try {
           var p = window.mapLeaflet.bootInlineMap({
             home: { lat: targetLat, lon: targetLon, name: targetName },
+            // Own preview container: the page can hold several
+            // #map-inline-container singletons (MapPanel / SavedRoutes step
+            // containers) — passing ours guarantees the preview boots here
+            // and the modal never strands in a hidden container.
+            container: container,
             onReady: function () {
               var inner = document.getElementById(id('map-preview-inner'));
               if (inner) inner.style.display = 'none';
@@ -944,6 +955,10 @@
           setValid(name, center.lat, center.lon);
         });
       };
+      // Wire the picked-center callback — MapView's close (✕/Escape) fires
+      // window.__mapViewOnClose. Without this the pick is never delivered
+      // and "Pick on map" couldn't set the location.
+      window.__mapViewOnClose = _mapOnClose;
       if (typeof window.globalOpenMapView === 'function') {
         // forceModal: this picker also renders #map-inline-container (its
         // hidden map preview), which would make globalOpenMapView's

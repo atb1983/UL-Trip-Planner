@@ -97,11 +97,10 @@
   color: var(--text-secondary, #94a3b8);
 }
 
-/* Every direct control in the row uses the same outer height. */
+/* Every direct control in the row uses the same outer height. (GPS/Map
+   moved to .sl-actions-row below the validation row — user request.) */
 .sl-input-row > .sl-input-wrap,
-.sl-input-row > .sl-verify-btn,
-.sl-input-row > .sl-gps-btn,
-.sl-input-row > .sl-map-btn {
+.sl-input-row > .sl-verify-btn {
   height: var(--sl-control-height);
   margin: 0;
   box-sizing: border-box;
@@ -175,6 +174,33 @@
 .sl-gps-btn:hover { background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); }
 .sl-gps-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .sl-gps-btn.loading { opacity: 0.6; pointer-events: none; }
+
+/* Location action buttons (📍 GPS / 🌍 Map) — moved below the validation
+   row with text labels (user request): two equal side-by-side actions
+   instead of cramped icon-only buttons in the input row. */
+.sl-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sl-actions-row > .sl-gps-btn,
+.sl-actions-row > .sl-map-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  gap: 6px;
+  line-height: 1.2;
+  white-space: nowrap;
+  /* margin: 0 — neutralize the legacy unscoped `button { margin-top: 25px }`
+     leak from _forms.css, which pushed these grid-item buttons 25px low
+     inside their row (same fix as the presets / env-action / pill-edit
+     buttons). */
+  margin: 0;
+}
 /* ✓ Verify button (mockup v2) — confirms a typed place without leaving
    the row; enabled only while unverified text sits in the input. */
 .sl-verify-btn {
@@ -253,13 +279,20 @@
 }
 /* "All →" / "Less ↑" — reveals the full group list (mockup v2). */
 .sl-chip-group-all {
-  margin-left: auto;
+  margin-left: auto; /* right-justified at the end of the group header row */
+  /* margin-top: 0 — neutralize the legacy unscoped `button { margin-top:
+     25px }` leak from _forms.css, which pushed the All button 25px below
+     the icon/label so the header no longer sat on one row (same fix as
+     the presets / env-action / pill-edit buttons). */
+  margin-top: 0;
   font-size: 9px; color: var(--text-tertiary, #64748b);
   text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;
   cursor: pointer; transition: color .15s;
   background: none; border: none; padding: 0;
   font-family: inherit;
   display: inline-flex; align-items: center; gap: 2px;
+  flex-shrink: 0;
+  line-height: 1;
 }
 .sl-chip-group-all:hover { color: var(--text-secondary, #94a3b8); }
 .sl-chip-group-all:focus-visible {

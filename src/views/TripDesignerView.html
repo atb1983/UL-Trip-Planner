@@ -263,6 +263,12 @@
   }
   .td-env-demo-action {
     flex: 0 0 auto;
+    /* Vertically center in the notice row (user request): neutralize the
+       legacy unscoped `_forms.css` `button { margin-top: 25px }` leak so
+       the button sits centered against the notice copy (same convention
+       as .presets-banner .td-preset), and pin align-self to center. */
+    margin: 0;
+    align-self: center;
     /* width: auto — neutralize the legacy unscoped `_forms.css`
        `input, select, button { width: 100% }` leak so the button hugs its
        label instead of stretching across the whole notice row (AGENTS.md
@@ -360,31 +366,16 @@
     grid-column: 1;
   }
 
-  /* position: sticky keeps the side panel visible while the user scrolls
-     long forms. Top offset 14px matches the wrapper's top padding. */
+  /* The sidebar has NO independent scrollview (user request): it flows
+     with the main workspace scroll. Grid column 2, top-aligned via the
+     grid's align-items: start — as the page scrolls, the summary / env /
+     map cards scroll away together with the form sections. One scroll
+     view, no internal scrollbar, no sticky pinning, no height cap. */
   .td-canvas-side {
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    position: sticky;
-    top: 14px;
-    /* Decouple the sidebar from the forms' height (user-reported: the
-       main scroll and the sidebar appeared tied — collapsing a section
-       shrank the grid area, flipped the sidebar's stickiness, and the
-       column jumped). Give it its OWN viewport-sized scroll view: it
-       pins at the top and scrolls internally, so section collapse/
-       expand can never move its on-screen Y. overscroll-behavior stops
-       wheel chaining to the canvas (a second form of scroll tying).
-       The height cap is applied precisely from JS (tdSyncSidebarHeight
-       measures the real canvas scroller) — vh units are banned here:
-       the fixed shell multiplies vh on descendants under the root
-       font-scale zoom (Shell.html viewport-unit trap), which would push
-       the sidebar's bottom below the fold. This px value is only a
-       pre-JS fallback. */
-    max-height: 720px;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
     grid-column: 2;
     grid-row: 1 / 3;
   }
@@ -407,10 +398,6 @@
          1-column layout it would keep claiming rows 1–3 and paint OVER
          the presets banner (which lives at row 1), hiding it entirely. */
       grid-row: auto;
-      /* Drop the desktop scroll-view constraints — stacked full-width,
-         the sidebar flows with the page. */
-      max-height: none;
-      overflow-y: visible;
       padding-top: 16px;
       border-top: 1px solid rgba(255,255,255,0.06);
     }
@@ -520,8 +507,15 @@
     border-radius: var(--td-radius-lg);
     padding: 6px 10px 8px;
     margin-bottom: 12px;
+    /* Anchor for the '👇 Start here' gate hint, which overlays the banner's
+       top edge while it is the active starting-point gate. */
+    position: relative;
     overflow: visible;
     box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    /* Fade the starting-point gate glow in/out instead of snapping
+       (picking a preset or Reset toggles the gate). The amber entry-flash
+       animation still wins over this while it runs. */
+    transition: box-shadow 0.3s ease, border-color 0.3s ease;
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
@@ -713,6 +707,14 @@
     transform: rotate(-90deg);
     color: var(--td-text-tertiary, #64748b);
   }
+  /* Collapsed = whole card is one big tap target (JS toggles on any
+     banner click outside the header/next-step callout) — pointer over
+     the padding so the affordance reads. */
+  .presets-banner.collapsed {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
 
   .presets-banner.collapsed .td-presets {
     max-height: 0;
@@ -732,6 +734,10 @@
     flex-wrap: nowrap;
     gap: 8px;
     overflow-x: auto;
+    /* Strictly horizontal scroller: with overflow-x non-visible, the
+       y-axis would otherwise compute to auto and the chip row could
+       scroll vertically too. Clip it — presets only slide sideways. */
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
@@ -1720,6 +1726,28 @@
     .td-field-flash { animation: none; }
   }
 
+  /* ── Recent-change amber flash (temporal) ─────────────────────────
+     A short-lived amber glow on the elements that reflect a field the
+     user just edited (user request): the Trip Summary row, the matching
+     trip-preview sentence segment and the hero chip text pulse ~3 times
+     then settle. Diff-driven — only fields whose value actually changed
+     pulse, and never on the initial mount. */
+  .td-amber-flash {
+    animation: tdAmberFlash 1.7s ease-out;
+  }
+  @keyframes tdAmberFlash {
+    0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); text-shadow: none; background: transparent; }
+    12%  { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); text-shadow: 0 0 10px rgba(245, 158, 11, 0.9); background: rgba(245, 158, 11, 0.14); }
+    33%  { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); text-shadow: 0 0 8px rgba(245, 158, 11, 0.6); background: rgba(245, 158, 11, 0.08); }
+    45%  { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); text-shadow: 0 0 10px rgba(245, 158, 11, 0.85); background: rgba(245, 158, 11, 0.14); }
+    66%  { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0); text-shadow: 0 0 7px rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.06); }
+    78%  { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); text-shadow: 0 0 9px rgba(245, 158, 11, 0.8); background: rgba(245, 158, 11, 0.12); }
+    100% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); text-shadow: none; background: transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-amber-flash { animation: none; }
+  }
+
   /* ── Vertical Roadmap Styling (.td-canvas-forms & .td-form-section) ─ */
   .td-canvas-forms {
     position: relative;
@@ -1749,30 +1777,12 @@
     border-radius: 99px;
     background: linear-gradient(180deg,
       #a78bfa 0%, #3b82f6 22%, #06b6d4 44%, #34d399 66%, #059669 100%);
-    box-shadow:
-      0 0 10px color-mix(in srgb, #a78bfa 40%, transparent),
-      0 0 22px color-mix(in srgb, #06b6d4 16%, transparent);
+    /* No glow: the rail is a clean spectrum connector — no halo and no
+       animated light band. The section badges and the green done-markers
+       carry the visual signal instead (user request). */
     opacity: 0.75;
     pointer-events: none;
     z-index: 0;
-  }
-  .td-forms-spine::after {
-    content: '';
-    position: absolute;
-    left: -1px;
-    top: -56px;
-    width: 4px;
-    height: 56px;
-    border-radius: 99px;
-    background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.32) 45%, transparent 100%);
-    animation: tdSpineFlow 4.5s linear infinite;
-  }
-  @keyframes tdSpineFlow {
-    from { top: -56px; }
-    to   { top: 100%; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .td-forms-spine::after { animation: none; opacity: 0; }
   }
 
   .td-form-section {
@@ -2066,6 +2076,60 @@
     color: var(--td-success, #10b981);
   }
 
+  /* Obvious 'done' state: a filled section gets a green left accent bar
+     + a soft green glow, so the roadmap reads complete at a glance (even
+     collapsed). The per-section spectrum border stays as identity — only
+     the marker is green.
+
+     The marker lives on a ::before pseudo-element, NOT the card's
+     box-shadow: the per-section #td-sec-*:hover / :focus-within rules
+     REPLACE the card's box-shadow (ID selectors beat classes), which
+     used to wipe the inset green bar the moment the mouse entered the
+     card. A ::before bar carries its own background + box-shadow, so no
+     hover/focus rule can touch it — the accent survives hover by
+     construction, regardless of specificity or source order. */
+  .td-form-section.td-sec-set::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-radius: var(--td-radius-lg, 16px) 0 0 var(--td-radius-lg, 16px);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--td-success, #10b981) 82%, transparent),
+      var(--td-success, #10b981));
+    box-shadow: 0 0 14px color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+    pointer-events: none;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+  }
+  /* Hover on a SET section brightens the 'done' bar to full intensity —
+     it never drops just because the mouse is over the card. */
+  .td-form-section.td-sec-set:hover::before {
+    background: var(--td-success, #10b981);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--td-success, #10b981) 60%, transparent);
+  }
+  .td-form-section.td-sec-missing::before {
+    /* Missing-required status: the red counterpart of the green done
+       marker. Same pseudo-element approach — its own background +
+       box-shadow, so the per-section #td-sec-*:hover/:focus-within rules
+       (which replace the card's box-shadow) cannot wipe it. The amber
+       attention pulse (border ring) can still sit on top when active. */
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-radius: var(--td-radius-lg, 16px) 0 0 var(--td-radius-lg, 16px);
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--td-critical, #ef4444) 80%, transparent),
+      var(--td-critical, #ef4444));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--td-critical, #ef4444) 38%, transparent);
+    pointer-events: none;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+  }
+
   /* Per-section badge tints */
   #td-sec-where .sec-h .badge {
     background: color-mix(in srgb, var(--td-accent-purple, #a78bfa) 10%, transparent);
@@ -2118,6 +2182,14 @@
     overflow: hidden;
     padding-top: 0;
     padding-bottom: 0;
+  }
+  /* Collapsed = the whole card is one tap target to re-expand (JS toggles
+     on any section click outside the header) — pointer over the padding
+     so the affordance reads. */
+  .td-form-section.collapsed {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   /* Collapsible body transition — smooth open/close.
@@ -2178,7 +2250,79 @@
     color: #fbbf24;
   }
 
+  /* ── Starting-point gate prominence ──────────────────────────────
+     While the banner IS the active gate (fresh plan / after Reset — the
+     forms host lacks .td-start-chosen) and it is expanded, it carries a
+     stronger accent glow + a bouncing '👇 Start here' hint in its header,
+     so the first thing the user sees on entry is clearly the thing to
+     interact with. Pure CSS: the gate state already lives on the forms
+     host (.td-start-chosen), the banner is its grid sibling — no JS. The
+     static glow is overridden by the amber entry-flash ANIMATION while
+     that runs (animations beat normal declarations), then returns. */
+  .td-gate-hint {
+    display: none;
+  }
+  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) {
+    /* Keep the banner's base glass edge (inset top highlight) — the glow
+       layers are ADDED to it, not replacing it. */
+    box-shadow:
+      0 10px 32px rgba(0, 0, 0, 0.35),
+      0 0 0 1px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 22%, transparent),
+      0 0 24px color-mix(in srgb, var(--td-accent-purple, #a78bfa) 20%, transparent),
+      0 0 40px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint {
+    /* Overlay ABOVE the banner title: the banner is position: relative +
+       overflow: visible, so the hint hangs off its top edge, straddling it
+       and floating over the title. Bigger than the old header pill; the
+       👇 arrow points down at the choices. JS auto-dismisses it after a
+       few seconds (adds .td-gate-hint-out → fades up out of the way). */
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: absolute;
+    left: 14px;
+    bottom: calc(100% - 6px);
+    z-index: 30;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+    background: rgba(10, 16, 30, 0.97);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 42%, transparent);
+    box-shadow:
+      0 6px 22px rgba(0, 0, 0, 0.5),
+      0 0 18px color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    padding: 7px 14px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    /* Decorative overlay (aria-hidden): never block clicks on the banner
+       toggle or anything beneath it, visible or dismissed. */
+    pointer-events: none;
+    animation: tdGateHintFadeIn 0.35s ease-out, tdGateHintBounce 1.8s ease-in-out 0.5s infinite;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  /* Auto-dismiss: JS adds this after a few seconds — the bounce stops and
+     the hint fades + floats up out of the way (still gated by :has, so a
+     starting-point pick or banner collapse hides it entirely). */
+  .td-gate-hint.td-gate-hint-out {
+    animation: none;
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+  }
+  @keyframes tdGateHintFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes tdGateHintBounce {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+  }
   @media (prefers-reduced-motion: reduce) {
+    .td-gate-hint { animation: none; transition-duration: 0.01ms !important; }
     .presets-banner.td-presets-attention {
       animation: none;
     }
@@ -2305,13 +2449,55 @@
   }
 
   .td-location-pill.filled {
+    /* Matches the destination pill's neutral look (user request + mockup
+       `.set` state): the pill turns SOLID and slightly brighter — no
+       green "success" tint. The solid-vs-dashed border carries the set
+       state; the section's ✓ badge / green done-bar keep the done signal. */
     border-style: solid;
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-    background: color-mix(in srgb, var(--td-success, #10b981) 6%, transparent);
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.05);
   }
 
   .td-location-pill.filled .td-pill-text {
     color: #fff;
+  }
+
+  /* Pencil edit affordance on a FILLED location pill (mockup pattern):
+     hidden until the pill holds a value, then right-aligned. Tapping it
+     re-opens the location picker (wired in tdWireLocationPills). */
+  .td-location-pill .td-pill-edit {
+    display: none;
+    /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+       `button { margin-top: 25px }` leak so the pencil stays vertically
+       centered with the icon + text (AGENTS.md §5.2; same convention as
+       .presets-banner .td-preset / .td-env-demo-action). */
+    margin: 0;
+    margin-left: auto;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--td-text-tertiary, #64748b);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-location-pill.filled .td-pill-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .td-location-pill .td-pill-edit:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    color: var(--td-accent, #06b6d4);
+  }
+  .td-location-pill .td-pill-edit:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Non-editable pill text ──────────────────────────────────────── */
@@ -3964,6 +4150,28 @@
     box-shadow: 0 0 20px rgba(59, 130, 246, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
   }
 
+  /* Crew keep-one refusal: shake + red hint when the user clicks the last
+     selected adventurer (Who must always keep at least one member). */
+  .crew-member.crew-keep-one {
+    animation: tdCrewKeepOneShake 0.45s ease;
+    border-color: rgba(239, 68, 68, 0.55) !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25), 0 0 16px rgba(239, 68, 68, 0.18) !important;
+  }
+  @keyframes tdCrewKeepOneShake {
+    /* Keep the hover lift (translateY(-4px)) constant across frames so the
+       card doesn't dip when the shake overrides the hover transform. */
+    0%, 100% { transform: translateY(-4px) translateX(0); }
+    20% { transform: translateY(-4px) translateX(-3px); }
+    40% { transform: translateY(-4px) translateX(3px); }
+    60% { transform: translateY(-4px) translateX(-2px); }
+    80% { transform: translateY(-4px) translateX(2px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .crew-member.crew-keep-one {
+      animation: none;
+    }
+  }
+
   .crew-member .avatar {
     width: 48px;
     height: 48px;
@@ -4555,22 +4763,26 @@
     }
 
     /* Ready-state glow — the bar signals "tappable" when all required
-       fields are complete (the CTA flips from :disabled). A gentle green
-       pulse breathes on the neutral glass so the launchable state is
-       unmissable but calm; the CTA itself gains a stronger halo. */
+       fields are complete (the CTA flips from :disabled). The amber
+       border pulse is the SAME treatment as the Quick Presets banner
+       (user request) — it breathes on the neutral glass while the CREATE
+       TRIP button stays enabled; the CTA itself keeps its stronger green
+       halo. The keyframes also drive the one-shot unlock pop. */
     @keyframes tdDeployReadyGlow {
       0%, 100% {
-        border-color: color-mix(in srgb, var(--td-success, #10b981) 38%, transparent);
+        border-color: rgba(245, 158, 11, 0.45);
         box-shadow:
           0 -8px 32px rgba(0, 0, 0, 0.45),
-          0 0 16px color-mix(in srgb, var(--td-success, #10b981) 16%, transparent),
+          0 0 0 1px rgba(245, 158, 11, 0.18),
+          0 0 16px rgba(245, 158, 11, 0.16),
           inset 0 1px 0 rgba(255, 255, 255, 0.1);
       }
       50% {
-        border-color: color-mix(in srgb, var(--td-success, #10b981) 58%, transparent);
+        border-color: rgba(245, 158, 11, 0.95);
         box-shadow:
           0 -8px 32px rgba(0, 0, 0, 0.45),
-          0 0 30px color-mix(in srgb, var(--td-success, #10b981) 36%, transparent),
+          0 0 0 2px rgba(245, 158, 11, 0.32),
+          0 0 30px rgba(245, 158, 11, 0.34),
           inset 0 1px 0 rgba(255, 255, 255, 0.12);
       }
     }
@@ -4665,10 +4877,10 @@
       .td-sticky-pin { transition: none; }
       .td-sticky-deploy:has(.td-deploy-btn:not(:disabled)) {
         animation: none;
-        border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+        border-color: rgba(245, 158, 11, 0.55);
         box-shadow:
           0 -8px 32px rgba(0, 0, 0, 0.45),
-          0 0 20px color-mix(in srgb, var(--td-success, #10b981) 26%, transparent),
+          0 0 20px rgba(245, 158, 11, 0.24),
           inset 0 1px 0 rgba(255, 255, 255, 0.1);
       }
       /* Reduced motion: no breathing glow, no shine, no scale pop — the
@@ -5443,6 +5655,9 @@
     width: 24px;
     height: 24px;
     padding: 0;
+    /* margin: 0 — neutralize the legacy `_forms.css` button margin leak
+       so the ✕ stays vertically centered in the stop pill. */
+    margin: 0;
     margin-left: auto;
     font-size: 12px;
     color: var(--td-text-tertiary, #64748b);
@@ -5509,7 +5724,11 @@
     'designer.action.reset': { en: '↺ Reset', es: '↺ Reiniciar' },
     'designer.action.reset.confirm': { en: '⚠ Click again to confirm', es: '⚠ Pulsa otra vez para confirmar' },
     'designer.action.create': { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
-    'designer.sticky.label': { en: 'Create your trip', es: 'Crea tu viaje' },
+    // Header label of the sticky deploy bar. Deliberately NOT "Create
+    // your trip" — that would echo the 🚀 CREATE TRIP button right below
+    // it (user-reported duplication). "Your trip" names the bar's
+    // content: launch controls + status for the trip being planned.
+    'designer.sticky.label': { en: 'Your trip', es: 'Tu viaje' },
     'designer.sticky.pin': { en: 'Keep the Create Trip bar pinned', es: 'Mantener fijada la barra de Crear viaje' },
     'designer.sticky.hint': { en: '{done} of {total} required fields to go', es: '{done} de {total} campos obligatorios pendientes' },
     'designer.sticky.gate': { en: 'Pick a starting point to begin', es: 'Elige un punto de partida para empezar' },
@@ -5599,6 +5818,9 @@
     // Pill empty-state text (also used by tdRenderLocationPills resets).
     'designer.where.origin.empty': { en: 'Set starting point', es: 'Fijar punto de partida' },
     'designer.where.origin.aria': { en: 'Set origin location', es: 'Fijar ubicación de origen' },
+    'designer.where.origin.edit': { en: 'Edit starting point', es: 'Editar punto de partida' },
+    'designer.where.dest.edit': { en: 'Edit destination', es: 'Editar destino' },
+    'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add destination (optional)', es: 'Añadir destino (opcional)' },
     'designer.where.dest.aria': { en: 'Set destination location', es: 'Fijar ubicación de destino' },
     // Extra stop pills ('Stop 1', 'Stop 2', …). {n} is substituted in JS.
@@ -5631,6 +5853,7 @@
     'designer.what.intensity.mod': { en: 'Mod', es: 'Mod' },
     'designer.what.intensity.high': { en: 'High', es: 'Alta' },
     'designer.what.crewLabel': { en: 'Adventure Crew', es: 'Equipo de aventura' },
+    'designer.who.keepOne': { en: 'Keep at least one adventurer', es: 'Mantén al menos un aventurero' },
     'designer.what.crew.solo': { en: 'Solo', es: 'Solo' },
     'designer.what.crew.team': { en: 'Team', es: 'Equipo' },
     'designer.what.crew.config': { en: 'Crew configuration', es: 'Configuración del equipo' },

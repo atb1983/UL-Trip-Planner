@@ -8,12 +8,17 @@
   #map-view-modal {
     position: fixed; inset: 0; z-index: 5000;
     background: rgba(4, 5, 8, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    display: flex; align-items: center; justify-content: center; padding: 28px;
+    /* padding: 0 — no outer ring / gap around the panel: the map modal is
+       fullscreen, the panel fills the viewport edge to edge. The frame
+       comes from the panel's own border + header, not a dark margin. */
+    display: flex; align-items: stretch; justify-content: stretch;
     font-family: inherit;
   }
   #map-view-modal .map-panel {
     width: 100%; height: 100%;
-    max-width: 1280px; max-height: calc(100vh - 56px);
+    /* No max-width / max-height caps — the map fills the whole screen;
+       the old 1280px cap + 56px height math created empty dark space on
+       wide screens (the "unnecessary padding or gap" the user flagged). */
     background: linear-gradient(135deg, #090a0f 0%, #151824 100%);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 18px;
@@ -51,6 +56,11 @@
   #map-view-modal .map-close-btn {
     position: static; z-index: 7000;
     width: 44px; height: 44px; padding: 0;
+    /* margin: 0 — neutralize the legacy unscoped `button { margin-top:
+       25px }` leak from _forms.css, which pushed the ✕ close button 25px
+       low inside the header row (same fix as the presets / env-action /
+       pill-edit / picker-action buttons). */
+    margin: 0;
     display: flex; align-items: center; justify-content: center;
     border-radius: 12px;
     background: rgba(12, 14, 20, 0.92);
@@ -80,8 +90,7 @@
   #map-view-modal #map-view-container.leaflet-container { background: #0b0c10; }
 
   @media (max-width: 720px) {
-    #map-view-modal { padding: 12px; }
-    #map-view-modal .map-panel { max-height: calc(100vh - 24px); border-radius: 14px; }
+    #map-view-modal .map-panel { border-radius: 14px; }
     #map-view-modal .map-body { flex-direction: column; }
   }
 
@@ -406,7 +415,13 @@
     // picker — the presence-based inline detection would otherwise mount
     // the modal into that hidden container and nothing would appear.
     var _forceModal = !!(arg1 && typeof arg1 === 'object' && arg1.forceModal);
-    var inlineContainer = document.getElementById('map-inline-container');
+    // Explicit inline target: a caller whose surface OWNS a
+    // #map-inline-container (e.g. SetLocationPicker's preview) passes its
+    // own element so the inline mount can't pick a different same-id
+    // container elsewhere in the DOM (MapPanel / SavedRoutes step
+    // containers) and strand the modal there.
+    var _preferredInline = (arg1 && typeof arg1 === 'object' && arg1.container) || null;
+    var inlineContainer = _preferredInline || document.getElementById('map-inline-container');
     var isInline = !_forceModal && !!(inlineContainer && document.body.contains(inlineContainer));
     _mapIsInline = isInline;  // sync module-level var so ensureMap() can see it
     // Standalone fullscreen maps are preview/pick surfaces (route previews,
@@ -439,35 +454,42 @@
     if (isInline) {
       // Move the modal into the inline container and strip fullscreen CSS
       if (mEl && mEl.parentNode !== inlineContainer) {
-        inlineContainer.appendChild(mEl);
-        mEl.style.position = 'relative';
-        mEl.style.inset = 'auto';
-        mEl.style.zIndex = 'auto';
-        mEl.style.background = 'transparent';
-        mEl.style.backdropFilter = 'none';
-        mEl.style.webkitBackdropFilter = 'none';
-        mEl.style.padding = '0';
-        mEl.style.display = 'flex';
-        mEl.style.alignItems = 'stretch';
-        mEl.style.justifyContent = 'stretch';
-        // Let the map panel fill the step container
-        var panel = mEl.querySelector('.map-panel');
-        if (panel) {
-          panel.style.maxWidth = 'none';
-          panel.style.width = '100%';
-          panel.style.height = '100%';
-          panel.style.maxHeight = 'none';
-          panel.style.borderRadius = '0';
+        if (window.mapLeaflet && typeof window.mapLeaflet.inlineMapModal === 'function') {
+          // Shared inline-mount helper (mapLeaflet.js): re-parent + apply
+          // the inline preview styling + unhide.
+          window.mapLeaflet.inlineMapModal(mEl, inlineContainer);
+        } else {
+          // Degraded fallback (mapLeaflet.js not loaded): still re-parent
+          // and show, without the inline style overrides.
+          inlineContainer.appendChild(mEl);
+          mEl.classList.remove('hidden');
         }
-        mEl.classList.remove('hidden');
       }
     } else {
-      // Restore modal to fullscreen mode if it was previously inlined.
-      // External callers (DialogSavedLocation, InsightCard, etc.) open
-      // the map modally; if it's still inside the hidden #step-map,
-      // it won't be visible. Move back to body + reset inline styles.
-      if (mEl && inlineContainer && mEl.parentNode === inlineContainer) {
+      // True fullscreen mode. The modal must be a direct child of <body>
+      // with NO inline layout overrides. The preview/inline mounts re-parent
+      // the modal into whatever #map-inline-container getElementById returns
+      // — and the page can hold SEVERAL same-id containers at once (MapPanel,
+      // SavedRoutes panel, SetLocationPicker preview), while rescueMapModal()
+      // hands the modal back to <body> WITHOUT clearing its inline styles.
+      // The old `parentNode === inlineContainer` guard silently skipped the
+      // restore in those states, leaving stale inline styles (position:
+      // relative, z-index: auto, transparent bg, …) so the modal rendered
+      // collapsed — just its header, i.e. "Pick on map shows only an ✕".
+      // ALWAYS re-parent to <body> and clear every inline override.
+      if (mEl && mEl.parentNode !== document.body) {
+        // Remember where the modal came from so close can return it — the
+        // SetLocationPicker preview container would otherwise stay EMPTY
+        // after a fullscreen "Pick on map" + close (blank preview).
+        var prevParent = mEl.parentNode;
+        mEl._tdInlineHome = (prevParent && prevParent.id === 'map-inline-container') ? prevParent : null;
         document.body.appendChild(mEl);
+      }
+      if (window.mapLeaflet && typeof window.mapLeaflet.resetModalToFullscreen === 'function') {
+        // Single source of truth (mapLeaflet.js), shared with rescueMapModal.
+        window.mapLeaflet.resetModalToFullscreen(mEl);
+      } else {
+        // Standalone fallback (mapLeaflet.js not loaded) — same clears.
         mEl.style.position = '';
         mEl.style.inset = '';
         mEl.style.zIndex = '';
@@ -497,6 +519,9 @@
       // The forceModal flag was read above for the inline detection; it
       // must not ride along as an unused key if opts is ever serialized.
       delete opts.forceModal;
+      // Same for the explicit inline container (a DOM element would not
+      // survive the deep copy anyway — it was captured before it).
+      delete opts.container;
     } else if (arg1 === undefined && arg2 === undefined && arg3 === undefined) {
       // Phase 131 PR-N1: no-args sidebar "Map" click. The previous shape
       // only probed window.lastApiResult, which is null until the user
@@ -671,6 +696,32 @@
       try { cb(center ? { lat: center.lat, lon: center.lng } : null); } catch (_) {}
     }
   }
+  /** Close the fullscreen modal. If it was pulled out of a caller's
+   *  #map-inline-container (SetLocationPicker preview) for the fullscreen
+   *  open, return it there so the preview keeps showing the live map —
+   *  otherwise the caller's container stays empty and renders blank. */
+  function _closeMapModal(modalEl) {
+    _fireMapPickCallback();
+    if (!modalEl) return;
+    var home = modalEl._tdInlineHome;
+    if (home && home.isConnected && home.id === 'map-inline-container') {
+      if (window.mapLeaflet && typeof window.mapLeaflet.inlineMapModal === 'function') {
+        window.mapLeaflet.inlineMapModal(modalEl, home);
+      } else {
+        home.appendChild(modalEl);
+        modalEl.classList.remove('hidden');
+      }
+      if (mapInstance) {
+        setTimeout(function () {
+          try { mapInstance.invalidateSize(); } catch (_) {}
+        }, 60);
+      }
+    } else {
+      modalEl.classList.add('hidden');
+    }
+    modalEl._tdInlineHome = null;
+  }
+
   var closeBtn = document.getElementById('map-view-close');
   if (closeBtn) {
     closeBtn.addEventListener('click', () => {
@@ -679,8 +730,7 @@
         _fireMapPickCallback();
         if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
       } else {
-        _fireMapPickCallback();
-        modalEl.classList.add('hidden');
+        _closeMapModal(modalEl);
       }
     });
   }
@@ -701,8 +751,7 @@
           _fireMapPickCallback();
           if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
         } else {
-          _fireMapPickCallback();
-          modalEl.classList.add('hidden');
+          _closeMapModal(modalEl);
         }
       }
     });
