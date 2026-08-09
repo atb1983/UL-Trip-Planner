@@ -49,7 +49,7 @@ const requiredGalleryWidgets = [
   // Hydration & Nutrition widget is owned by the dedicated `hydration`
   // plugin (2026-08 split from nutrition — see docs/widget-plugin-architecture.md).
   { id: 'slot-hydration', pluginId: 'hydration', label: 'Hydration & Nutrition' },
-  { id: 'slot-saved-routes', pluginId: 'map', label: 'Saved Routes' },
+  { id: 'slot-saved-routes', pluginId: 'map', label: 'Routes' },
   { id: 'slot-elevation', pluginId: 'map', label: 'Elevation Profile' },
 ];
 for (const widget of requiredGalleryWidgets) {

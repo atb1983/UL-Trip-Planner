@@ -53,7 +53,7 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'trip-designer', icon: '✏️', label: 'Trip Designer' },
   { id: 'crew',           icon: '👥', label: 'Crew' },
   { id: 'favourites',     icon: '⭐', label: 'Favourites' },
-  { id: 'saved-routes',   icon: '📂', label: 'Saved Routes' },
+  { id: 'saved-routes',   icon: '🗺️', label: 'Routes' },
   { id: 'trips',          icon: '📋', label: 'Trips' },
   { id: 'gear',           icon: '🎒', label: 'Gear' },
   { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer' },
@@ -62,7 +62,6 @@ const FALLBACK_DASHBOARD_TABS = [
   { id: 'trip-history',   icon: '📜', label: 'Trip History' },
   { id: 'stats',          icon: '📊', label: 'Stats' },
   { id: 'achievements',   icon: '🏆', label: 'Achievements' },
-  { id: 'map',            icon: '🌍', label: 'Map' },
   { id: 'discovery',      icon: '🧭', label: 'Discovery' },
   { id: 'skytime',        icon: '🌇', label: 'Skytime' },
   { id: 'widgets',        icon: '🧩', label: 'Widgets' },
@@ -179,11 +178,6 @@ function buildDashboardTabs(includeHidden) {
   // Deduplicate by id in case a plugin already declares the same tab.
   // Core tabs also resolve sidebar_priority_<id> overrides so the
   // right-click reorder can move them among the dynamic section.
-  // NOTE: 'saved-routes' is deliberately NOT a core tab — the map plugin
-  // catalog entry already declares it as a second dashboard sidebar
-  // surface, so the loop above adds the tab only when Map is enabled (and
-  // the user is on the Pro tier it requires). Keeping a CORE_TABS copy
-  // here made the tab unconditional, defeating the plugin gate.
   const CORE_TABS = [
     { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
   ];
@@ -213,7 +207,6 @@ const _ICON_FOR_TAB = {
   'gear-optimizer': '⚖️',
   'celestial': '🌌',
   'lunar': '🌙',
-  'map': '🌍',
   'trip-history': '📜',
   'stats': '📊',
   'achievements': '🏆',
@@ -230,7 +223,7 @@ const _ICON_FOR_TAB = {
   'gear-checklist': '🎒',
   'active': '🌍',
   'summary': '📊',
-  'saved-routes': '📂',
+  'saved-routes': '🗺️',
 };
 
 // Empty — the back button now lives in the TripDesignerView canvas header.
@@ -268,7 +261,7 @@ const RAIL_TABS = DEPLOYED_TABS;
 // reference it without redeclaring. Includes panels WITHOUT rail tabs
 // too (e.g. 'widgets' is opened from the widgets sub-panel).
 // Synced with src/views/index-shell.html registerPanel(...) calls.
-const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const PANEL_TABS = ['preferences', 'saved-routes', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // A.2 PR-N — Rail panel-as-modal IDs.
 // Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
@@ -284,7 +277,7 @@ const PANEL_TABS = ['preferences', 'map', 'favourites', 'saved-routes', 'crew', 
 // Without it, the rail falls through to the scrollIntoView fallback
 // (which finds no DOM section and is a silent no-op — bug caught by
 // code-reviewer-minimax-m3 2026-07-18).
-const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
+const RAIL_PANEL_IDS = ['favourites', 'saved-routes', 'crew', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer', 'stats', 'achievements', 'gear-closet', 'discovery', 'skytime', 'profile', 'set-location', 'history'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no

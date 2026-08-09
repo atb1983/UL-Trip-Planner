@@ -177,7 +177,7 @@
   function _buildHeader(routes) {
     var total = routes ? routes.length : 0;
     return '<div class="sr-header">' +
-      '<h2><span aria-hidden="true">📂</span> ' + _t('panel.savedRoutes.title', 'Saved Routes') +
+      '<h2><span aria-hidden="true">🗺️</span> ' + _t('panel.savedRoutes.title', 'Routes') +
       '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
       '</h2>' +
       '<div class="sr-header-toolbar">' +
@@ -195,7 +195,7 @@
       '<span class="sr-empty-icon-main" aria-hidden="true">📭</span>' +
       '<span class="sr-empty-icon-side" aria-hidden="true">⛰️</span>' +
       '</div>' +
-      '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No saved routes yet') + '</div>' +
+      '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
       '<button type="button" class="sr-btn sr-btn-primary sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
@@ -449,8 +449,8 @@
 
     var html = '<div class="sheet-condensed"><div class="panel-condensed">' +
       '<div class="panel-condensed-header">' +
-        '<div class="panel-condensed-emoji">📂</div>' +
-        '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Saved Routes') + '</div>' +
+        '<div class="panel-condensed-emoji">🗺️</div>' +
+        '<div class="panel-condensed-title">' + _t('panel.savedRoutes.title', 'Routes') + '</div>' +
         '<div class="panel-condensed-sub">' + (total === 1
           ? '1 ' + _t('panel.savedRoutes.condRoute', 'route')
           : total + ' ' + _t('panel.savedRoutes.routes', 'routes')) + '</div>' +
@@ -464,7 +464,7 @@
     if (recent.length === 0) {
       html += '<div class="sr-cond-empty">' +
         '<div class="sr-cond-empty-ico" aria-hidden="true">🌍</div>' +
-        '<div class="sr-cond-empty-text">' + _t('panel.savedRoutes.empty', 'No saved routes yet') + '</div>' +
+        '<div class="sr-cond-empty-text">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
         '</div>';
     } else {
       html += '<div class="panel-featured">' +
@@ -485,7 +485,7 @@
     }
 
     html += '<button type="button" class="panel-open-full-btn" id="sr-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⤶</span> ' +
-      _t('panel.savedRoutes.openFull', 'Open Saved Routes') + ' (' + total + ')</button>' +
+      _t('panel.savedRoutes.openFull', 'Open Routes') + ' (' + total + ')</button>' +
       '</div></div>';
     return html;
   }
