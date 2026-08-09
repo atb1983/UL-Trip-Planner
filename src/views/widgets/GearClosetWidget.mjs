@@ -227,6 +227,31 @@
     return 'en';
   }
 
+  /** Phase 3 (reactive badge system): re-sync the visible gear count
+   *  from the keyed store notification. Targeted DOM update only — no
+   *  re-render — so mini/expanded state and button listeners survive. */
+  function _syncGearCount(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var count = 0;
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearCount === 'function') {
+        count = window.appDataStore.getGearCount();
+      } else {
+        count = readItems().length;
+      }
+    } catch (_) {}
+    var countText = count + ' item' + (count !== 1 ? 's' : '');
+    var badge = slotEl.querySelector('[data-bind="gc-count"]');
+    if (badge) badge.textContent = countText;
+    var mini = slotEl.querySelector('.widget-mini-preview');
+    if (mini && mini.children && mini.children.length >= 2) {
+      mini.children[1].textContent = countText;
+    }
+    var statVal = slotEl.querySelector('.gc-stat-tile .gc-stat-val');
+    if (statVal) statVal.textContent = String(count);
+  }
+
   function mountGearClosetWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -236,6 +261,45 @@
 
     var html = buildWidgetHtml(stats, locale);
     slotEl.innerHTML = applyI18n(html, locale);
+
+    // ── Phase 3 (reactive badge system): reactive gear count ────────
+    // When gear changes (closet add/import/delete, optimizer), the store
+    // announces 'gear' and we re-sync the visible counts. Subscribed once
+    // per slot; unmount detaches.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.subscribe === 'function' && !slotEl._storeUnsub) {
+      try {
+        slotEl._storeUnsub = window.appDataStore.subscribe('gear', function () {
+          // The empty (0 items) and populated (>0 items) branches render
+          // structurally different bodies — a targeted text sync cannot
+          // cross that boundary. If the branch the DOM currently shows no
+          // longer matches the fresh count, re-mount (re-render + re-wire
+          // buttons). The !slotEl._storeUnsub guard above means this does
+          // not stack a second subscription; mini state is re-applied below
+          // because a re-render wipes the registry's hidden-children attrs.
+          var count = 0;
+          try {
+            if (typeof window !== 'undefined' && window.appDataStore &&
+                typeof window.appDataStore.getGearCount === 'function') {
+              count = window.appDataStore.getGearCount();
+            } else {
+              count = readItems().length;
+            }
+          } catch (_) {}
+          var emptyShown = typeof slotEl.querySelector === 'function' && !!slotEl.querySelector('#gc-add-item-btn');
+          if ((count === 0) !== emptyShown) {
+            var wasMini = slotEl.getAttribute && slotEl.getAttribute('data-widget-state') === 'mini';
+            try { mountGearClosetWidget(slotEl, { locale: detectLocale() }); } catch (_) { /* best-effort */ }
+            if (wasMini && typeof window !== 'undefined' && window.WidgetRegistry &&
+                typeof window.WidgetRegistry.setWidgetState === 'function') {
+              try { window.WidgetRegistry.setWidgetState(slotEl, 'mini'); } catch (_) { /* best-effort */ }
+            }
+            return;
+          }
+          _syncGearCount(slotEl);
+        });
+      } catch (_) { /* best-effort */ }
+    }
 
     // Wire CTA button(s)
     function openGearCloset() {
@@ -275,7 +339,13 @@
   }
 
   function unmountGearClosetWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      if (slotEl._storeUnsub && typeof slotEl._storeUnsub === 'function') {
+        try { slotEl._storeUnsub(); } catch (_) { /* best-effort */ }
+        slotEl._storeUnsub = null;
+      }
+      slotEl.innerHTML = '';
+    }
   }
 
   if (typeof window !== 'undefined') {

@@ -829,6 +829,10 @@ function globalMountRail(container) {
   const mode = railMode();
   renderRail(tabsForMode(mode), mode);
   refreshAllBadges();
+  // Phase 1 (reactive badge system): subscribe the badge system to
+  // app event bus announcements + store keyed notifications so badges
+  // stay live without panels pushing counts directly.
+  wireBadgeReactivity();
   // Apply persisted sidebar preferences (labels / auto-hide / disabled).
   // Lives in SidebarState.mjs — resolved via window at runtime so the rail
   // mount keeps working in sandboxes that load RailMounts alone.
@@ -1164,6 +1168,67 @@ function refreshAllBadges() {
       updateBadge(tabId, count);
     }
   }
+}
+
+// ── Phase 1: reactive badge refresh (reactive badge system) ────────
+// Panels announce data changes on the app event bus instead of pushing
+// badge counts directly. The rail subscribes to those events and re-syncs
+// the badges. Event payloads carry { tabId, count } so the emitting
+// panel's fresh count is authoritative for its own tab — we do NOT run a
+// full refreshAllBadges() in that case, because store-backed BADGE_SOURCES
+// (e.g. favourites) can lag behind panels that write localStorage directly
+// and would clobber the fresh number. Payload-less emits (or emits for
+// unknown tabs) fall back to a full badge re-read.
+//
+// Wired once per module load (guarded) so repeated globalMountRail()
+// calls (re-mounts, tests) never stack duplicate listeners.
+var _badgeReactivityWired = false;
+
+function wireBadgeReactivity() {
+  if (_badgeReactivityWired || typeof window === 'undefined') return;
+
+  var bus = window.globalAppEventBus;
+  if (bus && typeof bus.on === 'function') {
+    // Canonical producer events. 'achievements:changed' is currently a
+    // forward-looking hook — no panel emits it yet (the achievements
+    // badge refreshes on mount/mode-change like before). Keep the
+    // listener so a future producer gets reactivity for free.
+    var BADGE_EVENTS = [
+      'favourites:changed', 'discovery:changed', 'crew:changed',
+      'gear:updated', 'saved-routes:changed', 'trips:changed',
+      'achievements:changed'
+    ];
+    for (var i = 0; i < BADGE_EVENTS.length; i++) {
+      (function (evt) {
+        try {
+          bus.on(evt, function (payload) {
+            if (payload && typeof payload.count === 'number' && payload.tabId) {
+              updateBadge(payload.tabId, payload.count);
+            } else {
+              setTimeout(refreshAllBadges, 0);
+            }
+          });
+        } catch (_) { /* best-effort */ }
+      })(BADGE_EVENTS[i]);
+    }
+  }
+
+  // Store-driven completion: when appDataStore finishes an async load or
+  // refresh, re-sync the store-backed badge sources (favourites, gear).
+  // Without this the favourites badge stays at 0 when the rail mounts
+  // before preloadAppData() resolves (async repo read at boot).
+  var store = window.appDataStore;
+  if (store && typeof store.subscribe === 'function') {
+    try { store.subscribe('favourites', function () { setTimeout(refreshAllBadges, 0); }); } catch (_) {}
+    // 'gear' is a forward-looking hook: no producer calls
+    // appDataStore.notify('gear') yet (getGearList() reads cachedGearItems
+    // / localStorage directly), so gear badges still refresh on
+    // mount/mode-change today. The subscription makes store-managed gear
+    // reactivity automatic once a producer announces the key.
+    try { store.subscribe('gear', function () { setTimeout(refreshAllBadges, 0); }); } catch (_) {}
+  }
+
+  _badgeReactivityWired = true;
 }
 
 // Auto-register with the shell registry when this module evaluates.

@@ -15,6 +15,18 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Phase 3 (reactive badge system): announce a gear change to keyed
+   *  store subscribers (dashboard GearCloset widget re-syncs its counts,
+   *  rail 'gear' badges refresh). Called at every gear mutation site. */
+  function _notifyGearChanged() {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.notify === 'function') {
+        window.appDataStore.notify('gear');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   function _readItems() {
     if (typeof window === 'undefined') return [];
     if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
@@ -507,6 +519,7 @@
         window.cachedGearItems = items;
         try { if (window.localStorage) window.localStorage.setItem('td_gear_closet', JSON.stringify(items)); } catch (_) { }
         if (slotEl.isConnected) { slotEl.innerHTML = _buildHtml(); bindEvents(slotEl); }
+        _notifyGearChanged();
       }
     };
 
@@ -826,6 +839,7 @@
           } catch (e) {
             console.warn('[GearCloset] LocalStorage error:', e);
           }
+          _notifyGearChanged();
 
           // 2. Remove from GearRepository
           if (window.GearRepository) {
@@ -1150,6 +1164,7 @@
         } catch (e) {
           console.warn('[GearCloset] LocalStorage error on single delete:', e);
         }
+        _notifyGearChanged();
         if (window.GearRepository) {
           if (item.id && typeof window.GearRepository.deleteItem === 'function') {
             window.GearRepository.deleteItem(item.id);
@@ -1238,6 +1253,7 @@
           window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
         }
       } catch (_) {}
+      _notifyGearChanged();
       if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
         window.GearRepository.createItem(dup);
         if (typeof window.GearRepository.save === 'function') window.GearRepository.save();

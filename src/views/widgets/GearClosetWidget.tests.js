@@ -98,6 +98,7 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const storage = opts.storage || {};
+  const appDataStore = opts.appDataStore || null;
   var baseWidget = {
     header: function (emoji, title, meta, opts) {
       var metaHtml = (opts && opts.metaHtml) || (meta ? '<span class="w-meta">' + meta + '</span>' : '');
@@ -108,6 +109,7 @@ function buildSandbox(opts) {
   };
   const win = {
     BaseWidget: baseWidget,
+    appDataStore: appDataStore,
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
@@ -225,6 +227,68 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('gc-import-csv-btn'), 'Import CSV button exists');
     t.assert(slot._innerHTML.includes('gc-load-defaults-btn'), 'Load Defaults button exists');
     t.assert(slot._innerHTML.includes('Gear closet is empty'), 'empty state title rendered');
+  });
+
+  await tester.group('Phase 3: subscribes to keyed gear notifications and re-syncs count', (t) => {
+    const i18n = minimalI18nDict();
+    let gearCount = 2;
+    const store = {
+      subKey: null,
+      subFn: null,
+      unsubbed: false,
+      subscribe(key, fn) {
+        this.subKey = key;
+        this.subFn = fn;
+        const self = this;
+        return function () { self.unsubbed = true; };
+      },
+      getGearCount() { return gearCount; },
+    };
+    const items = [{ name: 'Pack' }, { name: 'Tent' }];
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: { td_gear_closet: JSON.stringify(items) }, appDataStore: store });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(store.subKey === 'gear' && typeof store.subFn === 'function',
+      'mount subscribes to keyed "gear" exactly once');
+    // Simulate a store notify (gear changed) — the callback re-syncs the badge.
+    gearCount = 5;
+    store.subFn(slot);
+    t.assert(slot._textByFingerprint['data-bind="gc-count"'] === '5 items',
+      'notify re-syncs the gc-count badge from getGearCount()');
+    sb.sandbox.window.unmountGearClosetWidget(slot);
+    t.assert(store.unsubbed === true, 'unmount detaches the store subscription');
+  });
+
+  await tester.group('Phase 3: structure flip (empty -> populated) re-mounts the widget body', (t) => {
+    const i18n = minimalI18nDict();
+    let gearCount = 0;
+    const storage = { td_gear_closet: '[]' };
+    const store = {
+      subKey: null,
+      subFn: null,
+      subscribe(key, fn) {
+        this.subKey = key;
+        this.subFn = fn;
+        return function () {};
+      },
+      getGearCount() { return gearCount; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: storage, appDataStore: store });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(slot._innerHTML.includes('gc-add-item-btn'), 'precondition: empty branch rendered');
+    // Gear changes from 0 -> 3 items (storage + count both updated, as the
+    // GearClosetPanel does before notifying). The targeted count sync cannot
+    // cross the empty/populated structural boundary, so the widget re-mounts.
+    gearCount = 3;
+    storage.td_gear_closet = JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }, { name: 'Stove' }]);
+    store.subFn(slot);
+    t.assert(slot._innerHTML.indexOf('gc-add-item-btn') === -1,
+      'flip re-renders into the populated branch (empty CTA gone)');
+    t.assert(slot._innerHTML.includes('3 items'),
+      'flip renders the fresh item count');
   });
 
   await tester.group('unmountGearClosetWidget clears the slot', (t) => {

@@ -115,6 +115,35 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('No gear data loaded') !== -1, 'shows empty state');
   });
 
+  await tester.group('Phase 3: subscribes to keyed gear notifications and re-renders the list', (t) => {
+    const gearList = [{ id: 'tent', name: 'Tent', packed: true, weight: 1200 }];
+    const store = {
+      subKey: null,
+      subFn: null,
+      unsubbed: false,
+      subscribe(key, fn) {
+        this.subKey = key;
+        this.subFn = fn;
+        const self = this;
+        return function () { self.unsubbed = true; };
+      },
+      getGearList() { return gearList; },
+    };
+    const sb = buildSandbox({ appDataStore: store });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearFull(slot);
+    t.assert(store.subKey === 'gear' && typeof store.subFn === 'function',
+      'mount subscribes to keyed "gear" exactly once');
+    // Simulate a store notify (gear changed) — badge re-renders from the list.
+    gearList.push({ id: 'bag', name: 'Bag', packed: false, weight: 500 });
+    store.subFn(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-gear-badge"'] === '1/2',
+      'notify re-renders the checklist badge with fresh packed/total counts');
+    sb.sandbox.window.unmountGearFull(slot);
+    t.assert(store.unsubbed === true, 'unmount detaches the store subscription');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

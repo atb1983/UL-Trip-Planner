@@ -890,9 +890,13 @@
               if (dplaces[di].id === place.id) { dplaces[di].saved = false; break; }
             }
             _savePlaces(dplaces);
-            // Update sidebar badge
-            if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-              window.globalUpdateSidebarBadge('favourites', favs.length);
+            // Update sidebar badge — Phase 1 (reactive badge system):
+            // announce on the app event bus; the rail re-syncs its badge.
+            if (typeof window !== 'undefined' && window.globalAppEventBus &&
+                typeof window.globalAppEventBus.emit === 'function') {
+              try {
+                window.globalAppEventBus.emit('favourites:changed', { tabId: 'favourites', count: favs.length });
+              } catch (_) { /* best-effort */ }
             }
             if (typeof globalShowToast === 'function') globalShowToast('☆ Removed from favourites.', 'info');
             // Update button state in place
@@ -921,9 +925,13 @@
 
           try { window.localStorage.setItem('td_favourite_places', JSON.stringify(favs)); } catch (_) {}
 
-          // Update favourites sidebar badge
-          if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-            window.globalUpdateSidebarBadge('favourites', favs.length);
+          // Update sidebar badge — Phase 1 (reactive badge system):
+          // announce on the app event bus; the rail re-syncs its badge.
+          if (typeof window !== 'undefined' && window.globalAppEventBus &&
+              typeof window.globalAppEventBus.emit === 'function') {
+            try {
+              window.globalAppEventBus.emit('favourites:changed', { tabId: 'favourites', count: favs.length });
+            } catch (_) { /* best-effort */ }
           }
 
           // Also mark as saved in the discovery list (set, don't toggle)
@@ -2148,8 +2156,13 @@
     S.applyLayout(slotEl, '.disc-root', 'disc-root');
 
     // ── Sidebar badge ──────────────────────────────────────────
-    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-      window.globalUpdateSidebarBadge('discovery', places.length);
+    // Phase 1 (reactive badge system): announce on the app event bus;
+    // the rail subscribes to discovery:changed and re-syncs its badge.
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.emit === 'function') {
+      try {
+        window.globalAppEventBus.emit('discovery:changed', { tabId: 'discovery', count: places.length });
+      } catch (_) { /* best-effort */ }
     }
   }
 

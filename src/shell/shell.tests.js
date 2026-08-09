@@ -1976,6 +1976,57 @@ async function runTests() {
       'rail widgets badge returns a count (enabled + visible), never the raw catalogue length');
   });
 
+  // ─── 22c. Phase 1 reactive badge wiring (reactive badge system): the
+  // rail subscribes to app event bus announcements + store keyed
+  // notifications instead of relying on panels pushing counts directly. ───
+  await tester.group('RailMounts: Phase 1 reactive badge wiring (event bus + keyed store)', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const chromeMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const storeSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'stores', 'appDataStore.mjs'), 'utf8');
+
+    // Rail: guarded one-time wiring of bus subscriptions + store keys.
+    t.assert(/wireBadgeReactivity/.test(railMountsSrc) && /_badgeReactivityWired/.test(railMountsSrc),
+      'RailMounts wires badge reactivity once per module load (guarded against re-mount)');
+    t.assert(/BADGE_EVENTS/.test(railMountsSrc) && /'favourites:changed'/.test(railMountsSrc)
+      && /'crew:changed'/.test(railMountsSrc) && /'gear:updated'/.test(railMountsSrc)
+      && /'saved-routes:changed'/.test(railMountsSrc) && /'trips:changed'/.test(railMountsSrc),
+      'RailMounts subscribes to the canonical badge domain events');
+    t.assert(/bus\.on\(evt, function \(payload\)/.test(railMountsSrc)
+      && /window\.globalAppEventBus/.test(railMountsSrc),
+      'RailMounts subscribes via globalAppEventBus.on (through the bus variable)');
+    // Emitting panels pass { tabId, count } — the fresh count wins for that
+    // tab instead of racing a stale store cache via refreshAllBadges().
+    t.assert(/updateBadge\(payload\.tabId, payload\.count\)/.test(railMountsSrc),
+      'rail bus handler applies the emitting panel\'s authoritative count for its tab');
+    // Store-driven completion: async preload/refresh re-syncs store-backed
+    // badge sources (fixes the favourites badge stuck at 0 when the rail
+    // mounts before preloadAppData() resolves).
+    t.assert(/store\.subscribe\('favourites'/.test(railMountsSrc)
+      && /store\.subscribe\('gear'/.test(railMountsSrc),
+      'RailMounts subscribes to appDataStore keyed notifications for store-backed badges');
+
+    // Store: keyed subscribe/notify API is present + backwards-compatible.
+    t.assert(/function subscribe\(keyOrFn, fn\)/.test(storeSrc)
+      && /function notify\(key\)/.test(storeSrc),
+      'appDataStore exposes overloaded subscribe(keyOrFn, fn) + notify(key)');
+    t.assert(/typeof keyOrFn === 'function'/.test(storeSrc)
+      && /_keyedSubscribers\[keyOrFn\]/.test(storeSrc),
+      'appDataStore keeps legacy subscribe(fn) and buckets keyed subscribers per key');
+    t.assert(/notify\('favourites'\)/.test(storeSrc),
+      'appDataStore preload completion announces notify(\'favourites\') for keyed consumers');
+
+    // Topbar: NotificationCenter announces via the bus; ChromeMounts renders.
+    t.assert(/'notifications:changed'/.test(chromeMountsSrc)
+      && /_notifBadgeBusWired/.test(chromeMountsSrc),
+      'ChromeMounts subscribes to notifications:changed once (guarded)');
+    t.assert(/globalUpdateNotificationBadge\(\s*payload\.count/.test(chromeMountsSrc)
+      && /getPendingCount/.test(chromeMountsSrc),
+      'ChromeMounts renders the bell badge from the bus payload + initial-syncs getPendingCount()');
+    t.assert(/'notifications:changed'/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8'))
+      && !/globalUpdateNotificationBadge\(_pendingCount\)/.test(fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'NotificationCenter.html'), 'utf8')),
+      'NotificationCenter emits notifications:changed and no longer calls the topbar badge directly');
+  });
+
   // ─── 23. globalMountRail: renders 4 tab buttons with aria-selected + role=tab ────
   await tester.group('globalMountRail: renders vertical 4-tab tablist (Briefing/Gear/Journal/Ready)', (t) => {
     const sb = buildSandbox();

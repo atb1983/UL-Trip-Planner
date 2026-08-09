@@ -1435,8 +1435,27 @@
   // ═══ Event binding ═════════════════════════════════════════════════════
 
   function _updateCrewBadge() {
-    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
-      window.globalUpdateSidebarBadge('crew', _allMembers.length);
+    // Phase 1 (reactive badge system): announce on the app event bus —
+    // the rail subscribes to crew:changed and re-syncs its badge.
+    if (typeof window !== 'undefined' && window.globalAppEventBus &&
+        typeof window.globalAppEventBus.emit === 'function') {
+      try {
+        window.globalAppEventBus.emit('crew:changed', { tabId: 'crew', count: _allMembers.length });
+      } catch (_) { /* best-effort */ }
+    }
+    // Phase 3 (reactive badge system): also announce the keyed store
+    // notification so store subscribers (widgets, future badges) refresh
+    // without knowing about the bus. All crew mutations funnel through
+    // _updateCrewBadge, so this covers add/edit/toggle/remove/reorder.
+    // Array-swap first: push the fresh in-memory list into the store so a
+    // subscriber re-reading getCrewMembers() never sees a stale cache.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.setCrewMembers === 'function') {
+      try { window.appDataStore.setCrewMembers(_allMembers); } catch (_) { /* best-effort */ }
+    }
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.notify === 'function') {
+      try { window.appDataStore.notify('crew'); } catch (_) { /* best-effort */ }
     }
   }
 

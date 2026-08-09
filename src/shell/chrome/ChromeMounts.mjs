@@ -1078,6 +1078,11 @@ function _humanizeEffectiveType(et) {
  * elements) — the 28px chrome strip has no room for 44×44px touch
  * targets per AGENTS.md §6.2 / WCAG 2.5.5.
  */
+// Guard flag for the reactive notification-badge subscription (Phase 1 of
+// reactive badge system). Module-scoped so repeated globalMountTopbar()
+// calls (defensive re-mounts, tests) never stack duplicate bus listeners.
+var _notifBadgeBusWired = false;
+
 function globalMountTopbar(container) {
   if (!container) return;
   container.innerHTML = `
@@ -1435,6 +1440,31 @@ function globalMountTopbar(container) {
       notifEl.setAttribute('data-td-notif-wired', 'true');
     }
   } catch (_) { /* best-effort */ }
+
+  // ── Phase 1 (reactive badge system): reactive notification badge ──
+  // NotificationCenter announces `notifications:changed` on the app event
+  // bus; the topbar subscribes here and renders via
+  // globalUpdateNotificationBadge. Wired once per module load (guarded) so
+  // a defensive re-mount never stacks duplicate listeners. The initial
+  // sync below covers any notification that arrived before this
+  // subscription (boot-ordering safety); it is idempotent.
+  if (typeof window !== 'undefined' && !_notifBadgeBusWired &&
+      window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+    try {
+      window.globalAppEventBus.on('notifications:changed', function (payload) {
+        if (!payload || typeof payload.count !== 'number') return;
+        globalUpdateNotificationBadge(
+          payload.count,
+          typeof payload.prevCount === 'number' ? payload.prevCount : undefined
+        );
+      });
+      _notifBadgeBusWired = true;
+      if (window.NotificationCenter &&
+          typeof window.NotificationCenter.getPendingCount === 'function') {
+        globalUpdateNotificationBadge(window.NotificationCenter.getPendingCount());
+      }
+    } catch (_) { /* best-effort */ }
+  }
 }
 
 /**

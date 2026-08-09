@@ -74,14 +74,12 @@
     return null;
   }
 
-  function mountGearWidget(slotEl, props) {
-    props = props || {};
-    if (!slotEl) return;
-    var locale = props.locale || detectLocale();
-    slotEl.innerHTML = TEMPLATE;
-
-    var draft = props.draft || readTripDraft() || {};
-    locale = locale || 'en'; // ensure locale is set
+  /** Re-read gear data + trip draft and re-apply every count/weight/category
+   *  bind WITHOUT touching innerHTML — keeps DOM listeners and the mini/
+   *  expanded state intact. Shared by mount() and the Phase 3 keyed-store
+   *  subscription callback (reactive badge system). */
+  function _renderGearData(slotEl, draft) {
+    draft = draft || {};
 
     // Read gear data from appDataStore
     var gearTotal = 14;
@@ -154,8 +152,23 @@
     if (finishBtn && finishBtn.style) {
       finishBtn.style.display = leftCount > 0 ? '' : 'none';
     }
+  }
+
+  function mountGearWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+    var locale = props.locale || detectLocale();
+    slotEl.innerHTML = TEMPLATE;
+
+    var draft = props.draft || readTripDraft() || {};
+    locale = locale || 'en'; // ensure locale is set
+
+    _renderGearData(slotEl, draft);
 
     // ── Wire: Finish packing button ─────────────────────────────────
+    // (re-queried here: the var lives inside _renderGearData for the
+    //  reactive path; the wiring needs its own DOM reference.)
+    var finishBtn = slotEl.querySelector('#ov-finish-packing');
     if (finishBtn && typeof finishBtn.getAttribute === 'function' && finishBtn.getAttribute('data-wired-gear-finish') === null) {
       finishBtn.setAttribute('data-wired-gear-finish', '');
       finishBtn.addEventListener('click', function () {
@@ -175,10 +188,31 @@
         } catch (_) {}
       });
     }
+
+    // ── Phase 3 (reactive badge system): reactive gear counts ─────
+    // When gear data changes (closet add/import/delete, optimizer), the
+    // store announces 'gear' and we re-apply every count bind without a
+    // re-render (keeps listeners + mini state). Subscribed once per slot;
+    // unmount detaches.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.subscribe === 'function' && !slotEl._storeUnsub) {
+      try {
+        slotEl._storeUnsub = window.appDataStore.subscribe('gear', function () {
+          var d = readTripDraft() || {};
+          _renderGearData(slotEl, d);
+        });
+      } catch (_) { /* best-effort */ }
+    }
   }
 
   function unmountGearWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      if (slotEl._storeUnsub && typeof slotEl._storeUnsub === 'function') {
+        try { slotEl._storeUnsub(); } catch (_) { /* best-effort */ }
+        slotEl._storeUnsub = null;
+      }
+      slotEl.innerHTML = '';
+    }
   }
 
   if (typeof window !== 'undefined') {

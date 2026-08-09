@@ -18,13 +18,30 @@ var appDataStore = (function () {
   // ── Private state ────────────────────────────────────────────────────────
   var _favourites = null;   // null = not loaded yet; [] = loaded (empty or populated)
   var _loadPromise = null;  // in-flight promise so concurrent await-ers share one load
-  var _subscribers = [];
+  var _crewMembers = null;  // full crew array cache (Phase 3 full-array sync); null = not loaded
+  var _subscribers = [];        // legacy unkeyed subscribers (fire on ANY notify)
+  var _keyedSubscribers = {};   // key → [callback] (fire on notify(key) only)
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  function _notify() {
+  /**
+   * Announce a data change (reactive badge system — keyed store).
+   * Fires the legacy unkeyed subscribers on ANY notify (backwards compat)
+   * and the key-specific subscribers for `key`. Consumers that only care
+   * about one domain use subscribe('favourites', fn); consumers that want
+   * every change keep using subscribe(fn).
+   *
+   * @param {string} [key] - optional domain key ('favourites' | 'gear' | ...)
+   */
+  function notify(key) {
     for (var i = 0; i < _subscribers.length; i++) {
       try { _subscribers[i](); } catch (_) { /* subscriber throw shouldn't tank others */ }
+    }
+    if (key && _keyedSubscribers[key]) {
+      var list = _keyedSubscribers[key].slice();
+      for (var j = 0; j < list.length; j++) {
+        try { list[j](); } catch (_) { /* subscriber throw shouldn't tank others */ }
+      }
     }
   }
 
@@ -78,7 +95,7 @@ var appDataStore = (function () {
         _favourites = _readLocalStorageFallback();
       }
 
-      _notify();
+      notify('favourites');
     })();
 
     // Clear the in-flight reference on settle so a subsequent refresh() can re-load.
@@ -106,20 +123,38 @@ var appDataStore = (function () {
   }
 
   /**
-   * Register a zero-arg callback invoked after preloadAppData() completes
-   * or refresh() is called. Typical subscriber: panel.refresh() when the
-   * panel is the currently-mounted inspector panel.
-   * Returns an unsubscribe function so the panel can clean up on unmount.
+   * Register a callback invoked after preloadAppData() completes or
+   * refresh() is called. Overloaded (reactive badge system):
    *
-   * @param {Function} fn
+   *   subscribe(fn)          — legacy: fires on ANY notify (backwards compat)
+   *   subscribe(key, fn)     — keyed:  fires only on notify(key)
+   *
+   * Typical subscriber: a panel/widget that refreshes when the data it
+   * reads changes. Returns an unsubscribe function so the consumer can
+   * clean up on unmount.
+   *
+   * @param {string|Function} keyOrFn - domain key, or legacy callback
+   * @param {Function} [fn] - keyed callback (required when key is a string)
    * @returns {Function} unsubscribe — call to remove this subscriber
    */
-  function subscribe(fn) {
-    if (typeof fn !== 'function') return function () {};
-    _subscribers.push(fn);
+  function subscribe(keyOrFn, fn) {
+    // Legacy unkeyed signature: subscribe(fn).
+    if (typeof keyOrFn === 'function') {
+      _subscribers.push(keyOrFn);
+      return function unsubscribe() {
+        var idx = _subscribers.indexOf(keyOrFn);
+        if (idx !== -1) _subscribers.splice(idx, 1);
+      };
+    }
+    // Keyed signature: subscribe('favourites', fn).
+    if (typeof keyOrFn !== 'string' || typeof fn !== 'function') return function () {};
+    if (!_keyedSubscribers[keyOrFn]) _keyedSubscribers[keyOrFn] = [];
+    _keyedSubscribers[keyOrFn].push(fn);
     return function unsubscribe() {
-      var idx = _subscribers.indexOf(fn);
-      if (idx !== -1) _subscribers.splice(idx, 1);
+      var list = _keyedSubscribers[keyOrFn];
+      if (!list) return;
+      var idx = list.indexOf(fn);
+      if (idx !== -1) list.splice(idx, 1);
     };
   }
 
@@ -151,13 +186,87 @@ var appDataStore = (function () {
     return [];
   }
 
+  /**
+   * Full crew member array (Phase 3 full-array sync — reactive badge
+   * system). Lazy-loads the same localStorage lists the Crew panel writes
+   * (`crew_explorers_list` + `crew_partners_list`) and caches them.
+   * Producers swap the fresh in-memory array in via setCrewMembers() BEFORE
+   * notify('crew'), so subscribers re-reading here never see a stale cache.
+   *
+   * @returns {Array<object>}
+   */
+  function getCrewMembers() {
+    if (Array.isArray(_crewMembers)) return _crewMembers;
+    var list = [];
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var rawExp = window.localStorage.getItem('crew_explorers_list');
+        if (rawExp) { var e = JSON.parse(rawExp); if (Array.isArray(e)) list = list.concat(e); }
+        var rawPrt = window.localStorage.getItem('crew_partners_list');
+        if (rawPrt) { var p = JSON.parse(rawPrt); if (Array.isArray(p)) list = list.concat(p); }
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
+    _crewMembers = list;
+    return list;
+  }
+
+  /**
+   * Swap the cached crew array (the array-swap half of the notify pattern).
+   * Producers call this with their fresh list BEFORE notify('crew') so
+   * subscribers that re-read getCrewMembers() see current data. Defensive:
+   * non-array input empties the cache.
+   *
+   * @param {Array<object>} members
+   * @returns {Array<object>} the stored array
+   */
+  function setCrewMembers(members) {
+    _crewMembers = Array.isArray(members) ? members : [];
+    return _crewMembers;
+  }
+
+  /**
+   * Crew member count (Phase 3 — reactive badge system).
+   * Delegates to the full-array bucket so the count always reflects the
+   * latest swapped-in crew list. Note: before the Crew panel has pushed,
+   * this reads the persisted explorer/partner lists; after a push it
+   * reflects the panel's in-memory list (which may include the self
+   * member) — the same number the rail badge receives via the
+   * `crew:changed` bus payload, so the two stay in lockstep.
+   *
+   * @returns {number}
+   */
+  function getCrewCount() {
+    var members = getCrewMembers();
+    return Array.isArray(members) ? members.length : 0;
+  }
+
+  /**
+   * Gear item count (Phase 3 — reactive badge system).
+   * Length of the cached gear list (see getGearList). Count-only getter
+   * so keyed 'gear' subscribers have a single source of truth.
+   *
+   * @returns {number}
+   */
+  function getGearCount() {
+    try {
+      var list = getGearList();
+      return Array.isArray(list) ? list.length : 0;
+    } catch (_) { /* defensive */ }
+    return 0;
+  }
+
   // ── Frozen API ───────────────────────────────────────────────────────────
 
   return {
     preloadAppData: preloadAppData,
     getFavourites: getFavourites,
     getGearList: getGearList,
+    getCrewMembers: getCrewMembers,
+    setCrewMembers: setCrewMembers,
+    getCrewCount: getCrewCount,
+    getGearCount: getGearCount,
     subscribe: subscribe,
+    notify: notify,
     refresh: refresh
   };
 })();

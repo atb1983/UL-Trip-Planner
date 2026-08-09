@@ -21,14 +21,12 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
-  function mountGearFull(slotEl, props) {
+  /** Re-render the gear checklist from the store without a full mount.
+   *  Shared by mount() and the Phase 3 keyed-store subscription callback
+   *  (reactive badge system). Only the list container + badge are
+   *  touched, so the inspector chrome and any listeners survive. */
+  function _renderGearList(slotEl) {
     if (!slotEl) return;
-    props = props || {};
-    slotEl.innerHTML = TEMPLATE;
-    var draft = props.draft;
-    if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
-      try { draft = window.atReadTripDraft(); } catch (_) {}
-    }
     var gearList = null;
     try {
       if (typeof window !== 'undefined' && window.appDataStore && window.appDataStore.getGearList) {
@@ -56,8 +54,38 @@
     }
   }
 
+  function mountGearFull(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    slotEl.innerHTML = TEMPLATE;
+    var draft = props.draft;
+    if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
+      try { draft = window.atReadTripDraft(); } catch (_) {}
+    }
+    _renderGearList(slotEl);
+
+    // ── Phase 3 (reactive badge system): reactive gear checklist ────
+    // When gear data changes (closet add/import/delete, optimizer), the
+    // store announces 'gear' and we re-render the list in place. Subscribed
+    // once per slot; unmount detaches.
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.subscribe === 'function' && !slotEl._storeUnsub) {
+      try {
+        slotEl._storeUnsub = window.appDataStore.subscribe('gear', function () {
+          _renderGearList(slotEl);
+        });
+      } catch (_) { /* best-effort */ }
+    }
+  }
+
   function unmountGearFull(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      if (slotEl._storeUnsub && typeof slotEl._storeUnsub === 'function') {
+        try { slotEl._storeUnsub(); } catch (_) { /* best-effort */ }
+        slotEl._storeUnsub = null;
+      }
+      slotEl.innerHTML = '';
+    }
   }
 
   if (typeof window !== 'undefined') {

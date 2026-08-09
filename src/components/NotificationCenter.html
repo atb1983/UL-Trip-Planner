@@ -99,14 +99,26 @@
   // acknowledged them (via the topbar bell click). Incremented on every
   // successful _send(). Reset by dismissAll() or bell click.
   var _pendingCount = 0;
+  var _prevPendingCount = 0;
 
-  // _syncBadge — push the pending count to the topbar bell badge.
-  // Safe to call even before the topbar is mounted (querySelector
-  // returns null, try/catch swallows it).
+  // _syncBadge — announce the pending count on the app event bus
+  // (reactive badge system Phase 1). The topbar (ChromeMounts)
+  // subscribes to `notifications:changed` and renders the bell badge via
+  // globalUpdateNotificationBadge. NotificationCenter no longer reaches
+  // into the topbar directly — it exposes the count through
+  // getPendingCount() and lets consumers react. Safe to call before the
+  // topbar is mounted: the bus emit is a no-op without listeners and
+  // the try/catch swallows any environment without a bus.
   function _syncBadge() {
     try {
-      if (typeof window.globalUpdateNotificationBadge === 'function') {
-        window.globalUpdateNotificationBadge(_pendingCount);
+      var prev = _prevPendingCount;
+      _prevPendingCount = _pendingCount;
+      if (typeof window !== 'undefined' && window.globalAppEventBus &&
+          typeof window.globalAppEventBus.emit === 'function') {
+        window.globalAppEventBus.emit('notifications:changed', {
+          count: _pendingCount,
+          prevCount: prev
+        });
       }
     } catch (_) { /* best-effort */ }
   }
