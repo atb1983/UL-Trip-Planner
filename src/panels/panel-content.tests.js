@@ -1325,6 +1325,31 @@ async function runTests() {
       'a real place name renders unchanged with its coordinates');
   });
 
+  // ─── MapPanel edit-override contract ───────────────────────────────
+  // Designers picker ✎ / SavedRoutes drill-in opens the map as an EDIT
+  // (props.routeId). Saving must OVERRIDE that route by id (single source
+  // of truth — user decision), preserving its createdAt via saveRoute's
+  // existing by-id branch, and keep the saved name unless the map
+  // geocoded a new one. A fresh/readOnly mount must clear the edit id so
+  // a later "draw + save" creates a NEW route, never overwrites stale.
+  await tester.group('MapPanel: edit drill-in overrides by id (single source of truth)', (t) => {
+    const mapSrc = fs.readFileSync(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    const executableMapSrc = mapSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    t.assert(/var _editRouteId = null/.test(executableMapSrc)
+      && /_editRouteId = props\.routeId \? String\(props\.routeId\) : null/.test(executableMapSrc),
+      'MapPanel captures the edited route id from mount props (edit drill-in)');
+    t.assert(/id: _editRouteId \|\| undefined/.test(executableMapSrc),
+      'MapPanel save passes the edit id so saveRoute overwrites by id');
+    t.assert(/_editRouteName = props\.routeName \? String\(props\.routeName\) : ''/.test(executableMapSrc)
+      && /_geocodedName \|\| _editRouteName/.test(executableMapSrc),
+      'MapPanel preserves the saved route name across an edit save');
+    t.assert(/_editRouteId = null/.test(executableMapSrc)
+      && /_editRouteName = ''/.test(executableMapSrc),
+      'MapPanel clears the edit id on fresh/readOnly mounts (no stale overwrite)');
+  });
+
   // ─── Set Location add-mode regression ──────────────────────────────
   // Favourites "＋ Add Location" reuses the canonical picker, but as an
   // add mode: no home-location status card or seed (form starts blank +

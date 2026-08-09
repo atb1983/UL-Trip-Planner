@@ -106,6 +106,44 @@
   var _selectedRouteId = null;
   var _searchQuery = '';
   var _sortOrder = 'recent';  // 'recent' | 'name' | 'distance'
+  var _filterActivity = '';   // '' = any | 'hiking' | 'cycling' | 'running' | 'walking'
+  var _filterMaxDist = 0;     // 0 = any | max-distance cap in km
+  var _filterToggleEl = null;   // current filter popover toggle (for doc listeners)
+  var _filterPopoverEl = null;  // current filter popover element
+  var _overflowBtnEl = null;    // current ⋯ actions button
+  var _overflowMenuEl = null;   // current ⋯ actions menu
+  var _docPopoverHandlers = false; // document click/esc attached once
+
+  /* Document-level popover dismissal (outside-click + Escape) — attached
+     ONCE at module scope; the element refs are refreshed by bindEvents on
+     every render, so no listener stacking across re-renders. */
+  function _closePopovers() {
+    _closeFilterOnly();
+    _closeOverflowOnly();
+  }
+  function _closeFilterOnly() {
+    if (_filterPopoverEl) _filterPopoverEl.classList.remove('open');
+    if (_filterToggleEl) _filterToggleEl.setAttribute('aria-expanded', 'false');
+  }
+  function _closeOverflowOnly() {
+    if (_overflowMenuEl) {
+      _overflowMenuEl.classList.remove('open');
+      _overflowMenuEl.style.position = '';
+      _overflowMenuEl.style.top = '';
+      _overflowMenuEl.style.left = '';
+    }
+    if (_overflowBtnEl) _overflowBtnEl.setAttribute('aria-expanded', 'false');
+  }
+  function _onDocClick(e) {
+    if (_filterPopoverEl && !_filterPopoverEl.contains(e.target) && e.target !== _filterToggleEl) _closePopovers();
+    if (_overflowMenuEl && !_overflowMenuEl.contains(e.target) && e.target !== _overflowBtnEl) _closePopovers();
+  }
+  function _onDocKey(e) { if (e.key === 'Escape') _closePopovers(); }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_docPopoverHandlers) {
+    document.addEventListener('click', _onDocClick);
+    document.addEventListener('keydown', _onDocKey);
+    _docPopoverHandlers = true;
+  }
   var _drawMode = false;      // true when drawing a new route on an inline map
   var _drawWaypoints = [];     // [{ lat, lon, name }] — temporary waypoints being drawn
   var _drawMapInit = false;    // track whether Leaflet was initialized for draw mode
@@ -181,7 +219,7 @@
       '<span class="subtitle">' + (total === 1 ? '1 route' : total + ' routes') + '</span>' +
       '</h2>' +
       '<div class="sr-header-toolbar">' +
-      '<button type="button" class="sr-new-btn" id="sr-new-btn"><span aria-hidden="true">＋</span> ' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-new-btn"><span aria-hidden="true">＋</span> ' +
       _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
       '</div></div>';
   }
@@ -197,7 +235,7 @@
       '</div>' +
       '<div class="sr-empty-title">' + _t('panel.savedRoutes.empty', 'No routes yet') + '</div>' +
       '<div class="sr-empty-desc">' + _t('panel.savedRoutes.emptyDesc', 'Routes you create in the Trip Designer or save from the Map panel will appear here. Start planning your next adventure!') + '</div>' +
-      '<button type="button" class="sr-btn sr-btn-primary sr-empty-cta" id="sr-empty-create">' +
+      '<button type="button" class="ul-cta ul-cta--solid sr-empty-cta" id="sr-empty-create">' +
       '＋ ' + _t('panel.savedRoutes.createFirst', 'Create First Route') + '</button>' +
       '</div></div>';
   }
@@ -209,19 +247,19 @@
       '<div class="sr-no-results-ico" aria-hidden="true">🔍</div>' +
       '<div class="sr-no-results-title">' + _t('panel.savedRoutes.noResults', 'No routes found') + '</div>' +
       '<div class="sr-no-results-desc">' + _t('panel.savedRoutes.noResultsDesc', 'Try a different search term or adjust the filters.') + '</div>' +
+      '<button type="button" class="ul-cta ul-cta--ghost ul-cta--sm sr-no-results-clear" id="sr-no-results-clear">🧹 ' +
+      _t('panel.savedRoutes.clearSearch', 'Clear search') + '</button>' +
       '</div></div>';
   }
 
-  // ── Difficulty dots ──
-  function _buildDifficulty(difficulty) {
-    var max = 3;
-    var level = Math.min(max, Math.max(0, parseInt(difficulty, 10) || 0));
-    var h = '<span class="sr-difficulty">';
-    for (var i = 1; i <= max; i++) {
-      h += '<span class="sr-difficulty-dot' + (i <= level ? ' filled' : '') + '"></span>';
-    }
-    h += '</span>';
-    return h;
+  // ── Intensity pill — ⚡ graded easy / moderate / strenuous ──
+  function _buildIntensity(difficulty) {
+    var level = Math.min(3, Math.max(1, parseInt(difficulty, 10) || 1));
+    var key = level >= 3 ? 'strenuous' : (level === 2 ? 'moderate' : 'easy');
+    var label = _t('panel.savedRoutes.intensity.' + key,
+      key === 'strenuous' ? 'Strenuous' : (key === 'moderate' ? 'Moderate' : 'Easy'));
+    return '<span class="sr-intensity ' + key + '" title="' + label + ' difficulty">' +
+      '<span class="sr-intensity-ico" aria-hidden="true">⚡</span> ' + label + '</span>';
   }
 
   // ── Sparkline bars ──
@@ -257,11 +295,13 @@
     if (isSelected) cls += ' selected';
     if (isRecent) cls += ' recent';
 
-    return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '" tabindex="0" role="button" aria-label="View ' + _esc(route.name) + '">' +
+    return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
       '<div class="sr-course-name">' + _esc(route.name) + '</div>' +
-      _buildDifficulty(diff) +
+      _buildIntensity(diff) +
+      '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm sr-course-use" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.use', 'Use') + ' ' + _esc(route.name) + '">' +
+      _t('panel.savedRoutes.use', 'Use') + ' →</button>' +
       '</div>' +
       '<div class="sr-course-meta">' +
       '<span class="sr-badge ' + act + '">' + (ACTIVITY_LABELS[act] || act) + '</span>' +
@@ -408,14 +448,18 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📅</span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">📍</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
-      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildDifficulty(diff) + '</div>' +
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.difficulty', 'Difficulty') + '</span>' + _buildIntensity(diff) + '</div>' +
       '</div>' +
       '<div class="sr-detail-actions">' +
-      '<button type="button" class="sr-btn sr-btn-primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
-      '<button type="button" class="sr-btn" id="sr-duplicate-btn" data-route-id="' + _esc(route.id) + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
-      '<button type="button" class="sr-btn" id="sr-export-btn" data-route-id="' + _esc(route.id) + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
-      '<button type="button" class="sr-btn sr-btn-success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
-      '<button type="button" class="sr-btn sr-btn-danger" id="sr-delete-btn" data-route-id="' + _esc(route.id) + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '">🧭 ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
+      '<div class="sr-actions-overflow">' +
+      '<button type="button" class="ul-cta sr-actions-overflow-btn" id="sr-actions-overflow" aria-label="' + _t('panel.savedRoutes.moreActions', 'More actions') + '" aria-haspopup="true" aria-expanded="false">⋯</button>' +
+      '<div class="sr-actions-overflow-menu" id="sr-actions-overflow-menu">' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-duplicate-btn" data-route-id="' + _esc(route.id) + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-export-btn" data-route-id="' + _esc(route.id) + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export GPX') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" id="sr-delete-btn" data-route-id="' + _esc(route.id) + '">🗑️ ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>' +
+      '</div></div>' +
       '</div>' +
       _buildElevationChart(route) +
       '</div>';
@@ -430,8 +474,8 @@
       '<span class="sr-draw-hint">🌍 ' + _t('panel.savedRoutes.drawHint', 'Click the map to place waypoints') + '</span>' +
       '<span class="sr-draw-hint pp-flex" ></span>' +
       '<span class="sr-draw-counter"><span aria-hidden="true">📍</span> <span class="count">' + n + '</span> ' + _t('panel.savedRoutes.drawPoints', 'points') + '</span>' +
-      '<button type="button" class="sr-draw-cancel-btn" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
-      '<button type="button" class="sr-draw-save-btn" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-draw-cancel">✕ ' + _t('panel.savedRoutes.cancel', 'Cancel') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-draw-save"' + (n < 2 ? ' disabled' : '') + '>💾 ' + _t('panel.savedRoutes.drawSave', 'Save Route') + '</button>' +
       '</div></div>';
   }
 
@@ -516,6 +560,16 @@
         return (r.name || '').toLowerCase().indexOf(q) !== -1;
       });
     }
+    if (_filterActivity) {
+      filtered = filtered.filter(function (r) {
+        return (r.activity || 'hiking') === _filterActivity;
+      });
+    }
+    if (_filterMaxDist > 0) {
+      filtered = filtered.filter(function (r) {
+        return (r.distance || 0) <= _filterMaxDist;
+      });
+    }
 
     if (_sortOrder === 'name') {
       filtered.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
@@ -549,7 +603,29 @@
       '<div class="sr-search-wrap">' +
       '<span class="search-ico" aria-hidden="true">🔍</span>' +
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
-      '<button type="button" class="sr-search-go" id="sr-search-go" aria-label="Search">GO</button>' +
+      '<button type="button" class="sr-filter-toggle" id="sr-filter-toggle" aria-label="' + _t('panel.savedRoutes.filter', 'Filters') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+      '<div class="sr-filter-popover" id="sr-filter-popover">' +
+      '<div class="sr-popover-section">' +
+      '<div class="sr-popover-label">' + _t('panel.savedRoutes.activity', 'Activity') + '</div>' +
+      '<div class="sr-popover-options">' +
+      '<button type="button" class="sr-popover-option' + (_filterActivity === '' ? ' active' : '') + '" data-filter-activity="">' + _t('panel.savedRoutes.any', 'Any') + '</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterActivity === 'hiking' ? ' active' : '') + '" data-filter-activity="hiking">⛰️ Hiking</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterActivity === 'cycling' ? ' active' : '') + '" data-filter-activity="cycling">🚴 Cycling</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterActivity === 'running' ? ' active' : '') + '" data-filter-activity="running">🏃 Running</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterActivity === 'walking' ? ' active' : '') + '" data-filter-activity="walking">🚶 Walking</button>' +
+      '</div></div>' +
+      '<div class="sr-popover-section">' +
+      '<div class="sr-popover-label">' + _t('panel.savedRoutes.distance', 'Distance') + '</div>' +
+      '<div class="sr-popover-options">' +
+      '<button type="button" class="sr-popover-option' + (_filterMaxDist === 0 ? ' active' : '') + '" data-filter-dist="0">' + _t('panel.savedRoutes.any', 'Any') + '</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterMaxDist === 5 ? ' active' : '') + '" data-filter-dist="5">≤ 5 km</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterMaxDist === 10 ? ' active' : '') + '" data-filter-dist="10">≤ 10 km</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterMaxDist === 25 ? ' active' : '') + '" data-filter-dist="25">≤ 25 km</button>' +
+      '<button type="button" class="sr-popover-option' + (_filterMaxDist === 50 ? ' active' : '') + '" data-filter-dist="50">≤ 50 km</button>' +
+      '</div></div>' +
+      '<div class="sr-popover-divider"></div>' +
+      '<button type="button" class="sr-popover-clear" id="sr-filter-clear">' + _t('panel.savedRoutes.clearFilters', 'Clear filters') + '</button>' +
+      '</div>' +
       '</div>' +
       '<div class="sr-sort-row">' +
       '<span>' + _t('panel.savedRoutes.sort', 'Sort:') + '</span>' +
@@ -614,9 +690,90 @@
         _rerender();
       });
     }
-    var searchGo = slotEl.querySelector('#sr-search-go');
-    if (searchGo && searchInput) {
-      searchGo.addEventListener('click', function () { searchInput.focus(); });
+    // ── Filter popover (⋯) — toggle + option clicks ──
+    _filterToggleEl = slotEl.querySelector('#sr-filter-toggle');
+    _filterPopoverEl = slotEl.querySelector('#sr-filter-popover');
+    if (_filterToggleEl && _filterPopoverEl) {
+      _filterToggleEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _closeOverflowOnly(); // only one popover open at a time
+        var open = !_filterPopoverEl.classList.contains('open');
+        _filterPopoverEl.classList.toggle('open', open);
+        _filterToggleEl.setAttribute('aria-expanded', String(open));
+      });
+      var actOpts = _filterPopoverEl.querySelectorAll('[data-filter-activity]');
+      for (var fa = 0; fa < actOpts.length; fa++) {
+        actOpts[fa].addEventListener('click', function () {
+          _filterActivity = this.getAttribute('data-filter-activity') || '';
+          _rerender();
+        });
+      }
+      var distOpts = _filterPopoverEl.querySelectorAll('[data-filter-dist]');
+      for (var fd = 0; fd < distOpts.length; fd++) {
+        distOpts[fd].addEventListener('click', function () {
+          _filterMaxDist = parseInt(this.getAttribute('data-filter-dist'), 10) || 0;
+          _rerender();
+        });
+      }
+      var filterClear = slotEl.querySelector('#sr-filter-clear');
+      if (filterClear) {
+        filterClear.addEventListener('click', function () {
+          _filterActivity = '';
+          _filterMaxDist = 0;
+          _rerender();
+        });
+      }
+    }
+
+    // ── ⋯ overflow actions menu ──
+    _overflowBtnEl = slotEl.querySelector('#sr-actions-overflow');
+    _overflowMenuEl = slotEl.querySelector('#sr-actions-overflow-menu');
+    if (_overflowBtnEl && _overflowMenuEl) {
+      _overflowBtnEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _closeFilterOnly(); // only one popover open at a time
+        var open = !_overflowMenuEl.classList.contains('open');
+        if (open) {
+          // Measure the menu while visible, then pin it with position:fixed
+          // so .sr-detail's overflow-y:auto scroll container never clips it.
+          _overflowMenuEl.classList.add('open');
+          var r = _overflowBtnEl.getBoundingClientRect();
+          var menuH = _overflowMenuEl.offsetHeight;
+          var menuW = _overflowMenuEl.offsetWidth;
+          _overflowMenuEl.classList.remove('open');
+          _overflowMenuEl.style.position = 'fixed';
+          _overflowMenuEl.style.top = (r.top - menuH - 8) + 'px';
+          _overflowMenuEl.style.left = (r.right - menuW) + 'px';
+        } else {
+          _overflowMenuEl.style.position = '';
+          _overflowMenuEl.style.top = '';
+          _overflowMenuEl.style.left = '';
+        }
+        _overflowMenuEl.classList.toggle('open', open);
+        _overflowBtnEl.setAttribute('aria-expanded', String(open));
+      });
+    }
+
+    // ── No-results: clear search + filters ──
+    var noResultsClear = slotEl.querySelector('#sr-no-results-clear');
+    if (noResultsClear) {
+      noResultsClear.addEventListener('click', function () {
+        _searchQuery = '';
+        _filterActivity = '';
+        _filterMaxDist = 0;
+        _rerender();
+      });
+    }
+
+    // ── Course row "Use →" quick-select ──
+    var useBtns = slotEl.querySelectorAll('.sr-course-use');
+    for (var ub = 0; ub < useBtns.length; ub++) {
+      useBtns[ub].addEventListener('click', function (e) {
+        e.stopPropagation();
+        _selectedRouteId = this.getAttribute('data-route-id');
+        _rerender();
+        _toast('✅ ' + _t('panel.savedRoutes.selected', 'Route selected'), 'success');
+      });
     }
 
     // ── Sort pills ──
@@ -692,12 +849,14 @@
           // so no window.MapPanel guard needed here.
           if (typeof window !== 'undefined' && window.globalRightInspector
             && typeof window.globalRightInspector.mountPanel === 'function') {
+            // fullscreen: true opens the Map FULL directly with the loaded
+            // route in edit mode (mirrors the designer route-edit ✎).
             window.globalRightInspector.mountPanel('map', {
               routeId: id,
               waypoints: route.waypoints || [],
               transportMode: route.transportMode || 'walk',
               routeFeature: route.routeFeature || null
-            }, { push: true });
+            }, { push: true, fullscreen: true });
           }
         }
         _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
@@ -1195,6 +1354,10 @@
     clearTimeout(_viewObserverTimer);
     _viewObserverTimer = null;
     _view = 'condensed';
+    _filterToggleEl = null;
+    _filterPopoverEl = null;
+    _overflowBtnEl = null;
+    _overflowMenuEl = null;
     _slotEl = null;
   }
 
@@ -1277,11 +1440,18 @@
   /* ═══════════════════════════════════════════════════════════════
      EXPORT
      ═══════════════════════════════════════════════════════════════ */
+  /** Return the raw saved-routes array (single source of truth for the
+   *  designer's light route picker — no second parser, same store). */
+  function getRoutes() {
+    return _loadRoutes();
+  }
+
   window.SavedRoutesPanel = {
     mount: mount,
     unmount: unmount,
     refresh: refresh,
     getContent: getContent,
+    getRoutes: getRoutes,
     saveRoute: saveRoute
   };
 })();

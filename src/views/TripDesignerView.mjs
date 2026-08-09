@@ -282,6 +282,50 @@ function tdRestorePresetsBannerState(canvasEl) {
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
+      <!-- Route bar: loads a saved route (fills the pills chain below) or,
+           once applied, becomes an informational chip with only a ✕ clear.
+           Sits ABOVE the pills so it reads top-down: route → its chain.
+           While a route is loaded the chain is hidden — the chip carries
+           the details (start → end point · stops · km). -->
+      <div class="td-route-bar" id="td-route-bar">
+        <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false">
+          <span class="td-route-ico" aria-hidden="true">🗺️</span>
+          <span data-i18n="designer.where.loadRoute">Load a route…</span>
+          <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">fills start · stops · end</span>
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
+        </button>
+        <div class="td-route-applied" id="td-route-applied" hidden>
+          <!-- Tapping the chip re-opens the saved-routes drawer so the user
+               can SWAP routes; the ✕ sibling clears the route. The info row
+               is a real <button> (native keyboard + focus); the clear is a
+               separate sibling control (no nested-interactive violation). -->
+          <div class="td-route-applied-row">
+            <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
+              <span class="td-route-ico" aria-hidden="true">🗺️</span>
+              <span class="td-route-name" id="td-route-name"></span>
+              <span class="td-route-meta" id="td-route-meta"></span>
+              <span class="td-route-check">✓ Route</span>
+            </button>
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
+          </div>
+          <div class="td-route-applied-detail">
+            <!-- Non-repeating stats under the chip: activity · stops · ascent.
+                 The start → end path is NOT shown here (it duplicates the
+                 route name when the name is auto-generated from waypoints;
+                 the map card's saved-route mode carries the path). Stats
+                 are hidden when zero so the row stays compact. Separators
+                 come from .td-route-stat + .td-route-stat::before, so a
+                 hidden stat never leaves a dangling dot. -->
+            <span class="td-route-stat" id="td-route-detail-act"></span>
+            <span class="td-route-stat" id="td-route-detail-stops"></span>
+            <span class="td-route-stat" id="td-route-detail-ascent"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
+      <div class="td-route-chain" id="td-route-chain">
+
       <div class="td-route-pills-row">
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
@@ -292,11 +336,14 @@ function tdRestorePresetsBannerState(canvasEl) {
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
           <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit starting point">✏️</button>
+          <!-- Chevron affordance: signals the pill opens the location picker
+               (aria-hidden — decorative, the pill is the real control). -->
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
-        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set destination location">
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
-          <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add destination (optional)</span>
+          <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
           <!-- Destination pill pencil edit affordance (mirrors the origin
                pill): hidden until the pill holds a value, then
                right-aligned; tapping it re-opens the destination location
@@ -304,6 +351,9 @@ function tdRestorePresetsBannerState(canvasEl) {
                nested interactive control (the pill itself is the keyboard
                + screen-reader control for the same action, Enter/Space). -->
           <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit destination">✏️</button>
+          <!-- Chevron affordance: signals the pill opens the location picker
+               (aria-hidden — decorative, the pill is the real control). -->
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
         </div>
       </div>
       <!-- Extra stops + the Add stop trigger. The wiring (tdWireAddStop →
@@ -316,6 +366,10 @@ function tdRestorePresetsBannerState(canvasEl) {
         <span class="td-add-stop-ico" aria-hidden="true">＋</span>
         <span data-i18n="designer.where.addStop">Add stop</span>
       </button>
+
+      </div><!-- /td-route-chain -->
+      <div class="td-stops-hint" data-i18n="designer.where.stopsHint">Stops go between start and end point.</div>
+
       <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
       <input type="hidden" id="td-origin" data-field="origin">
       <input type="hidden" id="td-dest" data-field="destination">
@@ -590,7 +644,24 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
     <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
   </div>
   <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
+    <!-- Real-map host (loaded-route mode): when the applied route's
+         waypoints carry lat/lon and Leaflet is loaded, a live tile map
+         with the full waypoint polyline + start/end markers is rendered
+         HERE (tdTryInitCanvasRouteMap). The SVG layer below is the
+         no-tiles / no-coords fallback — exactly one of them is visible
+         at a time. Hidden by default. -->
+    <div class="td-canvas-leaflet-host" id="td-canvas-leaflet-host" hidden></div>
     <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
+    <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
+         drawn from the applied route's waypoints (viewBox 0 0 100 100,
+         preserveAspectRatio="none" so it stretches to the card). Hidden
+         until a route is applied; tdRefreshCanvasMapPreview builds the
+         path from lat/lon bounds. -->
+    <svg class="td-map-route" id="td-canvas-map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
+      <path class="td-map-route-line" id="td-canvas-map-route-line" d="" />
+      <circle class="td-map-route-dot td-map-route-start" id="td-canvas-map-route-start" cx="0" cy="0" r="3" />
+      <circle class="td-map-route-dot td-map-route-end" id="td-canvas-map-route-end" cx="0" cy="0" r="3" />
+    </svg>
     <!-- Empty-state guidance: shown until an origin is set, then hidden.
          Explains what appears (route line, origin/destination pins) so the
          placeholder reads as a live preview waiting for input, not a
@@ -608,6 +679,22 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
     <div class="map-overlay">
       <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
       <span data-bind="canvas-map-coords">—</span>
+    </div>
+  </div>
+  <!-- Saved-route mode: when a route is applied, this card ALSO shows the
+       route's identity + stats under the map (name, activity, start → end
+       path, distance · duration · ascent · stops) — ONE card for both
+       surfaces instead of a separate Route details card (user request).
+       Filled by tdRefreshRouteDetailsCard; hidden until a route applies. -->
+  <div class="td-canvas-route-details" id="td-canvas-route-details" hidden>
+    <div class="td-route-details-name" id="td-route-details-name"></div>
+    <div class="td-route-details-act" id="td-route-details-act"></div>
+    <div class="td-route-details-path" id="td-route-details-path"></div>
+    <div class="td-route-details-grid">
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.distance">Distance</span><span class="rd-val" data-bind="rd-dist"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.duration">Duration</span><span class="rd-val" data-bind="rd-dur"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
+      <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.stops">Stops</span><span class="rd-val" data-bind="rd-stops"></span></div>
     </div>
   </div>
 </div>
@@ -754,6 +841,45 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
 `;
 
 
+// Route picker stage — the LIGHT saved-routes surface, mounted as a RIGHT
+// panel drawer (same shell as the Set Location / Custom Pack drawers), not
+// in the .td-canvas-side column (user request: "mount it on a right panel,
+// not on the sidebar"). It reads routes via window.SavedRoutesPanel.getRoutes()
+// (single source of truth — no second parser), renders a searchable list
+// with the same sparkline + activity badges as the panel, and offers:
+//   · per-row ✎ → open the route in the full MapPanel (drill-in, edit)
+//   · footer 'Use this route in this trip' → tdApplyRoute fills the WHERE
+//     chain (origin = first waypoint, stops = middle, end point = last)
+//   · '➕ Create a new route' → MapPanel newRoute drill-in; saving there
+//     persists via SavedRoutesPanel.saveRoute and re-appears here (fresh
+//     read on every open). Select + footer pattern per the mockup audit.
+// The .td-route-picker-card class is kept for the [hidden] display guard
+// (it must beat .td-picker-panel's display:flex).
+var ROUTE_PICKER_CANVAS_TEMPLATE = `
+<aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" hidden>
+  <header class="td-picker-head">
+    <span class="td-picker-title"><span aria-hidden="true">🗺️</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
+    <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria">✕</button>
+  </header>
+  <div class="td-picker-body td-route-picker-body">
+    <div class="td-route-search-wrap">
+      <span class="td-route-search-ico" aria-hidden="true">🔍</span>
+      <input type="text" class="td-route-search" id="td-route-search" placeholder="Search routes…" data-i18n-placeholder="designer.routePicker.searchPh" autocomplete="off" />
+    </div>
+    <div class="td-route-list" id="td-route-list" role="listbox" aria-label="Saved routes"></div>
+    <div class="td-route-picker-empty" id="td-route-picker-empty" hidden>
+      <span class="td-route-empty-ico" aria-hidden="true">📭</span>
+      <span class="td-route-empty-title" data-i18n="designer.routePicker.emptyTitle">No saved routes yet</span>
+      <span class="td-route-empty-desc" data-i18n="designer.routePicker.emptyDesc">Draw a route on the map and it will show up here.</span>
+    </div>
+    <div class="td-route-picker-footer">
+      <button type="button" class="td-route-create" id="td-route-create" data-i18n="designer.routePicker.create">➕ Create a new route</button>
+      <button type="button" class="td-route-use" id="td-route-use" disabled data-i18n="designer.routePicker.use">Use this route in this trip</button>
+    </div>
+  </div>
+</aside>
+`;
+
 var    TRIPDESIGNER_TEMPLATE =
       '<div class="tripdesigner-view" id="tripdesigner-view">' +
         '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>'
@@ -786,12 +912,17 @@ var    TRIPDESIGNER_TEMPLATE =
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
+        /* Trip Summary, Conditions Preview + Trip Map Preview. The map
+           card doubles as the route-details surface when a route is
+           applied (saved-route mode) — no separate Route details card
+           (user request). The PICKER itself is a right-panel drawer. */
         SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +
   '</div>' +
+  ROUTE_PICKER_CANVAS_TEMPLATE +
   LOCATION_PICKER_TEMPLATE +
   CUSTOM_PACK_PANEL_TEMPLATE;
 
@@ -1445,10 +1576,16 @@ function tdRefreshSectionPeeks(canvasEl, state) {
     el.textContent = (text || (optional ? '' : notSet));
   };
 
-  // Where — origin (+ destination when set).
+  // Where — origin (+ destination when set). A loaded route takes over
+  // the peek: the route name + stops read at a glance without expanding.
   var whereParts = [];
-  if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
-  if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
+  if (state.routeId && state.routeName) {
+    var rStops = Math.max(0, (state.destinations ? state.destinations.length : 0));
+    whereParts.push('🗺️ ' + state.routeName + (rStops > 0 ? ' · ' + rStops + ' stops' : ''));
+  } else {
+    if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
+    if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
+  }
   setText('[data-peek="where"]', whereParts.join(' '));
 
   // What — activity + intensity (custom uses the typed name).
@@ -2797,6 +2934,11 @@ function tdWireHeader(canvasEl) {
           destination: state.destination || '',
           destinationName: state.destinationName || '',
           destinations: state.destinations || [],
+          // Loaded-route reference (id + name) so ActiveTripView and the
+          // gear surfaces can attribute the trip to a saved route without
+          // re-reading the WHERE chain (which is hidden while loaded).
+          routeId: state.routeId || '',
+          routeName: state.routeName || '',
           activity: state.activity,
           intensity: state.intensity || '',
           // Custom activity sidecar fields — only meaningful when
@@ -3250,13 +3392,467 @@ function tdWireWhere(canvasEl) {
   if (!canvasEl) return;
   tdWireLocationPills(canvasEl);
   tdWireAddStop(canvasEl);
+  tdWireRouteBar(canvasEl);
   tdAutoDetectOrigin(canvasEl);
+}
+
+// ─── Saved-route loading (WHERE section) ─────────────────────────────────
+// The WHERE section's Route bar (mockup: trip_designer_where_route_pill_mockup.html)
+// loads a saved route into the trip: origin = first waypoint, stops =
+// middle waypoints, end point = last. While a route is loaded the pills
+// chain is hidden — the applied chip carries the details (start → end ·
+// stops · km) and the Route details card in .td-canvas-side confirms it.
+// The picker is a LIGHT list in the side column (user decision: NOT the
+// full SavedRoutesPanel mount) reading via window.SavedRoutesPanel.getRoutes()
+// with a localStorage fallback (same canonical td_saved_routes key) for
+// isolated test sandboxes. "Create a new route" and per-row ✎ escalate to
+// the full MapPanel via globalRightInspector.mountPanel (drill-in).
+
+/** Read the saved-routes store. Prefers the panel's public getRoutes()
+ *  (single source of truth, same parser); falls back to reading the
+ *  canonical td_saved_routes key directly (shape-identical) so the
+ *  designer works in contexts where the panel isn't mounted. */
+function tdReadSavedRoutes() {
+  if (typeof window !== 'undefined' && window.SavedRoutesPanel
+      && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+    try { return window.SavedRoutesPanel.getRoutes() || []; } catch (_) { return []; }
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem('td_saved_routes');
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    }
+  } catch (_) {}
+  return [];
+}
+
+/** Display label for a route waypoint — prefers the saved name, falls
+ *  back to compact coords (mirrors the location pills' display logic). */
+function tdRouteWaypointLabel(wp) {
+  if (!wp) return '';
+  if (wp.name && String(wp.name).trim() && !tdLooksLikeCoords(String(wp.name))) return String(wp.name).trim();
+  if (typeof wp.lat === 'number' && typeof wp.lon === 'number') {
+    return wp.lat.toFixed(3) + ', ' + wp.lon.toFixed(3);
+  }
+  return '';
+}
+
+/** Local activity meta for saved routes (SavedRoutesPanel keeps its own
+ *  private table; a tiny mirror avoids coupling the designer to it). */
+var TD_ROUTE_ACTIVITY_META = {
+  hiking:  { ico: '🥾', label: 'Hike' },
+  walking: { ico: '🚶', label: 'Walk' },
+  running: { ico: '🏃', label: 'Run' },
+  cycling: { ico: '🚴', label: 'Cycle' },
+  bike:    { ico: '🚴', label: 'Cycle' }
+};
+
+function tdRouteActivityMeta(act) {
+  return TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
+}
+
+/** Deterministic 10-bar sparkline seeded from the route id — mirrors
+ *  SavedRoutesPanel._buildSparkline so the light list looks like the
+ *  full panel. Pure string, no DOM side effects. */
+function tdBuildRouteSparkline(route) {
+  var seed = 0;
+  var id = (route && route.id) || '';
+  for (var s = 0; s < id.length; s++) seed += id.charCodeAt(s);
+  var bars = '';
+  for (var b = 0; b < 10; b++) {
+    seed = (seed * 9301 + 49297) % 233280;
+    bars += '<span class="td-route-spark-bar" style="height:' + (5 + (seed % 9)) + 'px"></span>';
+  }
+  return '<span class="td-route-spark" aria-hidden="true">' + bars + '</span>';
+}
+
+/** Build one picker row: icon + name + ✎ (open in map), meta line
+ *  (activity badge · distance · duration · stops), sparkline. */
+function tdBuildRouteRow(route) {
+  if (!route) return '';
+  var meta = tdRouteActivityMeta(route.activity);
+  var wps = route.waypoints || [];
+  var stops = Math.max(0, wps.length - 2);
+  var name = String(route.name || 'Untitled Route');
+  var dist = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+  var dur = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var escId = tdEscapeHtml(String(route.id || ''));
+  var escName = tdEscapeHtml(name);
+  return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
+    '<div class="td-route-row-top">' +
+      '<span class="td-route-row-ico" aria-hidden="true">' + meta.ico + '</span>' +
+      '<span class="td-route-row-name">' + escName + '</span>' +
+      '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '">✎</button>' +
+    '</div>' +
+    '<div class="td-route-row-meta">' +
+      '<span class="td-route-row-badge">' + meta.label + '</span>' +
+      '<span class="td-route-row-stat">' + dist + '</span>' +
+      '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+      '<span class="td-route-row-stat">' + dur + '</span>' +
+      '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+      '<span class="td-route-row-stat">' + stops + ' ' + tdResolveBadgeText('designer.routePicker.stops', 'stops') + '</span>' +
+    '</div>' +
+    tdBuildRouteSparkline(route) +
+  '</div>';
+}
+
+/** Render the light route list into the picker card, filtered by the
+ *  search query. Re-reads storage on EVERY render so routes created or
+ *  edited elsewhere always appear (fresh-read contract). */
+function tdRenderRouteList(canvasEl, query) {
+  if (!canvasEl) return;
+  var list = canvasEl.querySelector('#td-route-list');
+  var empty = canvasEl.querySelector('#td-route-picker-empty');
+  if (!list) return;
+  var routes = tdReadSavedRoutes();
+  query = (query || '').trim().toLowerCase();
+  var filtered = [];
+  for (var i = 0; i < routes.length; i++) {
+    var r = routes[i];
+    if (!query || String(r.name || '').toLowerCase().indexOf(query) !== -1) filtered.push(r);
+  }
+  if (filtered.length === 0) {
+    list.innerHTML = '';
+    if (empty) empty.hidden = false;
+    return;
+  }
+  if (empty) empty.hidden = true;
+  var html = '';
+  for (var j = 0; j < filtered.length; j++) html += tdBuildRouteRow(filtered[j]);
+  list.innerHTML = html;
+  tdMarkRouteSelected(canvasEl);
+}
+
+/** Highlight the currently selected row + enable the Use footer button. */
+function tdMarkRouteSelected(canvasEl) {
+  if (!canvasEl) return;
+  var rows = canvasEl.querySelectorAll('#td-route-list .td-route-row');
+  var sel = canvasEl._tdSelectedRouteId;
+  for (var i = 0; i < rows.length; i++) {
+    var on = rows[i].getAttribute('data-route-id') === sel;
+    rows[i].classList.toggle('selected', on);
+    rows[i].setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  var useBtn = canvasEl.querySelector('#td-route-use');
+  if (useBtn) useBtn.disabled = !sel;
+}
+
+/** Open the route picker RIGHT-PANEL drawer + render the list. Mirrors
+ *  tdOpenLocationPicker: unhide, force a reflow so the CSS transform
+ *  transition plays, then add .open (translateX(100%) → 0). Escape is
+ *  bound once and closes the drawer while it is open. */
+function tdOpenRoutePicker(canvasEl) {
+  if (!canvasEl) return;
+  var picker = canvasEl.querySelector('#td-route-picker');
+  if (!picker) return;
+  picker.hidden = false;
+  void picker.offsetWidth;
+  picker.classList.add('open');
+  var search = canvasEl.querySelector('#td-route-search');
+  if (search) {
+    search.value = '';
+    if (typeof search.focus === 'function') { try { search.focus(); } catch (_) {} }
+  }
+  tdRenderRouteList(canvasEl, '');
+  if (!_tdRoutePickerEscapeBound) {
+    _tdRoutePickerEscapeBound = true;
+    // Bound once for the page's lifetime; the closure keeps the designer's
+    // canvasEl. Safe here because the shell canvas NODE persists across
+    // designer remounts (innerHTML is swapped, the node is not), so the
+    // captured element stays the live drawer host. Mirrors the location
+    // picker's bound-once Escape pattern.
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        var p = canvasEl && canvasEl.querySelector ? canvasEl.querySelector('#td-route-picker') : null;
+        if (p && p.classList.contains('open')) tdCloseRoutePicker(canvasEl);
+      }
+    });
+  }
+}
+
+/** Close the route picker drawer (slide out, then hide after the
+ *  350ms transform transition — mirrors tdCloseLocationPicker). */
+function tdCloseRoutePicker(canvasEl) {
+  if (!canvasEl) return;
+  var picker = canvasEl.querySelector('#td-route-picker');
+  if (!picker) return;
+  picker.classList.remove('open');
+  setTimeout(function () {
+    if (picker && !picker.classList.contains('open')) picker.hidden = true;
+  }, 350);
+}
+
+/** Select a route row (click or Enter/Space). */
+function tdSelectRoute(canvasEl, id) {
+  if (!canvasEl || !id) return;
+  canvasEl._tdSelectedRouteId = id;
+  tdMarkRouteSelected(canvasEl);
+}
+
+/** Apply the selected route: fill origin/stops/end from its waypoints,
+ *  hide the pills chain, show the applied chip + Route details card, and
+ *  redraw the canvas map preview with the route. */
+function tdApplyRoute(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  var wps = route.waypoints || [];
+  if (wps.length === 0) return;
+  var state = tdGetState();
+  canvasEl._tdRoute = route;
+  if (state) {
+    state.routeId = route.id;
+    state.routeName = route.name || 'Untitled Route';
+  }
+  // Fill the chain from waypoints (origin → stops → end point).
+  tdSetField(canvasEl, 'origin', tdRouteWaypointLabel(wps[0]));
+  if (wps.length > 1) {
+    tdSetField(canvasEl, 'destination', tdRouteWaypointLabel(wps[wps.length - 1]));
+  } else {
+    // Single-waypoint route: never inherit a stale end point from an
+    // earlier route or manual entry.
+    tdSetField(canvasEl, 'destination', '');
+    if (state) state.destination = '';
+  }
+  // Middle waypoints → extra stops (dedupe the pill list first).
+  var extraContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraContainer) extraContainer.innerHTML = '';
+  if (state) state.destinations = [];
+  for (var i = 1; i < wps.length - 1; i++) {
+    tdAddExtraDestination(canvasEl);
+    tdSetField(canvasEl, 'destination-' + i, tdRouteWaypointLabel(wps[i]));
+    // Explicit state sync (belt-and-braces): tdSetField updates
+    // state.destinations via the hidden input; setting it directly here
+    // too keeps the array authoritative even where the input lookup is
+    // unavailable (test sandboxes without the dynamically-created input).
+    if (state && state.destinations) state.destinations[i - 1] = tdRouteWaypointLabel(wps[i]);
+  }
+  // Hide the pills chain + the stops micro-hint — the applied chip +
+  // the map card's saved-route mode carry the info.
+  var chain = canvasEl.querySelector('#td-route-chain');
+  if (chain) chain.hidden = true;
+  var trigger = canvasEl.querySelector('#td-route-open');
+  if (trigger) trigger.hidden = true;
+  var stopsHint = canvasEl.querySelector('.td-stops-hint');
+  if (stopsHint) stopsHint.hidden = true;
+  var applied = canvasEl.querySelector('#td-route-applied');
+  if (applied) applied.hidden = false;
+  tdRefreshRouteDetailsCard(canvasEl, route);
+  tdCloseRoutePicker(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+}
+
+/** Clear the applied route: restore the pills chain + Load trigger + stops
+ *  hint, hide the chip + the map card's saved-route details + map route
+ *  layer, drop route state. The chain values (origin/stops/end) stay —
+ *  they are the trip's data now. */
+function tdClearRoute(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  canvasEl._tdRoute = null;
+  canvasEl._tdSelectedRouteId = null;
+  if (state) {
+    state.routeId = '';
+    state.routeName = '';
+  }
+  var chain = canvasEl.querySelector('#td-route-chain');
+  if (chain) chain.hidden = false;
+  var trigger = canvasEl.querySelector('#td-route-open');
+  if (trigger) trigger.hidden = false;
+  var stopsHint = canvasEl.querySelector('.td-stops-hint');
+  if (stopsHint) stopsHint.hidden = false;
+  var applied = canvasEl.querySelector('#td-route-applied');
+  if (applied) applied.hidden = true;
+  var details = canvasEl.querySelector('#td-canvas-route-details');
+  if (details) details.hidden = true;
+  var routeSvg = canvasEl.querySelector('#td-canvas-map-route');
+  if (routeSvg) routeSvg.hidden = true;
+  tdCloseRoutePicker(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+}
+
+/** Fill the applied-route surfaces from the applied route: (1) the applied
+ *  chip in the WHERE section (name · meta · start → end path — previously
+ *  never filled) and (2) the Trip Map Preview card's saved-route mode
+ *  (name, activity badge, start → end path, distance · duration · ascent
+ *  · stops) — ONE map card for both surfaces (user request). */
+function tdRefreshRouteDetailsCard(canvasEl, route) {
+  if (!canvasEl || !route) return;
+  var meta = tdRouteActivityMeta(route.activity);
+  var wps = route.waypoints || [];
+  var stops = Math.max(0, wps.length - 2);
+  var distTxt = ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km';
+  var durTxt = (typeof route.duration === 'number' && !isNaN(route.duration)) ? tdFormatDuration(route.duration) : '—';
+  var startLabel = wps.length ? tdRouteWaypointLabel(wps[0]) : '';
+  var endLabel = wps.length >= 2 ? tdRouteWaypointLabel(wps[wps.length - 1]) : '';
+  var set = function (root, sel, txt) {
+    var el = root.querySelector(sel);
+    if (el) el.textContent = txt;
+  };
+  // (1) WHERE applied chip — name + meta (dist · dur) + non-repeating
+  //     stats (activity · stops · ascent). The start → end path is NOT
+  //     repeated here: when the route name is auto-generated from the
+  //     waypoints it already reads "Waypoint 1 → Waypoint 2". The path
+  //     lives in the map card's saved-route mode. Zero stats hide (the
+  //     separator is a sibling ::before, so a hidden stat drops its dot).
+  var chip = canvasEl.querySelector('#td-route-applied');
+  if (chip) {
+    set(chip, '#td-route-name', route.name || 'Untitled Route');
+    set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
+    var actEl = chip.querySelector('#td-route-detail-act');
+    if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
+    var stopsEl = chip.querySelector('#td-route-detail-stops');
+    if (stopsEl) {
+      stopsEl.textContent = stops > 0 ? (String(stops) + (stops === 1 ? ' stop' : ' stops')) : '';
+      stopsEl.hidden = stops <= 0;
+    }
+    var ascentTxt = ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m';
+    var ascentEl = chip.querySelector('#td-route-detail-ascent');
+    if (ascentEl) {
+      ascentEl.textContent = ascentTxt;
+      ascentEl.hidden = ascentTxt === '0 m';
+    }
+  }
+  // (2) Map card saved-route mode.
+  var details = canvasEl.querySelector('#td-canvas-route-details');
+  if (!details) return;
+  details.hidden = false;
+  set(details, '#td-route-details-name', route.name || 'Untitled Route');
+  set(details, '#td-route-details-act', meta.ico + ' ' + meta.label);
+  set(details, '#td-route-details-path',
+    (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
+  set(details, '[data-bind="rd-dist"]', distTxt);
+  set(details, '[data-bind="rd-dur"]', durTxt);
+  set(details, '[data-bind="rd-ascent"]', ((typeof route.ascent === 'number' && !isNaN(route.ascent)) ? route.ascent : 0) + ' m');
+  set(details, '[data-bind="rd-stops"]', String(stops));
+}
+
+/** Escalate a route to the full MapPanel for editing (drill-in). Opens the
+ *  sheet FULL directly with the loaded route in edit mode: opts.fullscreen
+ *  forces the .rail-sheet-wrapper.fullscreen class (MapPanel syncs its
+ *  view from it at mount), so the user lands in the full editor with the
+ *  route's waypoints loaded, not a condensed preview. goBack() restores
+ *  the pre-push fullscreen state from the nav stack. */
+function tdOpenRouteInMap(canvasEl, route) {
+  if (!route || typeof window === 'undefined') return;
+  if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+    try {
+      window.globalRightInspector.mountPanel('map', {
+        routeId: route.id,
+        routeName: route.name || '',
+        waypoints: route.waypoints || [],
+        transportMode: route.transportMode || 'walk',
+        routeFeature: route.routeFeature || null
+      }, { push: true, fullscreen: true });
+    } catch (_) {}
+  }
+}
+
+/** Escalate to a fresh MapPanel draw (new-route drill-in). Saving there
+ *  persists via SavedRoutesPanel.saveRoute; the light list re-reads on
+ *  next open (fresh-read contract). */
+function tdCreateNewRoute(canvasEl) {
+  if (typeof window === 'undefined') return;
+  if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+    try {
+      window.globalRightInspector.mountPanel('map', {
+        newRoute: true,
+        waypoints: [],
+        transportMode: 'walk'
+      }, { push: true });
+    } catch (_) {}
+  }
+}
+
+/** Wire the WHERE Route bar: Load trigger, applied-chip clear, picker
+ *  card (back / search / list select+edit / Use / Create). */
+function tdWireRouteBar(canvasEl) {
+  if (!canvasEl) return;
+  var openBtn = canvasEl.querySelector('#td-route-open');
+  if (openBtn) {
+    openBtn.addEventListener('click', function () {
+      tdOpenRoutePicker(canvasEl);
+    });
+  }
+  // Tapping the applied chip re-opens the saved-routes drawer (swap
+  // routes); the ✕ sibling stays the clear affordance.
+  var appliedBtn = canvasEl.querySelector('#td-route-applied-btn');
+  if (appliedBtn) {
+    appliedBtn.addEventListener('click', function () {
+      tdOpenRoutePicker(canvasEl);
+    });
+  }
+  var clearBtn = canvasEl.querySelector('#td-route-clear');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      tdClearRoute(canvasEl);
+    });
+  }
+  var backBtn = canvasEl.querySelector('#td-route-picker-back');
+  if (backBtn) {
+    backBtn.addEventListener('click', function () {
+      tdCloseRoutePicker(canvasEl);
+    });
+  }
+  var search = canvasEl.querySelector('#td-route-search');
+  if (search) {
+    search.addEventListener('input', function () {
+      tdRenderRouteList(canvasEl, search.value);
+    });
+  }
+  var list = canvasEl.querySelector('#td-route-list');
+  if (list) {
+    list.addEventListener('click', function (e) {
+      var editBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row-edit') : null;
+      var row = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row') : null;
+      if (editBtn && row) {
+        e.stopPropagation();
+        var rid = row.getAttribute('data-route-id');
+        var routes = tdReadSavedRoutes();
+        for (var i = 0; i < routes.length; i++) {
+          if (String(routes[i].id) === rid) { tdOpenRouteInMap(canvasEl, routes[i]); break; }
+        }
+        return;
+      }
+      if (row) tdSelectRoute(canvasEl, row.getAttribute('data-route-id'));
+    });
+    list.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var row = e.target && typeof e.target.closest === 'function' ? e.target.closest('.td-route-row') : null;
+      if (!row) return;
+      e.preventDefault();
+      tdSelectRoute(canvasEl, row.getAttribute('data-route-id'));
+    });
+  }
+  var useBtn = canvasEl.querySelector('#td-route-use');
+  if (useBtn) {
+    useBtn.addEventListener('click', function () {
+      var routes = tdReadSavedRoutes();
+      var selId = canvasEl._tdSelectedRouteId;
+      for (var i = 0; i < routes.length; i++) {
+        if (String(routes[i].id) === selId) { tdApplyRoute(canvasEl, routes[i]); return; }
+      }
+    });
+  }
+  var createBtn = canvasEl.querySelector('#td-route-create');
+  if (createBtn) {
+    createBtn.addEventListener('click', function () {
+      tdCreateNewRoute(canvasEl);
+    });
+  }
 }
 
 // ─── Location picker panel ──────────────────────────────────────────────
 var _tdPickerField = null;
 var _tdPickerApi = null;
 var _tdPickerEscapeBound = false;
+var _tdRoutePickerEscapeBound = false;
 
 /**
  * The drawer shell (LOCATION_PICKER_TEMPLATE) is empty; each open renders
@@ -5455,23 +6051,23 @@ function tdHeroChipForField(field) {
 
 /** Flash the elements reflecting `fields` as ONE synchronized pass:
  *  everything already flashing is stopped and cleared first, then every
- *  target starts its pulse together — so the summary rows, hero chips and
- *  preview segments never drift out of phase. scope: 'persistent'
- *  (summary rows + hero chip text — nodes updated in place, flash
+ *  target starts its pulse together — so the hero chips and preview
+ *  segments never drift out of phase. The Trip Summary rows are NOT part
+ *  of the flash set (user request: no amber glow on the summary card).
+ *  scope: 'persistent' (hero chip text — nodes updated in place, flash
  *  survives), 'preview' (the trip-preview segment — re-rendered on the
  *  debounced refresh, so it pulses after the fresh nodes exist), or
- *  'all' (rows + hero + preview — used when the preview re-renders so
- *  the whole set restarts in lock-step). */
+ *  'all' (hero + preview — used when the preview re-renders so the
+ *  whole set restarts in lock-step). */
 function tdFlashElementSet(canvasEl, fields, scope) {
   if (!canvasEl) return;
   var targets = [];
   for (var i = 0; i < fields.length; i++) {
     var field = fields[i];
     if (scope !== 'preview') {
-      // Summary rows — inspector-side and canvas-side mirrors share the class.
-      var rows = canvasEl.querySelectorAll('.td-insp-summary-row[data-field="' + field + '"]');
-      for (var r = 0; r < rows.length; r++) targets.push(rows[r]);
-      // Hero chip text (only chips that exist for this field).
+      // Hero chip text (only chips that exist for this field). The Trip
+      // Summary rows do NOT flash — user request: no amber glow on the
+      // summary card (the hero chips + preview sentence keep the signal).
       var heroChip = tdHeroChipForField(field);
       if (heroChip) {
         var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .td-hero-chip-txt');
@@ -5757,18 +6353,37 @@ function tdRefreshCompletion(canvasEl, state) {
         secEl.classList.toggle('td-sec-missing', !on);
       }
       const attentionOn = !!(secEl && secEl.classList && secEl.classList.contains('td-sec-needs-attention'));
+      let badgeText = '';
       if (attentionOn) {
-        badge.textContent = tdResolveBadgeText('designer.badge.required', 'Required');
+        badgeText = tdResolveBadgeText('designer.badge.required', 'Required');
       } else if (sec === 'who') {
         // Section 3 (Who) partial state: crew count shown once selected.
         const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
-        badge.textContent = count > 0 ? ('✓ ' + count + ' selected') : 'Set';
+        badgeText = count > 0 ? ('✓ ' + count + ' selected') : '';
+      } else if (sec === 'where' && state.routeId) {
+        // Loaded route: the chain is hidden, so the badge reads "✓ Route"
+        // (the route fills origin + stops + end point together).
+        badgeText = tdResolveBadgeText('designer.where.badge.route', '✓ Route');
       } else if (sec === 'where' && on && !filled.destination) {
-        badge.textContent = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
-      } else {
-        badge.textContent = on ? '✓ Set' : 'Set';
+        badgeText = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
+      } else if (on) {
+        badgeText = '✓ Set';
       }
+      // User request: a section with NO data must not carry a fake "Set"
+      // badge — empty badges are hidden entirely (the peek + red accent
+      // bar already signal "pending").
+      badge.textContent = badgeText;
+      badge.style.display = badgeText ? '' : 'none';
     }
+  }
+  // Details (optional) badge — only shows once something is entered.
+  const detailsBadge = canvasEl.querySelector('[data-badge="details"]');
+  if (detailsBadge) {
+    const hasDetails = !!(state.tripName || state.notes
+      || (state.distance != null && String(state.distance).length > 0));
+    detailsBadge.textContent = hasDetails ? '✓ Set' : '';
+    detailsBadge.style.display = hasDetails ? '' : 'none';
+    detailsBadge.classList.toggle('complete', hasDetails);
   }
   // Progress bar + count.
   const complete = tdRequiredComplete(state);
@@ -5948,23 +6563,83 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
   var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
   var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
   var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
+  // Loaded-route layer: a normalized SVG polyline + start/end dots drawn
+  // from the applied route's waypoints (viewBox 0 0 100 100). Hidden until
+  // a route is applied; the empty-state layer hides too (origin is set).
+  var routeSvg = mapCard.querySelector('#td-canvas-map-route');
+  var routeLine = mapCard.querySelector('#td-canvas-map-route-line');
+  var routeStart = mapCard.querySelector('#td-canvas-map-route-start');
+  var routeEnd = mapCard.querySelector('#td-canvas-map-route-end');
+  var route = canvasEl._tdRoute;
+  var routePts = route && Array.isArray(route.waypoints) && route.waypoints.length >= 2
+    ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
+    : [];
+  // Loaded-route mode prefers a REAL tile map (full waypoint polyline +
+  // start/end markers via tdTryInitCanvasRouteMap); the SVG layer below is
+  // only the no-tiles / no-coords fallback. Teardown for the no-route case
+  // happens inside the same helper (route null → host hidden, map removed).
+  var liveMap = tdTryInitCanvasRouteMap(canvasEl, route);
+  if (route && routePts.length >= 2) {
+    if (liveMap) {
+      // Real map showing — hide the SVG fallback layer (the map's own
+      // 📍/🏁 markers carry the start/end role). The decorative pin is
+      // hidden below for BOTH branches: the SVG dots replace it in the
+      // fallback, and applying a route after a manual origin set must
+      // never leave it overlapping the route line.
+      if (routeSvg) routeSvg.hidden = true;
+    } else {
+      // Normalize waypoints into the 100×100 viewBox with a small inset pad.
+      var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+      for (var wi = 0; wi < routePts.length; wi++) {
+        if (routePts[wi].lat < minLat) minLat = routePts[wi].lat;
+        if (routePts[wi].lat > maxLat) maxLat = routePts[wi].lat;
+        if (routePts[wi].lon < minLon) minLon = routePts[wi].lon;
+        if (routePts[wi].lon > maxLon) maxLon = routePts[wi].lon;
+      }
+      var spanLat = (maxLat - minLat) || 0.0001;
+      var spanLon = (maxLon - minLon) || 0.0001;
+      var pad = 10;
+      var d = '';
+      var startXY = null;
+      var endXY = null;
+      for (var wj = 0; wj < routePts.length; wj++) {
+        var x = pad + ((routePts[wj].lon - minLon) / spanLon) * (100 - pad * 2);
+        var y = pad + ((maxLat - routePts[wj].lat) / spanLat) * (100 - pad * 2); // lat up = y down
+        d += (wj === 0 ? 'M' : ' L') + x.toFixed(2) + ' ' + y.toFixed(2);
+        if (wj === 0) startXY = { x: x, y: y };
+        if (wj === routePts.length - 1) endXY = { x: x, y: y };
+      }
+      if (routeLine) routeLine.setAttribute('d', d);
+      if (routeStart && startXY) { routeStart.setAttribute('cx', startXY.x); routeStart.setAttribute('cy', startXY.y); }
+      if (routeEnd && endXY) { routeEnd.setAttribute('cx', endXY.x); routeEnd.setAttribute('cy', endXY.y); }
+      if (routeSvg) routeSvg.hidden = false;
+    }
+    var stops = Math.max(0, route.waypoints.length - 2);
+    var routeName = String(route.name || 'Route');
+    if (pill) pill.textContent = '🗺️ ' + (routeName.length > 16 ? routeName.substring(0, 15) + '…' : routeName);
+    if (pin) pin.style.display = 'none';
+    if (coords) coords.textContent = stops + ' stops · ' + ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0') + ' km';
+    if (hint) hint.textContent = routeName;
+  } else {
+    if (routeSvg) routeSvg.hidden = true;
+    if (state.origin) {
+      var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
+      if (pill) pill.textContent = '📍 ' + shortOrigin;
+      if (pin) pin.style.display = 'flex';
+      if (coords) coords.textContent = state.origin;
+      if (hint) hint.textContent = state.origin;
+    } else {
+      if (pill) pill.textContent = tdResolveBadgeText('designer.canvas.map.pill.set', '⏳ Set origin');
+      if (pin) pin.style.display = 'none';
+      if (coords) coords.textContent = '—';
+      if (hint) hint.textContent = tdResolveBadgeText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
+    }
+  }
   // Empty-state guidance layer — visible only until an origin is set, so
   // the placeholder explains what the map will show (route, pins) instead
   // of looking broken.
   var empty = mapCard.querySelector('#td-canvas-map-empty');
   if (empty) empty.hidden = !!state.origin;
-  if (state.origin) {
-    var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
-    if (pill) pill.textContent = '📍 ' + shortOrigin;
-    if (pin) pin.style.display = 'flex';
-    if (coords) coords.textContent = state.origin;
-    if (hint) hint.textContent = state.origin;
-  } else {
-    if (pill) pill.textContent = tdResolveBadgeText('designer.canvas.map.pill.set', '⏳ Set origin');
-    if (pin) pin.style.display = 'none';
-    if (coords) coords.textContent = '—';
-    if (hint) hint.textContent = tdResolveBadgeText('designer.canvas.map.hint', 'Set your origin to see your trip on the map.');
-  }
 }
 
 /**
@@ -7466,6 +8141,82 @@ function tdTryInitLeafletMap(rootEl, state) {
     mapContainer._leafletMarker = marker;
   } catch (_) { /* Leaflet may not be loaded — best-effort */ }
 }
+
+/** Loaded-route mode for the CANVAS-side Trip Map Preview card
+ *  (#td-canvas-leaflet-host). When the applied route's waypoints carry
+ *  lat/lon and Leaflet is loaded, renders a REAL tile map with the full
+ *  waypoint polyline + start/end markers fitted to bounds — the SVG layer
+ *  is only the no-tiles fallback. Teardown (no route / <2 coordinate
+ *  waypoints / no Leaflet): hides the host and destroys any live map so
+ *  the decorative overlay returns. Returns true when a live map is
+ *  showing (caller then hides the SVG), false otherwise. */
+function tdTryInitCanvasRouteMap(canvasEl, route) {
+  if (!canvasEl || typeof window === 'undefined' || !window.L) return false;
+  var cont = canvasEl.querySelector('#td-canvas-map-card .td-insp-map');
+  if (!cont) return false;
+  // Any container-level map (created by tdTryInitLeafletMap on a coord
+  // origin) must die on every call — the host map is the single live
+  // map for loaded-route mode, otherwise two tile layers stack.
+  if (cont._leafletMap) {
+    try { cont._leafletMap.remove(); } catch (_) {}
+    cont._leafletMap = null;
+    cont._leafletMarker = null;
+  }
+  var host = canvasEl.querySelector('#td-canvas-leaflet-host');
+  if (!host) {
+    // Edge case: a prior coord-origin init wiped the container children.
+    // Re-create the host as the first child.
+    host = document.createElement('div');
+    host.className = 'td-canvas-leaflet-host';
+    host.id = 'td-canvas-leaflet-host';
+    host.hidden = true;
+    cont.insertBefore(host, cont.firstChild);
+  }
+  var routePts = route && Array.isArray(route.waypoints)
+    ? route.waypoints.filter(function (w) { return w && typeof w.lat === 'number' && typeof w.lon === 'number'; })
+    : [];
+  // Teardown — nothing to preview (no route, <2 coordinate waypoints).
+  if (routePts.length < 2) {
+    if (host._tdLeafletMap) {
+      try { host._tdLeafletMap.remove(); } catch (_) {}
+      host._tdLeafletMap = null;
+      host._tdLeafletPolyline = null;
+      host._tdLeafletMarkers = null;
+    }
+    host.hidden = true;
+    return false;
+  }
+  var latlngs = routePts.map(function (w) { return [w.lat, w.lon]; });
+  try {
+    if (!host._tdLeafletMap) {
+      host.hidden = false;
+      var map = window.L.map(host, {
+        zoomControl: false, attributionControl: true, dragging: false,
+        scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+        keyboard: false, tap: false, touchZoom: false
+      });
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+      var poly = window.L.polyline(latlngs, { color: '#06b6d4', weight: 3, opacity: 0.9 }).addTo(map);
+      var startM = window.L.marker(latlngs[0], {
+        icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
+      }).addTo(map);
+      var endM = window.L.marker(latlngs[latlngs.length - 1], {
+        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
+      }).addTo(map);
+      host._tdLeafletMap = map;
+      host._tdLeafletPolyline = poly;
+      host._tdLeafletMarkers = [startM, endM];
+    } else {
+      // Update the existing map in place (route swap).
+      host.hidden = false;
+      host._tdLeafletPolyline.setLatLngs(latlngs);
+      host._tdLeafletMarkers[0].setLatLng(latlngs[0]);
+      host._tdLeafletMarkers[1].setLatLng(latlngs[latlngs.length - 1]);
+    }
+    host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: [24, 24] });
+    return true;
+  } catch (_) { /* Leaflet may not be loaded — best-effort */ return false; }
+}
 // Best-effort probe for an OpenWeather API key (mirrors DashboardView's
 // globalHasOpenWeatherKey so the status strip's apikey chip is coherent).
 function tdHasOpenWeatherKey() {
@@ -7669,6 +8420,10 @@ var RESET_CONFIRM_WINDOW_MS = 4000;
 function resetDraft(canvasEl) {
   if (!canvasEl) return;
   if (typeof window !== 'undefined') window.__tdIsMounted = false;
+  // Reset is a blank slate — the loaded route (if any) clears too: chip,
+  // details card, map route layer, and route state all reset, and the
+  // pills chain + Load trigger come back.
+  if (typeof tdClearRoute === 'function') tdClearRoute(canvasEl);
   tdClearForm(canvasEl);
   try { localStorage.removeItem(DESIGNER_DRAFT_KEY); } catch (err) { console.warn('[TripDesignerView.resetDraft] localStorage.removeItem threw:', err); }
   if (typeof tdGetState === 'function') {
@@ -8075,6 +8830,15 @@ function globalUnmountTripDesignerView(canvasEl) {
         mapContainers[mi]._leafletMap = null;
         mapContainers[mi]._leafletMarker = null;
       }
+    }
+    // Loaded-route host map (canvas-side real preview) lives on the host
+    // element, not the .td-insp-map container — destroy it too.
+    var routeHost = canvasEl.querySelector('#td-canvas-leaflet-host');
+    if (routeHost && routeHost._tdLeafletMap) {
+      routeHost._tdLeafletMap.remove();
+      routeHost._tdLeafletMap = null;
+      routeHost._tdLeafletPolyline = null;
+      routeHost._tdLeafletMarkers = null;
     }
   } catch (_) {}
   // P3.2: Close the inspector when the view unmounts.

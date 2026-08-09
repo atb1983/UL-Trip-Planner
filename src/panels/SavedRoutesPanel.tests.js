@@ -146,6 +146,80 @@ async function runTests() {
       'map canvas keeps its dark tile background outside the reskin');
   });
 
+  await tester.group('SavedRoutesPanel: v2 mockup port — canonical ul-cta + filters + overflow', (t) => {
+    // Markup: header New Route uses the canonical primary CTA (id kept).
+    t.assert(/class="ul-cta ul-cta--primary" id="sr-new-btn"/.test(mjsSrc),
+      'header New Route button uses canonical ul-cta--primary (id sr-new-btn kept)');
+    t.assert(/class="ul-cta ul-cta--solid sr-empty-cta"/.test(mjsSrc),
+      'empty-state CTA uses canonical ul-cta--solid');
+    // Filter popover: toggle + activity/distance chips.
+    t.assert(/id="sr-filter-toggle"/.test(mjsSrc) && /id="sr-filter-popover"/.test(mjsSrc),
+      'filter toggle + popover markup present');
+    t.assert(/data-filter-activity="hiking"/.test(mjsSrc) && /data-filter-dist="10"/.test(mjsSrc),
+      'activity + distance filter chips present');
+    t.assert(/id="sr-filter-clear"/.test(mjsSrc),
+      'clear-filters button present in popover');
+    // Overflow menu consolidates Duplicate / Export / Delete.
+    t.assert(/id="sr-actions-overflow"/.test(mjsSrc) && /sr-actions-overflow-menu/.test(mjsSrc),
+      '⋯ overflow menu present');
+    t.assert(/sr-overflow-danger/.test(mjsSrc),
+      'delete action is danger-tinted inside the overflow menu');
+    t.assert(/id="sr-edit-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
+      'Edit + Plan Trip remain visible top-level actions');
+    t.assert(/ul-cta ul-cta--ghost/.test(mjsSrc),
+      'overflow menu items use canonical ghost CTAs');
+    // Intensity pill replaces difficulty dots.
+    t.assert(/function _buildIntensity/.test(mjsSrc) && /sr-intensity/.test(mjsSrc),
+      '⚡ intensity pill builder + markup present');
+    t.assert(!/sr-difficulty/.test(mjsSrc) && !/_buildDifficulty/.test(mjsSrc),
+      'difficulty dots removed from panel');
+    // Row "Use →" quick-select + no-results clear search.
+    t.assert(/sr-course-use/.test(mjsSrc),
+      'per-row Use → quick-select button present');
+    t.assert(/id="sr-no-results-clear"/.test(mjsSrc),
+      'no-results clear-search button present');
+    t.assert(!/sr-search-go/.test(mjsSrc),
+      'redundant GO button removed (search is live + filter toggle added)');
+    t.assert(!/class="sr-btn/.test(mjsSrc),
+      'no legacy sr-btn classes remain in markup');
+    // Nested-interactive a11y: the course row must NOT keep role="button" +
+    // tabindex now that it contains the real Use button (sole keyboard control).
+    t.assert(!/sr-course-item" data-route-id[^"]*" tabindex="0" role="button"/.test(mjsSrc),
+      'course row dropped role=button + tabindex (no nested interactive)');
+    // Popover contract: module-scope dismissal handlers + .open class toggle.
+    t.assert(/function _closePopovers/.test(mjsSrc) && /function _onDocClick/.test(mjsSrc)
+      && /function _onDocKey/.test(mjsSrc),
+      'module-scope outside-click + Escape dismissal handlers present');
+    t.assert(/classList\.toggle\('open', open\)/.test(mjsSrc),
+      'popover/menu visibility toggled via .open class');
+    t.assert(/style\.position = 'fixed'/.test(mjsSrc),
+      'overflow menu pinned with position:fixed (never clipped by .sr-detail scroll)');
+
+    const cssSrc2 = fs.readFileSync(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-filter-popover \{/.test(cssSrc2) && /\.sr-popover-option\.active/.test(cssSrc2),
+      'filter popover styles present');
+    t.assert(/\.sr-actions-overflow-menu \{/.test(cssSrc2) && /\.sr-overflow-danger/.test(cssSrc2),
+      'overflow menu styles present');
+    t.assert(/\.sr-intensity\.easy/.test(cssSrc2) && /\.sr-intensity\.strenuous/.test(cssSrc2),
+      'intensity pill color grading present (easy/strenuous)');
+    t.assert(/srRecentPulse/.test(cssSrc2),
+      'recency pulse keyframes present');
+    t.assert(/\.sr-course-use/.test(cssSrc2),
+      'Use → reveal-button styles present');
+    t.assert(!/\.sr-btn\b/.test(cssSrc2) && !/sr-new-btn/.test(cssSrc2),
+      'dead sr-btn / sr-new-btn CSS removed');
+    t.assert(!/sr-difficulty/.test(cssSrc2),
+      'difficulty-dot CSS removed');
+
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.filter': 'Filters'/.test(i18nSrc) && /'panel\.savedRoutes\.filter': 'Filtros'/.test(i18nSrc),
+      'filter i18n key in EN + ES');
+    t.assert(/'panel\.savedRoutes\.intensity\.easy': 'Easy'/.test(i18nSrc) && /'panel\.savedRoutes\.intensity\.easy': 'Suave'/.test(i18nSrc),
+      'intensity.easy i18n key in EN + ES');
+    t.assert(/'panel\.savedRoutes\.moreActions'/.test(i18nSrc) && /'panel\.savedRoutes\.selected'/.test(i18nSrc),
+      'moreActions + selected i18n keys present');
+  });
+
   await tester.group('saveRoute persists the route to localStorage', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

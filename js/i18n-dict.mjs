@@ -1228,6 +1228,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.discardTitle': 'Discard route?',
     'panel.savedRoutes.discardMsg': 'You have waypoints placed. Discard them?',
     'panel.savedRoutes.discardConfirm': 'Discard',
+    // v2 mockup port — canonical ul-cta actions + filters + intensity
+    'panel.savedRoutes.filter': 'Filters',
+    'panel.savedRoutes.clearFilters': 'Clear filters',
+    'panel.savedRoutes.clearSearch': 'Clear search',
+    'panel.savedRoutes.any': 'Any',
+    'panel.savedRoutes.moreActions': 'More actions',
+    'panel.savedRoutes.use': 'Use',
+    'panel.savedRoutes.selected': 'Route selected',
+    'panel.savedRoutes.intensity.easy': 'Easy',
+    'panel.savedRoutes.intensity.moderate': 'Moderate',
+    'panel.savedRoutes.intensity.strenuous': 'Strenuous',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -2412,6 +2423,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.discardTitle': '¿Descartar ruta?',
     'panel.savedRoutes.discardMsg': 'Tienes waypoints colocados. ¿Descartarlos?',
     'panel.savedRoutes.discardConfirm': 'Descartar',
+    // v2 mockup port — canonical ul-cta actions + filters + intensity
+    'panel.savedRoutes.filter': 'Filtros',
+    'panel.savedRoutes.clearFilters': 'Limpiar filtros',
+    'panel.savedRoutes.clearSearch': 'Borrar búsqueda',
+    'panel.savedRoutes.any': 'Cualquiera',
+    'panel.savedRoutes.moreActions': 'Más acciones',
+    'panel.savedRoutes.use': 'Usar',
+    'panel.savedRoutes.selected': 'Ruta seleccionada',
+    'panel.savedRoutes.intensity.easy': 'Suave',
+    'panel.savedRoutes.intensity.moderate': 'Moderada',
+    'panel.savedRoutes.intensity.strenuous': 'Exigente',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

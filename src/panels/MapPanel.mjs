@@ -84,6 +84,8 @@
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
   var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
+  var _editRouteId = null;         // saved-route id being edited (designer/SavedRoutes drill-in) — save overrides it
+  var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _elevVB = { W: 800, H: 130, padX: 24, padY: 22 };  // elevation chart viewBox constants (shared)
   var _routeElevCoords = null;   // cached full ORS geometry [lon,lat,elev] for detailed profile
@@ -244,7 +246,7 @@
 
       // Create Trip — pinned to sidebar bottom (sibling of sidebar-content, NOT child)
       + '<div class="mp-actions-pin">'
-      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="' + (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip') + '">' + (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route') + '</button>'
+      + '<button type="button" class="mp-btn-primary" id="mp-create-trip-btn" data-i18n="' + ((_newRouteMode || _editRouteId) ? 'panel.map.saveRoute' : 'panel.map.createTrip') + '">' + ((_newRouteMode || _editRouteId) ? '💾 Save Route' : '🚀 Create Trip from Route') + '</button>'
       + '</div>'
 
       + '</div>' // .mp-sidebar
@@ -748,6 +750,9 @@
       _routeFeature = null;
       _routeElevCoords = null;
       _routeLoadFromProps = false;
+      // Not an edit drill-in — a later "draw + save" must create a NEW route.
+      _editRouteId = null;
+      _editRouteName = '';
     }
     if (_readOnlyMode) {
       // A viewer mount must never inherit a previous editable route from the
@@ -759,6 +764,8 @@
       _lastTransportMode = '';
       _pendingWaypoint = null;
       _clearPendingMarker();
+      _editRouteId = null;
+      _editRouteName = '';
       if (props && Array.isArray(props.waypoints)) {
         for (var ri = 0; ri < props.waypoints.length; ri++) {
           var readOnlyWp = props.waypoints[ri];
@@ -781,7 +788,14 @@
       _lastTransportMode = (props && props.transportMode) || 'walk';
       _pendingWaypoint = null;
       _clearPendingMarker();
+      _editRouteId = null;
+      _editRouteName = '';
     } else if (props && Array.isArray(props.waypoints) && props.waypoints.length) {
+      // Editable drill-in (SavedRoutesPanel / designer route picker): keep
+      // the route's id + name so a later save OVERRIDES the saved route
+      // instead of creating a duplicate (single source of truth).
+      _editRouteId = props.routeId ? String(props.routeId) : null;
+      _editRouteName = props.routeName ? String(props.routeName) : '';
       _routeLoadFromProps = true;
       var _wps = [];
       for (var wi = 0; wi < props.waypoints.length; wi++) {
@@ -1449,7 +1463,12 @@
           var transport = _lastTransportMode || 'walk';
           var activity = transport === 'cycle' ? 'cycling' : (transport === 'car' || transport === 'bus' ? 'walking' : 'hiking');
           var _saved = window.SavedRoutesPanel.saveRoute({
-            name: _geocodedName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
+            // Override contract: when this map was opened to EDIT a saved
+            // route, carry its id so saveRoute overwrites by id (preserving
+            // createdAt) instead of creating a duplicate. name falls back to
+            // the preserved route name before the generated origin → dest.
+            id: _editRouteId || undefined,
+            name: _geocodedName || _editRouteName || (_panelState.waypoints[0].name || 'Waypoint 1') + ' → ' + (_panelState.waypoints[_panelState.waypoints.length - 1].name || 'Destination'),
             waypoints: _panelState.waypoints,
             distance: distance,
             duration: duration,
