@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-08-07T09:18:05.812Z",
+  "updated": "2026-08-09T15:03:34.103Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -153,6 +153,19 @@
       "globalClearAllGearFilters",
       "globalSortGearTable"
     ],
+    "src/components/gear-detection.mjs": [
+      "globalGearDetection"
+    ],
+    "src/components/gear-detection.tests.js": [
+      "window"
+    ],
+    "src/components/gearAutofill.tests.js": [
+      "_editingGearItemData",
+      "_gearManualCategory",
+      "globalAddEditGearTag",
+      "globalShowToast",
+      "window"
+    ],
     "src/components/gearClosetData.mjs": [
       "_csvHeaders",
       "_dbDupCount",
@@ -161,6 +174,7 @@
       "_packWizardFileData",
       "_parsedCSVRows",
       "_pwFileName",
+      "cachedGearItems",
       "currentWeightUnit",
       "globalBulkWeightTypeAction",
       "globalClickSelectFile",
@@ -202,19 +216,26 @@
     "src/components/GearEditDialog.html": [
       "_allAvailableGearTags",
       "_editingGearItemData",
+      "_gearEditDocListenersBound",
       "_gearFieldsTouched",
+      "_gearManualCategory",
       "_onEditGearSaveCallback",
       "_releaseGearModalFocusTrap",
       "_setupGearModalFocusTrap",
       "detectRecommendations",
       "globalAddEditGearTag",
+      "globalApplyAvatarPreview",
       "globalAutoRecommendGearFields",
       "globalCloseEditGearModal",
       "globalCloseQuickEditGearModal",
+      "globalDisplayablePhotoUrl",
+      "globalEscapeEditGearTag",
       "globalFilterEditGearTags",
       "globalHandleEditGearTagInput",
+      "globalMaybeAutoRecommendOnBlur",
       "globalQuickAutoRecommend",
       "globalRemoveEditGearTag",
+      "globalRenderEditGearTagSuggestions",
       "globalRenderEditGearTags",
       "globalSaveGearEdit",
       "globalSaveQuickGearEdit",
@@ -222,8 +243,10 @@
       "globalShowAddGearModalWithPrefilledCategory",
       "globalShowEditGearModal",
       "globalShowQuickEditGearModal",
+      "globalSyncUrlChipState",
       "globalUpdateEditGearSaveButton",
-      "globalUpdateQuickEditSaveButton"
+      "globalUpdateQuickEditSaveButton",
+      "globalValidProductUrl"
     ],
     "src/components/gearImporter.js": [
       "globalClickSelectFile",
@@ -442,6 +465,7 @@
       "globalRenderRecentLocationsComponent"
     ],
     "src/components/SetLocationPicker.mjs": [
+      "__mapViewOnClose",
       "globalDestroySetLocationPicker",
       "globalGetSetLocationPickerHtml",
       "globalInitSetLocationPicker"
@@ -462,13 +486,67 @@
     "src/components/TimeOfDayBackdrop.html": [
       "globalRenderTimeOfDayBackdrop"
     ],
+    "src/components/TripCombinedPicker.mjs": [
+      "globalDestroyTripCombinedPicker",
+      "globalGetTripCombinedPickerHtml",
+      "globalInitTripCombinedPicker"
+    ],
     "src/components/TripCommonCard.html": [
       "_renderDemoBadgeIfWeatherDemo",
       "globalGenerateMissionCardHtml",
       "globalShuffleAdventurePhoto"
     ],
+    "src/components/TripDatePicker.mjs": [
+      "_tripDatePickerBuildCells",
+      "_tripDatePickerFormatValue",
+      "_tripDatePickerMonthTitle",
+      "globalDestroyTripDatePicker",
+      "globalGetTripDatePickerHtml",
+      "globalInitTripDatePicker"
+    ],
+    "src/components/TripDistancePicker.mjs": [
+      "_tripDistanceChips",
+      "_tripDistanceConvert",
+      "_tripDistanceFormat",
+      "globalDestroyTripDistancePicker",
+      "globalGetTripDistancePickerHtml",
+      "globalInitTripDistancePicker"
+    ],
+    "src/components/TripDurationPicker.mjs": [
+      "_tripDurationChips",
+      "_tripDurationHours",
+      "globalDestroyTripDurationPicker",
+      "globalGetTripDurationPickerHtml",
+      "globalInitTripDurationPicker"
+    ],
     "src/components/TripMapPreviewCard.mjs": [
       "TripMapPreviewCard"
+    ],
+    "src/components/TripRangePicker.mjs": [
+      "_tripRangeDurationDays",
+      "_tripRangeFormatShort",
+      "_tripRangeISO",
+      "_tripRangeMinutesOf",
+      "globalDestroyTripRangePicker",
+      "globalGetTripRangePickerHtml",
+      "globalInitTripRangePicker"
+    ],
+    "src/components/TripTimePicker.mjs": [
+      "_tripTimePickerHandAngle",
+      "_tripTimePickerTimeFromClock",
+      "_tripTimePickerTo12",
+      "_tripTimePickerTo24",
+      "globalDestroyTripTimePicker",
+      "globalGetTripTimePickerHtml",
+      "globalInitTripTimePicker"
+    ],
+    "src/components/TripWeightPicker.mjs": [
+      "_tripWeightChips",
+      "_tripWeightConvert",
+      "_tripWeightFormat",
+      "globalDestroyTripWeightPicker",
+      "globalGetTripWeightPickerHtml",
+      "globalInitTripWeightPicker"
     ],
     "src/components/WidgetsPanel.html": [
       "API",
@@ -561,6 +639,7 @@
       "openLogicTunerModal"
     ],
     "src/controllers/ModalsController.tests.js": [
+      "FragmentLoader",
       "globalShowConfirmDialogV2"
     ],
     "src/controllers/NavigationController.html": [
@@ -679,7 +758,8 @@
       "ColorTintPanel"
     ],
     "src/panels/CrewPanel.mjs": [
-      "CrewPanel"
+      "CrewPanel",
+      "globalOpenCrewMemberEditor"
     ],
     "src/panels/DiscoveryPanel.mjs": [
       "DiscoveryPanel",
@@ -1031,7 +1111,9 @@
       "atFormatSunHM",
       "atGetDraftMonth",
       "atHydrateBriefingCards",
+      "atHydrateDeployBtn",
       "atHydrateHeaderFromDraft",
+      "atHydrateHeroStat",
       "atInit",
       "atLoadConfirmState",
       "atParseHM",
@@ -1039,9 +1121,12 @@
       "atReadTripDraft",
       "atRenderLatestNote",
       "atSetBind",
+      "atWireCanvasHead",
+      "atWireDeployBtn",
       "atWireOverviewToggles",
       "atWriteJournalNotes",
       "globalActiveTripOnModeChange",
+      "globalArrangeActiveTripWidgets",
       "globalConfirmWeather",
       "globalDeployMission",
       "globalDiscardActiveTrip",
@@ -1056,7 +1141,13 @@
       "tdParseFeel"
     ],
     "src/views/ActiveTripView.tests.js": [
-      "isMissionLocked"
+      "atDeriveAdvisories",
+      "atDeriveTripState",
+      "atLoadConfirmState",
+      "atReadTripDraft",
+      "globalRightInspector",
+      "isMissionLocked",
+      "tdTripConfirmState"
     ],
     "src/views/AstroEventsDialog.html": [
       "onload"
@@ -1065,6 +1156,7 @@
       "globalOpenDashboardCustomize"
     ],
     "src/views/DashboardCustomizeMenu.tests.js": [
+      "globalArrangeActiveTripWidgets",
       "globalIsSidebarEnabled",
       "globalOpenPreferencesModal",
       "globalSetSidebarEnabled",
@@ -1075,6 +1167,7 @@
     ],
     "src/views/DashboardView.mjs": [
       "__dashboardImportWarnEmitted",
+      "__tdResumePending",
       "__tripDesignerState",
       "_applyWidgetOrderToGrid",
       "_globalRefreshDashboardViewImmediate",
@@ -1101,6 +1194,7 @@
       "globalShellMode",
       "globalShowPanel",
       "globalShowToast",
+      "i18nDict",
       "lastApiResult"
     ],
     "src/views/DialogSavedLocation.html": [
@@ -1216,18 +1310,18 @@
       "__mapViewOnClose",
       "__tdAutoSaveDraft",
       "__tdDesignerDraftKey",
-      "__tdDraftJustSaved",
-      "__tdDraftLastSavedAt",
       "__tdForecastFetchTime",
       "__tdForecastFetched",
       "__tdForecastOrigin",
       "__tdIsMounted",
       "__tdLastWeatherData",
       "__tdOpenSurpriseModal",
+      "__tdResumePending",
       "__tdWeatherService",
       "__tripDesignerLocale",
       "__tripDesignerReady",
       "__tripDesignerState",
+      "globalApplyPlugins",
       "globalApplyTripDesignerI18n",
       "globalMountTripDesignerView",
       "globalUnmountTripDesignerView",

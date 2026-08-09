@@ -5,5 +5,84 @@
 .insp-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
 .insp-cfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
 .insp-cfg-body { flex: 1; min-width: 0; }
+
+/* ── Self-contained switch visuals ───────────────────────────────────
+   The canonical .pref-switch track/knob styles live inside
+   PreferencesPanel.html's <style> block. Defining them here (scoped to
+   .insp-cfg-switch) guarantees the panel renders the canonical
+   track + knob + ✓ toggle even in shells that don't load that component
+   — without depending on global cascade order (same pattern as
+   NotificationsConfigPanel). The width/height/margin/padding resets also
+   neutralize the legacy unscoped `button { width: 100%; padding: 20px;
+   margin-top: 25px }` leak from _forms.css (user request: canonical
+   buttons — no over-wide switches, no vertical alignment drift). */
+.insp-cfg-row .pref-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  align-self: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.insp-cfg-row .insp-cfg-switch::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-sizing: border-box;
+  transition: background-color 0.25s, border-color 0.25s;
+  pointer-events: none;
+}
+.insp-cfg-row .insp-cfg-switch:hover::before { border-color: rgba(255, 255, 255, 0.22); }
+.insp-cfg-row .insp-cfg-switch::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+  pointer-events: none;
+}
+.insp-cfg-row .insp-cfg-switch[aria-checked="true"]::before {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+.insp-cfg-row .insp-cfg-switch[aria-checked="true"]::after {
+  content: '✓';
+  background: #10b981;
+  transform: translateX(20px);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+  color: #0f1225;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.insp-cfg-row .insp-cfg-switch:focus-visible {
+  outline: 2px solid rgba(6, 182, 212, 0.55);
+  outline-offset: 2px;
+}
 .insp-cfg-title { font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
 .insp-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }

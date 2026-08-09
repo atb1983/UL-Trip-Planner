@@ -50,6 +50,38 @@ function makeClickable() {
   return { clicked: 0, click() { this.clicked += 1; } };
 }
 
+/**
+ * A real-element-shaped field mock: style + removeAttribute + a working
+ * classList (add/remove/toggle/contains) so the dialog's avatar-preview,
+ * url-chip sync, and tag flows don't crash the test (AGENTS.md mock parity
+ * — the dialog touches these on real DOM elements).
+ */
+function makeFieldMock() {
+  const el = {
+    value: '',
+    innerText: '',
+    textContent: '',
+    style: {},
+    _klass: '',
+    _attrs: {},
+    classList: {
+      contains(c) { return el._klass.split(/\s+/).indexOf(c) !== -1; },
+      add(...cs) { for (const c of cs) { if (!el.classList.contains(c)) el._klass = (el._klass + ' ' + c).trim(); } },
+      remove(...cs) { el._klass = el._klass.split(/\s+/).filter((c) => !cs.includes(c)).join(' '); },
+      toggle(c, force) {
+        if (force === true) { el.classList.add(c); return true; }
+        if (force === false) { el.classList.remove(c); return false; }
+        if (el.classList.contains(c)) { el.classList.remove(c); return false; }
+        el.classList.add(c); return true;
+      },
+    },
+    setAttribute(n, v) { el._attrs[n] = String(v); },
+    getAttribute(n) { return n in el._attrs ? el._attrs[n] : null; },
+    removeAttribute(n) { delete el._attrs[n]; },
+  };
+  return el;
+}
+
 function run() {
   // ── 1. Real-world product-name battery ─────────────────────────────
   const { window } = loadDialog();
@@ -219,7 +251,7 @@ function run() {
     window.globalAddEditGearTag = () => true;
     fakeDoc.getElementById = (id) => {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
-      if (!fields[id]) fields[id] = { value: '', innerText: '', classList: { add() {}, remove() {} } };
+      if (!fields[id]) fields[id] = makeFieldMock();
       return fields[id];
     };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);
@@ -248,7 +280,7 @@ function run() {
       if (id === 'edit-gear-name') return { value: 'adidas t shirt merino blue' };
       if (id === 'edit-gear-brand') return { value: 'My Own Brand' };
       if (id === 'edit-gear-weight') return { value: '320' };
-      if (!fields[id]) fields[id] = { value: '', innerText: '', classList: { add() {}, remove() {} } };
+      if (!fields[id]) fields[id] = makeFieldMock();
       return fields[id];
     };
     fakeDoc.querySelector = (sel) => (sel.includes('.category-pills-row') ? makeClickable() : null);

@@ -118,6 +118,10 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('static loading lifecycle contract', (t) => {
+    t.assert(/__tdInspirationDraft = true/.test(source),
+      'CTA flags the Trip Designer mount for the create-plan prefill');
+    t.assert(/localStorage\.setItem\('td_shell_designer_draft'/.test(source),
+      'CTA still writes the draft before flagging the prefill');
     t.assert(/insp-settings-btn\{display:inline-flex/.test(source),
       'settings button styles exist (26px icon button)');
     t.assert(/grid-template-columns:minmax\(0,1fr\) auto/.test(source),

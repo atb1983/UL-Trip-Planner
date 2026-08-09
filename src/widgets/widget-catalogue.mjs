@@ -28,6 +28,7 @@
       { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Essential gear checklist with check/uncheck tracking.' },
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Your personal gear catalog and pack weight tracker.' },
       { id: 'slot-pack-weight', label: 'Pack Weight', icon: '⚖️', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearManager', tier: 'pro', desc: 'Quick pack weight total and carry/worn/consumable breakdown.' },
+      { id: 'slot-gearpack', label: 'Gear Pack', icon: '🎒', accent: '#06b6d4', category: 'gear', type: 'grid', pluginId: 'gearManager', desc: 'Weather-driven gear recommendations with MUST/AUTO badges.' },
       { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'system', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },

@@ -393,13 +393,22 @@
     var wps = route && route.waypoints ? route.waypoints : [];
     if (wps.length < 2) return '';
 
+    // Honest elevation (user request): the profile only renders when EVERY
+    // waypoint carries real elevation data. Waypoints are stored as
+    // { lat, lon, name } with no elev, so the old `: 500` / midpoint
+    // fallbacks drew a fake flat chart on every saved route — the section
+    // is now omitted until real per-waypoint elevation exists.
+    for (var k = 0; k < wps.length; k++) {
+      if (wps[k].elev == null) return '';
+    }
+
     var VB = { W: 400, H: 90, padX: 24, padY: 14 };
     var chartW = VB.W - VB.padX * 2;
     var chartH = VB.H - VB.padY * 2;
     var minE = Infinity, maxE = -Infinity;
 
     for (var i = 0; i < wps.length; i++) {
-      var e = wps[i].elev != null ? wps[i].elev : 500;
+      var e = wps[i].elev;
       if (e < minE) minE = e;
       if (e > maxE) maxE = e;
     }
@@ -412,7 +421,7 @@
     var areaD = '';
     for (var j = 0; j < wps.length; j++) {
       var x = VB.padX + (j / Math.max(1, wps.length - 1)) * chartW;
-      var elev = wps[j].elev != null ? wps[j].elev : minE + eRange / 2;
+      var elev = wps[j].elev;
       var y = VB.padY + (1 - (elev - minE) / eRange) * chartH;
       if (j === 0) {
         pathD = 'M ' + x.toFixed(1) + ' ' + y.toFixed(1);
@@ -455,7 +464,7 @@
     // Waypoint dots
     for (var d = 0; d < wps.length; d++) {
       var dx = VB.padX + (d / Math.max(1, wps.length - 1)) * chartW;
-      var delev = wps[d].elev != null ? wps[d].elev : minE + eRange / 2;
+      var delev = wps[d].elev;
       var dy = VB.padY + (1 - (delev - minE) / eRange) * chartH;
       var isEndpoint = (d === 0 || d === wps.length - 1);
       svg += '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="' + (isEndpoint ? '4' : '3') + '" fill="' + (d === 0 ? 'var(--success, #10b981)' : (d === wps.length - 1 ? 'var(--sr-dest, #e67e22)' : 'var(--accent-blue, #3b82f6)')) + '" stroke="var(--sr-mapBg, #0b0c10)" stroke-width="' + (isEndpoint ? '1.5' : '1') + '"/>';

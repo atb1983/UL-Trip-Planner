@@ -329,15 +329,35 @@
     _performHide(slotEl, widgetName, slotId);
   }
 
+  // Map pluginId → right-inspector config panel id (mirrors the
+  // PreferencesPanel CONFIG_PANEL_FOR map). Plugins without a dedicated
+  // panel fall back to the Preferences section.
+  var CONFIG_PANEL_BY_PLUGIN = {
+    inspiration: 'inspiration-config',
+    activities: 'activities-config',
+    notifications: 'notifications-config',
+    network: 'network-config'
+  };
+
   function handleSettings(slotEl, pluginId, triggerEl, menuEl) {
     closeMenu(triggerEl, menuEl);
-    if (pluginId && typeof window !== 'undefined') {
-      // Open preferences panel scrolled to the relevant plugin section
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('preferences', { section: pluginId });
-      } else if (typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal(pluginId);
+    if (!pluginId || typeof window === 'undefined') return;
+    // User request: the ⋯ Settings action must point at the SAME action as
+    // the widget's in-card settings gear — the plugin's right-inspector
+    // config panel (Inspiration → 'inspiration-config'), falling back to
+    // the Preferences panel section when no dedicated panel exists.
+    try {
+      var panelId = CONFIG_PANEL_BY_PLUGIN[pluginId];
+      if (panelId && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel(panelId);
+        return;
       }
+    } catch (_) { /* fall through to Preferences */ }
+    if (typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('preferences', { section: pluginId });
+    } else if (typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal(pluginId);
     }
   }
 
