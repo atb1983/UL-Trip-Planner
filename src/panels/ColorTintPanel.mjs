@@ -41,6 +41,14 @@ var COLOR_TINTS = [
 
 var BACKDROP_SECTIONS = [
   {
+    // TODO list: Canvas Background Color shown FIRST, then ToD.
+    id: 'static',
+    title: '🎨 Canvas Background Color',
+    desc: 'Solid canvas background tone, presets and custom hex color',
+    isCustomOnly: true,
+    items: []
+  },
+  {
     id: 'solar',
     title: '☀️ Solar & Astronomy (Special)',
     desc: 'Real-time astronomical sun & sky cycle synced to your clock',
@@ -49,38 +57,35 @@ var BACKDROP_SECTIONS = [
     ]
   },
   {
-    id: 'static',
-    title: '🎨 Canvas Background Color',
-    desc: 'Solid canvas background tone, presets and custom hex color',
-    isCustomOnly: true,
-    items: []
-  },
-  {
     id: 'animated',
     title: '👾 Animated & Pixel Art',
-    desc: 'Space Invaders 8-bit arcade aliens & futuristic neon wireframe',
+    desc: 'Space Invaders 8-bit arcade aliens, retro starfield & neon wireframe',
     items: [
       { id: 'invaders', label: 'Space Invaders', icon: '👾', desc: '8-Bit arcade alien formation', badge: 'ANIMATED' },
+      { id: 'stars', label: '8-Bit Starfield', icon: '⭐', desc: 'Twinkling retro night sky', badge: 'ANIMATED' },
       { id: 'cyber', label: 'Cyber Grid', icon: '🌐', desc: 'Futuristic neon grid', badge: 'ANIMATED' }
     ]
   },
   {
     id: 'topography',
     title: '🗺️ Topography & Expedition Maps',
-    desc: 'Expedition azimuth rings and northern aurora glow',
+    desc: 'Expedition azimuth rings, summit peaks and northern aurora glow',
     items: [
       { id: 'compass', label: 'Compass Grid', icon: '🧭', desc: 'Expedition azimuth lines' },
+      { id: 'summit', label: 'Summit Peaks', icon: '🏔️', desc: 'Distant range silhouettes' },
       { id: 'aurora', label: 'Lighter Aurora', icon: '🌌', desc: 'Luminous ambient glow' }
     ]
   }
 ];
 
 var BACKDROP_MODES = [
-  { id: 'tod',      label: 'Dynamic ToD',      icon: '🌤️', desc: 'Live solar sky cycle' },
   { id: 'none',     label: 'Custom Canvas',    icon: '🎨', desc: 'Solid canvas background' },
+  { id: 'tod',      label: 'Dynamic ToD',      icon: '🌤️', desc: 'Live solar sky cycle' },
   { id: 'invaders', label: 'Space Invaders',   icon: '👾', desc: '8-Bit arcade alien formation' },
+  { id: 'stars',    label: '8-Bit Starfield',  icon: '⭐', desc: 'Twinkling retro night sky' },
   { id: 'cyber',    label: 'Cyber Grid',       icon: '🌐', desc: 'Futuristic neon grid' },
   { id: 'compass',  label: 'Compass Grid',     icon: '🧭', desc: 'Expedition azimuth lines' },
+  { id: 'summit',   label: 'Summit Peaks',     icon: '🏔️', desc: 'Distant range silhouettes' },
   { id: 'aurora',   label: 'Lighter Aurora',   icon: '🌌', desc: 'Luminous ambient glow' }
 ];
 
@@ -89,7 +94,8 @@ var RENDER_MODES = [
   { id: 'pixel',      label: 'Pixel Art 8-Bit',  icon: '👾', desc: 'Chunky 8-bit styling' },
   { id: 'monochrome', label: 'Noir Film',        icon: '🎬', desc: 'High contrast B&W' },
   { id: 'sepia',      label: 'Sepia Map',        icon: '📜', desc: 'Warm vintage tone' },
-  { id: 'crt-green',  label: 'CRT Matrix Green', icon: '📟', desc: 'Phosphor scanlines' }
+  { id: 'crt-green',  label: 'CRT Matrix Green', icon: '📟', desc: 'Phosphor scanlines' },
+  { id: 'retro',      label: 'Retro TV',         icon: '📺', desc: 'Warm VHS-era glow' }
 ];
 
 var BACKDROP_MODE_PREVIEWS = {
@@ -98,6 +104,8 @@ var BACKDROP_MODE_PREVIEWS = {
   invaders: { style: 'background-color: #050711; background-image: url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'88\' height=\'64\' viewBox=\'0 0 11 8\'%3E%3Cpath fill=\'%2306b6d4\' opacity=\'0.85\' d=\'M2,0h1v1h-1z M8,0h1v1h-1z M3,1h1v1h-1z M7,1h1v1h-1z M2,2h7v1h-7z M1,3h2v1h-2z M4,3h3v1h-3z M8,3h2v1h-2z M0,4h11v1h-11z M0,5h1v1h-1z M2,5h7v1h-7z M10,5h1v1h-1z M0,6h1v1h-1z M2,6h1v1h-1z M8,6h1v1h-1z M10,6h1v1h-1z M3,7h2v1h-2z M6,7h2v1h-2z\'/%3E%3C/svg%3E"); background-size: 88px 64px; border: 1px solid rgba(6,182,212,0.5); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">👾 Space Invaders 8-Bit</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Arcade Pixel</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Retro 8-bit space alien formation with marching arcade animation</div>' },
   compass:  { style: 'background-color: #0b1220; background-image: radial-gradient(circle at center, transparent 28%, rgba(6,182,212,0.15) 29%, transparent 31%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 60px 60px, 30px 30px, 30px 30px; border: 1px solid rgba(6,182,212,0.4); color: #22d3ee;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🧭 Compass Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Azimuth Map</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Navigational bearing rings, cardinal lines &amp; azimuth markers</div>' },
   aurora:   { style: 'background: radial-gradient(ellipse at 25% 0%, rgba(74,222,128,0.35) 0%, transparent 60%), radial-gradient(ellipse at 80% 10%, rgba(6,182,212,0.3) 0%, transparent 55%), linear-gradient(180deg, #132238 0%, #0d1527 100%); border: 1px solid rgba(74,222,128,0.4); color: #86efac;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌌 Lighter Aurora</span><span style="font-size:10px;padding:2px 6px;background:rgba(74,222,128,0.25);color:#86efac;border-radius:6px;font-weight:600;">Northern Glow</span></div><div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;">Lighter ambient glow with luminous emerald &amp; cyan sky curtains</div>' },
+  stars:    { style: 'background-color: #05070f; background-image: radial-gradient(rgba(255,255,255,0.5) 1px, transparent 0), radial-gradient(rgba(255,255,255,0.3) 1px, transparent 0); background-size: 36px 36px, 52px 52px; background-position: 0 0, 18px 18px; border: 1px solid rgba(255,255,255,0.25); color: #e2e8f0;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">⭐ 8-Bit Starfield</span><span style="font-size:10px;padding:2px 6px;background:rgba(255,255,255,0.15);color:#e2e8f0;border-radius:6px;font-weight:600;">Retro Night</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Twinkling retro starfield night sky with gentle animation</div>' },
+  summit:   { style: 'background: linear-gradient(180deg, #0b1220 0%, #152238 100%); border: 1px solid rgba(6,182,212,0.4); color: #7dd3fc;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🏔️ Summit Peaks</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Expedition</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Distant range silhouettes with contour peak markers</div>' },
   cyber:    { style: 'background-color: #060913; background-image: linear-gradient(rgba(6,182,212,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 100%, rgba(6,182,212,0.25), transparent 70%); background-size: 20px 20px, 20px 20px, 100% 100%; border: 1px solid rgba(6,182,212,0.5); color: #06b6d4;', html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px;">🌐 Cyber Perspective Grid</span><span style="font-size:10px;padding:2px 6px;background:rgba(6,182,212,0.25);color:#22d3ee;border-radius:6px;font-weight:600;">Neon Wireframe</span></div><div style="font-size:10.5px;color:#94a3b8;line-height:1.35;">Tron-style luminous neon grid horizon overlay</div>' }
 };
 
@@ -121,6 +129,10 @@ var RENDER_MODE_PREVIEWS = {
   'crt-green': {
     style: 'background: #031405; border: 1px solid #33ff33; color: #33ff33; font-family: "VT323", monospace; font-size: 15px; text-shadow: 0 0 5px #33ff33; border-radius: 0px;',
     html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:4px;"><span style="font-weight:700;font-size:15px;">📟 > SIERRA_LOG.SYS</span><span style="font-size:13px;padding:1px 4px;border:1px solid #33ff33;">[4.8KG]</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:2px 6px;background:#33ff33;color:#031405;border:none;font-size:13px;font-weight:700;">> EXECUTE</button><span style="font-size:13px;opacity:0.8;">[SYS_OK]</span></div>'
+  },
+  retro: {
+    style: 'background: #1a1410; border: 1px solid #d4a373; color: #d4a373; font-family: Georgia, serif; font-size: 13px; filter: sepia(35%) contrast(105%); border-radius: 10px;',
+    html: '<div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:6px;"><span style="font-weight:700;font-size:12px;display:flex;align-items:center;gap:5px;">📺 Sierra Retro</span><span style="font-size:10px;padding:2px 6px;background:rgba(212,163,115,0.2);color:#d4a373;border-radius:6px;font-weight:600;">VHS Glow</span></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" style="padding:4px 10px;background:#d4a373;color:#1a1410;border:none;border-radius:6px;font-size:10px;font-weight:700;">PLAY ▶</button><span style="font-size:10.5px;color:#a88548;">Warm 70s television warmth</span></div>'
   }
 };
 

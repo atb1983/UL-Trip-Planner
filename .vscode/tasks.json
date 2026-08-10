@@ -48,7 +48,7 @@
         "showReuseMessage": true,
         "clear": false
       }
-    }
+    },
     {
       "label": "Push Mobile Release Tag",
       "type": "shell",

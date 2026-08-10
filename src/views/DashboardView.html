@@ -637,6 +637,14 @@
     gap: 4px;
   }
 
+  /* TODO list: sidebar-mode padding alignment for the canvas zone.
+     Auto-hide collapses the rail grid column to 0, so the canvas sits
+     flush against the left edge — give it a touch of breathing room.
+     Labels mode widens the rail (~284px), so trim the left padding the
+     canvas would otherwise inherit. */
+  #shell.sidebar-auto-hide .dashboard-canvas-zone { padding-left: 10px; }
+  #shell.sidebar-labels .dashboard-canvas-zone { padding-left: 0; }
+
   .canvas-head {
     display: flex;
     align-items: center;
