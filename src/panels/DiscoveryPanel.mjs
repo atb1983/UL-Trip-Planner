@@ -1003,7 +1003,7 @@
 
       // Map button → canonical read-only MapPanel (same route as the
       // Favourites detail view and Discovery's own "Map all" — the legacy
-      // globalOpenMapView modal was unreliable here because the singleton
+      // full-screen map modal was unreliable here because the singleton
       // modal can be parked inside a hidden inline container).
       var mapBtn = container.querySelector('.disc-detail-map-btn');
       if (mapBtn) {
@@ -1982,8 +1982,9 @@
           var lat = parseFloat(btn.getAttribute('data-lat'));
           var lon = parseFloat(btn.getAttribute('data-lon'));
           var name = btn.getAttribute('data-name');
-          if (typeof window !== 'undefined' && window.globalOpenMapView && !isNaN(lat) && !isNaN(lon)) {
-            window.globalOpenMapView(lat, lon, name);
+          if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.open === 'function' && !isNaN(lat) && !isNaN(lon)) {
+            // PR-A7: the named map module owns the entrypoint (deep interface).
+            window.MapService.open(lat, lon, name);
           }
         });
       })(mapBtns[mb]);

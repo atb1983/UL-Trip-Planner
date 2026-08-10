@@ -1228,13 +1228,14 @@
   // Initialize the inline Leaflet map (singleton #map-view-modal mounted
   // into #map-inline-container) and draw the route's waypoints + polyline.
   function _wirePreviewMap(route) {
-    if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
+    if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
     if (_previewMapInit) return;
     clearTimeout(_previewMapTimer);
     _previewMapTimer = setTimeout(function () {
       // Shared boot helper (mapLeaflet.js): checks #map-inline-container,
-      // calls globalOpenMapView, runs onReady once the map exists. Home
-      // location comes from the shared resolver too (no local duplicate).
+      // calls mapLeaflet.openMap (PR-A7 deep interface), runs onReady once
+      // the map exists. Home location comes from the shared resolver too
+      // (no local duplicate).
       var _ml = window.mapLeaflet;
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({
@@ -1424,7 +1425,7 @@
   }
 
   function _wireDrawMap() {
-    if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
+    if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
     if (_drawMapInit) return;
     clearTimeout(_drawInitTimer);
     _drawInitTimer = setTimeout(function () {
@@ -1568,7 +1569,7 @@
     // Rescue map modal + reset map init flags before innerHTML destroys the DOM.
     // Draw mode clicks and route switches both trigger full re-renders which
     // tear down the old map container.  Without this rescue, the singleton
-    // #map-view-modal is destroyed and the next globalOpenMapView() finds null.
+    // #map-view-modal is destroyed and the next map open finds null.
     if (_drawMode || _previewMapInit) {
       _drawMapInit = false;
       _previewMapInit = false;
@@ -1619,7 +1620,7 @@
     }
     // Shared rescue (mapLeaflet.js) — move the singleton modal back to <body>
     // if a preview or draw map is mounted inside this panel's DOM.  Without
-    // this, closing the panel destroys the modal and the next globalOpenMapView()
+    // this, closing the panel destroys the modal and the next map open
     // call (MapPanel, draw mode, QuickMapPanel) finds null.
     if (_drawMapInit || _previewMapInit) {
       window.mapLeaflet.rescueMapModal(_slotEl);

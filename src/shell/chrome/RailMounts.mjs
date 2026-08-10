@@ -825,9 +825,37 @@ function globalMountRail(container) {
     }
   }
 
+  // ── Rail re-render signature gate (PR-N 2026-08 boot anti-flicker) ──
+  // globalApplyPlugins runs at shell boot AND again after the async
+  // server-prefs restore, and each run calls globalRefreshSidebar. Every
+  // call used to rebuild the ENTIRE rail — recreating every badge at its
+  // hidden/0 state then re-filling them — so the sidebar visibly flashed
+  // several times in the first seconds. When the effective tab set (mode
+  // + ids + visibility + label + icon) is unchanged, skip the DOM rebuild;
+  // badges still refresh through refreshAllBadges (which now skips
+  // unchanged values too).
+  function railSignature(tabs, mode) {
+    // Cover every field renderRail consumes (identity, visibility, copy,
+    // grouping, separators, pinning) so no async tab-metadata change can be
+    // silently missed by the gate.
+    return mode + '|' + (tabs || []).map(function (t) {
+      return t.id + ':' + (t.hidden ? 'h' : 'v') + ':' + (t.label || '') + ':' + (t.icon || '')
+        + ':' + (t.category || '') + ':' + (t.subtext || '') + ':' + (t.separator ? 's' : '')
+        + ':' + (t.pinned ? 'p' : '');
+    }).join(',');
+  }
+  var _lastRailSig = null;
+  function renderRailIfChanged(tabs, mode) {
+    var sig = railSignature(tabs, mode);
+    if (sig === _lastRailSig) return false;
+    _lastRailSig = sig;
+    renderRail(tabs, mode);
+    return true;
+  }
+
   // Initial render + badge refresh.
   const mode = railMode();
-  renderRail(tabsForMode(mode), mode);
+  renderRailIfChanged(tabsForMode(mode), mode);
   refreshAllBadges();
   // Phase 1 (reactive badge system): subscribe the badge system to
   // app event bus announcements + store keyed notifications so badges
@@ -848,7 +876,7 @@ function globalMountRail(container) {
       typeof window.globalShellMode.onChange === 'function') {
     try {
       window.globalShellMode.onChange(function (newMode) {
-        renderRail(tabsForMode(newMode), newMode);
+        renderRailIfChanged(tabsForMode(newMode), newMode);
         setTimeout(refreshAllBadges, 0);
         // Header height can change per mode (trip card vs. empty) — re-apply
         // the sidebar state so the auto-hide overlay re-anchors to the new
@@ -884,7 +912,7 @@ function globalMountRail(container) {
   // rail in a stale configuration.
   TripDialed.register('globalRefreshSidebar', function () {
     const currentMode = railMode();
-    renderRail(tabsForMode(currentMode), currentMode);
+    renderRailIfChanged(tabsForMode(currentMode), currentMode);
     setTimeout(refreshAllBadges, 0);
     // Sidebar state (classes + edge tabs + overlay bounds) is re-applied
     // too so a refresh never leaves the rail in a stale configuration.
@@ -1152,8 +1180,15 @@ function updateBadge(tabId, count) {
   var badge = document.querySelector('.rail-badge[data-badge-for="' + tabId + '"]');
   if (!badge) return;
   var n = typeof count === 'number' ? count : 0;
-  badge.textContent = n > 99 ? '99+' : String(n);
-  badge.style.display = n > 0 ? '' : 'none';
+  var nextText = n > 99 ? '99+' : String(n);
+  var nextDisplay = n > 0 ? '' : 'none';
+  // PR-N (2026-08 boot anti-flicker): boot refreshes badges from several
+  // sources in the first seconds (rail mount, async server-prefs restore,
+  // favourites preload), and every identical write re-flashed the badge.
+  // Only mutate the DOM when the value actually changed.
+  if (badge.textContent === nextText && badge.style.display === nextDisplay) return;
+  badge.textContent = nextText;
+  badge.style.display = nextDisplay;
 }
 
 /**

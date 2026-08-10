@@ -601,10 +601,87 @@
     return age < (weatherTtl * 1000) && age < (astroTtl * 1000);
   }
 
+  // ── Boot anti-flicker guard (2026-08) ────────────────────────────
+  // The dashboard grid is re-arranged several times in the first seconds
+  // of boot (shell mount → mountProfile, the async server-prefs restore →
+  // globalApplyPlugins → arrange, favourites preload), and every arrange
+  // re-mounts this widget. The snapshot guard below already stops
+  // redundant RPCs, but each re-mount still wiped the slot and re-flashed
+  // the loading template. When the slot ALREADY shows a freshly-rendered
+  // widget for the SAME location, skip the re-render entirely — the data
+  // can't have changed. Config/category toggles bypass the skip via
+  // props.force (globalRegenerateNearEvents), so explicit re-renders
+  // always run. The marker is only set after a full render pass, so a
+  // mid-render re-mount still re-renders (same-tick duplicates are
+  // invisible anyway).
+  function _neMountedLoc(slotEl) {
+    try {
+      return (typeof slotEl.getAttribute === 'function')
+        ? slotEl.getAttribute('data-ne-mounted')
+        : null;
+    } catch (_) { return null; }
+  }
+  function _neMarkMounted(slotEl, locKey) {
+    try {
+      if (typeof slotEl.setAttribute === 'function') {
+        slotEl.setAttribute('data-ne-mounted', locKey);
+      }
+    } catch (_) { /* non-DOM slot (test mock) — skip */ }
+  }
+  function _neClearMounted(slotEl) {
+    try {
+      if (typeof slotEl.removeAttribute === 'function') {
+        slotEl.removeAttribute('data-ne-mounted');
+      }
+    } catch (_) { /* non-DOM slot (test mock) — skip */ }
+  }
+  // The skip may only reuse the existing DOM when the slot actually still
+  // holds a rendered Near Events widget (not foreign content that replaced
+  // it without a proper unmount). Real DOM: query for the template's root
+  // nodes. Non-DOM mocks without querySelector fall back to a cheap probe.
+  function _neHasWidgetDom(slotEl) {
+    try {
+      if (typeof slotEl.querySelector === 'function') {
+        return !!(slotEl.querySelector('.ne-hero') || slotEl.querySelector('[data-bind="ne-empty"]'));
+      }
+      return typeof slotEl.innerHTML === 'string' && slotEl.innerHTML.length > 0;
+    } catch (_) { return false; }
+  }
+
   function mountNearEventsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
+
+    var fetchLoc = getLocation();
+    var fetchLocKey = _locationKey(fetchLoc);
+
+    // Hydrate module state from the persisted snapshot on a reload — the
+    // module-level _recent starts empty after every page load. When AppCache
+    // still holds BOTH payloads, that is the freshest source of truth — it
+    // mirrors the 6h/12h TTLs, so a mount within the cache window renders
+    // from the cache instead of re-invoking cachedRpc (the dev-log pattern
+    // this guard eliminates: repeated MISS cachedRpc lines for data that was
+    // still valid in AppCache).
+    var cacheSnap = _readCacheSnapshot(fetchLoc, fetchLocKey);
+    var persisted = _readSnapshot();
+    if (cacheSnap) {
+      _recent = cacheSnap;
+    } else if (!_snapshotFresh(_recent, fetchLocKey) && persisted) {
+      _recent = persisted;
+    }
+
+    // Boot anti-flicker: a fully-rendered widget for this location AND
+    // locale is already in the slot and the snapshot is still fresh — keep
+    // the DOM. Locale is part of the key so a language switch never serves
+    // stale-language strings; the widget-DOM probe guards against foreign
+    // content that replaced the card without a proper unmount.
+    if (!props.force && _snapshotFresh(_recent, fetchLocKey)
+        && _neMountedLoc(slotEl) === fetchLocKey + ':' + locale
+        && _neHasWidgetDom(slotEl)) {
+      return;
+    }
+
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
     var listEl = slotEl.querySelector('[data-bind="ne-list"]');
@@ -632,23 +709,6 @@
       }
     }
 
-    var fetchLoc = getLocation();
-    var fetchLocKey = _locationKey(fetchLoc);
-
-    // Hydrate module state from the persisted snapshot on a reload — the
-    // module-level _recent starts empty after every page load. When AppCache
-    // still holds BOTH payloads, that is the freshest source of truth — it
-    // mirrors the 6h/12h TTLs, so a mount within the cache window renders
-    // from the cache instead of re-invoking cachedRpc (the dev-log pattern
-    // this guard eliminates: repeated MISS cachedRpc lines for data that was
-    // still valid in AppCache).
-    var cacheSnap = _readCacheSnapshot(fetchLoc, fetchLocKey);
-    var persisted = _readSnapshot();
-    if (cacheSnap) {
-      _recent = cacheSnap;
-    } else if (!_snapshotFresh(_recent, fetchLocKey) && persisted) {
-      _recent = persisted;
-    }
     var fresh = _snapshotFresh(_recent, fetchLocKey);
     // Diagnostic (dev only): makes the guard's engagement visible in the
     // console so it's easy to confirm a remount is NOT re-firing RPCs.
@@ -829,6 +889,10 @@
           _wireCardThumbnails(listEl);
         }
       }
+      // A full render pass completed — record location + locale so a
+      // redundant boot re-arrange can skip re-rendering (see the guard
+      // above). Locale is included so a language switch re-renders.
+      _neMarkMounted(slotEl, fetchLocKey + ':' + locale);
     });
   }
 
@@ -846,7 +910,11 @@
   }
 
   function unmountNearEventsWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (!slotEl) return;
+    // Clear the boot anti-flicker marker so a later mount of the SAME slot
+    // re-renders (an empty slot must never be skipped as "already fresh").
+    _neClearMounted(slotEl);
+    slotEl.innerHTML = '';
   }
 
   // Re-render the dashboard Near Events card (called by the config panel
@@ -864,7 +932,9 @@
         var slot = slots[i];
         if (typeof window.mountNearEventsWidget === 'function') {
           handled = true;
-          window.mountNearEventsWidget(slot, { locale: detectLocale() });
+          // force: an explicit config/category toggle must always re-render
+          // even when the boot anti-flicker guard would otherwise skip.
+          window.mountNearEventsWidget(slot, { locale: detectLocale(), force: true });
           // Re-attach WAM ⋯ menu — the re-mount wipes it.
           try {
             if (window.widgetActionMenu && typeof window.widgetActionMenu.attach === 'function') {

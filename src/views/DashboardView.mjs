@@ -356,6 +356,7 @@ var HERO_TEMPLATE = `
         </button>
         <button type="button" class="ul-cta ul-cta--primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 aria-label="Plan new trip — opens Trip Designer">
+          <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true">👇 <span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
@@ -2173,10 +2174,52 @@ function globalMountDashboardView(canvasEl, props) {
     if (planCta) planCta.classList.toggle('warn', !!on);
     if (planWarnIco) planWarnIco.hidden = !on;
   }
+
+  // ── "START here" attention glow (plan state, no active trip) ────────
+  // After the hero renders, the primary Plan New Trip CTA glows amber for
+  // a few seconds with a '👇 Start here' badge floating above it — same
+  // pattern as the Trip Designer's Quick Presets gate hint. Decorative
+  // (aria-hidden) and auto-dismissing (adds .dash-cta-hint-out → fades
+  // up out of the way); skipped in the warn state, where the destructive
+  // orange pulse already owns the CTA's attention. Re-arm guard: a fresh
+  // mount clears any prior timer/classes so the glow restarts cleanly.
+  var DASH_CTA_ATTENTION_MS = 4800; // matches TD_GATE_HINT_DISMISS_MS
+  var dashCtaHint = heroRoot.querySelector('#dashboard-cta-hint');
+  function _clearPlanCtaAttention() {
+    if (heroRoot._dashCtaAttentionTimer) {
+      try { clearTimeout(heroRoot._dashCtaAttentionTimer); } catch (_) {}
+      heroRoot._dashCtaAttentionTimer = null;
+    }
+    if (planCta && typeof planCta.classList === 'object' && planCta.classList) {
+      planCta.classList.remove('attention');
+    }
+    if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
+      dashCtaHint.classList.add('dash-cta-hint-out');
+    }
+  }
+  function _armPlanCtaAttention() {
+    if (!planCta || typeof planCta.classList !== 'object' || !planCta.classList) return;
+    _clearPlanCtaAttention();
+    planCta.classList.add('attention');
+    if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
+      dashCtaHint.classList.remove('dash-cta-hint-out');
+      dashCtaHint.classList.add('show');
+    }
+    heroRoot._dashCtaAttentionTimer = setTimeout(function () {
+      heroRoot._dashCtaAttentionTimer = null;
+      if (planCta && typeof planCta.classList === 'object' && planCta.classList) {
+        planCta.classList.remove('attention');
+      }
+      if (dashCtaHint && typeof dashCtaHint.classList === 'object' && dashCtaHint.classList) {
+        dashCtaHint.classList.add('dash-cta-hint-out');
+      }
+    }, DASH_CTA_ATTENTION_MS);
+  }
   if (atActive) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
     if (isEl(resumeCta)) resumeCta.hidden = false;
     _setWarn(true);
+    _clearPlanCtaAttention();
   } else {
     // UX1: plan-first button consolidated into plan-new — both new-user
     // ("Plan Your First Trip") and returning ("Plan New Trip") profiles
@@ -2184,6 +2227,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
     if (isEl(resumeCta)) resumeCta.hidden = true;
     _setWarn(false);
+    _armPlanCtaAttention();
   }
 
   // Wire hero action buttons.
@@ -2473,6 +2517,12 @@ function globalMountDashboardView(canvasEl, props) {
  */
 function globalUnmountDashboardView(canvasEl) {
   if (!canvasEl) return;
+  // Clear the "START here" attention timer so a later re-mount re-arms
+  // cleanly and a stale dismiss can't touch a re-rendered hero.
+  if (canvasEl._dashCtaAttentionTimer) {
+    try { clearTimeout(canvasEl._dashCtaAttentionTimer); } catch (_) {}
+    canvasEl._dashCtaAttentionTimer = null;
+  }
   // ── Detach ⋯ action menu from each widget slot ──────────────────
   // Must run BEFORE unmounting (so menu elements are still accessible).
   if (typeof window.widgetActionMenu === 'object' &&

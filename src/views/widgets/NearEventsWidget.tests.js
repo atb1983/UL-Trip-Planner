@@ -166,6 +166,18 @@ async function runTests() {
   assert(/var _inflight = null/.test(mjsSrc) && /_inflight\.locKey === fetchLocKey/.test(mjsSrc),
     'concurrent mounts share one in-flight fetch instead of double-firing');
 
+  // Regression (2026-08 boot anti-flicker): boot re-arranges the dashboard
+  // grid several times in the first seconds (shell mount, async server-prefs
+  // restore → globalApplyPlugins → arrange, favourites preload), and every
+  // arrange used to wipe + re-render this widget even though the snapshot
+  // guard already prevented re-fetching. A slot marker now lets a re-mount
+  // of an already-fresh same-location widget skip the DOM rebuild entirely.
+  assert(/data-ne-mounted/.test(mjsSrc), 'boot anti-flicker marker attribute exists');
+  assert(/if \(!props\.force && _snapshotFresh/.test(mjsSrc),
+    're-mount skip requires a fresh snapshot + same location and is bypassed by force');
+  assert(/force: true/.test(mjsSrc), 'config regenerate passes force to always re-render');
+  assert(/_neClearMounted\(slotEl\);/.test(mjsSrc), 'unmount clears the marker so the next mount re-renders');
+
   // Behavioral regression (2026-08): the fresh-window guard must actually
   // suppress re-fetching, not just exist. First mount fires both RPCs; a
   // rapid same-location re-mount renders from the snapshot (0 new RPCs);
@@ -327,6 +339,89 @@ async function runTests() {
     assert(slot.innerHTML.includes('ne-hero-count-value'), 'hero count value is rendered');
     assert(slot.innerHTML.includes('ne-mini-visual'), 'event-aware mini visual is rendered');
     assert(/setAttribute\(['\"]aria-busy['\"],\s*['\"]false['\"]\)/.test(mjsSrc), 'event list clears its busy state after loading');
+  }
+
+  // Boot anti-flicker regression (2026-08): re-mounting the SAME slot while
+  // the snapshot is still fresh must NOT wipe + rebuild the widget (the boot
+  // arrange cascade used to do this 3-4 times, flashing the loading state).
+  // Only a changed location, an expired snapshot, an explicit force, or a
+  // prior unmount should trigger a real re-render.
+  {
+    var homeLoc = { lat: 40.41, lon: -3.70, name: 'Madrid' };
+    let rpcCalls = 0;
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.appDataStore = {
+      getHomeLocation: function () { return homeLoc; }
+    };
+    sb.sandbox.window.API = { rpc: function () {} };
+    sb.sandbox.window.cachedRpc = function (method) {
+      rpcCalls++;
+      if (method === 'getCurrentWeather') {
+        return Promise.resolve({ sunrise: '2026-08-06T05:30:00Z', sunset: '2026-08-06T19:45:00Z' });
+      }
+      return Promise.resolve({ events: [] });
+    };
+    sb.sandbox.window.cachedRpc.getCachePolicies = function () {
+      return {
+        getCurrentWeather: { ttl: 21600 },
+        getAstroEventsData: { ttl: 43200 }
+      };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // buildMockSlot has no attribute support; extend it so the marker
+    // lifecycle (setAttribute/getAttribute/removeAttribute) is exercised.
+    function buildAttrSlot() {
+      var base = buildMockSlot();
+      base._attrs = {};
+      base.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; };
+      base.setAttribute = function (k, v) { this._attrs[k] = String(v); };
+      base.removeAttribute = function (k) { delete this._attrs[k]; };
+      return base;
+    }
+    function tick() { return new Promise(function (res) { setTimeout(res, 5); }); }
+
+    const slot = buildAttrSlot();
+    sb.sandbox.window.mountNearEventsWidget(slot);
+    await tick();
+    assert(rpcCalls === 2, 'first mount fires both RPCs (got ' + rpcCalls + ' calls)');
+    assert(slot.getAttribute('data-ne-mounted') === '40.41,-3.7:en',
+      'first full render marks the slot with location + locale (got ' + slot.getAttribute('data-ne-mounted') + ')');
+    assert(slot.innerHTML.length > 0, 'first mount rendered content');
+
+    // Re-mount the SAME slot while the snapshot is fresh — must skip.
+    slot.innerHTML = slot.innerHTML + '<!--sentinel-->';
+    sb.sandbox.window.mountNearEventsWidget(slot);
+    await tick();
+    assert(rpcCalls === 2, 'same-slot fresh re-mount fires no RPCs (got ' + rpcCalls + ' calls)');
+    assert(slot.innerHTML.indexOf('<!--sentinel-->') !== -1,
+      'same-slot fresh re-mount keeps the existing DOM (no wipe/re-render)');
+
+    // Locale change — the marker is keyed by location + locale, so a
+    // language switch must re-render (never serve stale-language strings).
+    sb.sandbox.window.mountNearEventsWidget(slot, { locale: 'es' });
+    await tick();
+    assert(rpcCalls === 2, 'locale-change re-mount still renders from the fresh snapshot (got ' + rpcCalls + ' calls)');
+    assert(slot.innerHTML.indexOf('<!--sentinel-->') === -1,
+      'locale change rebuilds the widget DOM');
+    assert(slot.getAttribute('data-ne-mounted') === '40.41,-3.7:es',
+      're-render re-marks the slot with the new locale');
+
+    // Explicit force (config/category toggle) — must re-render.
+    slot.innerHTML = slot.innerHTML + '<!--sentinel-->';
+    sb.sandbox.window.mountNearEventsWidget(slot, { force: true });
+    await tick();
+    assert(rpcCalls === 2, 'forced re-mount still renders from the fresh snapshot (got ' + rpcCalls + ' calls)');
+    assert(slot.innerHTML.indexOf('<!--sentinel-->') === -1,
+      'forced re-mount rebuilds the widget DOM');
+
+    // Unmount clears the marker so the next mount of the same slot renders.
+    sb.sandbox.window.unmountNearEventsWidget(slot);
+    assert(slot.getAttribute('data-ne-mounted') === null, 'unmount clears the mount marker');
+    assert(slot.innerHTML === '', 'unmount clears the slot');
+    sb.sandbox.window.mountNearEventsWidget(slot);
+    await tick();
+    assert(slot.innerHTML.length > 0, 'mount after unmount re-renders the widget');
   }
 
   // Unmount clears the slot

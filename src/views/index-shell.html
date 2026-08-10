@@ -530,6 +530,17 @@
           }
           globalApplyPlugins();
         }
+        // Account-data restore: pull the authenticated user's server-side
+        // preferences (tier, home location, plugin flags) into localStorage
+        // at every shell boot. Login.html wipes owned localStorage keys on
+        // entry (stale-state hygiene), so a returning user would otherwise
+        // start blank on this device — the server copy is the only durable
+        // source until the next explicit save. Best-effort + idempotent;
+        // safe to run alongside the identity-driven sync in
+        // globalUpdateUserInfo (PluginsManager globalSyncUserPreferences).
+        if (typeof globalSyncUserPreferences === 'function') {
+          try { globalSyncUserPreferences(); } catch (_) { /* best-effort */ }
+        }
         if (typeof handleFirstRun === 'function') {
           // Phase 46 9.3.E: defer handleFirstRun() to idle so DOM paint isn't
           // blocked by the RPC chain (getAccountStatus → showWelcome / applyPreset).

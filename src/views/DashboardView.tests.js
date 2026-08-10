@@ -806,6 +806,56 @@ async function runTests() {
       'Plan New Trip button mounted with stable id (plan-new target)');
   });
 
+  // Group 7b — "START here" attention: the Plan New Trip CTA glows amber
+  // + a '👇 Start here' badge floats above it (plan state, no active trip),
+  // then both auto-dismiss after a few seconds (same pattern as the Trip
+  // Designer's Quick Presets gate hint). Skipped in the warn state.
+  await tester.group('Plan New Trip CTA: amber attention glow + START here badge (plan state only)', (t) => {
+    // Source-level: badge markup + i18n key + attention CSS.
+    t.assert(/id="dashboard-cta-hint"/.test(mjsSrc),
+      'HERO_TEMPLATE mounts the dashboard-cta-hint badge');
+    t.assert(/data-i18n="dashboard\.hero\.ctaHint\.startHere"/.test(mjsSrc),
+      'badge carries the startHere data-i18n key');
+    t.assert(/dashboard\.hero\.ctaHint\.startHere': \{\s*en: 'Start here', es: 'Empieza aquí'/.test(htmlSrc),
+      'i18n key exists with EN + ES values');
+    t.assert(/\.dashboard-plan-cta\.attention \{[\s\S]*?animation: dash-cta-attention[\s\S]*?box-shadow/.test(htmlSrc),
+      'CSS defines the .dashboard-plan-cta.attention amber glow (box-shadow pulse animation)');
+    t.assert(/\.dashboard-plan-cta \.dashboard-cta-hint\.show \{[\s\S]*?pointer-events: none/.test(htmlSrc),
+      'badge is click-transparent (pointer-events: none) so it never blocks the CTA');
+    t.assert(/\.dashboard-plan-cta \{[\s\S]*?position: relative/.test(htmlSrc),
+      'plan CTA is the containing block for the badge (avoids hero-card overflow clipping)');
+    t.assert(/\.dashboard-cta-hint\.dash-cta-hint-out \{[\s\S]*?opacity: 0/.test(htmlSrc),
+      'badge has an auto-dismiss .dash-cta-hint-out state');
+
+    // Runtime: no active draft → attention class + badge visible.
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    t.assert(planCta !== null && planCta.classList.contains('attention'),
+      'plan CTA has .attention after mount in plan state (no active trip)');
+    const hint = sb.canvas.querySelector('#dashboard-cta-hint');
+    t.assert(hint !== null && hint.classList.contains('show') && !hint.classList.contains('dash-cta-hint-out'),
+      'START here badge is shown (has .show, no .out) after mount in plan state');
+  });
+
+  // Group 7c — warn state (active trip) → NO attention glow/badge.
+  await tester.group('Plan New Trip CTA: attention glow skipped while an active trip is in progress', (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'PCT', activity: 'Hike' }));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
+    t.assert(planCta !== null && planCta.classList.contains('warn'),
+      'precondition: plan CTA is in warn state with an active trip');
+    t.assert(!planCta.classList.contains('attention'),
+      'attention glow is NOT armed while the warn pulse owns the CTA');
+    const hint = sb.canvas.querySelector('#dashboard-cta-hint');
+    t.assert(hint === null || !hint.classList.contains('show'),
+      'START here badge stays hidden while an active trip is in progress');
+  });
+
   // Group 8 — Unmount clears the canvas.
   await tester.group('globalUnmountDashboardView clears the canvas (slot reclaimable by P3/P4)', (t) => {
     const i18n = minimalI18nDict();

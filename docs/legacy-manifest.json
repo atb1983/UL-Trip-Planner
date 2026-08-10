@@ -101,13 +101,13 @@
       "path": "src/components/MapView.html",
       "disposition": "migrate",
       "owner": "Map domain",
-      "description": "Full-screen map with global API (globalOpenMapView). Canonical MapPanel exists but legacy callers remain.",
+      "description": "Full-screen map fragment. PR-A7: registers its DOM implementation with mapLeaflet; MapService.open is the named module surface. Canonical MapPanel exists for panel-context maps.",
       "callers": [
-        "Multiple legacy consumers via globalOpenMapView"
+        "MapService.open (MapPanel, SavedRoutesPanel, DiscoveryPanel, InsightCard, SetLocationPicker, LocationInput, ModalsController)"
       ],
       "replacement": "MapPanel with compatibility wrapper; telemetry/tests on wrapper.",
       "risk": "high",
-      "removalCondition": "All callers and iframe paths migrated to MapPanel.",
+      "removalCondition": "Singleton modal + renderers folded into a named map module; fragment deleted.",
       "phase": "R3.7"
     },
     {
@@ -461,11 +461,11 @@
     },
     {
       "id": "globalOpenMapView",
-      "description": "Legacy full-screen map entrypoint.",
+      "description": "Deprecated alias for MapService.open (PR-A7 slice 2). No active callers; retained only for the legacy DialogSavedLocation surface.",
       "owner": "Map domain (src/components/MapView.html)",
-      "replacement": "MapPanel.mountPanel('map')",
+      "replacement": "window.MapService.open (named map module; mapLeaflet.openMap deep interface)",
       "risk": "medium",
-      "removalCondition": "All callers routed through MapPanel; globalOpenMapView removed.",
+      "removalCondition": "DialogSavedLocation.html + savedLocationView.js removed; delete the deprecated alias.",
       "phase": "R3.7"
     },
     {

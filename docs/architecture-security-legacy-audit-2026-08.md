@@ -528,12 +528,10 @@ Remaining tasks:
 - retire the remaining `NavigationController` compatibility adapter after its mode-neutral Environment callers are migrated;
 - keep the `audit:html-orphans` include-target guard as the reintroduction barrier.
 
-**Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.
-
-### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module
+**Exit criteria:** the legacy renderer is removed from the shell and all current dashboard/process/refresh callers use the modern shell seam. Remaining compatibility navigation is explicitly owned and tracked for later removal.### PR-A7 — Map convergence: retire `globalOpenMapView` and choose one map module 🚧 (slices 1–2 landed 2026-08-10)
 
 **Priority:** P1 architecture/security  
-**Risk:** High 
+**Risk:** High  
 **Scope:** `MapView.html`, `MapPanel`, `QuickMapPanel`, `mapLeaflet`, Discovery/SavedRoutes/Location callers
 
 Tasks:
@@ -545,6 +543,27 @@ Tasks:
 - delete the fragment/global only after the caller audit reaches zero.
 
 **Exit criteria:** MapPanel or an explicitly named map module owns map lifecycle; no accidental global map entrypoint remains.
+
+**Slice 1 evidence (landed):**
+
+- **Deep interface (task 1 ✅):** `mapLeaflet.openMap(...)` now owns the entrypoint — arg normalization (`normalizeMapOpenArgs`: object form / positional `(lat, lon, name)` / no-args sidebar fallback with `localStorage.user_location_coords` → `lastApiResult` → undefined-coords), per-mode validation (`validateMapOpenOpts`: single/multi/route with coords coercion + point filtering), the unified Pro permission gate, and dispatch to a registered DOM implementation (`registerMapOpener`). Both helpers are exported and covered by 27 new seam tests in `mapLeaflet.tests.js` (43 total).
+- **Adapters (task 2 ✅, superseded by slice 2):** slice 1 made `window.globalOpenMapView` and `window.MapService.open` thin adapters over `mapLeaflet.openMap` — every existing caller kept working unchanged (behavior preserved; the moved normalization/validation is behavior-equivalent, reshaped into a return-object contract).
+- **Caller migrations (task 3 — first batch ✅):** `MapPanel._initInlineMap` (guard + comment → `mapLeaflet.openMap`), `mapLeaflet.bootInlineMap` now boots through `openMap` (so SavedRoutesPanel preview/draw maps ride the interface transitively), `DiscoveryPanel` map buttons and `InsightCard` route button → `window.MapService.open`.
+- **Unified permission/error (task 4 ✅):** the Pro gate + validation toasts centralized in `openMap` so every caller gets identical behavior.
+- **Slice 2 evidence (landed):**
+  - **Remaining callers migrated (task 3 complete):** `SetLocationPicker.mjs` (pick/forceModal object call), `LocationInput.html` (parent/local resolver), `ModalsController.html` (parent/local resolver + `globalHandleMapMenuAction` internal path in `MapView.html`) → `window.MapService.open`.
+  - **Boot-time guard reworked:** `ModalsController.html`'s lazy wrapper now installs a guarded `window.MapService.open` (identity-checked against the real replacement) instead of the legacy global; `ensureMapFragmentReady` keys off `mapLeaflet.isOpenerRegistered` (a plain `MapService` check would early-return against the guard).
+  - **Global entrypoint retired from active code:** `window.globalOpenMapView` is no longer an entry point — no active caller uses it. The symbol survives ONLY as a documented deprecated alias (`window.globalOpenMapView = window.mapLeaflet.openMap` in `MapView.html` + a delegating shim in `ModalsController.html`) because the legacy `DialogSavedLocation.html` / `savedLocationView.js` surface still calls it. That surface is scheduled for removal; deleting the alias is tied to it (`docs/legacy-manifest.json`).
+  - **Comment-only surfaces:** `PluginsManager.html` (menu enablement comment) and `TripDesignerView.mjs` (transitive via `LocationInput`) needed no code change.
+
+  **Remaining task 5:** `MapView.html` fragment still hosts the singleton modal + renderers. Caller audit now:
+
+  | Caller | Status |
+  |---|---|
+  | `MapPanel` / `SavedRoutesPanel` (via `bootInlineMap`) | migrated (interface) |
+  | `DiscoveryPanel`, `InsightCard.html` | migrated (`MapService.open`) |
+  | `SetLocationPicker.mjs`, `LocationInput.html`, `ModalsController.html`, `MapView.html` (system menu) | migrated (`MapService.open`) |
+  | `DialogSavedLocation.html`, `savedLocationView.js` | deprecated alias only (surface scheduled for removal) |
 
 ### PR-A8 — Legacy RPC inventory burn-down
 
@@ -683,7 +702,7 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 4. ✅ PR-A4  remove server currentUser writer (done 2026-08-10 — ALS-only identity, mirror retired, concurrency regression strengthened)
 5. ✅ PR-A11 output-boundary/XSS audit (done 2026-08-10 — 5 sink surfaces hardened; output-boundary source gate + behavioral payload regression wired into `npm test`)
 6. PR-A5  DialogSavedLocation migration
-7. PR-A7  map convergence
+7. 🚧 PR-A7  map convergence (slices 1–2 landed 2026-08-10 — deep interface `mapLeaflet.openMap` + `MapService.open` named surface; `globalOpenMapView` reduced to a deprecated alias for the legacy DialogSavedLocation surface; fragment deletion pending)
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)
 9. PR-A8  legacy RPC burn-down
 10. PR-A9 request-time template evaluator retirement

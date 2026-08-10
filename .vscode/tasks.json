@@ -2,26 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start MongoDB (Docker)",
-      "type": "shell",
-      "command": "if docker info > /dev/null 2>&1; then docker start ul-trip-planner-mongo 2>/dev/null || docker run -d --name ul-trip-planner-mongo --restart unless-stopped -p 49783:27017 -v ul-trip-planner-mongo-data:/data/db mongo:latest; else echo '❌ Error: Docker is not running. Please start Docker Desktop.' && exit 1; fi",
-      "problemMatcher": [],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared",
-        "showReuseMessage": false,
-        "clear": false
-      }
-    },
-    {
-      "label": "Start Dev Server",
+      "label": "Start Dev Server (Mongo + Vite + nodemon)",
       "type": "npm",
-      "script": "dev",
-      "dependsOn": [
-        "Start MongoDB (Docker)"
-      ],
+      "script": "dev:up",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -33,6 +16,20 @@
       },
       "runOptions": {
         "runOn": "folderOpen"
+      }
+    },
+    {
+      "label": "Stop MongoDB (Docker)",
+      "type": "npm",
+      "script": "dev:mongo:stop",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
       }
     },
     {

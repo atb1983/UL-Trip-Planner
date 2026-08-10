@@ -640,11 +640,14 @@
       }
     });
 
-    // "Configure Sidebar" button → open the config sub-panel in the right
-    // panel (same chrome as the plugin-detail sub-panels).
+    // "Configure Sidebar" row → open the config sub-panel in the right
+    // panel (same chrome as the plugin-detail sub-panels). The whole tile is
+    // the nav row (iOS-style chevron); the tile's own switch keeps toggling
+    // without opening the sub-panel.
     document.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('[data-sidebar-open-config]') : null;
       if (!btn) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return; // switch toggle stays a toggle
       e.preventDefault();
       e.stopPropagation();
       var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
@@ -661,6 +664,16 @@
         window.globalShowToast(_t('preferences.inspector.unavailable', 'Right panel not available'), 'warn');
       }
     });
+    // Keyboard: the Sidebar tile is a role=button nav row (iOS-style
+    // chevron), not a native button — Enter/Space opens the sub-panel.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var tile = e.target && e.target.closest ? e.target.closest('[data-sidebar-open-config][role="button"]') : null;
+      if (!tile) return;
+      if (e.target.closest && e.target.closest('.pref-switch')) return; // switch handles its own keys
+      e.preventDefault();
+      tile.click();
+    });
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', window.__prefSidebarInit);
@@ -668,9 +681,13 @@
     window.__prefSidebarInit();
   }
 
-  function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
+  function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs, chevron }) {
+    // `chevron: true` marks the tile as a navigation row: the whole tile is
+    // clickable (the caller carries the data-open-inspector / data-*-config
+    // attribute in wrapAttrs) and a right-pointing chevron is drawn at the
+    // right edge — iOS-style Settings row language instead of a button.
     return `
-      <div class="pref-tile" ${wrapAttrs || ''}>
+      <div class="pref-tile${chevron ? ' pref-tile--nav' : ''}" ${wrapAttrs || ''}>
         <div class="pref-tile-top">
           <div class="pref-tile-icon">${icon}</div>
           <div class="pref-tile-body">
@@ -682,6 +699,7 @@
             ${extra || ''}
           </div>
           ${control || ''}
+          ${chevron ? '<span class="pref-chevron' + (control ? ' pref-chevron--inline' : '') + '" aria-hidden="true"></span>' : ''}
         </div>
         ${footer || ''}
       </div>
@@ -830,26 +848,28 @@
     // Pull dependency, surface, and key status together into the extra slot.
     var combinedExtra = depChipsHtml + keyBadgeHtml;
 
-    // --- Plugin detail: right inspector sub-panel on card click ---
-    var cardClickAttr = 'data-plugin-card-click="' + p.id + '"';
-    // derives demo-mode state live via window.PluginKeyAvailability.
+    // Demo-mode state derives live via window.PluginKeyAvailability.
     // computeStatus which keeps it in sync after persistApiKey updates
     // the status-only cache (so when a user adds a key, then
     // toggles a plugin OFF→ON, the toast correctly reads "available,
     // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
-    // Every extension gets a Configure action: plugins with a dedicated
-    // right-side config panel open it (inspiration/activities/notifications/
-    // network), all others open the shared detail sub-panel with their
-    // surface-visibility toggles + API-key status. Pro-locked tiles stay
-    // clean so the Upgrade CTA remains the only action.
-    let configureHtml = '';
-    if (!isProLocked) {
+    // Every extension opens its configuration from the WHOLE tile (iOS-style
+    // chevron row): plugins with a dedicated right-side config panel open it
+    // (inspiration/activities/notifications/network), key-requiring plugins
+    // open the API-keys sub-panel focused on their provider, and the rest
+    // open the shared detail sub-panel (surface toggles + key status).
+    // Pro-locked tiles keep the plain card click (plugin-detail) since their
+    // only actionable surface is the Upgrade CTA.
+    let navAttrs = '';
+    if (isProLocked) {
+      navAttrs = `data-plugin-card-click="${p.id}"`;
+    } else {
       const configTarget = prefConfigureTarget(p);
       const needsId = (configTarget === 'plugin-detail' || configTarget === 'api-keys');
-      configureHtml = needsId
-        ? `<button type="button" class="pref-plugin-configure" data-plugin-configure="${configTarget}" data-plugin-configure-id="${p.id}">⚙️ Configure</button>`
-        : `<button type="button" class="pref-plugin-configure" data-plugin-configure="${configTarget}">⚙️ Configure</button>`;
+      navAttrs = `data-plugin-configure="${configTarget}"`
+        + (needsId ? ` data-plugin-configure-id="${p.id}"` : '')
+        + ' role="button" tabindex="0"';
     }
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
@@ -864,14 +884,13 @@
     const wrapStateAttr = isProLocked
       ? ' data-pref-card-state="pro-locked"'
       : (isDependencyBlocked ? ' data-pref-card-state="dependency-blocked"' : (isKeyMissing ? ' data-pref-card-state="key-missing"' : ''));
-    // Bottom action row: status text (when present) + Configure button,
-    // wrapped so it pins to the tile bottom. `.pref-tile-top` flexes to
-    // fill the remaining height, which keeps the Configure button at the
-    // same position across every tile in a grid row regardless of how
-    // much body content each tile has.
+    // Bottom action row: status text (when present), wrapped so it pins to
+    // the tile bottom. `.pref-tile-top` flexes to fill the remaining height,
+    // which keeps the footer at the same position across every tile in a grid
+    // row regardless of how much body content each tile has. The whole-tile
+    // chevron nav replaced the old Configure button.
     const actionsHtml = '<div class="pref-tile-actions">'
       + (footerHtml || '')
-      + configureHtml
       + '</div>';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
@@ -881,7 +900,8 @@
       control: controlHtml,
       footer: actionsHtml,
       extra: combinedExtra,
-      wrapAttrs: `data-plugin-card="${p.id}"${wrapStateAttr} ${cardClickAttr}`
+      chevron: !isProLocked,
+      wrapAttrs: `data-plugin-card="${p.id}"${wrapStateAttr} ${navAttrs}`
     });
   }
 
@@ -924,7 +944,7 @@
       : (function () {
         var target = prefConfigureTarget(p);
         var needsId = (target === 'plugin-detail' || target === 'api-keys');
-        return '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + target + '"' + (needsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure">⚙️</button>';
+        return '<button type="button" class="pref-plugin-table-configure" data-plugin-configure="' + target + '"' + (needsId ? ' data-plugin-configure-id="' + p.id + '"' : '') + ' title="Configure" aria-label="Configure"><span class="pref-chevron" aria-hidden="true"></span></button>';
       })();
     var rowCls = 'pref-plugin-table-row'
       + (st.isProLocked ? ' is-pro-locked' : '')
@@ -1124,13 +1144,13 @@
         statusTitle = 'Extension disabled — enable the plugin to configure this key';
         statusCls = 'is-locked';
       }
-      return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" aria-disabled="' + (!cardState.enabled) + '">'
+      return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? ' role="button" tabindex="0"' : ' aria-disabled="true"') + '>'
         + '<div class="pref-api-overview-identity">'
         + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
         + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
         + '</div>'
         + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusText + '</span>'
-        + '<button type="button" class="pref-api-overview-configure" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? '' : ' disabled aria-disabled="true"') + '><span data-i18n="preferences.apiKey.configure">⚙ Configure</span></button>'
+        + '<span class="pref-chevron" aria-hidden="true"></span>'
         + '</article>';
     }).join('')}
           </div>
@@ -1240,25 +1260,29 @@
       icon: '⚖️',
       title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
       desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="units"><span data-i18n="preferences.units.open">⚖️ Open Unit Preferences</span></button>'
+      chevron: true,
+      wrapAttrs: 'data-open-inspector="units" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '🔤',
       title: '<span data-i18n="preferences.fontSize">Font Size</span>',
       desc: '<span data-i18n="preferences.fontSize.desc">Adjust the app text size from Small to XX-Large.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="font-size"><span data-i18n="preferences.fontSize.open">⚙️ Open Font Size settings</span></button>'
+      chevron: true,
+      wrapAttrs: 'data-open-inspector="font-size" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '🌐',
       title: '<span data-i18n="preferences.language">Language</span>',
       desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="language"><span data-i18n="preferences.language.open">🌐 Change Language</span></button>'
+      chevron: true,
+      wrapAttrs: 'data-open-inspector="language" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '🎨',
       title: '<span data-i18n="preferences.colorTint">Theme</span>',
       desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint"><span data-i18n="preferences.colorTint.open">🖼️ Choose Theme</span></button>'
+      chevron: true,
+      wrapAttrs: 'data-open-inspector="color-tint" role="button" tabindex="0"'
     })}
           ${renderPrefTile({
       icon: '📜',
@@ -1271,7 +1295,8 @@
       title: '<span data-i18n="preferences.sidebar.title">Sidebar</span>',
       desc: '<span data-i18n="preferences.sidebar.desc">Control the left sidebar: visibility, auto-hide, and icon labels. Open the right-panel configuration for the same options as the sidebar ⋯ menu.</span>',
       control: '<button type="button" role="switch" data-sidebar-pref="enabled" aria-checked="' + (sidebarEnabled ? 'true' : 'false') + '" class="pref-switch"></button>',
-      extra: '<button type="button" class="pref-tile-open-btn" data-sidebar-open-config="1"><span data-i18n="preferences.sidebar.open">📌 Configure Sidebar</span></button>'
+      chevron: true,
+      wrapAttrs: 'data-sidebar-open-config="1" role="button" tabindex="0"'
     })}
         </div>
         </div>
@@ -1408,6 +1433,14 @@
       var configured = API_KEY_INFO.filter(function (info) { return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
       apiKeysCount = configured + '/' + API_KEY_INFO.length;
     } catch (e) { apiKeysCount = '0/' + API_KEY_INFO.length; }
+    // Available-extensions counter for the Extensions nav item. Same source
+    // as the quick-jump chip count (canonical catalog helper); the badge is
+    // omitted when the catalog hasn't loaded so we never show a bogus 0.
+    var pluginCount = 0;
+    try {
+      var _cat = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+      pluginCount = (_cat && _cat.length) || 0;
+    } catch (e) { pluginCount = 0; }
     return `
       <nav class="pref-sidenav">
         ${PREFERENCES_NAV.map(item => {
@@ -1431,6 +1464,8 @@
         countHtml = '<span class="pref-sidenav-count">5</span>';
       } else if (item.section === 'sec-apikeys') {
         countHtml = '<span class="pref-sidenav-count">' + apiKeysCount + '</span>';
+      } else if (item.section === 'sec-plugins' && pluginCount > 0) {
+        countHtml = '<span class="pref-sidenav-count">' + pluginCount + '</span>';
       }
       return `
             <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
@@ -2266,8 +2301,9 @@
       });
     });
 
-    // API overview Configure buttons open the shared provider form in the
-    // right inspector, optionally focusing the selected provider.
+    // API overview cards open the shared provider form in the right
+    // inspector, optionally focusing the selected provider. The WHOLE card is
+    // the nav row now (iOS-style chevron replaces the old Configure button).
     root.querySelectorAll('[data-api-overview-configure]').forEach(function (btn) {
       btn.addEventListener('click', function (event) {
         event.preventDefault();
@@ -2284,11 +2320,22 @@
           });
         }
       });
+      // Keyboard: the card is a role=button nav row (not a native button).
+      if (btn.tagName !== 'BUTTON') {
+        btn.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            btn.click();
+          }
+        });
+      }
     });
 
-    // Open-inspector buttons — open the right panel for Font Size, Language, Color Tint, etc.
+    // Open-inspector rows — the whole tile opens the right panel for Font
+    // Size, Language, Color Tint, Units (iOS-style chevron nav).
     root.querySelectorAll('[data-open-inspector]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (ev) {
+        if (ev.target.closest && ev.target.closest('.pref-switch')) return; // never swallow a switch toggle
         var panelId = btn.getAttribute('data-open-inspector');
         if (panelId) {
           if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -2300,6 +2347,15 @@
           }
         }
       });
+      // Keyboard: tiles are role=button nav rows (not native buttons).
+      if (btn.tagName !== 'BUTTON') {
+        btn.addEventListener('keydown', function (ev) {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.target.closest && ev.target.closest('.pref-switch')) return; // switch handles its own keys
+          ev.preventDefault();
+          btn.click();
+        });
+      }
     });
 
     // Language Switcher — toggles localStorage.td_locale and re-walks the
@@ -2939,6 +2995,9 @@
     };
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
+        // Whole-tile nav: the plugin switch and the Configure-key CTA must
+        // keep their own behavior instead of also opening the config panel.
+        if (ev.target.closest && (ev.target.closest('.pref-switch') || ev.target.closest('[data-configure-key]'))) return;
         ev.preventDefault();
         ev.stopPropagation();
         const panelId = btn.getAttribute('data-plugin-configure');
@@ -2970,6 +3029,17 @@
         }
         insp.openSubPanel(panelId, { icon: SUBPANEL_ICONS[panelId] || '⚙️' });
       });
+      // Keyboard: grid tiles are role=button nav rows (native table buttons
+      // already handle Enter/Space themselves). Never steal keys from the
+      // switch or the Configure-key CTA nested inside the tile.
+      if (btn.tagName !== 'BUTTON') {
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.target.closest && (ev.target.closest('.pref-switch') || ev.target.closest('[data-configure-key]'))) return;
+          ev.preventDefault();
+          btn.click();
+        });
+      }
     });
 
     // Plugin card click — opens right inspector sub-panel with dependency details
@@ -3795,9 +3865,28 @@
           min-height: 26px;
         }
         .pref-tile-actions .pref-tile-footer { margin-top: 0; }
-        .pref-tile-actions .pref-plugin-configure {
-          margin-left: auto;
+        /* iOS-style chevron nav rows: the whole tile opens its right-panel
+           config; a gray chevron at the right edge signals the action and
+           picks up the accent + a nudge on hover/focus. */
+        .pref-chevron {
+          flex-shrink: 0;
           align-self: center;
+          margin-left: auto;
+          width: 8px;
+          height: 8px;
+          border-top: 2px solid var(--text-tertiary, #64748b);
+          border-right: 2px solid var(--text-tertiary, #64748b);
+          transform: rotate(45deg);
+          transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+        .pref-chevron--inline { margin-left: 0; } /* flex gap already separates it from the switch */
+        .pref-tile--nav { cursor: pointer; }
+        .pref-tile--nav:hover .pref-chevron,
+        .pref-tile--nav:focus-visible .pref-chevron,
+        .pref-api-overview-card:hover .pref-chevron,
+        .pref-api-overview-card:focus-visible .pref-chevron {
+          border-color: var(--accent, #06b6d4);
+          transform: rotate(45deg) translateX(1px);
         }
         .pref-tile-switch { flex-shrink: 0; margin-left: auto; align-self: flex-start; z-index: 2; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
@@ -3852,9 +3941,6 @@
         .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
         .pref-seg-btn.active { background: rgba(6,182,212,0.16); color: #67e8f9; box-shadow: inset 0 0 0 1px rgba(6,182,212,0.45); }
-        .pref-tile-open-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.25); color: #67e8f9; padding: 7px 14px; border-radius: var(--radius-sm, 8px); font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; font-family: inherit; }
-        .pref-tile-open-btn:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.45); transform: translateY(-1px); }
-        .pref-tile-open-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-tier-seg-btn { transition: background 0.15s ease, color 0.15s ease, filter 0.15s ease; }
         .pref-tier-seg-btn:hover { filter: brightness(1.12); }
         /* BASIC | PRO user-mode switcher — same segmented control language
@@ -3864,34 +3950,6 @@
         .pref-tier-seg-btn:hover { filter: brightness(1.12); }
         .pref-tier-seg-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-tier-seg-btn[disabled], .pref-tier-seg-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
-        /* Extension tile "Configure" action — opens the extension's own
-           right-side config panel (contextual settings). Reuses the
-           toolbar-btn language so it matches the bulk Enable/Disable buttons. */
-        .pref-plugin-configure {
-          align-self: flex-start;
-          background: rgba(6,182,212,0.12);
-          border: 1px solid rgba(6,182,212,0.32);
-          color: #67e8f9;
-          padding: 5px 11px;
-          border-radius: var(--radius-sm, 8px);
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.3px;
-          cursor: pointer;
-          transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-        }
-        .pref-plugin-configure:hover {
-          transform: translateY(-1px);
-          background: rgba(6,182,212,0.2);
-          color: #fff;
-          border-color: rgba(6,182,212,0.5);
-          box-shadow: 0 4px 12px rgba(0,0,0,0.22);
-        }
-        .pref-plugin-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-
         /* ── Extensions TABLE view ────────────────────────────────────
            Rendered inside each tier subsection (renderPluginTableRow).
            Hidden in grid mode; shown when .pref-root has
@@ -4028,6 +4086,9 @@
           border-color: rgba(6,182,212,0.5);
         }
         .pref-plugin-table-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        /* The chevron inside the table button stays centered (base rule
+           uses margin-left:auto to pin tile nav rows to the right edge). */
+        .pref-plugin-table-configure .pref-chevron { margin-left: 0; }
 
         /* ── Table mode: every section becomes a record list ──────────
            data-view-mode="table" on .pref-root switches the whole panel
@@ -4059,7 +4120,7 @@
         }
         .pref-root[data-view-mode="table"] .pref-tile-actions { margin-top: 0; min-height: 0; }
         .pref-root[data-view-mode="table"] .pref-tile-switch { margin-left: 0; }
-        .pref-root[data-view-mode="table"] .pref-tile-open-btn { align-self: center; }
+        .pref-root[data-view-mode="table"] .pref-chevron { align-self: center; }
         .pref-root[data-view-mode="table"] .pref-api-overview-grid {
           grid-template-columns: minmax(0, 1fr) !important;
           gap: 8px;
@@ -4113,7 +4174,7 @@
           .pref-root[data-view-mode="table"] .pref-tile-top {
             grid-template-columns: 34px minmax(0, 1fr);
           }
-          .pref-root[data-view-mode="table"] .pref-tile-open-btn {
+          .pref-root[data-view-mode="table"] .pref-chevron {
             grid-column: 2;
             justify-self: start;
           }
@@ -4679,6 +4740,7 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 8px;
           margin-top: 14px;
+          margin-left: auto; /* PR-N: push the summary stats to the right of the hero row */
         }
         .pref-condensed-stat {
           display: grid;
@@ -4929,11 +4991,8 @@
         .pref-card-grid--2col > .pref-tile .pref-tile-body {
           align-self: auto;
         }
-        .pref-card-grid--2col > .pref-tile .pref-tile-open-btn {
-          width: auto;
-          min-height: 44px;
-          margin-top: 8px !important;
-          align-self: flex-start;
+        .pref-card-grid--2col > .pref-tile .pref-chevron {
+          align-self: center;
           flex-shrink: 0;
         }
         .pref-tile,
@@ -4963,8 +5022,6 @@
         .pref-api-actions .pref-btn { min-height: 40px; }
         .pref-btn,
         .pref-toolbar-btn,
-        .pref-tile-open-btn,
-        .pref-plugin-configure,
         .pref-bulk-btn,
         .pref-collapse-btn,
         .pref-seg-btn,
@@ -6163,16 +6220,9 @@
           background: rgba(255,255,255,0.015);
           transform: none;
         }
-        .pref-api-overview-card.is-disabled .pref-api-overview-configure {
-          opacity: 0.5;
-          cursor: not-allowed;
-          border-color: rgba(255,255,255,0.12);
-          background: rgba(255,255,255,0.04);
-          color: var(--text-tertiary, #64748b);
-        }
-        .pref-api-overview-card.is-disabled .pref-api-overview-configure:hover {
-          background: rgba(255,255,255,0.04);
-          border-color: rgba(255,255,255,0.12);
+        .pref-api-overview-card.is-disabled .pref-chevron {
+          opacity: 0.4;
+          border-color: var(--text-tertiary, #64748b);
         }
         /* Pro-tier plugin keys — amber badge for Basic users */
         .pref-api-overview-card.is-pro .pref-api-overview-icon {
@@ -6194,26 +6244,16 @@
           line-height: 1.3;
           vertical-align: middle;
         }
-        .pref-api-overview-configure {
-          display: inline-flex;
-          min-width: 40px;
-          min-height: 40px;
-          align-items: center;
-          justify-content: center;
-          padding: 7px 10px;
-          border: 1px solid rgba(6,182,212,0.28);
-          border-radius: var(--radius-sm, 8px);
-          background: rgba(6,182,212,0.08);
-          color: #67e8f9;
-          cursor: pointer;
-          font: 800 10px/1.2 'Inter', sans-serif;
-          white-space: nowrap;
+        /* Whole-card chevron nav: the card grid is identity | status |
+           chevron. Disabled cards (all owning plugins off) stay read-only. */
+        .pref-api-overview-card[role="button"] { cursor: pointer; }
+        .pref-api-overview-card .pref-chevron {
+          margin-left: 0;
+          justify-self: center;
         }
-        .pref-api-overview-configure:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.5); }
-        .pref-api-overview-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        .pref-api-overview-card:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         @media (max-width: 560px) {
-          .pref-api-overview-card { grid-template-columns: minmax(0, 1fr) auto; }
-          .pref-api-overview-configure { grid-column: 1 / -1; justify-self: start; }
+          .pref-api-overview-card { grid-template-columns: minmax(0, 1fr) auto auto; }
         }
         @media (prefers-reduced-motion: reduce) {
           .pref-api-overview-card { transition: none; }
@@ -6275,12 +6315,14 @@
 
     return ''
       + '<div class="pref-condensed">'
-      + '<section class="pref-condensed-hero" aria-labelledby="pref-condensed-title">'
+      + '<section class="pref-condensed-hero">'
       + '<div class="pref-condensed-header">'
       // P-review: drop the user identity block (avatar / display name / email)
       // from the condensed hero — it duplicates the full profile panel and the
       // condensed surface should stay focused on workspace configuration.
-      + '<div class="pref-condensed-kicker"><span aria-hidden="true">⚙</span> <span id="pref-condensed-title" data-i18n="preferences.condensed.workspace">Workspace settings</span></div>'
+      // The "Workspace settings" kicker title was removed (user request 2026-08) —
+      // the ⚙ icon + tier pill + stats read the intent without the redundant label.
+      + '<div class="pref-condensed-kicker"><span aria-hidden="true">⚙</span></div>'
       + '<span class="pref-tier-pill pref-tier-pill-' + tier + ' pref-condensed-tier">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
       + '<div class="pref-condensed-stats" role="list" data-i18n-aria-label="preferences.condensed.summaryAria" aria-label="Preferences summary">'
       + '<div class="pref-condensed-stat" role="listitem"><span class="pref-condensed-stat-icon" aria-hidden="true">🔑</span><span class="pref-condensed-stat-value">' + setKeys + '/' + totalKeys + '</span><span class="pref-condensed-stat-label" data-i18n="preferences.condensed.apiKeysReady">API keys ready</span></div>'

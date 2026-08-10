@@ -1,3 +1,22 @@
 {
     "geminicodeassist.project": "trip-planner-496505",
+    "npm.enableScriptExplorer": true,
+    "npm.autoDetect": "on",
+    "npm.scriptExplorerAction": "open",
+    "npm.scriptCodeLens": true,
+    "VsCodeTaskButtons.showCounter": false,
+    "VsCodeTaskButtons.tasks": [
+        {
+            "label": "$(rocket) Start Dev",
+            "task": "Start Dev Server (Mongo + Vite + nodemon)",
+            "tooltip": "One command: MongoDB (Docker) + Vite watch + nodemon (npm run dev:up)",
+            "alignment": "right"
+        },
+        {
+            "label": "$(stop) Stop Mongo",
+            "task": "Stop MongoDB (Docker)",
+            "tooltip": "Stop the trip-mongo Docker container (npm run dev:mongo:stop)",
+            "alignment": "right"
+        }
+    ]
 }

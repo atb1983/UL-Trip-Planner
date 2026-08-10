@@ -8619,7 +8619,7 @@ function tdRequestLocation(canvasEl, field) {
 function tdOpenMapLocationPicker(canvasEl, field) {
   if (typeof window === 'undefined') return;
   // Guard: MapView must be available (not all envs have it).
-  if (typeof window.globalOpenMapView !== 'function') {
+  if (!window.MapService || typeof window.MapService.open !== 'function') {
     if (typeof window.prompt === 'function') {
       var label = field === 'origin' ? 'Start point' : 'End point';
       var val = window.prompt(label + ' location');
@@ -8661,7 +8661,7 @@ function tdOpenMapLocationPicker(canvasEl, field) {
       }
     }
   } catch (_) { /* blocked localStorage — use hardcoded default */ }
-  window.globalOpenMapView({ mode: 'single', lat: defaultLat, lon: defaultLon, name: 'Pick your ' + (field === 'origin' ? 'origin' : 'destination') + ' on the map, then close' });
+  window.MapService.open({ mode: 'single', lat: defaultLat, lon: defaultLon, name: 'Pick your ' + (field === 'origin' ? 'origin' : 'destination') + ' on the map, then close' });
   // P5.6 guard: if the map modal didn't open (pro gate blocked, error),
   // clear the callback so it doesn't leak to the next MapView session.
   // Schedule the check after the current tick so async opens can settle.

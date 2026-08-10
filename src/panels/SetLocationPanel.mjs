@@ -75,7 +75,12 @@
     return window.globalGetSetLocationPickerHtml({
       prefix: 'setloc',
       hasLocation: hasLocation,
-      home: home
+      home: home,
+      // The inspector subpanel already owns the title chrome
+      // ("Set Home Location" via openSubPanel); the component's default
+      // structured header ("Set Location / Home base configuration") is
+      // redundant here — drop it (user request).
+      showHeader: false
     });
   }
 

@@ -60,6 +60,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     var mapInstance = null;
     var overlayLayerCache = new Map();
     var overlayState = new Map();
+    // PR-A7: MapView.html registers its DOM implementation here; callers go
+    // through mapLeaflet.openMap so the module (not a window.* global) owns
+    // the map lifecycle entrypoint.
+    var _mapOpener = null;
 
     // ─── Suppress Firefox deprecation warnings (must run at load time,
     //     before any MouseEvent fires — not just before Leaflet loads) ──
@@ -299,15 +303,15 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
-     * Boot the singleton inline Leaflet map (globalOpenMapView →
+     * Boot the singleton inline Leaflet map (mapLeaflet.openMap →
      * #map-inline-container). Callers keep their own re-init guard + timer
      * and wrap this call in setTimeout(…, 50) — the shared part is the
-     * container check, the globalOpenMapView call, and the promise handling.
+     * container check, the openMap call, and the promise handling.
      *
      * opts: { home: {lat,lon,name}, onReady: fn }
-     * Returns the globalOpenMapView promise (truthy) when the boot fired, or
-     * null when the inline container isn't in the DOM yet — in that case the
-     * caller must leave its guard unset so it can retry on the next render.
+     * Returns the openMap promise (truthy) when the boot fired, or null when
+     * the inline container isn't in the DOM yet — in that case the caller
+     * must leave its guard unset so it can retry on the next render.
      */
     function bootInlineMap(opts) {
       var home = (opts && opts.home) || readHomeLocation();
@@ -319,8 +323,12 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       // preview could boot into the WRONG container and strand the modal
       // there with stale inline styles.
       var preferredContainer = (opts && opts.container) || null;
-      if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') {
-        console.warn('[mapLeaflet] bootInlineMap bailed — window.globalOpenMapView not available');
+      // PR-A7: guard on the REGISTERED opener, not openMap itself (a hoisted
+      // function declaration is always present). Without this, a boot before
+      // MapView.html registered its opener would report success and fire
+      // onReady with no map — the old window-global guard bailed cleanly.
+      if (typeof window === 'undefined' || typeof _mapOpener !== 'function') {
+        console.warn('[mapLeaflet] bootInlineMap bailed — map opener not registered (MapView.html must load first)');
         return null;
       }
       var inlineContainer = preferredContainer || document.getElementById('map-inline-container');
@@ -329,11 +337,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         return null;
       }
       try {
+        // PR-A7: boot through the deep interface (mapLeaflet.openMap) — the
+        // singleton map lifecycle no longer depends on the window global.
         // Object form with an explicit container when the caller knows its
         // own; legacy 3-arg form otherwise (MapPanel / SavedRoutesPanel).
         var p = preferredContainer
-          ? window.globalOpenMapView({ mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer })
-          : window.globalOpenMapView(home.lat, home.lon, home.name);
+          ? openMap({ mode: 'single', lat: home.lat, lon: home.lon, name: home.name, container: preferredContainer })
+          : openMap(home.lat, home.lon, home.name);
         if (p && typeof p.then === 'function') {
           p.then(onReady).catch(function (err) {
             console.warn('[mapLeaflet] bootInlineMap open rejected:', err && err.message ? err.message : err);
@@ -352,9 +362,9 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * Rescue the singleton #map-view-modal (Leaflet modal) back to <body>
      * when it currently lives inside `container`. Panels MUST call this
      * before clearing their slot's innerHTML (render/unmount), otherwise the
-     * modal — which globalOpenMapView() moved into the panel's inline
-     * container — is destroyed with the slot and the next globalOpenMapView()
-     * finds null → blank map. Shared by MapPanel + SavedRoutesPanel (was
+     * modal — which the map opener moved into the panel's inline container —
+     * is destroyed with the slot and the next map open finds null → blank
+     * map. Shared by MapPanel + SavedRoutesPanel (was
      * duplicated 3×; that drift let the blank-map bug slip through).
      */
     /**
@@ -366,7 +376,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * <body> (rescueMapModal) or re-opened fullscreen while still carrying
      * those stale styles — which rendered the modal collapsed ("Pick on map
      * shows only an ✕"). Single source of truth, shared by rescueMapModal
-     * and MapView.html's globalOpenMapView.
+     * and MapView.html's opener.
      */
     function resetModalToFullscreen(mapModal) {
       if (!mapModal) return;
@@ -393,7 +403,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     /**
      * Re-parent the shared #map-view-modal into an inline container and
      * apply the inline preview styling (mirror of the inline mount inside
-     * globalOpenMapView). Used when a fullscreen open returns the modal to
+     * the opener). Used when a fullscreen open returns the modal to
      * the caller's preview (SetLocationPicker) after close — without this
      * the preview's container stays empty after "Pick on map" (blank).
      */
@@ -612,6 +622,153 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       URL.revokeObjectURL(a.href);
     }
 
+    // ─── PR-A7: deep map interface ───────────────────────────────────────
+    // One interface for single point / multi-point / route modes + inline /
+    // modal. Callers go through mapLeaflet.openMap(...); MapView.html
+    // registers its DOM implementation via registerMapOpener, and
+    // window.MapService.open is the named module surface over it. This
+    // inverts the old dependency (mapLeaflet → window global) so the module
+    // owns the map lifecycle entrypoint (audit PR-A7).
+    function normalizeMapOpenArgs(arg1, arg2, arg3) {
+      var forceModal = !!(arg1 && typeof arg1 === 'object' && arg1.forceModal);
+      var preferredInline = (arg1 && typeof arg1 === 'object' && arg1.container) || null;
+      var editable = !!(arg1 && typeof arg1 === 'object' && arg1.editable === true);
+      var pick = !!(arg1 && typeof arg1 === 'object' && arg1.pick === true);
+
+      var opts;
+      var noArgsFallback = false;
+      if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
+        // Object form: deep copy to allow mutations; forceModal/container
+        // are read above and must not ride along as unused keys.
+        opts = JSON.parse(JSON.stringify(arg1));
+        delete opts.forceModal;
+        delete opts.container;
+      } else if (arg1 === undefined && arg2 === undefined && arg3 === undefined) {
+        // No-args sidebar "Map" click. Probe localStorage.user_location_coords
+        // first (authoritative for "user has coords even before Plan Trip
+        // submits"), then window.lastApiResult for legacy callers.
+        noArgsFallback = true;
+        var resolvedFallbackFrom = null;
+        try {
+          var raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_coords') : null;
+          if (raw && raw !== 'null') {
+            var c = (typeof JSON !== 'undefined') ? JSON.parse(raw) : null;
+            if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
+                !isNaN(c.lat) && !isNaN(c.lon) &&
+                c.lat >= -90 && c.lat <= 90 && c.lon >= -180 && c.lon <= 180) {
+              var rawName = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_name') : '';
+              var cachedName = (rawName && rawName !== 'null' && rawName !== 'RESOLVING...') ? String(rawName) : '';
+              opts = { mode: 'single', lat: c.lat, lon: c.lon, name: cachedName };
+              resolvedFallbackFrom = 'localStorage';
+            }
+          }
+        } catch (e) { /* localStorage blocked OR corrupt JSON — fall through */ }
+        if (!resolvedFallbackFrom) {
+          var lar = window.lastApiResult;
+          var fallbackLat = lar ? (lar.lat ?? lar.weather?.lat) : undefined;
+          var fallbackLon = lar ? (lar.lon ?? lar.weather?.lon) : undefined;
+          var fallbackName = lar ? (lar.cityInput || lar.weather?.location || '') : '';
+          if (fallbackLat !== undefined && fallbackLon !== undefined &&
+              !isNaN(parseFloat(fallbackLat)) && !isNaN(parseFloat(fallbackLon))) {
+            opts = { mode: 'single', lat: parseFloat(fallbackLat), lon: parseFloat(fallbackLon), name: fallbackName };
+            resolvedFallbackFrom = 'lastApiResult';
+          }
+        }
+        if (!resolvedFallbackFrom) {
+          // No fallback available — undefined coords so the single-mode
+          // validation fires its dedicated "no coords" branch below.
+          opts = { mode: 'single', lat: undefined, lon: undefined, name: undefined };
+        }
+      } else {
+        opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
+      }
+      return { opts: opts, noArgsFallback: noArgsFallback, forceModal: forceModal, preferredInline: preferredInline, editable: editable, pick: pick };
+    }
+
+    // Per-mode coercion + validation. Mutates opts (coerces coords, filters
+    // multi points) and returns { ok:true } or { ok:false, toast, level,
+    // warn } — the caller decides how to surface the failure so this stays
+    // pure and unit-testable.
+    function validateMapOpenOpts(opts, noArgsFallback, pick) {
+      if (opts.lat !== undefined && opts.lat !== null) opts.lat = parseFloat(opts.lat);
+      if (opts.lon !== undefined && opts.lon !== null) opts.lon = parseFloat(opts.lon);
+      if (opts.origin) {
+        if (opts.origin.lat !== undefined && opts.origin.lat !== null) opts.origin.lat = parseFloat(opts.origin.lat);
+        if (opts.origin.lon !== undefined && opts.origin.lon !== null) opts.origin.lon = parseFloat(opts.origin.lon);
+      }
+      if (opts.destination) {
+        if (opts.destination.lat !== undefined && opts.destination.lat !== null) opts.destination.lat = parseFloat(opts.destination.lat);
+        if (opts.destination.lon !== undefined && opts.destination.lon !== null) opts.destination.lon = parseFloat(opts.destination.lon);
+      }
+
+      if (opts.mode === 'multi') {
+        if (!Array.isArray(opts.points) || opts.points.length === 0) {
+          return { ok: false, toast: 'No locations to show on the map.', level: 'error', warn: ['[MapView] multi mode called with no points'] };
+        }
+        var valid = opts.points.map(function (p) {
+          if (!p) return null;
+          var latVal = parseFloat(p.lat);
+          var lonVal = parseFloat(p.lon);
+          return { ...p, lat: latVal, lon: lonVal };
+        }).filter(function (p) { return p && !isNaN(p.lat) && !isNaN(p.lon); });
+        if (valid.length === 0) {
+          return { ok: false, toast: 'No locations with valid coordinates.', level: 'error', warn: null };
+        }
+        opts.points = valid;
+      } else if (opts.mode === 'route') {
+        if (!opts.origin || !opts.destination ||
+            isNaN(opts.origin.lat) || isNaN(opts.origin.lon) ||
+            isNaN(opts.destination.lat) || isNaN(opts.destination.lon)) {
+          return { ok: false, toast: 'Both a base and a destination with valid coordinates are needed for a route.', level: 'error', warn: ['[MapView] route mode called with missing/invalid origin or destination'] };
+        }
+      } else {
+        // single (default)
+        if (opts.lat === undefined || opts.lat === null || isNaN(opts.lat) ||
+            opts.lon === undefined || opts.lon === null || isNaN(opts.lon)) {
+          if (noArgsFallback) {
+            return { ok: false, toast: 'Map needs a location — paste coordinates or pick a city first.', level: 'info', warn: null };
+          }
+          if (pick) {
+            // Pick mode: coordinates are OPTIONAL — fall through and open
+            // the map at the default view (live GPS / tap to drop the pin).
+          } else {
+            return { ok: false, toast: 'Map needs a location — paste coordinates or pick a city first.', level: 'error', warn: ['[MapView] openMap called with invalid coords:', opts.lat, opts.lon] };
+          }
+        }
+      }
+      return { ok: true };
+    }
+
+    function registerMapOpener(fn) {
+      _mapOpener = (typeof fn === 'function') ? fn : null;
+    }
+
+    // Unified entrypoint: permission gate → normalize → validate → dispatch
+    // to the registered MapView implementation.
+    async function openMap(arg1, arg2, arg3) {
+      if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+        }
+        return undefined;
+      }
+      var bundle = normalizeMapOpenArgs(arg1, arg2, arg3);
+      var v = validateMapOpenOpts(bundle.opts, bundle.noArgsFallback, bundle.pick);
+      if (!v.ok) {
+        if (v.warn) console.warn.apply(console, v.warn);
+        if (v.toast && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(v.toast, v.level || 'error');
+        }
+        return undefined;
+      }
+      var opener = _mapOpener;
+      if (typeof opener !== 'function') {
+        console.warn('[mapLeaflet] openMap called before MapView.html registered its opener');
+        return undefined;
+      }
+      return opener(bundle);
+    }
+
     // ─── Public API ───────────────────────────────────────────────────────
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
@@ -623,6 +780,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       readHomeLocation: readHomeLocation,
       openReadOnlyLocationsMap: openReadOnlyLocationsMap,
       bootInlineMap: bootInlineMap,
+      // PR-A7 deep interface: module owns the map entrypoint; MapView.html
+      // registers its DOM implementation; callers use openMap(...).
+      openMap: openMap,
+      registerMapOpener: registerMapOpener,
+      normalizeMapOpenArgs: normalizeMapOpenArgs,
+      validateMapOpenOpts: validateMapOpenOpts,
+      get isOpenerRegistered() { return typeof _mapOpener === 'function'; },
       makeWaypointMarker: makeWaypointMarker,
       applyMarkerColors: applyMarkerColors,
       resetModalToFullscreen: resetModalToFullscreen,
