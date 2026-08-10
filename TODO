@@ -35,3 +35,138 @@ sidebar and dashboard zones
     </button>
   </div> too much wasted height
 
+  <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
+    <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions" aria-label="Enable all extensions">
+      <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
+    </button>
+    <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions" aria-label="✕ Disable All">
+      <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
+    </button>
+  </div> same here, this is pushed downwards, it needs to be veritcally centered. see agents.md for reference
+
+  tableview´s extensions aren´t grouped by category as the grid view does.
+
+  
+- <div class="pref-card-grid pref-card-grid--2col">
+          
+      <div class="pref-tile pref-tile--nav" data-open-inspector="units" role="button" tabindex="0">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">⚖️</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.unitPreferences">Unit Preferences</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.unitPreferences.desc">Choose the default temperature, distance, and weight measurement system.</span></div>
+            
+          </div>
+          
+          <span class="pref-chevron" aria-hidden="true"></span>
+        </div>
+        
+      </div>
+    
+          
+      <div class="pref-tile pref-tile--nav" data-open-inspector="font-size" role="button" tabindex="0">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">🔤</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.fontSize">Font Size</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.fontSize.desc">Adjust the app text size from Small to XX-Large.</span></div>
+            
+          </div>
+          
+          <span class="pref-chevron" aria-hidden="true"></span>
+        </div>
+        
+      </div>
+    
+          
+      <div class="pref-tile pref-tile--nav" data-open-inspector="language" role="button" tabindex="0">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">🌐</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.language">Language</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.language.desc">Switch interface language. Currently: &lt;b&gt;{name}&lt;/b&gt;. Changes apply immediately.</span></div>
+            
+          </div>
+          
+          <span class="pref-chevron" aria-hidden="true"></span>
+        </div>
+        
+      </div>
+    
+          
+      <div class="pref-tile pref-tile--nav" data-open-inspector="color-tint" role="button" tabindex="0">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">🎨</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.colorTint">Theme</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span></div>
+            
+          </div>
+          
+          <span class="pref-chevron" aria-hidden="true"></span>
+        </div>
+        
+      </div>
+    
+          
+      <div class="pref-tile">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">📜</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.tripHistory">Trip &amp; Search History</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.tripHistory.desc">Show the Trip History rail tab, history widget, and recent locations on the dashboard.</span></div>
+            
+          </div>
+          <button type="button" role="switch" data-pref-key="plugin__history" aria-checked="true" class="pref-switch"></button>
+          
+        </div>
+        
+      </div>
+    
+          
+      <div class="pref-tile pref-tile--nav" data-sidebar-open-config="1" role="button" tabindex="0">
+        <div class="pref-tile-top">
+          <div class="pref-tile-icon">📌</div>
+          <div class="pref-tile-body">
+            <div class="pref-tile-title">
+              <span class="pref-tile-name"><span data-i18n="preferences.sidebar.title">Sidebar</span></span>
+              
+            </div>
+            <div class="pref-tile-desc"><span data-i18n="preferences.sidebar.desc">Control the left sidebar: visibility, auto-hide, and icon labels. Open the right-panel configuration for the same options as the sidebar ⋯ menu.</span></div>
+            
+          </div>
+          <button type="button" role="switch" data-sidebar-pref="enabled" aria-checked="true" class="pref-switch"></button>
+          <span class="pref-chevron pref-chevron--inline" aria-hidden="true"></span>
+        </div>
+        
+      </div>
+    
+        </div>
+
+        rows should have the same height .
+
+🧩 Extension details where we can see the widgets or badgets´s visibility this is great but we don´t explain what the <span class="pref-surface-eye" aria-hidden="true">👁</span> does. maybe we need a table instead so we can have columns  saying place (dashboard, sidebar, top badge, active trip etc)  ´visibility´ or something like that.
+
+
+theme pills height 
+
+<div class="tint-pills-row"><button type="button" class="tint-pill-btn" data-backdrop-id="tod"><span class="tint-pill-title">🌤️ Dynamic ToD <span class="tint-pill-badge">SPECIAL</span></span><span class="tint-pill-desc">Live solar sky cycle</span></button></div>.  the height needs to be higher, and make sure that badge is not offset. add a new elemented in the 👾 Animated & Pixel Art , and another elemnet on the 🗺️ Topography & Expedition Maps. and swap order between 🎨 Canvas Background Color be shown first, and  TOD, andd a new elementd to render mode as well 
+
+
+
+
