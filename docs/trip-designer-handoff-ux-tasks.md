@@ -1,8 +1,10 @@
 # Trip Designer → Active Trip Handoff & UX Improvements
 
-**Status:** Proposed  
+**Status:** Implemented (2026-08-10)  
 **Scope:** `src/views/TripDesignerView.{mjs,html}`, `src/views/ActiveTripView.{mjs,html}`, i18n dictionaries, and associated tests.  
 **Goal:** Eliminate the abrupt transition between trip parameter creation and active trip execution by setting clear forward expectations and streamlining the pre-flight checklist.
+
+> **Implementation note:** Tasks 1, 2 and 4 are now landed (see ✓ marks below). Task 3 was already satisfied by the existing deploy-button state machine (`atHydrateDeployBtn`: REVIEW N WARNINGS → CONTINUE → PACK ALL RECOMMENDED GEAR → START TRIP) and the stepper's explicit locked/pending/active/complete states (🔒 / -- / active / ✓ chips via `atHydrateStepper`), so no code change was needed there — the doc's label suggestions were superseded by the warning-gated labels the user requested later.
 
 ---
 
@@ -25,7 +27,7 @@ The primary UX friction point is that clicking **"CREATE TRIP"** in Phase 1 curr
 
 ## 2. Detailed Task Breakdown
 
-### Task 1: Trip Designer CTA & Next-Step Expectation
+### Task 1: Trip Designer CTA & Next-Step Expectation ✅
 * **Target Files:**
   - `src/views/TripDesignerView.mjs`
   - `src/views/TripDesignerView.html`
@@ -45,7 +47,7 @@ The primary UX friction point is that clicking **"CREATE TRIP"** in Phase 1 curr
 
 ---
 
-### Task 2: Refine the Mode Transition & Handoff Toast
+### Task 2: Refine the Mode Transition & Handoff Toast ✅
 * **Target Files:**
   - `src/views/TripDesignerView.mjs` (deploy click handler)
   - `src/shell/TripDialedBridge.mjs` / toast system
@@ -61,7 +63,7 @@ The primary UX friction point is that clicking **"CREATE TRIP"** in Phase 1 curr
 
 ---
 
-### Task 3: Active Trip Pre-Deploy Stepper Clarity
+### Task 3: Active Trip Pre-Deploy Stepper Clarity ✅ (already implemented — see note above)
 * **Target Files:**
   - `src/views/ActiveTripView.mjs`
   - `src/views/ActiveTripView.html`
@@ -76,7 +78,7 @@ The primary UX friction point is that clicking **"CREATE TRIP"** in Phase 1 curr
 
 ---
 
-### Task 4: Personalization Indicators on Preset Chips
+### Task 4: Personalization Indicators on Preset Chips ✅
 * **Target Files:**
   - `src/views/TripDesignerView.mjs`
   - `src/views/TripDesignerView.html`

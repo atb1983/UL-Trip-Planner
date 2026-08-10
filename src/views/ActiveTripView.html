@@ -5070,6 +5070,18 @@
   .ha-step.locked { opacity: 0.4; }
   .ha-step:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
   .ha-step:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  /* Mount-time attention pulse (handoff UX doc Task 2): on landing in the
+     pre-deploy workspace, the active step (Weather) gently glows once to
+     guide the eye to the first checklist action. One-shot; the class is
+     removed on animationend by atHydrateStepper. */
+  .ha-step.rm-attention {
+    animation: ha-step-attention 1.6s ease-out;
+  }
+  @keyframes ha-step-attention {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #06b6d4) 55%, transparent); }
+    60% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 0%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #06b6d4) 0%, transparent); }
+  }
 
   .ha-si { font-size: 12px; line-height: 1; flex-shrink: 0; }
   .ha-sl {

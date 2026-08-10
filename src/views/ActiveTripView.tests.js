@@ -1465,6 +1465,99 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
   tester.assert(labels.length > 0 && /REVIEW\s*\d+\s*WARNINGS/.test(labels[labels.length - 1]),
     'NEXT button label = REVIEW N WARNINGS when advisories are high: got "' + labels[labels.length - 1] + '"');
 });
+// ─── Group 24-C: pre-deploy mount pulses the active Weather step ──────────
+// Handoff UX (doc Task 2): landing in the pre-deploy workspace should
+// gently pulse the active stepper step once so the first checklist action
+// (Weather review) is obvious. The pulse must fire ONLY on a fresh canvas
+// mount, never on re-hydrates, and never on deployed trips.
+tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active step', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atHydrateStepper === 'function', 'atHydrateStepper exposed on window');
+
+  // Canvas mock: steps + binds. The active weather step records classList
+  // mutations; a second hydrate with a DIFFERENT canvas object must not
+  // re-pulse (fresh-canvas guard).
+  const activeStep = {
+    classList: {
+      _cls: {},
+      contains: function (c) { return !!this._cls[c]; },
+      add: function (c) { this._cls[c] = true; },
+      remove: function (c) { delete this._cls[c]; },
+    },
+    addEventListener: function (type, fn) { this._onEnd = fn; },
+    _fireEnd: function (name) {
+      if (this._onEnd) this._onEnd({ animationName: name });
+    },
+  };
+  const makeStepMock = function () {
+    return {
+      className: '',
+      _badge: '',
+      classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      querySelector: function () { return null; },
+    };
+  };
+  const steps = {
+    weather: makeStepMock(),
+    gear:    makeStepMock(),
+    start:   makeStepMock(),
+    trail:   makeStepMock(),
+    summary: makeStepMock(),
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return activeStep;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-badge-') === 0) {
+        return { set textContent(v) {} };
+      }
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  // State: pre-deploy, weather unconfirmed, gear unpacked → active step = weather.
+  sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  sandbox.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  sandbox.window.atLoadConfirmState = function () { return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }; };
+
+  sandbox.window.atHydrateStepper(canvas);
+  tester.assert(activeStep.classList._cls['rm-attention'],
+    'fresh pre-deploy canvas: active step gets the rm-attention pulse class');
+  // animationend (ha-step-attention) removes the class.
+  activeStep._fireEnd('ha-step-attention');
+  tester.assert(!activeStep.classList._cls['rm-attention'],
+    'animationend removes the rm-attention class');
+
+  // Re-hydrate on the SAME canvas (weather refresh path) must NOT re-pulse.
+  sandbox.window.atHydrateStepper(canvas);
+  tester.assert(!activeStep.classList._cls['rm-attention'],
+    're-hydrate on the same canvas does not re-pulse the step');
+
+  // A fresh canvas in deployed state must NOT pulse either. The module
+  // caches confirm state in a module-level var, so run it in a SEPARATE
+  // sandbox with the persisted 'active' state seeded before any hydrate.
+  const sbActive = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sbActive.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  const activeCanvas = {
+    querySelector: function (sel) {
+      if (sel === '.ha-step.active') return activeStep;
+      const m = /\.ha-step\[data-rm-step="([^"]+)"\]/.exec(sel);
+      if (m && steps[m[1]]) return steps[m[1]];
+      if (sel.indexOf('[data-bind="rm-step-badge-') === 0) {
+        return { set textContent(v) {} };
+      }
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+  };
+  sbActive.window.atHydrateStepper(activeCanvas);
+  tester.assert(!activeStep.classList._cls['rm-attention'],
+    'fresh deployed canvas does NOT pulse the step');
+});
+
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
 tester.group('Group 26 — atDerivePitches ranks by elevation target (8)', function () {
   const sandboxWindow = makeDefaultSandboxWindow();

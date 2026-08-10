@@ -588,6 +588,11 @@ function minimalI18nDict() {
     'designer.header.title':    { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
     'designer.header.sub':      { en: 'Tell us where, when, and how', es: 'Dinos dónde, cuándo y cómo' },
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
+    'designer.action.createAndPrep': { en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' },
+    'designer.action.nextStepsHint': { en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' },
+    'designer.steps.plan':   { en: 'Plan',   es: 'Plan' },
+    'designer.steps.prep':   { en: 'Weather & Pack', es: 'Tiempo y Equipo' },
+    'designer.steps.depart': { en: 'Depart', es: 'Salida' },
     'designer.where.title':      { en: 'Where', es: 'Dónde' },
     'designer.what.title':       { en: 'What', es: 'Qué' },
     'designer.when.title':       { en: 'When', es: 'Cuándo' },
@@ -949,8 +954,35 @@ async function runTests() {
     t.assert(/designer\.deploy\.toast/.test(mjsSrc) &&
       /\{activity\} in \{origin\}, \{days\}d/.test(mjsSrc),
       'CREATE TRIP toast resolves the deploy.toast i18n key with interpolation');
-    t.assert(/designer\.deploy\.toast\': \{ en: 'Trip created! Opening your trip — \{activity\} in \{origin\}, \{days\}d', es: '¡Viaje creado! Abriendo tu viaje — \{activity\} en \{origin\}, \{days\}d' \}/.test(htmlSrc),
-      'deploy.toast has EN + ES entries in the i18n dict');
+    t.assert(/designer\.deploy\.toast\': \{ en: 'Trip saved! Review weather conditions and pack gear to get trail-ready — \{activity\} in \{origin\}, \{days\}d', es: '¡Viaje guardado! Revisa el tiempo y prepara el equipo para estar listo — \{activity\} en \{origin\}, \{days\}d' \}/.test(htmlSrc),
+      'deploy.toast has EN + ES entries in the i18n dict (contextual handoff copy)');
+  });
+
+  // Group 3d — Handoff UX (doc Task 1): the CTA names the prep workflow,
+  // carries a next-step micro-caption, and a Plan → Weather & Pack → Depart
+  // breadcrumb strip sits above the Trip Summary card.
+  await tester.group('handoff UX: CTA + next-step caption + pre-flight breadcrumbs', (t) => {
+    t.assert(/designer\.action\.createAndPrep\': \{ en: '🚀 CREATE TRIP & START PREP', es: '🚀 CREAR VIAJE Y EMPEZAR LA PREPARACIÓN' \}/.test(htmlSrc),
+      'createAndPrep i18n key has EN + ES entries');
+    t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: weather review & gear packing checklist', es: 'Siguiente paso: revisar el tiempo y la lista de equipo' \}/.test(htmlSrc),
+      'nextStepsHint i18n key has EN + ES entries');
+    t.assert(/designer\.steps\.plan\'/.test(htmlSrc) && /designer\.steps\.prep\'/.test(htmlSrc) && /designer\.steps\.depart\'/.test(htmlSrc),
+      'breadcrumb step labels (plan/prep/depart) present in the i18n dict');
+    t.assert(/data-i18n="designer\.action\.createAndPrep">🚀 CREATE TRIP & START PREP/.test(mjsSrc),
+      'sticky CTA uses the createAndPrep label + i18n hook');
+    t.assert(/data-i18n="designer\.action\.nextStepsHint"/.test(mjsSrc),
+      'sticky bar renders the next-step micro-caption (data-i18n hook)');
+    t.assert(/class="td-prep-steps"/.test(mjsSrc) && /designer\.steps\.prep/.test(mjsSrc),
+      'pre-flight breadcrumbs strip rendered above the summary card');
+    // Render check: the canvas includes the breadcrumb labels after mount.
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas, {});
+    t.assert(sb.canvas._innerHTML.indexOf('td-prep-steps') !== -1,
+      'mount renders the pre-flight breadcrumbs strip');
+    t.assert(sb.canvas._innerHTML.indexOf('td-sticky-next') !== -1,
+      'mount renders the next-step micro-caption strip');
   });
 
   // Group 4 — Locale folding.
@@ -962,6 +994,10 @@ async function runTests() {
     t.assert(sb.canvas._innerHTML.includes('TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
     t.assert(sb.canvas._innerHTML.includes('CREAR VIAJE'), 'locale=es: action.create renders Spanish');
     t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP') === -1, 'locale=es does NOT leak English action.create');
+    t.assert(sb.canvas._innerHTML.includes('EMPEZAR LA PREPARACIÓN'),
+      'locale=es: createAndPrep CTA renders Spanish');
+    t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP & START PREP') === -1,
+      'locale=es does NOT leak the English createAndPrep label');
     // Where-section pills translate via data-i18n + tdResolveBadgeText resets.
     const originPill = sb.canvas.querySelector('#td-pill-origin-text');
     const destPill = sb.canvas.querySelector('#td-pill-dest-text');
@@ -2372,14 +2408,20 @@ async function runTests() {
     const challenge = byId['challenge'];
     t.assert(challenge, 'challenge chip rendered');
     if (challenge) {
-      const desc = challenge._children && challenge._children[2] && challenge._children[2]._text;
+      // Children with the history badge: [icon, name, badge, srNote, desc].
+      const desc = challenge._children && challenge._children[4] && challenge._children[4]._text;
       t.assert(desc === 'Hike · 2d · 40km',
         'challenge chip: desc regenerated from tuned duration + route distance (got: ' + desc + ')');
+      t.assert(challenge._children[2] && challenge._children[2].className === 'td-preset-sugg-badge',
+        'challenge chip: history-based chips carry the ✨ suggestion badge (Task 4)');
+      t.assert(challenge._children[3] && challenge._children[3].className === 'td-preset-sugg-sr' &&
+        challenge._children[3]._text.indexOf('frequent trip settings') !== -1,
+        'challenge chip: SR note carries the localized suggestion label');
     }
     // scenic (chip 1): route 'Ridge Ramble' 28km → 30; duration tuned 4d.
     const scenic = byId['scenic'];
     if (scenic) {
-      const desc = scenic._children && scenic._children[2] && scenic._children[2]._text;
+      const desc = scenic._children && scenic._children[4] && scenic._children[4]._text;
       t.assert(desc === 'Hike · 4d · 30km',
         'scenic chip: second route distance applied (got: ' + desc + ')');
     }
@@ -2387,7 +2429,7 @@ async function runTests() {
     // distance scaled from the archetype pace (50km/5d = 10 → 6d = 60km).
     const expedition = byId['expedition'];
     if (expedition) {
-      const desc = expedition._children && expedition._children[2] && expedition._children[2]._text;
+      const desc = expedition._children && expedition._children[4] && expedition._children[4]._text;
       t.assert(desc === 'Hike · 6d · 60km',
         'expedition chip: favourite destination + pace-scaled distance (got: ' + desc + ')');
     }
@@ -2396,7 +2438,7 @@ async function runTests() {
     const relax = byId['relax'];
     t.assert(relax, 'relax chip rendered');
     if (relax) {
-      const desc = relax._children && relax._children[2] && relax._children[2]._text;
+      const desc = relax._children && relax._children[4] && relax._children[4]._text;
       t.assert(desc === 'Walk · 3d · 10km',
         'relax chip: desc regenerated from tuned duration (got: ' + desc + ')');
       // Click applies the personalized values to the form. Picking a
