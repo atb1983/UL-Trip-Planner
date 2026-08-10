@@ -476,7 +476,6 @@ async function runTests() {
     // The menu needs a closest('[data-widget]') that resolves to the slot.
     var slot = makeMockElement('div');
     slot._attrs['data-widget'] = 'Forecast';
-    var widgetCard = makeMockElement('div');
     var menu = {
       _hidden: true,
       classList: { _classes: [], add: function (c) { if (this._classes.indexOf(c) === -1) this._classes.push(c); }, remove: function (c) { var i = this._classes.indexOf(c); if (i !== -1) this._classes.splice(i, 1); } },
@@ -507,6 +506,26 @@ async function runTests() {
     t.assert(menu._hidden === true, 'menu hidden after close');
     t.assert(!slot.classList.contains('wam-open'),
       'closeMenu removes wam-open from the slot (stacking lift restored)');
+  });
+
+  // ─── 11. Teardown while open must drop the stacking lift ──
+  await tester.group('WidgetActionMenu: cleanup removes wam-open even when menu open', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Forecast';
+
+    // Attach, then simulate an open menu by adding the class exactly as
+    // openMenu does, then tear down WITHOUT closeMenu (self-heal path: a
+    // re-render wipes innerHTML and __wamCleanup re-attaches).
+    sb.window.widgetActionMenu.attach(slot, 'Forecast', 'weather');
+    slot.classList.add('wam-open');
+    t.assert(slot.classList.contains('wam-open'), 'precondition: menu open (class set)');
+
+    sb.window.widgetActionMenu.detach(slot);
+    t.assert(!slot.classList.contains('wam-open'),
+      'detach/cleanup strips wam-open (no stale z-index:100 lift)');
   });
 
   await tester.group('WidgetActionMenu: closeMenu sets aria-expanded false + hides', function (t) {
