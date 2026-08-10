@@ -1653,7 +1653,11 @@
     ],
     "src/views/widgets/TipsWidget.mjs": [
       "mountTipsWidget",
-      "unmountTipsWidget"
+      "unmountTipsWidget",
+      "_tipsResolveText",
+      "_tipsResolveCount",
+      "_tipsResolveContext",
+      "_tipsFilterPool"
     ],
     "src/views/widgets/TodayFullWidget.mjs": [
       "TodayFullTemplate",
