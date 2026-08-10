@@ -251,7 +251,9 @@
   //   3. the shared plugin-detail sub-panel (description + surface-
   //      visibility toggles + key status) — so no extension is left
   //      without a configuration path.
-  const CONFIG_PANEL_FOR = { inspiration: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+  // Discovery absorbed the retired Inspiration Card plugin (2026-08), so
+  // its Configure action opens the inspiration-config panel.
+  const CONFIG_PANEL_FOR = { discovery: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
   const PLUGIN_KEY_PROVIDER = {};
   API_KEY_INFO.forEach(function (info) {
     (info.pluginIds || []).forEach(function (pid) { PLUGIN_KEY_PROVIDER[pid] = info.keyName; });
@@ -306,9 +308,10 @@
 
      Usage:
        window.globalRenderProUpsellStrip('plugins')           // Extensions tab.
-       window.globalRenderProUpsellStrip('notifications')     // Notifications tab.
-       window.globalRenderProUpsellStrip('inspiration')       // Inspiration tab.
        window.globalRenderProUpsellStrip('plugins', { headline: 'CUSTOM', body: 'CUSTOM' })  // override.
+       // NOTE: the strip's COPY map currently only defines 'plugins'; a
+       // 'notifications' / retired 'inspiration' example above was removed
+       // when the Inspiration plugin folded into Discovery (2026-08).
 
      Returns a full .pref-section div with the correct id + data-section
      so the existing side-nav + active-tab CSS keep working
@@ -4327,6 +4330,16 @@
           width: 30px;
           height: 30px;
           flex-shrink: 0;
+          /* Neutralize the legacy unscoped button rules from _forms.css
+             (Styles.html): margin-top 25px + padding 20px + width 100%
+             push the chevron button down and blow it out of its 30px box.
+             Same AGENTS.md §4.5/§5.2 pattern as .pref-switch /
+             .pref-surface-chip / the API-key input / the inspector close
+             button. (No backticks in this comment — this CSS block is a
+             backtick template literal and an unescaped tick breaks the
+             inline-script parser.) */
+          margin: 0;
+          padding: 0;
           border: 0;
           border-radius: 8px;
           background: transparent;

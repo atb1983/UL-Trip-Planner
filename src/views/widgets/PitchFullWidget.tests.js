@@ -1,0 +1,201 @@
+/**
+ * PitchFullWidget.tests.js — Pitch Guide inspector panel tests.
+ *
+ * Coverage:
+ *   1. Source check.
+ *   2. Mount renders panel markup (template + fallback paths).
+ *   3. Demo/API-key strategy: missing weather key inserts Add API key banner.
+ *   4. Demo/API-key strategy: no live data → banner without CTA.
+ *   5. Demo/API-key strategy: live weather → no banner.
+ *   6. Unmount clears slot.
+ *
+ * Run:    node src/views/widgets/PitchFullWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchFullWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _textByFingerprint: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    querySelector(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
+      const idMatch = /^#([\w-]+)$/.exec(selector);
+      if (idMatch) {
+        const id = idMatch[1];
+        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
+        return this._mkNode('#' + id);
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      const single = this.querySelector(selector);
+      return single ? [single] : [];
+    },
+    _mkNode(fp) {
+      const self = this;
+      const node = {
+        _text: self._textByFingerprint[fp] || '',
+        set textContent(v) { self._textByFingerprint[fp] = String(v); },
+        get textContent() { return self._textByFingerprint[fp] || ''; },
+        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
+        get innerHTML() { return self._textByFingerprint[fp] || ''; },
+        style: {},
+        addEventListener: function() {},
+        classList: { add() {}, remove() {}, contains() { return false; } },
+        // Records demo-banner insertions so tests can assert the CTA
+        // (mirrors InsightsFullWidget.tests.js buildDemoSlot).
+        insertAdjacentHTML: function(position, html) {
+          self._textByFingerprint[fp + '|banner'] = (self._textByFingerprint[fp + '|banner'] || '') + html;
+        },
+        parentNode: {},
+      };
+      return node;
+    },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const win = {
+    console: console,
+    atReadTripDraft: opts.atReadTripDraft || function() { return null; },
+    PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+  };
+  const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
+  vm.createContext(sb);
+  return { sandbox: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('PitchFullWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/window\.mountPitchFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountPitchFull\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('PitchFull'/.test(mjsSrc), 'WidgetRegistry.register called');
+  });
+
+  await tester.group('mount renders panel markup into the template body', (t) => {
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate; // shell renders the header template first
+    sb.sandbox.window.mountPitchFull(slot);
+    const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
+    t.assert(body.indexOf('Pitch Guide') !== -1, 'renders panel hero');
+    t.assert(body.indexOf('pg-compass-svg') !== -1, 'renders compass rose');
+  });
+
+  await tester.group('mount fallback path fills the bare slot', (t) => {
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot(); // no template wrapper
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'fallback renders the full panel html');
+  });
+
+  await tester.group('demo/API-key strategy: missing weather key inserts Add API key banner', (t) => {
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const banner = slot._textByFingerprint['#at-insp-pitch-body|banner'] || '';
+    t.assert(banner.indexOf('data-wf-demo-action="apikeys"') !== -1,
+      'Add API key CTA banner inserted when weather key missing');
+    t.assert(banner.indexOf('Add API key') !== -1, 'CTA label rendered');
+    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('pg-compass-svg') !== -1,
+      'panel still rendered behind the honest banner');
+  });
+
+  await tester.group('demo/API-key strategy: no live data → banner without CTA', (t) => {
+    const sb = buildSandbox({ atReadTripDraft: function() { return { origin: 'Yosemite' }; } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    const banner = slot._textByFingerprint['#at-insp-pitch-body|banner'] || '';
+    t.assert(banner.indexOf('Sample conditions are shown') !== -1,
+      'banner explains sample conditions when no live weather came back');
+    t.assert(banner.indexOf('data-wf-demo-action') === -1,
+      'no Add API key CTA when the key state is unknown (just unavailable)');
+    t.assert((slot._textByFingerprint['#at-insp-pitch-body'] || '').indexOf('Preview') !== -1,
+      'score ring label reads Preview instead of a synthetic quality grade');
+  });
+
+  await tester.group('demo/API-key strategy: live weather keeps no banner', (t) => {
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return { origin: 'Yosemite' }; },
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(!(slot._textByFingerprint['#at-insp-pitch-body|banner'] || ''),
+      'no demo banner when live weather is available');
+  });
+
+  await tester.group('unmount clears the slot', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot.innerHTML = sb.sandbox.window.PitchFullTemplate;
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(slot._innerHTML.length > 0, 'precondition');
+    sb.sandbox.window.unmountPitchFull(slot);
+    t.assert(slot._innerHTML === '', 'slot cleared');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

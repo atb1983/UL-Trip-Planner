@@ -2221,6 +2221,113 @@ async function runTests() {
       'relax chip: When stays collapsed (smart start date filled)');
   });
 
+  // Group 23a2b — Quick presets are ACTIVITY-AWARE (user request): with the
+  // activities customization plugin ON, suggested chips whose activity the
+  // user disabled (activity_<Label> === 'false') are dropped, a custom-
+  // activity chip is offered when a custom activity is defined, and Surprise
+  // Me never generates a trip in a disabled activity. With the plugin OFF
+  // every archetype stays (unchanged behavior).
+  await tester.group('quick presets activity-aware: chips filtered + custom chip + Surprise remap', async (t) => {
+    const i18n = minimalI18nDict();
+
+    // (a) Helper unit: plugin ON + activity_Hike='false' (canonical
+    //     CAPITALIZED key) → hike unavailable, walk available; custom only
+    //     when defined.
+    const sbH = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbH.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    sbH.sandbox.window.localStorage.setItem('activity_Hike', 'false');
+    runDesigner(sbH);
+    t.assert(sbH.sandbox.tdActivityAvailable('hike') === false,
+      'activity-aware: hike hidden when activity_Hike=false (canonical capitalized key)');
+    t.assert(sbH.sandbox.tdActivityAvailable('walk') === true,
+      'activity-aware: walk stays available');
+    t.assert(sbH.sandbox.tdActivityAvailable('custom') === false,
+      'activity-aware: custom unavailable without a definition');
+
+    // (b) Custom activity defined (designer key) → custom becomes available.
+    sbH.sandbox.window.localStorage.setItem('td_custom_activity',
+      JSON.stringify({ name: '🛶 Kayaking', intensity: 'high' }));
+    t.assert(sbH.sandbox.tdActivityAvailable('custom') === true,
+      'activity-aware: custom available once defined (td_custom_activity)');
+
+    // (c) Runtime: suggested chips filtered — with hike disabled only the
+    //     walk chip (relax) renders; hike archetypes are dropped.
+    const sbC = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbC.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    sbC.sandbox.window.localStorage.setItem('activity_Hike', 'false');
+    runDesigner(sbC);
+    sbC.sandbox.window.globalMountTripDesignerView(sbC.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const containerC = sbC.canvas.querySelector('#td-suggested-presets');
+    const idsC = (containerC && containerC._children || []).map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsC.indexOf('relax') >= 0,
+      'activity-aware chips: relax (walk) still renders');
+    t.assert(idsC.indexOf('challenge') < 0 && idsC.indexOf('scenic') < 0 && idsC.indexOf('expedition') < 0,
+      'activity-aware chips: hike archetypes dropped when hike disabled (got: ' + idsC.join(',') + ')');
+
+    // (d) Custom chip renders when a custom activity is defined.
+    const sbD = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbD.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    sbD.sandbox.window.localStorage.setItem('td_custom_activity',
+      JSON.stringify({ name: '🛶 Kayaking', intensity: 'high' }));
+    runDesigner(sbD);
+    sbD.sandbox.window.globalMountTripDesignerView(sbD.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const containerD = sbD.canvas.querySelector('#td-suggested-presets');
+    const idsD = (containerD && containerD._children || []).map(function (c) {
+      return c.getAttribute && c.getAttribute('data-suggested');
+    }).filter(Boolean);
+    t.assert(idsD.indexOf('custom-activity') >= 0,
+      'activity-aware chips: custom-activity chip rendered when defined (got: ' + idsD.join(',') + ')');
+
+    // (e) Surprise remap: a mood whose archetype activity is disabled
+    //     generates with the first available activity instead. Plugin on,
+    //     hike off → the peak-challenge mood (hike) remaps to walk.
+    const sbS = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbS.sandbox.document.getElementById = function (id) {
+      return (id === 'shell-canvas' || id === 'tripdesigner-view') ? sbS.canvas : null;
+    };
+    sbS.sandbox.window.localStorage.setItem('plugin_activities', 'true');
+    sbS.sandbox.window.localStorage.setItem('activity_Hike', 'false');
+    const makeOverlayBtn = (preset) => ({
+      _preset: preset, _clickHandlers: {}, style: {},
+      addEventListener(type, fn) {
+        if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+        this._clickHandlers[type].push(fn);
+      },
+      getAttribute(name) { return name === 'data-preset' ? this._preset : null; },
+      setAttribute() {},
+      classList: {
+        _set: {},
+        add(c) { this._set[c] = true; },
+        remove(c) { delete this._set[c]; },
+        toggle(c, on) { const e = (on !== undefined) ? !!on : !this._set[c]; if (e) this._set[c] = true; else delete this._set[c]; return e; },
+        contains(c) { return !!this._set[c]; },
+      },
+    });
+    let opts, genBtn;
+    sbS.sandbox.window.globalShowSharedModal = function () {
+      opts = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'].map(makeOverlayBtn);
+      genBtn = makeOverlayBtn('__gen__');
+      return {
+        querySelectorAll(sel) { return sel === '.ai-smc-option' ? opts : []; },
+        querySelector(sel) { return sel === '.ai-smc-generate' ? genBtn : null; },
+      };
+    };
+    runDesigner(sbS);
+    sbS.sandbox.window.globalMountTripDesignerView(sbS.canvas);
+    const aiChip = sbS.canvas.querySelector('[data-preset="ai"]');
+    (aiChip._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    // Pick the peak-challenge mood (hike archetype) + generate.
+    (opts[1]._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    (genBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const stS = sbS.sandbox.window.__tripDesignerState;
+    t.assert(stS && stS.activity === 'walk',
+      'Surprise remap: peak-challenge mood (hike disabled) generates walk instead (got: ' + (stS && stS.activity) + ')');
+  });
+
   // Group 23a3 — Suggested chips are PERSONALIZED (user request): with trip
   // history + saved routes + favourite places present, each chip's
   // destination comes from the saved pool, durations are nudged toward the

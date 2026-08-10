@@ -893,6 +893,62 @@ function tdIsPluginEnabled(pluginId) {
   } catch (_) { return true; }
 }
 
+// Map a lowercase designer activity id to the canonical CAPITALIZED
+// localStorage label key the Activities plugin writes (activity_Walk,
+// activity_Hike, activity_Cycle, activity_Run — NOT lowercase). The old
+// tdFilterPresets read 'activity_' + act (lowercase), which never matched
+// the real keys, so per-activity toggling silently did nothing there.
+function tdActivityStorageLabel(activityId) {
+  switch (activityId) {
+    case 'walk': return 'Walk';
+    case 'hike': return 'Hike';
+    case 'run': return 'Run';
+    case 'cycle': return 'Cycle';
+    default: return null;
+  }
+}
+
+// Does the user have a custom activity defined? Two storage seams feed
+// this: the designer's own td_custom_activity (tdLoadCustomActivity) and
+// the Activities config panel's flat customActivityName key. Either one
+// counts — the config panel saves the flat key, the designer saves the
+// JSON key, so quick presets must honor both (user request).
+function tdHasCustomActivity() {
+  var custom = tdLoadCustomActivity();
+  if (custom && (custom.name || '').trim()) return true;
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return !!(window.localStorage.getItem('customActivityName') || '').trim();
+  } catch (_) { return false; }
+}
+
+// Quick-preset activity availability (user request): with the activities
+// customization plugin ON, only activities the user left enabled count
+// (activity_<Label> !== 'false'), plus their custom activity when one is
+// defined. With the plugin OFF every default activity is available
+// (unchanged behavior). Unknown ids stay visible (defensive).
+function tdActivityAvailable(activityId) {
+  if (activityId === 'custom') return tdHasCustomActivity();
+  var label = tdActivityStorageLabel(activityId);
+  if (!label) return true;
+  if (!tdIsPluginEnabled('activities')) return true;
+  var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+  try {
+    return !ls || ls.getItem('activity_' + label) !== 'false';
+  } catch (_) { return true; }
+}
+
+// First available activity for a Surprise-mood remap: prefers a default
+// the user has, falls back to their custom activity, then 'walk'.
+function tdFirstAvailableActivity() {
+  var defaults = ['walk', 'hike', 'run', 'cycle'];
+  for (var i = 0; i < defaults.length; i++) {
+    if (tdActivityAvailable(defaults[i])) return defaults[i];
+  }
+  if (tdActivityAvailable('custom')) return 'custom';
+  return 'walk';
+}
+
 function tdGetActiveRequiredFields() {
   var fields = REQUIRED_FIELDS_BASE.slice();
   if (!tdIsPluginEnabled('adventureTeam')) {
@@ -945,10 +1001,31 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   var activitiesOn = tdIsPluginEnabled('activities');
   var teamOn = tdIsPluginEnabled('adventureTeam');
   var mapOn = tdIsPluginEnabled('map');
+  // NOTE: tdIsPluginEnabled is the storage-level check (mirrors how
+  // activities/adventureTeam/map gate here). The Pro-tier gate for a null
+  // plugin_discovery on a basic account is enforced upstream by
+  // globalIsPluginEnabled (catalog tier) + onboarding seeding — same as
+  // every other pro plugin in this function.
+  var discoveryOn = tdIsPluginEnabled('discovery');
   var what = canvasEl.querySelector('#td-sec-what');
   var who = canvasEl.querySelector('#td-sec-who');
   if (what) what.style.display = activitiesOn ? '' : 'none';
   if (who) who.style.display = teamOn ? '' : 'none';
+  // User request: Surprise Me + the recommended WHEN (start/duration)
+  // chips are Discovery-owned — they need the discovery engine for smart
+  // trip ideas. With the Discovery extension off, hide the whole Surprise
+  // Me preset and both 🪄 recommended chips (the plain NOW/TODAY/quick
+  // segments stay). display:none is safe + reversible on re-enable.
+  var surpriseBtn = canvasEl.querySelector('#td-presets [data-preset="ai"]');
+  if (surpriseBtn) surpriseBtn.style.display = discoveryOn ? '' : 'none';
+  // querySelectorAll guard: the view tests' canvas mock only implements
+  // querySelector, so a bare NodeList loop would throw in that sandbox.
+  if (typeof canvasEl.querySelectorAll === 'function') {
+    var recChips = canvasEl.querySelectorAll('.td-when-chip-rec');
+    for (var i = 0; i < recChips.length; i++) {
+      recChips[i].style.display = discoveryOn ? '' : 'none';
+    }
+  }
   // User request: the Load-a-route feature is map-owned — a saved route
   // can only be created/edited on the In-App Map. When the map plugin is
   // off, hide the whole route bar (Load trigger + applied chip) AND the
@@ -974,6 +1051,22 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   if (typeof tdRenderCrewMembers === 'function') tdRenderCrewMembers(canvasEl);
   tdRenumberSections(canvasEl);
   tdFilterPresets(canvasEl);
+  // Quick presets are activity-aware: re-render the suggested chips when
+  // the user's available-activity set changes (activities plugin toggle or
+  // a per-activity flag flipped in Preferences) so a live toggle reflects
+  // immediately — same-tab via the globalApplyPlugins wrap below, cross-tab
+  // via the storage listener. Signature-compared to skip pointless rebuilds
+  // (and the transient picked-chip highlight) when nothing relevant changed.
+  // Skipped on the mount-time call ({ refresh: false }) — deferred init
+  // renders the chips once; the sandbox also asserts an exact chip count.
+  var isMountSync = !!(opts && opts.refresh === false);
+  var availSig = ['walk', 'hike', 'run', 'cycle'].map(function (a) {
+    return a + ':' + tdActivityAvailable(a);
+  }).join(',') + '|custom:' + tdActivityAvailable('custom');
+  if (!isMountSync && availSig !== canvasEl._tdLastAvailSig) {
+    canvasEl._tdLastAvailSig = availSig;
+    if (typeof tdRenderSuggestedPresets === 'function') tdRenderSuggestedPresets(canvasEl);
+  }
   if (!(opts && opts.refresh === false)) {
     tdRefreshCompletion(canvasEl, state);
     if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
@@ -1075,11 +1168,14 @@ var PRESETS = {
 function tdFilterPresets(canvasEl) {
   if (!canvasEl) return;
   var activitiesOn = tdIsPluginEnabled('activities');
-  var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
   var presetBtns = canvasEl.querySelectorAll('#td-presets .td-preset[data-activity]');
   for (var i = 0; i < presetBtns.length; i++) {
     var act = presetBtns[i].getAttribute('data-activity');
-    var enabled = activitiesOn && (!ls || ls.getItem('activity_' + act) !== 'false');
+    // Canonical check: activity_<Label> uses CAPITALIZED labels
+    // (activity_Walk, not activity_walk). The custom activity counts as
+    // available when defined. With the plugin OFF activity presets hide
+    // (the What section is hidden too).
+    var enabled = activitiesOn && tdActivityAvailable(act);
     presetBtns[i].style.display = enabled ? '' : 'none';
   }
   // Hide the separator when all activity presets are hidden — avoid a
@@ -1737,6 +1833,34 @@ function tdRenderSuggestedPresets(canvasEl) {
     { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'solo',  dest: 'Wilderness Basin',     distance: 50, packWeight: 15, tripName: 'Expedition Lite' },
   ];
 
+  // Quick presets are activity-aware (user request): with the activities
+  // customization plugin ON, chips whose activity the user has disabled
+  // (activity_<Label> === 'false') are dropped, and a chip for the user's
+  // custom activity is offered when one is defined. With the plugin OFF
+  // every archetype stays (unchanged behavior). Defensive: if every
+  // archetype got filtered out, fall back to the full set so the row is
+  // never empty (mirrors the inspiration widget's enable-all fallback).
+  var availDefaults = ['walk', 'hike', 'run', 'cycle'];
+  var allSuggestions = suggestions;
+  suggestions = suggestions.filter(function (s) {
+    return tdActivityAvailable(s.activity);
+  });
+  if (tdActivityAvailable('custom')) {
+    var customDef = tdLoadCustomActivity();
+    var customName = (customDef && (customDef.name || '').trim())
+      || ((typeof window !== 'undefined' && window.localStorage)
+        ? String(window.localStorage.getItem('customActivityName') || '').trim()
+        : '')
+      || 'Custom Activity';
+    suggestions.push({
+      id: 'custom-activity', icon: '✏️', name: customName,
+      desc: customName + ' · 2d · 8km', activity: 'custom',
+      durationDays: 2, crew: 'solo', dest: 'Scenic River Trail',
+      distance: 8, packWeight: 5, tripName: customName
+    });
+  }
+  if (suggestions.length === 0) suggestions = allSuggestions;
+
   // Reorder by relevance: the user's top activity comes first.
   var history = tdReadTripHistory();
   var favActivity = (history && history.topActivity) || '';
@@ -1787,7 +1911,13 @@ function tdRenderSuggestedPresets(canvasEl) {
     }
     if (personalCrew) sug.crew = personalCrew;
     sug.durationDays = tunedDur;
-    sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+    if (sug.activity === 'custom') {
+      // The custom-activity chip keeps the user's activity name in its
+      // description (tdSuggestedChipDesc would collapse it to 'Custom').
+      sug.desc = (sug.name || 'Custom Activity') + ' · ' + sug.durationDays + 'd · ' + sug.distance + 'km';
+    } else {
+      sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+    }
   }
 
   // Get home origin for suggested trips.
@@ -3026,6 +3156,10 @@ function tdWireHeader(canvasEl) {
       if (banner && banner.classList && banner.classList.contains('collapsed')) return;
       var presetId = presets[i].getAttribute('data-preset');
       if (presetId === 'ai') {
+        // Surprise Me is Discovery-owned: guard the handler too (the chip
+        // is hidden via tdSyncPluginSections, but a stale DOM reference or
+        // programmatic click must not open the modal when Discovery is off).
+        if (!tdIsPluginEnabled('discovery')) return;
         if (typeof window.__tdOpenSurpriseModal === 'function') {
           window.__tdOpenSurpriseModal();
         }
@@ -4725,11 +4859,20 @@ function tdSetupAiModal(canvasEl) {
         // from trip history (so a "surprise" can nod to their favorite
         // without repeating it every time). ~1 in 4 picks the favorite.
         if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]
+            && tdActivityAvailable(history.topActivity)
             && Math.random() < SURPRISE_FAVORITE_CHANCE) {
           presetData.activity = history.topActivity;
         }
         if (history && history.topCrew) {
           presetData.crew = history.topCrew;
+        }
+        // Quick presets are activity-aware (user request): never generate a
+        // trip in an activity the user has disabled via the Activities
+        // customization plugin — remap the mood's archetype activity to the
+        // first available one (defaults first, then the user's custom
+        // activity).
+        if (!tdActivityAvailable(presetData.activity)) {
+          presetData.activity = tdFirstAvailableActivity();
         }
 
         var state = tdGetState();      state.origin = presetData.origin;

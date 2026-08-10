@@ -44,6 +44,19 @@ function _plReadHomeCoords() {
   return null;
 }
 
+// Format trip duration — delegate to the canonical tdFormatDuration (sub-24h
+// durations render as hours, e.g. 0.1 days → "2h"). Self-contained fallback
+// mirrors it so the panel works before the designer bridge loads (same
+// pattern as _plFormatLocation / tdFormatLocation).
+function _plFormatDuration(days) {
+  if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function') {
+    return window.tdFormatDuration(days);
+  }
+  if (typeof days !== 'number' || days <= 0) return '';
+  if (days < 1) return Math.round(days * 24) + 'h';
+  return days + 'd';
+}
+
 function _plFormatLocation(value, fallback) {
   if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
     return window.tdFormatLocation(value, fallback);
@@ -229,8 +242,9 @@ function _plBuildOverview(draft) {
 
   var durStr = '';
   if (draft && typeof draft.durationDays === 'number') {
-    durStr = draft.durationDays + ' ' + (draft.durationDays === 1 ? 'day' : 'days');
-    if (draft.origin || draft.destination) durStr = ' · ' + durStr;
+    var durTxt = _plFormatDuration(draft.durationDays);
+    if (durTxt && (draft.origin || draft.destination)) durStr = ' · ' + durTxt;
+    else if (durTxt) durStr = durTxt;
   }
 
   // Sun times from origin coords

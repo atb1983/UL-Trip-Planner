@@ -251,7 +251,10 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assert(typeof sandbox.window.AT_CANVAS_TEMPLATE === 'string' && sandbox.window.AT_CANVAS_TEMPLATE.length > 0, 'AT_CANVAS_TEMPLATE exists');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-hero', 'AT_HERO has its .at-hero root');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-trip-title"', 'AT_HERO has the title bind hook');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-sub"', 'AT_HERO has the subtitle bind hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-stat="date"', 'AT_HERO has the date stat badge');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-activity"', 'AT_HERO has the activity badge hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-crew"', 'AT_HERO has the crew badge hook');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-intensity"', 'AT_HERO has the intensity badge hook');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-rm-stepper', 'AT_HERO has the mission stepper');
   // User request: the roadmap needs a NEXT / confirm button. The deploy
   // CTA (#at-deploy-btn) is rendered under the stepper with the icon +
@@ -364,8 +367,7 @@ tester.group('Group 3 — non-designer mode clears canvas + closes inspector', f
 // ─── Group 4: atHydrateHeaderFromDraft reads draft and populates chrome ──────
 
 tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and populates chrome', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+  const h = makeHydrationTrackerSandbox({
     origin: 'Mt. Whitney, CA',
     destination: 'Consultal Lake',
     startDate: '2026-08-14T06:00',
@@ -375,11 +377,42 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
     durationDays: 4,
     distance: 21,
     forecastSource: 'live',
-  }));
-  // Attach a tracker to the document stub BEFORE the orchestrator runs so
-  // the calls inside atHydrateHeaderFromDraft are captured.
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const w = h.writesByBinding;
+  tester.assertContains(w['[data-bind="at-trip-title"]'] || '', 'Mt. Whitney, CA', 'trip title written from draft origin');
+  tester.assertContains(w['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
+  // Row-2 individual stat badges (user request): each trip detail is its
+  // OWN pill — date · activity · crew · intensity — instead of the old
+  // combined at-hero-sub line (that binding was removed with the location
+  // pill). Values are captured per stat by the shared tracker.
+  tester.assertContains(w['stat:date'] || '', 'Aug', 'date badge populated with the formatted start date');
+  tester.assertContains(w['stat:activity'] || '', 'Hiking', 'activity badge populated');
+  tester.assertContains(w['stat:crew'] || '', 'Solo', 'crew badge populated');
+  tester.assertContains(w['stat:intensity'] || '', 'Hard', 'intensity badge populated');
+  // Header weather block hooks are still hydrated from the draft.
+  tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
+});
+
+// ─── Hydration tracker (shared by Groups 4, 4-D/E/F) ────────────────────────
+// Seeds a draft + the Group-4-style binding tracker, runs the orchestrator,
+// and returns what atHydrateHeaderFromDraft writes per data-bind selector.
+
+function makeHydrationTrackerSandbox(draftObject) {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draftObject));
   const writesByBinding = {};
   const elementById = {};
+  function makeBindStub(sel) {
+    return {
+      _sel: sel,
+      set textContent(v) { writesByBinding[sel] = (writesByBinding[sel] || '') + '|' + v; },
+      get textContent() { return writesByBinding[sel] || ''; },
+      innerHTML: '', value: '', disabled: false,
+      classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+      addEventListener: function () {},
+    };
+  }
   function getElementById(id) {
     if (!elementById[id]) {
       elementById[id] = {
@@ -387,17 +420,21 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
         classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
         addEventListener: function () {},
         querySelector: function (sel) {
-          const writes = writesByBinding;
-          return {
-            _sel: sel,
-            set textContent(v) {
-              writes[sel] = (writes[sel] || '') + '|' + v;
-            },
-            get textContent() { return writes[sel] || ''; },
-            innerHTML: '', value: '', disabled: false,
-            classList: { add: function () {}, remove: function () {}, toggle: function () {} },
-            addEventListener: function () {},
-          };
+          // Stat pills: capture the value written to their [data-bind] child
+          // under a per-stat key ('stat:date', 'stat:crew', …) so the hero
+          // badge values are assertable (atHydrateHeroStat writes through
+          // pill.querySelector('[data-bind]')).
+          const statMatch = /\.ha-stat\[data-stat="([^"]+)"\]$/.exec(sel);
+          if (statMatch) {
+            const statKey = 'stat:' + statMatch[1];
+            const pill = makeBindStub(sel);
+            pill.querySelector = function () { return makeBindStub(statKey); };
+            pill.removeAttribute = function () {};
+            pill.setAttribute = function () {};
+            pill.previousElementSibling = null;
+            return pill;
+          }
+          return makeBindStub(sel);
         },
         querySelectorAll: function () { return []; },
       };
@@ -407,17 +444,60 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   const canvas = sandbox.document.getElementById('shell-canvas-fake');
-  sandbox.window.atHydrateHeaderFromDraft(canvas);
-  tester.assertContains(writesByBinding['[data-bind="at-trip-title"]'] || '', 'Mt. Whitney, CA', 'trip title written from draft origin');
-  tester.assertContains(writesByBinding['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
-  // P4.2+: the header sub-line is the hero's at-hero-sub binding (the old
-  // at-trip-sub / at-strip-* chrome chips were removed with AT_HEADER_TEMPLATE).
-  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Hiking', 'sub line includes activity');
-  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Solo', 'sub line includes crew');
-  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Aug', 'sub line includes formatted date');
-  tester.assertContains(writesByBinding['[data-bind="at-hero-sub"]'] || '', 'Hard', 'sub line includes intensity');
-  // Header weather block hooks are still hydrated from the draft.
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
+  return { sandbox: sandbox, writesByBinding: writesByBinding, canvas: canvas };
+}
+
+// ─── Group 4-D: hero title prefers the trip name over raw coords ─────────────
+
+tester.group('Group 4-D — hero title uses the trip name when provided', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: '38.9840,-3.9298',
+    originName: 'Villanueva de los Infantes',
+    tripName: 'Summer Sierra Trek',
+    destination: 'Summit Ridge',
+    destinationName: 'Summit Ridge',
+    intensity: 'mod',
+    forecastSource: 'live',
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title, 'Summer Sierra Trek', 'trip name is the hero title');
+  tester.assertContains(title, 'Summit Ridge', 'destination rides along after the name');
+  tester.assert(title.indexOf('38.9840') === -1, 'raw origin coords never leak into the title');
+});
+
+// ─── Group 4-E: fallback to the friendly origin when no trip name ────────────
+
+tester.group('Group 4-E — hero title falls back to friendly origin without a trip name', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: '38.9840,-3.9298',
+    originName: 'Villanueva de los Infantes',
+    intensity: 'mod',
+    forecastSource: 'live',
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assertContains(title, 'Villanueva de los Infantes', 'friendly origin name used in the fallback title');
+  tester.assert(title.indexOf('38.9840') === -1, 'raw coords not shown when a friendly name exists');
+});
+
+// ─── Group 4-F: the designer's Outing placeholder is not the title ───────────
+
+tester.group('Group 4-F — generic Outing placeholder is not used as the hero title', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: '38.9840,-3.9298',
+    originName: 'Villanueva de los Infantes',
+    tripName: 'Outing',
+    intensity: 'mod',
+    forecastSource: 'live',
+  });
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assert(title.indexOf('Outing') === -1, 'generic Outing placeholder is not the title');
+  tester.assertContains(title, 'Villanueva de los Infantes', 'falls back to the friendly origin');
+  // Row-2 badges: lowercase designer intensity is capitalized for display
+  // ('mod' → 'Mod') in its own badge.
+  tester.assertContains(h.writesByBinding['stat:intensity'] || '', 'Mod', 'intensity badge capitalized from designer value');
 });
 
 // ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
@@ -830,11 +910,19 @@ tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', fun
   const sandbox = runOrchestratorInSandbox();
   const hero = sandbox.window.AT_HERO_TEMPLATE;
   // Every stat is a pill (.ha-stat) with a data-stat key, and empty badges
-  // ship hidden so the row never shows placeholder dashes.
-  ['location', 'distance', 'duration', 'elevation'].forEach(function (stat) {
+  // ship hidden so the row never shows placeholder dashes. Each trip detail
+  // (date · activity · crew · intensity · distance · duration · elevation)
+  // is its OWN badge (user request) — the old combined location/sub pill is
+  // gone.
+  ['date', 'activity', 'crew', 'intensity', 'distance', 'duration', 'elevation'].forEach(function (stat) {
     tester.assertContains(hero, 'data-stat="' + stat + '"', 'hero has ' + stat + ' stat badge');
   });
+  tester.assert(!/data-stat="location"/.test(hero), 'old combined location pill is gone');
   tester.assertContains(hero, 'ha-sm ha-stat', 'stats use the badge pill class');
+  tester.assertContains(hero, 'data-stat="date" hidden', 'date badge starts hidden (no placeholder)');
+  tester.assertContains(hero, 'data-stat="activity" hidden', 'activity badge starts hidden');
+  tester.assertContains(hero, 'data-stat="crew" hidden', 'crew badge starts hidden');
+  tester.assertContains(hero, 'data-stat="intensity" hidden', 'intensity badge starts hidden');
   tester.assertContains(hero, 'data-stat="distance" hidden', 'distance badge starts hidden (no placeholder)');
   tester.assertContains(hero, 'data-stat="elevation" hidden', 'elevation badge starts hidden');
 });
