@@ -389,6 +389,7 @@ const staticFilesPlugin = {
 export default defineConfig({
   root: projectRoot,
   server: {
+    allowedHosts: ['ul-trip-planner.onrender.com'],
     // Phase 25 PR-N: tell Vite's dev resolver about public/js/* so <script
     // type="module" src="/js/focus-trap.mjs"> (and the sibling .mjs
     // files: live-region.mjs, skip-link.mjs, storage-keys.mjs, Storage.mjs)
