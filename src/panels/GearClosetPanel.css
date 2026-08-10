@@ -5,36 +5,100 @@
 /* ── Root containers ──────────────────────────────────────────── */
 .gc-v2-condensed, .gc-v2-full { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
 
-/* ── CONDENSED — Hero header ────────────────────────────────────── */
+/* ── Hero header (matches other panels: Favourites, Discovery, Crew) ──── */
 .gc-hero {
-  display: flex; align-items: flex-start; gap: 14px;
-  padding: 18px 20px;
-  background: linear-gradient(135deg, rgba(6,182,212,0.26) 0%, rgba(15,23,42,0.94) 50%, rgba(147,51,234,0.2) 100%);
-  border: 1px solid rgba(6,182,212,0.45);
-  border-top: 2px solid var(--accent, #06b6d4);
-  border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(6,182,212,0.18), inset 0 1px 0 rgba(255,255,255,0.18);
-  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(15, 23, 42, 0.85) 50%, rgba(167, 139, 250, 0.1) 100%);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 20px rgba(6, 182, 212, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  margin-bottom: 14px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
+
 .gc-hero-ico {
-  width: 46px; height: 46px; flex-shrink: 0;
-  background: rgba(6,182,212,0.22);
-  border: 1px solid rgba(6,182,212,0.5);
-  border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 24px;
-  box-shadow: 0 4px 14px rgba(6,182,212,0.3);
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(99, 102, 241, 0.15));
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.25);
 }
-.gc-hero-body { flex: 1; min-width: 0; }
+
+.gc-hero-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gc-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .gc-hero-title {
-  font-family: 'Outfit', sans-serif; font-weight: 850;
-  font-size: 18px; letter-spacing: -0.3px;
-  color: #ffffff;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  color: var(--text-primary, #ffffff);
 }
-.gc-hero-stats { display: flex; gap: 16px; margin-top: 6px; flex-wrap: wrap; }
-.gc-hero-stat { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #cbd5e1; font-weight: 700; }
-.gc-hero-stat .num { font-family: 'Outfit', sans-serif; font-weight: 850; color: #38bdf8; text-shadow: 0 0 8px rgba(56,189,248,0.3); }
+
+.gc-hero-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 500;
+}
+
+.gc-hero-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.gc-hero-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gc-hero-stats strong,
+.gc-hero-stat .num,
+.gc-hero-accent {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  color: #38bdf8;
+}
+
+.gc-hero-purple {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 850;
+  color: #c084fc;
+}
+
+.gc-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 
 /* ── Canon button ───────────────────────────────────────────────── */
 .btn-can {
@@ -173,9 +237,14 @@
   box-sizing: border-box; white-space: normal; text-align: center;
 }
 /* Bigger empty-state buttons (scoped — the toolbar keeps the 36px btn-can).
-   min-height (not height) so a wrapping label grows instead of clipping. */
+   min-height (not height) so a wrapping label grows instead of clipping. The
+   base .btn-can contract uses width:auto/flex:0 0 auto/max-width:max-content
+   with !important (toolbar fit-to-content), so the empty-state full-width
+   sizing must carry the same !important weight or the two buttons collapse
+   to content width, left-align, and differ in size. */
 .gc-empty-actions .btn-can {
-  width: 100%; min-height: 46px; padding: 0 26px; border-radius: 13px;
+  width: 100% !important; flex: 1 1 auto !important; max-width: 100% !important;
+  min-height: 46px; padding: 0 26px; border-radius: 13px;
   font-size: 13px; letter-spacing: 0.5px; gap: 8px;
 }
 .gc-empty-actions .btn-can--primary {
@@ -204,35 +273,10 @@
   .gc-empty-ico { animation: none; }
 }
 
-/* ── FULL VIEW: Toolbar ─────────────────────────────────────────── */
-.gc-toolbar {
-  display: flex; align-items: center; gap: 14px;
-  padding: 18px 20px; border-bottom: 1px solid rgba(255,255,255,0.12);
-  background: linear-gradient(135deg, rgba(15,23,42,0.85) 0%, rgba(30,41,59,0.7) 100%); flex-wrap: wrap;
+/* ── FULL VIEW HERO ─────────────────────────────────────────────── */
+.gc-hero--full {
+  margin: 16px 20px 0 20px;
 }
-.gc-toolbar-left { flex: 1; min-width: 0; }
-.gc-toolbar-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 18px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; color: #ffffff; }
-.gc-toolbar-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
-.gc-toolbar-sub .sel-count { font-weight: 800; color: #38bdf8; }
-.gc-toolbar-right { display: flex; align-items: center; gap: 8px; position: relative; }
-
-/* ── STAT TILES ─────────────────────────────────────────────────── */
-.gc-stat-tiles {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-  padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.1);
-}
-.gc-stat-tile {
-  background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(15,23,42,0.8) 100%);
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 12px; padding: 12px 10px; text-align: center;
-  transition: all 0.2s ease;
-}
-.gc-stat-tile:hover { background: rgba(255,255,255,0.08); border-color: rgba(6,182,212,0.35); transform: translateY(-1px); }
-.gc-stat-tile-icon { font-size: 18px; margin-bottom: 4px; }
-.gc-stat-tile-label { font-size: 8.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px; }
-.gc-stat-tile-val { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 21px; color: #ffffff; line-height: 1.1; letter-spacing: -0.5px; }
-.gc-stat-tile-val.accent { color: #38bdf8; text-shadow: 0 0 10px rgba(56,189,248,0.3); }
-.gc-stat-tile-val.purple { color: #c084fc; text-shadow: 0 0 10px rgba(192,132,252,0.3); }
 
 /* ── SEARCH ─────────────────────────────────────────────────────── */
 .gc-search-wrap {
@@ -491,31 +535,383 @@
 .import-dropzone:hover { background: rgba(6,182,212,0.12); border-color: #38bdf8; }
 .import-dropzone .dz-icon { font-size: 32px; margin-bottom: 8px; display: block; }
 
-/* ── DETAIL SUBPANEL ────────────────────────────────────────────── */
-.sp-detail-wrap { padding: 4px 0; }
-.sp-detail-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.12); }
-.sp-detail-ico { width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(99,102,241,0.1)); border: 1px solid rgba(6,182,212,0.3); display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; box-shadow: 0 4px 14px rgba(6,182,212,0.2); }
-.sp-detail-name { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 18px; color: #ffffff; }
-.sp-detail-sub { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; }
-.sp-detail-row { display: flex; gap: 10px; margin-bottom: 12px; }
-.sp-detail-cell { flex: 1; }
-.sp-detail-cell label { display: block; font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; }
-.sp-detail-cell .val { font-size: 13.5px; color: #ffffff; font-weight: 700; padding: 10px 12px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); }
-.sp-detail-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-.sp-detail-actions .sp-btn { flex: 1; min-width: 0; }
-.sp-detail-links { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-.sp-detail-link { flex: 1; font-size: 11px; font-weight: 700; color: #cbd5e1; padding: 8px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); text-align: center; cursor: pointer; transition: all 0.2s ease; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 5px; }
-.sp-detail-link:hover { background: rgba(255,255,255,0.09); color: #ffffff; border-color: rgba(6,182,212,0.3); }
-/* Neutralize the unscoped _forms.css `button { width:100%; margin-top:10px }`
-   leak so the detail action buttons and links stay inline-flex, same height
-   and vertically centered on one row (AGENTS.md §5.2). */
+/* ── DETAIL SUBPANEL RESKIN ─────────────────────────────────────── */
+.sp-detail-wrap {
+  padding: 6px 0 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Visual Media Banner (when item has photo) */
+.sp-detail-media {
+  position: relative;
+  width: 100%;
+  height: 175px;
+  border-radius: 16px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  margin-bottom: 2px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sp-detail-media:hover {
+  box-shadow: 0 12px 30px rgba(6, 182, 212, 0.18), inset 0 0 0 1px rgba(6, 182, 212, 0.35);
+}
+
+.sp-detail-media-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 40%, rgba(15, 23, 42, 0.85) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+}
+
+.sp-detail-media-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sp-detail-media-cat {
+  font-family: 'Outfit', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 4px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.sp-detail-media-zoom-btn {
+  align-self: flex-end;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  color: #67e8f9;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  margin: 0;
+  width: auto;
+}
+
+.sp-detail-media-zoom-btn:hover {
+  background: rgba(6, 182, 212, 0.25);
+  color: #ffffff;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+/* Detail Hero Header */
+.sp-detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.sp-detail-hero.sp-detail-hero--with-media {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.sp-detail-ico {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(99, 102, 241, 0.15));
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.2);
+}
+
+.sp-detail-title-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-detail-name {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.25;
+  color: #ffffff;
+  word-break: break-word;
+  letter-spacing: -0.2px;
+}
+
+.sp-detail-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sp-detail-badges {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-detail-type-badge,
+.sp-detail-media-type {
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 3px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.gc-detail-badge--base {
+  background: rgba(6, 182, 212, 0.12);
+  color: #67e8f9;
+  border: 1px solid rgba(6, 182, 212, 0.3);
+}
+
+.gc-detail-badge--worn {
+  background: rgba(168, 85, 247, 0.12);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+.gc-detail-badge--consumable {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* Detail Body & Cards */
+.sp-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sp-detail-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 0;
+}
+
+.sp-detail-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-detail-cell label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 6px;
+}
+
+.sp-detail-cell .val {
+  font-size: 13.5px;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.sp-detail-cell:hover .val {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sp-detail-val-wt {
+  font-family: 'Outfit', sans-serif;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #38bdf8 !important;
+}
+
+/* Product Link Box */
+.sp-detail-ext-link {
+  color: var(--accent, #06b6d4);
+  text-decoration: none;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  font-size: 12.5px;
+  transition: color 0.2s ease;
+}
+
+.sp-detail-ext-link:hover {
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.sp-detail-ext-ico {
+  font-size: 14px;
+  opacity: 0.8;
+  transition: transform 0.2s ease;
+}
+
+.sp-detail-ext-link:hover .sp-detail-ext-ico {
+  transform: translate(2px, -2px);
+  opacity: 1;
+}
+
+/* Tags Box */
+.sp-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.sp-detail-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.28);
+  padding: 4px 10px;
+  border-radius: 999px;
+  line-height: 1.4;
+  transition: all 0.2s ease;
+}
+
+.sp-detail-tag:hover {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* Notes & Specs Box */
+.sp-detail-notes-box .val {
+  align-items: flex-start;
+  min-height: 50px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Action Toolbar */
+.sp-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
 .sp-detail-actions .sp-btn,
-.sp-detail-link { margin: 0; width: auto; min-width: 0; }
-.sp-detail-link { min-height: 40px; line-height: 1.4; }
-.sp-detail-cell .val a { color: var(--accent, #06b6d4); text-decoration: none; font-weight: 700; word-break: break-all; }
-.sp-detail-cell .val a:hover { text-decoration: underline; }
-.sp-detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.sp-detail-tag { font-size: 10.5px; font-weight: 700; color: #67e8f9; background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.28); padding: 3px 10px; border-radius: 999px; line-height: 1.5; }
+.sp-detail-link {
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  flex: 1 1 calc(33.333% - 6px);
+  min-height: 42px;
+  height: 42px;
+  line-height: 1.4;
+  padding: 0 12px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.sp-detail-links {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.sp-detail-links .sp-detail-link {
+  flex: 1 1 calc(50% - 4px);
+  font-size: 11.5px;
+  font-weight: 650;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+
+.sp-detail-links .sp-detail-link:hover {
+  background: rgba(6, 182, 212, 0.08);
+  color: #67e8f9;
+  border-color: rgba(6, 182, 212, 0.3);
+}
+
+.sp-detail-link {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.sp-detail-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(6, 182, 212, 0.4);
+  transform: translateY(-1px);
+}
 
 /* ── KEYBOARD SHORTCUTS ─────────────────────────────────────────── */
 .kbd-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #cbd5e1; }
@@ -567,7 +963,8 @@
 /* ── RESPONSIVE ─────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .gc-analytics { grid-template-columns: 1fr; }
-  .gc-stat-tiles { grid-template-columns: repeat(2, 1fr); }
+  .gc-hero { flex-wrap: wrap; padding: 12px 14px; gap: 12px; }
+  .gc-hero-actions { width: 100%; justify-content: flex-end; }
   .gc-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 400px) {

@@ -1306,6 +1306,89 @@ async function runTests() {
       'SetLocationPanel.css is removed (styles moved to SetLocationPicker.css)');
   });
 
+  // ─── Set Location reverse-lookup availability badge ────────────────
+  // 📍 My location / 🌍 Pick on map resolve coords to place names via the
+  // reverseGeocode RPC, which needs the IP Geolocation extension + a
+  // reverse-lookup API key. When either is missing the picker shows a
+  // warning badge that deep-links to Preferences (Extensions tab for the
+  // plugin case, API keys for the key case) — the widget demo/API-key
+  // strategy, but guarded on the server status DTO so early boot never
+  // nags.
+  await tester.group('SetLocationPicker: reverse-lookup availability badge', (t) => {
+    const pickerSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.mjs'), 'utf8');
+    const pickerCss = fs.readFileSync(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8');
+
+    // Markup: the badge lives inside the input card (below the action
+    // buttons), is hidden by default, and carries a deep-link button.
+    const badgeWin = loadPanel('SetLocationPanel.mjs', undefined, ['../components/SetLocationPicker.mjs']);
+    const badgeHtml = badgeWin.globalGetSetLocationPickerHtml({ prefix: 'x' });
+    t.assert(badgeHtml.indexOf('sl-revgeo-badge') !== -1
+      && badgeHtml.indexOf('x-revgeo-badge') !== -1,
+      'picker renders the reverse-lookup badge container (prefix-isolated id)');
+    t.assert(badgeHtml.indexOf('x-revgeo-badge" hidden') !== -1,
+      'reverse-lookup badge starts hidden (no false warning until status resolves)');
+    t.assert(badgeHtml.indexOf('sl-revgeo-badge-link') !== -1
+      && badgeHtml.indexOf('x-revgeo-badge-link') !== -1,
+      'badge carries the deep-link enable/add-key button');
+    t.assert(badgeHtml.indexOf('id="x-revgeo-badge-txt"') !== -1,
+      'badge carries a text slot for the localized warning');
+
+    // Status computation: plugin gate + key status DTO + canonical
+    // PluginKeyAvailability seam (both ipgeolocation and openweather keys —
+    // the server-side reverse geocode runs through the weather provider).
+    t.assert(/function _isPluginEnabled\(pluginId\)/.test(pickerSrc)
+      && /_isPluginEnabled\('geolocation'\)/.test(pickerSrc)
+      && /_isPluginEnabled\('weather'\)/.test(pickerSrc),
+      'badge gates read both extension states through the ONE shared plugin gate (geolocation + weather; localStorage plugin_<id> fallback)');
+    t.assert(/function _reverseLookupStatus/.test(pickerSrc)
+      && /if \(!_isGeolocationPluginEnabled\(\) \|\| !_isWeatherPluginEnabled\(\)\)/.test(pickerSrc)
+      && /reason: 'plugin'/.test(pickerSrc)
+      && /reason: 'key'/.test(pickerSrc),
+      '_reverseLookupStatus returns plugin vs key reasons (either plugin off → plugin, either key missing → key)');
+    t.assert(/PluginKeyAvailability\.computeStatus\('geolocation'\)/.test(pickerSrc)
+      && /PluginKeyAvailability\.computeStatus\('weather'\)/.test(pickerSrc),
+      'key check goes through the canonical PluginKeyAvailability seam for BOTH pairs (ipgeolocation + openweather — user-confirmed scope: full location experience, incl. the IP auto-detect fallback)');
+    t.assert(/Object\.keys\(statusMap\)\.length > 0/.test(pickerSrc),
+      'badge waits for the server key-status DTO before nagging (no early-boot false positive)');
+    // Misattribution guard: the badge must not claim IP Geolocation alone
+    // enables reverse lookup (that plugin is IP→coords/timezone auto-detect;
+    // reverse geocoding runs through the Weather provider). The copy names
+    // BOTH pairs instead.
+    t.assert(/enable the IP Geolocation & Weather extensions/.test(pickerSrc)
+      && /add the IP Geolocation & Weather API keys/.test(pickerSrc)
+      && pickerSrc.indexOf('enable IP Geolocation for place names') === -1,
+      'badge copy names both plugin/key pairs (no IP-Geolocation-for-reverse-lookup misattribution)');
+
+    // Deep-link: plugin case → Extensions (sec-plugins), key case → API
+    // keys (sec-apikeys); the canonical globalOpenPreferencesModal seam
+    // first, inspector mountPanel fallback second (widget pattern).
+    t.assert(/function deepLinkPreferences\(section\)/.test(pickerSrc)
+      && /globalOpenPreferencesModal\(section\)/.test(pickerSrc),
+      'badge deep-links through the canonical globalOpenPreferencesModal seam');
+    t.assert(/data-revgeo-target', isPlugin \? 'plugins' : 'apikeys'/.test(pickerSrc)
+      && /section === 'plugins' \? 'sec-plugins' : 'sec-apikeys'/.test(pickerSrc),
+      'deep-link routes to Extensions when the plugin is off, API keys when a key is missing');
+    t.assert(/revgeoBadgeLink\.addEventListener\('click'/.test(pickerSrc),
+      'badge button is wired to the deep-link handler');
+    t.assert(/renderReverseLookupBadge\(\);/.test(pickerSrc),
+      'badge renders at picker init + on entering edit mode (input card visible)');
+
+    // Localization: both locales carry the badge strings (flat-key dict —
+    // 4 keys × en + es = 8 occurrences; the dict parity test enforces the
+    // identical key-set invariant).
+    const i18nSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    const revgeoKeys = (i18nSrc.match(/'setlocation\.reverseLookup\.(plugin|key|enable|addKey)'/g) || []).length;
+    t.assert(revgeoKeys >= 8,
+      'badge strings have flat i18n keys in both locales (found ' + revgeoKeys + ' of 8)');
+
+    // CSS: badge surface + deep-link button styled in the component CSS.
+    t.assert(/\.sl-revgeo-badge \{[\s\S]*?display: flex; align-items: center;/.test(pickerCss)
+      && /\.sl-revgeo-badge\[hidden\] \{ display: none; \}/.test(pickerCss),
+      'badge is a centered flex row and stays hidden until rendered');
+    t.assert(/\.sl-revgeo-badge-link \{[\s\S]*?border-radius: 999px;/.test(pickerCss),
+      'deep-link button has the pill chrome');
+  });
+
   // ─── Home-location writers emit through the canonical store ──────────
   // Every surface that persists the user's home base must route through
   // globalLocationStore.setHomeLocation (or at minimum emit the
@@ -1947,6 +2030,40 @@ async function runTests() {
       'Feedback button routes through globalOpenAccountFeedbackModal');
   });
 
+  // ─── ProfilePanel hides dev-only extensions from non-developers ─────
+  // Scenario Mocking (isDeveloper) must never appear in the Profile
+  // Extensions grid for non-developers. The panel reads the canonical
+  // catalog (globalGetPluginCatalog already filters dev-only) and its
+  // raw-list fallback drops isDeveloper entries unless the user is a
+  // developer — fail closed, same seam as PluginsManager._isDevUser.
+  await tester.group('ProfilePanel: dev-only extensions never shown to non-developers', (t) => {
+    const devPlugin = { id: 'mock', label: 'Scenario Mocking', icon: '🧪', tier: 'pro', isDeveloper: true };
+    const regularPlugin = { id: 'weather', label: 'Detailed Forecast', icon: '🌤️', tier: 'basic' };
+    // Non-developer sandbox: no dev identity, no globalGetPluginCatalog —
+    // exercises the raw-list fallback, which must still drop isDeveloper.
+    const winNonDev = loadPanel('ProfilePanel.mjs', { pluginList: [regularPlugin, devPlugin] });
+    const htmlNonDev = winNonDev.ProfilePanel.getContent({});
+    t.assert(typeof htmlNonDev === 'string' && htmlNonDev.indexOf('Scenario Mocking') === -1,
+      'non-developer Profile panel does not render the dev-only Scenario Mocking extension');
+    t.assert(htmlNonDev.indexOf('Detailed Forecast') !== -1,
+      'non-developer Profile panel still renders regular extensions');
+    // Developer sandbox: dev identity set → the dev-only extension shows.
+    const winDev = loadPanel('ProfilePanel.mjs', {
+      pluginList: [regularPlugin, devPlugin],
+      globalIsUserDeveloper: () => true,
+    });
+    const htmlDev = winDev.ProfilePanel.getContent({});
+    t.assert(htmlDev.indexOf('Scenario Mocking') !== -1,
+      'developer Profile panel renders the dev-only extension');
+    // Canonical-catalog path also hides it (globalGetPluginCatalog filters).
+    const winCat = loadPanel('ProfilePanel.mjs', {
+      globalGetPluginCatalog: () => [regularPlugin],
+    });
+    const htmlCat = winCat.ProfilePanel.getContent({});
+    t.assert(htmlCat.indexOf('Scenario Mocking') === -1,
+      'Profile panel follows the canonical catalog (dev-only already filtered there)');
+  });
+
   // ─── GearClosetPanel bulk selection deduplication (PR-GC) ─────────
   await tester.group('GearClosetPanel: Bulk selection deduplicates items across Grid and Table views', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', {
@@ -2227,6 +2344,14 @@ async function runTests() {
     const css = fs.readFileSync(path.join(__dirname, '..', 'panels', 'GearClosetPanel.css'), 'utf8');
     t.assert(css.indexOf('.gc-empty-actions .btn-can {') !== -1 && css.indexOf('min-height: 46px') !== -1,
       'css scopes the bigger empty-state buttons to .gc-empty-actions');
+    // The base .btn-can contract pins width:auto/flex:0 0 auto with
+    // !important (toolbar fit-to-content); the empty-state buttons must
+    // carry the same !important weight or they collapse to content width,
+    // left-align, and differ in size instead of matching the centered
+    // 340px column (AGENTS.md §5.2 consistent touch targets).
+    t.assert(css.indexOf('.gc-empty-actions .btn-can {') !== -1
+      && css.indexOf('width: 100% !important; flex: 1 1 auto !important; max-width: 100% !important;') !== -1,
+      'empty-state buttons beat the base btn-can !important contract (equal full-width, centered)');
     t.assert(css.indexOf('.gc-empty-actions .btn-can:focus-visible') !== -1,
       'css keeps a focus-visible ring on the bigger buttons');
     t.assert(css.indexOf('prefers-reduced-motion') !== -1 && css.indexOf('.gc-empty-ico { animation: none; }') !== -1,

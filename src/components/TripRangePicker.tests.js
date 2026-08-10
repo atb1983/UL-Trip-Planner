@@ -292,6 +292,16 @@ async function runTests() {
     t.assert((html.match(/data-row="start"/g) || []).length === 5, '5 start presets');
     t.assert((html.match(/data-row="duration"/g) || []).length === 5, '5 duration presets');
     t.assert(html.indexOf('id="trng-toggle"') !== -1, 'Quick select toggle present');
+    // Collapsed-by-default contract: aria-expanded=false and the preset rows
+    // + divider ship with the hidden attribute so Quick select stays closed
+    // until the user opens it.
+    t.assert(html.indexOf('id="trng-toggle" aria-expanded="false"') !== -1,
+      'toggle starts collapsed (aria-expanded=false)');
+    t.assert(html.indexOf('id="trng-presets-start" hidden') !== -1
+      && html.indexOf('id="trng-presets-duration" hidden') !== -1,
+      'preset rows start hidden');
+    t.assert(html.indexOf('class="trng-divider" aria-hidden="true" hidden') !== -1,
+      'divider starts hidden with the preset rows');
     t.assert(html.indexOf('id="trng-cancel"') !== -1 && html.indexOf('id="trng-confirm"') !== -1,
       'Cancel/Confirm footer present');
   });

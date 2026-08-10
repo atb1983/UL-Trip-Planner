@@ -1917,6 +1917,13 @@ async function runTests() {
     // (k) Bumped avatar size from 16px → 22px to fit Pro/Dev pills.
     t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?width:\s*22px/.test(topbarCssSrc),
       'Topbar.html bumps .topbar-user-avatar width to 22px (was 16px)');
+    // (k2) Avatar tint matches the parent pill's stable --accent identity
+    // (NOT the mode-driven --shell-chroma green/purple/cyan that clashes
+    // with the pill between dashboard/designing/deployed modes).
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*color-mix\(in srgb,\s*var\(--accent/.test(topbarCssSrc),
+      'Topbar.html tints .topbar-user-avatar with the --accent identity (matches #topbar-user pill)');
+    t.assert(!/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*var\(--shell-chroma/.test(topbarCssSrc),
+      'Topbar.html avatar no longer uses the mode-driven --shell-chroma background');
     // (l) Avatar img class only appears inside _renderTopbarUserPill (dynamic),
     // never in the static topbar template literal.
     const imgFnIdx = chromeSrc.indexOf('function _renderTopbarUserPill');

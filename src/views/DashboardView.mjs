@@ -311,38 +311,43 @@ var HERO_TEMPLATE = `
       </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard">Your dashboard will fill up as you plan trips and log adventures.</p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
-          <span class="dashboard-chip dashboard-trip-chip" hidden>
+          <!-- PR-N: dashboard status chips share the canonical .trip-chip
+               pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
+               so every chip row in the app reads the same way. The
+               dashboard-* classes keep the status semantics + the .ok /
+               .dot / .num modifier styling. -->
+          <span class="trip-chip dashboard-chip dashboard-trip-chip" hidden>
             <span class="dot"></span>
             <span data-bind="active-trip-chip">Active trip</span>
           </span>
-          <span class="dashboard-chip dashboard-active-duration-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-active-duration-chip" hidden>
             <span aria-hidden="true">⏱️</span>
             <span data-bind="active-trip-duration"></span>
           </span>
-          <span class="dashboard-chip dashboard-active-gear-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-active-gear-chip" hidden>
             <span aria-hidden="true">🎒</span>
             <span data-bind="active-trip-gear"></span>
           </span>
 
-          <span class="dashboard-chip dashboard-dist-chip">
+          <span class="trip-chip dashboard-chip dashboard-dist-chip">
             <span class="emoji" aria-hidden="true">🏔️</span>
             <span class="num" data-bind="total-km">0</span>
             <span data-i18n="dashboard.hero.chip.tracker"></span>
           </span>
-          <span class="dashboard-chip dashboard-home-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-home-chip" hidden>
             <span aria-hidden="true">📍</span>
             <span data-bind="home-chip-text"></span>
           </span>
-          <span class="dashboard-chip dashboard-last-trip-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden>
             <span aria-hidden="true">📜</span>
             <span data-bind="last-trip-text"></span>
           </span>
-          <span class="dashboard-chip dashboard-completed-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden>
             <span aria-hidden="true">🏆</span>
             <span data-bind="completed-trips-text"></span>
           </span>
 
-          <span class="dashboard-chip dashboard-newuser-chip" hidden>
+          <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden>
             <span aria-hidden="true">✨</span>
             <span data-i18n="dashboard.hero.chip.newuser"></span>
           </span>

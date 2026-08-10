@@ -171,7 +171,18 @@ function makeMockElement(tagName, attrs) {
             },
             querySelector: function (sel) {
               if (sel === '[data-wam-lbl="toggle"]') {
-                return { textContent: 'Collapse' };
+                // Wire the label write-through so a label update (Collapse
+                // ↔ Expand) patches the slot's HTML buffer — matches the
+                // shell test mock idiom and lets tests assert on markup.
+                return {
+                  get textContent() { return ''; },
+                  set textContent(v) {
+                    el._innerHTML = el._innerHTML.replace(
+                      />Collapse<\/span>|>Contraer<\/span>|>Expand<\/span>|>Expandir<\/span>/,
+                      '>' + v + '</span>'
+                    );
+                  },
+                };
               }
               if (sel === '[data-wam-action]') return null;
               return null;
@@ -182,7 +193,16 @@ function makeMockElement(tagName, attrs) {
       }
       if (sel === '[data-wam-lbl="toggle"]' || sel.indexOf('data-wam-lbl') !== -1) {
         if (html.indexOf('data-wam-lbl') !== -1) {
-          return { textContent: 'Collapse' };
+          // Same write-through: label mutations patch the slot buffer.
+          return {
+            get textContent() { return ''; },
+            set textContent(v) {
+              el._innerHTML = el._innerHTML.replace(
+                />Collapse<\/span>|>Contraer<\/span>|>Expand<\/span>|>Expandir<\/span>/,
+                '>' + v + '</span>'
+              );
+            },
+          };
         }
       }
       return null;
@@ -376,6 +396,38 @@ async function runTests() {
     sb.window.widgetActionMenu.attach(slot, 'Conditions');
     t.assert(slot.getAttribute('data-widget-state') === 'mini',
       'persisted mini state restored on slot');
+  });
+
+  // ─── 8b. Collapsed-by-default label: a slot ALREADY in mini state
+  // (product default / deferred re-apply) with NO td_widget_state entry
+  // must offer "Expand" — the restart label regression.
+  await tester.group('WidgetActionMenu: label matches live mini state on attach (no persisted entry)', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'NearEvents';
+    slot._attrs['data-widget-state'] = 'mini'; // dashboard product default
+
+    sb.window.widgetActionMenu.attach(slot, 'NearEvents');
+    t.assert(slot.getAttribute('data-widget-state') === 'mini',
+      'slot stays mini');
+    t.assert(slot._innerHTML.indexOf('>Expand<') !== -1,
+      'toggle label reads Expand for a mini card (was stuck on Collapse)');
+  });
+
+  // ─── 8c. Expanded card keeps the "Collapse" label (no regression).
+  await tester.group('WidgetActionMenu: expanded slot keeps Collapse label', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Forecast';
+    slot._attrs['data-widget-state'] = 'expanded';
+
+    sb.window.widgetActionMenu.attach(slot, 'Forecast');
+    t.assert(slot._innerHTML.indexOf('>Collapse<') !== -1,
+      'expanded card still offers Collapse');
   });
 
   // ─── 9. Self-heal: re-render wipe re-injects the trigger ──

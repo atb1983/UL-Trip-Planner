@@ -942,7 +942,9 @@
       + '</div>';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
-      title: p.label,
+      // Dev-only extensions (Scenario Mocking) show the purple DEV badge
+      // next to their name — only developers ever see them in the list.
+      title: p.label + (p.isDeveloper ? ' <span class="pref-plugin-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : ''),
       badgeHtml: badgeHtml,
       desc: p.desc,
       control: controlHtml,
@@ -1001,7 +1003,9 @@
     return '<div class="' + rowCls + '" role="row" data-plugin-card="' + p.id + '" data-plugin-card-click="' + p.id + '">'
       + '<div class="pref-plugin-table-ico" role="cell" aria-hidden="true">' + (resolvePrefPluginIcon(p) || '📌') + '</div>'
       + '<div class="pref-plugin-table-id" role="cell">'
-      + '<div class="pref-plugin-table-title">' + safeName + '</div>'
+      + '<div class="pref-plugin-table-title">' + safeName
+        + (p.isDeveloper ? ' <span class="pref-plugin-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : '')
+        + '</div>'
       + '<div class="pref-plugin-table-desc" title="' + safeDesc + '">' + safeDesc + '</div>'
       + '</div>'
       + '<div class="pref-plugin-table-cat" role="cell">' + safeCat + '</div>'
@@ -4108,7 +4112,7 @@
           transform: rotate(45deg);
           transition: border-color 0.15s ease, transform 0.15s ease;
         }
-        .pref-chevron--inline { margin-left: 0; align-self: center; } /* flex gap separates it from the switch; center it vertically in the tile-top row */
+        .pref-chevron--inline { margin-left: auto; align-self: center; } /* switch keeps the right-edge intent via margin-left:auto too, so the chevron pins to the far right edge and centers vertically in the tile-top row */
         .pref-tile--nav { cursor: pointer; }
         .pref-tile--nav:hover .pref-chevron,
         .pref-tile--nav:focus-visible .pref-chevron,
@@ -4118,6 +4122,10 @@
           transform: rotate(45deg) translateX(1px);
         }
         .pref-tile-switch { flex-shrink: 0; margin-left: auto; align-self: flex-start; z-index: 2; }
+        /* Inline chevron tiles: the chevron owns the far-right edge — share the
+           auto-margin distribution (flex splits free space across both auto
+           margins) so the switch keeps a clean gap and the chevron pins right. */
+        .pref-tile-top .pref-tile-switch + .pref-chevron--inline { margin-left: auto; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
 
         /* API Key Card */
@@ -5906,6 +5914,12 @@
         .pref-sidenav-pro--dev {
           background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple));
           color: #fff;
+        }
+        .pref-plugin-dev-badge {
+          display: inline-block; margin-left: 6px; padding: 1px 6px;
+          border-radius: 5px; background: linear-gradient(135deg, #9b59b6, #6c5ce7);
+          color: #fff; font-size: 8px; font-weight: 900; letter-spacing: 0.5px;
+          line-height: 1.5; vertical-align: 2px; white-space: nowrap;
         }
         .pref-section-actions {
           display: flex;

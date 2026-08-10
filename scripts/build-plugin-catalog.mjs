@@ -10,7 +10,8 @@
  *
  * The generated file defines:
  *   - pluginList          — full catalog array (id, label, icon, desc,
- *                           isCard, shortLabel?, tier, location, category)
+ *                           isCard, shortLabel?, isDeveloper?, tier,
+ *                           location, category)
  *   - BASIC_PLUGIN_IDS    — plugin-tier basic IDs (location === 'plugin')
  *   - PRO_PLUGIN_IDS      — plugin-tier pro IDs   (location === 'plugin')
  *   - SETTINGS_PLUGIN_IDS — settings-tier IDs     (location === 'settings')
@@ -95,6 +96,11 @@ function buildCatalogEntry(p) {
   if (Array.isArray(p.requires) && p.requires.length > 0) {
     entry.requires = p.requires.slice();
   }
+  // Dev-only extensions carry the flag so the runtime catalog/gate can
+  // hide them from non-developers and badge them for developers.
+  if (p.isDeveloper) {
+    entry.isDeveloper = true;
+  }
   return entry;
 }
 
@@ -112,10 +118,14 @@ function generateCatalog() {
     if (!entry.location) throw new Error(`plugin-surfaces.json5: entry '${entry.id}' missing 'location'`);
   }
 
-  const basicIds = catalog.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
-  const proIds = catalog.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
-  const settingsIds = catalog.filter(p => p.location === 'settings').map(p => p.id);
-  const allPluginIds = catalog.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+  // Dev-only extensions (isDeveloper) are excluded from the derived ID
+  // arrays: they are never part of the preset/onboarding counts or toggle
+  // sets, for developers or not (devs enable them manually in Preferences,
+  // where the catalog still carries them with a DEV badge).
+  const basicIds = catalog.filter(p => !p.isDeveloper && p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
+  const proIds = catalog.filter(p => !p.isDeveloper && p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
+  const settingsIds = catalog.filter(p => !p.isDeveloper && p.location === 'settings').map(p => p.id);
+  const allPluginIds = catalog.filter(p => !p.isDeveloper && (p.location === 'plugin' || p.location === 'settings')).map(p => p.id);
 
   // Build WIDGET_FOCUS_MAP from surfaces.widget entries that have a focus field.
   var widgetFocusMap = {};
@@ -172,6 +182,11 @@ function generateCatalog() {
     if (e.shortLabel) {
       // Insert shortLabel after label.
       fields.splice(2, 0, `shortLabel: ${JSON.stringify(e.shortLabel)}`);
+    }
+    if (e.isDeveloper) {
+      // Insert isDeveloper after isCard so dev-only extensions carry the
+      // flag for the runtime catalog/gate filters.
+      fields.splice(5, 0, 'isDeveloper: true');
     }
     if (Array.isArray(e.requires) && e.requires.length > 0) {
       fields.splice(fields.length - 1, 0, `requires: ${JSON.stringify(e.requires)}`);

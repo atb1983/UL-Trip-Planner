@@ -882,37 +882,16 @@
   }
 
   /* ── Hero context chips (below trip-preview) ───────────────── */
+  /* PR-N: the chips themselves use the canonical shared .trip-chip pill
+     chrome from src/styles/styles/_shared-ui.css (TripSummaryChips.mjs) —
+     the same look as the Active Trip hero row-2 and Dashboard hero-meta.
+     This container rule only handles the row layout. */
   .td-hero-chips {
     display: flex;
     align-items: center;
     gap: 6px;
     margin-top: 8px;
     flex-wrap: wrap;
-  }
-
-  .td-hero-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--td-text-secondary);
-    white-space: nowrap;
-    transition: all 0.2s ease;
-  }
-
-  .td-hero-chip-ico {
-    font-size: 12px;
-    line-height: 1;
-  }
-
-  .td-hero-chip-txt {
-    font-family: 'Inter', system-ui, sans-serif;
-    letter-spacing: 0.2px;
   }
 
   /* ── Hero completion ring ──────────────────────────────────── */

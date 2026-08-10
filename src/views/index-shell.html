@@ -1454,6 +1454,14 @@
         window.TripMapPreviewCard; MUST load BEFORE the views that consume
         its TEMPLATE at module-eval time. */
    <?!= include('src/components/TripMapPreviewCard.mjs'); ?>
+   /* Canonical trip-summary chip row (TripSummaryChips.mjs) — the single
+        reusable summary pill set (location · activity · crew · start ·
+        duration) shared by the Trip Designer hero, the Active Trip hero
+        row-2 and the Dashboard hero-meta chips. Exposes
+        window.TripSummaryChips; MUST load BEFORE the views that consume
+        its CHIP_TEMPLATE at module-eval time (same include contract as
+        TripMapPreviewCard above). */
+   <?!= include('src/components/TripSummaryChips.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

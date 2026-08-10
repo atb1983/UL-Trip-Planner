@@ -883,3 +883,24 @@
  }
  .at-badge-ico { font-size: 11px; line-height: 1; }
  .at-badge--hard { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); }
+
+ /* ── Canonical trip-summary chip (TripSummaryChips.mjs) ──────────────
+  * Single pill look reused by the Trip Designer hero (#td-hero-chips),
+  * the Active Trip hero row-2 (#at-hero-chips) and the Dashboard
+  * hero-meta chips. Order + labels are owned by the component; this is
+  * the shared chrome (AGENTS.md §5.1 — no one-off chip systems). */
+ .trip-chip {
+   display: inline-flex; align-items: center; gap: 4px;
+   padding: 3px 9px; border-radius: 999px;
+   font-size: 10px; font-weight: 700; white-space: nowrap;
+   color: var(--text-secondary, #94a3b8);
+   background: rgba(255,255,255,0.05);
+   border: 1px solid rgba(255,255,255,0.09);
+   box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+ }
+ .trip-chip .trip-chip-ico { font-size: 12px; line-height: 1; }
+ .trip-chip .trip-chip-txt {
+   font-family: 'Inter', system-ui, sans-serif;
+   letter-spacing: 0.2px;
+ }
+ .trip-chip[hidden] { display: none !important; }

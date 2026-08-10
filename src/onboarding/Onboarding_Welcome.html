@@ -643,6 +643,12 @@
   // user confirms with Continue/OK.
   function applySelectedPreset(saveToServer = true) {
     const isPro = selectedPreset === 'pro';
+    // Scenario Mocking is a dev-only extension — never enabled (or counted)
+    // for non-developers. The runtime gate also fails closed, but keeping
+    // the persisted flag honest avoids any stale plugin_mock=true for a
+    // regular user (e.g. a previously-pro account downgraded to basic).
+    const isDevUser = (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper())
+      || !!(window.__userIdentity && window.__userIdentity.isDeveloper);
     const preferences = {
       plugin_celestial: isPro ? 'true' : 'false',
       plugin_lunar: isPro ? 'true' : 'false',
@@ -654,7 +660,7 @@
       plugin_tips: 'true',
       plugin_locations: isPro ? 'true' : 'false',
       plugin_packwizard: isPro ? 'true' : 'false',
-      plugin_mock: isPro ? 'true' : 'false',
+      plugin_mock: (isPro && isDevUser) ? 'true' : 'false',
       plugin_history: 'true',
       plugin_weather: 'true',
       plugin_geolocation: 'true',

@@ -240,6 +240,91 @@
     }
   }
 
+  // ── Location-resolution availability (plugins + API keys) ─────────
+  // The 📍 My location / 🌍 Pick on map buttons resolve the picked/GPS
+  // coords to a place NAME via the reverseGeocode RPC (server → weather
+  // provider). That resolution depends on BOTH pairs (user-confirmed
+  // scope): the IP Geolocation extension + ipgeolocation key for the IP
+  // auto-detect fallback (GPS loss → coords from IP), and the Weather
+  // extension + openweather key for reverse geocoding (coords → place
+  // name). When any of the four is missing the picker would silently
+  // fall back to raw coords — the badge warns instead. Mirrors the
+  // widget demo/API-key strategy (PluginKeyAvailability) but guards on
+  // the server status DTO being populated so we never nag during early
+  // boot.
+  /** Shared plugin gate: parent/self globalIsPluginEnabled seam with the
+   *  localStorage 'plugin_<id>' fallback. (The pre-existing
+   *  _isMapPluginEnabled stays separate — it uses its own
+   *  globalIsMapPluginEnabled seam.) */
+  function _isPluginEnabled(pluginId) {
+    try {
+      var owner = (typeof window !== 'undefined' && window.parent && typeof window.parent.globalIsPluginEnabled === 'function')
+        ? window.parent
+        : (typeof window !== 'undefined' ? window : null);
+      if (owner && typeof owner.globalIsPluginEnabled === 'function') {
+        return owner.globalIsPluginEnabled(pluginId);
+      }
+      return !(typeof window !== 'undefined' && window.localStorage
+        && window.localStorage.getItem('plugin_' + pluginId) === 'false');
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function _isGeolocationPluginEnabled() { return _isPluginEnabled('geolocation'); }
+  function _isWeatherPluginEnabled() { return _isPluginEnabled('weather'); }
+
+  /** Returns null when location resolution is fully available, else a
+   *  reason tag:
+   *   'plugin' — IP Geolocation and/or Weather extension is disabled
+   *   'key'    — the IP Geolocation and/or Weather API key is missing
+   * The status DTO guard (window.__apiKeyStatus populated) prevents a
+   * false-positive badge before the server status arrives.
+   *
+   * NOTE for future readers: both key pairs are checked on purpose. A
+   * later reviewer might argue reverse geocoding alone only needs the
+   * openweather key — true for that one RPC, but the badge's scope is
+   * the FULL location experience (user-confirmed): the ipgeolocation
+   * pair also covers the IP auto-detect fallback. Do not narrow it
+   * without an explicit product decision. */
+  function _reverseLookupStatus() {
+    if (!_isGeolocationPluginEnabled() || !_isWeatherPluginEnabled()) {
+      return { reason: 'plugin' };
+    }
+    try {
+      var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+      var hasDto = typeof statusMap === 'object' && statusMap
+        && Object.keys(statusMap).length > 0;
+      if (!hasDto) return null;
+      // Canonical seam: PluginKeyAvailability.computeStatus maps
+      // 'geolocation' → ipgeolocation key and 'weather' → openweather key.
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var geo = window.PluginKeyAvailability.computeStatus('geolocation');
+        var wx = window.PluginKeyAvailability.computeStatus('weather');
+        if ((geo && geo.available === false) || (wx && wx.available === false)) {
+          return { reason: 'key' };
+        }
+        return null;
+      }
+      var geoOk = statusMap.ipgeolocation && statusMap.ipgeolocation.configured;
+      var wxOk = statusMap.openweather && statusMap.openweather.configured;
+      if (!geoOk || !wxOk) return { reason: 'key' };
+    } catch (_) { /* DTO or helper unavailable — treat as available */ }
+    return null;
+  }
+
+  /** Localize via the shared globalT seam (fallback to the literal). */
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      try {
+        var v = window.globalT(key);
+        if (v) return v;
+      } catch (_) { /* fall through */ }
+    }
+    return fallback;
+  }
+
   // ── HTML generator ────────────────────────────────────────────────
   // opts: { prefix, title, sub, icon, hasLocation, home, mapEnabled,
   //         applyLabel, hint, extraHtml, revealExtra,
@@ -335,6 +420,16 @@
       + (mapEnabled
         ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="Pick on map">🌍 Pick on map</button>'
         : '')
+      + '</div>'
+      // Reverse-lookup availability badge: 📍 My location / 🌍 Pick on
+      // map resolve coords to place names via reverseGeocode, which needs
+      // the IP Geolocation extension + a reverse-lookup API key. When
+      // either is missing the badge warns (hidden until render) and
+      // deep-links to Preferences so the user can enable it.
+      + '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
+      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">⚠️</span>'
+      + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
+      + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
       + '</div>'
       + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
       + '</div>';
@@ -457,6 +552,9 @@
     var suggestedAllBtn = el('suggested-all');
     var verifyBtn = el('verify');
     var recentResults = el('recent');
+    var revgeoBadge = el('revgeo-badge');
+    var revgeoBadgeTxt = el('revgeo-badge-txt');
+    var revgeoBadgeLink = el('revgeo-badge-link');
     // "All →" expand state per chip group (reveals the full list).
     var chipsExpanded = { recent: false, suggested: false };
     var extraEl = el('extra');
@@ -877,12 +975,51 @@
       } catch (_) {}
     }
 
+    /** Location-resolution badge (see _reverseLookupStatus). Hidden while
+     *  both plugins + both keys are present; when the IP Geolocation or
+     *  Weather extension is off (plugin case) or one of the two API keys
+     *  is missing (key case) it shows a one-line warning naming BOTH
+     *  pairs and a deep-link button straight into Preferences (Extensions
+     *  tab for the plugin case, API keys for the key case). */
+    function renderReverseLookupBadge() {
+      if (!revgeoBadge) return;
+      var status = _reverseLookupStatus();
+      if (!status) {
+        revgeoBadge.hidden = true;
+        return;
+      }
+      var isPlugin = status.reason === 'plugin';
+      revgeoBadgeTxt.textContent = isPlugin
+        ? _t('setlocation.reverseLookup.plugin', 'Reverse lookup off — enable the IP Geolocation & Weather extensions')
+        : _t('setlocation.reverseLookup.key', 'Reverse lookup off — add the IP Geolocation & Weather API keys');
+      revgeoBadgeLink.textContent = isPlugin
+        ? _t('setlocation.reverseLookup.enable', 'Enable')
+        : _t('setlocation.reverseLookup.addKey', 'Add key');
+      revgeoBadgeLink.setAttribute('data-revgeo-target', isPlugin ? 'plugins' : 'apikeys');
+      revgeoBadge.hidden = false;
+    }
+
+    /** Open Preferences at the section that fixes the badge (Extensions
+     *  tab to re-enable the plugin, API keys to add the key). Same seam as
+     *  the dashboard widgets: globalOpenPreferencesModal first, inspector
+     *  mountPanel fallback. */
+    function deepLinkPreferences(section) {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal(section);
+      } else if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences',
+          { section: section === 'plugins' ? 'sec-plugins' : 'sec-apikeys' });
+      }
+    }
+
     function enterEditMode() {
       state.inEditMode = true;
       if (statusEl) statusEl.style.display = 'none';
       if (inputCard) inputCard.style.display = 'block';
       if (input) input.focus();
       renderChips();
+      renderReverseLookupBadge();
     }
 
     function exitEditMode() {
@@ -1101,6 +1238,10 @@
 
       input.addEventListener('focus', function () {
         renderChips();
+        // Re-evaluate the reverse-lookup badge: the user may have just
+        // come back from the Preferences deep-link (plugin enabled / key
+        // added), so a stale "off" badge must not linger until re-mount.
+        renderReverseLookupBadge();
       });
     }
 
@@ -1120,6 +1261,12 @@
     });
     if (gpsBtn) gpsBtn.addEventListener('click', function (e) { e.stopPropagation(); doGps(); });
     if (mapBtn) mapBtn.addEventListener('click', function (e) { e.stopPropagation(); doMap(); });
+    if (revgeoBadgeLink) {
+      revgeoBadgeLink.addEventListener('click', function (e) {
+        e.stopPropagation();
+        deepLinkPreferences(revgeoBadgeLink.getAttribute('data-revgeo-target') || 'apikeys');
+      });
+    }
     if (applyBtn) applyBtn.addEventListener('click', function (e) { e.stopPropagation(); doApply(); });
     if (editBtn) editBtn.addEventListener('click', function (e) { e.stopPropagation(); enterEditMode(); });
 
@@ -1154,6 +1301,7 @@
     updateClearBtn();
     updateVerifyBtn();
     renderChips();
+    renderReverseLookupBadge();
     if (hasLocation) {
       var homeLabel = state.name || 'Home';
       var initCoords = _isCoordLikeName(homeLabel) ? ''

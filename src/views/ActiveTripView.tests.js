@@ -89,6 +89,12 @@ function runOrchestratorInSandbox(customWindow) {
   // module-eval time (the card mounts in the AT side column).
   const mapCardSrc = fs.readFileSync(__dirname + '/../components/TripMapPreviewCard.mjs', 'utf8');
   vm.runInContext(mapCardSrc.replace(/^\s*export\s+/gm, ''), sandbox);
+  // Canonical trip-summary chips (TripSummaryChips.mjs) load BEFORE
+  // ActiveTripView.mjs the same way: AT_TRIP_CHIPS_MARKUP interpolates
+  // window.TripSummaryChips.CHIP_TEMPLATE at module-eval time, and
+  // atSyncTripChips hydrates the row through it.
+  const chipsSrc = fs.readFileSync(__dirname + '/../components/TripSummaryChips.mjs', 'utf8');
+  vm.runInContext(chipsSrc.replace(/^\s*export\s+/gm, ''), sandbox);
   vm.runInContext(cleaned, sandbox);
   return sandbox;
 }
@@ -251,9 +257,14 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assert(typeof sandbox.window.AT_CANVAS_TEMPLATE === 'string' && sandbox.window.AT_CANVAS_TEMPLATE.length > 0, 'AT_CANVAS_TEMPLATE exists');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-hero', 'AT_HERO has its .at-hero root');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-trip-title"', 'AT_HERO has the title bind hook');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-stat="date"', 'AT_HERO has the date stat badge');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-activity"', 'AT_HERO has the activity badge hook');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-crew"', 'AT_HERO has the crew badge hook');
+  // PR-N: row-2 is now the CANONICAL trip-summary chip row — the shared
+  // TripSummaryChips component (location · activity · crew · start ·
+  // duration, same order as the designer's Where → What → Who → When
+  // sections). The AT-only extras (intensity · distance · elevation) keep
+  // the legacy ha-stat data-stat contract.
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-chip="start"', 'AT_HERO has the canonical start (date) chip');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-chip="activity"', 'AT_HERO has the canonical activity chip');
+  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-chip="crew"', 'AT_HERO has the canonical crew chip');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'data-bind="at-hero-intensity"', 'AT_HERO has the intensity badge hook');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-rm-stepper', 'AT_HERO has the mission stepper');
   // User request: the roadmap needs a NEXT / confirm button. The deploy
@@ -382,13 +393,15 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   const w = h.writesByBinding;
   tester.assertContains(w['[data-bind="at-trip-title"]'] || '', 'Mt. Whitney, CA', 'trip title written from draft origin');
   tester.assertContains(w['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
-  // Row-2 individual stat badges (user request): each trip detail is its
-  // OWN pill — date · activity · crew · intensity — instead of the old
-  // combined at-hero-sub line (that binding was removed with the location
-  // pill). Values are captured per stat by the shared tracker.
-  tester.assertContains(w['stat:date'] || '', 'Aug', 'date badge populated with the formatted start date');
-  tester.assertContains(w['stat:activity'] || '', 'Hiking', 'activity badge populated');
-  tester.assertContains(w['stat:crew'] || '', 'Solo', 'crew badge populated');
+  // Row-2 canonical chips (PR-N): the five shared TripSummaryChips pills
+  // (location · activity · crew · start · duration) hydrate from the draft;
+  // the AT-only extras (intensity · distance · elevation) keep the legacy
+  // stat badge contract. Values are captured per key by the tracker.
+  tester.assertContains(w['chip:location'] || '', 'Mt. Whitney, CA', 'location chip populated with the origin');
+  tester.assertContains(w['chip:activity'] || '', 'Hiking', 'activity chip populated');
+  tester.assertContains(w['chip:crew'] || '', 'solo', 'crew chip populated (canonical formatter lowercases single-person)');
+  tester.assertContains(w['chip:start'] || '', 'Aug', 'start chip populated with the formatted date');
+  tester.assertContains(w['chip:duration'] || '', '4d', 'duration chip populated');
   tester.assertContains(w['stat:intensity'] || '', 'Hard', 'intensity badge populated');
   // Header weather block hooks are still hydrated from the draft.
   tester.assertContains(w['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
@@ -420,6 +433,33 @@ function makeHydrationTrackerSandbox(draftObject) {
         classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
         addEventListener: function () {},
         querySelector: function (sel) {
+          // Canonical trip-summary chip row (PR-N): #at-hero-chips carries
+          // the five TripSummaryChips [data-chip] pills. Hydration runs
+          // through TripSummaryChips.syncChips, which writes the label into
+          // the chip's .trip-chip-txt child and flips chip.hidden — capture
+          // those under 'chip:<key>' so the canonical badges are assertable.
+          if (sel === '#at-hero-chips') {
+            const chipRow = {
+              style: {},
+              querySelector: function (chipSel) {
+                const chipMatch = /data-chip="([^"]+)"/.exec(chipSel);
+                if (!chipMatch) return null;
+                const chipKey = 'chip:' + chipMatch[1];
+                const chip = makeBindStub(chipSel);
+                chip.hidden = true;
+                chip._hidden = true;
+                chip.removeAttribute = function () { this.hidden = false; this._hidden = false; };
+                chip.querySelector = function (subSel) {
+                  if (subSel === '.trip-chip-txt' || subSel === '.trip-chip-ico') {
+                    return makeBindStub(chipKey);
+                  }
+                  return null;
+                };
+                return chip;
+              },
+            };
+            return chipRow;
+          }
           // Stat pills: capture the value written to their [data-bind] child
           // under a per-stat key ('stat:date', 'stat:crew', …) so the hero
           // badge values are assertable (atHydrateHeroStat writes through
@@ -619,6 +659,41 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
     forecastSource: 'live',
   }));
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  // Canonical chip-row mock: #at-hero-chips carries the five canonical
+  // chips (location · activity · crew · start · duration), hydrated by
+  // TripSummaryChips.syncChips (the same path the designer uses).
+  const chips = {};
+  function makeChip(key) {
+    const chip = {
+      hidden: true, // syncChips assigns chip.hidden directly (property, not attribute)
+      _ico: '',
+      _txt: '',
+      querySelector: function (sel) {
+        if (sel === '.trip-chip-ico') {
+          return { set textContent(v) { chip._ico = v; }, get textContent() { return chip._ico; } };
+        }
+        if (sel === '.trip-chip-txt') {
+          return { set textContent(v) { chip._txt = v; }, get textContent() { return chip._txt; } };
+        }
+        return null;
+      },
+    };
+    return chip;
+  }
+  function makeChipsRow() {
+    return {
+      style: {},
+      querySelector: function (sel) {
+        const m = sel && sel.match(/data-chip="([^"]+)"/);
+        if (m) {
+          if (!chips[m[1]]) chips[m[1]] = makeChip(m[1]);
+          return chips[m[1]];
+        }
+        return null;
+      },
+    };
+  }
+  const chipsRow = makeChipsRow();
   const pills = {};
   function makePill(stat) {
     const pill = {
@@ -639,6 +714,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   }
   const canvas = {
     querySelector: function (sel) {
+      if (sel === '#at-hero-chips') return chipsRow;
       const m = sel && sel.match(/data-stat="([^"]+)"/);
       if (m) {
         if (!pills[m[1]]) pills[m[1]] = makePill(m[1]);
@@ -651,17 +727,51 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
     },
   };
   sandbox.window.atHydrateHeaderFromDraft(canvas);
+  // Canonical chips (TripSummaryChips.syncChips): location shows the origin
+  // when entered; activity/crew/start/duration come from the draft.
+  tester.assertEq(chips['location']._txt, 'Mt. Whitney, CA', 'location chip shows the origin');
+  tester.assert(chips['location'].hidden === false, 'location chip visible when origin entered');
+  tester.assertEq(chips['activity']._txt, 'hike', 'activity chip shows the draft activity');
+  tester.assertEq(chips['start']._txt, 'Aug 14', 'start chip shows the formatted start date');
+  tester.assertEq(chips['duration']._txt, '2d', 'duration chip uses the canonical formatter (2d)');
+  tester.assert(chips['duration'].hidden === false, 'duration chip visible when durationDays set');
+  tester.assert(chips['crew'].hidden === true, 'crew chip hidden when no crew in draft');
+  // AT-only extras keep the ha-stat contract.
   tester.assertEq(pills['distance']._vl, '21 km', 'distance badge shows 21 km from draft');
   tester.assert(pills['distance']._hidden === false, 'distance badge visible when distance > 0');
-  tester.assertEq(pills['duration']._vl, '2d', 'duration badge uses tdFormatDuration (2d)');
-  tester.assert(pills['duration']._hidden === false, 'duration badge visible when durationDays set');
   tester.assert(pills['elevation']._hidden === true, 'elevation badge stays hidden (no draft field today)');
-  // No distance in the draft → badge stays hidden.
+  // No distance in the draft → badge stays hidden; canonical chips still
+  // hydrate from the remaining draft fields.
   const sandboxWindow2 = makeDefaultSandboxWindow();
   sandboxWindow2.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
     origin: 'X', activity: 'hike', startDate: '2026-08-14T06:00', durationDays: 1, forecastSource: 'live',
   }));
   const sandbox2 = runOrchestratorInSandbox(sandboxWindow2);
+  const chips2 = {};
+  function makeChip2(key) {
+    const chip = {
+      hidden: true, // syncChips assigns chip.hidden directly (property, not attribute)
+      _ico: '',
+      _txt: '',
+      querySelector: function (sel) {
+        if (sel === '.trip-chip-ico') return { set textContent(v) { chip._ico = v; }, get textContent() { return chip._ico; } };
+        if (sel === '.trip-chip-txt') return { set textContent(v) { chip._txt = v; }, get textContent() { return chip._txt; } };
+        return null;
+      },
+    };
+    return chip;
+  }
+  const chipsRow2 = {
+    style: {},
+    querySelector: function (sel) {
+      const m = sel && sel.match(/data-chip="([^"]+)"/);
+      if (m) {
+        if (!chips2[m[1]]) chips2[m[1]] = makeChip2(m[1]);
+        return chips2[m[1]];
+      }
+      return null;
+    },
+  };
   const pills2 = {};
   function makePill2(stat) {
     return {
@@ -675,6 +785,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   }
   const canvas2 = {
     querySelector: function (sel) {
+      if (sel === '#at-hero-chips') return chipsRow2;
       const m = sel && sel.match(/data-stat="([^"]+)"/);
       if (m) {
         if (!pills2[m[1]]) pills2[m[1]] = makePill2(m[1]);
@@ -687,6 +798,7 @@ tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat
   };
   sandbox2.window.atHydrateHeaderFromDraft(canvas2);
   tester.assert(pills2['distance']._hidden === true, 'no distance in draft → badge stays hidden');
+  tester.assertEq(chips2['duration']._txt, '1d', 'duration chip still hydrates from remaining draft fields');
 });
 
 // ─── Group 5: atHydrateHeaderFromDraft handles missing draft gracefully ─────
@@ -909,34 +1021,33 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
   const sandbox = runOrchestratorInSandbox();
   const hero = sandbox.window.AT_HERO_TEMPLATE;
-  // Every stat is a pill (.ha-stat) with a data-stat key, and empty badges
-  // ship hidden so the row never shows placeholder dashes. Each trip detail
-  // (date · activity · crew · intensity · distance · duration · elevation)
-  // is its OWN badge (user request) — the old combined location/sub pill is
-  // gone.
-  ['date', 'activity', 'crew', 'intensity', 'distance', 'duration', 'elevation'].forEach(function (stat) {
-    tester.assertContains(hero, 'data-stat="' + stat + '"', 'hero has ' + stat + ' stat badge');
+  // Row-2 is the CANONICAL trip-summary chip row (PR-N): the five shared
+  // chips come from TripSummaryChips as [data-chip] pills (location ·
+  // activity · crew · start · duration, designer order), and every chip
+  // ships hidden so the row never shows placeholder dashes. The AT-only
+  // extras (intensity · distance · elevation) keep the legacy .ha-stat
+  // data-stat contract.
+  ['location', 'activity', 'crew', 'start', 'duration'].forEach(function (key) {
+    tester.assertContains(hero, 'data-chip="' + key + '"', 'hero has the canonical ' + key + ' chip');
+    tester.assertContains(hero, 'data-chip="' + key + '" hidden', key + ' chip starts hidden (no placeholder)');
   });
+  ['intensity', 'distance', 'elevation'].forEach(function (stat) {
+    tester.assertContains(hero, 'data-stat="' + stat + '"', 'hero has ' + stat + ' extra stat badge');
+    tester.assertContains(hero, 'data-stat="' + stat + '" hidden', stat + ' badge starts hidden');
+  });
+  tester.assertContains(hero, 'trip-chip', 'chips use the shared .trip-chip pill class');
+  tester.assert(!/data-stat="date"/.test(hero), 'old date stat badge is gone (canonical start chip)');
   tester.assert(!/data-stat="location"/.test(hero), 'old combined location pill is gone');
-  tester.assertContains(hero, 'ha-sm ha-stat', 'stats use the badge pill class');
-  tester.assertContains(hero, 'data-stat="date" hidden', 'date badge starts hidden (no placeholder)');
-  tester.assertContains(hero, 'data-stat="activity" hidden', 'activity badge starts hidden');
-  tester.assertContains(hero, 'data-stat="crew" hidden', 'crew badge starts hidden');
-  tester.assertContains(hero, 'data-stat="intensity" hidden', 'intensity badge starts hidden');
-  tester.assertContains(hero, 'data-stat="distance" hidden', 'distance badge starts hidden (no placeholder)');
-  tester.assertContains(hero, 'data-stat="elevation" hidden', 'elevation badge starts hidden');
 });
 
-tester.group('Group 13-C — atHydrateHeroStat shows/hides badges + separators', function () {
+tester.group('Group 13-C — atHydrateHeroStat shows/hides the AT-only extra badges', function () {
   const sandbox = runOrchestratorInSandbox();
   const w = sandbox.window;
   const elements = {};
-  function makePill(stat, withSep) {
+  function makePill(stat) {
     const el = {
       _hidden: true,
       _vl: '',
-      classList: { contains: function () { return false; } },
-      previousElementSibling: withSep ? makeSep() : null,
       getAttribute: function (n) { return n === 'hidden' ? (el._hidden ? '' : null) : null; },
       setAttribute: function (n, v) { if (n === 'hidden') el._hidden = true; },
       removeAttribute: function (n) { if (n === 'hidden') el._hidden = false; },
@@ -949,34 +1060,23 @@ tester.group('Group 13-C — atHydrateHeroStat shows/hides badges + separators',
     };
     return el;
   }
-  function makeSep() {
-    const sep = { _hidden: false };
-    sep.classList = {
-      contains: function (c) { return c === 'ha-sep'; },
-    };
-    sep.setAttribute = function (n, v) { if (n === 'hidden') sep._hidden = true; };
-    sep.removeAttribute = function (n) { if (n === 'hidden') sep._hidden = false; };
-    return sep;
-  }
   const canvas = {
     querySelector: function (sel) {
       const m = sel && sel.match(/data-stat="([^"]+)"/);
       if (m) {
-        if (!elements[m[1]]) elements[m[1]] = makePill(m[1], m[1] !== 'location');
+        if (!elements[m[1]]) elements[m[1]] = makePill(m[1]);
         return elements[m[1]];
       }
       return null;
     },
   };
-  // With a value → shown + separator visible.
+  // With a value → shown.
   w.atHydrateHeroStat(canvas, 'distance', '12 km');
   tester.assert(elements['distance']._hidden === false, 'distance badge shown when it has a value');
   tester.assertEq(elements['distance']._vl, '12 km', 'distance value written');
-  tester.assert(elements['distance'].previousElementSibling._hidden === false, 'separator shown alongside visible badge');
-  // Empty → hidden + separator hidden (no orphan ·).
-  w.atHydrateHeroStat(canvas, 'duration', '');
-  tester.assert(elements['duration']._hidden === true, 'empty duration badge hidden');
-  tester.assert(elements['duration'].previousElementSibling._hidden === true, 'preceding separator hidden with the badge');
+  // Empty → hidden (no orphan badges in the canonical chip row).
+  w.atHydrateHeroStat(canvas, 'intensity', '');
+  tester.assert(elements['intensity']._hidden === true, 'empty intensity badge hidden');
 });
 
 tester.group('Group 14 — deployed mode mounts widget slots via WidgetRegistry', function () {
