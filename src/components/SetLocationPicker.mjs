@@ -356,6 +356,12 @@
     var extraHtml = opts.extraHtml || '';
     var revealExtra = !!opts.revealExtra;
     var startInEdit = !!opts.startInEdit;
+    // The apply button only belongs in edit mode: when a location is
+    // already set and the panel opens in view mode (status card + ✏️),
+    // the "Update Location" CTA is hidden until the user actually starts
+    // editing (enterEditMode unhides it). Panels that open straight into
+    // edit mode (Favourites add, Trip Designer) are unaffected.
+    var applyHidden = hasLocation && !startInEdit;
     // Generic chrome: panels can override the wrapper classes and inject
     // their own header/footer markup (or hide them entirely).
     var rootClass = opts.rootClass || 'sl-root';
@@ -491,7 +497,8 @@
         html += footerHtml;
       } else {
         html += '<div class="' + footerClass + '">'
-          + '<button class="sl-apply" id="' + id('apply') + '" type="button" disabled>'
+          + '<button class="sl-apply" id="' + id('apply') + '" type="button"'
+          + (applyHidden ? ' hidden' : '') + ' disabled>'
           + _esc(applyLabel)
           + '</button>'
           + '<div class="sl-hint">' + _esc(hint) + '</div>'
@@ -1017,6 +1024,7 @@
       state.inEditMode = true;
       if (statusEl) statusEl.style.display = 'none';
       if (inputCard) inputCard.style.display = 'block';
+      if (applyBtn) applyBtn.hidden = false;
       if (input) input.focus();
       renderChips();
       renderReverseLookupBadge();
@@ -1026,6 +1034,9 @@
       state.inEditMode = false;
       if (statusEl) statusEl.style.display = 'flex';
       if (inputCard) inputCard.style.display = 'none';
+      // The apply CTA belongs to edit mode only (user request): leaving
+      // edit mode (Save → exitEditOnApply) hides it again.
+      if (applyBtn) applyBtn.hidden = true;
       if (chipsSection) chipsSection.style.display = 'none';
     }
 

@@ -463,6 +463,10 @@
      higher specificity. */
   width: 100% !important;
 }
+/* Hidden until edit mode (user request): the CTA only appears once the
+   user taps ✏️ on the status card. Explicit [hidden] override because
+   the rule above sets display:inline-flex (same pattern as the badge). */
+.sl-apply[hidden] { display: none; }
 .sl-apply:hover:not(:disabled) {
   background: linear-gradient(135deg, rgba(6,182,212,0.28), rgba(6,182,212,0.12));
   transform: translateY(-1px);
