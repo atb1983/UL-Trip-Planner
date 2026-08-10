@@ -1,0 +1,23 @@
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Pure-Node tests with zero external dependencies — no install step.
+      # (No package-lock.json is committed for the scaffold, so `npm ci`
+      # would fail; the native toolchain is not needed on CI either.)
+      - run: npm test

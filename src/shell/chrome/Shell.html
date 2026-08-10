@@ -382,11 +382,15 @@
   }
 
   .rail-sheet-close {
-    width: 30px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .rail-sheet-back {
-    width: 30px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
     font-size: 15px;
     transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
@@ -402,6 +406,7 @@
   .rail-sheet-full {
     gap: 6px;
     padding: 0 12px;
+    min-height: 44px;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.5px;
@@ -581,8 +586,10 @@
   }
 
   #shell-inspector .insp-subpanel-close {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 8px;
     cursor: pointer;
     font-size: 13px;
@@ -830,6 +837,97 @@
   .mode-basic .rail-tab[data-tab="lunar"],
   .mode-basic .rail-tab[data-tab="stats"] {
     display: none !important;
+  }
+
+  /* ── Mobile shell — mobile-app-plan Phase 1 (mobile-shell-audit Phases B/C) ─
+     Two breakpoints:
+       ≤768px — safe-area insets for notched devices (topbar top, footer
+                bottom); the inspector is already full-width here (PR-R4.1).
+       ≤480px — the rail becomes a BOTTOM TAB BAR: the grid reflows to a
+                single column with the rail as the last row, the desktop
+                sidebar preferences (labels / auto-hide / disabled) are
+                neutralized so phone navigation can never disappear, and the
+                desktop edge tabs are hidden. The horizontal rail layout
+                itself lives in chrome/Rail.html (same media query).
+     Scoped under #shell.active-new-shell (plus the sidebar-state variants)
+     with !important so the overrides beat the fixed desktop grid and the
+     sidebar-configuration rules regardless of stylesheet order. */
+  @media (max-width: 768px) {
+    /* Auto-size the chrome rows so the safe-area insets below can expand
+       them — fixed 34/28px rows would clip a padded topbar/footer on
+       notched devices (landscape phones hit this breakpoint too). */
+    #shell.active-new-shell {
+      grid-template-rows: auto auto 1fr auto !important;
+    }
+    /* Top safe-area inset (notch / Dynamic Island). env() resolves to 0 on
+       non-notched devices, so this is a no-op there. */
+    #shell.active-new-shell #shell-topbar {
+      padding-top: calc(1px + env(safe-area-inset-top)) !important;
+    }
+    /* Bottom safe-area on the footer for widths where the rail is still a
+       left column (tablets). At ≤480px the bottom bar carries the inset. */
+    #shell.active-new-shell #shell-footer {
+      padding-bottom: calc(0px + env(safe-area-inset-bottom)) !important;
+    }
+  }
+
+  @media (max-width: 480px) {
+    /* Single-column grid: topbar / header / canvas / footer / rail(bottom).
+       The rail is the LAST row so it reads as a bottom tab bar. Includes
+       the sidebar-state + designing-mode + auto-hide reflow variants so
+       every desktop grid override is neutralized on phones. */
+    #shell.active-new-shell,
+    #shell.active-new-shell.sidebar-labels,
+    #shell.active-new-shell.sidebar-auto-hide,
+    #shell.active-new-shell.sidebar-disabled,
+    #shell.shell-mode-designing.active-new-shell,
+    #shell.active-new-shell.sidebar-auto-hide:has(#shell-rail:hover),
+    #shell.active-new-shell.sidebar-auto-hide:has(#shell-rail:focus-within),
+    #shell.active-new-shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover),
+    #shell.active-new-shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) {
+      grid-template-columns: 1fr !important;
+      grid-template-rows: auto auto 1fr auto auto !important;
+      grid-template-areas:
+        "topbar"
+        "header"
+        "canvas"
+        "footer"
+        "rail" !important;
+    }
+
+    /* The footer sits directly above the bottom bar — no home-indicator
+       inset needed there (the rail carries it). */
+    #shell.active-new-shell #shell-footer {
+      padding-bottom: 0 !important;
+    }
+
+    /* Neutralize the desktop rail overlay/hide behaviors: on a phone the
+       rail IS the navigation and must always render as the bottom bar. */
+    #shell.sidebar-auto-hide #shell-rail,
+    #shell.sidebar-auto-hide #shell-rail:hover,
+    #shell.sidebar-auto-hide #shell-rail:focus-within,
+    #shell.sidebar-auto-hide:has(#shell-rail:hover) #shell-rail,
+    #shell.sidebar-auto-hide:has(#shell-rail:focus-within) #shell-rail,
+    #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:hover) #shell-rail,
+    #shell.sidebar-auto-hide:has(.sidebar-edge-tab--peek:focus) #shell-rail {
+      position: relative !important;
+      top: auto !important;
+      bottom: auto !important;
+      left: auto !important;
+      width: auto !important;
+      z-index: auto !important;
+      transform: none !important;
+      visibility: visible !important;
+      box-shadow: none !important;
+      transition: none !important;
+    }
+    #shell.sidebar-disabled #shell-rail {
+      display: flex !important;
+    }
+    /* Desktop hover/focus reveal strips are useless on touch — hide them. */
+    .sidebar-edge-tab {
+      display: none !important;
+    }
   }
 </style>
 

@@ -92,6 +92,13 @@ export class InspectorSlot {
 
   /** Open the inspector (adds .inspector-open class). No-op if missing. */
   open() {
+    // mobile-shell-audit Phase C — focus restoration: capture the element
+    // that opened the inspector so close() can return focus to it. mountPanel
+    // captures earlier (before the panel mounts); this fills the gap for
+    // direct open() callers. Only captured once per open/close cycle.
+    if (!this._prevFocus && typeof document !== 'undefined' && document.activeElement) {
+      this._prevFocus = document.activeElement;
+    }
     this.isOpen = true;
     const c = this.container;
     if (c) c.classList.add('inspector-open');
@@ -173,6 +180,24 @@ export class InspectorSlot {
     for (let i = 0; i < this._closeListeners.length; i++) {
       try { this._closeListeners[i](); } catch (_) { /* best-effort */ }
     }
+
+    // mobile-shell-audit Phase C — focus restoration: return focus to the
+    // trigger that opened the inspector (AGENTS.md §5.2). Runs AFTER panel
+    // unmount + listeners so nothing else steals it. Only restores when
+    // focus is currently "lost" (body or still inside the closed sheet) —
+    // if the user already moved focus elsewhere (e.g. a dialog opened after
+    // close), we never yank it. Best-effort and sandbox-safe.
+    try {
+      const prev = this._prevFocus;
+      this._prevFocus = null;
+      const c = this.container;
+      if (prev && typeof prev.focus === 'function' && prev.isConnected !== false) {
+        const ae = (typeof document !== 'undefined' && document.activeElement) || null;
+        const focusInSheet = c && typeof c.contains === 'function' && ae && c.contains(ae);
+        const focusLost = !ae || ae === document.body || focusInSheet;
+        if (focusLost && prev !== ae) prev.focus({ preventScroll: true });
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   /**
@@ -384,6 +409,12 @@ export class InspectorSlot {
         }
         return false;
       }
+    }
+    // mobile-shell-audit Phase C — focus restoration: remember the trigger
+    // element on the FIRST open only (panel switches keep the original
+    // trigger), captured before the panel mounts (mounts may move focus).
+    if (!this.isOpen) {
+      this._prevFocus = (typeof document !== 'undefined' && document.activeElement) || null;
     }
     const panel = this._panels.get(panelId);
     if (!panel) {
