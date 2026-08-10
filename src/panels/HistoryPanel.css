@@ -3,7 +3,6 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── Layout spacers ────────────────────────────────────────────── */
-.hist-pad-18-20-10 { padding:18px 20px 10px; }
 .hist-pad-0-20-12 { padding:0 20px 12px; }
 .hist-pad-0-20-10 { padding:0 20px 10px; }
 .hist-pad-0-20 { padding:0 20px; }
@@ -125,13 +124,16 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  /* Fit-to-content + ~doubled height (TODO): a real focal CTA, not a
+     cramped pill. */
+  width: fit-content;
   margin-top: 18px;
-  padding: 9px 16px;
+  padding: 20px 36px;
   border-radius: var(--radius-sm, 8px);
   border: 1px solid rgba(6,182,212,0.4);
   background: rgba(6,182,212,0.14);
   color: var(--accent, #06b6d4);
-  font: 700 11px/1 'Inter', sans-serif;
+  font: 700 12px/1 'Inter', sans-serif;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }

@@ -335,17 +335,25 @@
       };
 
       var counts = opts.counts || {};
-      var chipsHtml = (navArray || []).map(function (it) {
+      var isDev = !!opts.isDev;
+      var keysMissing = !!opts.keysMissing;
+      var chipsHtml = (navArray || [])
+        // Developer section is DEV-only (mirrors the side-nav filter).
+        .filter(function (it) { return !(it.devOnly && !isDev); })
+        .map(function (it) {
         var label = _t(it.i18nKey || '', it.label || it.id);
         var targetId = it.section || it.id;
         var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
+        // Consolidated API-Keys entry (the standalone condensed API card was
+        // folded into this chip): amber attention styling when keys are missing.
+        var warnCls = (it.section === 'sec-apikeys' && keysMissing) ? ' pref-chip--warn' : '';
         var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
         var lockGlyph = it.proOnly && proLocked
           ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
           : '';
         var count = counts[targetId] || counts[it.id] || 0;
-        var countBadge = count > 0 ? '<span class="pref-chip-count" aria-label="' + count + ' items">' + count + '</span>' : '';
-        return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + countBadge + '</button>';
+        var countBadge = count ? '<span class="pref-chip-count" aria-label="' + count + ' items">' + count + '</span>' : '';
+        return '<button type="button" class="pref-chip' + lockedCls + warnCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + countBadge + '</button>';
       }).join('');
 
       var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
@@ -4436,7 +4444,7 @@
            tight 4px column gutter so the condensed drawer stays
            scannable; wrapped rows get an 8px gap so stacked chips don't
            collide. */
-        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; row-gap: 8px; padding: 0; }
+        .pref-condensed .pref-quick-jump-track { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 8px; padding: 0; }
         .pref-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm, 8px); background: rgba(255,255,255,0.035); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
         .pref-chip:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: #67e8f9; transform: translateY(-1px); }
         .pref-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
@@ -4446,6 +4454,25 @@
         .pref-chip.is-pro-locked { border-style: dashed; opacity: 0.7; cursor: not-allowed; }
         .pref-chip-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 999px; background: rgba(6,182,212,0.18); color: #67e8f9; font-size: 9px; font-weight: 800; padding: 0 4px; margin-left: auto; line-height: 1; }
         .pref-chip.is-pro-locked .pref-chip-count { background: rgba(245,158,11,0.18); color: #f59e0b; }
+        /* Quick-jump pills adopt the condensed API-card language (TODO list):
+           full-width vertical rows, count pushed right. */
+        .pref-condensed .pref-chip {
+          width: 100%;
+          gap: 10px;
+          padding: 11px 12px;
+          border-radius: var(--radius, 12px);
+          background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+          border: 1px solid rgba(255,255,255,0.08);
+          font-size: 11px;
+        }
+        /* Consolidated API-Keys entry: amber attention while keys are missing. */
+        .pref-chip.pref-chip--warn {
+          border-color: rgba(245,158,11,0.38);
+          background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(255,255,255,0.03));
+          color: #fcd34d;
+        }
+        .pref-chip.pref-chip--warn .pref-chip-count { background: rgba(245,158,11,0.22); color: #f59e0b; }
+        .pref-chip.pref-chip--warn:hover { border-color: rgba(245,158,11,0.6); }
         .pref-tier-pill { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; font-weight: 800; font-size: 9px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
         .pref-tier-pill-basic { background: rgba(16,185,129,0.18); color: #10b981; border: 1px solid rgba(16,185,129,0.4); }
         .pref-tier-pill-pro { background: rgba(245,158,11,0.18); color: #f59e0b; border: 1px solid rgba(245,158,11,0.4); }
@@ -4702,20 +4729,6 @@
           object-fit: cover;
         }
         .pref-condensed-identity { min-width: 0; flex: 1; }
-        .pref-condensed-kicker {
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          /* Margin was sized for the old name-below layout; the condensed
-             hero now shows only the kicker next to the tier pill, so the
-             kicker centers against the pill without extra offset. */
-          margin-bottom: 0;
-          color: var(--accent, #06b6d4);
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 0.75px;
-          text-transform: uppercase;
-        }
         .pref-condensed-name {
           font-family: 'Outfit', sans-serif;
           font-size: 15px;
@@ -4789,36 +4802,7 @@
           border-radius: var(--radius, 12px);
           background: rgba(255,255,255,0.025);
         }
-        .pref-condensed .pref-quick-jump-track { column-gap: 4px; row-gap: 8px; }
-        .pref-condensed-api-card {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin-top: 12px;
-          padding: 11px 12px;
-          border: 1px solid rgba(245,158,11,0.22);
-          border-radius: var(--radius, 12px);
-          background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(255,255,255,0.025));
-        }
-        .pref-condensed-api-icon {
-          width: 32px;
-          height: 32px;
-          display: grid;
-          place-items: center;
-          flex-shrink: 0;
-          border-radius: 9px;
-          background: rgba(245,158,11,0.13);
-          border: 1px solid rgba(245,158,11,0.20);
-          font-size: 15px;
-        }
-        .pref-condensed-api-body { flex: 1; min-width: 0; }
-        .pref-condensed-api-title { font-size: 11px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-        .pref-condensed-api-sub { margin-top: 2px; font-size: 9px; color: var(--text-secondary, #94a3b8); }
-        .pref-condensed-api-status { display: flex; align-items: center; gap: 5px; flex-shrink: 0; color: var(--text-secondary, #94a3b8); font-size: 9px; font-weight: 700; }
-        .pref-condensed-api-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-tertiary, #64748b); }
-        .pref-condensed-api-dot.is-partial { background: var(--warning, #f59e0b); }
-        .pref-condensed-api-dot.is-complete { background: var(--success, #10b981); }
-        .pref-condensed-api-dot.is-empty { background: var(--text-tertiary, #64748b); }
+        .pref-condensed .pref-quick-jump-track { row-gap: 8px; }
         .pref-condensed-expand {
           width: 100%;
           margin: 12px 0 0;
@@ -5460,14 +5444,13 @@
 
         /* ── Preferences restore-defaults action ─────────────────────────
            The Restore defaults button moved out of the header rail into the
-           section body (same rationale as .pref-plugin-bulk-row: the compact
-           rail cannot hold it beside the heading without wrapping). Left
-           aligned to match the Extensions bulk row for a consistent look. */
+           section body (same rationale as .pref-plugin-bulk-row). Right-
+           justified with no dead vertical space (TODO list). */
         .pref-restore-row {
           display: flex;
           align-items: center;
-          justify-content: flex-start;
-          margin-bottom: 10px;
+          justify-content: flex-end;
+          margin: 0;
         }
         /* Explicit fit-to-content for the section-body action buttons
            (belt-and-braces on top of the base .pref-btn rule): the legacy
@@ -5490,6 +5473,7 @@
         .pref-plugin-bulk-row {
           display: flex;
           align-items: center;
+          justify-content: flex-end; /* TODO list: right-justify the bulk actions */
           flex-wrap: nowrap;
           gap: 8px;
           margin-bottom: 10px;
@@ -5996,7 +5980,7 @@
           font-size: 10px;
           font-weight: 800;
         }
-        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 2px; }
+        .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
         /* Surface pills — double-height tap rows with a tighter gutter so a
            full list of widgets/buttons reads as one compact strip. */
         .pref-surface-chip {
@@ -6035,6 +6019,12 @@
         .pref-surface-chip.is-hidden {
           opacity: 0.45;
           text-decoration: line-through;
+        }
+        /* Toggle moved to the RIGHT edge of each chip (TODO list: consistent
+           active/inactive affordance instead of a leading eye). */
+        .pref-surface-chip.is-toggle .pref-surface-eye {
+          order: 3;
+          margin-left: auto;
         }
         /* Eye badge — visible: green tint; hidden: red diagonal slash drawn
            over the same glyph (state never relies on color alone). */
@@ -6288,19 +6278,14 @@
     var setKeys = API_KEY_INFO.filter(function (info) {
       return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
     }).length;
-    var keyStatusClass = setKeys === 0 ? 'is-empty' : (setKeys === totalKeys ? 'is-complete' : 'is-partial');
-    var keyStatusLabel = setKeys === 0
-      ? _t('preferences.condensed.noKeys', 'No API keys configured')
-      : (setKeys === totalKeys
-        ? _t('preferences.condensed.allKeys', 'All API keys configured')
-        : _t('preferences.condensed.someKeys', '{n} of {total} configured')
-          .replace('{n}', String(setKeys)).replace('{total}', String(totalKeys)));
-
     // Compute section item counts for counter badges on quick-jump chips.
     var counts = {};
     var activities = window.UNIFIED_ACTIVITIES || [];
     counts['sec-preferences'] = activities.length + 4;
-    counts['sec-apikeys'] = setKeys;
+    // Consolidated API-Keys entry: the badge shows "configured/total" and the
+    // chip turns amber when keys are missing (the standalone condensed API
+    // card was folded into this chip — TODO list).
+    counts['sec-apikeys'] = setKeys + '/' + totalKeys;
     var catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
     counts['sec-plugins'] = catalog.length;
     counts['sec-support'] = 1;
@@ -6310,7 +6295,7 @@
     // Quick-jump chips (shares the pref-chip contract wired in
     // wirePreferenceHandlers → data-pref-chip="sec-…").
     var quickJump = (typeof window.globalRenderPrefQuickJump === 'function')
-      ? window.globalRenderPrefQuickJump(PREFERENCES_NAV, { proLocked: !userPro, currentTier: tier, counts: counts })
+      ? window.globalRenderPrefQuickJump(PREFERENCES_NAV, { proLocked: !userPro, currentTier: tier, counts: counts, isDev: isDev, keysMissing: setKeys < totalKeys })
       : '';
 
     return ''
@@ -6320,9 +6305,8 @@
       // P-review: drop the user identity block (avatar / display name / email)
       // from the condensed hero — it duplicates the full profile panel and the
       // condensed surface should stay focused on workspace configuration.
-      // The "Workspace settings" kicker title was removed (user request 2026-08) —
-      // the ⚙ icon + tier pill + stats read the intent without the redundant label.
-      + '<div class="pref-condensed-kicker"><span aria-hidden="true">⚙</span></div>'
+      // The "Workspace settings" kicker title and its ⚙ icon were removed
+      // (user requests 2026-08) — the tier pill + stats read the intent.
       + '<span class="pref-tier-pill pref-tier-pill-' + tier + ' pref-condensed-tier">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
       + '<div class="pref-condensed-stats" role="list" data-i18n-aria-label="preferences.condensed.summaryAria" aria-label="Preferences summary">'
       + '<div class="pref-condensed-stat" role="listitem"><span class="pref-condensed-stat-icon" aria-hidden="true">🔑</span><span class="pref-condensed-stat-value">' + setKeys + '/' + totalKeys + '</span><span class="pref-condensed-stat-label" data-i18n="preferences.condensed.apiKeysReady">API keys ready</span></div>'
@@ -6331,14 +6315,6 @@
       + '</section>'
       + '<div class="pref-condensed-jumphint" data-i18n="preferences.condensed.jumpHint">Jump to a section</div>'
       + '<div class="pref-condensed-nav-card">' + quickJump + '</div>'
-      + '<div class="pref-condensed-api-card">'
-      + '<span class="pref-condensed-api-icon" aria-hidden="true">🔑</span>'
-      + '<div class="pref-condensed-api-body">'
-      + '<div class="pref-condensed-api-title" data-i18n="preferences.condensed.apiKeysTitle">API Keys</div>'
-      + '<div class="pref-condensed-api-sub">' + setKeys + ' of ' + totalKeys + ' configured</div>'
-      + '</div>'
-      + '<div class="pref-condensed-api-status" role="img" aria-label="' + keyStatusLabel + '" title="' + keyStatusLabel + '"><span class="pref-condensed-api-dot ' + keyStatusClass + '" aria-hidden="true"></span><span data-i18n="preferences.condensed.' + (setKeys === totalKeys ? 'ready' : (setKeys ? 'partial' : 'add')) + '">' + (setKeys === totalKeys ? 'Ready' : (setKeys ? 'Partial' : 'Add')) + '</span></div>'
-      + '</div>'
       + '<button type="button" data-pref-expand class="panel-btn panel-btn-primary panel-open-full-btn pref-condensed-expand" data-i18n-aria-label="preferences.condensed.openFullAria" aria-label="Open full settings panel">'
       + '<span aria-hidden="true">⛶</span><span data-i18n="preferences.condensed.openFull">Open full settings</span>'
       + '</button>'

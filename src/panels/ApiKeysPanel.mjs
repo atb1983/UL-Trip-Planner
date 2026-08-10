@@ -35,9 +35,20 @@ function _apiKeysGroupByCategory(infos) {
   return groups;
 }
 
+// TODO list: provider cards are hidden when ALL of their owning plugins are
+// disabled — a disabled extension shouldn't surface its key config.
+function _apiKeyProviderEnabled(info) {
+  var ids = (info && info.pluginIds) || [];
+  if (!ids.length) return true;
+  return ids.some(function (pid) {
+    try { return window.localStorage.getItem('plugin_' + pid) !== 'false'; } catch (_) { return true; }
+  });
+}
+
 function _apiKeysBuildHtml(props) {
   var bridge = _apiKeysBridge();
-  var infos = bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [];
+  var infos = (bridge && typeof bridge.getInfo === 'function' ? bridge.getInfo() : [])
+    .filter(_apiKeyProviderEnabled);
   var focusKey = props && props.focusKey ? String(props.focusKey) : '';
   var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
   var groups = _apiKeysGroupByCategory(infos);

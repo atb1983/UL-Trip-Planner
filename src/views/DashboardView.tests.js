@@ -894,15 +894,17 @@ async function runTests() {
       'Discovery rotor widget slot is removed from the dashboard');
   });
 
-  // Group 10 — Dashboard profile system: profiles are derived from
-  // WIDGET_FOCUS_MAP at module init, and determineDashboardProfile
-  // returns the correct profile based on user state.
+  // Group 10 — Dashboard profile system: returning/active profiles are
+  // derived from WIDGET_FOCUS_MAP at module init; the welcome profile is a
+  // hard product default (Forecast → NearEvents → Tips).
+  // determineDashboardProfile returns the correct profile based on state.
   await tester.group('dashboard profile system: derive from WIDGET_FOCUS_MAP + determineDashboardProfile', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
 
     // Seed WIDGET_FOCUS_MAP (normally generated from plugin-surfaces.json5
-    // by build-plugin-catalog.mjs). Profiles will be derived from this.
+    // by build-plugin-catalog.mjs). Returning/active profiles are derived
+    // from this; the welcome profile is the no-trips product default.
     sb.sandbox.window.WIDGET_FOCUS_MAP = {
       'slot-forecast': ['first-time', 'returning', 'active'],
       'slot-trip-prep': ['active'],
@@ -932,23 +934,30 @@ async function runTests() {
       t.assert(profiles.indexOf('at-dashboard-active') !== -1,
         'at-dashboard-active profile registered');
 
-      // Verify profile contents are derived from WIDGET_FOCUS_MAP.
+      // Verify profile contents. Returning/active are derived from
+      // WIDGET_FOCUS_MAP; the welcome profile is the no-trips product
+      // default: exactly Forecast → NearEvents → Tips, in that order.
       var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
       var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
       var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
 
-      t.assert(Array.isArray(welcome) && welcome.length > 0,
-        'at-dashboard-welcome has ' + (welcome ? welcome.length : 0) + ' widgets');
+      t.assert(Array.isArray(welcome) && welcome.length === 3 &&
+        welcome[0] === 'Forecast' && welcome[1] === 'NearEvents' && welcome[2] === 'Tips',
+        'at-dashboard-welcome is exactly [Forecast, NearEvents, Tips] in order (got ' + JSON.stringify(welcome) + ')');
       t.assert(Array.isArray(returning) && returning.length > 0,
         'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
       t.assert(Array.isArray(active) && active.length > 0,
         'at-dashboard-active has ' + (active ? active.length : 0) + ' widgets');
 
-      // 'first-time' widgets mapped to welcome profile.
-      t.assert(welcome.indexOf('Tips') !== -1,
-        'at-dashboard-welcome includes Tips (focus: first-time)');
-      t.assert(welcome.indexOf('Inspiration') !== -1,
-        'at-dashboard-welcome includes Inspiration (focus: first-time)');
+      // No-trips default: Inspiration / TripPrep / DashboardMap must NOT be
+      // in the welcome focus set — everything else lives in the secondary
+      // grid (user can customize afterwards).
+      t.assert(welcome.indexOf('Inspiration') === -1,
+        'at-dashboard-welcome excludes Inspiration (no-trips product default)');
+      t.assert(welcome.indexOf('TripPrep') === -1,
+        'at-dashboard-welcome excludes TripPrep (no-trips product default)');
+      t.assert(welcome.indexOf('DashboardMap') === -1,
+        'at-dashboard-welcome excludes DashboardMap (no-trips product default)');
 
       // 'returning' widgets mapped to returning profile.
       t.assert(returning.indexOf('Forecast') !== -1,
@@ -960,8 +969,6 @@ async function runTests() {
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
       // DashboardMap from slot-map focus.
-      t.assert(welcome.indexOf('DashboardMap') !== -1,
-        'at-dashboard-welcome includes DashboardMap from slot-map focus');
       t.assert(returning.indexOf('DashboardMap') !== -1,
         'at-dashboard-returning includes DashboardMap from slot-map focus');
       t.assert(active.indexOf('DashboardMap') !== -1,
@@ -983,6 +990,30 @@ async function runTests() {
     var profileActive = sb.sandbox.window.determineDashboardProfile();
     t.assert(profileActive === 'at-dashboard-active',
       'determineDashboardProfile with draft returns at-dashboard-active (got ' + profileActive + ')');
+  });
+
+  // Group 10b — No-trips default widget state (user spec): everything is
+  // mini/collapsed by default EXCEPT Sponsor and Support, which stay
+  // expanded. Persisted td_widget_state entries override this per-widget.
+  await tester.group('no-trips default widget state: mini except Sponsor/Support', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      const fn = sb.sandbox.window._welcomeDefaultWidgetState;
+      t.assert(typeof fn === 'function', '_welcomeDefaultWidgetState exposed on window');
+      t.assert(fn('Sponsor') === undefined, 'Sponsor stays expanded (no mini default)');
+      t.assert(fn('Support') === undefined, 'Support stays expanded (no mini default)');
+      t.assert(fn('Forecast') === 'mini', 'Forecast defaults to mini');
+      t.assert(fn('NearEvents') === 'mini', 'NearEvents defaults to mini');
+      t.assert(fn('Tips') === 'mini', 'Tips defaults to mini');
+      t.assert(fn('TripHistory') === 'mini', 'other widgets default to mini');
+      t.assert(fn('UnknownWidget') === 'mini', 'unknown widgets default to mini');
+      // The welcome Focus order is pinned explicitly in arrange (not the
+      // plugin catalogue order) so a catalogue reorder can never break the
+      // user-requested Forecast → NearEvents → Tips sequence.
+      t.assert(/profileName === 'at-dashboard-welcome' &&\s*\(!Array\.isArray\(orderList\) \|\| !orderList\.length\)\)\s*\{\s*_applyWidgetOrderToGrid\(focusGrid, \['slot-forecast', 'slot-near-events', 'slot-tips'\]\)/.test(mjsSrc),
+        'welcome default Focus order pinned via _applyWidgetOrderToGrid([slot-forecast, slot-near-events, slot-tips])');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
 

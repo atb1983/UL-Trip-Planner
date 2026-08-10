@@ -734,7 +734,10 @@
   justify-content: flex-end;  /* right-align under the dashboard hero */
   align-items: center;
   gap: 8px;
-  padding-right: 16px;
+  /* Match .dashboard-hero-card's 20px horizontal padding so the tools row
+     shares the same inset as the hero content (same contract as
+     DashboardView.html). */
+  padding: 0 20px;
 }
 
 /* P5.13 — Per the secondary-section "starts collapsed" default (DashboardView.mjs

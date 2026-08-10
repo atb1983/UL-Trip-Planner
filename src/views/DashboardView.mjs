@@ -637,14 +637,33 @@ function _registerDashboardProfiles() {
     var contexts = focusMap[slotId];
     var widgetName = slotToWidget[slotId];
     if (!widgetName) continue;
-    if (contexts.indexOf('first-time') !== -1) profile_welcome.push(widgetName);
     if (contexts.indexOf('returning') !== -1) profile_returning.push(widgetName);
     if (contexts.indexOf('active') !== -1) profile_active.push(widgetName);
   }
 
+  // No-trips product default (user spec): the Focus section shows exactly
+  // Forecast → Near Events → Tips (in that order); every other widget is
+  // arranged into the secondary ("Everything else") grid. This is a hard
+  // product default independent of the WIDGET_FOCUS_MAP derivation — the
+  // user can reorder (td_widget_order) or collapse/expand per-widget
+  // (td_widget_state) afterwards and those choices persist and win.
+  profile_welcome = ['Forecast', 'NearEvents', 'Tips'];
+
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
+}
+
+// ── No-trips default widget state (product default, user spec) ───────
+// In the welcome (0 trips) profile every widget defaults to mini/collapsed
+// EXCEPT Sponsor and Support, which stay expanded so the revenue/support
+// surfaces are never hidden by default. Per-widget entries in
+// td_widget_state always win; this default only fills gaps for widgets the
+// user has never toggled. Once the user expands/collapses a widget via its
+// ⋯ menu, that choice persists and is respected.
+var DW_DEFAULT_MINI_EXEMPT = { 'Sponsor': true, 'Support': true };
+function _welcomeDefaultWidgetState(widgetName) {
+  return DW_DEFAULT_MINI_EXEMPT[widgetName] ? undefined : 'mini';
 }
 
 // Helper: true when the slot has a rendered, visible widget card.
@@ -655,9 +674,11 @@ function _slotHasVisibleWidget(el) {
   var widgetEl = el.querySelector(':scope > .widget');
   if (!widgetEl) return false;
   if (widgetEl.style.display === 'none') return false;
-  // Collapsed widgets (data-widget-state="mini") should not count
-  // toward section totals — their content is hidden.
-  if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
+  // Mini (collapsed) widgets ARE visible — setWidgetState keeps the header
+  // (.w-h) and hides only the body children, so a compact card remains on
+  // screen. They count toward section totals and filter counts; otherwise
+  // the no-trips default (everything mini) would report "0" for sections
+  // that are visibly full of cards.
   return true;
 }
 
@@ -905,6 +926,17 @@ function globalArrangeDashboardWidgets() {
     }
   } catch (_) { /* best-effort — never block arrange */ }
 
+  // ── No-trips default Focus order (user spec) ─────────────────
+  // The Focus section renders Forecast → Near Events → Tips even if the
+  // plugin catalogue slot order ever changes. Only applied when the user
+  // has NOT persisted a custom order (their td_widget_order wins above).
+  try {
+    if (profileName === 'at-dashboard-welcome' &&
+        (!Array.isArray(orderList) || !orderList.length)) {
+      _applyWidgetOrderToGrid(focusGrid, ['slot-forecast', 'slot-near-events', 'slot-tips']);
+    }
+  } catch (_) { /* best-effort — never block arrange */ }
+
   // Update counts (only count visible slots with a rendered widget card).
   var fCount = 0, sCount = 0;
   focusGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
@@ -1027,9 +1059,11 @@ function globalArrangeDashboardWidgets() {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
       var raw = window.localStorage.getItem('td_widget_state');
-      if (!raw) return;
-      var state = JSON.parse(raw);
-      if (!state || typeof state !== 'object') return;
+      var state = {};
+      if (raw) {
+        try { state = JSON.parse(raw); } catch (_) { state = {}; }
+      }
+      if (!state || typeof state !== 'object') state = {};
       var allSlots = document.querySelectorAll('#dw-focus-grid [data-widget], #dw-secondary-grid [data-widget]');
       for (var ri = 0; ri < allSlots.length; ri++) {
         var rs = allSlots[ri];
@@ -1039,7 +1073,20 @@ function globalArrangeDashboardWidgets() {
             typeof window.WidgetRegistry.setWidgetState !== 'function') continue;
 
         // ── Mini-state re-apply ──────────────────────────
-        var needsMini = state[rn] === 'mini';
+        // Persisted per-widget entries (td_widget_state) always win. In the
+        // welcome (no trips) profile, untouched widgets fall back to the
+        // product default: mini for everything except Sponsor/Support.
+        // The profile is re-read fresh (not the arrange-time closure) so a
+        // deferred pass can never collapse widgets on a dashboard that has
+        // since gained an active trip.
+        var needsMini;
+        if (Object.prototype.hasOwnProperty.call(state, rn)) {
+          needsMini = state[rn] === 'mini';
+        } else if (determineDashboardProfile() === 'at-dashboard-welcome') {
+          needsMini = _welcomeDefaultWidgetState(rn) === 'mini';
+        } else {
+          needsMini = false;
+        }
         if (needsMini) {
           var wrapper = rs.querySelector(':scope > .widget');
           var needsApply = wrapper && !wrapper.hasAttribute('data-widget-state');
@@ -1060,6 +1107,9 @@ function globalArrangeDashboardWidgets() {
       }
     } catch (_) { /* best-effort */ }
   };
+  // Run once synchronously so the initial paint is already compact
+  // (async widgets re-render after this; the deferred passes re-apply).
+  try { _reapplyMiniState(); } catch (_) { /* best-effort */ }
   setTimeout(_reapplyMiniState, 500);
   setTimeout(_reapplyMiniState, 1500);
 
@@ -1203,6 +1253,9 @@ if (typeof window !== 'undefined') {
   window._syncDashboardEmptyState = _syncDashboardEmptyState;
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
+  // Exposed for tests: no-trips default widget state (mini except
+  // Sponsor/Support) — user spec, see _welcomeDefaultWidgetState above.
+  window._welcomeDefaultWidgetState = _welcomeDefaultWidgetState;
 }
 
 // UX7: Canvas title default changed from empty to "Overview" — the hero
@@ -2627,15 +2680,16 @@ if (typeof window !== 'undefined') {
   window.globalGetDashboardHeroStats = globalGetDashboardHeroStats;
   window.determineDashboardProfile = determineDashboardProfile;
 
-  // ── Register dashboard profiles dynamically from plugin focus maps ─
-  // Reads WIDGET_FOCUS_MAP (generated by build-plugin-catalog.mjs from
-  // plugin-surfaces.json5) and builds the 3 dashboard profiles:
-  //   'first-time' → at-dashboard-welcome
+  // ── Register dashboard profiles at module init ──────────────────
+  // Returning/active profiles are derived from WIDGET_FOCUS_MAP
+  // (generated by build-plugin-catalog.mjs from plugin-surfaces.json5):
   //   'returning'  → at-dashboard-returning
   //   'active'     → at-dashboard-active
+  // The welcome profile is a hard no-trips product default
+  // (Forecast → NearEvents → Tips), NOT derived from the focus map.
   // Registration happens at module init so mount() can use
   // mountProfile() immediately. When WIDGET_FOCUS_MAP is unavailable
-  // (edge envs like tests), profiles are set to empty arrays.
+  // (edge envs like tests), returning/active profiles are empty arrays.
   _registerDashboardProfiles();
 
   // Register as the canvas mount. Single-slot pattern: only one view owns
