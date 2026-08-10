@@ -375,7 +375,11 @@ async function runTests() {
       { file: 'AchievementsPanel.mjs',    global: 'AchievementsPanel',    ctaId: 'achievements-panel-open-full' },
       { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: null },
       { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
-      { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null },
+      // SkytimePanel reads sky data from the canonical SkyDataService
+      // (single source of truth shared with the Skyline widget) — preload it
+      // so the panel delegates instead of hitting its defensive fallback.
+      { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null,
+        preload: ['../services/SkyDataService.mjs'] },
       { file: 'ProfilePanel.mjs',          global: 'ProfilePanel',          ctaId: 'profile-panel-open-full' },
       // SetLocationPanel is a THIN ADAPTER over the canonical
       // SetLocationPicker component — preload the component into the
@@ -554,7 +558,7 @@ async function runTests() {
   // filter chips + table columns, event-card double-icon, and detail
   // action buttons consistent with the lunar full panel → details.
   await tester.group('SkytimePanel: cards summary, SHOW filter, event cards + detail buttons', (t) => {
-    const win = loadPanel('SkytimePanel.mjs');
+    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
     const panelObj = win.SkytimePanel;
     const html = panelObj.getContent({});
     t.assert(typeof html === 'string' && html.length > 0,
@@ -604,7 +608,7 @@ async function runTests() {
     // Behavioral SHOW-filter test: mount the panel, click the Moon chip,
     // and assert sun elements are hidden while moon elements stay visible.
     // This proves _applyDisplayFilter actually toggles .sky-type-hidden.
-    const winMounted = loadPanel('SkytimePanel.mjs');
+    const winMounted = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
     const slot = createMockElement('div');
     let mountErr = null;
     try { winMounted.SkytimePanel.mount(slot, {}); } catch (e) { mountErr = e; }
@@ -626,13 +630,51 @@ async function runTests() {
     }
   });
 
+  // ─── SkyDataService single source of truth ─────────────────────────
+  // The dashboard Skyline widget and the Skytime inspector panel must read
+  // the SAME payload (regression: the widget rendered "—" without a home
+  // location while the panel filled values via lat-40 math). Lock: the
+  // service alone fills every field with no home and no API payload.
+  await tester.group('SkyDataService: fills skyline values without home data', (t) => {
+    const win = loadPanel('../services/SkyDataService.mjs');
+    const svc = win.SkyDataService;
+    t.assert(svc && typeof svc.readSkyData === 'function',
+      'SkyDataService bridges to window (loadPanel preload / index-shell include)');
+    const sky = svc.readSkyData();
+    t.assert(sky.sunrise !== '—' && sky.sunset !== '—',
+      'no-home fallback fills sunrise/sunset (' + sky.sunrise + ' → ' + sky.sunset + ')');
+    t.assert(sky.solarNoon !== '—' && sky.daylightHrs !== '—',
+      'derived solar noon + daylight hours are filled');
+    t.assert(sky.moonPhase !== '—' && !!sky.moonEmoji,
+      'moon phase + emoji are filled (LunarUtils or last-resort approximation)');
+    t.assert(sky.hasHome === false && sky.lat === null,
+      'hasHome stays false without a stored home (values are generic lat-40 math)');
+    // i18n: a translated stargazing label must not break the severity color
+    // (the old panel code compared the label to English strings, so a Spanish
+    // user always got the critical color). Color now derives from the score.
+    const spanish = svc.readSkyData(function (k, fb) {
+      if (k === 'panel.sky.stargazingExcellent') return 'Excelente';
+      if (k === 'panel.sky.stargazingGood') return 'Bueno';
+      if (k === 'panel.sky.stargazingFair') return 'Regular';
+      return 'Malo';
+    });
+    t.assert(['Excelente', 'Bueno', 'Regular', 'Malo'].indexOf(spanish.stargazingLabel) !== -1,
+      'stargazing label uses the caller t() resolver (i18n plumbed)');
+    t.assert(/var\(--(success|accent|warning|critical),/.test(spanish.stargazingColor),
+      'stargazing color is score-derived and survives translated labels (i18n-safe)');
+  });
+
   // ─── Skyline condensed digest polish (2026-08) ─────────────────────
   // Pins the condensed drawer digest: tinted stat pills with icons and
   // moon illumination, the phase-bar NOW marker (today only), the richer
   // daylight line, and the full-width home chip with tidy coordinates.
   await tester.group('SkytimePanel: condensed digest polish', (t) => {
-    const win = loadPanel('SkytimePanel.mjs');
+    const win = loadPanel('SkytimePanel.mjs', undefined, ['../services/SkyDataService.mjs']);
     const html = win.SkytimePanel.getContent({});
+    // Single source of truth (SkyDataService): the condensed sunrise/sunset
+    // stats show real values even with no home location / no API payload.
+    t.assert(html.indexOf('v v--sunrise">—') === -1 && html.indexOf('v v--sunset">—') === -1,
+      'condensed sunrise/sunset are filled without home data (single source of truth)');
     const src = fs.readFileSync(path.join(__dirname, 'SkytimePanel.mjs'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(__dirname, 'SkytimePanel.css'), 'utf8');
 

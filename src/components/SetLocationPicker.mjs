@@ -29,7 +29,7 @@
  * Exposed globals (module include — sanctioned ESM include path):
  *   globalGetSetLocationPickerHtml(opts)      → html string (prefix ids)
  *       opts: prefix, title, sub, icon, hasLocation, home, mapEnabled,
- *       applyLabel, hint, extraHtml, revealExtra, showEmptyState,
+ *       applyLabel, hint, extraHtml, revealExtra,
  *       startInEdit + GENERIC CHROME: rootClass, headerClass, footerClass,
  *       headerHtml (full header markup override), footerHtml (full footer
  *       markup override), showHeader, showFooter — so any panel can reuse
@@ -242,7 +242,7 @@
 
   // ── HTML generator ────────────────────────────────────────────────
   // opts: { prefix, title, sub, icon, hasLocation, home, mapEnabled,
-  //         applyLabel, hint, extraHtml, revealExtra, showEmptyState,
+  //         applyLabel, hint, extraHtml, revealExtra,
   //         startInEdit,
   //         // generic chrome overrides (panels reuse the picker surface
   //         // with their own header/footer/root):
@@ -270,7 +270,6 @@
     var mapEnabled = opts.mapEnabled !== undefined ? !!opts.mapEnabled : _isMapPluginEnabled();
     var extraHtml = opts.extraHtml || '';
     var revealExtra = !!opts.revealExtra;
-    var showEmptyState = opts.showEmptyState !== false;
     var startInEdit = !!opts.startInEdit;
     // Generic chrome: panels can override the wrapper classes and inject
     // their own header/footer markup (or hide them entirely).
@@ -296,7 +295,9 @@
       }
     }
 
-    // Status card (location set) or empty state (none set)
+    // Status card (location set). The empty "No home location set" state
+    // was removed — when no location is set the picker opens directly in
+    // edit mode via the smart input card below.
     if (hasLocation) {
       html += '<div class="sl-status" id="' + id('status') + '">'
         + '<div class="sl-status-dot"></div>'
@@ -305,12 +306,6 @@
         + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
         + '</div>'
         + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="Edit location">✏️</button>'
-        + '</div>';
-    } else if (showEmptyState) {
-      html += '<div class="sl-empty" id="' + id('empty') + '">'
-        + '<div class="sl-empty-ico">📍</div>'
-        + '<div class="sl-empty-title">No home location set</div>'
-        + '<div class="sl-empty-desc">Set your home base to unlock sunrise/sunset, weather forecasts, and nearby trailheads.</div>'
         + '</div>';
     }
 
@@ -450,7 +445,6 @@
     var validationCoords = el('validation-coords');
     var editBtn = el('edit');
     var inputCard = el('input-card');
-    var emptyEl = el('empty');
     var mapPreview = el('map-preview');
     var mapLabel = el('map-label');
     var mapCoordsEl = el('map-coords');

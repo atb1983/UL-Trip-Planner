@@ -177,11 +177,6 @@ const LEGACY_RPC_INVENTORY = {
     removalTarget: 'server/rpc/astro.js domain handler',
     status: 'bridged',
   },
-  getLunarForecastData: {
-    owner: 'allowlisted, no direct server impl (LunarPhasePresenter service exists)',
-    removalTarget: 'server/rpc/astro.js domain handler or de-allowlist',
-    status: 'missing',
-  },
   showAstroEventsDialog: {
     owner: 'server.js render bridge (dialog HTML)',
     removalTarget: 'client-side modal or server/rpc/astro.js',

@@ -68,6 +68,12 @@ function buildMockSlot() {
         style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
+        // Records demo-banner insertions so tests can assert the CTA
+        // (mirrors InsightsFullWidget.tests.js buildDemoSlot).
+        insertAdjacentHTML: function(position, html) {
+          self._textByFingerprint[fp + '|banner'] = (self._textByFingerprint[fp + '|banner'] || '') + html;
+        },
+        parentNode: {},
       };
       return node;
     },
@@ -81,6 +87,8 @@ function buildSandbox(opts) {
     console: console,
     atReadTripDraft: opts.atReadTripDraft || function() { return null; },
     atComputeWeatherScore: opts.atComputeWeatherScore || function() { return 75; },
+    PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
   };
   const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
@@ -118,6 +126,38 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score value set');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === '85/100', 'badge set');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
+  });
+
+  await tester.group('demo/API-key strategy: missing weather key inserts Add API key banner', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      pluginKeyAvailability: { computeStatus: function() { return { available: false }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    const banner = slot._textByFingerprint['#at-insp-score-subs|banner'] || '';
+    t.assert(banner.indexOf('data-wf-demo-action="apikeys"') !== -1,
+      'Add API key CTA banner inserted when weather key missing');
+    t.assert(banner.indexOf('Add API key') !== -1, 'CTA label rendered');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85',
+      'score still populated behind the honest banner');
+  });
+
+  await tester.group('demo/API-key strategy: no banner when live weather exists', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; },
+      weatherService: { getWeatherData: function() { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; } }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(!(slot._textByFingerprint['#at-insp-score-subs|banner'] || ''),
+      'no demo banner when live weather is available');
   });
 
   await tester.group('unmount clears the slot', (t) => {

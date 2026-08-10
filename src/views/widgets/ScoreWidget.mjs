@@ -80,6 +80,35 @@
     return null;
   }
 
+  // ── Demo / API-key strategy (mirrors InsightsWidget) ───────────────
+  // The score is only trustworthy with live weather. When the provider key
+  // is missing, the header badge reads "Demo data" and doubles as the
+  // API-key setup CTA; without any live data it reads "Limited data".
+  function _demoReason(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wData || !wData.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
   function mountScoreWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -221,13 +250,57 @@
     var intensityLabels = { low: 'Mild conditions', mod: 'Moderate conditions', high: 'Challenging conditions' };
     setBind(slotEl, 'ov-score-window', intensityLabels[draft.intensity] || '--');
 
-    // Update badge in header with score + color grade
+    // Demo / API-key strategy (mirrors InsightsWidget): when the score
+    // cannot be computed from live weather (provider key missing →
+    // "Demo data" CTA; otherwise → "Limited data"), label the badge
+    // honestly and make it the API-key setup entry point.
+    var demoReason = !hasRealWeather ? _demoReason(wData) : null;
     var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
     if (badgeEl && badgeEl.style) {
-      var badgeColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
-      badgeEl.style.background = 'rgba(' + (score >= 80 ? '16,185,129' : (score >= 60 ? '245,158,11' : '239,68,68')) + ',0.15)';
-      badgeEl.style.color = badgeColor;
-      badgeEl.style.border = '1px solid ' + badgeColor;
+      if (demoReason) {
+        badgeEl.style.background = 'rgba(245,158,11,0.15)';
+        badgeEl.style.color = '#fbbf24';
+        badgeEl.style.border = '1px solid rgba(245,158,11,0.45)';
+      } else {
+        var badgeColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
+        badgeEl.style.background = 'rgba(' + (score >= 80 ? '16,185,129' : (score >= 60 ? '245,158,11' : '239,68,68')) + ',0.15)';
+        badgeEl.style.color = badgeColor;
+        badgeEl.style.border = '1px solid ' + badgeColor;
+      }
+    }
+    if (demoReason === 'api-key') {
+      // Keyboard-accessible setup CTA: role=button + tabindex + Enter/Space
+      // (repo a11y baseline — a clickable element must be operable by keyboard).
+      setBind(slotEl, 'ov-scorecard-badge', 'Demo data');
+      setBind(slotEl, 'ov-scorecard-advice', 'Demo score — add an OpenWeather API key for live conditions.');
+      setBind(slotEl, 'ov-scorecard-sub', 'Score preview based on trip intensity.');
+      if (badgeEl) {
+        if (badgeEl.style) badgeEl.style.cursor = 'pointer';
+        if (badgeEl.setAttribute) {
+          badgeEl.setAttribute('role', 'button');
+          badgeEl.setAttribute('tabindex', '0');
+          badgeEl.setAttribute('aria-label', 'Demo data — add API key');
+        }
+        if (typeof badgeEl.addEventListener === 'function') {
+          function openKeys(ev) {
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            _openApiKeys();
+          }
+          badgeEl.addEventListener('click', openKeys);
+          badgeEl.addEventListener('keydown', function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              if (ev.preventDefault) ev.preventDefault();
+              openKeys(ev);
+            }
+          });
+        }
+      }
+    } else if (demoReason === 'unavailable') {
+      setBind(slotEl, 'ov-scorecard-badge', 'Limited data');
+      // The grade advice ("Good conditions…") would contradict the
+      // Limited-data badge — say plainly that this is a preview score.
+      setBind(slotEl, 'ov-scorecard-advice', 'Score preview — live weather unavailable.');
+      setBind(slotEl, 'ov-scorecard-sub', 'Heuristic estimate based on trip intensity.');
     }
 
 

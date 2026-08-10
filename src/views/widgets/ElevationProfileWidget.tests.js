@@ -167,6 +167,13 @@ async function runTests() {
     t.assert(/No saved routes/.test(slot._innerHTML), 'shows the "No saved routes" empty copy');
     t.assert(/Save a route/.test(slot._innerHTML), 'shows the "Save a route to see elevation" hint');
     t.assert(!/<circle cx=/.test(slot._innerHTML), 'no SVG peak/trough dots in empty state');
+    // Collapse contract: the mini preview must be a DIRECT child of the
+    // .widget wrapper AND carry the widget-mini-preview class (the bare
+    // .ep-mini-preview class alone wasn't matched by the mini CSS, so the
+    // empty card went blank when collapsed).
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="ep-root"'),
+      'empty state ships a collapsed preview as a direct child of .widget (blank-mini regression)');
   });
 
   await tester.group('mount with sample route renders peak + trough dots + altitude labels', (t) => {

@@ -371,13 +371,22 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* Head-action centering (TODO): line-height:1 + nowrap keep the glyphs
-       and "Full screen" label on one optical line so the row never sags or
-       wraps, and flex-shrink:0 keeps the buttons stable when the sheet is
-       narrow (shares the .rail-sheet-head align-items:center row). */
+    /* Head-action centering: line-height:1 + nowrap keep the glyphs and
+       "Full screen" label on one optical line so the row never sags or
+       wraps. width:auto / margin:0 / padding reset neutralize the legacy
+       unscoped `input, select, button { width:100%; padding:20px;
+       margin-top:10px }` + `button { margin-top:25px }` rules in _forms.css
+       that otherwise stretch these buttons full-width and shove the whole
+       actions row downward (AGENTS.md §5.4; same convention as .ul-cta /
+       .api-cfg-btn / .pref-btn). flex: 0 0 auto keeps the buttons stable
+       when the sheet is narrow (shares the .rail-sheet-head
+       align-items:center row). */
     line-height: 1;
     white-space: nowrap;
-    flex-shrink: 0;
+    width: auto;
+    margin: 0;
+    padding: 0 8px;
+    flex: 0 0 auto;
     transition: all 0.15s ease;
   }
 
@@ -599,6 +608,18 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* Head-action centering: neutralize the legacy unscoped
+       `input, select, button { width:100%; padding:20px; margin-top:10px }`
+       + `button { margin-top:25px }` rules in _forms.css that otherwise
+       stretch the close button full-width and shove the ✕ glyph down inside
+       its 44px box (AGENTS.md §5.4; same convention as .rail-sheet-close /
+       .ul-cta / .api-cfg-btn / .pref-btn). flex: 0 0 auto keeps it stable
+       in the .insp-subpanel-head align-items:center row. */
+    margin: 0;
+    padding: 0;
+    flex: 0 0 auto;
+    line-height: 1;
+    white-space: nowrap;
     transition: all 0.15s ease;
   }
 

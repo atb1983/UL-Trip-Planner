@@ -26,64 +26,38 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /** Map moon phase name (e.g. 'Waxing Gibbous') to unicode emoji glyph. */
+  // Single source of truth: window.SkyDataService (loaded in index-shell's
+  // services module block before this panel's include). Every sky helper —
+  // incl. the no-home lat-40 fallback math — lives there so the inspector
+  // panel and the dashboard Skyline widget can never drift apart again.
+  // Resolved at call time (not module load) so a late-loaded service in a
+  // partial shell is still picked up.
+  function _skySvc() {
+    return (typeof window !== 'undefined' && window.SkyDataService) || null;
+  }
+
   function _phaseToEmoji(phaseName) {
-    var map = {
-      'New Moon': '\ud83c\udf11',
-      'Waxing Crescent': '\ud83c\udf12',
-      'First Quarter': '\ud83c\udf13',
-      'Waxing Gibbous': '\ud83c\udf14',
-      'Full Moon': '\ud83c\udf15',
-      'Waning Gibbous': '\ud83c\udf16',
-      'Last Quarter': '\ud83c\udf17',
-      'Waning Crescent': '\ud83c\udf18'
-    };
-    return map[phaseName] || '\ud83c\udf19';
+    var svc = _skySvc();
+    return (svc && typeof svc.phaseToEmoji === 'function')
+      ? svc.phaseToEmoji(phaseName) : '\ud83c\udf19';
   }
 
   function _parseTimeToHours(s) {
-    if (!s || typeof s !== 'string') return NaN;
-    var m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-    if (!m) return NaN;
-    var h = parseInt(m[1], 10);
-    var min = parseInt(m[2], 10);
-    var ampm = (m[3] || '').toUpperCase();
-    if (ampm === 'PM' && h < 12) h += 12;
-    if (ampm === 'AM' && h === 12) h = 0;
-    return h + min / 60;
+    var svc = _skySvc();
+    return (svc && typeof svc.parseTimeToHours === 'function')
+      ? svc.parseTimeToHours(s) : NaN;
   }
 
   function _formatTimeFromHours(decimalHr) {
-    if (decimalHr == null || isNaN(decimalHr)) return '—';
-    var h = Math.floor(decimalHr);
-    var m = Math.round((decimalHr - h) * 60);
-    if (m >= 60) { h += 1; m -= 60; }
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12;
-    if (h12 === 0) h12 = 12;
-    return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+    var svc = _skySvc();
+    return (svc && typeof svc.formatTimeFromHours === 'function')
+      ? svc.formatTimeFromHours(decimalHr) : '—';
   }
 
   function _readHomeLocation() {
-    try {
-      var store = window.globalLocationStore;
-      if (store && typeof store.getHomeLocationFlat === 'function') {
-        var loc = store.getHomeLocationFlat();
-        if (loc && loc.lat != null) return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
-      }
-    } catch (_) {}
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_home_location');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.lat != null) return parsed;
-      }
-    } catch (_) {}
-    return { name: '', lat: null, lon: null };
-  }
-  function _hasHomeLocation() {
-    var h = _readHomeLocation();
-    return h.lat != null && h.lon != null;
+    var svc = _skySvc();
+    return (svc && typeof svc.readHomeLocation === 'function')
+      ? svc.readHomeLocation() : { name: '', lat: null, lon: null };
   }
 
   /** Current time of day as a percentage across 24h (for the NOW marker). */
@@ -93,175 +67,23 @@
   }
 
   function _readSkyData() {
-    var out = {
-      sunrise: '—',
-      sunset: '—',
-      goldenHour: '—',
-      moonPhase: '—',
-      moonIllum: 0,
-      daylightHrs: '—',
-      dawn: '—',
-      dusk: '—',
-      solarNoon: '—',
-      moonrise: '—',
-      moonset: '—',
-      hasHome: _hasHomeLocation(),
-      stargazingQuality: 0,
-      stargazingLabel: '—'
+    // Delegate to the canonical service (single source of truth). The
+    // S.t i18n resolver is passed through so translated stargazing
+    // labels keep working exactly as before.
+    var svc = _skySvc();
+    if (svc && typeof svc.readSkyData === 'function') {
+      return svc.readSkyData(typeof S !== 'undefined' ? S.t : null);
+    }
+    // Defensive boot-contract guard (partial shell / sandbox without the
+    // service): never crash — the renderers null-check these fields.
+    return {
+      sunrise: '—', sunset: '—', goldenHour: '—', moonPhase: '—',
+      moonIllum: 0, daylightHrs: '—', dawn: '—', dusk: '—', solarNoon: '—',
+      moonrise: '—', moonset: '—', moonEmoji: '🌙',
+      stargazingQuality: 0, stargazingLabel: '—',
+      stargazingColor: 'var(--text-tertiary, #64748b)',
+      hasHome: false, homeName: '', lat: null, lon: null
     };
-
-    try {
-      if (typeof window !== 'undefined') {
-        var svc = window.AstroEventsService;
-        if (svc && typeof svc.getSunTimes === 'function') {
-          var times = svc.getSunTimes();
-          if (times) {
-            if (times.sunrise) out.sunrise = times.sunrise;
-            if (times.sunset) out.sunset = times.sunset;
-            if (times.goldenHour) out.goldenHour = times.goldenHour;
-            if (times.moonPhase) out.moonPhase = times.moonPhase;
-            if (times.moonIllum) out.moonIllum = times.moonIllum;
-            if (times.moonrise) out.moonrise = times.moonrise;
-            if (times.moonset) out.moonset = times.moonset;
-          }
-        }
-      }
-    } catch (_) {}
-
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
-      if (raw) {
-        var data = JSON.parse(raw);
-        if (data) {
-          if (data.sunrise) out.sunrise = data.sunrise;
-          if (data.sunset) out.sunset = data.sunset;
-          if (data.goldenHour) out.goldenHour = data.goldenHour;
-          if (data.moonPhase) out.moonPhase = data.moonPhase;
-          if (data.moonIllum) out.moonIllum = data.moonIllum;
-          if (data.moonrise) out.moonrise = data.moonrise;
-          if (data.moonset) out.moonset = data.moonset;
-        }
-      }
-    } catch (_) {}
-
-    // Fall back to lastApiResult.weather (populated by the trip API)
-    try {
-      var lar = window.lastApiResult;
-      if (lar && lar.weather) {
-        var day0 = lar.weather.days && lar.weather.days[0];
-        if (day0) {
-          if (out.sunrise === '—' && day0.sunrise) out.sunrise = day0.sunrise;
-          if (out.sunset === '—' && day0.sunset) out.sunset = day0.sunset;
-          if (out.moonrise === '—' && day0.moonrise) out.moonrise = day0.moonrise;
-          if (out.moonset === '—' && day0.moonset) out.moonset = day0.moonset;
-        }
-        // Also check current weather for sunrise/sunset
-        var cur = lar.weather.current;
-        if (cur) {
-          if (out.sunrise === '—' && cur.sunrise) out.sunrise = cur.sunrise;
-          if (out.sunset === '—' && cur.sunset) out.sunset = cur.sunset;
-        }
-        // Golden hour: try to compute from sunset
-        if (out.sunset !== '—' && out.goldenHour === '—') {
-          var ghH = _parseTimeToHours(out.sunset);
-          if (!isNaN(ghH)) {
-            // Golden hour typically starts ~1 hour before sunset
-            var ghStartH = ghH - 1;
-            var ghHr = Math.floor(ghStartH);
-            var ghMin = Math.round((ghStartH - ghHr) * 60);
-            if (ghHr < 0) ghHr += 24;
-            out.goldenHour = ghHr + ':' + (ghMin < 10 ? '0' : '') + ghMin;
-          }
-        }
-      }
-    } catch (_) {}
-
-    // Ensure LunarUtils moon data (always available — bundled in index-shell.html)
-    if (typeof window !== 'undefined' && window.LunarUtils) {
-      var LU = window.LunarUtils;
-      var nowLU = Date.now();
-      var frac = LU.lunarFrac(nowLU);
-      if (out.moonPhase === '—') out.moonPhase = LU.lunarPhaseName(frac);
-      if (!out.moonIllum) out.moonIllum = LU.lunarIllum(frac);
-      // Format moonrise/moonset from LunarUtils' 24h "HH:MM" to app's 12h format
-      var rs = LU.lunarRiseSet(frac);
-      if (out.moonrise === '—' && rs && rs.moonrise) {
-        var mrH = _parseTimeToHours(rs.moonrise);
-        out.moonrise = !isNaN(mrH) ? _formatTimeFromHours(mrH) : rs.moonrise;
-      }
-      if (out.moonset === '—' && rs && rs.moonset) {
-        var msH = _parseTimeToHours(rs.moonset);
-        out.moonset = !isNaN(msH) ? _formatTimeFromHours(msH) : rs.moonset;
-      }
-    }
-
-    // ── LAST-RESORT: compute sunrise/sunset from astronomical declination math & latitude ──
-    // Runs BEFORE daylight/derived computation so derived fields are also populated.
-    if (out.sunrise === '—' || out.sunset === '—') {
-      var doyNow = new Date();
-      var doyStart = new Date(doyNow.getFullYear(), 0, 0);
-      var doy = Math.floor((doyNow - doyStart) / 86400000);
-
-      var homeLoc = _readHomeLocation();
-      var userLat = (homeLoc && homeLoc.lat != null) ? homeLoc.lat : 40.0;
-      var declination = 23.45 * Math.sin(2 * Math.PI * (284 + doy) / 365) * (Math.PI / 180);
-      var latRad = userLat * (Math.PI / 180);
-
-      var cosH = -Math.tan(latRad) * Math.tan(declination);
-      cosH = Math.max(-1, Math.min(1, cosH));
-      var hourAngle = Math.acos(cosH) * (180 / Math.PI);
-      var dlHrs = (2 * hourAngle) / 15;
-
-      var riseDec = 12 - (dlHrs / 2);
-      var setDec = 12 + (dlHrs / 2);
-      if (out.sunrise === '—') out.sunrise = _formatTimeFromHours(riseDec);
-      if (out.sunset === '—') out.sunset = _formatTimeFromHours(setDec);
-    }
-
-    if (out.sunrise && out.sunset) {
-      var riseH = _parseTimeToHours(out.sunrise);
-      var setH = _parseTimeToHours(out.sunset);
-      if (!isNaN(riseH) && !isNaN(setH)) {
-        var diff = setH - riseH;
-        if (diff < 0) diff += 24;
-        var hrs = Math.floor(diff);
-        var mins = Math.round((diff - hrs) * 60);
-        out.daylightHrs = hrs + 'h ' + (mins < 10 ? '0' : '') + mins + 'm';
-
-        // ── Compute derived values from sunrise/sunset ──
-        if (out.dawn === '—') out.dawn = _formatTimeFromHours(riseH - 0.5);
-        if (out.dusk === '—') out.dusk = _formatTimeFromHours(setH + 0.5);
-        if (out.solarNoon === '—') out.solarNoon = _formatTimeFromHours((riseH + setH) / 2);
-        if (out.goldenHour === '—') out.goldenHour = _formatTimeFromHours(setH - 1.0);
-      }
-    }
-
-    // ── Stargazing quality ──
-    // Compute a sky-quality score (0-100) based on moon illumination and time of day.
-    // Lower moon illumination = better for stargazing.
-    // Nighttime = better than daytime.
-    var nowH = new Date().getHours() + new Date().getMinutes() / 60;
-    var sunriseH = _parseTimeToHours(out.sunrise);
-    var sunsetH = _parseTimeToHours(out.sunset);
-    var isNight = true;
-    if (!isNaN(sunriseH) && !isNaN(sunsetH)) {
-      isNight = (nowH < sunriseH || nowH > sunsetH);
-    }
-    // Base quality: moon illumination (inverted, weighted 70%)
-    var moonScore = 100 - (out.moonIllum || 0);
-    // Day/night bonus: night adds up to 30 points
-    var timeBonus = isNight ? 30 : 0;
-    var rawScore = Math.round(moonScore * 0.7 + timeBonus);
-    out.stargazingQuality = Math.max(0, Math.min(100, rawScore));
-    if (out.stargazingQuality >= 85) out.stargazingLabel = S.t('panel.sky.stargazingExcellent', 'Excellent');
-    else if (out.stargazingQuality >= 65) out.stargazingLabel = S.t('panel.sky.stargazingGood', 'Good');
-    else if (out.stargazingQuality >= 40) out.stargazingLabel = S.t('panel.sky.stargazingFair', 'Fair');
-    else out.stargazingLabel = S.t('panel.sky.stargazingPoor', 'Poor');
-    out.stargazingColor = out.stargazingLabel === 'Excellent' ? 'var(--success, #10b981)'
-      : out.stargazingLabel === 'Good' ? 'var(--accent, #06b6d4)'
-      : out.stargazingLabel === 'Fair' ? 'var(--warning, #f59e0b)' : 'var(--critical, #ef4444)';
-
-    return out;
   }
 
   function _elevationAt(hour, riseH, setH, peakElev) {
@@ -962,7 +784,6 @@
     var sky = _readSkyData();
 
     // ── Condensed view ──
-    var hasHome = _hasHomeLocation();
     var html = '<div class="sheet-condensed sky-condensed-simple">'
       // Hero banner header (widget-gallery .wg-hero pattern) — gradient
       // surface, glowing emoji tile, Outfit title.
@@ -973,7 +794,10 @@
       + '<div class="sky-condensed-hero-sub">' + _buildDayLabel(dayOffset, true) + ' · ' + S.t('panel.sky.condensedSub', 'Solar & lunar outlook') + '</div>'
       + '</div>'
       + '</div>'
-      + (hasHome ? '' : '<div class="sky-loc-warning" role="status" aria-live="polite">⚠️ Set home location for accurate times</div>')
+      // User request: the location warning is collapsed-view noise — the
+      // sunrise/sunset values already fall back to generic math when no
+      // home is set, and the full view carries its own warning. Drop it
+      // from the condensed variant only.
       + '<div class="sky-condensed-simple-content">'
       + '<div class="sky-condensed-metrics" aria-label="Sky times">'
       + '<div class="sky-stat sky-stat--sunrise"><div class="sky-stat-ico" aria-hidden="true">🌅</div><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">' + S.t('panel.sky.sunrise', 'Sunrise') + '</div></div>'

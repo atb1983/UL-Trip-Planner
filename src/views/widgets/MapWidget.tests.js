@@ -174,6 +174,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'renders widget card');
     t.assert(slot._innerHTML.indexOf('No location set') !== -1, 'renders empty message');
     t.assert(slot._innerHTML.indexOf('dash-map-set-btn') !== -1, 'renders set button');
+    // Collapse contract: the mini preview must be a DIRECT child of the
+    // .widget wrapper (registry hides every other direct child in mini
+    // mode) — the empty card used to be blank when collapsed.
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="dash-map-root"'),
+      'empty state ships a collapsed preview as a direct child of .widget (blank-mini regression)');
   });
 
   await tester.group('populated card is a read-only location summary', (t) => {
@@ -195,6 +201,10 @@ async function runTests() {
     sb.sandbox.window.mountMapWidget(slot, {});
     t.assert(slot._innerHTML.indexOf('dashboard-map-widget') !== -1, 'renders map widget card');
     t.assert(slot._innerHTML.indexOf('dash-map-preview') !== -1, 'renders mini-map container');
+    // Collapse contract: populated mini preview is a direct child of .widget.
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="dash-map-root"'),
+      'populated state keeps the collapsed preview as a direct child of .widget (blank-mini regression)');
     t.assert(slot._textByFingerprint['data-bind="map-name"'] === 'Madrid', 'renders location name via data-bind');
     t.assert(slot._innerHTML.indexOf('dash-map-explore-btn') === -1, 'does not render explore button');
     t.assert(slot._innerHTML.indexOf('dash-map-change-btn') === -1, 'does not render change button');

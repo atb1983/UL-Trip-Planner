@@ -237,6 +237,7 @@ checkPresent(component, 'pref_view_mode', 'view-mode localStorage persistence');
 checkPresent(component, 'wirePreferencesViewToggle', 'view toggle wiring');
 checkPresent(component, 'wireExtensionsViewToggle', 'legacy view handler alias');
 checkPresent(component, 'renderPluginTableRow', 'extension table-row renderer');
+checkPresent(component, 'function _sidebarModeItems', 'sidebar surface chips filtered to the current shell mode (no deployed-mode duplicates like celestial → Celestial & Sky)');
 checkPresent(component, 'pref-plugin-table-head', 'extension table header row');
 checkPresent(component, 'pref-plugin-table-row', 'extension table data rows');
 checkPresent(component, 'ext-table-pro', 'per-tier extension table id (Pro)');

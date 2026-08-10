@@ -148,7 +148,10 @@
       height: 100vh;
       pointer-events: none;
       overflow: hidden;
-      z-index: 9999;
+      /* Phase 51 PR-N10 registry: confetti belongs at the --z-loading-overlay
+         layer (1000000). The old 9999 sat BELOW the shared-modal stack
+         (100040–100057), so upgrade celebrations fired behind the dialog. */
+      z-index: 1000000;
     }
 
     .confetti-piece {

@@ -543,12 +543,11 @@ var WHO_TEMPLATE = `
 // and then selectively updated by tdRefreshInspector via data-bind
 // selectors — no full re-render on each keystroke.
 
-var MAP_PREVIEW_TEMPLATE = `
-<div class="td-insp-card">
-  <div class="td-insp-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">🌍</span>
-      <span class="title" data-i18n="designer.insp.map.title">Map Preview</span>
+var MAP_PREVIEW_TEMPLATE = `  <div class="td-insp-card" id="td-insp-map-card">
+    <div class="td-insp-head">
+      <div class="h">
+        <span class="emoji" aria-hidden="true">🌍</span>
+        <span class="title" data-i18n="designer.insp.map.title">Map Preview</span>
     </div>
     <span class="ic" data-bind="insp-map-pill">📍 Pending</span>
   </div>
@@ -945,10 +944,27 @@ function tdSyncPluginSections(canvasEl, state, opts) {
   if (!canvasEl) return;
   var activitiesOn = tdIsPluginEnabled('activities');
   var teamOn = tdIsPluginEnabled('adventureTeam');
+  var mapOn = tdIsPluginEnabled('map');
   var what = canvasEl.querySelector('#td-sec-what');
   var who = canvasEl.querySelector('#td-sec-who');
   if (what) what.style.display = activitiesOn ? '' : 'none';
   if (who) who.style.display = teamOn ? '' : 'none';
+  // User request: the Load-a-route feature is map-owned — a saved route
+  // can only be created/edited on the In-App Map. When the map plugin is
+  // off, hide the whole route bar (Load trigger + applied chip) AND the
+  // route picker drawer so the designer shows nothing map-related. Both
+  // are styled to no-op the legacy button width/margin leaks, so a plain
+  // display:none toggle is safe and reversible on re-enable.
+  var routeBar = canvasEl.querySelector('#td-route-bar');
+  if (routeBar) routeBar.style.display = mapOn ? '' : 'none';
+  var routePicker = canvasEl.querySelector('#td-route-picker');
+  if (routePicker) routePicker.style.display = mapOn ? '' : 'none';
+  // Trip Map Preview cards (canvas + inspector) are also map-owned: with
+  // the In-App Map extension off the designer shows no map surfaces.
+  var canvasMapCard = canvasEl.querySelector('#td-canvas-map-card');
+  if (canvasMapCard) canvasMapCard.style.display = mapOn ? '' : 'none';
+  var inspMapCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
+  if (inspMapCard) inspMapCard.style.display = mapOn ? '' : 'none';
   // Hidden Who section keeps the canonical 'solo' default only when no
   // crew is selected yet; a live toggle-off preserves the user's crew so
   // re-enabling restores it (crew simply isn't counted while off).
@@ -3989,7 +4005,6 @@ function _tdBuildLocationPickerHtml(field) {
     sub: sub,
     icon: icon,
     hasLocation: false,
-    showEmptyState: false,
     startInEdit: true,
     applyLabel: isOrigin
       ? tdResolveBadgeText('designer.picker.origin.apply', 'Set as start')
@@ -6625,6 +6640,12 @@ function tdInspectorOpen() {
   if (insp.isOpen) return; // already open
   insp.setContent(TD_INSPECTOR_TEMPLATE);
   insp.open();
+  // Map plugin off: hide the inspector map card so the lazy-open case
+  // never shows a dead map surface (consistent with tdSyncPluginSections).
+  if (!tdIsPluginEnabled('map')) {
+    var mCard = (typeof document !== 'undefined') ? document.getElementById('td-insp-map-card') : null;
+    if (mCard) mCard.style.display = 'none';
+  }
 }
 
 /** Close the inspector panel. */

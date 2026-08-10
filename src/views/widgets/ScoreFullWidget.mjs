@@ -39,6 +39,68 @@
     catch (_) {}
   }
 
+  // ── Demo / API-key strategy (mirrors InsightsFullWidget) ───────────
+  // The score is only trustworthy with live weather. When the provider key
+  // is missing (or no live data came back), label the panel honestly and
+  // offer an Add API key CTA that jumps straight to the API-key
+  // configuration (right panel).
+  function fetchWeatherData(draft) {
+    try {
+      if (typeof window !== 'undefined' && window.__tdWeatherService &&
+          typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var origin = (draft && draft.origin) || '';
+        return window.__tdWeatherService.getWeatherData(origin, false, 'live');
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+    return fallback || key;
+  }
+
+  function _demoReason(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wData || !wData.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  function _demoBannerHtml(reason) {
+    if (!reason) return '';
+    var msg = reason === 'api-key'
+      ? _t('widget.score.demo.apiKey', 'Add an OpenWeather API key to unlock live scoring.')
+      : _t('widget.score.demo.unavailable', 'Live weather is unavailable right now. Sample score is shown.');
+    var action = reason === 'api-key'
+      ? _t('widget.score.demo.action.apiKey', 'Add API key')
+      : '';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
+      '<span>🎭 ' + msg + '</span>' +
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="flex-shrink:0;padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+    '</div>';
+  }
+
   function mountScoreFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
@@ -102,6 +164,26 @@
     var fillPcts = [weatherPct, gearPct, routePct, safetyPct, hydroPct];
     for (var fi = 0; fi < fillIds.length; fi++) {
       try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
+    }
+
+    // Demo / API-key strategy (mirrors InsightsFullWidget): when the score
+    // cannot be computed from live weather, insert the honest demo banner
+    // (with an Add API key CTA when the provider key is missing) above the
+    // breakdown rows.
+    var wData = fetchWeatherData(draft);
+    var demoReason = _demoReason(wData);
+    if (demoReason) {
+      var demoHost = slotEl.querySelector('#at-insp-score-subs');
+      if (demoHost && demoHost.parentNode && typeof demoHost.insertAdjacentHTML === 'function') {
+        try { demoHost.insertAdjacentHTML('beforebegin', _demoBannerHtml(demoReason)); } catch (_) {}
+      }
+      var demoBtn = slotEl.querySelector('[data-wf-demo-action]');
+      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+        demoBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openApiKeys();
+        });
+      }
     }
   }
 

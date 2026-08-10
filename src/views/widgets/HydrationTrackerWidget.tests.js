@@ -165,6 +165,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ht-water-fill') !== -1, 'renders animated water fill');
     t.assert(slot._innerHTML.indexOf('ht-fuel-fill') !== -1, 'renders animated fuel fill');
     t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'visual summary has an accessible name');
+    // Collapse contract: the mini preview must be a DIRECT child of the
+    // .widget wrapper (registry hides every other direct child in mini
+    // mode) — wrapping it in .ht-root made the collapsed card blank.
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="ht-root"'),
+      'collapsed preview is a direct child of .widget (blank-mini regression)');
   });
 
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {

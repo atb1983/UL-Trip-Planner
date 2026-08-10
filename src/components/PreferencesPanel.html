@@ -783,6 +783,29 @@
     return { userPro, stored, dependencyState, isProLocked, keyInfo, hasKey };
   }
 
+  // The rail renders ONE sidebar entry per tab — the variant matching the
+  // current shell mode (buildDashboardTabs picks mode 'dashboard' entries;
+  // the deployed rail is static and ignores the catalog). The catalog can
+  // declare several mode variants for the same tab (e.g. celestial →
+  // 'Celestial Outlook' dashboard vs 'Celestial & Sky' deployed), so surface
+  // chips + counts must mirror the active mode or they show names/icons the
+  // sidebar never displays. Shared by renderPluginCard (counts) and the
+  // extension detail sub-panel (chips).
+  function _sidebarModeItems(list) {
+    var mode = 'dashboard';
+    try {
+      if (typeof window !== 'undefined' && window.globalShellMode && window.globalShellMode.currentMode) {
+        mode = window.globalShellMode.currentMode;
+      }
+    } catch (_) { /* sandboxed iframe — default to dashboard */ }
+    var arr = (list && list.length) ? list : [];
+    var matched = arr.filter(function (it) { return !it.mode || it.mode === mode; });
+    if (matched.length) return matched;
+    // Current mode has no variants (e.g. deployed) — fall back to the
+    // dashboard list so the row never renders empty.
+    return arr.filter(function (it) { return !it.mode || it.mode === 'dashboard'; });
+  }
+
   function renderPluginCard(p, tier, userApiKeys) {
     const { userPro, stored, dependencyState, isProLocked, keyInfo, hasKey } = resolvePluginState(p, tier, userApiKeys);
     // Phase 13.7 — semantics change: a plugin whose key is missing is no
@@ -845,9 +868,10 @@
     // icon + count and is only rendered when that surface has entries.
     var depChipsHtml = '';
     var s = p.surfaces || {};
+    var sidebarItems = _sidebarModeItems(s.sidebar);
     var depItems = [];
     if (s.widget && s.widget.length) depItems.push({ icon: '🧩', label: 'Widget' + (s.widget.length !== 1 ? 's' : ''), count: s.widget.length });
-    if (s.sidebar && s.sidebar.length) depItems.push({ icon: '📌', label: 'Sidebar', count: s.sidebar.length });
+    if (sidebarItems && sidebarItems.length) depItems.push({ icon: '📌', label: 'Sidebar', count: sidebarItems.length });
     if (s.badge && s.badge.length) depItems.push({ icon: '🔔', label: 'Badge' + (s.badge.length !== 1 ? 's' : ''), count: s.badge.length });
     if (s.active && s.active.length) depItems.push({ icon: '📍', label: 'Active Trip', count: s.active.length });
     if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', label: 'Right Panel', count: s.inspector.length });
@@ -1688,7 +1712,11 @@
     // the modal path, the inspector path, and __phase141DoUpsell. CSS is
     // injected lazily on first use (same pattern as ensureGconfirmStyles).
     var TIER_CELEBRATE_CSS =
-      '.tier-cel-overlay{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,0.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:tier-cel-fade .18s ease-out}'
+      // Phase 51 PR-N10 z-index registry: the celebration is a full-screen
+      // takeover layered with confetti at --z-loading-overlay (1000000). The
+      // old 9990 sat BELOW the shared-modal stack (100040–100057) and the
+      // card rendered invisibly behind the Preferences dialog.
+      '.tier-cel-overlay{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,0.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:tier-cel-fade .18s ease-out}'
       + '.tier-cel-card{position:relative;width:min(440px,94vw);max-height:calc(100vh - 48px);overflow:auto;border-radius:22px;padding:30px 26px 24px;text-align:center;color:#fff;background:linear-gradient(160deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);border:1px solid rgba(167,139,250,0.35);box-shadow:0 24px 70px rgba(0,0,0,0.55),0 0 0 1px rgba(167,139,250,0.12),0 0 60px rgba(139,92,246,0.28);animation:tier-cel-pop .32s cubic-bezier(.2,.9,.3,1.2)}'
       + '.tier-cel-badge{width:72px;height:72px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:34px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#f59e0b,#d97706 45%,#92400e);box-shadow:0 10px 26px rgba(245,158,11,0.45),inset 0 2px 6px rgba(255,255,255,0.35);animation:tier-cel-badge .5s cubic-bezier(.2,.9,.3,1.4)}'
       + '.tier-cel-title{margin:0 0 6px;font-family:var(--font-heading,Outfit,system-ui,sans-serif);font-size:25px;font-weight:800;letter-spacing:.2px;background:linear-gradient(90deg,#fde68a,#f59e0b,#fbbf24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}'
@@ -2332,7 +2360,7 @@
       // active-trip panels, right panel, trip-designer slots).
       + '<p class="pref-surface-legend">👁 Click a chip to show or hide that surface — a red slash means hidden.</p>'
       + _surfRow('🧩', 'Widgets', s.widget, 'widget')
-      + _surfRow('📌', 'Sidebar Buttons', s.sidebar, 'sidebar')
+      + _surfRow('📌', 'Sidebar Buttons', _sidebarModeItems(s.sidebar), 'sidebar')
       + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
       + _surfRow('📍', 'Active Trip Panels', s.active, 'active')
       + _surfRow('🔍', 'Right Panel', s.inspector, 'inspector')
@@ -4224,7 +4252,7 @@
         .pref-plugin-table-row.is-pro-locked:hover { background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.08); }
         .pref-plugin-table-row.is-key-missing { border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.05); }
         .pref-plugin-table-row.is-dep-blocked { opacity: 0.7; }
-        .pref-plugin-table-ico { font-size: 17px; text-align: center; }
+        .pref-plugin-table-ico { display: flex; align-items: center; justify-content: center; font-size: 17px; }
         .pref-plugin-table-id { min-width: 0; }
         .pref-plugin-table-title { font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-plugin-table-desc {
@@ -4267,7 +4295,7 @@
         }
         .pref-plugin-table-row .pref-plugin-table-tier.basic { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
         .pref-plugin-table-row .pref-plugin-table-tier.pro { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
-        .pref-plugin-table-keywrap { text-align: center; font-size: 13px; }
+        .pref-plugin-table-keywrap { display: flex; align-items: center; justify-content: center; font-size: 13px; }
         .pref-plugin-table-key {
           display: inline-flex;
           align-items: center;
@@ -4288,6 +4316,10 @@
           gap: 6px;
         }
         .pref-plugin-table-switch .pref-switch { width: 40px; height: 40px; }
+        /* The toggle inherits .pref-tile-switch's base align-self:flex-start
+           (pins it top-right in grid tiles) — neutralize it in the table row
+           so the switch centers vertically with the rest of the row. */
+        .pref-plugin-table-switch .pref-tile-switch { align-self: center; }
         .pref-plugin-table-configure {
           display: inline-flex;
           align-items: center;
@@ -4295,24 +4327,28 @@
           width: 30px;
           height: 30px;
           flex-shrink: 0;
-          border: 1px solid rgba(6,182,212,0.28);
+          border: 0;
           border-radius: 8px;
-          background: rgba(6,182,212,0.10);
-          color: #67e8f9;
-          font-size: 12px;
+          background: transparent;
+          color: var(--text-tertiary, #64748b);
           cursor: pointer;
-          transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+          transition: background 0.15s ease;
         }
-        .pref-plugin-table-configure:hover {
-          transform: translateY(-1px);
-          background: rgba(6,182,212,0.2);
-          color: #fff;
-          border-color: rgba(6,182,212,0.5);
+        .pref-plugin-table-configure:hover,
+        .pref-plugin-table-configure:focus-visible {
+          background: rgba(255,255,255,0.06);
         }
         .pref-plugin-table-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-        /* The chevron inside the table button stays centered (base rule
-           uses margin-left:auto to pin tile nav rows to the right edge). */
+        /* Match the bare iOS-style chevron used across Preferences (tile nav,
+           API overview): gray chevron that turns accent + nudges on hover.
+           The base .pref-chevron margin-left:auto is reset so it stays
+           centered in the button. */
         .pref-plugin-table-configure .pref-chevron { margin-left: 0; }
+        .pref-plugin-table-configure:hover .pref-chevron,
+        .pref-plugin-table-configure:focus-visible .pref-chevron {
+          border-color: var(--accent, #06b6d4);
+          transform: rotate(45deg) translateX(1px);
+        }
 
         /* ── Table mode: every section becomes a record list ──────────
            data-view-mode="table" on .pref-root switches the whole panel
@@ -6220,6 +6256,10 @@
           align-items: center;
           gap: 4px;
           min-height: 30px;
+          /* margin: 0 — neutralize the legacy unscoped _forms.css
+             button { margin-top: 25px } leak (AGENTS.md §4.5/§5.2
+             pattern) which otherwise pushes the chips down in their row. */
+          margin: 0;
           padding: 5px 9px;
           border-radius: 999px;
           background: rgba(255,255,255,0.03);

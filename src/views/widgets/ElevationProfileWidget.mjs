@@ -145,17 +145,22 @@
     var h = window.BaseWidget.header('⛰️', 'Elevation', null, { titleId: 'ep-widget-title', i18nKey: 'widget.title.elevation' });
 
     if (!route) {
+      // miniPreview must be a DIRECT child of the .widget wrapper (registry
+      // keeps header + preview in mini mode). It also needs the
+      // widget-mini-preview class — the bare .ep-mini-preview class alone
+      // wasn't matched by the mini CSS, so the empty card went blank.
       slotEl.innerHTML = '<style>' + CSS + '</style>'
         + window.BaseWidget.container(
-          '<div class="ep-root">' + h +
-            '<div class="ep-mini-preview">' +
-              '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>' +
-              '<div class="ep-mini-body">' +
-                '<div class="ep-mini-name">No saved routes</div>' +
-                '<div class="ep-mini-gain">Save a route to see elevation</div>' +
-              '</div>' +
+          h +
+          '<div class="widget-mini-preview ep-mini-preview">' +
+            '<div class="ep-mini-ico" aria-hidden="true">⛰️</div>' +
+            '<div class="ep-mini-body">' +
+              '<div class="ep-mini-name">No saved routes</div>' +
+              '<div class="ep-mini-gain">Save a route to see elevation</div>' +
             '</div>' +
-            '<div class="ep-empty">Save a route to see elevation profile.</div>' +
+          '</div>' +
+          '<div class="ep-root">' +
+            '<div class="ep-empty">⛰️ Save a route to see elevation profile.</div>' +
           '</div>',
           'elevation-profile-widget',
           { labelledBy: 'ep-widget-title' }
@@ -203,9 +208,12 @@
       + chartHtml
     + '</div>';
 
+    // miniPreview must be a DIRECT child of the .widget wrapper — the
+    // registry hides every other direct child in mini mode, so wrapping it
+    // inside .ep-root made the collapsed card blank.
     slotEl.innerHTML = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="ep-root">' + h + miniPreview + bodyHtml + '</div>',
+        h + miniPreview + '<div class="ep-root">' + bodyHtml + '</div>',
         'elevation-profile-widget',
         { labelledBy: 'ep-widget-title' }
       );

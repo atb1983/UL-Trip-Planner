@@ -44,6 +44,11 @@ const { createCrewHandler } = require('./rpc/crew');
 const { createFavouritesHandler } = require('./rpc/favourites');
 const { createTripStateHandler } = require('./rpc/trip-state');
 const { createGearLogicHandler } = require('./rpc/gear-logic');
+// PR-A8 — astro domain handler: getLunarForecastData migrated out of the
+// legacy VM-context bridge (it was inventoried as `missing` — only the
+// LunarPhasePresenter OBJECT is mirrored onto context, never a bare
+// context.getLunarForecastData — so the legacy dispatcher failed closed).
+const { createAstroHandler } = require('./rpc/astro');
 // PR-R2.4 — legacy RPC domain handler: the remaining allowlisted methods
 // still bridge through the VM-context mirror. Every method is enumerated
 // in server/rpc/legacy.js (LEGACY_RPC_INVENTORY) so the transport never
@@ -151,6 +156,12 @@ const tripStateHandler = createTripStateHandler({ getDb: () => db });
 const gearLogicHandler = createGearLogicHandler({
   getDb: () => db,
   getGearLogicService: () => context.GearLogicService || globalThis.GearLogicService,
+});
+// PR-A8 — astro domain handler delegates to the same LunarPhasePresenter
+// the showLunarPhaseDialog render bridge uses (Phase 5 MIGRATED_FILES
+// mirrors the presenter object onto context + globalThis).
+const astroHandler = createAstroHandler({
+  getLunarPresenter: () => context.LunarPhasePresenter || globalThis.LunarPhasePresenter,
 });
 // PR-R2.4 — the legacy handler is the LAST dispatch boundary: it owns the
 // documented VM-context bridge inventory and nothing else may reach
@@ -1695,11 +1706,11 @@ try {
                 if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
                   label = geocoded;
                 } else {
-                  label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                  label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
                 }
               } catch (geoErr) {
                 console.warn('[REVGEO-SERVER] provider reverse-geocode failed');
-                label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
               }
             }
           } else if (typeof input === 'string' && input.trim().length > 0) {
@@ -3314,6 +3325,20 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
       } catch (e) {
         const code = e.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'RPC_EXECUTION_ERROR';
         return res.json({ error: e.message, code });
+      }
+    }
+
+
+    // PR-A8 — astro domain handlers own their presenter boundary.
+    if (astroHandler.canHandle(method)) {
+      try {
+        const result = await astroHandler.execute(method, validArgs, userId);
+        return res.json({ result });
+      } catch (e) {
+        if (e.code === 'METHOD_NOT_REGISTERED') {
+          return res.status(500).json({ error: e.message, code: 'METHOD_NOT_REGISTERED' });
+        }
+        return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
       }
     }
 

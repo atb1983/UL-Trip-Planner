@@ -194,8 +194,14 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountSavedRoutesWidget(slot);
     t.assert(slot._innerHTML.indexOf('sr-widget-cta') !== -1, 'renders create-route CTA');
-    t.assert(slot._innerHTML.indexOf('No saved routes yet') !== -1, 'renders empty message');
+    t.assert(slot._innerHTML.indexOf('No routes yet') !== -1, 'renders empty message');
     t.assert(slot._innerHTML.indexOf('sr-empty-body') !== -1, 'renders empty body');
+    // Collapse contract: the mini preview must be a DIRECT child of the
+    // .widget wrapper (registry hides every other direct child in mini
+    // mode) — the empty card used to be blank when collapsed.
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="sr-widget-root"'),
+      'empty state ships a collapsed preview as a direct child of .widget (blank-mini regression)');
   });
 
   await tester.group('mount renders populated card with summary + rows', (t) => {
@@ -208,6 +214,10 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('sr-summary-strip') !== -1, 'renders summary strip');
     t.assert(slot._innerHTML.indexOf('sr-cards') !== -1, 'renders route rows container');
     t.assert(slot._innerHTML.indexOf('sr-view-all') !== -1, 'renders view-all footer');
+    // Collapse contract: populated mini preview is a direct child of .widget.
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="sr-widget-root"'),
+      'populated state keeps the collapsed preview as a direct child of .widget (blank-mini regression)');
     // Route rows are injected into #sr-cards — the mock stores that
     // innerHTML in the fingerprint map (matching MapWidget.tests.js).
     const cardsHtml = slot._textByFingerprint['#sr-cards'] || '';
