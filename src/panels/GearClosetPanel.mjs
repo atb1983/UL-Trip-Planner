@@ -21,7 +21,7 @@
   function _notifyGearChanged() {
     try {
       if (typeof window !== 'undefined' && window.appDataStore &&
-          typeof window.appDataStore.notify === 'function') {
+        typeof window.appDataStore.notify === 'function') {
         window.appDataStore.notify('gear');
       }
     } catch (_) { /* best-effort */ }
@@ -138,11 +138,11 @@
     html += '<div class="gc-hero">'
       + '<div class="gc-hero-ico" aria-hidden="true">📦</div>'
       + '<div class="gc-hero-body">'
-      +   '<div class="gc-hero-title">Gear Closet</div>'
-      +   '<div class="gc-hero-stats">'
-      +     '<span class="gc-hero-stat">🎒 <span class="num">' + totalItems + '</span> items</span>'
-      +     '<span class="gc-hero-stat">⚖️ <span class="num">' + _fmtWeight(totalWeight) + '</span> total</span>'
-      +     '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>'      + '</div>'
+      + '<div class="gc-hero-title">Gear Closet</div>'
+      + '<div class="gc-hero-stats">'
+      + '<span class="gc-hero-stat">🎒 <span class="num">' + totalItems + '</span> items</span>'
+      + '<span class="gc-hero-stat">⚖️ <span class="num">' + _fmtWeight(totalWeight) + '</span> total</span>'
+      + '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>' + '</div>'
       + '</div>'
       + '</div>';
 
@@ -243,45 +243,40 @@
     // Toolbar — only when the closet has items (the empty state owns its CTAs).
     if (totalItems > 0) {
       html += '<div class="gc-toolbar">'
-      + '<div class="gc-toolbar-left">'
-      +   '<div class="gc-toolbar-title">📦 Gear Closet</div>'
-      +   '<div class="gc-toolbar-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
-      + '</div>'
-      + '<div class="gc-toolbar-right">'
-      +   '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
-      +   '<div class="ov-pos">'
-      +     '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
-      +     '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
-      +       '<div class="ov-section"><div class="ov-section-label">View</div>'
-      +         '<div class="ov-row">'
-      +           '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
-      +           '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>'
-      +         '</div>'
-      +       '</div>'
-      +       '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
-      +         '<div class="ov-row">'
-      +           '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
-      +           '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
-      +           '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
-      +         '</div>'
-      +       '</div>'
-      +       '<div class="ov-section">'
-      +         '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
-      +       '</div>'      + '<div class="ov-divider"></div>'
-      + '<label style="display:flex;align-items:center;gap:8px;padding:6px 4px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">'
-      + '<input type="checkbox" class="gc-ov-clear" style="accent-color:var(--accent,#06b6d4);">'
-      + 'Remove existing data first'
-      + '</label>'
-      + '<div class="ov-divider"></div>'
-      // ONE data entry point: opens the import dialog, which offers both the
-      // CSV file picker AND the pre-populated defaults (Load Data covers both
-      // — the old separate Import CSV / Load Defaults buttons are gone).
-      + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
-      + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export CSV</button>'
-      + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>'      + '</div>'
-      + '</div>'
-      + '</div>'
-      + '</div>';
+        + '<div class="gc-toolbar-left">'
+        + '<div class="gc-toolbar-title">📦 Gear Closet</div>'
+        + '<div class="gc-toolbar-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
+        + '</div>'
+        + '<div class="gc-toolbar-right">'
+        + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
+        + '<div class="ov-pos">'
+        + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
+        + '<div class="ov-popover gc-ov-popover" role="menu" hidden>'
+        + '<div class="ov-section"><div class="ov-section-label">View</div>'
+        + '<div class="ov-row">'
+        + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
+        + '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>'
+        + '</div>'
+        + '</div>'
+        + '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
+        + '<div class="ov-row">'
+        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="true">🔤 Name</button>'
+        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="false">⚖️ Weight</button>'
+        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button>'
+        + '</div>'
+        + '</div>'
+        + '<div class="ov-section">'
+        + '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
+        + '</div>' + '<div class="ov-divider"></div>'
+        // ONE data entry point: opens the import dialog, which offers both the
+        // CSV file picker AND the pre-populated defaults (Load Data covers both
+        // — the old separate Import CSV / Load Defaults buttons are gone).
+        + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
+        + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
+        + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>' + '</div>'
+        + '</div>'
+        + '</div>'
+        + '</div>';
     }
 
     if (totalItems > 0) {
@@ -320,16 +315,16 @@
 
       html += '<div class="gc-analytics">'
         + '<div class="gc-analytics-donut-card">'
-        +   '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
-        +     '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
-        +   '</div>'
-        +   '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
-        +     '<div class="gc-analytics-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
-        +     '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">' + ulBadge2 + '</div>'
-        +   '</div>'
+        + '<div class="gc-analytics-donut-ring" style="background:conic-gradient(var(--accent, #06b6d4) 0% ' + basePct + '%, var(--accent-purple, #a78bfa) ' + basePct + '% ' + (basePct + wornPct) + '%, var(--warning, #f59e0b) ' + (basePct + wornPct) + '% 100%);">'
+        + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + baseKg + '</div><div class="gc-analytics-donut-label">kg base</div></div>'
+        + '</div>'
+        + '<div class="gc-analytics-donut-body"><div class="gc-analytics-donut-title">' + totalItems + ' items in closet</div>'
+        + '<div class="gc-analytics-donut-sub">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + '</div>'
+        + '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">' + ulBadge2 + '</div>'
+        + '</div>'
         + '</div>'
         + '<div class="gc-analytics-card">'
-        +   '<div class="gc-analytics-hdr">📊 Top Categories</div>';
+        + '<div class="gc-analytics-hdr">📊 Top Categories</div>';
       var maxCW2 = categoryWeight[catByWeight[0]] || 1;
       for (var j2 = 0; j2 < Math.min(catByWeight.length, 4); j2++) {
         var c2 = catByWeight[j2];
@@ -363,18 +358,18 @@
         var brandCat = (git.brand || 'Gear') + ' · ' + _catLabel(git.category || 'Other');
         html += '<div class="gc-card" data-idx="' + g + '" data-cat="' + _esc(_catLabel(git.category || 'Other')) + '" data-type="' + gtype + '" data-name="' + _esc(git.name || git.displayName || '') + '" data-weight="' + giw + '">'
           + '<div class="gc-card-top">'
-          +   '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
-          +   '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
-          +   '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          +     '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
-          +   '</div>'
+          + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + g + '" />'
+          + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _catIcon(git.category) + '</div>'
+          + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
+          + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
+          + '</div>'
           + '</div>'
           + '<div class="gc-card-footer">'
-          +   '<span class="gc-card-wt">' + _fmtCardWt(giw) + '</span>'
-          +   '<div class="gc-card-actions">'
-          +     '<span class="gc-card-type ' + gtypeCls + '">' + gtype + '</span>'
-          +     '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + g + '">✏️</button>'
-          +   '</div>'
+          + '<span class="gc-card-wt">' + _fmtCardWt(giw) + '</span>'
+          + '<div class="gc-card-actions">'
+          + '<span class="gc-card-type ' + gtypeCls + '">' + gtype + '</span>'
+          + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + g + '">✏️</button>'
+          + '</div>'
           + '</div>'
           + '</div>';
       }
@@ -417,10 +412,10 @@
         + '<strong class="gc-empty-title">Your Gear Closet is empty</strong>'
         + '<p class="gc-empty-desc">Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.</p>'
         + '<div class="gc-empty-actions">'
-        +   '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
-        +   '<div class="gc-empty-actions-row">'
-        +     '<button type="button" class="btn-can gc-ov-import">📥 Import Data</button>'
-        +   '</div>'
+        + '<button type="button" class="btn-can btn-can--primary gc-empty-add">➕ Add New Item</button>'
+        + '<div class="gc-empty-actions-row">'
+        + '<button type="button" class="btn-can gc-ov-import">📥 Import Data</button>'
+        + '</div>'
         + '</div></div>';
     }
 
@@ -790,13 +785,13 @@
     }
 
     var bulkDel = slotEl.querySelector('.gc-bulk-delete');
-  function _getItemName(it) {
-    if (!it) return '';
-    if (typeof it === 'string') return it.trim();
-    if (Array.isArray(it)) return (it[0] || '').toString().trim();
-    var nm = it.name || it.item || it.displayName || it.Item || it['Item Name'] || it.title || it.label || '';
-    return String(nm || '').trim();
-  }
+    function _getItemName(it) {
+      if (!it) return '';
+      if (typeof it === 'string') return it.trim();
+      if (Array.isArray(it)) return (it[0] || '').toString().trim();
+      var nm = it.name || it.item || it.displayName || it.Item || it['Item Name'] || it.title || it.label || '';
+      return String(nm || '').trim();
+    }
 
     if (bulkDel) {
       bulkDel.addEventListener('click', function () {
@@ -861,7 +856,7 @@
               if (typeof window.parent.AppCache.invalidate === 'function') window.parent.AppCache.invalidate('gear-import');
               if (typeof window.parent.AppCache.clear === 'function') window.parent.AppCache.clear('getGearLibraryFull');
             }
-          } catch (_) {}
+          } catch (_) { }
 
           // 4. Resolve API instance & extract item names
           var api = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') ? window.API : (typeof window !== 'undefined' && window.parent && window.parent.API && typeof window.parent.API.rpc === 'function' ? window.parent.API : null);
@@ -1075,7 +1070,7 @@
     var tempVal = item.bestForTemp ? (TEMP_LABELS[item.bestForTemp] || item.bestForTemp) : '';
     var actVal = item.bestForActivity ? (ACT_LABELS[item.bestForActivity] || item.bestForActivity) : '';
     var hasSpec = !!((item.bestForTemp && item.bestForTemp !== 'any') ||
-                     (item.bestForActivity && item.bestForActivity !== 'any'));
+      (item.bestForActivity && item.bestForActivity !== 'any'));
     // Tags: stored as an array, or as a ';'/','-separated string (CSV export).
     // Falsy entries are filtered in BOTH shapes so a stray '' never renders
     // an empty chip.
@@ -1097,38 +1092,38 @@
 
     var html = '<div class="sp-detail-wrap">'
       + '<div class="sp-detail-hero">'
-      +   '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
-      +   '<div>'
-      +     '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
-      +     '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(item.category || 'Other')) + '</strong></div>'
-      +   '</div>'
+      + '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
+      + '<div>'
+      + '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
+      + '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(item.category || 'Other')) + '</strong></div>'
+      + '</div>'
       + '</div>'
       + '<div class="sp-detail-body">'
-      +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val">' + formattedWeight + '</div></div>'
-      +     '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
-      +   '</div>'
-      +   '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>🖼️ Image</label><div class="val">' + imageVal + '</div></div>'
-      +     '<div class="sp-detail-cell"><label>🔗 Product Link</label><div class="val">' + (urlVal ? '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer">Open product page ↗</a>' : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>') + '</div></div>'
-      +   '</div>'
+      + '<div class="sp-detail-row">'
+      + '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val">' + formattedWeight + '</div></div>'
+      + '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
+      + '</div>'
+      + '<div class="sp-detail-row">'
+      + '<div class="sp-detail-cell"><label>🖼️ Image</label><div class="val">' + imageVal + '</div></div>'
+      + '<div class="sp-detail-cell"><label>🔗 Product Link</label><div class="val">' + (urlVal ? '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer">Open product page ↗</a>' : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>') + '</div></div>'
+      + '</div>'
       // Best-for-temp + activity — mirrors the Add Gear dialog advanced specs
-      +   (hasSpec ? '<div class="sp-detail-row">'
-      +     '<div class="sp-detail-cell"><label>🌡️ Best For Temp</label><div class="val">' + _esc(tempVal || '—') + '</div></div>'
-      +     '<div class="sp-detail-cell"><label>🏃 Best For Activity</label><div class="val">' + _esc(actVal || '—') + '</div></div>'
-      +   '</div>' : '')
-      +   tagsHtml
-      +   (descVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
-      +   (notesVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
-      +   '<div class="sp-detail-actions">'
-      +     '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
-      +     '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'
-      +   '</div>'
-      +   '<div class="sp-detail-links">'
-      +     '<button type="button" class="sp-detail-link" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
-      +     '<button type="button" class="sp-detail-link" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
-      +     '<button type="button" class="sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate Item</button>'
-      +   '</div>'
+      + (hasSpec ? '<div class="sp-detail-row">'
+        + '<div class="sp-detail-cell"><label>🌡️ Best For Temp</label><div class="val">' + _esc(tempVal || '—') + '</div></div>'
+        + '<div class="sp-detail-cell"><label>🏃 Best For Activity</label><div class="val">' + _esc(actVal || '—') + '</div></div>'
+        + '</div>' : '')
+      + tagsHtml
+      + (descVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
+      + (notesVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
+      + '<div class="sp-detail-actions">'
+      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'
+      + '</div>'
+      + '<div class="sp-detail-links">'
+      + '<button type="button" class="sp-detail-link" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
+      + '<button type="button" class="sp-detail-link" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
+      + '<button type="button" class="sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate Item</button>'
+      + '</div>'
       + '</div></div>';
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: _catIcon(item.category), props: { html: html } });
@@ -1183,7 +1178,7 @@
             if (typeof window.parent.AppCache.invalidate === 'function') window.parent.AppCache.invalidate('gear-import');
             if (typeof window.parent.AppCache.clear === 'function') window.parent.AppCache.clear('getGearLibraryFull');
           }
-        } catch (_) {}
+        } catch (_) { }
 
         var finishDelete = function () {
           if (window.globalRightInspector) window.globalRightInspector.close();
@@ -1244,7 +1239,7 @@
       delete dup.id;
       delete dup._id;
       dup.name = (dup.name || dup.displayName || 'Item') + ' (Copy)';
-      
+
       items.push(dup);
       window.cachedGearItems = items;
       try {
@@ -1252,7 +1247,7 @@
           window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
           window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
         }
-      } catch (_) {}
+      } catch (_) { }
       _notifyGearChanged();
       if (window.GearRepository && typeof window.GearRepository.createItem === 'function') {
         window.GearRepository.createItem(dup);
@@ -1262,9 +1257,9 @@
         // 'saveGearItem' is NOT an allowlisted RPC — it rejected silently and
         // the copy resurrected on the next server fetch. addGearItemServer is
         // the allowlisted write and mirrors into the sheets Master Gear.
-        window.API.rpc('addGearItemServer', dup).catch(function () {});
+        window.API.rpc('addGearItemServer', dup).catch(function () { });
       }
-      
+
       var slotEl = window.GearClosetPanel && window.GearClosetPanel._slotEl;
       if (slotEl) {
         slotEl._gearFetched = true;
@@ -1293,7 +1288,7 @@
             window.globalShowToast('"' + item.name + '" is already in Current Trip', 'info');
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     };
 
     window.globalViewGearInOptimizerFromDetail = function (idx) {

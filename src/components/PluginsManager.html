@@ -153,6 +153,31 @@
   }
   window.globalSyncUserPreferences = globalSyncUserPreferences;
 
+  /**
+   * One-time seed migration (Discovery plugin split, 2026-08): the retired
+   * `inspiration` plugin's surfaces (Inspiration Card widget + its config
+   * panel) moved under the new `discovery` plugin. Copy the user's stored
+   * `plugin_inspiration` toggle into `plugin_discovery` so a user who
+   * explicitly disabled the Inspiration Card keeps it off — never silently
+   * renames a user data key (AGENTS.md §4.3). Idempotent: only writes when
+   * the new key is absent. Called from globalApplyPlugins (runs on boot AND
+   * after globalSyncUserPreferences writes server keys, so a server-side
+   * `plugin_inspiration` value is propagated to the new key on boot).
+   * Exported as window._seedDiscoveryFromInspiration for the migration test.
+   */
+  window._seedDiscoveryFromInspiration = function () {
+    try {
+      if (localStorage.getItem('plugin_discovery') === null && localStorage.getItem('plugin_inspiration') !== null) {
+        localStorage.setItem('plugin_discovery', localStorage.getItem('plugin_inspiration'));
+      }
+    } catch (_) { /* best-effort — storage may be unavailable */ }
+  };
+  function _seedDiscoveryFromInspiration() {
+    if (typeof window._seedDiscoveryFromInspiration === 'function') {
+      try { window._seedDiscoveryFromInspiration(); } catch (_) { /* best-effort */ }
+    }
+  }
+
   // Resolve whether a plugin and all of its declared dependencies are
   // effectively enabled. This is defined before globalApplyPlugins so early
   // boot callers can safely use the same gate as the rail and widget gallery.
@@ -191,7 +216,8 @@
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';
-    const inspiration = localStorage.getItem('plugin_inspiration') !== 'false';
+    _seedDiscoveryFromInspiration();
+    const discovery = localStorage.getItem('plugin_discovery') !== 'false';
     const trends = localStorage.getItem('plugin_trends') !== 'false';
     const insights = localStorage.getItem('plugin_insights') !== 'false';
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
@@ -281,7 +307,7 @@
     const inspCard = document.getElementById('inspiration-card-placeholder') || document.getElementById('inspiration-slot');
     if (inspCard) {
       const parentCard = inspCard.closest('.featured-inspiration-card') || inspCard;
-      parentCard.style.display = (inspiration && userIsPro) ? 'block' : 'none';
+      parentCard.style.display = (discovery && userIsPro) ? 'block' : 'none';
     }
 
     const actOpts = document.getElementById('activity-opts');

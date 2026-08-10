@@ -54,7 +54,8 @@
     label: 'Inspiration Card', icon: '✨', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.',
-    pluginId: 'inspiration'
+    // Discovery absorbed the retired Inspiration plugin (2026-08).
+    pluginId: 'discovery'
   });
 
   WR.registerMeta('Tips', {

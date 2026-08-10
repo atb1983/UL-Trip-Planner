@@ -61,7 +61,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       if (g) _groupField = g;
       var t = localStorage.getItem(STORAGE_PREFIX + 'tab');
       if (t === 'clothing' || t === 'sleep') _activeTab = t;
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function _saveViewState() {
@@ -71,7 +71,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       localStorage.setItem(STORAGE_PREFIX + 'sort', JSON.stringify({ field: _sortField, dir: _sortDir }));
       localStorage.setItem(STORAGE_PREFIX + 'group', _groupField);
       localStorage.setItem(STORAGE_PREFIX + 'tab', _activeTab);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   _loadState();
@@ -105,15 +105,17 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   }
 
   function _readWeatherContext() {
-    var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '--',
-                tempHigh: null, tempLow: null, rain: null, hasLive: false };
+    var ctx = {
+      dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '--',
+      tempHigh: null, tempLow: null, rain: null, hasLive: false
+    };
     try {
       if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
         var draft = null;
         try {
           var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
           if (raw) draft = JSON.parse(raw);
-        } catch (_) {}
+        } catch (_) { }
         var origin = (draft && draft.origin) || '';
         var source = (draft && draft.forecastSource) || 'live';
         var wData = window.__tdWeatherService.getWeatherData(origin, false, source);
@@ -135,7 +137,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
           }
         }
       }
-    } catch (_) {}
+    } catch (_) { }
     return ctx;
   }
 
@@ -160,14 +162,14 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   // ═══ Visual mappings ════════════════════════════════════════════════════
 
   var TEMP_COLORS = {
-    'gt18':  { bg: 'rgba(251,191,36,0.10)', border: 'rgba(251,191,36,0.18)', color: 'var(--gop-gt18, #fcd34d)', cls: 'gt18' },
-    'r15':   { bg: 'rgba(251,191,36,0.08)', border: 'rgba(251,191,36,0.15)', color: 'var(--gop-r15, #fbbf24)', cls: 'gt18' },
-    'r12':   { bg: 'rgba(52,211,153,0.10)', border: 'rgba(52,211,153,0.18)', color: 'var(--gop-r12, #34d399)', cls: 'r8' },
-    'r8':    { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: 'var(--gop-r8, #67e8f9)', cls: 'r8' },
-    'r5':    { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: 'var(--gop-r8, #67e8f9)', cls: 'r8' },
-    'r2':    { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: 'var(--gop-r2, #c4b5fd)', cls: 'r2' },
-    'r0':    { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: 'var(--gop-r2, #c4b5fd)', cls: 'r2' },
-    'lt0':   { bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.18)', color: 'var(--gop-lt0, #fca5a5)', cls: 'lt0' }
+    'gt18': { bg: 'rgba(251,191,36,0.10)', border: 'rgba(251,191,36,0.18)', color: 'var(--gop-gt18, #fcd34d)', cls: 'gt18' },
+    'r15': { bg: 'rgba(251,191,36,0.08)', border: 'rgba(251,191,36,0.15)', color: 'var(--gop-r15, #fbbf24)', cls: 'gt18' },
+    'r12': { bg: 'rgba(52,211,153,0.10)', border: 'rgba(52,211,153,0.18)', color: 'var(--gop-r12, #34d399)', cls: 'r8' },
+    'r8': { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: 'var(--gop-r8, #67e8f9)', cls: 'r8' },
+    'r5': { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: 'var(--gop-r8, #67e8f9)', cls: 'r8' },
+    'r2': { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: 'var(--gop-r2, #c4b5fd)', cls: 'r2' },
+    'r0': { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: 'var(--gop-r2, #c4b5fd)', cls: 'r2' },
+    'lt0': { bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.18)', color: 'var(--gop-lt0, #fca5a5)', cls: 'lt0' }
   };
 
   function _tempBadgeCls(tempLabel) {
@@ -408,13 +410,13 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     return '<div class="gop-wx-bar">' +
       '<span class="gop-wx-ico">🌡️</span>' +
       '<span class="gop-wx-txt">' +
-        '<strong>Weather-driven rules</strong> — Live forecast matches rules below.' +
+      '<strong>Weather-driven rules</strong> — Live forecast matches rules below.' +
       '</span>' +
       '<div class="gop-wx-pills">' +
-        '<div class="gop-wx-pill"><span class="gop-wp-l">🌡 Day</span><span class="gop-wp-v">' + _esc(_weatherCtx.dayTemp || '--') + '</span></div>' +
-        '<div class="gop-wx-pill"><span class="gop-wp-l">🌙 Night</span><span class="gop-wp-v' + nightClass + '">' + _esc(_weatherCtx.nightTemp || '--') + '</span></div>' +
-        '<div class="gop-wx-pill"><span class="gop-wp-l">💨 Wind</span><span class="gop-wp-v">' + _esc(_weatherCtx.wind || '--') + '</span></div>' +
-        '<div class="gop-wx-pill"><span class="gop-wp-l">🌧 Precip</span><span class="gop-wp-v' + precipClass + '">' + _esc(_weatherCtx.precip || '--') + '</span></div>' +
+      '<div class="gop-wx-pill"><span class="gop-wp-l">🌡 Day</span><span class="gop-wp-v">' + _esc(_weatherCtx.dayTemp || '--') + '</span></div>' +
+      '<div class="gop-wx-pill"><span class="gop-wp-l">🌙 Night</span><span class="gop-wp-v' + nightClass + '">' + _esc(_weatherCtx.nightTemp || '--') + '</span></div>' +
+      '<div class="gop-wx-pill"><span class="gop-wp-l">💨 Wind</span><span class="gop-wp-v">' + _esc(_weatherCtx.wind || '--') + '</span></div>' +
+      '<div class="gop-wx-pill"><span class="gop-wp-l">🌧 Precip</span><span class="gop-wp-v' + precipClass + '">' + _esc(_weatherCtx.precip || '--') + '</span></div>' +
       '</div>' +
       '</div>';
   }
@@ -424,13 +426,13 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       '<div class="gop-es-ico">' + (isSleep ? '🛌' : '🧥') + '</div>' +
       '<div class="gop-es-title">' + (isSleep ? 'No sleep system rules yet' : 'No clothing rules yet') + '</div>' +
       '<div class="gop-es-desc">' +
-        (isSleep
-          ? 'Sleep system rules map temperature ranges to recommended sleeping pads, tents, bags, and accessories.'
-          : 'Clothing rules recommend specific layers based on temperature, activity, and loadout mode.') +
+      (isSleep
+        ? 'Sleep system rules map temperature ranges to recommended sleeping pads, tents, bags, and accessories.'
+        : 'Clothing rules recommend specific layers based on temperature, activity, and loadout mode.') +
       '</div>' +
       '<div class="gop-es-actions">' +
-        '<button class="gop-es-btn gop-es-btn-primary" data-gop-add-rule="' + (isSleep ? 'sleep' : 'clothing') + '">➕ Create First Rule</button>' +
-        '<button class="gop-es-btn" data-gop-import-defaults="' + (isSleep ? 'sleep' : 'clothing') + '">📥 Import Defaults</button>' +
+      '<button class="gop-es-btn gop-es-btn-primary" data-gop-add-rule="' + (isSleep ? 'sleep' : 'clothing') + '">➕ Create First Rule</button>' +
+      '<button class="gop-es-btn" data-gop-import-defaults="' + (isSleep ? 'sleep' : 'clothing') + '">📥 Import Defaults</button>' +
       '</div></div>';
   }
 
@@ -439,8 +441,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     return '<div class="gop-bulk-bar' + (count > 0 ? ' gop-bulk-visible' : '') + '" id="gop-bulk-bar">' +
       '<span class="gop-bulk-count" id="gop-bulk-count">' + count + ' selected</span>' +
       '<div class="gop-bulk-actions">' +
-        '<button class="gop-bulk-btn gop-bulk-delete" id="gop-bulk-delete">🗑 Delete</button>' +
-        '<button class="gop-bulk-btn gop-bulk-cancel" id="gop-bulk-cancel">Cancel</button>' +
+      '<button class="gop-bulk-btn gop-bulk-delete" id="gop-bulk-delete">🗑 Delete</button>' +
+      '<button class="gop-bulk-btn gop-bulk-cancel" id="gop-bulk-cancel">Cancel</button>' +
       '</div></div>';
   }
 
@@ -460,22 +462,22 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // Header
     html += '<div style="padding:16px 16px 10px;">' +
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
-        '<div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(59,130,246,0.12));border:1px solid rgba(6,182,212,0.30);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚙️</div>' +
-        '<div>' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">Gear Logic &amp; Rules</div>' +
-          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Temperature-based recommendations</div>' +
-        '</div>' +
+      '<div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(59,130,246,0.12));border:1px solid rgba(6,182,212,0.30);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚙️</div>' +
+      '<div>' +
+      '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">Gear Logic &amp; Rules</div>' +
+      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Temperature-based recommendations</div>' +
+      '</div>' +
       '</div>' +
       '</div>';
 
     // Mini stats
     html += '<div style="padding:0 16px 12px;"><div style="display:flex;gap:8px;">' +
       '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
-        '<div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + cTotal + '</div>' +
-        '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🧥 Clothing</div></div>' +
+      '<div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + cTotal + '</div>' +
+      '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🧥 Clothing</div></div>' +
       '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
-        '<div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + sTotal + '</div>' +
-        '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🛌 Sleep</div></div>' +
+      '<div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + sTotal + '</div>' +
+      '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🛌 Sleep</div></div>' +
       '</div></div>';
 
     // Weather mini-bar
@@ -484,12 +486,12 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         '<span>🌡️</span>' +
         '<span style="font-weight:700;color:var(--text-primary,#f8fafc);">' + _esc(_weatherCtx.nightTemp) + ' night</span>' +
         '<span style="margin-left:auto;font-weight:600;color:var(--accent,#06b6d4);">' +
-          (function () {
-            var m = 0;
-            for (var ci = 0; ci < _clothingRules.length; ci++) { if (_matchesWeather(_clothingRules[ci])) m++; }
-            for (var si = 0; si < _sleepRules.length; si++) { if (_matchesWeather(_sleepRules[si])) m++; }
-            return m + ' rules match';
-          })() +
+        (function () {
+          var m = 0;
+          for (var ci = 0; ci < _clothingRules.length; ci++) { if (_matchesWeather(_clothingRules[ci])) m++; }
+          for (var si = 0; si < _sleepRules.length; si++) { if (_matchesWeather(_sleepRules[si])) m++; }
+          return m + ' rules match';
+        })() +
         '</span>' +
         '</div></div>';
     }
@@ -537,17 +539,17 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       html += '<div class="gop-hero">' +
         '<div class="gop-hero-ico" aria-hidden="true">⚙️</div>' +
         '<div class="gop-hero-body">' +
-          '<div class="gop-hero-title">Gear Logic &amp; Rules Engine</div>' +
-          '<div class="gop-hero-stats">' +
-            '<span>🧥 <strong class="gop-hero-accent">' + cTotal + '</strong> Clothing rules</span>' +
-            '<span>🛌 <strong>' + sTotal + '</strong> Sleep rules</span>' +
-            (_weatherCtx && _weatherCtx.hasLive ? '<span>🎯 <strong class="gop-hero-warning">' + gopMatchCount + '</strong> match forecast</span>' : '') +
-          '</div>' +
+        '<div class="gop-hero-title">Gear Logic &amp; Rules Engine</div>' +
+        '<div class="gop-hero-stats">' +
+        '<span>🧥 <strong class="gop-hero-accent">' + cTotal + '</strong> Clothing rules</span>' +
+        '<span>🛌 <strong>' + sTotal + '</strong> Sleep rules</span>' +
+        (_weatherCtx && _weatherCtx.hasLive ? '<span>🎯 <strong class="gop-hero-warning">' + gopMatchCount + '</strong> match forecast</span>' : '') +
+        '</div>' +
         '</div>' +
         (_weatherCtx && _weatherCtx.hasLive
           ? '<div class="gop-hero-pills"><div class="gop-hero-pill"><div class="gop-hero-pill-label">🌙 Night</div><b class="gop-hero-pill-val">' + _esc(_weatherCtx.nightTemp || '--') + '</b></div></div>'
           : '') +
-      '</div>';
+        '</div>';
     }
     // Actions (view toggle + ⋯ menu) — siblings of the hero so the popover
     // never gets clipped. The Table/Grid toggle is the canonical shared
@@ -557,23 +559,23 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       (S && typeof S.buildViewToggle === 'function'
         ? S.buildViewToggle('🃏 Grid', '📋 Table', _viewMode)
         : '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
-            '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">🃏 Grid</button>' +
-            '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">📋 Table</button>' +
-          '</div>') +
+        '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">🃏 Grid</button>' +
+        '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">📋 Table</button>' +
+        '</div>') +
       '<div class="gop-more-wrap">' +
-        '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
-        '<div class="gop-more-menu" id="gop-more-menu">' +
-          '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import CSV</button>' +
-          '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export CSV</button>' +
-          '<div class="gop-more-sep"></div>' +
-          '<label style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
-          '<input type="checkbox" class="gop-ov-clear" style="accent-color:var(--accent,#06b6d4);">' +
-          'Remove existing data first' +
-          '</label>' +
-          '<div class="gop-more-sep"></div>' +
-          '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
-          '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
-        '</div>' +
+      '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
+      '<div class="gop-more-menu" id="gop-more-menu">' +
+      '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import Data</button>' +
+      '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export Data</button>' +
+      '<div class="gop-more-sep"></div>' +
+      '<label style="display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
+      '<input type="checkbox" class="gop-ov-clear" style="accent-color:var(--accent,#06b6d4);">' +
+      'Remove existing data first' +
+      '</label>' +
+      '<div class="gop-more-sep"></div>' +
+      '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
+      '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
+      '</div>' +
       '</div>' +
       '</div>';
     html += '</div>'; // .gop-hero-zone
@@ -581,9 +583,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // Tabs
     html += '<div class="gop-tab-bar">' +
       '<button class="gop-tab' + (_activeTab === 'clothing' ? ' gop-tab-active' : '') + '" data-gop-tab="clothing">' +
-        '<span class="gop-tb-ico">🧥</span>Clothing &amp; Activities<span class="gop-tb-cnt">' + cTotal + '</span></button>' +
+      '<span class="gop-tb-ico">🧥</span>Clothing &amp; Activities<span class="gop-tb-cnt">' + cTotal + '</span></button>' +
       '<button class="gop-tab' + (_activeTab === 'sleep' ? ' gop-tab-active' : '') + '" data-gop-tab="sleep">' +
-        '<span class="gop-tb-ico">🛌</span>Sleep System<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
+      '<span class="gop-tb-ico">🛌</span>Sleep System<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
       '</div>';
 
     // Weather bar
@@ -594,19 +596,19 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     var filtered = _filterAndSort(isSleep);
     html += '<div class="gop-toolbar">' +
       '<div class="gop-tb-left">' +
-        (!isSleep ? '<button class="gop-fl-drop' + (_activeActivity !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-activity">Activity<span class="gop-fl-arrow">▾</span></button>' : '') +
-        '<button class="gop-fl-drop' + (_activeMode !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-mode">Mode<span class="gop-fl-arrow">▾</span></button>' +
-        '<button class="gop-sg-pill' + (_groupField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-group="temp">Group: Temp</button>' +
-        (!isSleep ? '<button class="gop-sg-pill' + (_groupField === 'activity' ? ' gop-sg-active' : '') + '" data-gop-group="activity">Group: Activity</button>' : '') +
-        '<button class="gop-sg-pill' + (_groupField === 'mode' ? ' gop-sg-active' : '') + '" data-gop-group="mode">Group: Mode</button>' +
-        (_groupField ? '<button class="gop-sg-pill" data-gop-group="">✕ Clear</button>' : '') +
+      (!isSleep ? '<button class="gop-fl-drop' + (_activeActivity !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-activity">Activity<span class="gop-fl-arrow">▾</span></button>' : '') +
+      '<button class="gop-fl-drop' + (_activeMode !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-mode">Mode<span class="gop-fl-arrow">▾</span></button>' +
+      '<button class="gop-sg-pill' + (_groupField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-group="temp">Group: Temp</button>' +
+      (!isSleep ? '<button class="gop-sg-pill' + (_groupField === 'activity' ? ' gop-sg-active' : '') + '" data-gop-group="activity">Group: Activity</button>' : '') +
+      '<button class="gop-sg-pill' + (_groupField === 'mode' ? ' gop-sg-active' : '') + '" data-gop-group="mode">Group: Mode</button>' +
+      (_groupField ? '<button class="gop-sg-pill" data-gop-group="">✕ Clear</button>' : '') +
       '</div>' +
       '<div class="gop-tb-right">' +
-        '<button class="gop-select-all-btn" id="gop-select-all">' +
-          (Object.keys(_selectedKeys).filter(function (k) { return _filterAndSort(isSleep).some(function (r) { return r.key === k; }); }).length > 0
-            ? 'Deselect All' : 'Select All') +
-        '</button>' +
-        '<span class="gop-sg-pill' + (_sortField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-sort="temp">Sort: Temp<span class="gop-sg-arr">' + (_sortField === 'temp' ? (_sortDir === 'asc' ? '↑' : '↓') : '') + '</span></span>' +
+      '<button class="gop-select-all-btn" id="gop-select-all">' +
+      (Object.keys(_selectedKeys).filter(function (k) { return _filterAndSort(isSleep).some(function (r) { return r.key === k; }); }).length > 0
+        ? 'Deselect All' : 'Select All') +
+      '</button>' +
+      '<span class="gop-sg-pill' + (_sortField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-sort="temp">Sort: Temp<span class="gop-sg-arr">' + (_sortField === 'temp' ? (_sortDir === 'asc' ? '↑' : '↓') : '') + '</span></span>' +
       '</div>' +
       '</div>';
 
@@ -682,10 +684,10 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // the rail subscribes to gear:updated and re-syncs its badge.
     var count = 0;
     if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
-      try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) {}
+      try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) { }
     }
     if (typeof window !== 'undefined' && window.globalAppEventBus &&
-        typeof window.globalAppEventBus.emit === 'function') {
+      typeof window.globalAppEventBus.emit === 'function') {
       try {
         window.globalAppEventBus.emit('gear:updated', { tabId: 'gear-optimizer', count: count });
       } catch (_) { /* best-effort */ }
@@ -694,7 +696,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // notification so store subscribers (dashboard GearCloset/Gear widgets,
     // inspector GearFull) refresh without knowing about the bus.
     if (typeof window !== 'undefined' && window.appDataStore &&
-        typeof window.appDataStore.notify === 'function') {
+      typeof window.appDataStore.notify === 'function') {
       try { window.appDataStore.notify('gear'); } catch (_) { /* best-effort */ }
     }
   }
@@ -780,7 +782,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         window.API.rpc('deleteLogicRule', section, keys[i]).then(onDone).catch(function () { onDone(); });
       } else {
         // Use the existing global function
-        try { window.globalDeleteLogicRuleRow(section, keys[i]); } catch (_) {}
+        try { window.globalDeleteLogicRuleRow(section, keys[i]); } catch (_) { }
         onDone();
       }
     }
@@ -1205,7 +1207,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     }
 
     // Phase 137: reset-override handler retired — edits apply directly to rule rows.
-  // (Formerly resetBtns handler for globalResetCellFromRule)
+    // (Formerly resetBtns handler for globalResetCellFromRule)
 
     // ── Helper: open a rule preview from in-memory cache ─────────
     //    globalShowRowPreview relies on old DOM rows (logic-row-{key})
@@ -1228,8 +1230,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
       // Resolve globalShowGearPreview across realms.
       var previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview)
-                    || (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview)
-                    || null;
+        || (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview)
+        || null;
       if (!previewFn) {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('Gear preview not available. Try refreshing the page.');
@@ -1539,10 +1541,10 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       _injectCss();
       slotEl.innerHTML =
         '<div class="gop-root"><div class="sheet-condensed">' +
-          '<div style="display:flex;align-items:center;justify-content:center;padding:40px 20px;flex-direction:column;color:var(--text-tertiary,#64748b);">' +
-            '<div style="font-size:32px;margin-bottom:10px;animation:gop-spin 1s linear infinite;">⚙️</div>' +
-            '<div style="font-size:11px;font-weight:700;">Loading rules from server...</div>' +
-          '</div>' +
+        '<div style="display:flex;align-items:center;justify-content:center;padding:40px 20px;flex-direction:column;color:var(--text-tertiary,#64748b);">' +
+        '<div style="font-size:32px;margin-bottom:10px;animation:gop-spin 1s linear infinite;">⚙️</div>' +
+        '<div style="font-size:11px;font-weight:700;">Loading rules from server...</div>' +
+        '</div>' +
         '</div></div>';
     }
 

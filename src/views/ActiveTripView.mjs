@@ -81,7 +81,6 @@ var AT_HERO_TEMPLATE = `
         <div class="wx-warn" id="at-hero-wx-warn"></div>
       </div>
     </div>
-    <span class="ha-badge live"><span class="dot"></span> Live</span>
     <span class="ha-badge" data-bind="at-hero-chip-day">⏱ Day --</span>
     <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
       <span class="ha-score-val" data-bind="at-ov-score-value">--</span>
@@ -94,12 +93,19 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Row 2: Compact stat badges (location · distance · duration · elevation).
-       Badge order mirrors the Trip Designer's hero chips + trip-preview
-       sentence (origin → distance → duration), so info reads consistently
-       across views. Empty stats are hidden entirely (no "--" badges). -->
+  <!-- Row 2: Compact stat badges (date · activity · crew · intensity ·
+       distance · duration · elevation). Each trip detail is its OWN pill
+       (user request) instead of one combined sub-line. Badge order mirrors
+       the Trip Designer's hero chips; empty stats are hidden entirely
+       (no "--" badges). -->
   <div class="ha-row2">
-    <span class="ha-sm ha-stat" data-stat="location"><span class="ico">📍</span><span class="vl" data-bind="at-hero-sub">Loading trip state…</span></span>
+    <span class="ha-sm ha-stat" data-stat="date" hidden><span class="ico">📅</span><span class="vl" data-bind="at-hero-date">--</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="activity" hidden><span class="ico">🏔️</span><span class="vl" data-bind="at-hero-activity">--</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="crew" hidden><span class="ico">👤</span><span class="vl" data-bind="at-hero-crew">--</span></span>
+    <span class="ha-sep" aria-hidden="true">·</span>
+    <span class="ha-sm ha-stat" data-stat="intensity" hidden><span class="ico">⚡</span><span class="vl" data-bind="at-hero-intensity">--</span></span>
     <span class="ha-sep" aria-hidden="true">·</span>
     <span class="ha-sm ha-stat" data-stat="distance" hidden><span class="ico">📏</span><span class="vl" data-bind="at-hero-distance">--</span></span>
     <span class="ha-sep" aria-hidden="true">·</span>
@@ -2825,30 +2831,50 @@ function atHydrateHeaderFromDraft(canvas) {
     if (raw) draft = JSON.parse(raw);
   } catch (_) {}
   const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
-  const subEl = canvas.querySelector('[data-bind="at-hero-sub"]');
   if (draft && draft.origin) {
-    if (titleEl) titleEl.textContent = (draft.destination
-      ? (draft.origin + ' → ' + draft.destination)
-      : draft.origin + ' · Active Trip');
-    if (subEl) {
-      const pieces = [];
-      if (draft.startDate) pieces.push('📅 ' + atFormatDate(draft.startDate));
-      if (draft.activity) {
-        var activityPiece = draft.activity === 'custom'
-          ? ((typeof tdExtractCustomEmoji === 'function'
-                ? tdExtractCustomEmoji(draft.customActivityName)
-                : '✏️') + ' ' + (draft.customActivityName || 'Custom activity'))
-          : '🏔️ ' + draft.activity;
-        pieces.push(activityPiece);
-      }
-      if (draft.crew) pieces.push('👤 ' + draft.crew);
-      if (draft.intensity) pieces.push('⚡ ' + draft.intensity);
-      subEl.textContent = pieces.join('  ·  ') || 'Trip deployed · awaiting Day 0';
+    // Hero title: prefer the user's trip name (the designer seeds a generic
+    // 'Outing' placeholder that is NOT a real name). Fall back to the
+    // friendly origin → destination — atFormatLocation shortens/resolves
+    // raw pasted coordinates so they never leak into the title.
+    var tripName = String(draft.tripName || '').trim();
+    var toLoc = (draft.destinationName || draft.destination || '');
+    if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
+    var heroTitle = '';
+    if (tripName && tripName !== 'Outing') {
+      heroTitle = toLoc ? (tripName + ' → ' + toLoc) : tripName;
+    } else {
+      var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
+      heroTitle = toLoc ? (fromLoc + ' → ' + toLoc) : (fromLoc + ' · Active Trip');
     }
+    if (titleEl) titleEl.textContent = heroTitle || 'Trip Active';
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
-    if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';
   }
+  // Row-2 individual stat badges (user request): date · activity · crew ·
+  // intensity — each its own pill, shown ONLY when the draft carries a real
+  // value (no empty "--" pills, same contract as distance/duration below).
+  atHydrateHeroStat(canvas, 'date', draft && draft.startDate ? atFormatDate(draft.startDate) : '');
+  var actLabel = '';
+  var actEmoji = '🏔️';
+  if (draft && draft.activity) {
+    if (draft.activity === 'custom') {
+      actLabel = draft.customActivityName || 'Custom activity';
+      actEmoji = (typeof tdExtractCustomEmoji === 'function' && tdExtractCustomEmoji(draft.customActivityName)) || '✏️';
+    } else {
+      actLabel = String(draft.activity);
+    }
+  }
+  atHydrateHeroStat(canvas, 'activity', actLabel);
+  if (actLabel) {
+    try {
+      var actIco = canvas.querySelector('.ha-stat[data-stat="activity"] .ico');
+      if (actIco && actIco.textContent !== undefined) actIco.textContent = actEmoji;
+    } catch (_) { /* cosmetic — keep the default 🏔️ icon */ }
+  }
+  atHydrateHeroStat(canvas, 'crew', draft && draft.crew ? String(draft.crew) : '');
+  var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
+  atHydrateHeroStat(canvas, 'intensity', intensityVal
+    ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
   // Rich hero weather block (condition icon + hi/lo temps + summary +
   // warning chips). Uses live weather when available; falls back to the
   // intensity heuristic otherwise.

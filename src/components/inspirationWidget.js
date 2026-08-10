@@ -429,7 +429,7 @@
         ? payload.pluginIds
         : [payload && (payload.pluginId || payload.id)];
       const hasRelevantPlugin = ids.some(function (id) {
-        return id === 'celestial' || id === 'locations' || id === 'inspiration';
+        return id === 'celestial' || id === 'locations' || id === 'discovery';
       });
       if (!hasRelevantPlugin) return;
       // Enabling a source must fetch fresh data rather than treating data
@@ -437,7 +437,7 @@
       // prevents stale favourites/nearby data from leaking after a toggle.
       _inspirationInvalidatePluginCaches(ids);
       if (typeof window.globalRefreshInspiration === 'function' &&
-          _inspirationIsPluginEnabled('inspiration')) {
+          _inspirationIsPluginEnabled('discovery')) {
         window.globalRefreshInspiration();
       }
     });

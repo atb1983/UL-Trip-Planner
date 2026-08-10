@@ -450,7 +450,8 @@ var WIDGET_PLUGIN_MAP = {
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
-  'slot-inspiration': 'inspiration',
+  // The Inspiration widget moved under the Discovery plugin (2026-08).
+  'slot-inspiration': 'discovery',
   'slot-tips': 'tips',
   'slot-history': 'history',
   'slot-support': 'system',
@@ -473,7 +474,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
   'LifetimeStats': 'lifetime',
-  'Inspiration': 'inspiration',
+  'Inspiration': 'discovery',
   'Tips': 'tips',
   'TripHistory': 'history',
   'Support': 'system',

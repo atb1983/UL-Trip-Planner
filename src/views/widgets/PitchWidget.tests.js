@@ -1,0 +1,210 @@
+/**
+ * PitchWidget.tests.js — Pitch Guide overview card tests.
+ *
+ * Coverage:
+ *   1. Source check.
+ *   2. Mount renders card markup.
+ *   3. Demo/API-key strategy: missing weather key → "Demo data" badge + CTA.
+ *   4. Demo/API-key strategy: no live data → "Limited data" badge.
+ *   5. Demo/API-key strategy: live weather keeps the quality-grade badge.
+ *   6. Unmount clears slot.
+ *
+ * Run:    node src/views/widgets/PitchWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchWidget.mjs'), 'utf8');
+// PitchWidget calls window.BaseWidget.header/container at mount time, so the
+// real BaseWidget must be loaded into the sandbox first (mirrors the app's
+// include order).
+const baseWidgetSrc = fs.readFileSync(path.join(WIDGET_DIR, 'BaseWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _textByFingerprint: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    querySelector(selector) {
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
+      const idMatch = /^#([\w-]+)$/.exec(selector);
+      if (idMatch) {
+        const id = idMatch[1];
+        if (this._innerHTML.indexOf('id="' + id + '"') === -1) return null;
+        return this._mkNode('#' + id);
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      const single = this.querySelector(selector);
+      return single ? [single] : [];
+    },
+    _mkNode(fp) {
+      const self = this;
+      const node = {
+        _text: self._textByFingerprint[fp] || '',
+        set textContent(v) { self._textByFingerprint[fp] = String(v); },
+        get textContent() { return self._textByFingerprint[fp] || ''; },
+        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
+        get innerHTML() { return self._textByFingerprint[fp] || ''; },
+        style: { setProperty: function() {} },
+        addEventListener: function() {},
+        classList: { add() {}, remove() {}, contains() { return false; } },
+        getAttribute() { return null; },
+        setAttribute() {},
+      };
+      return node;
+    },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem() {},
+      removeItem() {},
+    },
+    navigator: { language: 'en-XX' },
+    addEventListener() {},
+    console: console,
+    PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
+    __tdWeatherService: opts.weatherService ? { getWeatherData: opts.weatherService.getWeatherData } : undefined,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {},
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('PitchWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/window\.mountPitchWidget\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountPitchWidget\s*=/.test(mjsSrc), 'unmount attached');
+  });
+
+  await tester.group('mount renders pitch card markup', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('class="widget pitch-widget"') !== -1, 'renders widget container');
+    t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('pw-score-ring') !== -1, 'renders score ring');
+  });
+
+  await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {
+    const sb = buildSandbox({
+      pluginKeyAvailability: { computeStatus: function () { return { available: false }; } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Demo data') !== -1,
+      'badge reads Demo data when the weather key is missing');
+    t.assert(slot._innerHTML.indexOf('role="button"') !== -1 &&
+             slot._innerHTML.indexOf('aria-label="Demo data — add API key"') !== -1,
+      'Demo badge is a keyboard-accessible API-key CTA');
+    t.assert(slot._innerHTML.indexOf('pw-score-ring') !== -1,
+      'demo score still rendered behind the honest badge');
+  });
+
+  await tester.group('demo/API-key strategy: no live data without key status → Limited data', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Limited data') !== -1,
+      'badge reads Limited data when no live weather is available');
+    t.assert(slot._innerHTML.indexOf('Demo data') === -1,
+      'no Demo data CTA label without the key-missing state');
+    t.assert(slot._innerHTML.indexOf('role="button"') === -1,
+      'Limited badge is not a CTA (no key-missing state)');
+    t.assert(slot._innerHTML.indexOf('Preview') !== -1,
+      'score ring label reads Preview instead of a synthetic quality grade');
+  });
+
+  await tester.group('demo/API-key strategy: live weather keeps the grade badge', (t) => {
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5 } }; } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.indexOf('Demo data') === -1 &&
+             slot._innerHTML.indexOf('Limited data') === -1,
+      'live weather keeps the grade badge (not demo labels)');
+    t.assert(slot._innerHTML.indexOf('Excellent') !== -1,
+      'calm live conditions render the Excellent grade');
+  });
+
+  await tester.group('unmount clears the slot', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    t.assert(slot._innerHTML.length > 0, 'precondition');
+    sb.sandbox.window.unmountPitchWidget(slot);
+    t.assert(slot._innerHTML === '', 'slot cleared');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

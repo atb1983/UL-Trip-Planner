@@ -127,7 +127,12 @@
       temp: temp,
       rain: rain,
       moonIllum: moonIllum,
-      locName: locName
+      locName: locName,
+      // Demo/API-key strategy: expose whether live weather actually backed
+      // this data so mount can label the card honestly (mirrors Insights /
+      // Score widgets). Pitch shares Weather's OpenWeather key.
+      hasWeather: !!(wx && wx.current),
+      weather: wx
     };
   }
 
@@ -145,9 +150,12 @@
     return Math.max(15, Math.min(100, Math.round(score)));
   }
 
-  function _renderScoreRing(score) {
+  function _renderScoreRing(score, demoReason) {
     var color = _scoreColor(score);
-    var label = _scoreLabel(score);
+    // In demo/Limited-data modes the synthetic grade would contradict the
+    // honest badge — label the ring "Preview" instead (mirrors the Score
+    // widget's advice override).
+    var label = demoReason ? 'Preview' : _scoreLabel(score);
     var circum = 2 * Math.PI * 24;
     var offset = circum * (1 - score / 100);
 
@@ -231,6 +239,36 @@
     return 'en';
   }
 
+  // ── Demo / API-key strategy (mirrors InsightsWidget / ScoreWidget) ──
+  // The pitch guide is only trustworthy with live weather. When the weather
+  // provider key is missing, the card badge reads "Demo data" and doubles
+  // as the API-key setup CTA; without any live data it reads "Limited
+  // data". Pitch shares Weather's OpenWeather key (GlobalCore PLUGIN_KEYS).
+  function _demoReason(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wData || !wData.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
   function mountPitchWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -240,26 +278,50 @@
     var scoreColor = _scoreColor(score);
     var scoreLabel = _scoreLabel(score);
 
-    // Build header with live score badge
-    var metaHtml = '<span class="w-meta" style="background:' + scoreColor + '20;border:1px solid ' + scoreColor + '40;color:' + scoreColor + ';font-weight:700;">' + scoreLabel + '</span>';
+    // Demo / API-key strategy: the score shown is only real when live
+    // weather backed it. When the provider key is missing (→ "Demo data"
+    // CTA) or no live data came back (→ "Limited data"), flip the badges
+    // to honest amber labels; the header badge becomes the setup entry point.
+    // Explicit `=== false` so a host-injected pitchData set that predates the
+    // hasWeather flag is never mislabeled as demo data.
+    var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
+    var badgeTxt = scoreLabel;
+    var badgeBg = scoreColor + '20';
+    var badgeColor = scoreColor;
+    var badgeBorder = scoreColor + '40';
+    var badgeCtaAttrs = '';
+    if (demoReason) {
+      badgeTxt = demoReason === 'api-key' ? 'Demo data' : 'Limited data';
+      badgeBg = 'rgba(245,158,11,0.15)';
+      badgeColor = '#fbbf24';
+      badgeBorder = 'rgba(245,158,11,0.45)';
+      if (demoReason === 'api-key') {
+        badgeCtaAttrs = ' role="button" tabindex="0" aria-label="Demo data — add API key"';
+      }
+    }
+
+    // Build header with live score badge (Demo/Limited data when the
+    // weather API isn't available — mirrors Insights/Score widgets).
+    var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
     var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
       metaHtml: metaHtml,
       i18nKey: 'widget.title.pitchGuide'
     });
 
-    // Mini preview (collapsed state)
+    // Mini preview (collapsed state) — same honest badge so the collapsed
+    // card never claims a real quality grade without live weather.
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:20px;" aria-hidden="true">🏕️</span>' +
       '<span data-bind="pw-mini-score" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
-      '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + scoreColor + '20;color:' + scoreColor + ';">' + scoreLabel + '</span>' +
+      '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>' +
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
     '</div>';
 
     // Main content
     var bodyHtml = '' +
       '<div class="pw-hero">' +
-        _renderScoreRing(score) +
+        _renderScoreRing(score, demoReason) +
         '<div class="pw-info">' +
           _renderWindBadge(data.windSpeed, data.windDeg, data.windDirName) +
           _renderCondChips(data) +
@@ -274,7 +336,24 @@
         { labelledBy: 'pitch-widget-title' }
       );
 
-
+    // Keyboard-accessible setup CTA (repo a11y baseline — a clickable
+    // element must be operable by keyboard): opens the API-key config.
+    if (demoReason === 'api-key') {
+      var ctaEl = slotEl.querySelector('[data-bind="pw-demo-cta"]');
+      if (ctaEl && typeof ctaEl.addEventListener === 'function') {
+        function openKeys(ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openApiKeys();
+        }
+        ctaEl.addEventListener('click', openKeys);
+        ctaEl.addEventListener('keydown', function (ev) {
+          if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+            if (ev.preventDefault) ev.preventDefault();
+            openKeys(ev);
+          }
+        });
+      }
+    }
   }
 
   function unmountPitchWidget(slotEl) {

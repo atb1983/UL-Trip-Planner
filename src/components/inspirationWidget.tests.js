@@ -74,14 +74,14 @@ function createHarness(pluginState) {
 
 async function run() {
   {
-    const h = createHarness({ inspiration: true, locations: false, celestial: false });
+    const h = createHarness({ discovery: true, locations: false, celestial: false });
     h.win.globalGenerateInspiration(false);
     await Promise.resolve();
     assert.equal(h.calls.length, 0, 'disabled data plugins do not trigger an inspiration RPC');
   }
 
   {
-    const h = createHarness({ inspiration: true, locations: true, celestial: false });
+    const h = createHarness({ discovery: true, locations: true, celestial: false });
     h.win.globalGenerateInspiration(false);
     await Promise.resolve();
     assert.equal(h.calls.length, 1, 'enabled Location Services can trigger an inspiration RPC');
@@ -90,7 +90,7 @@ async function run() {
   }
 
   {
-    const h = createHarness({ inspiration: true, locations: false, celestial: true });
+    const h = createHarness({ discovery: true, locations: false, celestial: true });
     h.win.globalGenerateInspiration(false);
     await Promise.resolve();
     assert.equal(h.calls.length, 1, 'enabled Celestial can trigger an inspiration RPC');
@@ -99,7 +99,7 @@ async function run() {
   }
 
   {
-    const h = createHarness({ inspiration: true, locations: false, celestial: false });
+    const h = createHarness({ discovery: true, locations: false, celestial: false });
     let refreshes = 0;
     h.values.insp_cache_favorites = 'cached-favorites';
     h.values.insp_cache_favorites_timestamp = '123';
@@ -119,7 +119,7 @@ async function run() {
     assert.equal(refreshes, 2, 'relevant plugin toggles refresh inspiration; unrelated plugins do not');
     assert.equal(h.values.insp_cache_astro_v3, undefined, 'Celestial toggle invalidates astronomy cache');
 
-    const eventHarness = createHarness({ inspiration: true, locations: false, celestial: false });
+    const eventHarness = createHarness({ discovery: true, locations: false, celestial: false });
     eventHarness.pluginState.locations = true;
     eventHarness.win.globalAppEventBus.emit('plugin:toggled', { pluginId: 'locations' });
     await Promise.resolve();

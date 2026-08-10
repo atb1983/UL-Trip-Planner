@@ -2134,12 +2134,9 @@ async function runTests() {
     t.assert(condHtml.indexOf('gc-ov-defaults') === -1, 'no load-defaults action in condensed view');
     t.assert(condHtml.indexOf('gc-empty-add') === -1, 'no add button in condensed view');
 
-    // Full view keeps its management toolbar (Add Item + ⋯ menu + the
-    // clear-first import checkbox, which previously only lived in the
-    // condensed popover but is read by the shared import/defaults handlers)
+    // Full view keeps its management toolbar (Add Item + ⋯ menu)
     t.assert(fullHtml.indexOf('id="gc-add-item-full"') !== -1, 'full view keeps the Add Item button');
     t.assert(fullHtml.indexOf('gc-ov-trigger') !== -1, 'full view keeps its ⋯ toolbar menu');
-    t.assert(fullHtml.indexOf('gc-ov-clear') !== -1, 'full view keeps the clear-first import checkbox');
   });
 
   // ─── GearClosetPanel single Import Data entry point (2026-08) ─────

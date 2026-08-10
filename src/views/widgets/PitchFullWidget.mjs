@@ -103,7 +103,12 @@
       moonPhase: moonPhase,
       moonIllum: moonIllum,
       locName: locName,
-      intensity: intensity
+      intensity: intensity,
+      // Demo/API-key strategy: expose whether live weather actually backed
+      // this data so mount can label the panel honestly (mirrors Insights /
+      // Score widgets). Pitch shares Weather's OpenWeather key.
+      hasWeather: !!(wx && wx.current),
+      weather: wx
     };
   }
 
@@ -142,6 +147,58 @@
     if (score >= 65) return 'Good';
     if (score >= 45) return 'Fair';
     return 'Poor';
+  }
+
+  // ─── Demo / API-key strategy (mirrors InsightsFullWidget / ScoreFullWidget) ─
+  // The pitch guide is only trustworthy with live weather. When the weather
+  // provider key is missing (or no live data came back), label the panel
+  // honestly and offer an Add API key CTA that jumps straight to the
+  // API-key configuration (right panel). Pitch shares Weather's OpenWeather
+  // key (GlobalCore PLUGIN_KEYS).
+  function _t(key, fallback) {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      return window.globalT(key) || fallback || key;
+    }
+    return fallback || key;
+  }
+
+  function _demoReason(wData) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
+          typeof window.PluginKeyAvailability.computeStatus === 'function') {
+        var st = window.PluginKeyAvailability.computeStatus('weather');
+        if (st && st.available === false) return 'api-key';
+      }
+    } catch (_) {}
+    if (!wData || !wData.current) return 'unavailable';
+    return null;
+  }
+
+  function _openApiKeys() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('apikeys');
+        return;
+      }
+      if (typeof window !== 'undefined' && window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: 'sec-apikeys' });
+      }
+    } catch (_) {}
+  }
+
+  function _demoBannerHtml(reason) {
+    if (!reason) return '';
+    var msg = reason === 'api-key'
+      ? _t('widget.pitch.demo.apiKey', 'Add an OpenWeather API key to unlock live pitch conditions.')
+      : _t('widget.pitch.demo.unavailable', 'Live weather is unavailable right now. Sample conditions are shown.');
+    var action = reason === 'api-key'
+      ? _t('widget.pitch.demo.action.apiKey', 'Add API key')
+      : '';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);font-size:10px;font-weight:600;color:#fcd34d;">' +
+      '<span>🎭 ' + msg + '</span>' +
+      (action ? '<button type="button" data-wf-demo-action="apikeys" style="flex-shrink:0;padding:4px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#fcd34d;font-size:9px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s;">' + action + '</button>' : '') +
+    '</div>';
   }
 
   // ─── SVG Compass Rose ───────────────────────────────────────────
@@ -353,9 +410,12 @@
   }
 
   // ─── Score Ring ─────────────────────────────────────────────────
-  function _renderScore(score) {
+  function _renderScore(score, demoReason) {
     var color = _scoreColor(score);
-    var label = _scoreLabel(score);
+    // In demo/Limited-data modes the synthetic grade would contradict the
+    // honest banner — label the ring "Preview" instead (mirrors the Score
+    // widget's advice override).
+    var label = demoReason ? 'Preview' : _scoreLabel(score);
     // SVG score ring — conic gradient via stroke-dasharray
     var circumference = 2 * Math.PI * 36;
     var offset = circumference * (1 - score / 100);
@@ -561,7 +621,7 @@
   }
 
   // ─── Assemble full panel HTML ───────────────────────────────────
-  function _buildPanelHtml(d) {
+  function _buildPanelHtml(d, demoReason) {
     var score = _computePitchScore(d);
     var scoreColor = _scoreColor(score);
 
@@ -582,7 +642,7 @@
           _renderCompassRose(d.windDeg, d.windSpeed) +
         '</div>' +
         '<div class="pg-score-col">' +
-          _renderScore(score) +
+          _renderScore(score, demoReason) +
         '</div>' +
       '</div>' +
 
@@ -606,14 +666,35 @@
   function mountPitchFull(slotEl) {
     if (!slotEl) return;
     var body = slotEl.querySelector('#at-insp-pitch-body');
+    var data = _fetchPitchData();
+    // Explicit `=== false` so a host-injected data set that predates the
+    // hasWeather flag is never mislabeled as demo data.
+    var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
+    var html = _buildPanelHtml(data, demoReason);
     if (!body) {
       // Fallback: if the template hasn't been rendered (no wrapper), fill the slot directly
-      var data = _fetchPitchData();
-      slotEl.innerHTML = _buildPanelHtml(data);
-      return;
+      slotEl.innerHTML = html;
+      body = slotEl;
+    } else {
+      body.innerHTML = html;
     }
-    var data = _fetchPitchData();
-    body.innerHTML = _buildPanelHtml(data);
+
+    // Demo / API-key strategy (mirrors InsightsFullWidget / ScoreFullWidget):
+    // when the pitch guide can't use live weather, prepend the honest demo
+    // banner (with an Add API key CTA when the provider key is missing).
+    if (demoReason) {
+      if (body && typeof body.insertAdjacentHTML === 'function') {
+        try { body.insertAdjacentHTML('afterbegin', _demoBannerHtml(demoReason)); } catch (_) {}
+      }
+      var demoBtn = body && typeof body.querySelector === 'function'
+        ? body.querySelector('[data-wf-demo-action]') : null;
+      if (demoBtn && typeof demoBtn.addEventListener === 'function') {
+        demoBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _openApiKeys();
+        });
+      }
+    }
   }
 
   function unmountPitchFull(slotEl) {
