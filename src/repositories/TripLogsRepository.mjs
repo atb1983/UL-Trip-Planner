@@ -55,7 +55,8 @@ export class TripLogsRepository {
    * can use the same `result.insertedId.toString()` pattern).
    *
    * The logEntry is taken as-is, with three added fields:
-   *   - userId:   from globalThis.currentUser.id (or null for admin seeding)
+   *   - userId:   from the ALS request context (Utils/UserContext.mjs); the
+ *                legacy globalThis.currentUser mirror is retired (PR-A4)
    *   - createdAt / updatedAt: ISO timestamps
    *
    * Note: we intentionally do NOT enforce a uniqueness check here. A user

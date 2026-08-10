@@ -674,8 +674,9 @@ async function startServer() {
     // getFavoritePlaces real impls (added in the safety-net block below)
     // share a single live instance wired to MongoDB at boot. Per-user
     // scoping still works correctly because FavoritePlacesRepository
-    // reads globalThis.currentUser (set per request by the /api/rpc
-    // dispatcher in server.js). The instance is shared across users;
+    // resolves the per-request user via Utils/UserContext.mjs (the ALS
+    // store bound by the /api/rpc dispatcher). The instance is shared
+    // across users;
     // every read/write filters via _scopeFilter() so rows never leak
     // across userId boundaries.
     //
@@ -1668,11 +1669,11 @@ try {
     //
     // The canonical client-side impl lives at
     // src/services/WeatherCoordinator.mjs#reverseGeocode (line 48) and
-    // delegates to WeatherInteractor.reverseGeocode — which in turn uses
-    // the client's stored API keys (window.currentPluginsApiKeys.openweather
-    // or .ipgeolocation). When the client is unable to bypass to localWeather
-    // (e.g. direct server-injected RPC), this stub returns a best-effort
-    // human-readable name echo so the optimistic UI flow continues.
+    // delegates to WeatherInteractor.reverseGeocode — which reads the
+    // per-request server context (PR-A3: no raw-key browser global). When
+    // the client is unable to bypass to localWeather (e.g. direct
+    // server-injected RPC), this stub returns a best-effort human-readable
+    // name echo so the optimistic UI flow continues.
     //
     // Returns `{name, success: true, cached: false, note}` — the caller reads
     // `res.name` (DashboardController.html:1831 truthy-check shape). `cached:false`
@@ -2395,8 +2396,8 @@ try {
           // fetch the per-user scoped gear library via the
           // src/repositories/GearRepository.mjs instance constructed at boot (mirror of
           // the Phase-4 pattern). The repo's getGearLibraryFull()
-          // respects globalThis.currentUser.id via _scopeFilter-style
-          // filtering on the userId column.
+          // resolves the per-request userId from the ALS context
+          // (Utils/UserContext.mjs) via _scopeFilter-style filtering.
           const items = await context.GearRepositoryInstance.getGearLibraryFull();
           // src/legacy/AllGearManagerComponent.js (the classic-script file)
           // declares its top-level identifier as `Component_AllGearManager`
@@ -2444,8 +2445,8 @@ try {
     //         the boot-time instance constructed just below the
     //         Phase-4 gearRepository block (mirror of the Phase-4
     //         pattern). The repository filters via _scopeFilter() which
-    //         reads globalThis.currentUser.id (the /api/rpc dispatcher
-    //         writes this per request), so rows are user-scoped without
+    //         reads the per-request user id from the ALS context
+    //         (Utils/UserContext.mjs), so rows are user-scoped without
     //         extra plumbing.
     //      b) Args are accepted but unused — `(lat, lon, name)` hints
     //         are reserved for a future "nearest favourites" filter
@@ -2521,8 +2522,8 @@ try {
     //          returns the master-gear items post-filter (non-blank
     //          names); `.length` of that array.
     //
-    //     Per-user scope: read `globalThis.currentUser.id` (written
-    //     per request by the /api/rpc dispatcher's auth/scope step).
+    //     Per-user scope: resolve the user id from the ALS request
+    //     context via getCurrentUser() (server/user-context.js).
     //     If unset (unauth probe or pre-dispatch path), return zeros
     //     so the renderer sees the empty-stats UX rather than a throw.
     //
@@ -2931,8 +2932,9 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
   // Utils/EnvKey.mjs, Component_Inspiration, GearRepository) resolves this
   // request's user across awaits with no cross-request race (the old
   // globalThis.currentUser mirror could interleave between two concurrent
-  // requests). The ALS store is authoritative; context.currentUser and the
-  // globalThis mirror below remain as the legacy classic-script bridge.
+  // requests). PR-A4: the ALS store is the ONLY request identity source —
+  // the legacy `context.currentUser` / `globalThis.currentUser` mirrors
+  // were retired (no classic-script or repository readers remain).
   // Secret credentials are opt-in at the transport seam. Passport's normal
   // user projection deliberately excludes `apiKeys`; only provider-backed
   // RPC methods select and decrypt them for the compatibility adapter.
@@ -2949,11 +2951,10 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
       apiKeyEncryptionKey
     );
   }
-  context.currentUser = currentUser;
-  globalThis.currentUser = currentUser;
-  if (context.GearRepositoryInstance) {
-    context.GearRepositoryInstance.userId = userId;
-  }
+  // PR-A4: no mirror writes — identity flows exclusively through the ALS
+  // store bound by runWithUser() below. GearRepository resolves its own
+  // per-request userId from that store (`_getUserId` prefers the ALS
+  // context), so the old shared-instance `userId` assignment is gone too.
 
   try {
     return await runWithUser(currentUser, async () => {
@@ -3358,13 +3359,6 @@ app.post('/api/rpc', ensureAuthenticated, rateLimits.rpc, async (req, res) => {
     if (!res.headersSent) {
       res.json({ error: err && err.message ? err.message : String(err), code: 'RPC_EXECUTION_ERROR' });
     }
-  } finally {
-    // Legacy mirror cleanup: the ALS store is torn down automatically when
-    // the async context completes; the globalThis bridge is deleted after
-    // the ENTIRE handler (inline branches included) finishes. `delete`
-    // (not `= undefined`) so legacy `typeof currentUser !== 'undefined'`
-    // checks in unmigrated classic readers keep behaving correctly.
-    delete globalThis.currentUser;
   }
 });
 

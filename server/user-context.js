@@ -17,11 +17,11 @@
  * Browser-safe ESM readers (src/repositories/*.mjs, Utils/EnvKey.mjs,
  * src/legacy/Component_Inspiration.mjs) cannot `require` this Node module.
  * They read the current user through Utils/UserContext.mjs, which calls the
- * bridge installed here (`globalThis.__tdGetCurrentUser`) and falls back to
- * the legacy `globalThis.currentUser` mirror when no ALS context is active
- * (browser bundles, unit tests, admin-seeding paths that intentionally run
- * unscoped). The legacy mirror is retained as a fallback ONLY; the ALS store
- * is authoritative inside a dispatch.
+ * bridge installed here (`globalThis.__tdGetCurrentUser`). The legacy
+ * `globalThis.currentUser` mirror was retired in PR-A4; Utils/UserContext.mjs
+ * is bridge-only, so unscoped paths (browser bundles, unit tests,
+ * admin-seeding) resolve to null and callers guard for it. The ALS store is
+ * the only request identity source.
  */
 
 const { AsyncLocalStorage } = require('async_hooks');
@@ -53,6 +53,8 @@ function getCurrentUser() {
 
 // Bridge for browser-safe ESM modules that cannot import this CJS module.
 // They call `globalThis.__tdGetCurrentUser()` via Utils/UserContext.mjs.
+// Installed at module load — NOT per request — so it is always present on
+// the server and returns the ALS store (or null) for the active context.
 if (typeof globalThis !== 'undefined') {
   globalThis.__tdGetCurrentUser = getCurrentUser;
 }

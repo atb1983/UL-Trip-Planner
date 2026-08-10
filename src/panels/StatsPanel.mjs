@@ -645,7 +645,10 @@
     }
     function showTooltip(ev, label, value, unit) {
       createTooltip();
-      tooltip.innerHTML = '<div class="tt-label">' + label + '</div><div class="tt-value">' + value + (unit ? ' ' + unit : '') + '</div>';
+      // PR-A11: tooltip content lands in innerHTML — escape every
+      // interpolated value (chart labels/values can be derived from
+      // trip/user data).
+      tooltip.innerHTML = '<div class="tt-label">' + _esc(label) + '</div><div class="tt-value">' + _esc(value) + (unit ? ' ' + _esc(unit) : '') + '</div>';
       tooltip.classList.add('visible');
       tooltip.style.left = (ev.clientX + 12) + 'px';
       tooltip.style.top = (ev.clientY - 40) + 'px';

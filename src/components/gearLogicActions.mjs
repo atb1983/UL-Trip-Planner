@@ -22,6 +22,29 @@
  * sets each function on `window` for onclick-handler access.
  */
 
+// ── PR-A11 output-boundary helpers ───────────────────────────────────────
+// Gear cell values are user-editable and reach BOTH an HTML text context
+// (displayed gear name) and a JS-string-inside-onclick-attribute context
+// (globalDeleteGearItemFromRule('key', 'layer', 'NAME', event)). Escape
+// order matters: JS-string escapes (`\`, `'`) first, then HTML-attribute
+// escapes (`&`, `"`) so the browser's entity decode can't re-open the
+// attribute or the string (AGENTS.md §3.6).
+export function _escHtmlText(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+export function _escJsAttr(str) {
+  return String(str == null ? '' : str)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. glmHideLoadingOverlay — remove the loading overlay from the DOM
 // ═══════════════════════════════════════════════════════════════════════════
@@ -473,16 +496,18 @@ export function globalResetCellFromRule(key, layerKey, event) {
 
   var parts;
   if (tokens.length === 0 || defaultVal === '-') {
-    parts = '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + key + '\', \'' + layerKey + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>';
+    parts = '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + _escJsAttr(key) + '\', \'' + _escJsAttr(layerKey) + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>';
   } else {
     parts = tokens.map(function (t) {
       var icon = getGearIcon(t, layerKey);
       var name = t.trim();
-      return '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + key + '\', \'' + layerKey + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">'
-        + icon + ' ' + name
+      var nameHtml = _escHtmlText(name);
+      var nameJs = _escJsAttr(name);
+      return '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + _escJsAttr(key) + '\', \'' + _escJsAttr(layerKey) + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">'
+        + icon + ' ' + nameHtml
         + '<span class="gear-action-icons">'
         + '<span class="gear-edit-indicator" title="Tune layer">\u2699\uFE0F</span>'
-        + '<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule(\'' + key + '\', \'' + layerKey + '\', \'' + name.replace(/'/g, "\\'") + '\', event)" title="Remove item">&times;</span>'
+        + '<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule(\'' + _escJsAttr(key) + '\', \'' + _escJsAttr(layerKey) + '\', \'' + nameJs + '\', event)" title="Remove item">&times;</span>'
         + '</span>'
         + '</span>';
     }).join('<br>');

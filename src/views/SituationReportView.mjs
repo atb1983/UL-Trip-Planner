@@ -3,6 +3,53 @@
  */
 import { getThresholds } from '../utils/config-accessor.mjs';
 
+// ── PR-A11 output-boundary helpers (AGENTS.md §3.6) ───────────────────
+// `loc.*` values are user-created favourites/locations. `&` must be
+// escaped FIRST so a literal `&quot;`/`&#39;` in the data cannot be
+// re-decoded by the HTML parser after our attribute escaping (double-
+// decode breakout).
+export function _escHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+export function _escJsAttr(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;');
+}
+export function _isSafeHttpUrl(u) {
+  const s = String(u == null ? '' : u).trim().toLowerCase();
+  return s.indexOf('http://') === 0 || s.indexOf('https://') === 0;
+}
+export function _isSafeImageUrl(u) {
+  const s = String(u == null ? '' : u).trim().toLowerCase();
+  // Raster data:-URIs only — `data:image/svg+xml` can carry embedded scripts
+  // in some embedding contexts, so it stays on the reject list.
+  return s.indexOf('http://') === 0 || s.indexOf('https://') === 0
+    || /^data:image\/(?:png|jpe?g|gif|webp|avif)[;,]/.test(s);
+}
+// `s` is JSON.stringify() output (a double-quoted JS string literal that
+// already escapes `\` and `"` for the JS engine). Only the HTML attribute
+// boundary needs handling here: escape `&` FIRST so a literal `&quot;` in
+// the data cannot be re-decoded by the parser, then `"` so the attribute
+// itself cannot be closed early. Backslashes must stay untouched.
+export function _escJsonAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
+}
+// CSS url('...') sink: percent-encode quotes so a crafted URL cannot break
+// out of the style string even after protocol validation.
+export function _cssSafeUrl(u) {
+  return String(u == null ? '' : u).replace(/'/g, '%27').replace(/"/g, '%22');
+}
+
 export const SituationReportView = {
   renderCard(text, type = 'info', title = '', color = null, id = null) {
     // Map internal advice types to defined gear categories for thematic coloring
@@ -251,6 +298,13 @@ export const SituationReportView = {
 
     const normName = CommonUtils.normalizeGearName(cleanNameForJs);
     const packEmoji = isPacked ? '✅' : (isWorn ? '👕' : (isConsumable ? '🍶' : '🎒'));
+
+    // PR-A11: JSON.stringify output must NOT be dropped verbatim into an
+    // onclick attribute — its `"` delimiters would close the attribute early
+    // (and a crafted name could inject a new handler). `_escJsonAttr` escapes
+    // `&` first then `"` so the browser re-decodes the value as the JS string
+    // the function expects, with the attribute boundary intact.
+    const packToggleOnclick = `event.stopPropagation(); globalTogglePackItem(this, ${_escJsonAttr(JSON.stringify(cleanNameForJs))})`;
 
     return `<span class="gear-item-packable ${packedClass} ${canTune ? 'tuneable-gear' : ''}" ${clickHandler} ${contextAttr} ${tuneAttr} style="${itemStyle};" data-container-id="${containerId}">` +
              `<div class="packable-text-wrapper" style="display:flex; align-items:center; gap:4px; flex:1; justify-content: flex-end; padding-right: 8px; position: relative;">` +
@@ -1335,8 +1389,10 @@ export const SituationReportView = {
 
       const iso = eDate.toISOString();
       const skyUrl = coords ? `https://theskylive.com/planetarium?lat=${coords.lat}&lon=${coords.lon}&date=${iso.slice(0, 10)}&time=${iso.slice(11, 16)}` : null;
-      const escapedName = primaryEvent.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-      const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalExecuteCalendarAdd(this, '${escapedName}', '${iso}')" title="Add to Google Calendar">📅</span>`;
+      // PR-A11: `_escJsAttr` escapes `&` first (double-decode guard) then
+      // \\ ' " so a crafted event name cannot break out of the single-quoted
+      // JS string inside the onclick attribute.
+      const calBtn = `<span class="sky-calendar-link" style="cursor:pointer; margin-left:4px; opacity:0.6; transition:all 0.2s; font-size:12px;" onclick="globalExecuteCalendarAdd(this, '${_escJsAttr(primaryEvent.name)}', '${iso}')" title="Add to Google Calendar">📅</span>`;
 
       // Determine event colors to match SkyTimeline style
       const colorMap = {
@@ -1732,16 +1788,21 @@ export const SituationReportView = {
    * Renders a quick-overview chip for Recently Used Locations.
    */
   renderRecentLocationChip(loc) {
-    const deleteOnclick = `globalDeleteRecentLocation(event, ${JSON.stringify(loc.name).replace(/"/g, '&quot;')})`;
+    const nameJs = JSON.stringify(loc.name);
+    // PR-A11: `&`-first + `"` escaping keeps JSON.stringify output safe
+    // inside an onclick attribute (double-decode guard).
+    const deleteOnclick = `globalDeleteRecentLocation(event, ${_escJsonAttr(nameJs)})`;
+    const selectOnclick = `globalSelectLocation(${_escJsonAttr(nameJs)}, ${typeof loc.lat === 'number' ? loc.lat : 0}, ${typeof loc.lon === 'number' ? loc.lon : 0})`;
+    const nameHtml = _escHtml(loc.name);
     return `
-      <div class="recent-loc-chip has-tooltip" onclick="globalSelectLocation(${JSON.stringify(loc.name)}, ${loc.lat}, ${loc.lon})" onmouseleave="this.classList.remove('active')"
+      <div class="recent-loc-chip has-tooltip" onclick="${selectOnclick}" onmouseleave="this.classList.remove('active')"
            style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s; margin-right: 8px; margin-bottom: 8px;">
         <span style="font-size: 12px;">🕒</span>
-        <span style="font-size: 11px; font-weight: bold; color: #eee;">${loc.name}</span>
+        <span style="font-size: 11px; font-weight: bold; color: #eee;">${nameHtml}</span>
         <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history"
               style="margin-left: 2px; font-size: 14px; opacity: 0.3; transition: all 0.2s; padding: 0 4px;">&times;</span>
         <div class="custom-tooltip" style="width: 200px; bottom: 130%; top: auto; z-index: 1000; text-transform: none; font-weight: normal; letter-spacing: normal;">
-          <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
+          <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${nameHtml}</div>
           <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">
             LAT: ${(typeof loc.lat === 'number') ? loc.lat.toFixed(4) : "N/A"} • LON: ${(typeof loc.lon === 'number') ? loc.lon.toFixed(4) : "N/A"}
           </div>
@@ -1766,11 +1827,21 @@ export const SituationReportView = {
    */
   renderLocationCard(loc, isDiscovery = false, isSelectionDisabled = false) {
     const navColor = APP_CONSTANTS.GEAR_CATEGORIES['navigation'].color;
-    const escapedName = loc.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    // PR-A11: user-controlled location fields reach HTML text, attributes,
+    // and a JS-string onclick. `_escJsAttr` escapes `&` first then \ ' " so
+    // the value cannot double-decode or break out of the attribute/string.
+    const nameHtml = _escHtml(loc.name);
+    const detailsHtml = _escHtml(loc.details || 'Regional destination data synchronized.');
+    const nameJs = _escJsAttr(loc.name);
     const distBadge = loc.distance ? `<div class="loc-card-badge">📍 ${loc.distance.toFixed(1)} km</div>` : '';
-    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${escapedName}', ${loc.lat}, ${loc.lon})">Start Adventure 🏔️</button>` : '';
-    const wikiBtn = loc.wiki ? `<a href="${loc.wiki}" target="_blank" class="loc-card-action-icon" title="Open Wiki">🌐</a>` : '';
-    const bgImg = loc.img || "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
+    const selectAction = !isSelectionDisabled ? `<button class="loc-card-btn-primary" onclick="globalSelectLocation('${nameJs}', ${typeof loc.lat === 'number' ? loc.lat : 0}, ${typeof loc.lon === 'number' ? loc.lon : 0})">Start Adventure 🏔️</button>` : '';
+    // Protocol validation at the href boundary: only http(s) wikis render.
+    const safeWiki = _isSafeHttpUrl(loc.wiki) ? _escHtml(loc.wiki) : '';
+    const wikiBtn = safeWiki ? `<a href="${safeWiki}" target="_blank" rel="noopener noreferrer" class="loc-card-action-icon" title="Open Wiki">🌐</a>` : '';
+    // Image URL: protocol-validate (http/https/data:image) then CSS-safe it
+    // so a crafted value cannot break the url('...') string.
+    const rawBg = _isSafeImageUrl(loc.img) ? String(loc.img) : "https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80";
+    const bgImg = _cssSafeUrl(rawBg);
 
     let typeHtml = '';
     if (isDiscovery && loc.category) {
@@ -1803,20 +1874,20 @@ export const SituationReportView = {
 
       typeHtml = `<div class="loc-card-type" style="background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; padding: 2px 8px; border-radius: 20px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; width: fit-content;">
                     <span style="font-size: 10px;">${icon}</span>
-                    <span>${loc.category}</span>
+                    <span>${_escHtml(loc.category)}</span>
                   </div>`;
     }
 
     return `
-      <div class="loc-modern-card dashboard-card-animate" data-name="${loc.name}">
-        <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer; transition: filter 0.2s;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${escapedName}'), '_blank')" title="View photos on Google Images">
+      <div class="loc-modern-card dashboard-card-animate" data-name="${nameHtml}">
+        <div class="loc-card-visual" style="background-image: url('${bgImg}'); cursor: pointer; transition: filter 0.2s;" onclick="window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('${nameJs}'), '_blank')" title="View photos on Google Images">
           <div class="loc-card-scrim"></div>
           ${distBadge}
         </div>
         <div class="loc-card-body">
           <div class="loc-card-info">
-            <h4 class="loc-card-name">${loc.name}</h4>
-            <p class="loc-card-desc">${loc.details || 'Regional destination data synchronized.'}</p>
+            <h4 class="loc-card-name">${nameHtml}</h4>
+            <p class="loc-card-desc">${detailsHtml}</p>
             ${typeHtml}
           </div>
           <div class="loc-card-footer"><div class="loc-card-meta-actions">${wikiBtn}</div>${selectAction}</div>

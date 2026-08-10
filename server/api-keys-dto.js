@@ -4,10 +4,11 @@
  * server/api-keys-dto.js — PR-R1.1 masked API-key status DTO.
  * ==========================================================
  *
- * The only documented place raw provider keys leave the server is the
- * /api/auth/api-keys pair (the §3.4 migration exception that powers
- * client-side provider calls). Every OTHER response that needs to say
- * "is this provider configured?" uses this DTO instead of the raw values:
+ * The browser only ever receives this masked status shape (plus the
+ * `isDeveloper` flag on the legacy /api/auth/api-keys alias). PR-A3 closed
+ * the §3.4 raw-key browser-global exception: provider calls now run through
+ * server-owned /api/providers/* adapters, and responses that need to say
+ * "is this provider configured?" use this DTO instead of raw values:
  *
  *   {
  *     openweather:      { configured: true,  masked: '••••9f3a' },

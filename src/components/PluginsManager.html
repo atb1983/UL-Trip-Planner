@@ -509,7 +509,7 @@
   }
   window.globalApplyPlugins = globalApplyPlugins;
   // Phase 13.5 — re-evaluate plugin demo state after visibility toggles.
-  // PluginKeyAvailability computes from `window.currentPluginsApiKeys`
+  // PluginKeyAvailability computes from the server status DTO (`window.__apiKeyStatus`)
   // (refreshed on Preferences save) and `localStorage[map_*]`, so a
   // single call after each globalApplyPlugins covers all the brief-time
   // toggles without per-card event wiring. Safe to call before the

@@ -179,9 +179,11 @@ export function createAuthRouter({
     }
   });
 
-  // Legacy compatibility route. New status/availability consumers must use
-  // `/api-key-status`; this route remains temporarily because provider and
-  // preferences callers still need migration before raw fields can be removed.
+  // Legacy compatibility route. PR-A3: raw key maps (apiKeys, devEnvKeys,
+  // effectiveApiKeys) were removed once every browser consumer migrated to
+  // `/api-key-status` + the server-owned `/api/providers/*` adapters. The
+  // route is retained as a status-only alias so any stale caller still
+  // receives the masked DTO and the developer flag — never a credential.
   router.get('/api-keys', requireAuth, async (req, res) => {
     try {
       const user = await User.findById(req.user.id).select('+apiKeys');
@@ -190,10 +192,7 @@ export function createAuthRouter({
       const devEnvKeys = user.isDeveloper ? getDevEnvKeys() : {};
       const effectiveApiKeys = buildEffectiveApiKeys(plainUserKeys, devEnvKeys);
       res.json({
-        apiKeys: plainUserKeys,
         isDeveloper: user.isDeveloper,
-        devEnvKeys,
-        effectiveApiKeys,
         status: buildApiKeyStatusDto(effectiveApiKeys)
       });
     } catch (err) {

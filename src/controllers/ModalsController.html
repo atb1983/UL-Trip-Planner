@@ -3258,13 +3258,14 @@
   }
   window.globalApplyDevBadgeToAvatars = globalApplyDevBadgeToAvatars;
 
-  // Fetch developer-only env API keys (currently `OPEN_ROUTE_KEY` →
-  // `openrouteservice`) and cache them on `window.__developerEnvApiKeys` so
-  // the in-app map's ORS foot-hiking routing can fall back to the
-  // developer's shared env value when no localStorage key is set.
+  // PR-A3: refresh the server's status-only API-key DTO and cache it on
+  // `window.__apiKeyStatus` (never raw credentials). The legacy
+  // `window.__developerEnvApiKeys` name is retained as an empty shell for
+  // stale readers; the map now reads the masked DTO, and provider calls
+  // go through the server-owned /api/providers/* adapters.
   //
-  // Idempotent / promise-cached: only one /api/auth/api-keys request is
-  // ever in flight, regardless of how many callers race against boot
+  // Idempotent / promise-cached: only one /api/auth/api-key-status request
+  // is ever in flight, regardless of how many callers race against boot
   // (module load, user-info refresh, opportunistic re-fetch). The
   // promise resolves once; later callers receive the same cached value.
   //

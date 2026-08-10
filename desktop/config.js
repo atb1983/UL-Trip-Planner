@@ -4,13 +4,13 @@
  * Origin and mode configuration for the Trip Dialed desktop shell.
  *
  * Production builds must load the immutable approved HTTPS origin (see
- * docs/desktop-app-plan.md §7). DEFAULT_ORIGIN below is a placeholder:
- * set TD_DESKTOP_ORIGIN (or edit DEFAULT_ORIGIN) to the real production
- * origin before packaging a release. URL overrides are allowed in
+ * docs/desktop-app-plan.md §7). The current hosted deployment is Render
+ * (https://trip-dialed-app.onrender.com); verify it serves the app before
+ * treating it as production-ready. URL overrides are allowed in
  * development/test builds only.
  */
 
-const DEFAULT_ORIGIN = 'https://app.tripdialed.com';
+const DEFAULT_ORIGIN = 'https://trip-dialed-app.onrender.com';
 
 /** App mode: 'production' | 'staging' | 'development'. Defaults to production. */
 function mode() {

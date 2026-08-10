@@ -424,6 +424,25 @@ export var Component_AllGearManager = {
         .replace(/'/g, '&#39;');
     };
 
+    // PR-A11 — protocol validation at the URL output boundary (AGENTS.md
+    // §3.6). href/src sinks must reject javascript:, data: (non-image),
+    // vbscript:, file: etc. before the value is escaped and rendered.
+    const isSafeHttpUrl = (str) => {
+      if (!str) return false;
+      const s = String(str).trim().toLowerCase();
+      return s.indexOf('http://') === 0 || s.indexOf('https://') === 0;
+    };
+    const isSafeImageUrl = (str) => {
+      if (!str) return false;
+      const s = String(str).trim().toLowerCase();
+      // Raster data:-URIs only — `data:image/svg+xml` can carry embedded
+      // scripts in some embedding contexts, so it stays on the reject list.
+      return s.indexOf('http://') === 0 || s.indexOf('https://') === 0
+        || /^data:image\/(?:png|jpe?g|gif|webp|avif)[;,]/.test(s);
+    };
+    const safeHrefAttr = (str) => (isSafeHttpUrl(str) ? escapeHtmlAttr(str) : '');
+    const safeImgSrcAttr = (str) => (isSafeImageUrl(str) ? escapeHtmlAttr(str) : '');
+
     // Gather unique brands and categories for autocompletion suggestions
     const brandsSet = new Set();
     const categoriesSet = new Set();
@@ -511,12 +530,14 @@ export var Component_AllGearManager = {
     `;
 
     const renderRowHtml = (item, idx) => {
-      const linkHtml = item.url
-        ? `<a href="${item.url}" target="_blank" data-agm-action="stop-prop" class="gear-url-link" title="View product link">🔗</a>`
+      const safeUrl = safeHrefAttr(item.url);
+      const linkHtml = safeUrl
+        ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" data-agm-action="stop-prop" class="gear-url-link" title="View product link">🔗</a>`
         : `<span class="gear-url-link disabled" style="opacity: 0.25; cursor: default; filter: grayscale(1); margin-left: 4px;" title="No product link available">🔗</span>`;
 
-      const mainImg = item.imgUrl
-        ? `<div class="gear-img-container"><img class="gear-thumb" src="${item.imgUrl}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" data-agm-action="image-preview" data-agm-img="${escapeHtmlAttr(item.imgUrl)}" data-agm-name="${escapeHtmlAttr(item.name)}"></div>`
+      const safeImgSrc = safeImgSrcAttr(item.imgUrl);
+      const mainImg = safeImgSrc
+        ? `<div class="gear-img-container"><img class="gear-thumb" src="${safeImgSrc}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" data-agm-action="image-preview" data-agm-img="${escapeHtmlAttr(item.imgUrl)}" data-agm-name="${escapeHtmlAttr(item.name)}"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
 
       const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">

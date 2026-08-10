@@ -47,6 +47,11 @@ function request(port, options, body) {
     buildEffectiveApiKeys: (userKeys, devKeys) => ({ openrouteservice: devKeys.openrouteservice || userKeys.openrouteservice }),
     externalFetch: async (url, options) => {
       calls.push({ url, options });
+      // Simulate provider auth failures for a specific bad key so the
+      // generic 200 fixture stays valid for the success assertions.
+      if (url.includes('BAD_KEY')) {
+        throw Object.assign(new Error('upstream rejected key'), { code: 'HTTP_ERROR', status: 401 });
+      }
       return {
         status: 200,
         json: () => ({ type: 'FeatureCollection', features: [{ type: 'Feature' }] }),
@@ -84,6 +89,38 @@ function request(port, options, body) {
     const invalidVerification = await request(port, { path: '/api/providers/openrouteservice/verify' }, { key: '' });
     assert.equal(invalidVerification.status, 400);
     assert.equal(calls.length, 2);
+
+    // PR-A3 — server-owned verify adapters for the remaining providers.
+    // Each probes the upstream with the user-typed key and returns only
+    // { valid } / stable codes — never the credential.
+    const owmVerify = await request(port, { path: '/api/providers/openweather/verify' }, { key: 'owm-key-1234567890' });
+    assert.equal(owmVerify.status, 200);
+    assert.equal(owmVerify.body.valid, true);
+    assert.ok(calls.some(c => c.url.includes('api.openweathermap.org') && c.url.includes('appid=owm-key-1234567890')));
+    assert.ok(!JSON.stringify(owmVerify.body).includes('owm-key-1234567890'));
+
+    const nasaVerify = await request(port, { path: '/api/providers/nasa/verify' }, { key: 'nasa-demo-key' });
+    assert.equal(nasaVerify.status, 200);
+    assert.equal(nasaVerify.body.valid, true);
+    assert.ok(calls.some(c => c.url.includes('api.nasa.gov') && c.url.includes('api_key=nasa-demo-key')));
+    assert.ok(!JSON.stringify(nasaVerify.body).includes('nasa-demo-key'));
+
+    const ipgVerify = await request(port, { path: '/api/providers/ipgeolocation/verify' }, { key: 'ipg-key-1234567890abcdef' });
+    assert.equal(ipgVerify.status, 200);
+    assert.equal(ipgVerify.body.valid, true);
+    assert.ok(calls.some(c => c.url.includes('api.ipgeolocation.io') && c.url.includes('apiKey=ipg-key-1234567890abcdef')));
+    assert.ok(!JSON.stringify(ipgVerify.body).includes('ipg-key-1234567890abcdef'));
+
+    // Invalid key → PROVIDER_AUTH_FAILED, still HTTP 200 with valid:false
+    // (same contract as the ORS verify flow).
+    const badVerify = await request(port, { path: '/api/providers/openweather/verify' }, { key: 'BAD_KEY' });
+    assert.equal(badVerify.status, 200);
+    assert.equal(badVerify.body.valid, false);
+    assert.equal(badVerify.body.code, 'PROVIDER_AUTH_FAILED');
+
+    // Empty key is rejected by the schema before any upstream call.
+    const emptyVerify = await request(port, { path: '/api/providers/nasa/verify' }, { key: '   ' });
+    assert.equal(emptyVerify.status, 400);
 
     authenticated = false;
     const unauthorized = await request(port, { path: '/api/providers/openrouteservice/route' }, {

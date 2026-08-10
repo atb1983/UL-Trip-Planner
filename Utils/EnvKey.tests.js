@@ -1,8 +1,14 @@
 /**
- * Utils/EnvKey.tests.js — PR-R5.2
+ * Utils/EnvKey.tests.js — PR-R5.2 (updated for PR-A4)
  * Tests for getApiKey: user-key resolution, developer priority, fallbacks.
+ *
+ * PR-A4 retired the `globalThis.currentUser` mirror. Per-request users are
+ * bound through the AsyncLocalStorage bridge (server/user-context.js
+ * runWithUser), exactly as the /api/rpc dispatcher does — the mirror is
+ * never planted or read.
  */
 import { getApiKey } from './EnvKey.mjs';
+import { runWithUser } from '../server/user-context.js';
 
 const assert = (condition, message) => {
   if (!condition) {
@@ -11,30 +17,30 @@ const assert = (condition, message) => {
   }
 };
 
-// Helper: set up globals, run test, then fully restore.
-function withGlobals(mocks, fn) {
+// Helper: run `fn` with the given env + ALS-bound user, then fully restore.
+function withContext(mocks, fn) {
   const savedEnv = { ...process.env };
-  const savedUser = globalThis.currentUser;
 
   // Remove all env keys, then set only the mock ones
   for (const k of Object.keys(process.env)) delete process.env[k];
   if (mocks.env) Object.assign(process.env, mocks.env);
 
-  globalThis.currentUser = mocks.user !== undefined ? mocks.user : undefined;
-
   try {
-    fn();
+    // Bind the user through the ALS store (the PR-A4 identity contract) —
+    // not through the retired globalThis.currentUser mirror.
+    return runWithUser(mocks.user !== undefined ? mocks.user : null, () => {
+      fn();
+    });
   } finally {
     // Full restore
     for (const k of Object.keys(process.env)) delete process.env[k];
     Object.assign(process.env, savedEnv);
-    globalThis.currentUser = savedUser;
   }
 }
 
 // ── Non-developer with saved key returns user key ───────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { apiKeys: { openweather: 'user-key-123' }, isDeveloper: false },
     env: {}
   }, () => {
@@ -45,7 +51,7 @@ function withGlobals(mocks, fn) {
 
 // ── Developer with env var returns env var first ────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { apiKeys: { openweather: 'user-key-123' }, isDeveloper: true },
     env: { OPENWEATHER_KEY: 'env-key-456' }
   }, () => {
@@ -56,7 +62,7 @@ function withGlobals(mocks, fn) {
 
 // ── Developer with empty env var falls back to user key ─────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { apiKeys: { openweather: 'user-key-123' }, isDeveloper: true },
     env: { OPENWEATHER_KEY: '' }
   }, () => {
@@ -67,7 +73,7 @@ function withGlobals(mocks, fn) {
 
 // ── No user, no env → empty string for mapped key ───────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: {}
   }, () => {
@@ -78,7 +84,7 @@ function withGlobals(mocks, fn) {
 
 // ── Non-mapped key returns env var directly ─────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: { SOME_OTHER_KEY: 'other-val' }
   }, () => {
@@ -89,7 +95,7 @@ function withGlobals(mocks, fn) {
 
 // ── Non-mapped key with no env → empty string ───────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: {}
   }, () => {
@@ -100,7 +106,7 @@ function withGlobals(mocks, fn) {
 
 // ── NASA_API_KEY maps to nasa user key ──────────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { apiKeys: { nasa: 'nasa-key' }, isDeveloper: false },
     env: {}
   }, () => {
@@ -111,7 +117,7 @@ function withGlobals(mocks, fn) {
 
 // ── IPGEOLOCATION_KEY maps to ipgeolocation user key ────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { apiKeys: { ipgeolocation: 'ip-key' }, isDeveloper: false },
     env: {}
   }, () => {
@@ -122,7 +128,7 @@ function withGlobals(mocks, fn) {
 
 // ── Env var normalize: trimming ─────────────────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: { SOME_KEY: '  spaced-value  ' }
   }, () => {
@@ -133,7 +139,7 @@ function withGlobals(mocks, fn) {
 
 // ── Env var normalize: quoted ───────────────────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: { SOME_KEY: '"quoted-value"' }
   }, () => {
@@ -144,7 +150,7 @@ function withGlobals(mocks, fn) {
 
 // ── Env var normalize: single-quoted ────────────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: { SOME_KEY: "'single-quoted'" }
   }, () => {
@@ -155,7 +161,7 @@ function withGlobals(mocks, fn) {
 
 // ── Env var normalize: trailing semicolon ───────────────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: null,
     env: { SOME_KEY: 'my-key;' }
   }, () => {
@@ -166,7 +172,7 @@ function withGlobals(mocks, fn) {
 
 // ── No user object at all → empty for mapped keys ──────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: undefined,
     env: {}
   }, () => {
@@ -177,7 +183,7 @@ function withGlobals(mocks, fn) {
 
 // ── Developer with env but no user key → env wins ───────────────────
 (function () {
-  withGlobals({
+  withContext({
     user: { isDeveloper: true },
     env: { OPENWEATHER_KEY: 'dev-env-key' }
   }, () => {

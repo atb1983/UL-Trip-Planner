@@ -34,7 +34,7 @@
 
 import { FavoritePlacesRepository } from '../repositories/FavoritePlacesRepository.mjs';
 // PR-R1.8: per-request user context (AsyncLocalStorage-backed on the
-// server) instead of touching the ambient globalThis.currentUser mirror.
+// server). PR-A4 retired the ambient globalThis.currentUser mirror.
 import { getCurrentUser } from '../../Utils/UserContext.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
