@@ -467,6 +467,48 @@ async function runTests() {
       'wired flag re-set after re-attach');
   });
 
+  // ─── 10. Open lifts the slot above sibling cards (stacking fix) ──
+  await tester.group('WidgetActionMenu: openMenu lifts the slot above siblings, close restores', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    // Real DOM shape: slot[data-widget] > .widget > .w-h > (.wam-trigger, .wam-menu).
+    // The menu needs a closest('[data-widget]') that resolves to the slot.
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Forecast';
+    var widgetCard = makeMockElement('div');
+    var menu = {
+      _hidden: true,
+      classList: { _classes: [], add: function (c) { if (this._classes.indexOf(c) === -1) this._classes.push(c); }, remove: function (c) { var i = this._classes.indexOf(c); if (i !== -1) this._classes.splice(i, 1); } },
+      closest: function (sel) { return sel === '[data-widget]' ? slot : null; },
+      querySelector: function () { return null; },
+      setAttribute: function () {},
+      getAttribute: function () { return null; },
+      addEventListener: function () {},
+    };
+    Object.defineProperty(menu, 'hidden', {
+      get: function () { return this._hidden; },
+      set: function (v) { this._hidden = v; },
+    });
+    var trigger = {
+      _attrs: { 'aria-expanded': 'false' },
+      setAttribute: function (a, v) { this._attrs[a] = String(v); },
+      getAttribute: function (a) { return this._attrs[a] || null; },
+      focus: function () {},
+    };
+
+    sb.window.widgetActionMenu._openMenu(trigger, menu);
+    t.assert(menu._hidden === false, 'menu revealed');
+    t.assert(trigger._attrs['aria-expanded'] === 'true', 'trigger marked expanded');
+    t.assert(slot.classList.contains('wam-open'),
+      'openMenu adds wam-open to the slot (z-index lift above sibling cards)');
+
+    sb.window.widgetActionMenu._closeMenu(trigger, menu);
+    t.assert(menu._hidden === true, 'menu hidden after close');
+    t.assert(!slot.classList.contains('wam-open'),
+      'closeMenu removes wam-open from the slot (stacking lift restored)');
+  });
+
   await tester.group('WidgetActionMenu: closeMenu sets aria-expanded false + hides', function (t) {
     var sb = buildSandbox();
     vm.runInContext(MENU_SRC, sb);

@@ -376,6 +376,16 @@
       widgetEl.style.overflow = 'visible';
     }
 
+    // Stacking fix: .widget uses backdrop-filter (creates a stacking context),
+    // so the menu's z-index can never escape the card — a later sibling card
+    // would paint OVER the open dropdown. Lift the SLOT (the grid item) above
+    // its siblings via [data-widget].wam-open { z-index: 100 } (shared CSS).
+    var slotEl = menuEl.closest('[data-widget]');
+    if (slotEl && slotEl.classList) {
+      slotEl.classList.add(MENU_OPEN_CLASS);
+      menuEl.__wamOpenSlot = slotEl;
+    }
+
     // Focus first menu item
     var first = menuEl.querySelector('[role="menuitem"]:not([disabled])');
     if (first) try { first.focus(); } catch (_) {}
@@ -393,6 +403,14 @@
         widgetEl.style.overflow = menuEl.__wamSavedOverflow;
       }
       menuEl.__wamSavedOverflow = undefined;
+    }
+
+    // Drop the stacking lift from the slot (see openMenu).
+    if (menuEl.__wamOpenSlot) {
+      try {
+        menuEl.__wamOpenSlot.classList.remove(MENU_OPEN_CLASS);
+      } catch (_) {}
+      menuEl.__wamOpenSlot = null;
     }
 
     // Return focus to the trigger
