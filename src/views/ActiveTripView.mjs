@@ -1178,13 +1178,18 @@ function _atSlotHasVisibleWidget(el) {
   return true;
 }
 
+// i18nKey must match a 'dashboard.canvas.filter.*' entry in the view dict
+// (DashboardView.html). The pill builder only emits a [data-i18n] span when
+// i18nKey exists — an unknown category keeps its plain English fallback
+// label instead of risking the i18n walker writing a raw key string.
 var _atCatMeta = {
-  'weather': { label: 'Weather', icon: '🌤️' },
-  'planning': { label: 'Planning', icon: '📋' },
-  'trips': { label: 'Trips', icon: '🏔️' },
-  'discovery': { label: 'Discovery', icon: '🧭' },
-  'gear': { label: 'Gear', icon: '🎒' },
-  'celestial': { label: 'Celestial', icon: '🌙' }
+  'weather': { label: 'Weather', icon: '🌤️', i18nKey: 'dashboard.canvas.filter.weather' },
+  'planning': { label: 'Planning', icon: '📋', i18nKey: 'dashboard.canvas.filter.planning' },
+  'trips': { label: 'Trips', icon: '🏔️', i18nKey: 'dashboard.canvas.filter.trips' },
+  'discovery': { label: 'Discovery', icon: '🧭', i18nKey: 'dashboard.canvas.filter.discovery' },
+  'gear': { label: 'Gear', icon: '🎒', i18nKey: 'dashboard.canvas.filter.gear' },
+  'celestial': { label: 'Celestial', icon: '🌙', i18nKey: 'dashboard.canvas.filter.celestial' },
+  'activity': { label: 'Activity', icon: '📊', i18nKey: 'dashboard.canvas.filter.activity' }
 };
 
 // Deployed-mode extras that start hidden in the AT grid template. The
@@ -1252,12 +1257,26 @@ function atUpdateCanvasTools() {
     var ck = catKeys[j];
     var meta = _atCatMeta[ck] || { label: ck.charAt(0).toUpperCase() + ck.slice(1), icon: '📊' };
     var isOn = currentFilter === ck;
+    // Category pills follow the All-pill pattern: a translatable label wrapped
+    // in a [data-i18n] span, with the count as a sibling span (so the i18n
+    // walker's textContent assignment can never wipe it). Categories without
+    // a dict key render their plain label without the span.
+    var labelHtml = meta.i18nKey
+      ? '<span data-i18n="' + meta.i18nKey + '">' + meta.label + '</span>'
+      : meta.label;
     pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
-      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
+      + meta.icon + ' ' + labelHtml + ' <span class="cat-count">' + catSet[ck] + '</span>'
       + '</button>';
   }
   // UX4: avoid destructive pill rebuild on every render (focus preservation).
-  if (catContainer.innerHTML !== pillsHtml) catContainer.innerHTML = pillsHtml;
+  if (catContainer.innerHTML !== pillsHtml) {
+    catContainer.innerHTML = pillsHtml;
+    // Translate the freshly injected category labels (same walker the
+    // locale toggle uses); skipped when the i18n bridge is unavailable.
+    if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+      try { window.globalReapplyI18n(); } catch (_) { /* i18n bridge optional */ }
+    }
+  }
 
   // Update the "All" pill counter and active state.
   var allPill = bar.querySelector('.pill[data-filter="all"]');

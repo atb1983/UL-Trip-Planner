@@ -1464,13 +1464,18 @@ function globalUpdateCanvasTools() {
   }
 
   // Derive category display names and icons.
+  // i18nKey must match a 'dashboard.canvas.filter.*' entry in the view dict
+  // (DashboardView.html). The pill builder only emits a [data-i18n] span when
+  // i18nKey exists — an unknown category keeps its plain English fallback
+  // label instead of risking the i18n walker writing a raw key string.
   var CAT_META = {
-    'weather': { label: 'Weather', icon: '🌤️' },
-    'planning': { label: 'Planning', icon: '📋' },
-    'trips': { label: 'Trips', icon: '🏔️' },
-    'discovery': { label: 'Discovery', icon: '🧭' },
-    'gear': { label: 'Gear', icon: '🎒' },
-    'celestial': { label: 'Celestial', icon: '🌙' }
+    'weather': { label: 'Weather', icon: '🌤️', i18nKey: 'dashboard.canvas.filter.weather' },
+    'planning': { label: 'Planning', icon: '📋', i18nKey: 'dashboard.canvas.filter.planning' },
+    'trips': { label: 'Trips', icon: '🏔️', i18nKey: 'dashboard.canvas.filter.trips' },
+    'discovery': { label: 'Discovery', icon: '🧭', i18nKey: 'dashboard.canvas.filter.discovery' },
+    'gear': { label: 'Gear', icon: '🎒', i18nKey: 'dashboard.canvas.filter.gear' },
+    'celestial': { label: 'Celestial', icon: '🌙', i18nKey: 'dashboard.canvas.filter.celestial' },
+    'activity': { label: 'Activity', icon: '📊', i18nKey: 'dashboard.canvas.filter.activity' }
   };
 
   // Build dynamic category pills — only for categories that have visible widgets.
@@ -1481,8 +1486,15 @@ function globalUpdateCanvasTools() {
     var meta = CAT_META[ck] || { label: ck.charAt(0).toUpperCase() + ck.slice(1), icon: '📊' };
     var currentFilter = tools.getAttribute('data-active-filter') || 'all';
     var isOn = currentFilter === ck;
+    // Category pills follow the All-pill pattern: a translatable label wrapped
+    // in a [data-i18n] span, with the count as a sibling span (so the i18n
+    // walker's textContent assignment can never wipe it). Categories without
+    // a dict key render their plain label without the span.
+    var labelHtml = meta.i18nKey
+      ? '<span data-i18n="' + meta.i18nKey + '">' + meta.label + '</span>'
+      : meta.label;
     pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
-      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
+      + meta.icon + ' ' + labelHtml + ' <span class="cat-count">' + catSet[ck] + '</span>'
       + '</button>';
   }
 
@@ -1494,6 +1506,11 @@ function globalUpdateCanvasTools() {
     // avoids unnecessary DOM thrash.
     if (catContainer.innerHTML !== pillsHtml) {
       catContainer.innerHTML = pillsHtml;
+      // Translate the freshly injected category labels (same walker the
+      // locale toggle uses); skipped when the i18n bridge is unavailable.
+      if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+        try { window.globalReapplyI18n(); } catch (_) { /* i18n bridge optional */ }
+      }
     }
   }
 

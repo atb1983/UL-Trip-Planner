@@ -958,6 +958,20 @@ async function runTests() {
       const allPillHtml = (sb.canvas._innerHTML || '').match(/<button type="button" class="pill on" data-filter="all"[\s\S]*?<\/button>/);
       t.assert(allPillHtml && /<span\s+data-i18n="dashboard\.canvas\.filter\.all">All<\/span>/.test(allPillHtml[0]) && /<span class="cat-count">0<\/span>/.test(allPillHtml[0]),
         'All pill renders label + count with i18n on the inner span (got: ' + (allPillHtml ? allPillHtml[0].slice(0, 160) : 'NO PILL') + ')');
+      // Category pills follow the same pattern: label wrapped in a
+      // [data-i18n] span, count as a sibling span — never wiped by the walker.
+      t.assert(/data-i18n="'\s*\+ meta\.i18nKey/.test(mjsSrc),
+        'category pill builder wraps labels in a data-i18n span like the All pill');
+      t.assert(/i18nKey:\s*'dashboard\.canvas\.filter\.planning'/.test(mjsSrc)
+        && /i18nKey:\s*'dashboard\.canvas\.filter\.weather'/.test(mjsSrc)
+        && /i18nKey:\s*'dashboard\.canvas\.filter\.trips'/.test(mjsSrc)
+        && /i18nKey:\s*'dashboard\.canvas\.filter\.discovery'/.test(mjsSrc)
+        && /i18nKey:\s*'dashboard\.canvas\.filter\.celestial'/.test(mjsSrc),
+        'every category meta entry carries its dict i18n key');
+      t.assert(/dashboard\.canvas\.filter\.planning/.test(htmlSrc) && /dashboard\.canvas\.filter\.weather/.test(htmlSrc)
+        && /dashboard\.canvas\.filter\.trips/.test(htmlSrc) && /dashboard\.canvas\.filter\.discovery/.test(htmlSrc)
+        && /dashboard\.canvas\.filter\.celestial/.test(htmlSrc),
+        'i18n dict carries en/es entries for every category pill label');
       const ctButtons = sb.canvas.querySelectorAll('#dashboard-canvas-tools .ul-cta');
       t.assert(ctButtons.length === 1, 'customize renders as standard ul-cta button (' + ctButtons.length + ' found)');
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');

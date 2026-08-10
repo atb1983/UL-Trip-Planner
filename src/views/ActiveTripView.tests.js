@@ -711,10 +711,13 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.at-qa-btn \{[\s\S]*?margin: 0/.test(htmlSrc),
     'CSS: .at-qa-btn neutralizes the legacy button margin leak (vertically centered)');
-  // User request: the sticky side column floats vertically centered against
-  // the main column instead of pinning to the top of the grid row.
-  tester.assert(/\.at-canvas-grid \{[\s\S]*?align-items: center/.test(htmlSrc),
-    'CSS: .at-canvas-grid centers the side column vertically');
+  // User request: the focus section and the briefing panel share the same
+  // Y — the grid top-aligns both columns (no mid-page centering), and the
+  // first ov-section-head top margin matches the .at-side-panel padding.
+  tester.assert(/\.at-canvas-grid \{[\s\S]*?align-items: start/.test(htmlSrc),
+    'CSS: .at-canvas-grid top-aligns both columns (focus ↔ briefing same Y)');
+  tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 14px/.test(htmlSrc),
+    'CSS: first section head top margin matches the briefing panel padding');
 });
 
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
@@ -1570,12 +1573,15 @@ tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov gri
 
   tester.assert(typeof sandbox.window.atUpdateCanvasTools === 'function', 'atUpdateCanvasTools exported on window');
   sandbox.window.atUpdateCanvasTools();
-  tester.assert(catContainer.innerHTML.indexOf('📋 Planning') !== -1
-    && catContainer.innerHTML.indexOf('🌙 Celestial') !== -1
-    && catContainer.innerHTML.indexOf('🎒 Gear') !== -1,
+  tester.assert(catContainer.innerHTML.indexOf('dashboard.canvas.filter.planning">Planning</span>') !== -1
+    && catContainer.innerHTML.indexOf('dashboard.canvas.filter.celestial">Celestial</span>') !== -1
+    && catContainer.innerHTML.indexOf('dashboard.canvas.filter.gear">Gear</span>') !== -1,
     'category pills built for visible slots only');
-  tester.assert(catContainer.innerHTML.indexOf('🌤️ Weather') === -1
-    && catContainer.innerHTML.indexOf('🏔️ Trips') === -1,
+  tester.assert(catContainer.innerHTML.indexOf('<span data-i18n="dashboard.canvas.filter.planning">Planning</span>') !== -1
+    && catContainer.innerHTML.indexOf('<span data-i18n="dashboard.canvas.filter.celestial">Celestial</span>') !== -1,
+    'category pills follow the All-pill pattern: i18n-wrapped label span + sibling count');
+  tester.assert(catContainer.innerHTML.indexOf('dashboard.canvas.filter.weather">') === -1
+    && catContainer.innerHTML.indexOf('dashboard.canvas.filter.trips">') === -1,
     'persisted-hidden + template-hidden slots produce no category pills');
   tester.assert(String(allCount.textContent) === '4', 'All pill counts the visible widgets (insights+score+lunar+gearpack)');
   tester.assert(bar.getAttribute('data-at-filter-wired') === 'true', 'filter click wired once');
@@ -1611,7 +1617,7 @@ tester.group('Group 34 — atUpdateCanvasTools builds pills + filters the ov gri
   }));
   focusSlots[3].style.display = ''; // arrange applied the override
   sandbox.window.atUpdateCanvasTools();
-  tester.assert(catContainer.innerHTML.indexOf('🏔️ Trips') !== -1,
+  tester.assert(catContainer.innerHTML.indexOf('dashboard.canvas.filter.trips">Trips</span>') !== -1,
     'explicitly-enabled template-hidden slot now produces its category pill');
   tester.assert(String(allCount.textContent) === '5',
     'All pill counts the explicitly-enabled map slot');

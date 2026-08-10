@@ -1,9 +1,10 @@
 # Trip Dialed Desktop App Plan
 
-**Status:** Proposed  
+**Status:** Proposed — reviewed 2026-08-10, approach confirmed as sound and implementable; sharpened in §4/§5/§6/§7/§8/§13  
 **Decision:** Start with a hosted Electron desktop wrapper  
 **Platforms:** macOS and Windows  
-**Scope:** Online desktop application; the existing hosted web application remains the source of truth
+**Recommended architecture:** Thin Electron wrapper loading the existing hosted HTTPS origin  
+**Scope:** Online desktop application; the existing hosted web application remains the source of truth. Phase 0 (feasibility spike) is the next action.
 
 ## 1. Executive summary
 
@@ -94,6 +95,9 @@ The first version should not claim to work offline. Existing client caching and 
 - Production builds must contain an immutable approved Trip Dialed HTTPS origin. URL overrides are allowed only in development and test builds.
 - Navigation should be restricted to the approved Trip Dialed HTTPS origin, with explicit handling for authentication redirects.
 - External URLs should open through the operating-system browser rather than becoming arbitrary in-app navigation targets.
+- The main process must install a `session.setPermissionRequestHandler` policy. Electron denies geolocation by default without one, so geolocation, notifications, and clipboard prompts must be explicitly allowed (only for the documented flows) or denied.
+- The renderer session should use the default persistent partition so hosted session cookies survive app restarts. Do not use a temp partition.
+- The preload script exposes a minimal `contextBridge` API only — for example `{ platform, versions, openExternal(url) }` — where `openExternal` is validated against the approved origin allowlist in the main process before calling `shell.openExternal`. No general Node access, no raw `ipcRenderer` surface.
 
 ## 5. Repository fit
 
@@ -109,9 +113,10 @@ The repository already provides a strong web foundation for this approach:
 | Geolocation, clipboard, file import | These browser capabilities need platform acceptance testing |
 | Connection monitoring and offline-aware fetch | Useful for failure states, but not a full offline mode |
 | Existing web manifest | Useful for web/PWA behavior, but not a replacement for desktop packaging |
+| No CSP meta tag today; Leaflet loads from `unpkg.com/leaflet` and map tiles from `tile.openstreetmap.org` | The desktop session needs an explicit, inventoried CSP (script/img/data: allowlists) or a hardening follow-up to vendor Leaflet locally |
 | Vite build pipeline | Can remain unchanged during the feasibility spike |
 
-The project currently does not have an Electron or Tauri packaging layer. Adding one should be a separate, clearly owned desktop module rather than embedding desktop-specific logic throughout `src/` and `js/`.
+The project currently does not have an Electron or Tauri packaging layer. Adding one should be a separate, clearly owned desktop module rather than embedding desktop-specific logic throughout `src/` and `js/`. Concretely, that module should live at the repository root as `desktop/` with its **own `package.json`** (Electron and packaging tooling as dev dependencies there only), so the web application's dependency tree, `npm audit` scope, and `check:all` gates remain untouched. The repo also has no CI workflow yet (`.github/` currently contains only funding/dependabot config), so Phase 1 will introduce the desktop CI job from scratch.
 
 ## 6. Delivery plan
 
@@ -137,7 +142,7 @@ Validate the highest-risk flows on both platforms:
 - macOS Retina display and Windows scaling;
 - keyboard shortcuts and focus behavior.
 
-**Exit criteria:** The existing hosted application is usable through the wrapper without changing production authentication or weakening security controls.
+**Exit criteria:** The existing hosted application is usable through the wrapper without changing production authentication or weakening security controls. During the spike, pin the Electron major version and record its minimum supported macOS/Windows versions (the Chromium release inside Electron defines the effective desktop browser baseline), and confirm the `setPermissionRequestHandler` policy covers geolocation, clipboard, and notifications.
 
 ### Phase 1 — Production desktop shell
 
@@ -155,7 +160,12 @@ Add a small desktop packaging module with:
 - development/staging/production URL configuration;
 - version display and diagnostics that do not expose secrets;
 - packaging for macOS and Windows;
-- CI build jobs for desktop artifacts.
+- CI build jobs for desktop artifacts;
+- a `desktop/` module with its own `package.json` (Electron + packaging tooling as dev dependencies only), kept out of web `npm audit` and `check:all`;
+- the `setPermissionRequestHandler` policy covering geolocation, notifications, and clipboard (deny by default, allow only documented flows);
+- a desktop-session CSP applied via `webRequest.onHeadersReceived` with an inventoried allowlist (Leaflet CDN, map-tile hosts, data: URIs) — do not silently weaken the policy to make the page load;
+- persistent-session cookie behavior verified across restarts;
+- main-process unit tests for the navigation/URL allowlist, permission policy, and update/rollback helpers (the repository's test culture applies to the desktop module too).
 
 The web application should continue to be built and deployed using the existing web pipeline. The desktop shell should not copy generated files into `public/` or become a second frontend source of truth.
 
@@ -188,7 +198,7 @@ This preserves the current same-origin model for:
 - relative redirects;
 - CSRF/origin checks.
 
-Google OAuth still needs an explicit acceptance test. The preferred design is:
+Google OAuth still needs an explicit acceptance test, and the system-browser flow is effectively **required**, not merely preferred: Google rejects OAuth authorization requests that originate from embedded webviews or Electron `BrowserWindow`s (the `disallowed_useragent` policy). An embedded login window may be tried as an experiment during Phase 0, but it is expected to fail and is not a fallback. The production design is:
 
 1. initiate Google authentication in the system browser rather than depending on an embedded provider login window;
 2. return to the desktop app through a deliberately designed loopback callback or registered `tripdialed://` protocol, with state and PKCE-style protections where appropriate;
@@ -211,6 +221,10 @@ The desktop shell is an additional attack surface. The following are release req
 - no loading of untrusted local HTML;
 - a Content Security Policy compatible with the hosted application. Because the repository still contains legacy inline/classic scripts and external assets, CSP compatibility must be inventoried on staging before release; the wrapper must not silently weaken the policy to make the page load;
 - external links opened with an explicit allowlist or safe system-browser policy;
+- a `setPermissionRequestHandler` policy covering geolocation, notifications, and clipboard (deny by default);
+- a desktop-session CSP applied via `webRequest.onHeadersReceived` with an inventoried allowlist — the wrapper must not weaken a stricter web-side policy later;
+- a minimal preload `contextBridge` contract with no general Node access;
+- unit-tested navigation/URL allowlist and permission policy;
 - no secrets bundled in the installer or preload script;
 - no raw API keys copied into desktop configuration;
 - no desktop-specific bypass of server authentication, authorization, CSRF, or origin checks;
@@ -297,6 +311,16 @@ The first implementation question is simply:
 > Can the current hosted Trip Dialed application run reliably inside a locked-down Electron window on macOS and Windows while preserving authentication, geolocation, imports, clipboard, maps, and external-link behavior?
 
 If the answer is yes, the remaining work is packaging, security hardening, signing, release automation, and support operations—not a product rewrite.
+
+### Implementation readiness (2026-08-10 review)
+
+The plan is implementable as written on this repository; nothing in the web codebase needs to change to start. Phase 0 requires:
+
+- a new `desktop/` module at the repository root with its own `package.json` (Electron pinned as a dev dependency, packaging tooling added there only);
+- a staging or production HTTPS origin to load — production builds must carry the immutable approved origin, with URL overrides restricted to development/test builds;
+- a Google Cloud OAuth console entry for the loopback callback used by the system-browser flow (server + provider console must change together);
+- macOS is the current development host, so Apple Developer signing/notarization is a Phase 2 prerequisite for any macOS release; Windows installers are best produced by a `windows-latest` CI job rather than cross-built from macOS;
+- no web-side changes: the existing Vite build, Express server, Passport auth, CSRF, and RPC surface are consumed unchanged.
 
 ## References
 
