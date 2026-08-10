@@ -43,6 +43,7 @@
 | `scripts/` | Build, migration, audit, validation, and maintenance tooling |
 | `docs/` | Engineering documentation, remediation plans, runbooks, and decomposition plans |
 | `proposal/` | UX mockups, audits, design proposals, and implementation checklists |
+| `desktop/` | Electron desktop shell (Phases 0/1 of `docs/desktop-app-plan.md`). Has its **own `package.json`**: Electron/packaging tooling live there only, never in the web dependency tree. Excluded from root `eslint` (global ignores) and web gates (`check:all`, root `npm audit`, root `npm test`); it runs its own `npm test` (pure-logic tests, no Electron binary needed) and has its own CI job (`.github/workflows/desktop.yml`) |
 | `public/` | Generated build output; never edit manually |
 | `.freebuff/` | Local Freebuff/Desktop state; never include in product changes |
 

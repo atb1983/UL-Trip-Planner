@@ -67,6 +67,7 @@ export default [
   {
     ignores: [
       'node_modules/**',
+      'desktop/**', // separate dependency tree + own test/package scripts (see AGENTS.md §1.1); not part of web gates
       'public/index.html',  // the bundle, not source
       // HTML-hybrid include sources: these .mjs files open with an HTML
       // comment (`<!--`) because they are inlined into <script> blocks by

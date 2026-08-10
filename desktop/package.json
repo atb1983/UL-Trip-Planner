@@ -1,0 +1,55 @@
+{
+  "name": "trip-dialed-desktop",
+  "productName": "Trip Dialed",
+  "version": "0.1.0",
+  "description": "Locked-down Electron wrapper for the hosted Trip Dialed web application (macOS + Windows). Online desktop shell — the hosted web app remains the source of truth.",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/url-policy.tests.js && node tests/permissions.tests.js",
+    "package": "electron-builder",
+    "package:dir": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^43.3.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.tripdialed.desktop",
+    "productName": "Trip Dialed",
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.js",
+      "error.html",
+      "lib/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.travel",
+      "icon": "build/icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
