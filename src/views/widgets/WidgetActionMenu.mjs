@@ -647,6 +647,12 @@
         slotEl.style.position = slotEl.__wamSavedPosition;
         slotEl.__wamSavedPosition = undefined;
       }
+      // Drop the stacking lift too: a teardown (detach, self-heal re-attach
+      // after a re-render) must not leave the slot permanently at
+      // z-index:100 — closeMenu alone wouldn't run on those paths.
+      if (slotEl.classList) {
+        try { slotEl.classList.remove(MENU_OPEN_CLASS); } catch (_) {}
+      }
       slotEl.removeAttribute(DATA_WIRED);
       slotEl.__wamCleanup = null;
     };
