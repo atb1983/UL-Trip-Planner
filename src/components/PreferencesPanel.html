@@ -213,14 +213,23 @@
   function validationMessage(info, value) {
     const trimmed = (value || '').trim();
     var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    // The i18n dict strings carry {name} / {min} / {format} placeholders
+    // that globalT does NOT interpolate — fill them here so the toast
+    // reads naturally in both locales (TODO list fix).
+    function _fillPlaceholders(str) {
+      return String(str == null ? '' : str)
+        .replace(/\{name\}/g, info.displayName)
+        .replace(/\{min\}/g, String(info.validation.minLength))
+        .replace(/\{format\}/g, String(info.validation.formatLabel || ''));
+    }
     if (!trimmed) return { tone: 'neutral', text: t('Awaiting key', 'Awaiting key') };
     const result = validateApiKey(info, trimmed);
     if (result.ok) return { tone: 'ok', text: '✓ ' + t('Looks good — ' + trimmed.length + ' chars', 'Looks good — ' + trimmed.length + ' chars') };
     if (result.reason === 'tooShort') {
-      return { tone: 'warn', text: '⚠️ ' + t('preferences.apiKey.tooShort', 'Too short (need at least ' + info.validation.minLength + ' characters)') };
+      return { tone: 'warn', text: '⚠️ ' + _fillPlaceholders(t('preferences.apiKey.tooShort', '{name} is too short (need at least {min} characters)')) };
     }
     if (result.reason === 'invalidChars') {
-      return { tone: 'error', text: '⚠️ ' + t('preferences.apiKey.invalidChars', 'Invalid characters — ' + info.validation.formatLabel) };
+      return { tone: 'error', text: '⚠️ ' + _fillPlaceholders(t('preferences.apiKey.invalidChars', '{name} has invalid characters — {format}')) };
     }
     return { tone: 'neutral', text: '' };
   }
@@ -1049,7 +1058,15 @@
               <div class="pref-plugin-table-keywrap" role="columnheader">Key</div>
               <div class="pref-plugin-table-switch" role="columnheader">On</div>
             </div>
-            ${entries.map(function (entry) { return renderPluginTableRow(entry, userApiKeys); }).join('')}
+            ${categoryGroups.map(function (group) {
+        var catId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        var catCls = group.category === 'Map' ? ' pref-plugin-table-grouphead--map' : '';
+        return '<div class="pref-plugin-table-grouphead' + catCls + '" role="row" data-plugin-category="' + catId + '">'
+          + '<div class="pref-plugin-table-grouphead-title" role="columnheader">' + group.category
+          + '<span class="pref-plugin-table-grouphead-count">' + group.entries.length + '</span></div>'
+          + '</div>'
+          + group.entries.map(function (entry) { return renderPluginTableRow(entry, userApiKeys); }).join('');
+      }).join('')}
           </div>
         </div>
       `;
@@ -1842,6 +1859,20 @@
             if (typeof window.globalSetUserTierPersist === 'function') {
               window.globalSetUserTierPersist(newTier);
             }
+            // TODO list: switching to Pro must NOT auto-enable every
+            // extension — pin never-toggled Pro plugins to 'false' so
+            // they stay exactly as they were (the default-on rule only
+            // applies to plugins the user explicitly enabled).
+            if (newTier === 'pro') {
+              try {
+                var _catPro = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+                _catPro.forEach(function (p) {
+                  if (p.tier === 'pro' && localStorage.getItem('plugin_' + p.id) === null) {
+                    localStorage.setItem('plugin_' + p.id, 'false');
+                  }
+                });
+              } catch (_) { /* catalog may not be available yet */ }
+            }
             // Phase 13.7+: Immediately update all visible Pro-tier plugin
             // toggle switches on the current DOM so the user gets instant
             // visual feedback — even before the soft refresh completes.
@@ -2296,6 +2327,10 @@
       + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
       + '</div>'
       + '<p class="pref-detail-description">' + (p.desc || '') + '</p>'
+      // TODO list: explain the eye glyph so surface toggles are self-
+      // evident (dashboard widgets, sidebar buttons, top badges, active-
+      // trip panels, right panel, trip-designer slots).
+      + '<p class="pref-surface-legend">👁 Click a chip to show or hide that surface — a red slash means hidden.</p>'
       + _surfRow('🧩', 'Widgets', s.widget, 'widget')
       + _surfRow('📌', 'Sidebar Buttons', s.sidebar, 'sidebar')
       + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
@@ -3470,10 +3505,17 @@
         if (typeof globalShowToast === 'function') {
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           var reasonKey = result.reason === 'tooShort' ? 'preferences.apiKey.tooShort' : 'preferences.apiKey.invalidChars';
+          // The dict strings carry {name} / {min} / {format} placeholders
+          // that globalT does NOT interpolate — fill them here so the
+          // toast reads naturally in both locales (TODO list fix).
           var reasonText = result.reason === 'tooShort'
-            ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
-            : ' has invalid characters';
-          globalShowToast(info.displayName + ' ' + t(reasonKey, reasonText) + '. Not saved.', 'error');
+            ? '{name} is too short (need at least {min} characters)'
+            : '{name} has invalid characters — {format}';
+          var reasonMsg = String(t(reasonKey, reasonText))
+            .replace(/\{name\}/g, info.displayName)
+            .replace(/\{min\}/g, String(info.validation.minLength))
+            .replace(/\{format\}/g, String(info.validation.formatLabel || ''));
+          globalShowToast(reasonMsg + '. Not saved.', 'error');
         }
         return;
       }
@@ -4035,7 +4077,7 @@
           transform: rotate(45deg);
           transition: border-color 0.15s ease, transform 0.15s ease;
         }
-        .pref-chevron--inline { margin-left: 0; } /* flex gap already separates it from the switch */
+        .pref-chevron--inline { margin-left: 0; align-self: center; } /* flex gap separates it from the switch; center it vertically in the tile-top row */
         .pref-tile--nav { cursor: pointer; }
         .pref-tile--nav:hover .pref-chevron,
         .pref-tile--nav:focus-visible .pref-chevron,
@@ -4093,6 +4135,7 @@
         .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; background: rgba(0,0,0,0.25); }
         .pref-tile-segmented .pref-seg-btn { padding: 9px 12px; font-size: 12px; font-weight: 700; flex: 1 1 0%; min-width: 0; border-radius: 6px; }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
+        .pref-card-grid--2col .pref-tile { min-height: 108px; } /* TODO list: uniform tile/row heights */
         .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }
         .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
@@ -4139,6 +4182,31 @@
           letter-spacing: 0.8px;
           text-transform: uppercase;
           border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        /* Category group headers inside the table view (TODO list: table
+           view now groups by category like the grid view). Full-width row
+           between groups; count pill mirrors .pref-plugin-category-count. */
+        .pref-plugin-table-grouphead {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 12px 12px 4px;
+          color: var(--text-secondary, #94a3b8);
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: .08em;
+          text-transform: uppercase;
+        }
+        .pref-plugin-table-grouphead--map { color: var(--accent, #06b6d4); }
+        .pref-plugin-table-grouphead-count {
+          margin-left: auto;
+          min-width: 18px;
+          padding: 2px 6px;
+          border: 1px solid var(--border-mockup, rgba(148, 163, 184, .18));
+          border-radius: 999px;
+          color: var(--text-tertiary, #64748b);
+          font-size: 9px;
+          text-align: center;
         }
         .pref-plugin-table-row {
           min-height: 54px;
@@ -4264,7 +4332,9 @@
         }
         .pref-root[data-view-mode="table"] .pref-tile-top {
           display: grid;
-          grid-template-columns: 38px minmax(0, 1fr) auto;
+          /* 4th column so switch + inline chevron (Sidebar tile) both fit
+             on one row instead of the chevron wrapping to a new grid row. */
+          grid-template-columns: 38px minmax(0, 1fr) auto auto;
           align-items: center;
           gap: 14px;
           flex-wrap: nowrap;
@@ -5624,8 +5694,9 @@
           justify-content: flex-end; /* TODO list: right-justify the bulk actions */
           flex-wrap: nowrap;
           gap: 8px;
-          margin-bottom: 10px;
+          margin-bottom: 8px; /* TODO list: less wasted height below the row */
         }
+        .pref-plugin-bulk-row .pref-btn { min-height: 30px; } /* compact, equal-height action buttons */
         @media (max-width: 560px) {
           .pref-plugin-bulk-row { flex-wrap: wrap; }
         }
@@ -6129,6 +6200,17 @@
           font-weight: 800;
         }
         .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
+        /* TODO list: one-line legend explaining the 👁 surface toggles. */
+        .pref-surface-legend {
+          margin: 10px 2px 4px;
+          padding: 7px 10px;
+          border: 1px dashed rgba(148, 163, 184, 0.25);
+          border-radius: 8px;
+          color: var(--text-tertiary, #64748b);
+          font-size: 10px;
+          line-height: 1.45;
+          background: rgba(255, 255, 255, 0.02);
+        }
         /* Surface pills — double-height tap rows with a tighter gutter so a
            full list of widgets/buttons reads as one compact strip. */
         .pref-surface-chip {
@@ -6646,6 +6728,20 @@
         function _runTierSwitch() {
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
+          }
+          // TODO list: switching to Pro must NOT auto-enable every
+          // extension — pin never-toggled Pro plugins to 'false' so
+          // they stay exactly as they were (the default-on rule only
+          // applies to plugins the user explicitly enabled).
+          if (newTier === 'pro') {
+            try {
+              var _catPro = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+              _catPro.forEach(function (p) {
+                if (p.tier === 'pro' && localStorage.getItem('plugin_' + p.id) === null) {
+                  localStorage.setItem('plugin_' + p.id, 'false');
+                }
+              });
+            } catch (_) { /* catalog may not be available yet */ }
           }
           // Phase 13.7+: Immediately update all visible Pro-tier plugin
           // toggle switches on the current DOM so the user gets instant

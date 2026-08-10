@@ -280,6 +280,11 @@
   gap: 6px;
 }
 
+/* TODO list: equal-height buttons — stretch so Verify/Copy/Get-key share
+   one row height, then center the content of each. */
+.api-cfg-actions .api-cfg-btn { min-height: 34px; }
+.api-cfg-actions .api-cfg-btn-link { margin-left: auto; } /* GET key pushed to the right edge */
+
 .api-cfg-btn {
   display: inline-flex;
   align-items: center;
