@@ -1,10 +1,10 @@
 # Trip Dialed Desktop App Plan
 
-**Status:** Proposed — reviewed 2026-08-10, approach confirmed as sound and implementable; sharpened in §4/§5/§6/§7/§8/§13  
+**Status:** In progress — Phase 0 (feasibility spike) **implemented 2026-08-10**; Phase 1 partially scaffolded (packaging config, unit tests, CI). Signing/auto-update (Phase 2) deferred.  
 **Decision:** Start with a hosted Electron desktop wrapper  
 **Platforms:** macOS and Windows  
 **Recommended architecture:** Thin Electron wrapper loading the existing hosted HTTPS origin  
-**Scope:** Online desktop application; the existing hosted web application remains the source of truth. Phase 0 (feasibility spike) is the next action.
+**Scope:** Online desktop application; the existing hosted web application remains the source of truth.
 
 ## 1. Executive summary
 
@@ -114,6 +114,7 @@ The repository already provides a strong web foundation for this approach:
 | Connection monitoring and offline-aware fetch | Useful for failure states, but not a full offline mode |
 | Existing web manifest | Useful for web/PWA behavior, but not a replacement for desktop packaging |
 | No CSP meta tag today; Leaflet loads from `unpkg.com/leaflet` and map tiles from `tile.openstreetmap.org` | The desktop session needs an explicit, inventoried CSP (script/img/data: allowlists) or a hardening follow-up to vendor Leaflet locally |
+| Brand pipeline: `assets/icon.svg` rendered by `scripts/generate-brand-assets.py` (cairosvg) into `assets/*.png` | Same SVG source feeds the desktop icon: `desktop/build/icon.png` (1024×1024) → electron-builder converts to `.icns`/`.ico` automatically |
 | Vite build pipeline | Can remain unchanged during the feasibility spike |
 
 The project currently does not have an Electron or Tauri packaging layer. Adding one should be a separate, clearly owned desktop module rather than embedding desktop-specific logic throughout `src/` and `js/`. Concretely, that module should live at the repository root as `desktop/` with its **own `package.json`** (Electron and packaging tooling as dev dependencies there only), so the web application's dependency tree, `npm audit` scope, and `check:all` gates remain untouched. The repo also has no CI workflow yet (`.github/` currently contains only funding/dependabot config), so Phase 1 will introduce the desktop CI job from scratch.
@@ -121,6 +122,8 @@ The project currently does not have an Electron or Tauri packaging layer. Adding
 ## 6. Delivery plan
 
 ### Phase 0 — Feasibility spike
+
+**Status:** ✅ **Implemented 2026-08-10** — the shell lands in `desktop/` (its own `package.json`; Electron pinned as a dev dependency there only). Scope of the spike: locked-down `BrowserWindow` (sandbox + contextIsolation, no Node in the renderer), navigation allowlist (`lib/url-policy.js`), deny-by-default permission handler (`lib/permissions.js`), external-link policy, offline/error page with retry, bounded renderer-crash handling, optional desktop-session CSP behind `TD_DESKTOP_CSP=1`, minimal preload `contextBridge` API, `--smoke` launch check, and plain-Node unit tests for both policy modules.
 
 **Expected effort:** 1–3 days
 
@@ -145,6 +148,8 @@ Validate the highest-risk flows on both platforms:
 **Exit criteria:** The existing hosted application is usable through the wrapper without changing production authentication or weakening security controls. During the spike, pin the Electron major version and record its minimum supported macOS/Windows versions (the Chromium release inside Electron defines the effective desktop browser baseline), and confirm the `setPermissionRequestHandler` policy covers geolocation, clipboard, and notifications.
 
 ### Phase 1 — Production desktop shell
+
+**Status:** partially scaffolded — packaging config (`electron-builder` dmg/zip/nsis), app icons (from `assets/icon.svg` → `desktop/build/icon.png`, verified in a real `electron-builder --dir` bundle), and a CI workflow (`.github/workflows/desktop.yml`: unit tests on ubuntu, unsigned package on macOS + Windows) are in place. Remaining before release: staging CSP inventory + enabling `TD_DESKTOP_CSP`, the real production origin baked into `desktop/config.js`, and the acceptance matrix.
 
 **Expected effort:** 1–2 weeks
 
@@ -314,13 +319,18 @@ If the answer is yes, the remaining work is packaging, security hardening, signi
 
 ### Implementation readiness (2026-08-10 review)
 
-The plan is implementable as written on this repository; nothing in the web codebase needs to change to start. Phase 0 requires:
+The plan is implementable as written on this repository; nothing in the web codebase needs to change. **Phase 0 is implemented** (see §6):
 
-- a new `desktop/` module at the repository root with its own `package.json` (Electron pinned as a dev dependency, packaging tooling added there only);
-- a staging or production HTTPS origin to load — production builds must carry the immutable approved origin, with URL overrides restricted to development/test builds;
-- a Google Cloud OAuth console entry for the loopback callback used by the system-browser flow (server + provider console must change together);
+- `desktop/` module with its own `package.json` — Electron ^43.3.0 + electron-builder ^26.15.3 as dev dependencies; installed and verified (`npx electron --version` → v43.3.0)
+- locked-down shell code, unit tests (`npm test` → 22/22), a launch smoke test (`TD_DESKTOP_ORIGIN=https://example.com npx electron . --smoke` → `{"ok":true,"title":"Example Domain"}`), and a verified macOS bundle (`electron-builder --dir` → `release/mac-arm64/Trip Dialed.app` with `icon.icns` referenced in `Info.plist`; Windows `.ico` is generated from the same `build/icon.png` by electron-builder)
+
+Remaining before a release:
+
+- the real production HTTPS origin set in `desktop/config.js` (currently the `https://app.tripdialed.com` placeholder; `TD_DESKTOP_ORIGIN` overrides in dev/test only);
+- staging CSP inventory, then enabling `TD_DESKTOP_CSP=1`;
+- a Google Cloud OAuth console entry for the system-browser flow (server + provider console must change together);
 - macOS is the current development host, so Apple Developer signing/notarization is a Phase 2 prerequisite for any macOS release; Windows installers are best produced by a `windows-latest` CI job rather than cross-built from macOS;
-- no web-side changes: the existing Vite build, Express server, Passport auth, CSRF, and RPC surface are consumed unchanged.
+- no web-side changes required: the existing Vite build, Express server, Passport auth, CSRF, and RPC surface are consumed unchanged.
 
 ## References
 

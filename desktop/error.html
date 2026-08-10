@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>Trip Dialed — Unavailable</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(1200px 600px at 50% -10%, #16233f 0%, #0b1220 55%, #070b14 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    }
+    .card {
+      max-width: 440px;
+      width: calc(100% - 48px);
+      text-align: center;
+      padding: 40px 32px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.72);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .icon { font-size: 44px; line-height: 1; }
+    h1 { font-size: 20px; margin: 18px 0 8px; font-weight: 800; letter-spacing: 0.2px; }
+    p { font-size: 13.5px; line-height: 1.55; color: #94a3b8; margin: 0 0 4px; }
+    .detail {
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 12px;
+      word-break: break-all;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .actions { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+    button, a.btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 42px;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+    .primary { background: #10b981; color: #04110c; }
+    .primary:hover { background: #34d399; }
+    .secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .secondary:hover { background: rgba(255, 255, 255, 0.10); }
+    button:focus-visible, a.btn:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon" aria-hidden="true">📡</div>
+    <h1>Trip Dialed is unreachable</h1>
+    <p>The desktop app could not reach the Trip Dialed service. Check your connection and try again.</p>
+    <p class="detail" id="detail"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="retry">↻ Retry</button>
+      <a class="btn secondary" id="open-browser" href="#" target="_blank" rel="noopener noreferrer">Open in browser</a>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var origin = params.get('origin') || '';
+      var code = params.get('code') || '';
+      var desc = params.get('desc') || '';
+      var bridge = window.tripdialedDesktop;
+
+      var detail = document.getElementById('detail');
+      detail.textContent = origin + (code ? ' · error ' + code + (desc ? ' · ' + decodeURIComponent(desc) : '') : '');
+
+      var retryBtn = document.getElementById('retry');
+      retryBtn.addEventListener('click', function () {
+        if (bridge && typeof bridge.retry === 'function') {
+          bridge.retry();
+        } else {
+          window.location.reload();
+        }
+      });
+
+      var browserLink = document.getElementById('open-browser');
+      browserLink.href = origin;
+      browserLink.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (bridge && typeof bridge.openExternal === 'function') {
+          bridge.openExternal(origin);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

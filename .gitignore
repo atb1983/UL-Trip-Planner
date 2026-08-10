@@ -39,3 +39,8 @@ public/.gitkeep
 .freebuff/desktop-v2.db
 .freebuff/desktop-v2.db-wal
 .freebuff/desktop-v2.db
+
+# Desktop wrapper (desktop/ module — separate dependency tree, see AGENTS.md §1.1)
+desktop/node_modules/
+desktop/release/
+desktop/dist/
