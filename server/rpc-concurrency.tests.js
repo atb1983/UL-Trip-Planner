@@ -13,9 +13,10 @@
  *   3. The user-scoped handler boundary — an explicit authenticated userId
  *      resolved from the AsyncLocalStorage request context, never a shared
  *      ambient global — is what makes isolation hold under overlap.
- *   4. The legacy `globalThis.currentUser` mirror is NOT consulted by the
- *      extracted handler path; the RPC transport resolves identity from the
- *      ALS store (see server.js `/api/rpc` + server/user-context.js).
+ *   4. PR-A4: the legacy `globalThis.currentUser` mirror is retired — the
+ *      RPC transport resolves identity exclusively from the ALS store (see
+ *      server.js `/api/rpc` + server/user-context.js), and the ambient
+ *      mirror stays undefined throughout (asserted below).
  *
  * This is the server-side foundation of the R5.5 matrix. Browser-level
  * logout/login and offline/retry flows remain tracked separately in the
@@ -153,6 +154,13 @@ async function run() {
   // Outside any ALS run, getCurrentUser() is null — the handler path cannot
   // accidentally read a stale shared user.
   assert.equal(getCurrentUser(), null, 'no user context leaks outside a request');
+
+  // PR-A4: the legacy ambient `globalThis.currentUser` mirror is retired —
+  // the transport must never write it, so it stays undefined across the
+  // entire overlapping run (a regression gate against re-introducing the
+  // cross-user hazard). The ALS bridge remains the only identity source.
+  assert.equal(globalThis.currentUser, undefined,
+    'globalThis.currentUser mirror is never written (PR-A4 retirement)');
 
   console.log('rpc-concurrency.tests.js: all assertions passed');
 }

@@ -164,19 +164,20 @@ for (const rawArg of extractResJsonArgs(responseSource)) {
     assert.ok(!new RegExp('\\b' + field + '\\s*:').test(arg),
       'a res.json body must never serialize `' + field + '`');
   }
-  // Raw key material may only appear on the §3.4 browser-provider exception
-  // routes, and every such body must pair it with the masked status DTO.
-  // (Handles both `apiKeys: value` and shorthand `effectiveApiKeys,` keys.)
+  // PR-A3: raw key material must NEVER appear in a res.json body. The §3.4
+  // browser-provider exception is closed — the legacy GET /api-keys response
+  // was reduced to the masked status DTO, and provider calls run through
+  // server-owned /api/providers/* adapters. (Handles both `apiKeys: value`
+  // and shorthand `effectiveApiKeys,` keys.) The sub-assertion below is a
+  // defensive guard: if a future route reintroduces raw material it must at
+  // least pair it with the masked DTO, but the final `=== 0` is the gate.
   if (/\b(?:apiKeys|effectiveApiKeys|devEnvKeys)\s*(?::|,)/.test(arg)) {
-    // The legacy GET compatibility response is the only remaining raw-key
-    // exception. New status-only and save responses intentionally omit raw
-    // fields entirely; the provider migration will retire this route later.
     assert.ok(/status:\s*buildApiKeyStatusDto/.test(arg),
       'any res.json body carrying raw key material must also carry the masked status DTO');
     apiKeyBlocksWithStatusDto += 1;
   }
 }
-assert.ok(apiKeyBlocksWithStatusDto >= 1,
-  'the remaining raw-key compatibility response pairs raw keys with the masked status DTO (found ' + apiKeyBlocksWithStatusDto + ')');
+assert.equal(apiKeyBlocksWithStatusDto, 0,
+  'no res.json body serializes raw key material after PR-A3 (found ' + apiKeyBlocksWithStatusDto + ')');
 
 console.log('user-dto.tests.js: all assertions passed');

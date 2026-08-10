@@ -10,9 +10,9 @@
  * Phase 7 removed all gas-shim dependencies — replaces:
  *   • CacheService  → in-process Map (per-process, no cross-instance).
  *   • PropertiesService.getProperty("NASA_API_KEY" / "IPGEOLOCATION_KEY")
- *     → globalThis.currentUser.apiKeys (per-user, set by the /api/rpc
- *       dispatcher in server.js). Falls back to "DEMO_KEY" for NASA
- *       when the user hasn't configured one.
+ *     → Utils/EnvKey.mjs (ALS per-request user context; the legacy
+ *       globalThis.currentUser mirror is retired, PR-A4). Falls back to
+ *       "DEMO_KEY" for NASA when the user hasn't configured one.
  *   • Session.getScriptTimeZone() → process.env.TZ || 'UTC'.
  *   • Utilities.formatDate(...) → Intl-based formatter (yyyy-MM-dd).
  *   • UrlFetchApp.fetch(...) → child_process.execFileSync('curl', ...)
@@ -328,11 +328,12 @@ export const AstroEventsService = {
     const locId = (searchSource || "global").toLowerCase().replace(/\W/g, '');
     const specificCacheKey = `${this._cacheKey}_${weatherMode}_${locId}`;
 
-    // Phase 7: read `keyMissing` from the LIVE per-user state
-    // (globalThis.currentUser), not the cache. The user's API key
-    // status can change at any time (POST /api/auth/api-keys), so
-    // caching a 12h-old `keyMissing: true` for a user who JUST added
-    // a real key would be wrong. Compute on every read.
+    // Phase 7: read `keyMissing` from the LIVE per-user state (the ALS
+    // request context via Utils/EnvKey.mjs → UserContext), not the cache.
+    // The user's API key status can change at any time
+    // (POST /api/auth/api-keys), so caching a 12h-old `keyMissing: true`
+    // for a user who JUST added a real key would be wrong. Compute on
+    // every read.
     const nasaKeyMissing = isNasaKeyMissing();
 
     let cachedEvents = astroCache.get(specificCacheKey);
@@ -351,8 +352,9 @@ export const AstroEventsService = {
     // Ensure startDate is a valid Date object for both logic and formatting
     const safeDate = (startDate instanceof Date && !isNaN(startDate.getTime())) ? startDate : new Date();
 
-    // Phase 7: per-user API key from globalThis.currentUser.apiKeys
-    // (set by the /api/rpc dispatcher in server.js). Falls back to
+    // Phase 7: per-user API key resolved through Utils/EnvKey.mjs, which
+    // reads the ALS request context (PR-A4: the legacy
+    // `globalThis.currentUser` mirror is retired). Falls back to
     // "DEMO_KEY" for NASA when the user hasn't configured one.
     const nasaKey = getNasaKey();
 

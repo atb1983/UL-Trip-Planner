@@ -43,6 +43,18 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
   (function () {
     'use strict';
 
+    // PR-A11: Leaflet tooltips/popups render string content as HTML, so
+    // external data (Overpass OSM element names) and user-supplied names
+    // must be escaped before bindTooltip/bindPopup (AGENTS.md §3.6).
+    function _escHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // ─── Internal state ───────────────────────────────────────────────────
     var leafletPromise = null;
     var mapInstance = null;
@@ -156,7 +168,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
             iconSize: [14, 14], iconAnchor: [7, 7]
           });
           var name = (el.tags && (el.tags.name || el.tags.operator || el.tags.ref)) || def.label;
-          L.marker([el.lat, el.lon], { icon: icon }).bindTooltip(name, { direction: 'top' }).addTo(layer);
+          L.marker([el.lat, el.lon], { icon: icon }).bindTooltip(_escHtml(name), { direction: 'top' }).addTo(layer);
         } else if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
           var latlngs = el.geometry.filter(function (p) { return p.lat != null; }).map(function (p) { return [p.lat, p.lon]; });
           if (latlngs.length > 1) {
@@ -169,7 +181,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
             var lon = centers.reduce(function (a, c) { return a + c.lon; }, 0) / centers.length;
             var relName = (el.tags && (el.tags.name || el.tags.operator)) || def.label;
             L.circleMarker([lat, lon], { radius: 8, color: style.color, fillColor: style.fillColor, fillOpacity: 0.5, weight: 2 })
-              .bindTooltip(relName, { direction: 'top' }).addTo(layer);
+              .bindTooltip(_escHtml(relName), { direction: 'top' }).addTo(layer);
           }
         }
       });

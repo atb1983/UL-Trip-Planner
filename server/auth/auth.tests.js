@@ -33,6 +33,24 @@ const path = require('node:path');
   assert.ok(statusResponse, 'status route has a JSON response');
   assert.doesNotMatch(statusResponse[0], /\b(?:apiKeys|effectiveApiKeys|devEnvKeys)\s*:/,
     'status response does not serialize raw or effective key maps');
+
+  // PR-A3 — the legacy GET /api-keys route was reduced to status + the
+  // non-secret developer flag. Raw apiKeys/devEnvKeys/effectiveApiKeys
+  // fields must never be serialized to the response (the handler may still
+  // compute devEnvKeys/effectiveApiKeys internally for the DTO).
+  const legacyKeysRouteSource = routeSource.slice(routeSource.indexOf("router.get('/api-keys'"), routeSource.indexOf("router.post('/api-keys'"));
+  const legacyResponse = legacyKeysRouteSource.match(/res\.json\(\{[\s\S]*?\}\);/);
+  assert.ok(legacyResponse, 'legacy GET /api-keys route has a JSON response');
+  assert.match(legacyResponse[0], /isDeveloper:\s*user\.isDeveloper/,
+    'legacy GET /api-keys keeps the non-secret developer flag');
+  assert.match(legacyResponse[0], /status: buildApiKeyStatusDto\(effectiveApiKeys\)/,
+    'legacy GET /api-keys serializes the masked status DTO');
+  assert.doesNotMatch(legacyResponse[0], /\bapiKeys\s*:/,
+    'legacy GET /api-keys response does not serialize raw user keys');
+  assert.doesNotMatch(legacyResponse[0], /\bdevEnvKeys\s*:/,
+    'legacy GET /api-keys response does not serialize developer env keys');
+  assert.doesNotMatch(legacyResponse[0], /\beffectiveApiKeys\s*:/,
+    'legacy GET /api-keys response does not serialize effective key maps');
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: { theme: 'dark' } }).success, true);
   assert.equal(schemas.preferencesSchema.safeParse({ preferences: 'x' }).success, false);
   assert.equal(schemas.resetPasswordSchema.safeParse({ token: 'token', password: 'a-secure-password' }).success, true);

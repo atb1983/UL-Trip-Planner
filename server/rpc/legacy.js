@@ -283,8 +283,9 @@ function createLegacyHandler({ getContext }) {
      *
      * `userId` is accepted for interface parity with the domain handlers
      * but intentionally unused: legacy methods resolve the current user
-     * through the per-request context bridge (globalThis.currentUser /
-     * the AsyncLocalStorage store) that the /api/rpc transport installs.
+     * through the per-request AsyncLocalStorage store (server/user-context.js
+     * `runWithUser`) that the /api/rpc transport binds. The legacy
+     * `globalThis.currentUser` mirror was retired in PR-A4.
      */
     async execute(method, args, _userId) {
       if (!LEGACY_RPC_METHODS.has(method)) {

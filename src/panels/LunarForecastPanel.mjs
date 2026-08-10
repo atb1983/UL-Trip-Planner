@@ -51,6 +51,18 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
 }
 
+// PR-A11: JS-string-inside-HTML-attribute escaping. `_esc` alone cannot
+// protect a single-quoted JS string in an onclick (it leaves `'` and `\`
+// untouched, and a literal `&quot;` in the data would double-decode).
+// Escape `&` first, then backslash + quote, then the attribute boundary.
+function _escJsAttr(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;');
+}
+
 // ── Home location helpers (canonical pattern — mirrors FavouritesPanel) ──
 function _readHomeLocation() {
   try {
@@ -126,7 +138,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
       + planTripBtn
       + calendarBtn
       + '</div>'
-      + '<div class="lunar-hero-hint">' + hint + '</div>'
+      + '<div class="lunar-hero-hint">' + _esc(hint) + '</div>'
       + '</div>'
       + '</div>'
       + homeCTA
@@ -361,7 +373,7 @@ function _openLunarNightDetail(nightIndex) {
       + '<div class="lunar-detail-phase">' + phase + '</div>'
       + '<div class="lunar-detail-illum">' + illum + '% Illuminated</div>'
       + '<div class="lunar-detail-meta">📅 ' + dateStr + '<br>Next full moon · ' + L.lunarDateLabel(nextFull) + '<br>🌅 Rise ' + rs.moonrise + ' · 🌇 Set ' + rs.moonset + '<br>👁️ Peak at ' + L.lunarTransitTime(f) + ' local</div>'
-      + '<div class="lunar-detail-hint">' + hint + '</div>'
+      + '<div class="lunar-detail-hint">' + _esc(hint) + '</div>'
     + '</div>'
     + '<div class="lunar-detail-ring" aria-label="' + illum + '% illuminated">'
     + '<svg viewBox="0 0 56 56">'
@@ -378,7 +390,7 @@ function _openLunarNightDetail(nightIndex) {
     + '<p><strong>Peak Viewing Time:</strong> 👁️ ' + L.lunarTransitTime(f) + ' (moon highest in sky)' + '</p>'
     + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">'
     + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm" onclick="_planTripFromDate(\'' + planDateStr + '\')">🧭 Plan Trip</button>'
-    + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + phase + ' \u00B7 ' + dateStr + '\', \'' + _esc(hint) + '\')">📅 Calendar</button>'
+    + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm" onclick="_exportLunarICS(new Date(' + d.getTime() + '), \'' + _escJsAttr(phase + ' · ' + dateStr) + '\', \'' + _escJsAttr(hint) + '\')">📅 Calendar</button>'
     + '</div>'
     + '<div class="lunar-resources">'
     + '<button class="lunar-resources-toggle" onclick="var n=this.nextElementSibling;n.hidden=!n.hidden;this.setAttribute(\'aria-expanded\',!n.hidden)" type="button" aria-expanded="false">📚 Learn more about moon phases</button>'

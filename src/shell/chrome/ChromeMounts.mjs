@@ -272,10 +272,10 @@ function _setFooterNetworkVisibility(networkRoot, enabled) {
 /**
  * Shared weather API-key check (mirrors the setup-card/scenario-banner
  * `_hasWeatherKey` reads). Returns true when an OpenWeather key is
- * available from any canonical source: the in-memory merged key surface
- * (`window.currentPluginsApiKeys` / `window.__userApiKeys`) or the legacy
- * localStorage fallback. Single source of truth so the topbar pill's
- * no-API-key state and the setup-card CTA never disagree.
+ * configured per the server's status-only DTO (`window.__apiKeyStatus`)
+ * or the legacy localStorage fallback. PR-A3: no raw-key browser global
+ * is consulted. Single source of truth so the topbar pill's no-API-key
+ * state and the setup-card CTA never disagree.
  */
 function _hasWeatherApiKey() {
   try {

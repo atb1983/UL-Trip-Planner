@@ -1,9 +1,18 @@
 # Trip Dialed Architecture, Security & Legacy Audit
 
-**Date:** 2026-08-06
-**Status:** Current-state assessment (updated after PR-A2 follow-up)
+**Date:** 2026-08-06  
+**Status:** Current-state assessment (updated 2026-08-10)  
 **Scope:** Architecture, security controls, GAS/include migration, legacy surfaces, removal candidates, and follow-up PRs  
 **Decision:** The repository is **not yet fully clean or production-ready**. Core security foundations are present, but substantial compatibility and release debt remains.
+
+## Status update (2026-08-10)
+
+- **Test coverage closed:** `audit:test-coverage` is now **100% (18 of 18 source files)**. The two previously flagged MEDIUM-risk gaps — `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` — gained companion tests (`js/i18n-dict.tests.js`, `js/plugin-event-bus.tests.js`) covering the dict contract (en/es key parity, non-empty string values, placeholder consistency) and the pub/sub bus API (on/off/onAny/emit/emitRpcData/getPluginForMethod, error isolation, unsubscribe). Both are wired into `npm test`.
+- **Manifest mapping fix:** `docs/legacy-manifest.json` carried a stale generated-mapping (`src/styles/Styles.html` → `public/Styles.html`) whose output the Vite pipeline no longer emits, failing `npm run audit:legacy-manifest`. Removed the stale mapping; the gate now passes cleanly.
+- **Evidence refreshed:** `audit:gas-style` still passes; `audit:html-orphans` scans 125 source HTML files (was 124) with no defects; the window-namespace surface grew to 1,163 distinct symbols / 3,069 references (was 1,112 / 2,938) — containment holds, but the surface remains large.
+- **Desktop shell (Phase 0/1):** the `desktop/` Electron wrapper now defaults to the hosted origin `https://trip-dialed-app.onrender.com` (see `docs/desktop-app-plan.md`).
+- **PR-A3 closed (2026-08-10):** the raw API-key provider boundary is complete — server-owned `/api/providers/*` verify adapters cover OpenWeather/NASA/IPGeolocation (OpenRouteService landed earlier), the legacy `GET /api/auth/api-keys` route no longer serializes raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys`, the last `window.currentPluginsApiKeys` writers are gone, and a new browser-global regression gate (`scripts/audit-api-key-boundary.tests.js`, wired into `npm test`) fails CI if raw keys reappear in browser globals, save caches, direct provider fetches, or ORS localStorage writes. See PR-A3 below.
+- **Still open:** PR-A2/A5/A7/A8/A9/A10/A11/A12/A13 remain scoped migration programs; `slot-elevation` ownership (PR-A14 follow-up) remains a product decision.
 
 ## 1. Executive conclusion
 
@@ -25,8 +34,8 @@ Vite build                            GAS-style <?!= include(...) ?>
 ESM modules                           Classic inline <script> blocks
 Panels and widget registry            window.* global bridges
 Domain RPC handlers                   server/rpc/legacy.js inventory
-AsyncLocalStorage identity             globalThis.currentUser mirror
-Masked API-key DTOs                    window.currentPluginsApiKeys exception
+AsyncLocalStorage identity             (mirror retired — ALS only)
+Masked API-key DTOs                    server-owned /api/providers/* adapters
 Shared-modal and MapPanel             legacy modal/iframe/map flows
 ```
 
@@ -39,8 +48,9 @@ Shared-modal and MapPanel             legacy modal/iframe/map flows
 | Frontend architecture | **Mixed** | Modern shell/panels/widgets coexist with a large inline/include runtime |
 | GAS/include migration | **Not complete** | Audit passes against a baseline, but 129 includes and 84 classic script blocks remain |
 | Window namespace | **Contained but very large** | 1,112 symbols and 2,938 references; containment is not retirement |
-| API-key exposure | **Open security migration** | `window.currentPluginsApiKeys` is still consumed by many active surfaces |
-| Per-request identity | **Partially migrated** | ALS is authoritative for migrated paths, but the server still writes the compatibility global mirror |
+| API-key exposure | **Closed (PR-A3)** | Raw keys never reach the browser; provider calls are server-owned; `window.currentPluginsApiKeys` has zero writers |
+| Per-request identity | **Closed (PR-A4)** | ALS is the only server request identity source; the compatibility mirror writer is retired and gate-protected |
+| Output safety | **Gated (PR-A11)** | 5 sink surfaces hardened; blocking source-scan gate + behavioral payload regression wired into `npm test` |
 | Old-looking files | **Many are active** | `Tab_*` and `DialogSavedLocation` cannot be deleted by filename alone |
 | Removal safety | **Needs caller-first migrations** | Delete only after runtime reference, build, route, and test verification |
 | Production readiness | **No** | Deployment verification, offline resilience, browser/E2E coverage, and legacy cleanup remain |
@@ -61,7 +71,7 @@ The following checks were run during this review on 2026-08-05:
 | `npm run audit:secrets` | Pass | No tracked environment files or obvious secret material found |
 | `npm run audit:window-namespace` | Pass / informative | 1,112 distinct symbols; 2,938 references; 551 monolithic symbols; 561 drift candidates |
 | `npm run audit:server-routes` | Pass | No unresolved server HTML-page paths |
-| `npm run audit:test-coverage` | Pass / report | 15 of 17 source files covered: 88.2%; 0 high-risk uncovered files; `js/i18n-dict.mjs` and `js/plugin-event-bus.mjs` remain medium-risk gaps |
+| `npm run audit:test-coverage` | Pass / report | **100% (18 of 18 source files) as of 2026-08-10** — the two medium-risk gaps (`js/i18n-dict.mjs`, `js/plugin-event-bus.mjs`) gained companion tests wired into `npm test` |
 | `npm run audit:html-orphans` | Pass | 124 source HTML files balanced; no orphan, unbalanced-script, or missing-include-target defects; PR-A1 added the include-target check |
 | `npm run check:html-scripts` | Pass | 143 inline scripts parse |
 | `npm run audit:console` | Pass / blocking | 0 blocking violations, 0 warnings; wired into `check:all` and `check:gates` (PR-R5.8) |
@@ -156,28 +166,19 @@ The repository has implemented several high-value controls:
 
 These are strong foundations. The system is not starting from zero.
 
-### 4.2 Open security concern: `window.currentPluginsApiKeys`
+### 4.2 Open security concern: `window.currentPluginsApiKeys` — RESOLVED (PR-A3)
 
-This is the clearest unresolved security issue.
+This was the clearest unresolved security issue. It is now closed: the raw-key browser global has no remaining writers or consumers, and the browser only ever receives the masked status DTO.
 
-Active consumers include:
+What closed it (PR-A3, 2026-08-10):
 
-- `src/utils/GlobalCore.html`;
-- `src/components/PreferencesPanel.html`;
-- `src/components/ApiKeyWarning.html`;
-- `src/components/PluginsManager.html`;
-- `src/panels/ApiKeysPanel.mjs`;
-- `src/panels/MapPanel.mjs`;
-- `src/components/MapView.html`;
-- `src/components/inspirationWidget.js`;
-- `src/legacy/ApiKeyManager.mjs`;
-- `src/shell/chrome/ChromeMounts.mjs`.
+- provider verification (OpenWeather/NASA/IPGeolocation/OpenRouteService) runs through server-owned `/api/providers/*` adapters;
+- the legacy `GET /api/auth/api-keys` route no longer serializes raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys`;
+- `window.currentPluginsApiKeys` has zero assignment sites in `src/`/`js/`; stale comments were updated across `GlobalCore`, `PluginsManager`, `ModalsController`, and `ChromeMounts`;
+- server-executed provider services resolve keys through the AsyncLocalStorage request context only — the browser has no `window.currentUser` writer, so browser-side `getApiKey()` returns `''` and providers stay disabled;
+- `scripts/audit-api-key-boundary.tests.js` (wired into `npm test`) fails CI if raw keys reappear in browser globals, save caches, direct provider fetches, or ORS localStorage writes.
 
-The repository policy explicitly calls this a temporary migration exception. The concern is not only whether the key is encrypted at rest. Once a raw provider key is placed into a broad browser global, any script in that page can potentially read it. The global also spreads credential knowledge across unrelated panels and legacy code.
-
-**Verdict:** security foundation exists, but this item is not closed.
-
-**Target:** provider calls should be server-owned wherever feasible. The browser should receive only configured/masked status, not raw credentials.
+**Verdict:** resolved. The browser receives configured/masked status only; provider calls are server-owned.
 
 ### 4.3 Open identity concern: `globalThis.currentUser`
 
@@ -367,7 +368,7 @@ The safe deletion sequence is:
 |---|---|---|
 | `src/views/ActiveTripView.html` + `.mjs` | Both active; included by shell; modern ESM companion still depends on legacy HTML/chrome contracts | Decompose, do not delete |
 | `src/components/AllGearManager.html` | Active lazy-loaded fragment and large legacy manager | Migrate to GearCloset/GearOptimizer; retain until parity |
-| `src/components/MapView.html` | Active fragment; `globalOpenMapView` has many callers | Migrate callers to MapPanel, then retire fragment |
+| `src/components/MapView.html` | Active fragment; `globalOpenMapView` has many callers | Migrate callers to MapPanel, then retire fragment (PR-A3: ORS routing + verification already server-owned) |
 | `src/panels/QuickMapPanel.mjs` | Active include and public QuickMapPanel global surface | Decide whether it is a distinct lightweight overlay; merge or retain explicitly |
 | `src/components/WidgetsPanel.html` | Active shell include; extracted widget modules coexist | Finish orchestration extraction |
 | `src/components/PreferencesPanel.html` | Active large legacy surface; `.mjs` target exists | Move state/credential access to the modern panel/store; retain bridge temporarily |
@@ -375,7 +376,7 @@ The safe deletion sequence is:
 | `src/utils/UiRenderers.html` | Active modal compatibility helpers | Migrate callers to shared-modal; then retire |
 | `src/views/AstroEventsDialog.html` | Legacy dialog; CelestialOutlookPanel is the target | Migrate callers and delete after route/use verification |
 | `src/views/LunarPhaseDialog.html` | Legacy dialog; LunarForecastPanel is the target | Migrate callers and delete after route/use verification |
-| `src/legacy/ApiKeyManager.mjs` | Active authenticated compatibility script | Retain until API-key panel no longer needs it |
+| `src/legacy/ApiKeyManager.mjs` | Active authenticated compatibility script | Retain until API-key panel no longer needs it (PR-A3: now reads the status DTO, not raw keys) |
 | `server/rpc/legacy.js` | Active inventory/transport seam | Remove individual entries, not the file wholesale |
 | `server/legacy/render-template.mjs` | Active template evaluator | Remove only after all request-time template routes are gone |
 
@@ -439,13 +440,13 @@ Remaining tasks:
 
 **Status:** partial. The manifest is now an executable inventory with path/disposition/metadata validation and explicit source-to-generated mappings for the five HTML bundles, three lazy fragments, and generated Styles entrypoint. The validator now checks mapping path safety, source/output existence, uniqueness, kind, and verification metadata. Caller/replacement validation, stronger metadata policy, and removed-entry reappearance checks remain open; this slice closes the direct mapping portion of PR-A2 but not the full governance scope.
 
-### PR-A3 — API-key provider boundary: remove raw browser key consumers — 🚧 IN PROGRESS
+### PR-A3 — API-key provider boundary: remove raw browser key consumers — ✅ DONE
 
 **Priority:** P0 security  
 **Risk:** High  
 **Scope:** provider adapters, `ApiKeysPanel`, `GlobalCore`, `MapView`, `MapPanel`, inspiration, server RPC/provider paths
 
-Implemented first slice:
+Landed 2026-08-10. First slice (earlier):
 
 - added authenticated `GET /api/auth/api-key-status`, returning only configured/masked status;
 - moved `PluginsPresenter`, Preferences status loading, API-key overview, warning checks, and the legacy `ApiKeyManager` completion check to the status-only contract;
@@ -456,32 +457,34 @@ Implemented first slice:
 - migrated `MapView`, `MapPanel`, and OpenRouteService verification to those adapters; route responses contain data only, never credentials;
 - added provider-route contract tests and included them in `npm test`.
 
-Remaining tasks:
+Closing slice (2026-08-10):
 
-- inventory every remaining raw-key consumer (weather, NASA, Unsplash, geolocation, and legacy compatibility paths);
-- remove raw key fields from the temporary `/api/auth/api-keys` route after those consumers migrate;
-- add browser-global regression tests proving no raw keys escape the remaining boot paths;
-- update the legacy manifest and release checklist.
+- **Inventory completed:** the only remaining raw-key browser surfaces were `PreferencesPanel`'s direct verification fetches (OpenWeather/NASA/IPGeolocation), the legacy `GET /api/auth/api-keys` raw-key maps, dead `window.__userApiKeysForSave` / `openrouteservice_api_key` references, and stale `window.currentPluginsApiKeys` comments. Server-executed provider services (`OpenWeatherMapProvider`, `AstroEventsService`, `WeatherCoordinator`, `JournalService`) resolve keys through the AsyncLocalStorage request context only — the browser has no `window.currentUser` writer, so browser-side `getApiKey()` returns `''` and providers stay disabled.
+- **Server verify adapters:** added `/api/providers/openweather/verify`, `/nasa/verify`, `/ipgeolocation/verify` (shared `createVerifyHandler`, bounded `externalFetch`, rate-limited, authenticated) so every provider verification runs server-side; responses carry only `{ valid }` / stable codes.
+- **Preferences migrated:** `testApiKeyDirectly` now routes all providers through `/api/providers/<name>/verify`; the clear-key confirmation gate reads the status DTO instead of the removed `__userApiKeysForSave` raw cache.
+- **Legacy route stripped:** `GET /api/auth/api-keys` returns only `{ isDeveloper, status }` — raw `apiKeys`/`devEnvKeys`/`effectiveApiKeys` are never serialized; auth route tests assert the response shape.
+- **Dead surfaces removed:** `GlobalCore`'s `openrouteservice_api_key` localStorage fallback and `PluginKeyAvailability` storageKey metadata are gone; stale `currentPluginsApiKeys` comments updated across `ChromeMounts`, `PluginsManager`, and `ModalsController`.
+- **Regression gate:** `scripts/audit-api-key-boundary.tests.js` (15 assertions, wired into `npm test`) scans source for `window.currentPluginsApiKeys` writes, browser-side raw-key interpolation into provider URLs, `__userApiKeysForSave`/`__preferencesApiKeys` data caches, `openrouteservice_api_key` localStorage writes, and verifies the server adapters stay status-only.
+- **Docs updated:** AGENTS.md §3.4 exception closed, release-blocker checklist marked done.
 
-**Exit criteria:** no active feature requires raw provider keys in a broad browser global. The OpenRouteService map/verification vertical slice now uses server-owned adapters; other provider execution paths still require migration.
-
-### PR-A4 — Retire the server `globalThis.currentUser` writer
+**Exit criteria:** met — no active feature requires raw provider keys in a broad browser global; provider calls run through server-owned adapters; the browser receives only configured/masked status.### PR-A4 — Retire the server `globalThis.currentUser` writer ✅ DONE (2026-08-10)
 
 **Priority:** P0 security/concurrency  
-**Risk:** High 
+**Risk:** High  
 **Scope:** `server/server.js`, `server/user-context.js`, compatibility adapters, legacy consumers
 
-Tasks:
+**Status:** complete — the ambient mirror is fully retired.
 
-- inventory all server readers and browser readers separately;
-- pass explicit user identity into remaining service/repository seams;
-- keep a narrow compatibility adapter only for unmigrated browser consumers;
-- add a runtime assertion/metric that identifies any remaining server reader before changing the writer contract;
-- remove `context.currentUser` and `globalThis.currentUser` writes from server request handling only after the reader inventory is empty or every reader is behind the approved adapter;
-- retain and expand overlapping two-user concurrency tests;
-- update `Utils/UserContext.mjs`/browser compatibility access only at the documented seam.
+What was done:
 
-**Exit criteria:** ALS is the only server request identity source; browser fallback is isolated and measurable.
+- Inventoried server and browser readers separately: all server-side runtime readers (repositories, `Utils/EnvKey.mjs`, `AstroEventsService`, `Component_Inspiration`) already resolve identity through `Utils/UserContext.mjs` → the ALS `__tdGetCurrentUser` bridge; no classic script references `currentUser`; the browser has zero `window.currentUser` writers (UI identity comes from `window.__userIdentity` set from `/api/auth/check`).
+- Removed the `context.currentUser` + `globalThis.currentUser` writes from the `/api/rpc` dispatcher (`server/server.js`) and the `finally`-block `delete globalThis.currentUser`; removed the now-redundant per-request `context.GearRepositoryInstance.userId = userId` shared-instance write (`GearRepository._getUserId()` prefers the ALS context).
+- Made `Utils/UserContext.mjs` bridge-only: the retired-mirror fallback is gone; no-bridge paths return `null` and callers guard for it.
+- Added a regression assertion to `server/rpc-concurrency.tests.js` that `globalThis.currentUser` stays `undefined` across an overlapping two-user run, and flipped `Utils/UserContext.tests.js` to prove a stale planted mirror is NOT consulted.
+- Added `scripts/audit-current-user-mirror.tests.js` (wired into `npm test`): a source-scan gate that fails CI if any live `context.currentUser =` / `globalThis.currentUser =` / `delete globalThis.currentUser` assignment reappears in server runtime source, if `Utils/UserContext.mjs` regains a mirror read/write, or if any browser file writes `window.currentUser`.
+- Updated stale comments/docblocks across `server.js`, `server/user-context.js`, `server/rpc/legacy.js`, repositories, `AstroEventsService`, `Component_Inspiration`, and `AGENTS.md` §8.
+
+**Exit criteria:** met — ALS is the only server request identity source; the browser fallback (none; `__userIdentity` is the UI path) is isolated and covered by tests.
 
 ### PR-A5 — DialogSavedLocation migration slice
 
@@ -591,24 +594,28 @@ Tasks:
 - add a cycle/order test for remaining compatibility includes;
 - lower the GAS/classic baseline after each completed slice.
 
-**Exit criteria:** `index-shell.html` is a thin entry composition module rather than the application runtime linker.
-
-### PR-A11 — Output-boundary/XSS audit
+**Exit criteria:** `index-shell.html` is a thin entry composition module rather than the application runtime linker.### PR-A11 — Output-boundary/XSS audit ✅ DONE (2026-08-10)
 
 **Priority:** P1 security  
-**Risk:** High 
+**Risk:** High  
 **Scope:** legacy HTML, `innerHTML`, inline handlers, `srcdoc`, map popups, shared cards, email/template output
 
-Tasks:
+**Evidence:**
 
-- inventory every user-controlled interpolation by output context;
-- replace with `textContent`/DOM construction where possible;
-- use reviewed escaping helpers where markup is required;
-- add protocol validation for URLs;
-- add regression tests for names, notes, locations, gear descriptions, and imported data containing HTML/script payloads;
-- make the audit blocking for new findings.
+- **5 sink surfaces hardened** (each escape ordered for its context — HTML text, attribute, JS-string-in-attribute with backslash-doubling and `&`-first double-decode guard, CSS `url()`):
+  - `src/legacy/AllGearManagerComponent.mjs` — protocol validation (`http(s)`/`data:image/` allowlists, case-normalized) on `item.url` href / `item.imgUrl` src before escaping;
+  - `src/components/gearLogicActions.mjs` — gear `name` now `_escHtmlText` for display and `_escJsAttr` (backslash-first, quote+attr escaped) for the inline delete handler;
+  - `src/views/SituationReportView.mjs` — `loc.name`/`loc.details`/`loc.category` HTML-escaped, onclick name values JS-attr-escaped, `loc.wiki` http(s)-validated, `loc.img` protocol-validated + quote-percent-encoded for `url()`;
+  - `src/panels/StatsPanel.mjs` — chart tooltip label/value/unit escaped;
+  - `src/panels/LunarForecastPanel.mjs` — `phase`/`dateStr`/`hint` no longer raw in the JS-string onclick; `_escJsAttr` added;
+  - `src/components/MapView.html` + `src/components/mapLeaflet.js` — Leaflet tooltips render string content as HTML, so the 6 `bindTooltip` sinks (home-location name, POI point names, route origin/destination, Overpass OSM element names) now escape through a local `_escHtml` (5-char map); verified the remaining `bindPopup`/`bindTooltip` sites are static text or internally generated numeric names.
+- **Data-URI hardening:** `data:image/` allowlists (href/src + CSS `url()`) narrowed to raster formats (`png|jpe?g|gif|webp|avif`) — script-capable `data:image/svg+xml` stays rejected.
+- **Two blocking regression gates wired into `npm test`:**
+  - `scripts/audit-output-boundary.tests.js` — literal-token source scan (50 assertions) failing CI if dangerous URL schemes or raw payload shapes reappear in the fixed surfaces (including the map tooltip sinks);
+  - `scripts/payload-regression.tests.js` — behavioral tests (75 assertions) importing the REAL helpers (`_escHtml*`, `_escJsAttr`, `_escJsonAttr`, `_isSafeHttpUrl`, `_isSafeImageUrl`, `_cssSafeUrl` — now exported from the three ESM sink files) plus a full hostile-`loc` `renderLocationCard` render; canonical `escapeHtml`/`escapeAttr` from `js/shared-modal/core.mjs` covered; closure-scoped helpers pinned by source shape.
+- The GAS-include pipeline already strips `export` keywords, so the new exports are build-neutral (verified: `audit:gas-style` unchanged, all three files parse).
 
-**Exit criteria:** output safety is a measurable gate, not only a written rule.
+**Exit criteria met:** output safety is a measurable, blocking gate, not only a written rule.
 
 ### PR-A12 — Browser/E2E release gate
 
@@ -672,9 +679,9 @@ Do not start by deleting all `Tab_*` or `DialogSavedLocation`. PR-A1 (stale incl
 ```text
 1. ✅ PR-A1  stale include + TripMainView classification (done 2026-08-05)
 2. 🚧 PR-A2  continue executable legacy manifest + source-to-generated mapping validation
-3. PR-A3  raw API-key provider boundary (OpenRouteService slice in progress)
-4. PR-A4  remove server currentUser writer
-5. PR-A11 output-boundary/XSS audit
+3. ✅ PR-A3  raw API-key provider boundary (done 2026-08-10 — all providers server-owned, legacy route stripped, regression gate added)
+4. ✅ PR-A4  remove server currentUser writer (done 2026-08-10 — ALS-only identity, mirror retired, concurrency regression strengthened)
+5. ✅ PR-A11 output-boundary/XSS audit (done 2026-08-10 — 5 sink surfaces hardened; output-boundary source gate + behavioral payload regression wired into `npm test`)
 6. PR-A5  DialogSavedLocation migration
 7. PR-A7  map convergence
 8. 🚧 PR-A6  retire the remaining legacy result-view orchestration (null-safe compatibility slice landed 2026-08-06)

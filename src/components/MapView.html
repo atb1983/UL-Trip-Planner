@@ -341,6 +341,18 @@
 (function () {
   'use strict';
 
+  // PR-A11: Leaflet tooltips render string content as HTML. Escape
+  // user-controlled names (home location, POI points, route origin /
+  // destination) before bindTooltip (AGENTS.md §3.6).
+  function _escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // Config is exposed on `window.MAP_CONFIG` by src/utils/Config.mjs (loaded as a
   // root-level ESM module from src/utils/GlobalCore.html via
   // `<script type="module" src="src/utils/Config.mjs">`). Vite serves it from the
@@ -1388,7 +1400,7 @@
   function renderSingleMarker(L, lat, lon, name) {
     const config = getConfig();
     leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#e67e22') }).addTo(mapInstance);
-    if (name) leafletMarker.bindTooltip(name, { permanent: false, direction: 'top' });
+    if (name) leafletMarker.bindTooltip(_escHtml(name), { permanent: false, direction: 'top' });
     mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
   }
 
@@ -1397,7 +1409,7 @@
     const latlngs = [];
     points.forEach(p => {
       const m = L.marker([p.lat, p.lon], { icon: buildMultiPinIcon(L) });
-      if (p.name) m.bindTooltip(p.name, { direction: 'top' });
+      if (p.name) m.bindTooltip(_escHtml(p.name), { direction: 'top' });
       m.addTo(leafletMarkerGroup);
       latlngs.push([p.lat, p.lon]);
     });
@@ -1413,13 +1425,13 @@
   function renderRouteMarkers(L, origin, destination) {
     leafletMarkerGroup = L.layerGroup();
     leafletOriginMarker = L.marker([origin.lat, origin.lon], { icon: buildMarkerIcon(L, '#2ecc71') })
-      .bindTooltip('📍 Base: ' + (origin.name || 'Base'), { direction: 'top' })
+      .bindTooltip('📍 Base: ' + _escHtml(origin.name || 'Base'), { direction: 'top' })
       .addTo(leafletMarkerGroup);
     // The destination marker is also stored in `leafletMarker` so the
     // existing "Get Route" button (in single mode) still works if a user
     // re-enters single mode and wants a manual route.
     leafletMarker = L.marker([destination.lat, destination.lon], { icon: buildMarkerIcon(L, '#e67e22') })
-      .bindTooltip('🏔️ ' + (destination.name || 'Destination'), { direction: 'top' })
+      .bindTooltip('🏔️ ' + _escHtml(destination.name || 'Destination'), { direction: 'top' })
       .addTo(leafletMarkerGroup);
     leafletMarkerGroup.addTo(mapInstance);
     // Fit bounds to both, with extra padding so neither pin is on the edge.

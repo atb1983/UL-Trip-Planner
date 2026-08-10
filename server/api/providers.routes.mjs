@@ -19,6 +19,16 @@ const verifySchema = z.object({
   key: z.string().trim().min(1, 'An API key is required.').max(500),
 });
 
+// Provider-key verification endpoints (PR-A3): every verify flow runs
+// through a server-owned adapter so the browser never talks to a provider
+// with a raw key. The upstream call uses the user-typed key directly (the
+// caller just pasted it in the API-keys panel); the response carries only
+// `{ valid }` / stable error codes, never the credential.
+//
+// NOTE: defined INSIDE createProvidersRouter so it closes over the injected
+// externalFetch dependency (a module-level helper would bind to an undefined
+// global and every verify request would 502).
+
 function providerError(error) {
   if (error && error.code === 'HTTP_ERROR' && (error.status === 401 || error.status === 403)) {
     return { status: 502, body: { error: 'The routing provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' } };
@@ -49,6 +59,51 @@ export function createProvidersRouter({
   if (typeof externalFetch !== 'function') throw new Error('createProvidersRouter requires externalFetch().');
 
   const router = express.Router();
+
+  function createVerifyHandler({ buildUrl, invalidStatuses = [401, 403] }) {
+    return async (req, res) => {
+      const parsed = verifySchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: parsed.error.issues[0]?.message || 'Invalid API-key verification request.',
+          code: 'PROVIDER_VALIDATION_ERROR',
+        });
+      }
+
+      try {
+        const upstream = await externalFetch(buildUrl(encodeURIComponent(parsed.data.key)), {
+          timeoutMs: 10000,
+          maxBytes: 512 * 1024,
+          retries: 0,
+        });
+        return res.json({ valid: upstream.status >= 200 && upstream.status < 300 });
+      } catch (error) {
+        if (error && error.code === 'HTTP_ERROR' && invalidStatuses.includes(error.status)) {
+          return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
+        }
+        const mapped = providerError(error);
+        console.error('[PROVIDER] API-key verification failed:', error && error.code ? error.code : 'unknown');
+        return res.status(mapped.status).json(mapped.body);
+      }
+    };
+  }
+
+  // OpenWeather — the fixed Stockholm probe mirrors the legacy browser-side
+  // check (lat=59.3293&lon=18.0686) so a 200 with a valid key is comparable.
+  router.post('/openweather/verify', ensureAuthenticated, rateLimit, createVerifyHandler({
+    buildUrl: (key) => `https://api.openweathermap.org/data/2.5/weather?lat=59.3293&lon=18.0686&appid=${key}`,
+  }));
+
+  // NASA — APOD is the lightest endpoint; NASA returns 400/403 for bad keys.
+  router.post('/nasa/verify', ensureAuthenticated, rateLimit, createVerifyHandler({
+    buildUrl: (key) => `https://api.nasa.gov/planetary/apod?api_key=${key}`,
+    invalidStatuses: [400, 403],
+  }));
+
+  // IPGeolocation — ipgeo lookup; 401/403 for bad keys.
+  router.post('/ipgeolocation/verify', ensureAuthenticated, rateLimit, createVerifyHandler({
+    buildUrl: (key) => `https://api.ipgeolocation.io/ipgeo?apiKey=${key}`,
+  }));
 
   router.post('/openrouteservice/verify', ensureAuthenticated, rateLimit, async (req, res) => {
     const parsed = verifySchema.safeParse(req.body || {});

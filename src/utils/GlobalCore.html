@@ -582,26 +582,12 @@
    *
    * Single source of truth for "is this plugin's API key configured?" plus
    * the demo-mode rendering helpers used by every plugin card and the
-   * preferences panel. Centralizing this here avoids each card having to
-   * chase `window.currentPluginsApiKeys`, `window.__developerEnvApiKeys`,
-   * and `localStorage` separately — that fragmented lookup is exactly why
-   * the existing `applyUnavailableToCard('nasa', cardEl)` reference in
-   * AstroEventsService never actually wired up. PluginsPresenter now calls
-   * this once per render; component cards call `applyDemoRender()
-   * idempotently after mount.
+   * preferences panel. PR-A3: availability reads exclusively the server's
+   * status-only DTO (`window.__apiKeyStatus`), which never contains raw
+   * credentials — the legacy `window.currentPluginsApiKeys` global and the
+   * per-provider localStorage fallbacks were removed.
    *
-   * Source priority for "is the key configured?":
-   *   1. window.currentPluginsApiKeys[keyName].trim()  (user-saved in
-   *      Preferences → API Keys)
-   *   2. data.isDeveloper && window.__developerEnvApiKeys[keyName].trim()
-   *      (dev .env fallback for isDeveloper sessions only — mirrors the
-   *      astros service's DEMO_KEY pattern for nasa)
-   *   3. localStorage[meta.storageKey] for openrouteservice (the only
-   *      keyed plugin that doesn't flow through the server /api/auth/
-   *      api-keys endpoint today; src/components/MapView.html reads from
-   *      localStorage directly)
-   *
-   * Demo state is the new 4th chip color in PluginsPresenter (yellow with
+   * Demo state is the 4th chip color in PluginsPresenter (yellow with
    * the same aesthetic as the existing `.mock-badge`). A small inline badge
    * next to the card title makes the missing-key state explicit per-card
    * without breaking the existing demo DATA path (MockWeatherProvider and
@@ -631,7 +617,7 @@
       lunar: { keyName: 'nasa', displayName: 'NASA API Key' },
       sky: { keyName: 'nasa', displayName: 'NASA API Key' },
       geolocation: { keyName: 'ipgeolocation', displayName: 'IP Geolocation API Key' },
-      map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key', storageKey: 'openrouteservice_api_key' },
+      map: { keyName: 'openrouteservice', displayName: 'OpenRouteService API Key' },
       // Pitch + Trends share Weather's openweather key. The literal
       // keyName 'openweather' is the only field computeStatus reads;
       // listing them here so applyDemoRender('trends', cardEl) and the
@@ -655,15 +641,8 @@
       const keyName = meta.keyName;
       if (!keyName) return { available: true, demo: false, keyName: null, reason: 'no-key-required' };
       const statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-      const isDeveloper = (typeof window !== 'undefined' && window.globalIsUserDeveloper && window.globalIsUserDeveloper()) || !!(window.currentUser && window.currentUser.isDeveloper);
       const configured = !!(statusMap[keyName] && statusMap[keyName].configured);
       if (configured) return { available: true, demo: false, keyName, reason: 'server-status' };
-      if (meta.storageKey) {
-        try {
-          const v = localStorage.getItem(meta.storageKey);
-          if (v && String(v).trim()) return { available: true, demo: false, keyName, reason: 'local-storage' };
-        } catch (e) { /* ignore */ }
-      }
       return { available: false, demo: true, keyName, reason: 'key-missing' };
     }
 

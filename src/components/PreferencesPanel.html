@@ -1940,38 +1940,21 @@
   async function testApiKeyDirectly(keyName, keyValue) {
     const val = (keyValue || '').trim();
     if (!val) return { ok: false, msg: 'Please enter a key first' };
-    try {
-      if (keyName === 'openweather') {
-        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=59.3293&lon=18.0686&appid=${val}`);
-        if (res.status === 200) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (res.status === 401) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
-      }
-      if (keyName === 'nasa') {
-        const res = await fetch(`https://api.nasa.gov/planetary/apod?api_key=${val}`);
-        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (res.status === 403 || res.status === 400) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
-      }
-      if (keyName === 'ipgeolocation') {
-        const res = await fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${val}`);
-        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
-      }
-      if (keyName === 'openrouteservice') {
-        if (!window.API || typeof window.API.apiRequest !== 'function') {
-          return { ok: false, msg: '❌ Routing verification is temporarily unavailable' };
-        }
-        const result = await window.API.apiRequest('/providers/openrouteservice/verify', 'POST', { key: val });
-        if (result && result.valid) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (result && result.code === 'PROVIDER_AUTH_FAILED') return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: '❌ Could not verify API key' };
-      }
-    } catch (err) {
-      return { ok: false, msg: '❌ Network / CORS error checking key' };
+    // PR-A3: every provider verifies through a server-owned adapter
+    // (/api/providers/<name>/verify). The browser never sends the raw key
+    // to a third-party endpoint directly — the server proxies the probe
+    // and returns only { valid } / stable codes.
+    if (!window.API || typeof window.API.apiRequest !== 'function') {
+      return { ok: false, msg: '❌ Key verification is temporarily unavailable' };
     }
-    return { ok: false, msg: 'Unknown service' };
+    try {
+      const result = await window.API.apiRequest('/providers/' + encodeURIComponent(keyName) + '/verify', 'POST', { key: val });
+      if (result && result.valid) return { ok: true, msg: '✓ Active & Valid key!' };
+      if (result && result.code === 'PROVIDER_AUTH_FAILED') return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+      return { ok: false, msg: '❌ Could not verify API key' };
+    } catch (err) {
+      return { ok: false, msg: '❌ Network error checking key' };
+    }
   }
 
   /** Open a right inspector sub-panel showing a plugin's full dependency map.
@@ -2918,13 +2901,15 @@
       input.addEventListener('blur', () => {
         if (keyDebounceTimers[keyName]) clearTimeout(keyDebounceTimers[keyName]);
         // Confirmation gate: clearing a key the user previously set is a
-        // destructive action (dependent plugins stop working). Compare
-        // against the narrow save adapter cache — the input.value is
-        // always empty for unedited fields, so checking the input alone
-        // would falsely prompt when the user blurs without editing.
-        const cachedValue = ((window.__userApiKeysForSave || {})[keyName] || '').trim();
+        // destructive action (dependent plugins stop working). Read the
+        // status-only cache (PR-A3: raw keys are never hydrated into the
+        // panel) — the input.value is always empty for unedited fields,
+        // so checking the input alone would falsely prompt when the user
+        // blurs without editing.
+        const configured = !!(window.__apiKeyStatus && window.__apiKeyStatus[keyName]
+          && window.__apiKeyStatus[keyName].configured);
         const trimmed = (input.value || '').trim();
-        if (cachedValue && !trimmed) {
+        if (configured && !trimmed) {
           if (typeof window.globalShowDeleteConfirmModal === 'function') {
             window.globalShowDeleteConfirmModal({
               title: 'Clear API Key',

@@ -447,13 +447,6 @@
       "kind": "fragment",
       "owner": "Build system",
       "verification": "FRAGMENTS entry in server/build-legacy-pipeline.js and vite.config.mjs."
-    },
-    {
-      "source": "src/styles/Styles.html",
-      "output": "public/Styles.html",
-      "kind": "style",
-      "owner": "Design system",
-      "verification": "Static source copy emitted by the Vite build pipeline."
     }
   ],
   "patterns": [

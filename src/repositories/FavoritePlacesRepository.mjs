@@ -14,8 +14,9 @@
  * dispatcher runs every handler inside AsyncLocalStorage
  * (server/user-context.js) and this class reads it through
  * Utils/UserContext.mjs. Concurrent requests can no longer observe each
- * other's user — the previous `globalThis.currentUser` mirror is retained
- * only as a legacy fallback for unscoped boot/admin-seeding paths.
+ * other's user — the legacy `globalThis.currentUser` mirror was retired
+ * in PR-A4; unscoped boot/admin-seeding paths resolve to null and guard
+ * for it.
  *
  * Backwards compat: server.js mirrors `FavoritePlacesRepository` onto
  * `context.X` and `globalThis.X`. The classic-script AppGlobals.js

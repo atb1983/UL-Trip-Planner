@@ -349,6 +349,9 @@ export const MAP_CONFIG = {
     provider: 'openrouteservice',
     profile: 'foot-hiking',
     endpoint: 'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson',
+    // PR-A3: legacy metadata — the localStorage ORS-key fallback was removed;
+    // this constant is retained read-only so old references resolve. Do not
+    // revive the localStorage credential store.
     apiKeyStorageKey: 'openrouteservice_api_key'
   },
   geocoding: {
