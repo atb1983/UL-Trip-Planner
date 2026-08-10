@@ -7,6 +7,9 @@ logo, icon, or favicon.
 All SVGs are hand-written, no external deps. PNGs are generated from
 the SVGs via `cairosvg` (see `scripts/generate-brand-assets.py`).
 
+The **native mobile icons and splash screens** (`mobile/ios/`, `mobile/android/`)
+are also derived from these SVGs — see `scripts/generate-native-assets.py`.
+
 ---
 
 ## Files
@@ -97,14 +100,19 @@ For social previews, add to your page `<head>`:
 If you tweak any SVG, regenerate the PNGs with:
 
 ```bash
-python3 -m venv /tmp/svg2png_venv
-/tmp/svg2png_venv/bin/pip install cairosvg
-/tmp/svg2png_venv/bin/python3 scripts/generate-brand-assets.py
+python3 scripts/generate-brand-assets.py
 ```
 
-The script writes the data-URI for the favicon SVG to
+The script auto-bootstraps a project-local `.venv/` with cairosvg on first
+run, and writes the data-URI for the favicon SVG to
 `assets/.favicon-data-uri.txt` for the GAS-included HTML pages, which can't
 reference asset files directly.
+
+To regenerate the **native mobile** icon/splash rasters too:
+
+```bash
+python3 scripts/generate-native-assets.py
+```
 
 ---
 

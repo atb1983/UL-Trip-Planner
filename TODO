@@ -1,58 +1,37 @@
-✅ DONE — id="dashboard-canvas-tools" right padding should be inline or the same as class="dashboard-hero-card"´s padding-right
-✅ DONE — do the same for hte left padding of the dashboard-canvas-tools so that it matches the left padding of the dashboard-hero-card. This will ensure consistent spacing and alignment across the dashboard components.
 
 ⬜ OPEN — <button type="button" class="setup-card-footer-dismiss" aria-label="Dismiss all">Dismiss all</button> this is good but what about having dismiss forever?
+⬜ OPEN — when switching from basic to pro, we show a simple toast. can we make it a bit more prominent and informative? maybe include a brief message about the benefits of pro features and a link to learn more. this will help users understand the value of upgrading and encourage them to explore the pro features. not just the toast but maybe we can include some conffetty or something more cheerful
+when switching from basic to pro, do not enable all teh extensions . just leave it as it is 
 
-✅ DONE — <button type="button" class="pref-chip" data-pref-chip="sec-developer" aria-label="Developer"><span class="pref-chip-icon" aria-hidden="true">🛠️</span><span class="pref-chip-label">Developer</span></button> this and develooper tools should only be shown if the user is a DEV user
+<span class="pref-chevron pref-chevron--inline" aria-hidden="true"></span> this should be shown at teh right side vertically centered
 
-✅ DONE — class="pref-quick-jump" this is good but can you make the pills to look like class="pref-condensed-api-card"? 
-then consolidate and tehy should be all shown vertically in a single column instead of horizontally. This will improve the visual hierarchy and make it easier for users to navigate through the options.
 
-✅ DONE — if we have 2 preferences apis buttons we should consolidate it into a single one. if api keys are missing we do need to highlight that in a differet amber color or something
+sidebar and dashboard zones
+ -class="dashboard-canvas-zone" when autohide mode, needs a bit extra left padding
+ - class="dashboard-canvas-zone" when label model, has too much left padding
 
-✅ DONE — <div class="api-cfg-actions"><button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="openweather">✓ Verify key</button><button type="button" class="api-cfg-btn" data-api-config-copy="openweather" disabled="">📋 Copy</button><a class="api-cfg-btn api-cfg-btn-link" href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer">＋ Get key</a></div> make this in 1 a line or row. and vertically centerd (see agents.md
 
-✅ DONE — class="api-cfg-panel" hide any api cards from plugins that are not yet enabled.
+ 
+ - <div class="api-cfg-actions"><button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="openweather">✓ Verify key</button><button type="button" class="api-cfg-btn" data-api-config-copy="openweather" disabled="">📋 Copy</button><a class="api-cfg-btn api-cfg-btn-link" href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer">＋ Get key</a></div> same height and vertically centered is needed. and teh GET key needs to be justify right
+ ⚠️ {name} is too short (need at least {min} characters) this needs to be fixed
 
-✅ DONE — id="topbar-user" don´t change the color of the tint . we do it between dashboard, trip designer, and active trip . we need to keep it contant 
 
-✅ ANSWERED — Celestial Outlook if nasa apikey is missing how are we able to get the data? what is going on here? is it neccesary tthe apikey? at all ? → NO key needed: Celestial/Lunar/Sky widgets compute 100% client-side (lunar phase via atComputeLunarPhase + local sun math); the Preferences "nasa" entry is aspirational.
+ - <div class="pref-plugin-table-row is-key-missing" role="row" data-plugin-card="weather" data-plugin-card-click="weather"><div class="pref-plugin-table-ico" role="cell" aria-hidden="true">🌤️</div><div class="pref-plugin-table-id" role="cell"><div class="pref-plugin-table-title">Detailed Forecast</div><div class="pref-plugin-table-desc" title="Hourly atmospheric conditions, solar data, and wind tracking.">Hourly atmospheric conditions, solar data, and wind tracking.</div></div><div class="pref-plugin-table-cat" role="cell">Meteorology</div><div class="pref-plugin-table-tier basic" role="cell">Basic</div><div class="pref-plugin-table-keywrap" role="cell"><span class="pref-plugin-table-key is-missing" title="API key missing — Demo Mode until configured">⚠️</span></div><div class="pref-plugin-table-switch" role="cell"><button type="button" role="switch" data-plugin-id="weather" data-plugin-tier="basic" aria-checked="true" class="pref-switch pref-tile-switch"></button><button type="button" class="pref-plugin-table-configure" data-plugin-configure="api-keys" data-plugin-configure-id="weather" title="Configure" aria-label="Configure"><span class="pref-chevron" aria-hidden="true"></span></button></div></div> this also needs to be verticall y centede (see agents.md)
+ <div class="pref-plugin-table-head" role="row">
+    <div class="pref-plugin-table-ico" aria-hidden="true"></div>
+    <div class="pref-plugin-table-id" role="columnheader">Extension</div>
+    <div class="pref-plugin-table-cat" role="columnheader">Category</div>
+    <div class="pref-plugin-table-tier" role="columnheader">Tier</div>
+    <div class="pref-plugin-table-keywrap" role="columnheader">Key</div>
+    <div class="pref-plugin-table-switch" role="columnheader">On</div>
+  </div> this shows offset in relation with the columns below. needs to be fixed
 
-✅ DONE — <div class="sp-hero-meta"><span class="sp-hero-cat">Active Insulation</span><span aria-hidden="true">·</span><span class="sp-hero-weight"><span class="sp-weight-ul">UL</span>173g</span></div> better vertically centered
-
-✅ DONE — <button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">‹</button> this is pushed dowards , the next slide button too.  see agents.md
-
-✅ DONE — remove this <div class="hist-pad-18-20-10"><div class="panel-condensed-emoji">📚</div><div class="panel-condensed-title">Trip History</div><div class="panel-condensed-sub">0 completed adventure logs tracked</div></div>
-
-✅ DONE — <button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button> fit to content and doubled the height 
-
-✅ DONE — <div class="actions">
-    <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back" hidden="">←</button>
-    <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen">
-      <span class="fs-ico">⛶</span>
-      <span class="fs-enter-label">Full screen</span>
-      <span class="fs-exit-label">Exit</span>
-    </button>
-    <button class="rail-sheet-close" data-sheet-close="true" aria-label="Close">✕</button>
-  </div> this is pushed downwards, see agents.md. The buttons should be vertically centered and aligned properly with the rest of the UI elements. see agents.md. this happnes with other panels too
-
-✅ DONE — preferences: justify right and remove the empty space on the top and bottom <div class="pref-restore-row">
-    <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults="" data-i18n="preferences.restoreDefaults">↺ Restore defaults</button>
-  </div>
-
-✅ DONE — do the same with <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
+  - <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
     <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions" aria-label="Enable all extensions">
       <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
     </button>
     <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-danger" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.disableAll" title="Disable all extensions" aria-label="✕ Disable All">
       <span class="pref-nowrap" data-i18n="preferences.plugins.disableAll">✕ Disable All</span>
     </button>
-  </div>
+  </div> too much wasted height
 
-✅ DONE — do the same here 
-  <button type="button" class="pref-surface-chip is-toggle" data-surface-vis="sidebar:widgets" data-surface-label="Widgets" aria-pressed="true" title="Visible — click to hide Widgets"><span class="pref-surface-eye" aria-hidden="true">👁</span><span class="pref-surface-item-icon">🧩</span>Widgets</button>
-
-✅ DONE — and have a better active inactive toggle. maybe to the right instead. so it is more consistent <div class="
-  "></div>
-
-⬜ OPEN — when switching from basic to pro, we show a simple toast. can we make it a bit more prominent and informative? maybe include a brief message about the benefits of pro features and a link to learn more. this will help users understand the value of upgrading and encourage them to explore the pro features. not just the toast but maybe we can include some conffetty or something more cheerful
