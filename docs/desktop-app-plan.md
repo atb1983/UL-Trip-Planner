@@ -1,6 +1,6 @@
 # Trip Dialed Desktop App Plan
 
-**Status:** In progress — Phase 0 (feasibility spike) **implemented 2026-08-10**; Phase 1 partially scaffolded (packaging config, unit tests, CI). Signing/auto-update (Phase 2) deferred.  
+**Status:** In progress — Phase 0 (feasibility spike) **implemented 2026-08-10**; Phase 1 partially scaffolded (packaging config, unit tests, CI); Phase 2 signing wiring **landed 2026-08-10** (hardened-runtime entitlements, built-in notarization via `npm run dmg:release`, gated CI release job) — pending the Developer ID certificate + Apple credentials (user account actions) and auto-update.  
 **Decision:** Start with a hosted Electron desktop wrapper  
 **Platforms:** macOS and Windows  
 **Recommended architecture:** Thin Electron wrapper loading the existing hosted HTTPS origin  
@@ -178,9 +178,19 @@ The web application should continue to be built and deployed using the existing 
 
 **Expected effort:** 1–3 weeks, partly dependent on account and certificate setup
 
-Add:
+**Status (2026-08-10):** macOS signing/notarization wiring landed —
+`desktop/build/entitlements.mac.plist` (hardened-runtime entitlements),
+`hardenedRuntime` + entitlements in the `mac` build config,
+`npm run dmg:release` (`desktop/scripts/build-dmg.sh --release`: Developer ID
+keychain gate, Apple credential gate, `spctl` + `xcrun stapler validate`
+verification), and a gated `release` CI job in `.github/workflows/desktop.yml`.
+**Still required (user account actions):** create + install the Developer ID
+Application certificate and configure one notarization credential set (steps
+in `desktop/README.md` → “Signing & notarization (Phase 2)”).
 
-- Apple Developer signing and notarization;
+Remaining work:
+
+- ~~Apple Developer signing and notarization~~ (wiring done; cert/creds pending);
 - Windows Authenticode signing;
 - release artifact storage;
 - signed update metadata;

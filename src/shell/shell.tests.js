@@ -1202,12 +1202,16 @@ async function runTests() {
       'setup card does not show stale progress UI without condition-driven completion state');
     t.assert(!chromeSrc.includes('setup-card-dismiss'),
       'redundant header X button removed — the footer "Dismiss all" is the single dismiss');
-    t.assert(chromeSrc.includes('There is deliberately no browser-global fallback'),
-      'setup dismissal documents the fail-open cross-account privacy boundary');
-    t.assert(chromeSrc.includes('if (!storageKey) return false;'),
-      'setup dismissal reads only a user-scoped storage key');
-    t.assert(chromeSrc.includes('if (!storageKey) return;'),
-      'setup dismissal writes only a user-scoped storage key');
+    // TODO list: dismissals persist "forever" — a device-level key covers
+    // pre-auth dismissals (survives reloads), while the per-account key is
+    // the only store consulted once an account is resolved, so dismissals
+    // never leak across accounts (see group 18b runtime coverage).
+    t.assert(chromeSrc.includes('never leak into'),
+      'setup dismissal documents the fail-open cross-account privacy boundary (device key is pre-auth-only)');
+    t.assert(chromeSrc.includes('ONLY its per-account key governs'),
+      'setup dismissal reads only a user-scoped key once an account is resolved');
+    t.assert(chromeSrc.includes('Pre-auth dismissals persist to the device-level key'),
+      'setup dismissal writes only a user-scoped key once an account is resolved');
     const compactCss = sharedUiSrc.replace(/\/\*[\s\S]*?\*\//g, '');
     const cssBlock = function (selector) {
       const start = compactCss.indexOf(selector + ' {');
@@ -1269,6 +1273,62 @@ async function runTests() {
     t.assert(/\.setup-card-footer[\s\S]*grid-template-columns:\s*1fr;/.test(narrowFooterCss)
       && /\.setup-card-footer-dismiss[\s\S]*justify-self:\s*end;/.test(narrowFooterCss),
       'footer stacks safely at the narrowest supported width');
+  });
+
+  // ─── 18b. Setup dismissals persist "forever" pre-auth via the device key ─
+  await tester.group('setup-card dismissal persists device-wide pre-auth without cross-account leakage', (t) => {
+    // Pre-auth (no identity resolved): "Dismiss all" must survive a full
+    // reload through the device-level key, not just the in-session Set.
+    const store = {};
+    const preAuth = buildSandbox({
+      document: buildMockDocument(),
+      window: buildMockWindow({ localStorageState: store }),
+    });
+    preAuth.localStorage = preAuth.window.localStorage;
+    vm.runInContext(combined, preAuth);
+
+    preAuth._setSetupBannerDismissed('setup-card');
+    t.assert(store['td_setup_banner_dismissed'] !== undefined,
+      'pre-auth dismissal writes the device-level key');
+    t.assert(JSON.parse(store['td_setup_banner_dismissed'])['setup-card'] !== undefined,
+      'device-level map records the setup-card flag');
+
+    // Full reload: fresh module state, same localStorage, still no identity.
+    const reloaded = buildSandbox({
+      document: buildMockDocument(),
+      window: buildMockWindow({ localStorageState: store }),
+    });
+    reloaded.localStorage = reloaded.window.localStorage;
+    vm.runInContext(combined, reloaded);
+    t.assert(reloaded._isSetupBannerDismissed('setup-card') === true,
+      'pre-auth dismissal survives a reload via the device-level key');
+
+    // Once an account is resolved, only its own per-account key is read —
+    // the device-level fallback must NOT leak into a fresh account.
+    const signedInStore = JSON.parse(JSON.stringify(store));
+    const signedIn = buildSandbox({
+      document: buildMockDocument(),
+      window: buildMockWindow({ localStorageState: signedInStore }),
+    });
+    signedIn.window.__userIdentity = { id: 'user-42' };
+    signedIn.localStorage = signedIn.window.localStorage;
+    vm.runInContext(combined, signedIn);
+    t.assert(signedIn._isSetupBannerDismissed('setup-card') === false,
+      'device-level flags never leak into a freshly-resolved account');
+
+    // Post-auth dismissals persist per-account across reloads.
+    signedIn._setSetupBannerDismissed('setup-card');
+    t.assert(!!signedInStore['td_setup_banner_dismissed:user-42'],
+      'post-auth dismissal writes the per-account key');
+    const signedIn2 = buildSandbox({
+      document: buildMockDocument(),
+      window: buildMockWindow({ localStorageState: signedInStore }),
+    });
+    signedIn2.window.__userIdentity = { id: 'user-42' };
+    signedIn2.localStorage = signedIn2.window.localStorage;
+    vm.runInContext(combined, signedIn2);
+    t.assert(signedIn2._isSetupBannerDismissed('setup-card') === true,
+      'per-account dismissal survives a reload');
   });
 
   // ─── Setup-card/banner buttons must not be stretched by the legacy

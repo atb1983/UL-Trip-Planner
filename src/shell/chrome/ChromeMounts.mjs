@@ -958,9 +958,15 @@ if (typeof window !== 'undefined') {
  * transient condition change) while the underlying task is still unmet must
  * never resurrect a dismissed reminder.
  *
- * When the account identity isn't resolved yet (e.g. a pre-auth render), the
- * flag can't be persisted per-account — an in-session fallback still honors
- * the dismissal for the rest of the current page session.
+ * Setup-reminder dismissal persistence ("Dismiss all" = dismiss forever).
+ * Two deliberately isolated storage tiers:
+ *   - per-account: SETUP_BANNER_DISMISS_KEY + ':' + userId — the canonical
+ *     store once an account identity is resolved;
+ *   - device-level: SETUP_BANNER_DISMISS_KEY (no suffix) — pre-auth fallback
+ *     so a dismissal made before login survives a full reload instead of
+ *     being lost with the in-session Set. It is NEVER consulted once an
+ *     account is resolved, so one account's dismissals never leak into
+ *     another account's first-run experience on the same device.
  */
 const SETUP_BANNER_DISMISS_KEY = 'td_setup_banner_dismissed';
 // In-session fallback — see comment above. Module-scoped Set survives every
@@ -968,8 +974,9 @@ const SETUP_BANNER_DISMISS_KEY = 'td_setup_banner_dismissed';
 const _sessionDismissedFlags = new Set();
 /**
  * Resolve the authenticated user's stable identifier for setup persistence.
- * There is deliberately no browser-global fallback: a pre-auth render must
- * fail open rather than allowing one account's dismissal to affect another.
+ * Returns null pre-auth; the device-level key is used instead then (see the
+ * SETUP_BANNER_DISMISS_KEY docblock). Once an account is known, only its own
+ * per-account key is ever read, so dismissals never cross accounts.
  */
 function _resolveSetupBannerUserId() {
   try {
@@ -993,8 +1000,10 @@ function _isSetupBannerDismissed(flag) {
   if (_sessionDismissedFlags.has(flag)) return true;
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
+    // Once an account is resolved, ONLY its per-account key governs — the
+    // device-level key is a pre-auth fallback and never leaks across accounts.
     var storageKey = _setupBannerDismissStorageKey();
-    if (!storageKey) return false;
+    if (!storageKey) storageKey = SETUP_BANNER_DISMISS_KEY;
     var raw = window.localStorage.getItem(storageKey);
     if (!raw) return false;
     var map = JSON.parse(raw);
@@ -1005,8 +1014,10 @@ function _setSetupBannerDismissed(flag) {
   _sessionDismissedFlags.add(flag);
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    // Pre-auth dismissals persist to the device-level key so "Dismiss all"
+    // survives a reload; post-auth they go to the per-account key.
     var storageKey = _setupBannerDismissStorageKey();
-    if (!storageKey) return;
+    if (!storageKey) storageKey = SETUP_BANNER_DISMISS_KEY;
     var raw = window.localStorage.getItem(storageKey);
     var map = raw ? JSON.parse(raw) : {};
     if (!map || typeof map !== 'object') map = {};
