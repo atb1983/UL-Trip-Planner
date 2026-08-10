@@ -293,12 +293,12 @@
 
   /* User pill — avatar circle + name.
      UX fix: was a near-invisible gray alpha-white bg on dark that
-     read as "noise". Now: chroma-tinted bg + mode-aware border so it
-     reads as a deliberate UI chip that responds to the active shell
-     mode (dashboard=green, designing=purple, deployed=cyan). The
-     `cursor: pointer` + subtle hover lift reflect the new click-handler
-     wired in ChromeMounts.mjs (mounts the ProfilePanel in the right
-     inspector — the legacy globalOpenProfileModal shared modal was removed). */
+     read as "noise". Now: accent-tinted bg + border using the app's
+     constant --accent token (NOT the mode-driven --shell-chroma, which
+     shifts green/purple/cyan between dashboard, trip designer and active
+     trip — the user pill must keep a stable tint across shell modes). The
+     `cursor: pointer` + subtle hover lift reflect the click-handler wired
+     in ChromeMounts.mjs (mounts the ProfilePanel in the right inspector). */
   #shell-topbar .topbar-user-pill {
     display: inline-flex !important;
     align-items: center !important;
@@ -307,9 +307,9 @@
     border-radius: 12px !important;
     font-size: 9px !important;
     font-weight: 700 !important;
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent) !important;
-    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 45%, transparent) !important;
-    color: var(--shell-chroma, #06b6d4) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent) !important;
+    color: var(--accent, #06b6d4) !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
     cursor: pointer !important;
@@ -319,8 +319,8 @@
   #shell-topbar .topbar-user-pill:hover,
   #shell-topbar .topbar-user-pill:focus-visible {
     transform: translateY(-1px) !important;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent) !important;
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 18%, transparent) !important;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent, #06b6d4) 25%, transparent) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent) !important;
     outline: none !important;
   }
 

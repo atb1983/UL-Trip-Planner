@@ -157,8 +157,8 @@ async function runTests() {
     t.assert(/\.sp-hero-info\{position:absolute;left:0;right:0;bottom:0/.test(slot._innerHTML), 'product details are layered as a bottom caption');
     t.assert(slot._innerHTML.includes('.sp-hero-actions{display:flex;align-items:center;justify-content:flex-end'), 'CTA has a dedicated balanced action row');
     t.assert(slot._innerHTML.includes('.sp-hero-brand{flex:1;min-width:0'), 'brand text can truncate without squeezing the sponsored pill');
-    t.assert(slot._innerHTML.includes('.sp-nav-arrow{top:50%;transform:translateY(-50%)'), 'navigation arrows are vertically centered');
-    t.assert(slot._innerHTML.includes('.sp-nav-arrow:hover{transform:translateY(-50%)'), 'arrow hover preserves vertical centering');
+    t.assert(slot._innerHTML.includes('.sp-nav-arrow{top:20px;transform:none;'), 'navigation arrows sit on the image band above the bottom caption');
+    t.assert(slot._innerHTML.includes('.sp-nav-arrow:hover{transform:scale(1.05)'), 'arrow hover preserves the raised position');
     t.assert(slot._innerHTML.includes('padding:50px 58px 64px'), 'caption reserves side and bottom space around carousel controls');
     t.assert(slot._innerHTML.includes('.sp-carousel-dots{left:50%;right:auto;bottom:10px;transform:translateX(-50%)'), 'slide indicators are centered below the caption');
     t.assert(slot._innerHTML.includes('.sp-carousel-pause-hint{display:none}'), 'pause hint is hidden on narrow cards to avoid crowding indicators');

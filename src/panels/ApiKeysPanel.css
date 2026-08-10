@@ -275,6 +275,8 @@
 .api-cfg-actions {
   display: flex;
   align-items: center;
+  /* TODO list: keep Verify / Copy / Get-key on ONE row, vertically centered. */
+  flex-wrap: nowrap;
   gap: 6px;
 }
 
@@ -283,6 +285,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
+  flex: 0 0 auto;
+  width: fit-content; /* belt-and-braces vs the legacy global button{width:100%} */
   min-height: 30px;
   padding: 5px 10px;
   border-radius: var(--radius-sm, 8px);

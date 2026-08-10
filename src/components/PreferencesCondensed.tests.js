@@ -53,7 +53,7 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['class="pref-chip', 'canonical quick-jump chip'],
   ['data-i18n="preferences.condensed.apiKeysReady"', 'API-key stat i18n hook'],
   ['data-i18n="preferences.condensed.extensions"', 'extensions stat i18n hook'],
-  ['class="pref-condensed-api-status"', 'API status summary'],
+  ['pref-chip--warn', 'amber attention chip when API keys are missing'],
   ['class="pref-section-heading"', 'full-panel section heading layout'],
   ['class="pref-section-actions"', 'wrapping section actions'],
   ['class="pref-section-actions pref-section-actions--plugins"', 'compact Extensions action rail'],
@@ -374,9 +374,6 @@ checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
 [
   "'preferences.condensed.apiKeysReady':",
   "'preferences.condensed.extensions':",
-  "'preferences.condensed.ready':",
-  "'preferences.condensed.partial':",
-  "'preferences.condensed.add':",
   "'preferences.view.grid':",
   "'preferences.view.table':"
 ].forEach((marker) => {

@@ -242,13 +242,9 @@ function _historyPanelBuildBodyHtml(props) {
   var years = _historyPanelReadYearBuckets(trips);
   var hasTrips = trips.length > 0;
 
-  // ── Condensed view (drawer) ──
+  // ── Condensed view (drawer) — the emoji/title/sub header block was
+  // removed (TODO): the lifetime mini-stats below open the drawer directly. ──
   var html = '<div class="sheet-condensed">';
-  html += '<div class="hist-pad-18-20-10">'
-    + '<div class="panel-condensed-emoji">📚</div>'
-    + '<div class="panel-condensed-title">' + S.t('panel.history.title', 'Trip History') + '</div>'
-    + '<div class="panel-condensed-sub">' + stats.trips + ' completed adventure logs tracked</div>'
-    + '</div>';
 
   // Lifetime mini-stats
   html += '<div class="mini-section hist-pad-0-20-12"><div class="hist-mini-stats">'

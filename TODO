@@ -1,34 +1,32 @@
-id="dashboard-canvas-tools" right padding should be inline or the same as class="dashboard-hero-card"´s padding-right
-do the same for hte left padding of the dashboard-canvas-tools so that it matches the left padding of the dashboard-hero-card. This will ensure consistent spacing and alignment across the dashboard components.
+✅ DONE — id="dashboard-canvas-tools" right padding should be inline or the same as class="dashboard-hero-card"´s padding-right
+✅ DONE — do the same for hte left padding of the dashboard-canvas-tools so that it matches the left padding of the dashboard-hero-card. This will ensure consistent spacing and alignment across the dashboard components.
 
-<button type="button" class="setup-card-footer-dismiss" aria-label="Dismiss all">Dismiss all</button> this is good but what about having dismiss forever?
+⬜ OPEN — <button type="button" class="setup-card-footer-dismiss" aria-label="Dismiss all">Dismiss all</button> this is good but what about having dismiss forever?
 
-<button type="button" class="pref-chip" data-pref-chip="sec-developer" aria-label="Developer"><span class="pref-chip-icon" aria-hidden="true">🛠️</span><span class="pref-chip-label">Developer</span></button> this and develooper tools should only be shown if the user is a DEV user
+✅ DONE — <button type="button" class="pref-chip" data-pref-chip="sec-developer" aria-label="Developer"><span class="pref-chip-icon" aria-hidden="true">🛠️</span><span class="pref-chip-label">Developer</span></button> this and develooper tools should only be shown if the user is a DEV user
 
-
-class="pref-quick-jump" this is good but can you make the pills to look like class="pref-condensed-api-card"? 
+✅ DONE — class="pref-quick-jump" this is good but can you make the pills to look like class="pref-condensed-api-card"? 
 then consolidate and tehy should be all shown vertically in a single column instead of horizontally. This will improve the visual hierarchy and make it easier for users to navigate through the options.
 
-if we have 2 preferences apis buttons we should consolidate it into a single one. if api keys are missing we do need to highlight that in a differet amber color or something
+✅ DONE — if we have 2 preferences apis buttons we should consolidate it into a single one. if api keys are missing we do need to highlight that in a differet amber color or something
 
-<div class="api-cfg-actions"><button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="openweather">✓ Verify key</button><button type="button" class="api-cfg-btn" data-api-config-copy="openweather" disabled="">📋 Copy</button><a class="api-cfg-btn api-cfg-btn-link" href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer">＋ Get key</a></div> make this in 1 a line or row. and vertically centerd (see agents.md
+✅ DONE — <div class="api-cfg-actions"><button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="openweather">✓ Verify key</button><button type="button" class="api-cfg-btn" data-api-config-copy="openweather" disabled="">📋 Copy</button><a class="api-cfg-btn api-cfg-btn-link" href="https://openweathermap.org/api" target="_blank" rel="noopener noreferrer">＋ Get key</a></div> make this in 1 a line or row. and vertically centerd (see agents.md
 
-class="api-cfg-panel" hide any api cards from plugins that are not yet enabled.
+✅ DONE — class="api-cfg-panel" hide any api cards from plugins that are not yet enabled.
 
-id="topbar-user" don´t change the color of the tint . we do it between dashboard, trip designer, and active trip . we need to keep it contant 
+✅ DONE — id="topbar-user" don´t change the color of the tint . we do it between dashboard, trip designer, and active trip . we need to keep it contant 
 
-Celestial Outlook if nasa apikey is missing how are we able to get the data? what is going on here? is it neccesary tthe apikey? at all ?
+✅ ANSWERED — Celestial Outlook if nasa apikey is missing how are we able to get the data? what is going on here? is it neccesary tthe apikey? at all ? → NO key needed: Celestial/Lunar/Sky widgets compute 100% client-side (lunar phase via atComputeLunarPhase + local sun math); the Preferences "nasa" entry is aspirational.
 
-<div class="sp-hero-meta"><span class="sp-hero-cat">Active Insulation</span><span aria-hidden="true">·</span><span class="sp-hero-weight"><span class="sp-weight-ul">UL</span>173g</span></div> better vertically centered
+✅ DONE — <div class="sp-hero-meta"><span class="sp-hero-cat">Active Insulation</span><span aria-hidden="true">·</span><span class="sp-hero-weight"><span class="sp-weight-ul">UL</span>173g</span></div> better vertically centered
 
-<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">‹</button> this is pushed dowards , the next slide button too.  see agents.md
+✅ DONE — <button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">‹</button> this is pushed dowards , the next slide button too.  see agents.md
 
-remove this <div class="hist-pad-18-20-10"><div class="panel-condensed-emoji">📚</div><div class="panel-condensed-title">Trip History</div><div class="panel-condensed-sub">0 completed adventure logs tracked</div></div>
+✅ DONE — remove this <div class="hist-pad-18-20-10"><div class="panel-condensed-emoji">📚</div><div class="panel-condensed-title">Trip History</div><div class="panel-condensed-sub">0 completed adventure logs tracked</div></div>
 
-<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button> fit to content and doubled the height 
+✅ DONE — <button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst">🚀 Plan your first trip</button> fit to content and doubled the height 
 
-
-<div class="actions">
+✅ DONE — <div class="actions">
     <button class="rail-sheet-back" data-sheet-back="true" aria-label="Back" hidden="">←</button>
     <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen">
       <span class="fs-ico">⛶</span>
@@ -38,12 +36,11 @@ remove this <div class="hist-pad-18-20-10"><div class="panel-condensed-emoji">�
     <button class="rail-sheet-close" data-sheet-close="true" aria-label="Close">✕</button>
   </div> this is pushed downwards, see agents.md. The buttons should be vertically centered and aligned properly with the rest of the UI elements. see agents.md. this happnes with other panels too
 
-
-  preferences: justify right and remove the empty space on the top and bottom <div class="pref-restore-row">
+✅ DONE — preferences: justify right and remove the empty space on the top and bottom <div class="pref-restore-row">
     <button type="button" class="pref-btn pref-btn-ghost" data-pref-restore-defaults="" data-i18n="preferences.restoreDefaults">↺ Restore defaults</button>
   </div>
 
-  do the same with <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
+✅ DONE — do the same with <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
     <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions" aria-label="Enable all extensions">
       <span class="pref-nowrap" data-i18n="preferences.plugins.enableAll">✓ Enable All</span>
     </button>
@@ -52,12 +49,10 @@ remove this <div class="hist-pad-18-20-10"><div class="panel-condensed-emoji">�
     </button>
   </div>
 
-
-  do the same here 
+✅ DONE — do the same here 
   <button type="button" class="pref-surface-chip is-toggle" data-surface-vis="sidebar:widgets" data-surface-label="Widgets" aria-pressed="true" title="Visible — click to hide Widgets"><span class="pref-surface-eye" aria-hidden="true">👁</span><span class="pref-surface-item-icon">🧩</span>Widgets</button>
 
-  and have a better active inactive toggle. maybe to the right instead. so it is more consistent <div class="
+✅ DONE — and have a better active inactive toggle. maybe to the right instead. so it is more consistent <div class="
   "></div>
 
-  - when switching from basic to pro, we show a simple toast. can we make it a bit more prominent and informative? maybe include a brief message about the benefits of pro features and a link to learn more. this will help users understand the value of upgrading and encourage them to explore the pro features. not just the toast but maybe we can include some conffetty or something more cheerful
-
+⬜ OPEN — when switching from basic to pro, we show a simple toast. can we make it a bit more prominent and informative? maybe include a brief message about the benefits of pro features and a link to learn more. this will help users understand the value of upgrading and encourage them to explore the pro features. not just the toast but maybe we can include some conffetty or something more cheerful
