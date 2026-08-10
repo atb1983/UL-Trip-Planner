@@ -1993,6 +1993,12 @@
     border-radius: 8px;
     transition: background 0.15s ease;
   }
+  /* The FIRST section head (Focus) starts at the same Y as the briefing
+     panel's title row — the .at-side-panel padding-top is 14px, so the
+     leading ov-section-head top margin is tuned to match (user request). */
+  .at-canvas-main .ov-section:first-child .ov-section-head {
+    margin-top: 14px;
+  }
   .ov-section-head:hover {
     background: rgba(255, 255, 255, 0.03);
   }
@@ -5182,10 +5188,10 @@
     display: grid;
     grid-template-columns: 1fr 420px;
     gap: 16px;
-    /* The sticky side column (briefing + map preview) floats vertically
-       centered against the main column (focus section etc.) instead of
-       pinning to the top (user request). */
-    align-items: center;
+    /* Top-align both columns so the focus section and the briefing panel
+       start at the same Y (user request) — no vertical centering that
+       floats the sticky side column mid-page. */
+    align-items: start;
     padding: 0 18px 18px 14px;
   }
 
