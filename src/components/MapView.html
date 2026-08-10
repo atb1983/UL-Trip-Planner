@@ -320,8 +320,9 @@
 <script>
 /**
  * MapService — orchestrates the in-app map feature.
- * Exposed on window as window.MapService. Also exposes window.globalOpenMapView(...)
- * which is the entry point for any 🌍 button.
+ * Exposed on window as window.MapService — MapService.open(...) is the
+ * canonical entry point for any 🌍 button (PR-A7: the named map module
+ * owns the map lifecycle; mapLeaflet.openMap is the deep interface).
  *
  * Three modes:
  *   • single (default): one marker; clicking the map drops waypoints.
@@ -329,8 +330,10 @@
  *   • route: two markers (base + destination) with an auto-drawn foot-hiking
  *     route (real ORS if API key set, dashed straight-line fallback otherwise).
  *
- * Backward compat: the legacy `globalOpenMapView(lat, lon, name)` 3-arg form
- * is still supported and is treated as a single-mode call.
+ * Backward compat: the positional 3-arg form `MapService.open(lat, lon, name)`
+ * is still supported and is treated as a single-mode call. The legacy
+ * `window.globalOpenMapView` global remains ONLY as a deprecated alias for
+ * the soon-to-be-removed DialogSavedLocation surface; do not add new callers.
  *
  * Dependencies (all free / key-less, except ORS which uses a user-supplied free key):
  *   • Leaflet (lazy-loaded from unpkg, MIT license, ~40 KB)
@@ -429,7 +432,7 @@
   const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request
-  var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by globalOpenMapView)
+  var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by the opener)
   var _standaloneReadOnly = true;      // standalone fullscreen maps default to read-only previews; waypoint drafting is opt-in via { editable: true }.
                                        // NOTE: also true for inline opens (MapPanel passes no editable) — every consumer of this flag
                                        // must scope with _mapIsInline so inline MapPanel drafting is never suppressed.
@@ -444,32 +447,28 @@
   /**
    * Open the map modal. Two forms are supported:
    *
-   *   1. Legacy (backward compatible):
-   *      globalOpenMapView(lat, lon, name)        — single point, manual route
+   *   1. Positional (backward compatible):
+   *      MapService.open(lat, lon, name)          — single point, manual route
    *
    *   2. Options object:
-   *      globalOpenMapView({ mode: 'single', lat, lon, name })
-   *      globalOpenMapView({ mode: 'multi',  points: [{lat,lon,name}, ...], title? })
-   *      globalOpenMapView({ mode: 'route',  origin: {lat,lon,name}, destination: {lat,lon,name} })
+   *      MapService.open({ mode: 'single', lat, lon, name })
+   *      MapService.open({ mode: 'multi',  points: [{lat,lon,name}, ...], title? })
+   *      MapService.open({ mode: 'route',  origin: {lat,lon,name}, destination: {lat,lon,name} })
    *
    * In 'route' mode the route is auto-drawn (real ORS if the user has a key in
    * localStorage, dashed straight-line fallback otherwise) and the manual
    * directions input is hidden.
    * In 'multi' mode the entire Directions section is hidden.
    */
-  window.globalOpenMapView = async function globalOpenMapView(arg1, arg2, arg3) {
-    // Pro gate: the in-app map is marked `pluginTier: 'pro'` in MAP_CONFIG.
-    // We have no clean client-side pro check yet, so globalIsProUser() defaults
-    // to true (feature stays available). Tighten by setting
-    // `localStorage.map_force_free = 'true'` for free-tier users, or replace
-    // globalIsProUser() with a server-driven subscription check.
-    if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
-      if (typeof globalShowToast === 'function') {
-        globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
-      }
-      return;
-    }
-
+    // PR-A7: MapView registers its DOM implementation with mapLeaflet (the
+  // deep interface owns arg normalization + per-mode validation + dispatch).
+  // Callers go through window.MapService.open (the named module surface).
+  window.mapLeaflet.registerMapOpener(async function mapViewOpener(bundle) {
+    var opts = bundle.opts;
+    var forceModal = !!bundle.forceModal;
+    var preferredInline = bundle.preferredInline || null;
+    var editable = !!bundle.editable;
+    var pick = !!bundle.pick;
     // Inline mode: sidebar Map click in the dashboard. Detect before
     // the modal show/hide logic so we can mount into the step container
     // instead of the fullscreen overlay.
@@ -478,22 +477,15 @@
     // map preview) must be able to open the map as a true fullscreen
     // picker — the presence-based inline detection would otherwise mount
     // the modal into that hidden container and nothing would appear.
-    var _forceModal = !!(arg1 && typeof arg1 === 'object' && arg1.forceModal);
-    // Explicit inline target: a caller whose surface OWNS a
-    // #map-inline-container (e.g. SetLocationPicker's preview) passes its
-    // own element so the inline mount can't pick a different same-id
-    // container elsewhere in the DOM (MapPanel / SavedRoutes step
-    // containers) and strand the modal there.
-    var _preferredInline = (arg1 && typeof arg1 === 'object' && arg1.container) || null;
-    var inlineContainer = _preferredInline || document.getElementById('map-inline-container');
-    var isInline = !_forceModal && !!(inlineContainer && document.body.contains(inlineContainer));
+    var inlineContainer = preferredInline || document.getElementById('map-inline-container');
+    var isInline = !forceModal && !!(inlineContainer && document.body.contains(inlineContainer));
     _mapIsInline = isInline;  // sync module-level var so ensureMap() can see it
     // Standalone fullscreen maps are preview/pick surfaces (route previews,
     // favourites/discovery pins, home pin, location picker) — none of them
     // draft waypoints. Editing on the fullscreen map is opt-in via
     // { editable: true }; inline MapPanel owns drafting through its controls.
-    _standaloneReadOnly = !(arg1 && typeof arg1 === 'object' && arg1.editable === true);
-    _pickMode = !!(arg1 && typeof arg1 === 'object' && arg1.pick === true);
+    _standaloneReadOnly = !(editable === true);
+    _pickMode = !!(pick === true);
     // Fresh pick state on every open (the singleton persists across opens).
     _pickPoint = null;
     _pickMarker = null;
@@ -508,11 +500,9 @@
     // Self-heal: the singleton modal can be destroyed when a panel that
     // mounted it inline (MapPanel / SavedRoutesPanel full view) has its
     // slot's innerHTML wiped without the rescueMapModal handshake. In that
-    // case the IIFE is still live (window.globalOpenMapView exists) but
-    // #map-view-modal is gone. Remount the fragment BEFORE the inline /
-    // fullscreen reposition branch so that branch operates on the restored
-    // modal — otherwise a null mEl would silently skip repositioning and the
-    // modal would render fullscreen even in inline contexts.
+    // case the IIFE is still live but #map-view-modal is gone. Remount the
+    // fragment BEFORE the inline / fullscreen reposition branch so that
+    // branch operates on the restored modal.
     if (!mEl && window.FragmentLoader && typeof window.FragmentLoader.remount === 'function') {
       try {
         await window.FragmentLoader.remount('map-view', 'map-view-mount');
@@ -542,16 +532,10 @@
       }
     } else {
       // True fullscreen mode. The modal must be a direct child of <body>
-      // with NO inline layout overrides. The preview/inline mounts re-parent
-      // the modal into whatever #map-inline-container getElementById returns
-      // — and the page can hold SEVERAL same-id containers at once (MapPanel,
-      // SavedRoutes panel, SetLocationPicker preview), while rescueMapModal()
-      // hands the modal back to <body> WITHOUT clearing its inline styles.
-      // The old `parentNode === inlineContainer` guard silently skipped the
-      // restore in those states, leaving stale inline styles (position:
-      // relative, z-index: auto, transparent bg, …) so the modal rendered
-      // collapsed — just its header, i.e. "Pick on map shows only an ✕".
-      // ALWAYS re-parent to <body> and clear every inline override.
+      // with NO inline layout overrides (the preview/inline mounts re-parent
+      // the modal into whatever #map-inline-container getElementById returns,
+      // and the page can hold SEVERAL same-id containers at once). ALWAYS
+      // re-parent to <body> and clear every inline override.
       if (mEl && mEl.parentNode !== document.body) {
         // Remember where the modal came from so close can return it — the
         // SetLocationPicker preview container would otherwise stay EMPTY
@@ -586,148 +570,6 @@
       }
     }
 
-    // Normalize the two forms into a single options object.
-    let opts;
-    let noArgsFallback = false;  // tracks the sidebar "Map" click case
-    if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
-      opts = JSON.parse(JSON.stringify(arg1)); // deep copy to allow mutations
-      // The forceModal flag was read above for the inline detection; it
-      // must not ride along as an unused key if opts is ever serialized.
-      delete opts.forceModal;
-      // Same for the explicit inline container (a DOM element would not
-      // survive the deep copy anyway — it was captured before it).
-      delete opts.container;
-    } else if (arg1 === undefined && arg2 === undefined && arg3 === undefined) {
-      // Phase 131 PR-N1: no-args sidebar "Map" click. The previous shape
-      // only probed window.lastApiResult, which is null until the user
-      // finishes a full Plan Trip submit. If the user has already typed
-      // (or pasted) coordinates in the location input, the input's
-      // paste-to-auto-validate regex path
-      // (src/utils/GlobalCore.html globalInitLocationDetection) wires
-      // input.dataset.validated=true AND calls globalSaveLocationToStorage,
-      // which writes the same {lat,lon} to localStorage.user_location_coords.
-      // That key is same-origin shared with the parent window, so it's the
-      // authoritative source for "user has coords even before Plan Trip
-      // submits". Probe it first; fall through to lastApiResult for
-      // legacy callers. The toast wording is also updated below so the
-      // user is told to "enter a location / paste coordinates" rather
-      // than "validate first" — the latter is misleading because (a)
-      // paste-coords bypasses the validateLocation RPC entirely and
-      // (b) the only real precondition for the map is valid lat/lon,
-      // not the validateLocation round-trip.
-      noArgsFallback = true;
-      let resolvedFallbackFrom = null;
-      // Source 1: localStorage.user_location_coords (canonical home of
-      // user-saved coords). Same-origin shared across iframes so this
-      // works whether the click originates from the parent shell OR from
-      // a sandboxed HtmlService iframe (e.g. DialogSavedLocation.html).
-      try {
-        const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_coords') : null;
-        if (raw && raw !== 'null') {
-          const c = (typeof JSON !== 'undefined') ? JSON.parse(raw) : null;
-          if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
-              !isNaN(c.lat) && !isNaN(c.lon) &&
-              c.lat >= -90 && c.lat <= 90 && c.lon >= -180 && c.lon <= 180) {
-            const rawName = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_name') : '';
-            const cachedName = (rawName && rawName !== 'null' && rawName !== 'RESOLVING...') ? String(rawName) : '';
-            opts = { mode: 'single', lat: c.lat, lon: c.lon, name: cachedName };
-            resolvedFallbackFrom = 'localStorage';
-          }
-        }
-      } catch (e) { /* localStorage blocked OR corrupt JSON — fall through */ }
-      // Source 2: window.lastApiResult (post-submit trip data). Only
-      // consulted when Source 1 didn't yield a valid coord pair.
-      if (!resolvedFallbackFrom) {
-        const lar = window.lastApiResult;
-        const fallbackLat = lar ? (lar.lat ?? lar.weather?.lat) : undefined;
-        const fallbackLon = lar ? (lar.lon ?? lar.weather?.lon) : undefined;
-        const fallbackName = lar ? (lar.cityInput || lar.weather?.location || '') : '';
-        if (fallbackLat !== undefined && fallbackLon !== undefined &&
-            !isNaN(parseFloat(fallbackLat)) && !isNaN(parseFloat(fallbackLon))) {
-          opts = { mode: 'single', lat: parseFloat(fallbackLat), lon: parseFloat(fallbackLon), name: fallbackName };
-          resolvedFallbackFrom = 'lastApiResult';
-        }
-      }
-      if (!resolvedFallbackFrom) {
-        // No fallback available — use undefined coords so the single-mode
-        // validation fires its dedicated "no coords" branch below (NOT the
-        // "invalid coords" console.warn, which is reserved for callers that
-        // DID pass bad data).
-        opts = { mode: 'single', lat: undefined, lon: undefined, name: undefined };
-      }
-    } else {
-      opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
-    }
-
-    // Coerce coordinates to numbers where appropriate
-    if (opts.lat !== undefined && opts.lat !== null) opts.lat = parseFloat(opts.lat);
-    if (opts.lon !== undefined && opts.lon !== null) opts.lon = parseFloat(opts.lon);
-    if (opts.origin) {
-      if (opts.origin.lat !== undefined && opts.origin.lat !== null) opts.origin.lat = parseFloat(opts.origin.lat);
-      if (opts.origin.lon !== undefined && opts.origin.lon !== null) opts.origin.lon = parseFloat(opts.origin.lon);
-    }
-    if (opts.destination) {
-      if (opts.destination.lat !== undefined && opts.destination.lat !== null) opts.destination.lat = parseFloat(opts.destination.lat);
-      if (opts.destination.lon !== undefined && opts.destination.lon !== null) opts.destination.lon = parseFloat(opts.destination.lon);
-    }
-
-    // Per-mode validation.
-    if (opts.mode === 'multi') {
-      if (!Array.isArray(opts.points) || opts.points.length === 0) {
-        console.warn('[MapView] multi mode called with no points');
-        if (typeof globalShowToast === 'function') globalShowToast('No locations to show on the map.', 'error');
-        return;
-      }
-      const valid = opts.points.map(p => {
-        if (!p) return null;
-        const latVal = parseFloat(p.lat);
-        const lonVal = parseFloat(p.lon);
-        return { ...p, lat: latVal, lon: lonVal };
-      }).filter(p => p && !isNaN(p.lat) && !isNaN(p.lon));
-      if (valid.length === 0) {
-        if (typeof globalShowToast === 'function') globalShowToast('No locations with valid coordinates.', 'error');
-        return;
-      }
-      opts.points = valid;
-    } else if (opts.mode === 'route') {
-      if (!opts.origin || !opts.destination ||
-          isNaN(opts.origin.lat) || isNaN(opts.origin.lon) ||
-          isNaN(opts.destination.lat) || isNaN(opts.destination.lon)) {
-        console.warn('[MapView] route mode called with missing/invalid origin or destination');
-        if (typeof globalShowToast === 'function') globalShowToast('Both a base and a destination with valid coordinates are needed for a route.', 'error');
-        return;
-      }
-    } else {
-      // single (default)
-      if (opts.lat === undefined || opts.lat === null || isNaN(opts.lat) ||
-          opts.lon === undefined || opts.lon === null || isNaN(opts.lon)) {
-        if (noArgsFallback) {
-          // Sidebar "Map" click with no validated trip yet. Expected flow,
-          // not a bug — show a clear next-step toast (NOT the console.warn,
-          // which is reserved for callers that actually passed bad data).
-          if (typeof globalShowToast === 'function') {
-            // Phase 131 PR-N1: the previous "Validate a trip location first"
-            // copy was misleading — the only real precondition for opening
-            // the map is valid lat/lon, NOT having run the validateLocation
-            // RPC. Paste-coords path bypasses the RPC entirely. Reword so
-            // the user understands the actual state they're in.
-            globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'info');
-          }
-          return;
-        }
-        if (opts.pick) {
-          // Pick mode: coordinates are OPTIONAL — FALL THROUGH and open the
-          // map at the default view, try the user's live GPS position to
-          // center, and let the user tap to drop the pin. (Do NOT return
-          // here: the whole point is to open without coords.)
-        } else {
-          console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
-          if (typeof globalShowToast === 'function') globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'error');
-          return;
-        }
-      }
-    }
-
     // The legacy mode classes (mode-single/route/multi) had their last CSS
     // consumers removed with the map sidebar; the modal is shown bare now.
     // mEl is guaranteed non-null here — the self-heal remount above either
@@ -755,7 +597,13 @@
       console.error('[MapView] Failed to initialize map:', e);
       showLoading('⚠️ Failed to load map. Check your connection and try again.');
     }
-  };
+  });
+
+  // PR-A7 slice 2: DEPRECATED legacy alias — only the DialogSavedLocation
+  // surface (scheduled for removal) still calls window.globalOpenMapView.
+  // All active callers use window.MapService.open. Delete this line with
+  // that dialog (docs/legacy-manifest.json entry tracked).
+  window.globalOpenMapView = window.mapLeaflet.openMap;
 
   // -------- Modal close / pick delivery --------
   /** Enable/disable the ✓ Confirm button (pick mode). Disabled until a pin
@@ -884,7 +732,7 @@
   }
   // ESC closes the modal (or returns to dashboard in inline mode)
   // Bind-once guard: the fragment can be remounted (FragmentLoader.remount
-  // self-heal in globalOpenMapView) which re-executes this IIFE — without
+  // self-heal in the opener) which re-executes this IIFE — without
   // the flag every remount would stack another document keydown listener.
   // The flag lives on the allowlisted window.mapLeaflet namespace (not a new
   // window.* global) so it survives the IIFE re-run AND stays inside the
@@ -1625,7 +1473,7 @@
   // map. Surfaces a toast on failure with the standard geolocation
   // error code → message mapping.
   //
-  // Note on L-availability: `globalOpenMapView` already awaits
+  // Note on L-availability: `openMap` already awaits
   // ensureLeaflet() before mounting the modal, so by the time the user
   // clicks the locate button `L` is reliably in window scope. No
   // defensive re-entrance branch is needed.
@@ -1722,12 +1570,15 @@
     );
   }
 
-  // Expose for debugging / future programmatic use.
+  // PR-A7: MapService is the named map module surface — `open` is the deep
+  // interface (mapLeaflet.openMap). All active callers go through this;
+  // window.globalOpenMapView is a deprecated alias kept only for the legacy
+  // DialogSavedLocation surface (see above).
   window.MapService = {
-    open: window.globalOpenMapView,
+    open: window.mapLeaflet.openMap,
     close: () => {
       // Null-safe: the modal can be absent after a slot teardown (the same
-      // blank-map failure mode the globalOpenMapView remount self-heals).
+      // blank-map failure mode the opener remount self-heals).
       var m = document.getElementById('map-view-modal');
       if (m) m.classList.add('hidden');
     },
@@ -1797,8 +1648,8 @@
       }
       return;
     }
-    if (typeof window.globalOpenMapView === 'function') {
-      window.globalOpenMapView(coords.lat, coords.lon, name);
+    if (window.MapService && typeof window.MapService.open === 'function') {
+      window.MapService.open(coords.lat, coords.lon, name);
     } else if (typeof globalShowToast === 'function') {
       globalShowToast('Map feature is loading… please try again in a moment.', 'error');
     }

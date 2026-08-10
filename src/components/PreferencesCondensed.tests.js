@@ -51,7 +51,6 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['data-pref-expand', 'full-settings interaction hook'],
   ['data-pref-chip', 'quick-jump interaction hook'],
   ['class="pref-chip', 'canonical quick-jump chip'],
-  ['data-i18n="preferences.condensed.workspace"', 'workspace i18n hook'],
   ['data-i18n="preferences.condensed.apiKeysReady"', 'API-key stat i18n hook'],
   ['data-i18n="preferences.condensed.extensions"', 'extensions stat i18n hook'],
   ['class="pref-condensed-api-status"', 'API status summary'],
@@ -72,13 +71,14 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['is-locked', 'locked API status glyph'],
   ['_apiKeyCardState', 'API card plugin-enablement gate'],
   ['_apiKeyPluginEnabled', 'API card plugin-enabled helper'],
-  ['data-i18n="preferences.apiKey.configure"', 'API overview Configure i18n hook'],
+  ['class="pref-chevron"', 'iOS-style chevron on config rows'],
   ['class="pref-dev-actions"', 'developer action stack'],
   ['data-dev-action="tools"', 'delegated developer tools action'],
   ['data-dev-action="factory"', 'delegated factory reset action'],
   ['data-dev-action="cache"', 'delegated cache action'],
   ['pref-sidenav-item locked', 'locked Pro navigation state'],
   ['data-pro-locked="true"', 'Pro navigation upgrade state'],
+  ["item.section === 'sec-plugins' && pluginCount > 0", 'Extensions nav count badge'],
   ['.pref-sidenav-item.locked:hover', 'locked navigation hover state'],
   ['@media (max-width: 680px)', 'narrow full-panel layout'],
   ['class="pref-collapse-btn"', 'canonical collapse controls'],
@@ -97,7 +97,7 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['pref-identity-dev-pill', 'identity developer badge class'],
   ['data-pref-identity-image', 'delegated avatar fallback hook'],
   ['data-open-inspector="units"', 'Unit Preferences inspector CTA'],
-  ['data-i18n="preferences.units.open"', 'Unit Preferences CTA i18n hook'],
+  ['data-open-inspector="units" role="button" tabindex="0"', 'Unit Preferences whole-tile nav row'],
   ['.pref-global-actions > * { margin-top: 0; margin-bottom: 0; }', 'view rail direct-child margin reset'],
   ['.pref-global-actions {\n          flex-wrap: wrap;', 'view rail flex wrapping contract'],
   ['align-content: center;', 'view rail centered flex lines'],
@@ -115,10 +115,9 @@ const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOvervie
   ['grid-template-rows: none;', 'mobile natural card rows'],
   ['.pref-card-grid--2col > .pref-tile {', 'compact Preferences grid cards'],
   ['min-height: 0;', 'no forced tile minimum height'],
-  ['.pref-card-grid--2col > .pref-tile .pref-tile-open-btn {', 'compact Preferences actions'],
-  ['margin-top: 8px !important;', 'compact CTA spacing'],
-  ['width: auto;\n          min-height: 44px;', 'content-width accessible tile CTA'],
-  ['align-self: flex-start;', 'consistent action alignment'],
+  ['.pref-card-grid--2col > .pref-tile .pref-chevron {', 'compact Preferences chevron nav'],
+  ['align-self: center;', 'vertically centered chevron'],
+  ['flex-shrink: 0;', 'chevron keeps its size'],
   ['.pref-section-actions--plugins {', 'horizontal Extensions action rail'],
   ['flex-wrap: nowrap;', 'single-line Extensions action rail'],
   ['@media (max-width: 560px)', 'narrow Extensions rail fallback'],
@@ -165,7 +164,7 @@ if (pluginCardStart < 0 || pluginCardEnd < 0) throw new Error('Could not isolate
 const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
 checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
 checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');
-checkPresent(component, '.pref-tile-actions .pref-plugin-configure {', 'Configure button aligns to the right inside the actions row');
+checkPresent(component, '.pref-tile--nav:hover .pref-chevron,', 'whole-tile chevron nav hover accent');
 checkPresent(component, '.pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }', 'tile top flexes to fill so the actions row pins to the bottom');
 const keyStatusStart = component.indexOf('keyBadgeHtml = `');
 const keyStatusEnd = component.indexOf('    const badgeText', keyStatusStart);
@@ -373,14 +372,11 @@ checkPresent(compactHeaderCss, 'align-items: center;', 'compact header vertical 
 checkPresent(compactHeaderCss, 'justify-content: flex-end;', 'right-aligned header actions');
 checkPresent(compactHeaderCss, 'width: 44px;', '44px chevron control width');
 [
-  "'preferences.condensed.workspace':",
   "'preferences.condensed.apiKeysReady':",
   "'preferences.condensed.extensions':",
   "'preferences.condensed.ready':",
   "'preferences.condensed.partial':",
   "'preferences.condensed.add':",
-  "'preferences.units.open':",
-  "'preferences.apiKey.configure':",
   "'preferences.view.grid':",
   "'preferences.view.table':"
 ].forEach((marker) => {

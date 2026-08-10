@@ -2,8 +2,8 @@
  * MapPanel — P5.2 / P.1 PR-N — complete rewrite matching map_full_panel_mockup.html.
  * ================================================================================
  * Supports 2 views: 'condensed' (inspector slot) and 'full' (expanded workspace).
- * The full view renders Leaflet inline via globalOpenMapView() targeting
- * #map-inline-container (MapView.html's existing inline-mode detection).
+ * The full view renders Leaflet inline via mapLeaflet.openMap (PR-A7 deep
+ * interface; bootInlineMap → #map-inline-container inline-mode detection).
  *
  * Panel contract: mount(slotEl, props) · refresh(slotEl, props) · unmount()
  * NO import statements — GAS include-pipeline gotcha.
@@ -967,15 +967,16 @@
     }
   }
 
-  // ── Initialize the inline map via globalOpenMapView ──
+  // ── Initialize the inline map via the deep interface ──
   function _initInlineMap(home) {
-    if (typeof window === 'undefined' || typeof window.globalOpenMapView !== 'function') return;
+    if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.openMap !== 'function') return;
     if (_mapInitialized) return;
     clearTimeout(_initTimer);
     var _activeTile = _panelState.activeTileId;
     _initTimer = setTimeout(function () {
       // Shared boot helper (mapLeaflet.js): checks #map-inline-container,
-      // calls globalOpenMapView, runs onReady once the map exists.
+      // calls mapLeaflet.openMap (PR-A7 deep interface), runs onReady once
+      // the map exists.
       var _ml = window.mapLeaflet;
       if (!_ml || typeof _ml.bootInlineMap !== 'function') return;
       var booted = _ml.bootInlineMap({

@@ -478,13 +478,13 @@ async function runTests() {
           'Discovery detail map button uses the canonical read-only MapPanel route');
         // DiscoveryPanel retains a guarded legacy fallback for environments
         // without the canonical helper (e.g. isolated/test contexts). The
-        // contract is that any globalOpenMapView call must sit behind a
+        // contract is that any map-open call must sit behind a
         // typeof/truthiness guard — never a bare unguarded invocation.
         const guardedFallback =
-          /typeof\s+window\.globalOpenMapView\s*===\s*['"]function['"]/.test(executableDiscoverySrc) ||
-          /window\.globalOpenMapView\s*&&/.test(executableDiscoverySrc);
+          /window\.MapService\s*&&\s*typeof\s+window\.MapService\.open\s*===\s*['"]function['"]/.test(executableDiscoverySrc) ||
+          /window\.MapService\.open\s*&&/.test(executableDiscoverySrc);
         t.assert(guardedFallback,
-          'DiscoveryPanel guards the legacy globalOpenMapView fallback behind a typeof/truthiness check');
+          'DiscoveryPanel guards the MapService.open entrypoint behind a typeof/truthiness check');
       }
       if (p.global === 'FavouritesPanel') {
         // Footer CTA was removed — sheet chrome provides the fullscreen toggle.
@@ -493,7 +493,7 @@ async function runTests() {
           `FavouritesPanel.getContent() does NOT ship a broken footer CTA (sheet chrome provides fullscreen)`);
 
         // Map actions must use the canonical inspector MapPanel. The legacy
-        // globalOpenMapView() opens the old full-screen MapView modal and must
+        // MapService.open() opens the full-screen MapView modal and must
         // not return to this panel after the Favourite → Map migration.
         const favouritesSrc = fs.readFileSync(path.join(__dirname, p.file), 'utf8');
         const executableFavouritesSrc = favouritesSrc
@@ -523,6 +523,15 @@ async function runTests() {
           && /onHomeChange:/.test(favouritesSrc)
           && favouritesSrc.indexOf('_homePollTimer = setInterval') === -1,
           'hero Set Home delegates to the canonical opener (per-panel poll machinery centralized)');
+        // _setHomeLocation (detail-view "Set as home") routes through the
+        // canonical store so location:changed always fires (already-open
+        // surfaces — SetLocationPanel, topbar chips — refresh instead of
+        // showing a stale "no home location" state), while the legacy
+        // td_home_location write stays for backward-compat readers.
+        t.assert(/globalLocationStore\.setHomeLocation\(\{ lat: fLat, lon: fLon \}, name\)/.test(favouritesSrc)
+          && /var fLat = parseFloat\(lat\)/.test(favouritesSrc)
+          && favouritesSrc.indexOf("setItem('td_home_location'") !== -1,
+          '_setHomeLocation writes via the canonical store (coerced coords, emits location:changed) + keeps the legacy key');
         t.assert(favouritesSrc.indexOf("openSubPanel('fav-setloc'") === -1
           && favouritesSrc.indexOf('fav-setloc-gps') === -1
           && favouritesSrc.indexOf('fav-setloc-name') === -1
@@ -1029,7 +1038,7 @@ async function runTests() {
 
     // mapLeaflet.bootInlineMap bails loudly instead of failing silently.
     const leafletSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
-    t.assert(/bootInlineMap bailed — window\.globalOpenMapView not available/.test(leafletSrc)
+    t.assert(/bootInlineMap bailed — map opener not registered \(MapView\.html must load first\)/.test(leafletSrc)
       && /bootInlineMap bailed — #map-inline-container not in the DOM/.test(leafletSrc)
       && /bootInlineMap threw:/.test(leafletSrc),
       'bootInlineMap logs reason-aware warnings when it returns null');
@@ -1042,7 +1051,7 @@ async function runTests() {
     // getElementById container, so it could silently skip the restore and
     // leave the modal collapsed with stale inline styles (position:relative,
     // z-index:auto, transparent bg). Lock in the robust contract:
-    //   (1) globalOpenMapView's fullscreen branch ALWAYS re-parents the
+    //   (1) the opener's fullscreen branch ALWAYS re-parents the
     //       modal to <body> (mEl.parentNode !== document.body) and clears
     //       every inline override unconditionally — no container guard;
     //   (2) rescueMapModal also clears the inline overrides it leaves behind.
@@ -1050,11 +1059,11 @@ async function runTests() {
     t.assert(/mEl\.parentNode !== document\.body/.test(mapViewSrc)
       && /window\.mapLeaflet\.resetModalToFullscreen\(mEl\)/.test(mapViewSrc)
       && mapViewSrc.indexOf('mEl.parentNode === inlineContainer') === -1,
-      'globalOpenMapView fullscreen branch unconditionally re-parents to body and clears inline overrides via the shared helper (no first-container guard)');
-    t.assert(/var _preferredInline = \(arg1 && typeof arg1 === 'object' && arg1\.container\) \|\| null;/.test(mapViewSrc)
-      && /var inlineContainer = _preferredInline \|\| document\.getElementById\('map-inline-container'\);/.test(mapViewSrc)
-      && /delete opts\.container;/.test(mapViewSrc),
-      'globalOpenMapView honors an explicit inline container (caller-owned) with getElementById fallback');
+      'the opener fullscreen branch unconditionally re-parents to body and clears inline overrides via the shared helper (no first-container guard)');
+    t.assert(/var preferredInline = \(arg1 && typeof arg1 === 'object' && arg1\.container\) \|\| null;/.test(leafletSrc)
+      && /var inlineContainer = preferredInline \|\| document\.getElementById\('map-inline-container'\);/.test(mapViewSrc)
+      && /delete opts\.container;/.test(leafletSrc),
+      'mapLeaflet.openMap honors an explicit inline container (caller-owned) with getElementById fallback');
     t.assert(/function resetModalToFullscreen\(mapModal\)/.test(leafletSrc)
       && /mapPanel\.style\.borderRadius = '';/.test(leafletSrc)
       && /resetModalToFullscreen: resetModalToFullscreen/.test(leafletSrc)
@@ -1062,7 +1071,7 @@ async function runTests() {
       'resetModalToFullscreen is the shared single-source clear (exported + used by rescueMapModal)');
     t.assert(/var preferredContainer = \(opts && opts\.container\) \|\| null;/.test(leafletSrc)
       && /container: preferredContainer \}/.test(leafletSrc),
-      'bootInlineMap honors an explicit container and forwards it to globalOpenMapView');
+      'bootInlineMap honors an explicit container and forwards it to mapLeaflet.openMap');
     // The modal ✕ close button is a <button> — it must neutralize the
     // legacy unscoped `button { margin-top: 25px }` leak from _forms.css
     // (same fix as every other button in the app) or it drops 25px low
@@ -1104,8 +1113,9 @@ async function runTests() {
     t.assert(/pick: true,/.test(pickerSrc)
       && /lat: \(typeof state\.lat === 'number' && !isNaN\(state\.lat\)\) \? state\.lat : undefined,/.test(pickerSrc),
       'doMap opens the fullscreen map in pick mode, centering on the validated location when present');
-    t.assert(/_pickMode = !!\(arg1 && typeof arg1 === 'object' && arg1\.pick === true\);/.test(mapViewSrc),
-      'globalOpenMapView recognizes the { pick: true } option');
+    t.assert(/var pick = !!\(arg1 && typeof arg1 === 'object' && arg1\.pick === true\);/.test(leafletSrc)
+      && /_pickMode = !!\(pick === true\);/.test(mapViewSrc),
+      'mapLeaflet.openMap recognizes the { pick: true } option');
     t.assert(/id="map-view-confirm"/.test(mapViewSrc)
       && /confirmEl\.hidden = !_pickMode;/.test(mapViewSrc),
       'fullscreen header has a ✓ Confirm button shown only in pick mode');
@@ -1120,7 +1130,7 @@ async function runTests() {
       '✕/Escape in pick mode CANCELS (never delivers an unconfirmed point)');
     t.assert(/function _tryPickGeolocation\(\) \{[\s\S]*?navigator\.geolocation\.getCurrentPosition\(function \(pos\) \{[\s\S]*?if \(_pickPoint\) return;/.test(mapViewSrc),
       'pick mode tries the live GPS position, but a manual tap always wins over a late GPS fix');
-    t.assert(/return;\n        \}\n        if \(opts\.pick\) \{[\s\S]*?FALL THROUGH/.test(mapViewSrc),
+    t.assert(/if \(pick\) \{\n            \/\/ Pick mode: coordinates are OPTIONAL — fall through and open/.test(leafletSrc),
       'noArgsFallback returns; pick mode FALLS THROUGH the coords gate (map opens without coords — GPS centering reachable)');
     t.assert(/opts\.lat !== undefined && !isNaN\(opts\.lat\) && opts\.lon !== undefined && !isNaN\(opts\.lon\)\) \{[\s\S]*?_placePickMarker\(L, opts\.lat, opts\.lon\);/.test(mapViewSrc),
       'pick mode with coords seeds the pin; with none it tries the live GPS position');
@@ -1140,11 +1150,11 @@ async function runTests() {
 
     // 🌍 map button forces the true fullscreen modal. The picker renders
     // its OWN #map-inline-container (the hidden map preview), which would
-    // make globalOpenMapView's presence-based inline detection mount the
+    // make the map opener's presence-based inline detection mount the
     // picker map into that invisible container — "td-loc-map doesn't show
     // the map". doMap() must pass forceModal:true to opt out.
     t.assert(/forceModal: true/.test(pickerSrc)
-      && /window\.globalOpenMapView\(\{[\s\S]*?forceModal: true/.test(pickerSrc),
+      && /window\.MapService\.open\(\{[\s\S]*?forceModal: true/.test(pickerSrc),
       'doMap() forces the fullscreen modal via forceModal:true (map never mounts into the hidden preview)');
 
     // Recent & Suggested never repeat: the same physical place can arrive
@@ -1252,6 +1262,56 @@ async function runTests() {
     // The old panel css file is gone — no duplicate source of truth.
     t.assert(!fs.existsSync(path.join(__dirname, 'SetLocationPanel.css')),
       'SetLocationPanel.css is removed (styles moved to SetLocationPicker.css)');
+  });
+
+  // ─── Home-location writers emit through the canonical store ──────────
+  // Every surface that persists the user's home base must route through
+  // globalLocationStore.setHomeLocation (or at minimum emit the
+  // location:changed bus event) — a raw localStorage write alone leaves
+  // already-mounted reactive surfaces (SetLocationPanel, topbar chips)
+  // showing a stale "no home location" state after the user saves.
+  await tester.group('home-location writers emit location:changed via the canonical store', (t) => {
+    const locInputSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'LocationInput.html'), 'utf8');
+    const modalsSrc = fs.readFileSync(path.join(__dirname, '..', 'controllers', 'ModalsController.html'), 'utf8');
+    t.assert(/prefix === 'loc' && typeof window !== 'undefined' && window.globalLocationStore/.test(locInputSrc)
+      && /window\.globalLocationStore\.setHomeLocation\(coords, name\)/.test(locInputSrc),
+      'LocationInput v1 announces the home (loc) prefix through the canonical store (emits location:changed)');
+    t.assert(/prefix === 'loc' \|\| prefix === 'loc-v2' \|\| prefix === 'home' \|\| prefix === 'home-v2'/.test(modalsSrc)
+      && /window\.globalLocationStore\.setHomeLocation\(coords, name\)/.test(modalsSrc)
+      && /home-v2 dead lane -> canonical/.test(modalsSrc),
+      'ModalsController v2 announces home prefixes (incl. home-v2) through the canonical store + migrates the dead lane');
+  });
+
+  // ─── Account data survives sign-in (server-side mirror + boot restore) ──
+  // Login.html wipes owned localStorage keys on entry (stale-state hygiene),
+  // so a returning user's tier / home location / plugin flags must be
+  // restored from the server copy at shell boot. Two halves: (1) writers
+  // mirror to /api/auth/preferences (the tier path already existed; the
+  // home location now rides the same seam), and (2) the shell boot calls
+  // globalSyncUserPreferences to pull them back + announce location:changed.
+  await tester.group('account data persists server-side and restores at shell boot', (t) => {
+    const storeSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalLocationStore.mjs'), 'utf8');
+    const pluginsSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'PluginsManager.html'), 'utf8');
+    const shellSrc = fs.readFileSync(path.join(__dirname, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(/function _persistHomeToServer/.test(storeSrc)
+      && /_persistHomeToServer\(\);/.test(storeSrc)
+      && /api\/auth\/preferences/.test(storeSrc)
+      && /prefs\[HOME_COORDS_KEY\] = JSON\.stringify/.test(storeSrc),
+      'GlobalLocationStore mirrors the home location to the server (best-effort POST /api/auth/preferences)');
+    // getHomeLocation must re-read storage on every call (no cached-coords
+    // short-circuit) so a boot restore — which writes localStorage directly
+    // and emits an empty-payload location:changed — is never masked by the
+    // module-load-time cache. Pin both the unconditional read AND the
+    // read-before-legacy ordering.
+    t.assert(storeSrc.indexOf('function getHomeLocation() {') !== -1
+      && storeSrc.indexOf('_readStorage();') < storeSrc.indexOf('if (!_coords) _readLegacy();'),
+      'getHomeLocation re-reads storage unconditionally so a boot restore (direct localStorage write) is never masked by a stale module-load cache');
+    t.assert(/globalSyncUserPreferences/.test(shellSrc)
+      && shellSrc.indexOf('globalSyncUserPreferences') < shellSrc.indexOf('runHandleFirstRun'),
+      'index-shell boot invokes globalSyncUserPreferences so tier/location/plugin flags restore after Login wipes localStorage');
+    t.assert(/emit\('location:changed', \{\}\)/.test(pluginsSrc)
+      && /user_location_coords/.test(pluginsSrc),
+      'globalSyncUserPreferences announces the restored location on the bus so reactive surfaces re-read storage');
   });
 
   // ─── Set Location map-plugin gate regression ────────────────────────

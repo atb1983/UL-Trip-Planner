@@ -2019,6 +2019,23 @@
       // ── Helper: write home to localStorage + toast ──
       function _setHomeLocation(name, lat, lon) {
         try {
+          // Canonical seam: route through globalLocationStore so the
+          // canonical keys are written AND location:changed fires —
+          // reactive consumers (SetLocationPanel, topbar chips, widgets)
+          // refresh immediately instead of showing a stale "no home"
+          // state. The legacy td_home_location write is kept for
+          // backward-compat readers that still read it.
+          // Coerce first: favourite place data can store coords as
+          // strings, and the store's guard requires typeof number — raw
+          // strings would silently skip the write + emit (the exact
+          // stale-banner failure this helper fixes).
+          var fLat = parseFloat(lat);
+          var fLon = parseFloat(lon);
+          if (typeof window !== 'undefined' && window.globalLocationStore
+            && typeof window.globalLocationStore.setHomeLocation === 'function'
+            && !isNaN(fLat) && !isNaN(fLon)) {
+            window.globalLocationStore.setHomeLocation({ lat: fLat, lon: fLon }, name);
+          }
           window.localStorage.setItem('td_home_location', JSON.stringify({ name: name, lat: lat, lon: lon }));
           if (typeof globalShowToast === 'function') globalShowToast('🏠 Home location set to "' + name + '".', 'success');
         } catch (_) {

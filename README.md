@@ -47,6 +47,35 @@ The application will be available at `http://localhost:3000`.
 
 For more detailed setup, deployment, and migration instructions, please see SETUP.md.
 
+## Development
+
+### One command — database + dev server
+
+```bash
+npm run dev:up
+```
+
+Starts the `trip-mongo` Docker container (creates and pulls `mongo:7` on first run, starts it if it was stopped), waits until MongoDB answers a ping on `mongodb://127.0.0.1:27017/trip-planner`, then runs `npm run dev` (Vite build-watch + nodemon) in the foreground.
+
+- **Stop the dev server:** `Ctrl+C` (MongoDB keeps running).
+- **Stop the database container:** `npm run dev:mongo:stop` (data persists in the `ul-trip-mongo` Docker volume).
+- **Requires:** Docker Desktop running and a configured `.env` (`MONGO_URI`, `SESSION_SECRET`).
+
+### Individual commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev:up` | One-command dev: Docker MongoDB + `npm run dev` (see above) |
+| `npm run dev` | Dev server only (Vite watch + nodemon, auto-reload) — MongoDB must already be running |
+| `npm run dev:mongo:stop` | Stops the `trip-mongo` Docker container |
+| `npm start` | Production-style single server (`node server/server.js`) |
+| `npm run build` | Full frontend build into `public/` |
+| `npm test` / `npm run lint` | Test suite / ESLint |
+
+> VS Code: the `Start Dev Server (Mongo + Vite + nodemon)` task (`.vscode/tasks.json`) runs `npm run dev:up` and is configured to auto-start on folder open. Use **Terminal → Run Task…** to trigger it manually. With the recommended **Task Buttons** extension installed (`spencerwmiles.vscode-task-buttons`, see `.vscode/extensions.json`), the **🚀 Start Dev** and **⏹ Stop Mongo** status-bar buttons run the same tasks with one click. A keyboard shortcut — **`Cmd+Shift+D`** — runs the Start Dev task from anywhere (defined in VS Code's user-level `keybindings.json`, outside the repo; note it overrides the default Debug-view shortcut).
+
+Full operational details live in [`docs/runbooks/local-development.md`](docs/runbooks/local-development.md).
+
 ## Project Structure
 
 ```

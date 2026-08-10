@@ -275,7 +275,7 @@
   //      read-card plan-trip-destination button. The 🌍 map affordance
   //      uses V2's default click handler (Phase 152 PR-N2: prior
   //      inline-popover override was removed), routing to the
-  //      full-screen globalOpenMapView.
+  //      full-screen map view (MapService.open).
   async function globalOpenCurrentLocationInline() {
     // Step 1: Phase 150 PR-N — refresh the sidebar label from localStorage
     // before panel mount so a label set BEFORE mount (via the home-location
@@ -868,9 +868,9 @@
           }
           return;
         }
-        var mapFn = (window.parent && typeof window.parent.globalOpenMapView === 'function')
-          ? window.parent.globalOpenMapView
-          : (typeof window.globalOpenMapView === 'function' ? window.globalOpenMapView : null);
+        var mapFn = (window.parent && window.parent.MapService && typeof window.parent.MapService.open === 'function')
+          ? window.parent.MapService.open
+          : (window.MapService && typeof window.MapService.open === 'function' ? window.MapService.open : null);
         if (mapFn) mapFn(lat, lon, name);
       };
     }
@@ -971,14 +971,25 @@
     var name = input.dataset.resolvedName || input.value;
     if (isNaN(lat) || isNaN(lon)) return null;
     var coords = { lat: lat, lon: lon };
-    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc' || prefix === 'home-v2')
       ? 'user_location_coords'
       : prefix + '_location_coords';
-    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc' || prefix === 'home-v2')
       ? 'user_location_name'
       : prefix + '_location_name';
     try { localStorage.setItem(coordsKey, JSON.stringify(coords)); } catch (_) {}
     try { localStorage.setItem(nameKey, name); } catch (_) {}
+    // Home-surface prefixes (loc/loc-v2/home/home-v2): announce through the
+    // canonical store so reactive consumers (SetLocationPanel, topbar
+    // chips, widgets) refresh immediately — a raw key write alone leaves
+    // already-mounted surfaces showing a stale "no home location" state.
+    // Other prefixes are destination/draft scoped and must never become
+    // the home base, so they don't emit.
+    if ((prefix === 'loc' || prefix === 'loc-v2' || prefix === 'home' || prefix === 'home-v2')
+      && typeof window !== 'undefined' && window.globalLocationStore
+      && typeof window.globalLocationStore.setHomeLocation === 'function') {
+      try { window.globalLocationStore.setHomeLocation(coords, name); } catch (_) {}
+    }
     var saveToHistory = window.globalSaveToLocationHistory || (window.parent && window.parent.globalSaveToLocationHistory);
     if (saveToHistory) {
       try { saveToHistory(name); } catch (_) {}
@@ -998,15 +1009,34 @@
   function globalRestoreLocationFromStorageV2(prefix, fallbackParams) {
     var input = document.getElementById(prefix + '-input');
     if (!input) return null;
-    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc' || prefix === 'home-v2')
       ? 'user_location_coords'
       : prefix + '_location_coords';
-    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc' || prefix === 'home-v2')
       ? 'user_location_name'
       : prefix + '_location_name';
     var cachedCoords = null, cachedName = null;
     try { cachedCoords = localStorage.getItem(coordsKey); } catch (_) {}
     try { cachedName = localStorage.getItem(nameKey); } catch (_) {}
+    // One-way migration (home-v2 dead lane -> canonical): the Current
+    // Location panel previously saved under home-v2_location_coords because
+    // the key-resolution list missed 'home-v2' — those saves were invisible
+    // to every canonical reader (SetLocationPanel _readHome, topbar chips).
+    // Promote any such value so previously saved homes aren't lost and the
+    // open panel refreshes like any other home write.
+    if (prefix === 'home-v2' && (!cachedCoords || cachedCoords === 'null' || !cachedName || cachedName === 'null')) {
+      try {
+        var v2Coords = localStorage.getItem('home-v2_location_coords');
+        var v2Name = localStorage.getItem('home-v2_location_name');
+        if (v2Coords && v2Coords !== 'null') {
+          var v2c = JSON.parse(v2Coords);
+          if (v2c && typeof v2c.lat === 'number' && typeof v2c.lon === 'number') {
+            if (!cachedCoords || cachedCoords === 'null') { localStorage.setItem(coordsKey, v2Coords); cachedCoords = v2Coords; }
+            if (v2Name && v2Name !== 'null' && (!cachedName || cachedName === 'null')) { localStorage.setItem(nameKey, v2Name); cachedName = v2Name; }
+          }
+        }
+      } catch (_) {}
+    }
     var lat = null, lon = null, name = '';
     if (fallbackParams && fallbackParams.lat && fallbackParams.lat !== 'null') {
       lat = fallbackParams.lat; lon = fallbackParams.lon;
@@ -1047,7 +1077,7 @@
   // PHASE 151 PR-N — Current Location panel (.clp-*) — body renderer +
   // lazy CSS inject. The inline map-picker popover (Phase 151/152) was
   // removed in Phase 152 PR-N2 teardown. Map affordance now routes
-  // through V2's default 🌍 → globalOpenMapView (full-screen map view).
+  // through V2's default 🌍 → MapService.open (full-screen map view).
   // ═══════════════════════════════════════════════════════════════════════════
   //
   // Two-section compact layout (single screen, no scroll) per user request
@@ -1065,8 +1095,8 @@
   //                                  view" — see globalInitLocationComponentV2
   //                                  mapBtn.onclick fallback). Phase 152
   //                                  PR-N2 removed the inline popover
-  //                                  override; users get full-screen
-  //                                  globalOpenMapView on 🌍 click.
+  //                                  override; users get the full-screen
+  //                                  map view (MapService.open) on 🌍 click.
   //                                  Below the input: recent-locations
   //                                  chips via RecentLocations.html.
   // CSS scope: `.clp-*` namespace — no global stylesheet bleed. Tokens
@@ -1912,7 +1942,7 @@
   // meta-row renderer, the dead grid col-span rule, and post-mount
   // wiring steps (c)/(e)/(f) in globalOpenCurrentLocationInline. Map
   // affordance now routes through V2's default 🌍 click handler in
-  // globalInitLocationComponentV2, which calls globalOpenMapView
+  // globalInitLocationComponentV2, which calls MapService.open
   // (the existing full-screen map view) AFTER VALIDATE first — UX
   // semantic changed: "validate-required → full-screen map" replaces
   // "inline pick without validation". To restore the inline picker,
@@ -2212,16 +2242,23 @@
   // fragment is HTML+JS (it has its own modal markup), so we use
   // FragmentLoader.mount() which sets innerHTML + re-executes the
   // fragment's <script> tags. The IIFE inside src/components/MapView.html
-  // assigns to `window.globalOpenMapView` AND `window.MapService.open` —
-  // the wrapper below is the SOLE public `window.globalOpenMapView` for
-  // the brief moment between boot and first use; after the IIFE runs,
-  // `window.globalOpenMapView` is reassigned to the real function. Both
-  // entry points are tested and the user never sees a "function not
-  // defined" error.
+  // registers its opener with mapLeaflet and REPLACES `window.MapService`
+  // wholesale with the real implementation — so between boot and first use
+  // the guarded `window.MapService.open` installed below is the public
+  // entry point, and after the IIFE runs every call bypasses it (no perf
+  // cost on the warm path). The user never sees a "function not defined"
+  // error.
   async function ensureMapFragmentReady() {
-    if (window.MapService && typeof window.MapService.open === 'function') {
-      // Fragment already mounted — IIFE has run.
+    // The canonical readiness signal is the REGISTERED opener, not a
+    // MapService truthiness check — the guarded MapService.open below
+    // exists from first load, so a plain check would early-return before
+    // the fragment ever mounted.
+    if (window.mapLeaflet && window.mapLeaflet.isOpenerRegistered) {
+      // Fragment already mounted — IIFE has run and registered its opener.
       return;
+    }
+    if (!window.mapLeaflet) {
+      throw new Error('mapLeaflet module not loaded');
     }
     if (!window.FragmentLoader) {
       throw new Error('FragmentLoader not available');
@@ -2229,18 +2266,21 @@
     await window.FragmentLoader.mount('map-view', 'map-view-mount');
   }
 
-  // Install a guarded globalOpenMapView on first load. After the IIFE
-  // inside the map fragment re-assigns `window.globalOpenMapView` to the
-  // real function, this wrapper is replaced and direct calls bypass it
-  // (no perf cost on the warm path). On the cold path, the wrapper
-  // shows a toast + queues the call so the user can't open the map
-  // before Leaflet is ready. The underlying FragmentLoader.mount is
-  // itself in-flight-safe (concurrent calls share one fetch via
-  // _inflight tracking), so a double-click here can't double-mount.
-  (function installLazyMapWrapper() {
-    window.globalOpenMapView = async function lazyOpenMapView(arg1, arg2, arg3) {
-      if (window.MapService && typeof window.MapService.open === 'function') {
-        return window.MapService.open(arg1, arg2, arg3);
+  // Install a guarded MapService.open on first load. After the IIFE inside
+  // the map fragment replaces `window.MapService` with the real
+  // implementation, the guard is discarded and direct calls bypass it. On
+  // the cold path, the guard shows a toast + mounts the fragment + defers
+  // the call so the user can't open the map before Leaflet is ready. The
+  // underlying FragmentLoader.mount is itself in-flight-safe (concurrent
+  // calls share one fetch via _inflight tracking), so a double-click here
+  // can't double-mount.
+  (function installLazyMapServiceGuard() {
+    var guardedOpen = async function lazyOpenMapView(arg1, arg2, arg3) {
+      // Self-reference check: once the fragment IIFE has replaced
+      // window.MapService, open points at the real openMap — defer to it.
+      var real = window.MapService && window.MapService.open;
+      if (real && real !== guardedOpen) {
+        return real(arg1, arg2, arg3);
       }
       // Fragment not loaded yet — show a one-shot toast so the user
       // sees why their click didn't open the modal.
@@ -2256,10 +2296,24 @@
         }
         return;
       }
-      if (window.MapService && typeof window.MapService.open === 'function') {
-        return window.MapService.open(arg1, arg2, arg3);
+      var real2 = window.MapService && window.MapService.open;
+      if (real2 && real2 !== guardedOpen) {
+        return real2(arg1, arg2, arg3);
       }
     };
+    if (!window.MapService || typeof window.MapService.open !== 'function') {
+      window.MapService = window.MapService || {};
+      window.MapService.open = guardedOpen;
+    }
+    // PR-A7 slice 2: deprecated compatibility alias — only the legacy
+    // DialogSavedLocation surface (scheduled for removal) still calls
+    // window.globalOpenMapView. All active callers use MapService.open.
+    // Delete this block with that dialog (docs/legacy-manifest.json).
+    if (typeof window.globalOpenMapView !== 'function') {
+      window.globalOpenMapView = function legacyGlobalOpenMapView(a1, a2, a3) {
+        return window.MapService.open(a1, a2, a3);
+      };
+    }
   })();
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -2557,8 +2611,8 @@
      * into a panel's inline container and wiped with the slot's innerHTML
      * (the blank-map failure mode the mapLeaflet.rescueMapModal comments
      * document). mount() skips via its _mounted guard in that case, so
-     * globalOpenMapView calls remount() to rebuild the modal markup +
-     * re-execute the IIFE instead of crashing on a null modalEl.
+     * the map opener calls remount() to rebuild the modal markup + re-execute
+     * the IIFE instead of crashing on a null modalEl.
      */
     async remount(fragmentId, mountNodeId) {
       const opKey = 'remount:' + fragmentId + ':' + mountNodeId;

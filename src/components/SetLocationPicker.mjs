@@ -491,9 +491,9 @@
     var expandKeydownBound = false;
     var expandCloseClickBound = false;
 
-    /** Mirror of globalOpenMapView's fullscreen-restore branch: re-parent
-     *  the shared modal to <body> and clear the inline styles so its base
-     *  fullscreen CSS applies. Returns the modal (or null). */
+    /** Mirror of the map opener's fullscreen-restore branch (MapView.html):
+     *  re-parent the shared modal to <body> and clear the inline styles so
+     *  its base fullscreen CSS applies. Returns the modal (or null). */
     function _expandInlineMapStyles() {
       var mEl = document.getElementById('map-view-modal');
       if (!mEl) return null;
@@ -519,8 +519,9 @@
       return mEl;
     }
 
-    /** Mirror of globalOpenMapView's inline branch: re-parent the modal
-     *  back into #map-inline-container and strip the fullscreen styling. */
+    /** Mirror of the map opener's inline branch (MapView.html): re-parent
+     *  the modal back into #map-inline-container and strip the fullscreen
+     *  styling. */
     function _collapseInlineMapStyles() {
       var container = document.getElementById('map-inline-container');
       var mEl = document.getElementById('map-view-modal');
@@ -793,7 +794,7 @@
     }
 
     // Bounded retry: the cold-start boot chain has several async hops
-    // (globalOpenMapView wrapper → FragmentLoader.mount → Leaflet CDN),
+    // (MapService.open → FragmentLoader.mount → Leaflet CDN),
     // and bootInlineMap returns null when a prerequisite isn't ready
     // (e.g. the lazy map-view fragment hasn't mounted yet). We used to
     // latch previewMapBooted BEFORE the boot fired, so a transient cold-
@@ -837,7 +838,7 @@
               if (!modal) {
                 // The shared modal can be missing if a panel teardown
                 // destroyed it without the rescue handshake — the next
-                // globalOpenMapView self-heals via FragmentLoader.remount.
+                // map open self-heals via FragmentLoader.remount.
                 console.warn('[SetLocationPicker] map boot completed but #map-view-modal missing');
                 return;
               }
@@ -972,9 +973,9 @@
       // cancel with null) fires window.__mapViewOnClose. Without this the
       // pick is never delivered and "Pick on map" couldn't set the location.
       window.__mapViewOnClose = _mapOnClose;
-      if (typeof window.globalOpenMapView === 'function') {
+      if (window.MapService && typeof window.MapService.open === 'function') {
         // forceModal: this picker also renders #map-inline-container (its
-        // hidden map preview), which would make globalOpenMapView's
+        // hidden map preview), which would make the map opener's
         // presence-based inline detection mount the fullscreen picker map
         // into that hidden container — nothing visible. Force the true
         // fullscreen modal so the 🌍 button actually shows the map.
@@ -982,7 +983,7 @@
         // the pin and presses ✓ Confirm. It centers on the already-validated
         // location when there is one; with no coords, MapView opens at the
         // default view and tries the user's live GPS position.
-        window.globalOpenMapView({
+        window.MapService.open({
           mode: 'single',
           pick: true,
           forceModal: true,
@@ -1197,8 +1198,8 @@
             // when the preview booted the modal lives inside OUR
             // #map-inline-container — NOT #shell-inspector, so the old
             // single rescue call was a no-op here and the modal got
-            // destroyed with the drawer (only recovered later by the
-            // globalOpenMapView remount self-heal). rescueMapModal only
+            // destroyed with the drawer (only recovered later by the map
+            // opener's remount self-heal). rescueMapModal only
             // moves the modal when container.contains(modal), so the
             // inspector fallback stays harmless for other pickers.
             var ownContainer = document.getElementById('map-inline-container');

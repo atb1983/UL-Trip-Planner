@@ -38,6 +38,35 @@ function loadMapLeaflet(inspector) {
   return window.mapLeaflet;
 }
 
+// PR-A7: flexible loader for the deep-interface seam tests.
+function loadMapLeafletV2(opts) {
+  opts = opts || {};
+  const localStorageData = opts.localStorageData || {};
+  const toasts = [];
+  const document = {
+    head: { appendChild() {} },
+    body: { contains: () => true, appendChild() {}, removeChild() {} },
+    getElementById: () => null,
+    createElement: () => ({ appendChild() {}, setAttribute() {} })
+  };
+  const window = {
+    globalRightInspector: opts.inspector || null,
+    localStorage: {
+      getItem: (k) => (k in localStorageData ? localStorageData[k] : null),
+      setItem() {}
+    },
+    console: { log() {}, warn() {}, error() {} },
+    globalShowToast: opts.toast === false ? undefined : (msg, level) => toasts.push({ msg, level }),
+    globalIsProUser: opts.isProUser === false ? () => false : (opts.isProUser === true ? () => true : undefined),
+    lastApiResult: opts.lastApiResult || undefined,
+    L: opts.L || undefined
+  };
+  const sandbox = { window, document, console, setTimeout, clearTimeout, localStorage: window.localStorage };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8'), sandbox);
+  return { mapLeaflet: window.mapLeaflet, window, toasts };
+}
+
 function run() {
   const t = new Tester();
   const calls = [];
@@ -107,7 +136,108 @@ function run() {
     && /\['mozPressure', 'mozInputSource'\]\.forEach/.test(mjsSrc),
     'shim overrides both accessors unconditionally (no existence guard)');
 
-  if (!t.report()) process.exit(1);
+  // ── PR-A7: deep map interface (mapLeaflet.openMap) ────────────────────
+  return (async () => {
+    // normalizeMapOpenArgs
+    const a = loadMapLeafletV2();
+    const ml = a.mapLeaflet;
+    t.assert(typeof ml.openMap === 'function' && typeof ml.registerMapOpener === 'function',
+      'exports openMap + registerMapOpener');
+    t.assert(typeof ml.normalizeMapOpenArgs === 'function' && typeof ml.validateMapOpenOpts === 'function',
+      'exports normalizeMapOpenArgs + validateMapOpenOpts');
+
+    const objForm = ml.normalizeMapOpenArgs({ mode: 'multi', points: [{ lat: 1, lon: 2, name: 'A' }], forceModal: true, container: { id: 'x' }, title: 'T' });
+    t.assert(objForm.opts.mode === 'multi' && objForm.opts.title === 'T', 'object form: mode + extra keys preserved');
+    t.assert(!('forceModal' in objForm.opts) && !('container' in objForm.opts),
+      'object form: forceModal/container extracted, not leaked into opts');
+    t.assert(objForm.forceModal === true && objForm.preferredInline && objForm.preferredInline.id === 'x',
+      'object form: forceModal + preferredInline surfaced on the bundle');
+
+    const posForm = ml.normalizeMapOpenArgs(40, -3.7, 'Madrid');
+    t.assert(posForm.opts.mode === 'single' && posForm.opts.lat === 40 && posForm.opts.lon === -3.7 && posForm.opts.name === 'Madrid',
+      'positional form: (lat, lon, name) → single mode');
+    t.assert(posForm.noArgsFallback === false, 'positional form: not the no-args fallback');
+
+    const noArgsCoords = loadMapLeafletV2({ localStorageData: { user_location_coords: '{"lat":40.4,"lon":-3.7}', user_location_name: 'Home' } });
+    const noArgs1 = noArgsCoords.mapLeaflet.normalizeMapOpenArgs();
+    t.assert(noArgs1.noArgsFallback === true, 'no-args form: marks the sidebar-click fallback');
+    t.assert(noArgs1.opts.lat === 40.4 && noArgs1.opts.lon === -3.7 && noArgs1.opts.name === 'Home',
+      'no-args form: resolves coords from localStorage.user_location_coords');
+
+    const noArgsLast = loadMapLeafletV2({ lastApiResult: { lat: '12.5', lon: '41.9', cityInput: 'Roma' } });
+    const noArgs2 = noArgsLast.mapLeaflet.normalizeMapOpenArgs();
+    t.assert(noArgs2.opts.lat === 12.5 && noArgs2.opts.lon === 41.9 && noArgs2.opts.name === 'Roma',
+      'no-args form: falls back to window.lastApiResult');
+
+    const noArgsEmpty = ml.normalizeMapOpenArgs();
+    t.assert(noArgsEmpty.opts.lat === undefined && noArgsEmpty.noArgsFallback === true,
+      'no-args form: no fallback → undefined coords for the dedicated toast branch');
+
+    // validateMapOpenOpts
+    t.assert(ml.validateMapOpenOpts({ mode: 'single', lat: '40.5', lon: '-3.2' }, false, false).ok === true
+      , 'validate: valid single passes');
+    t.assert(ml.validateMapOpenOpts({ mode: 'multi', points: [] }, false, false).ok === false,
+      'validate: multi with no points rejected');
+    const multiOpts = { mode: 'multi', points: [{ lat: '40', lon: '-3', name: 'A' }, { lat: 'abc', lon: -3, name: 'Bad' }, null] };
+    const multiMix = ml.validateMapOpenOpts(multiOpts, false, false);
+    t.assert(multiMix.ok === true && multiOpts.points.length === 1 && multiOpts.points[0].lat === 40,
+      'validate: multi filters invalid/null points and coerces strings');
+    t.assert(ml.validateMapOpenOpts({ mode: 'route', origin: { lat: 1, lon: 2 }, destination: { lat: 3, lon: 4 } }, false, false).ok === true,
+      'validate: valid route passes');
+    const badRoute = ml.validateMapOpenOpts({ mode: 'route', origin: { lat: 1, lon: 2 } }, false, false);
+    t.assert(badRoute.ok === false && badRoute.toast.indexOf('destination') !== -1,
+      'validate: route missing destination rejected');
+    const noCoords = ml.validateMapOpenOpts({ mode: 'single', lat: undefined, lon: undefined }, false, false);
+    t.assert(noCoords.ok === false && noCoords.level === 'error', 'validate: single without coords rejected (error)');
+    const noCoordsInfo = ml.validateMapOpenOpts({ mode: 'single', lat: undefined, lon: undefined }, true, false);
+    t.assert(noCoordsInfo.ok === false && noCoordsInfo.level === 'info', 'validate: no-args fallback uses the info toast');
+    t.assert(ml.validateMapOpenOpts({ mode: 'single', lat: undefined, lon: undefined }, false, true).ok === true,
+      'validate: pick mode falls through without coords');
+
+    // openMap dispatch + permission gate + validation toast
+    const b = loadMapLeafletV2({ isProUser: false });
+    let dispatched = 0;
+    b.mapLeaflet.registerMapOpener(() => { dispatched++; return 'opened'; });
+    const gated = await b.mapLeaflet.openMap(40, -3, 'Madrid');
+    t.assert(gated === undefined && dispatched === 0, 'openMap: pro gate blocks dispatch');
+    t.assert(b.toasts.length === 1 && b.toasts[0].level === 'error' && b.toasts[0].msg.indexOf('Pro feature') !== -1,
+      'openMap: pro gate shows the upgrade toast');
+
+    const c = loadMapLeafletV2();
+    let received = null;
+    c.mapLeaflet.registerMapOpener((bundle) => { received = bundle; return 'opened'; });
+    const opened = await c.mapLeaflet.openMap({ mode: 'single', lat: 40.4, lon: -3.7, name: 'Madrid', forceModal: true });
+    t.assert(opened === 'opened' && received !== null, 'openMap: dispatches to the registered opener');
+    t.assert(received.opts.lat === 40.4 && received.opts.mode === 'single', 'openMap: normalized opts reach the opener');
+    t.assert(received.forceModal === true, 'openMap: forceModal flag reaches the opener');
+
+    const f = loadMapLeafletV2();
+    let editableSeen = null;
+    f.mapLeaflet.registerMapOpener((bundle) => { editableSeen = bundle.editable; return 'ok'; });
+    await f.mapLeaflet.openMap({ mode: 'single', lat: 40, lon: -3, editable: true });
+    t.assert(editableSeen === true, 'openMap: editable flag reaches the opener');
+
+    const d = loadMapLeafletV2();
+    const blocked = await d.mapLeaflet.openMap({ mode: 'route', origin: { lat: 1, lon: 2 } });
+    t.assert(blocked === undefined, 'openMap: invalid route is blocked before dispatch');
+    t.assert(d.toasts.length === 1 && d.toasts[0].msg.indexOf('destination') !== -1,
+      'openMap: validation failure surfaces the toast');
+
+    const e = loadMapLeafletV2();
+    const noOpener = await e.mapLeaflet.openMap(40, -3);
+    t.assert(noOpener === undefined, 'openMap: no registered opener fails safe (no crash)');
+
+    // bootInlineMap must bail cleanly (null) before MapView registers its
+    // opener — a regression where the guard checked the always-present
+    // `openMap` function instead of the registered opener would make it
+    // report success on the degraded path.
+    const mlSrc = fs.readFileSync(path.join(__dirname, 'mapLeaflet.js'), 'utf8');
+    t.assert(/typeof _mapOpener !== 'function'/.test(mlSrc)
+      && /bootInlineMap bailed — map opener not registered/.test(mlSrc),
+      'bootInlineMap guards on the registered opener, not the hoisted openMap');
+
+    if (!t.report()) process.exit(1);
+  })();
 }
 
-run();
+run().catch((err) => { console.error(err); process.exit(2); });

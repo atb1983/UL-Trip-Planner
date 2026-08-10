@@ -15,6 +15,12 @@ npm start
 # → http://localhost:3000
 ```
 
+## One-command dev (Docker MongoDB + dev server)
+```bash
+npm run dev:up
+```
+Starts the `trip-mongo` Docker container (creates it on first run, pulls `mongo:7`, waits until it answers a ping) and then runs `npm run dev` (Vite watch + nodemon) in the foreground. `Ctrl+C` stops the dev server; the MongoDB container keeps running — stop it with `npm run dev:mongo:stop` (data persists in the `ul-trip-mongo` volume).
+
 ## Environment Configuration
 Copy `.env.example` → `.env` and configure:
 - `NODE_ENV=development` (required for local boot)

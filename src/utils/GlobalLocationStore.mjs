@@ -56,7 +56,13 @@ function _readLegacy() {
 }
 
 function getHomeLocation() {
-  if (!_coords) _readStorage();
+  // Always re-read storage: the canonical keys can be written by surfaces
+  // outside this store (Login restore via globalSyncUserPreferences writes
+  // localStorage directly and emits location:changed with an empty payload,
+  // legacy writers, cross-tab). A stale module-load-time cache would make
+  // store consumers (widgets, panels) return the pre-restore value forever.
+  // Two getItem calls per read are negligible vs. the staleness bug.
+  _readStorage();
   if (!_coords) _readLegacy();
   if (!_coords) return null;
   return { coords: _coords, name: _name };
@@ -91,9 +97,41 @@ function setHomeLocation(coords, name) {
   } catch (_) { /* best-effort */ }
   _coords = { lat: coords.lat, lon: coords.lon };
 
+  // Account persistence: the canonical keys are also mirrored to the
+  // server's user preferences (best-effort) so a returning user gets their
+  // home location back after Login clears owned localStorage keys on boot
+  // (Login.html clearLocalStoragePreservingLocale). Restore happens at shell
+  // boot through globalSyncUserPreferences (PluginsManager.html), which
+  // writes every server-side preference key back into localStorage.
+  // Mirrors the tier/plugin-flags pattern: localStorage is the floor, the
+  // POST is the ceiling, failures are silent and self-heal on the next save.
+  _persistHomeToServer();
+
   if (typeof window !== 'undefined' && window.globalAppEventBus) {
     window.globalAppEventBus.emit('location:changed', { coords: _coords, name: _name });
   }
+}
+
+// Best-effort server-side mirror of the home location through the existing
+// /api/auth/preferences seam (rate-limited, per-user, CSRF origin-guarded).
+// The keys are stored as the same flat strings the localStorage layer uses,
+// so globalSyncUserPreferences' Object.keys write-back restores them 1:1.
+function _persistHomeToServer() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+  if (!_coords) return;
+  var prefs = {};
+  try {
+    prefs[HOME_COORDS_KEY] = JSON.stringify({ lat: _coords.lat, lon: _coords.lon });
+    if (_name) prefs[HOME_NAME_KEY] = String(_name);
+  } catch (_) { return; }
+  try {
+    window.fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ preferences: prefs })
+    }).catch(function () { /* server unreachable — localStorage is the floor */ });
+  } catch (_) { /* fetch may not exist / blocked in sandboxed test envs */ }
 }
 
 function onChange(callback) {

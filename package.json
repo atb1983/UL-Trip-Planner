@@ -8,6 +8,8 @@
     "dev": "concurrently -k -n vite,node -c green,blue \"vite build --watch\" \"NODE_ENV=development nodemon server/server.js\"",
     "dev:node": "NODE_ENV=development nodemon server/server.js",
     "dev:vite": "vite build --watch",
+    "dev:up": "node scripts/dev-up.mjs",
+    "dev:mongo:stop": "docker stop trip-mongo 2>/dev/null || true",
     "build": "vite build",
     "build:legacy": "node server/build-legacy-pipeline.js",
     "lint": "eslint .",

@@ -321,7 +321,7 @@ function clickEvent(target) {
 
 // ── 7. FragmentLoader.remount bypasses the _mounted guard ─────────
 // Regression for the "modalEl is null" unhandled rejection: a panel
-// teardown can destroy the already-mounted #map-view-modal. globalOpenMapView
+// teardown can destroy the already-mounted #map-view-modal. The map opener
 // self-heals via FragmentLoader.remount — which MUST re-mount even though
 // mount()'s _mounted guard would skip. Extract the real FragmentLoader
 // source (window.FragmentLoader = { ... }; closing at the `preload` method)

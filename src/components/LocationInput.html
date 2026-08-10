@@ -18,8 +18,8 @@ function globalGetLocationInputHtml(config = {}) {
   // Map plugin enablement: hide the 🌍 button entirely when the user has
   // toggled the In-App Map plugin off (or in the developer-test
   // `localStorage.map_force_free = 'true'` override). The click is also
-  // gated inside globalOpenMapView (centralized gate), but a visible-but-
-  // dead button is misleading UX.
+  // gated inside the map opener (mapLeaflet.openMap centralizes the Pro
+  // gate), but a visible-but- dead button is misleading UX.
   //
   // Walk up to window.parent first. This component is loaded into a
   // sandboxed HtmlService iframe by src/views/DialogSavedLocation.html, where
@@ -107,14 +107,14 @@ function globalInitLocationComponent(prefix, onResolve, onClear, options) {
     // Walk up to `window.parent` first. This component is loaded into a
     // sandboxed HtmlService iframe by src/views/DialogSavedLocation.html, where
     // src/components/MapView.html lives on the parent window (not on this
-    // iframe's `window`). In that context `typeof window.globalOpenMapView`
-    // is reliably false → "Map feature is loading" toast every click,
+    // iframe's `window`). In that context `typeof window.parent.MapService`
+    // is reliably undefined → "Map feature is loading" toast every click,
     // even after the parent is fully loaded. The local-window fallback
     // keeps the standalone bundled `public/index.html` build working,
     // where the map and this component share a single window.
-    const mapFn = (window.parent && typeof window.parent.globalOpenMapView === 'function')
-      ? window.parent.globalOpenMapView
-      : (typeof window.globalOpenMapView === 'function' ? window.globalOpenMapView : null);
+    const mapFn = (window.parent && window.parent.MapService && typeof window.parent.MapService.open === 'function')
+      ? window.parent.MapService.open
+      : (window.MapService && typeof window.MapService.open === 'function' ? window.MapService.open : null);
     if (mapFn) {
       if (onMap) {
         // Draft consumers (for example Trip Designer) receive the map result
@@ -187,6 +187,18 @@ function globalSaveLocationToStorage(prefix) {
     const nameKey = prefix === 'loc' ? 'user_location_name' : `${prefix}_location_name`;
     localStorage.setItem(coordsKey, JSON.stringify(coords));
     localStorage.setItem(nameKey, name);
+
+    // Home-surface ('loc' prefix): announce through the canonical store so
+    // reactive consumers (SetLocationPanel, topbar chips, widgets) refresh
+    // immediately — a raw key write alone leaves already-mounted surfaces
+    // showing a stale "no home location" state. Draft/destination prefixes
+    // keep their own scoped keys and must NEVER become the home base, so
+    // they don't emit. (Iframe callers are covered by the parent window's
+    // cross-frame `storage` event listener in GlobalLocationStore.)
+    if (prefix === 'loc' && typeof window !== 'undefined' && window.globalLocationStore
+      && typeof window.globalLocationStore.setHomeLocation === 'function') {
+      try { window.globalLocationStore.setHomeLocation(coords, name); } catch (_) {}
+    }
 
     const saveToHistory = window.globalSaveToLocationHistory || window.parent?.globalSaveToLocationHistory;
     if (saveToHistory) saveToHistory(name);

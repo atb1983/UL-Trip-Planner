@@ -34,11 +34,12 @@
             else if (typeof window.globalShowToast === 'function') window.globalShowToast('Validate a trip destination first.', 'warning');
             return;
           }
-          if (typeof window.globalOpenMapView !== 'function') {
+          if (typeof window.MapService !== 'object' || typeof window.MapService.open !== 'function') {
             if (typeof window.globalShowToast === 'function') window.globalShowToast('Map feature is loading…', 'error');
             return;
           }
-          window.globalOpenMapView({ mode: 'route', origin: { lat: base.lat, lon: base.lon, name: baseName }, destination: { lat: dest.lat, lon: dest.lon, name: destName } });
+          // PR-A7: the named map module owns the entrypoint (deep interface).
+          window.MapService.open({ mode: 'route', origin: { lat: base.lat, lon: base.lon, name: baseName }, destination: { lat: dest.lat, lon: dest.lon, name: destName } });
         })()"
         style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(46, 204, 113, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 10px; color: #fff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; transition: all 0.2s ease;">
         <span style="font-size: 16px;">🌍</span>

@@ -2027,6 +2027,26 @@ async function runTests() {
       'NotificationCenter emits notifications:changed and no longer calls the topbar badge directly');
   });
 
+  // ─── 22d. Boot anti-flicker: updateBadge skips identical writes and
+  // globalRefreshSidebar skips rail DOM rebuilds when the tab set is
+  // unchanged. Boot refreshes badges + the rail from several sources in the
+  // first seconds (rail mount, async server-prefs restore → applyPlugins,
+  // favourites preload); the guards stop the visible flash. ───
+  await tester.group('RailMounts: boot anti-flicker (badge write + rail rebuild guards)', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    t.assert(/var nextText = n > 99 \? '99\+' : String\(n\);/.test(railMountsSrc)
+      && /badge\.textContent === nextText && badge\.style\.display === nextDisplay/.test(railMountsSrc),
+      'updateBadge skips identical writes (no badge flash on redundant refreshes)');
+    t.assert(/function railSignature/.test(railMountsSrc) && /var _lastRailSig = null/.test(railMountsSrc)
+      && /function renderRailIfChanged/.test(railMountsSrc),
+      'rail renders through a changed-signature gate (skip identical rebuilds)');
+    t.assert(/if \(sig === _lastRailSig\) return false;/.test(railMountsSrc),
+      'rail signature gate no-ops when the effective tab set is unchanged');
+    t.assert(/renderRailIfChanged\(tabsForMode\(newMode\), newMode\)/.test(railMountsSrc)
+      && /renderRailIfChanged\(tabsForMode\(currentMode\), currentMode\)/.test(railMountsSrc),
+      'mode-change + globalRefreshSidebar both render through the gate');
+  });
+
   // ─── 23. globalMountRail: renders 4 tab buttons with aria-selected + role=tab ────
   await tester.group('globalMountRail: renders vertical 4-tab tablist (Briefing/Gear/Journal/Ready)', (t) => {
     const sb = buildSandbox();
@@ -3072,7 +3092,7 @@ async function runTests() {
     t.assert(!/^\s*export\s+/m.test(mpSrc), 'MapPanel.mjs has NO export statements (window-attached)');
     t.assert(/MapPanel/.test(mpSrc), 'MapPanel.mjs defines MapPanel');
     t.assert(/window\.MapPanel/.test(mpSrc), 'MapPanel.mjs attaches to window');
-    t.assert(/globalOpenMapView/.test(mpSrc), 'MapPanel.mjs calls globalOpenMapView()');
+    t.assert(/mapLeaflet\.openMap/.test(mpSrc), 'MapPanel.mjs boots through mapLeaflet.openMap (PR-A7 deep interface)');
     t.assert(/MapService/.test(mpSrc), 'MapPanel.mjs references MapService for unmount');
     // MapPanel reads an optional external MAP_CONFIG object; its two || {}
     // guards ((window.MAP_CONFIG) || {} and config.routing || {}) are

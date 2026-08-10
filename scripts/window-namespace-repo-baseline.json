@@ -584,6 +584,7 @@
     "src/controllers/ModalsController.html": [
       "FocusTrap",
       "FragmentLoader",
+      "MapService",
       "__apiKeyStatus",
       "__clearClpAutoGps",
       "__clpAutoGpsTimer",

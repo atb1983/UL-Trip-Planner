@@ -185,18 +185,18 @@ async function runTests() {
   // must be able to force the true fullscreen modal; otherwise the
   // presence-based inline detection mounts the map into the invisible
   // container and the 🌍 button shows no map.
-  t.assert(mapViewCss.indexOf("arg1.forceModal") !== -1
-    && /var isInline = !_forceModal && !!\(inlineContainer/.test(mapViewCss),
-    'globalOpenMapView honors forceModal to skip the presence-based inline detection');
+  t.assert(mapViewCss.indexOf('bundle.forceModal') !== -1
+    && /var isInline = !forceModal && !![(]inlineContainer/.test(mapViewCss),
+    'mapLeaflet.openMap honors forceModal to skip the presence-based inline detection');
 
   // Standalone fullscreen previews (route previews, favourites/discovery
   // pins, home pin, location picker) are read-only by default: they must not
   // draft waypoints on click or offer add/delete waypoint actions. Waypoint
   // editing on the fullscreen map is opt-in via { editable: true }; inline
   // MapPanel keeps its own drafting controls (guarded by map-readonly).
-  t.assert(mapViewCss.indexOf('var _standaloneReadOnly = true') !== -1,
+  t.assert(mapViewCss.indexOf('_standaloneReadOnly = !(editable === true)') !== -1,
     'standalone fullscreen maps default to read-only previews (no waypoint drafting)');
-  t.assert(mapViewCss.indexOf('arg1.editable === true') !== -1,
+  t.assert(mapViewCss.indexOf('editable === true') !== -1,
     'waypoint drafting on the fullscreen map is opt-in via { editable: true }');
   t.assert(mapViewCss.indexOf('if (_standaloneReadOnly) return;') !== -1,
     'standalone click handler skips waypoint drafting in read-only previews');

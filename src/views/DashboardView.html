@@ -241,6 +241,95 @@
     display: inline;
   }
 
+  /* "START here" attention (plan state, no active trip): the primary Plan
+     New Trip CTA glows amber for a few seconds after the hero renders —
+     same pattern as the Trip Designer's Quick Presets gate hint. JS adds
+     .attention (amber glow) + shows the badge, then auto-dismisses both
+     after a few seconds (adds .dash-cta-hint-out → fades the badge up).
+     Skipped in the warn state, where the destructive orange pulse already
+     owns the CTA's attention. */
+  /* The plan CTA is the containing block for its '👇 Start here' badge:
+     anchoring to the BUTTON (not the actions rail) keeps the badge inside
+     .dashboard-hero-card, which clips overflow — the badge would otherwise
+     be cut off by the card's rounded-corner overflow: hidden. */
+  .dashboard-plan-cta {
+    position: relative;
+  }
+
+  .dashboard-plan-cta.attention {
+    animation: dash-cta-attention 1.6s ease-in-out infinite;
+    border-color: color-mix(in srgb, var(--warning, #f59e0b) 55%, transparent);
+  }
+
+  @keyframes dash-cta-attention {
+    0%,
+    100% {
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--warning, #f59e0b) 30%, transparent);
+    }
+
+    50% {
+      box-shadow: 0 4px 24px color-mix(in srgb, var(--warning, #f59e0b) 70%, transparent);
+    }
+  }
+
+  .dashboard-cta-hint {
+    display: none;
+  }
+
+  /* Badge shown only while the attention is armed. Hangs above the Plan
+     New Trip BUTTON (its containing block), centered, arrow pointing down
+     at it. Decorative (aria-hidden) and pointer-events: none so it never
+     blocks the real button. Anchoring to the button (not the rail) keeps
+     it inside the overflow-hidden hero card. */
+  .dashboard-plan-cta .dashboard-cta-hint.show {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+    z-index: 30;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--warning, #f59e0b);
+    background: rgba(10, 16, 30, 0.97);
+    border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 42%, transparent);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 18px color-mix(in srgb, var(--warning, #f59e0b) 30%, transparent);
+    padding: 7px 14px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: dash-hint-fade-in 0.35s ease-out, dash-hint-bounce 1.8s ease-in-out 0.5s infinite;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+
+  /* Auto-dismiss: JS adds this after a few seconds — the bounce stops and
+     the badge fades + floats up out of the way. */
+  .dashboard-cta-hint.dash-cta-hint-out {
+    animation: none;
+    opacity: 0;
+    transform: translateX(-50%) translateY(-10px);
+  }
+
+  @keyframes dash-hint-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes dash-hint-bounce {
+    0%,
+    100% {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    50% {
+      transform: translateX(-50%) translateY(-4px);
+    }
+  }
+
   @keyframes plan-warn-pulse {
 
     0%,
@@ -256,6 +345,15 @@
   @media (prefers-reduced-motion: reduce) {
     .dashboard-plan-cta.warn {
       animation: none;
+    }
+
+    .dashboard-plan-cta.attention {
+      animation: none;
+    }
+
+    .dashboard-cta-hint {
+      animation: none;
+      transition-duration: 0.01ms !important;
     }
   }
 
@@ -1327,6 +1425,7 @@
       es: 'Sin viajes aún — empieza con un plan predefinido o desde cero'
     },
     'dashboard.hero.action.planFirst': { en: '🚀 PLAN YOUR FIRST TRIP', es: '🚀 PLANEAR TU PRIMER VIAJE' },
+    'dashboard.hero.ctaHint.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'dashboard.hero.subquote.newuser': {
       en: '"Your dashboard will fill up as you plan trips and log adventures."',
       es: '"Tu tablero se llenará a medida que planifiques viajes y registres aventuras."',
