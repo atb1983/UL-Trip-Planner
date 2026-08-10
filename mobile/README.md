@@ -61,6 +61,23 @@ npm run open:ios      # opens Xcode (run from there)
 npm run open:android  # opens Android Studio (run from there)
 ```
 
+## Build the Android APK
+
+```bash
+npm run apk        # gradle assembleDebug (uses the already-synced web assets)
+npm run apk:full   # build:web → cap sync android → assembleDebug (end-to-end)
+```
+
+`scripts/build-apk.sh` auto-detects a JDK 17+ (explicit `JAVA_HOME` first,
+then Homebrew `openjdk@23`/`openjdk@22`/`openjdk`, then `java_home -v 17+`,
+then any `java` on PATH) because AGP 8.x requires 17+ while this machine's
+default JDK is 8. Every candidate is version-validated, so a global
+`JAVA_HOME` pointing at Java 8 is skipped, not trusted. It also writes or
+reconciles `android/local.properties` (`sdk.dir`) and accepts any Gradle
+task as an argument, e.g. `npm run apk -- assembleRelease`.
+
+Output: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## API origin
 
 The bundled app talks to the hosted backend over HTTPS. Configure it for

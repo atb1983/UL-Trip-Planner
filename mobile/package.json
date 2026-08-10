@@ -17,6 +17,8 @@
     "sync:android": "cap sync android",
     "open:ios": "cap open ios",
     "open:android": "cap open android",
+    "apk": "bash scripts/build-apk.sh",
+    "apk:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh",
     "test": "node tests/config.tests.js && node tests/origin-policy.tests.js"
   },
   "devDependencies": {
