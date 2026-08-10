@@ -480,8 +480,11 @@
     desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.',
     isCard: false,
     location: 'plugin',
-    // No user-facing surfaces — dev-only feature that gates the mock forecast
-    // option in the forecast-source selector.
+    // Dev-only extension (isDeveloper): invisible to non-developers — never
+    // shown in Preferences, never counted, never effective (the effective
+    // gate fails closed). Developers see it with a DEV badge. It gates the
+    // mock forecast option in the forecast-source selector.
+    isDeveloper: true,
     surfaces: {
       sidebar: [],
       widget: [],

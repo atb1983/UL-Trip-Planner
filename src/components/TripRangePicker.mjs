@@ -140,13 +140,16 @@
         + '<div class="trng-handle trng-handle-end" id="' + id('handle-end') + '" role="slider" aria-label="End" tabindex="0"></div>'
       + '</div>'
       + '<div class="trng-day-labels" id="' + id('day-labels') + '"></div>'
-      + '<button type="button" class="trng-toggle" id="' + id('toggle') + '" aria-expanded="true">'
+      + '<button type="button" class="trng-toggle" id="' + id('toggle') + '" aria-expanded="false">'
         + '<span class="trng-toggle-arrow" aria-hidden="true">▼</span>'
         + '<span class="trng-toggle-label">Quick select</span>'
       + '</button>'
-      + '<div class="trng-presets-start" id="' + id('presets-start') + '">' + rowHtml(startPresets) + '</div>'
-      + '<div class="trng-divider" aria-hidden="true"></div>'
-      + '<div class="trng-presets-duration" id="' + id('presets-duration') + '">' + rowHtml(durPresets) + '</div>'
+      // Collapsed by default: the Quick select rows (and their divider)
+      // start hidden; the toggle's click wiring flips aria-expanded +
+      // the hidden attributes (TripPicker.css pins the [hidden] override).
+      + '<div class="trng-presets-start" id="' + id('presets-start') + '" hidden>' + rowHtml(startPresets) + '</div>'
+      + '<div class="trng-divider" aria-hidden="true" hidden></div>'
+      + '<div class="trng-presets-duration" id="' + id('presets-duration') + '" hidden>' + rowHtml(durPresets) + '</div>'
       + '<div class="trng-footer">'
         + '<button type="button" class="trng-cancel" id="' + id('cancel') + '">Cancel</button>'
         + '<button type="button" class="trng-confirm" id="' + id('confirm') + '">Confirm</button>'

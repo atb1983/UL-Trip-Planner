@@ -184,6 +184,10 @@
   window.globalIsPluginEnabled = function (pluginId, seen) {
     var plugin = pluginList.find(function (p) { return p.id === pluginId; });
     if (!plugin) return false;
+    // Dev-only extensions (Scenario Mocking) fail closed for
+    // non-developers: a non-dev must never reach their features, no matter
+    // what plugin_<id> state is persisted (e.g. from an older onboarding).
+    if (plugin.isDeveloper && !_isDevUser()) return false;
     seen = seen || {};
     if (seen[pluginId]) return false;
     seen[pluginId] = true;
@@ -570,8 +574,28 @@
    * effective runtime gate is resolved centrally here so every consumer
    * (rail, widgets, and Preferences) agrees about dependency state.
    */
+  /** Dev-only extensions (isDeveloper) are invisible to non-developers:
+   *  never shown in the catalog, never counted, never effective. The check
+   *  FAILS CLOSED — no dev proof means hidden — so a non-dev can never
+   *  leak the mock surfaces; developers see the plugin with a DEV badge.
+   *  globalIsUserDeveloper is defined by ModalsController (included after
+   *  this file), so it is consulted lazily at call time with the
+   *  /api/auth/check identity (window.__userIdentity) as the fallback. */
+  function _isDevUser() {
+    try {
+      if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true;
+    } catch (_) { /* fall through */ }
+    try {
+      return !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+    } catch (_) { return false; }
+  }
+
   window.globalGetPluginCatalog = function () {
-    return pluginList.filter(p => p.location !== 'settings' && p.location !== 'system');
+    return pluginList.filter(function (p) {
+      if (p.location === 'settings' || p.location === 'system') return false;
+      if (p.isDeveloper && !_isDevUser()) return false;
+      return true;
+    });
   };
   window.globalGetPluginKeysMap = function () {
     return pluginKeysMap;
@@ -581,9 +605,12 @@
    * Full catalog exposure — same as globalGetPluginCatalog but includes
    * `location: 'settings'` entries (Ultralight / History). Read by the
    * welcome dialog's preset-info popover so the user can see the
-   * always-on plugins alongside the tier-gated ones.
+   * always-on plugins alongside the tier-gated ones. Dev-only extensions
+   * stay hidden from non-developers here too (never shown, never counted).
    */
   window.globalGetAllPlugins = function () {
-    return pluginList.slice();
+    return pluginList.filter(function (p) {
+      return !(p.isDeveloper && !_isDevUser());
+    });
   };
 </script>

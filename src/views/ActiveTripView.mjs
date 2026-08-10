@@ -63,6 +63,21 @@ function atSaveConfirmState() {
 // ── AT-2: Hero banner (Option A — compact, ~132px) ──────────────────
 // Three compact rows: identity+weather+score (Row 1), info pills (Row 2),
 // flat roadmap chips icon+label+badge (Row 3). No card body, no CTA buttons.
+//
+// Row 2 is the CANONICAL trip-summary chip row (user request): the five
+// shared chips (location · activity · crew · start · duration) come from
+// TripSummaryChips.mjs (loaded before this module in index-shell.html), in
+// the SAME order as the Trip Designer's Where → What → Who → When sections.
+// The static mirror below keeps the sandbox/tests working when the
+// component isn't wired — syncChips hydrates by data-chip either way.
+var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
+  ? window.TripSummaryChips.CHIP_TEMPLATE
+  : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCCD</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83C\uDFD4\uFE0F</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDC64</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCC5</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">\u23F1</span><span class="trip-chip-txt"></span></span>';
+
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
   <!-- Row 1: Icon + Title + Weather block + Chips + Score ring + Menu -->
@@ -93,25 +108,19 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Row 2: Compact stat badges (date · activity · crew · intensity ·
-       distance · duration · elevation). Each trip detail is its OWN pill
-       (user request) instead of one combined sub-line. Badge order mirrors
-       the Trip Designer's hero chips; empty stats are hidden entirely
-       (no "--" badges). -->
-  <div class="ha-row2">
-    <span class="ha-sm ha-stat" data-stat="date" hidden><span class="ico">📅</span><span class="vl" data-bind="at-hero-date">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="activity" hidden><span class="ico">🏔️</span><span class="vl" data-bind="at-hero-activity">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="crew" hidden><span class="ico">👤</span><span class="vl" data-bind="at-hero-crew">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="intensity" hidden><span class="ico">⚡</span><span class="vl" data-bind="at-hero-intensity">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="distance" hidden><span class="ico">📏</span><span class="vl" data-bind="at-hero-distance">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="duration" hidden><span class="ico">⏳</span><span class="vl" data-bind="at-hero-duration">--</span></span>
-    <span class="ha-sep" aria-hidden="true">·</span>
-    <span class="ha-sm ha-stat" data-stat="elevation" hidden><span class="ico">⛰️</span><span class="vl" data-bind="at-hero-elevation">--</span></span>
+  <!-- Row 2: Canonical trip-summary chips (TripSummaryChips.mjs) —
+       location · activity · crew · start · duration in the SAME order as
+       the Trip Designer's Where → What → Who → When sections (user
+       request: badges follow the form). The canonical five come from
+       TripSummaryChips.CHIP_TEMPLATE and are hydrated by its syncChips;
+       the AT-only extras (intensity · distance · elevation) keep the
+       ha-stat contract so atHydrateHeroStat still drives them. Empty
+       stats are hidden entirely (no "--" badges). -->
+  <div class="ha-row2" id="at-hero-chips">
+    ${AT_TRIP_CHIPS_MARKUP}
+    <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+    <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+    <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">⛰️</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
   </div>
   <!-- Row 3: Flat roadmap chips (icon + label + badge, no card body) -->
   <div class="ha-roadmap" id="at-rm-stepper">
@@ -2850,10 +2859,13 @@ function atHydrateHeaderFromDraft(canvas) {
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
   }
-  // Row-2 individual stat badges (user request): date · activity · crew ·
-  // intensity — each its own pill, shown ONLY when the draft carries a real
-  // value (no empty "--" pills, same contract as distance/duration below).
-  atHydrateHeroStat(canvas, 'date', draft && draft.startDate ? atFormatDate(draft.startDate) : '');
+  // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
+  // crew · start · duration, hydrated via the shared TripSummaryChips
+  // component — the SAME ordering + formatters as the Trip Designer hero, so
+  // every surface reads identically. Location shows the origin when the user
+  // has entered one; empty chips stay hidden (no placeholder pills). The
+  // AT-only extras (intensity · distance · elevation) keep the
+  // atHydrateHeroStat contract below.
   var actLabel = '';
   var actEmoji = '🏔️';
   if (draft && draft.activity) {
@@ -2864,14 +2876,7 @@ function atHydrateHeaderFromDraft(canvas) {
       actLabel = String(draft.activity);
     }
   }
-  atHydrateHeroStat(canvas, 'activity', actLabel);
-  if (actLabel) {
-    try {
-      var actIco = canvas.querySelector('.ha-stat[data-stat="activity"] .ico');
-      if (actIco && actIco.textContent !== undefined) actIco.textContent = actEmoji;
-    } catch (_) { /* cosmetic — keep the default 🏔️ icon */ }
-  }
-  atHydrateHeroStat(canvas, 'crew', draft && draft.crew ? String(draft.crew) : '');
+  atSyncTripChips(canvas, draft, actEmoji);
   var intensityVal = draft && draft.intensity ? String(draft.intensity) : '';
   atHydrateHeroStat(canvas, 'intensity', intensityVal
     ? intensityVal.charAt(0).toUpperCase() + intensityVal.slice(1) : '');
@@ -2879,18 +2884,43 @@ function atHydrateHeaderFromDraft(canvas) {
   // warning chips). Uses live weather when available; falls back to the
   // intensity heuristic otherwise.
   atHydrateHeroWeather(canvas, draft);
-  // Hero row-2 stat badges: distance · duration · elevation. Each badge is
-  // shown ONLY when the draft carries a real value (no empty "--" pills);
-  // values reuse the designer's canonical formatters (tdFormatDuration /
-  // tdFormatLocation) so every view reads the same way.
+  // Hero row-2 extra badges: distance · elevation. Shown ONLY when the
+  // draft carries a real value (no empty "--" pills). Duration lives in the
+  // canonical chip row (TripSummaryChips) — never duplicated here.
   atHydrateHeroStat(canvas, 'distance', draft && typeof draft.distance === 'number' && draft.distance > 0
     ? String(draft.distance) + ' km' : '');
-  atHydrateHeroStat(canvas, 'duration', draft && typeof draft.durationDays === 'number' && draft.durationDays > 0
-    ? (typeof window.tdFormatDuration === 'function'
-        ? window.tdFormatDuration(draft.durationDays)
-        : String(draft.durationDays) + 'd')
-    : '');
   atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+}
+
+// ── Canonical row-2 chips (TripSummaryChips delegation) ─────────────
+// Hydrates the five canonical chips (#at-hero-chips) via the shared
+// TripSummaryChips component — the SAME code path the Trip Designer hero
+// uses, so both surfaces read identically (user request). Falls back to
+// hiding every canonical chip when the component isn't wired (test-sandbox
+// edge), so the row never renders empty pill chrome.
+function atSyncTripChips(canvas, draft, activityEmoji) {
+  if (!canvas || !draft) return;
+  try {
+    var row = canvas.querySelector('#at-hero-chips');
+    if (!row) return;
+    if (window.TripSummaryChips && typeof window.TripSummaryChips.syncChips === 'function') {
+      window.TripSummaryChips.syncChips(row, {
+        location: draft.originName || draft.origin,
+        activity: draft.activity,
+        customActivityName: draft.customActivityName,
+        crew: draft.crew,
+        startDate: draft.startDate,
+        durationDays: draft.durationDays,
+        activityIcon: activityEmoji
+      });
+      return;
+    }
+    // Component absent — hide every canonical chip AND the row so it never
+    // renders empty pill chrome (same contract as the designer's fallback).
+    var chips = row.querySelectorAll('[data-chip]');
+    for (var i = 0; i < chips.length; i++) chips[i].hidden = true;
+    if (row.style) row.style.display = 'none';
+  } catch (_) { /* row may be missing in test stubs */ }
 }
 
 /**
@@ -3067,16 +3097,6 @@ function atHydrateHeroStat(canvas, stat, value) {
       if (typeof pill.removeAttribute === 'function') pill.removeAttribute('hidden');
     } else {
       if (typeof pill.setAttribute === 'function') pill.setAttribute('hidden', '');
-    }
-    // Hide the preceding separator so a hidden badge never leaves an
-    // orphaned "·" between visible pills (e.g. location · · duration).
-    var prev = pill.previousElementSibling;
-    if (prev && prev.classList && prev.classList.contains('ha-sep')) {
-      if (value) {
-        if (typeof prev.removeAttribute === 'function') prev.removeAttribute('hidden');
-      } else {
-        if (typeof prev.setAttribute === 'function') prev.setAttribute('hidden', '');
-      }
     }
   } catch (_) { /* badge may be missing in test stubs */ }
 }

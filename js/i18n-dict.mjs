@@ -1250,6 +1250,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.intensity.easy': 'Easy',
     'panel.savedRoutes.intensity.moderate': 'Moderate',
     'panel.savedRoutes.intensity.strenuous': 'Strenuous',
+    // Set Location picker — reverse-lookup availability badge
+    'setlocation.reverseLookup.plugin': 'Reverse lookup off — enable the IP Geolocation & Weather extensions',
+    'setlocation.reverseLookup.key': 'Reverse lookup off — add the IP Geolocation & Weather API keys',
+    'setlocation.reverseLookup.enable': 'Enable',
+    'setlocation.reverseLookup.addKey': 'Add key',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -1313,6 +1318,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.section.enabled': 'Habilitados',
     'onboarding.presetInfo.section.proOnly': 'Solo Pro — actualice para desbloquear',
     'onboarding.presetInfo.seeDetails': 'Ver detalles',
+    // Set Location picker — badge de disponibilidad de búsqueda inversa
+    'setlocation.reverseLookup.plugin': 'Búsqueda inversa desactivada — activa las extensiones de Geolocalización IP y Clima',
+    'setlocation.reverseLookup.key': 'Búsqueda inversa desactivada — añade las claves de API de Geolocalización IP y Clima',
+    'setlocation.reverseLookup.enable': 'Activar',
+    'setlocation.reverseLookup.addKey': 'Añadir clave',
     'onboarding.presetInfo.hideDetails': 'Ocultar detalles',
     'onboarding.presetInfo.toggleAriaLabel': 'Ver detalles de este espacio de trabajo',
     // Phase 53d Spanish translations for the 19 onboarding keys

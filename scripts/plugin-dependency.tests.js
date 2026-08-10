@@ -26,6 +26,16 @@ assert(/id: 'map',[\s\S]*?tab: 'saved-routes'/.test(fixture), 'Map must own the 
 assert(/id: 'map',[\s\S]*?slot: 'slot-saved-routes'/.test(fixture), 'Map must own the saved-routes widget slot');
 assert(/id: 'map',[\s\S]*?panelId: 'saved-routes'/.test(fixture), 'Map must own the saved-routes inspector panel');
 assert(/id: "map"[\s\S]*?category: "Map"/.test(generated), 'generated Map category is missing');
+// Scenario Mocking is a DEV-ONLY extension: marked isDeveloper in the
+// fixture, carried through the generated catalog (for the DEV badge), and
+// excluded from the generated preset/count ID arrays (never counted).
+assert(/id: 'mock',[\s\S]*?isDeveloper: true/.test(fixture), 'mock is marked dev-only in the fixture source');
+assert(/id: "mock"[\s\S]*?isDeveloper: true/.test(generated), 'generated catalog carries isDeveloper on the mock entry');
+assert(!/PRO_PLUGIN_IDS = [^\]]*"mock"/.test(generated)
+  && !/ALL_PLUGIN_IDS = [^\]]*"mock"/.test(generated),
+  'mock is excluded from the generated preset/count ID arrays');
+assert(pluginsManager.includes('p.isDeveloper && !_isDevUser()'), 'catalog filter hides dev-only plugins from non-developers');
+assert(pluginsManager.includes('plugin.isDeveloper && !_isDevUser()'), 'effective gate fails closed for dev-only plugins');
 // Generated surfaces are compact JSON (no space after colons).
 assert(/id: "map"[\s\S]*?"tab":"saved-routes"/.test(generated), 'generated Map owns the saved-routes sidebar tab');
 assert(/id: "map"[\s\S]*?"panelId":"saved-routes"/.test(generated), 'generated Map owns the saved-routes inspector panel');
@@ -51,6 +61,19 @@ const gateStart = pluginsManager.indexOf('window.globalIsPluginEnabled = functio
 const gateEnd = pluginsManager.indexOf('\n\n  function globalApplyPlugins', gateStart);
 assert(gateStart >= 0 && gateEnd > gateStart, 'could not isolate the real dependency gate');
 const gateSource = pluginsManager.slice(gateStart, gateEnd);
+// Dev-only slices: _isDevUser + globalGetPluginCatalog live between the
+// effective gate and globalGetPluginKeysMap; globalGetAllPlugins is the
+// last function before </script>. Evaluating all of them with the gate in
+// ONE script keeps the function-declaration hoisting intact (the gate
+// calls _isDevUser at runtime).
+const devCatalogStart = pluginsManager.indexOf('function _isDevUser');
+const devCatalogEnd = pluginsManager.indexOf('window.globalGetPluginKeysMap', devCatalogStart);
+assert(devCatalogStart >= 0 && devCatalogEnd > devCatalogStart, 'could not isolate _isDevUser + globalGetPluginCatalog');
+const devCatalogSource = pluginsManager.slice(devCatalogStart, devCatalogEnd);
+const getAllStart = pluginsManager.indexOf('window.globalGetAllPlugins = function');
+const getAllEnd = pluginsManager.indexOf('</script>', getAllStart);
+assert(getAllStart >= 0 && getAllEnd > getAllStart, 'could not isolate globalGetAllPlugins');
+const getAllSource = pluginsManager.slice(getAllStart, getAllEnd);
 const sandbox = {
   window: {},
   localStorage: {
@@ -62,12 +85,33 @@ const sandbox = {
 sandbox.window.localStorage = sandbox.localStorage;
 sandbox.window.globalGetUserTier = () => 'pro';
 vm.createContext(sandbox);
-vm.runInContext(generated + '\n' + gateSource, sandbox);
+vm.runInContext(generated + '\n' + gateSource + '\n' + devCatalogSource + '\n' + getAllSource, sandbox);
 assert(sandbox.window.globalIsPluginEnabled('map') === false, 'Map should be disabled in the fixture state');
 // savedRoutes is not a plugin id anymore — the effective gate is map itself.
 assert(sandbox.window.globalIsPluginEnabled('savedRoutes') === false, 'Unknown plugin id (savedRoutes) is disabled');
 sandbox.localStorage.values.plugin_map = 'true';
 assert(sandbox.window.globalIsPluginEnabled('map') === true, 'Map should become effective when enabled');
+
+// Dev-only extension (Scenario Mocking): never shown or counted for
+// non-developers, and the effective gate FAILS CLOSED (the sandbox has no
+// dev identity, so _isDevUser() must resolve false even with a persisted
+// plugin_mock not set to 'false').
+assert(sandbox.window.globalGetPluginCatalog().some(p => p.id === 'mock') === false,
+  'mock is hidden from the catalog for non-developers');
+assert(sandbox.window.globalGetAllPlugins().some(p => p.id === 'mock') === false,
+  'mock is hidden from globalGetAllPlugins for non-developers');
+assert(sandbox.window.globalIsPluginEnabled('mock') === false,
+  'mock gate fails closed for non-developers (regardless of persisted plugin_mock)');
+// Developer identity flips the catalog + gate: the entry is exposed (with
+// isDeveloper for the DEV badge) and becomes effective once enabled.
+sandbox.window.globalIsUserDeveloper = () => true;
+assert(sandbox.window.globalGetPluginCatalog().some(p => p.id === 'mock'),
+  'developers see mock in the catalog');
+const mockEntry = sandbox.window.globalGetPluginCatalog().find(p => p.id === 'mock');
+assert(mockEntry && mockEntry.isDeveloper === true,
+  'mock entry carries isDeveloper for the DEV badge');
+assert(sandbox.window.globalIsPluginEnabled('mock') === true,
+  'mock is effective for developers when enabled');
 
 // Behavior check: the InspectorSlot boundary refuses a dependent panel when
 // its owning plugin is effectively disabled, then permits it after Map returns.

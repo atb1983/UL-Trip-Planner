@@ -523,6 +523,9 @@
     "src/components/TripMapPreviewCard.mjs": [
       "TripMapPreviewCard"
     ],
+    "src/components/TripSummaryChips.mjs": [
+      "TripSummaryChips"
+    ],
     "src/components/TripRangePicker.mjs": [
       "_tripRangeDurationDays",
       "_tripRangeFormatShort",
@@ -777,11 +780,9 @@
       "GearClosetPanel",
       "_gcDetailDelegated",
       "cachedGearItems",
-      "globalAddGearToTripFromDetail",
       "globalDeleteGearItemFromDetail",
       "globalDuplicateGearFromDetail",
-      "globalEditGearItemFromDetail",
-      "globalViewGearInOptimizerFromDetail"
+      "globalEditGearItemFromDetail"
     ],
     "src/panels/GearOptimizerPanel.mjs": [
       "GearOptimizerPanel",

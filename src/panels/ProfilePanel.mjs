@@ -26,6 +26,19 @@
     return String(s == null ? '' : s).replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /** Dev-only extensions (Scenario Mocking) are hidden from non-developers
+   *  — never shown or counted. Same seam as PluginsManager._isDevUser:
+   *  globalIsUserDeveloper preferred, __userIdentity fallback, FAILS CLOSED
+   *  (no dev proof → not dev). */
+  function _profileIsDev() {
+    try {
+      if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true;
+    } catch (_) { /* fall through */ }
+    try {
+      return !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+    } catch (_) { return false; }
+  }
+
   function _readProfile() {
     var out = {
       displayName: '',
@@ -235,8 +248,15 @@
       + '<span class="prof-section-action" id="profile-browse-plugins" role="button" tabindex="0">' + _t('panel.profile.browsePlugins', '+ Browse plugins') + '</span>'
       + '</div>'
       + '<div class="prof-plugins-grid">';
-    // Read real plugin data
-    var _pluginList = (typeof window !== 'undefined' && window.pluginList) || [];
+    // Read real plugin data via the canonical catalog (it excludes
+    // settings/system entries AND dev-only extensions for non-developers).
+    // Fall back to the raw list only before PluginsManager publishes
+    // globalGetPluginCatalog, still dropping dev-only entries (fail closed).
+    var _pluginList = (typeof window !== 'undefined' && typeof window.globalGetPluginCatalog === 'function')
+      ? window.globalGetPluginCatalog()
+      : ((typeof window !== 'undefined' && Array.isArray(window.pluginList))
+        ? window.pluginList.filter(function (pl) { return !(pl && pl.isDeveloper && !_profileIsDev()); })
+        : []);
     var _enabledCount = 0;
     var _totalPlugins = 0;
     var _renderedCards = 0;
@@ -553,7 +573,11 @@
           // Collect plugin states
           var _pl = (typeof window !== 'undefined' && window.pluginList) || [];
           for (var ei = 0; ei < _pl.length; ei++) {
-            if (_pl[ei]) exportData.plugins[_pl[ei].id] = localStorage.getItem('plugin_' + _pl[ei].id) !== 'false';
+            if (!_pl[ei]) continue;
+            // Dev-only extensions (Scenario Mocking) are not part of a
+            // non-developer export — never shown or counted for them.
+            if (_pl[ei].isDeveloper && !_profileIsDev()) continue;
+            exportData.plugins[_pl[ei].id] = localStorage.getItem('plugin_' + _pl[ei].id) !== 'false';
           }
           // Create downloadable blob
           var blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });

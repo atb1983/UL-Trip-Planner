@@ -1,0 +1,189 @@
+/**
+ * TripSummaryChips.mjs — Canonical trip-summary chip row (shared component).
+ * =========================================================================
+ * Single source of truth for the "trip summary" pill row reused across the
+ * app: Trip Designer hero (#td-hero-chips), Active Trip hero row-2
+ * (#at-hero-chips), and the Dashboard hero-meta chips (same .trip-chip
+ * visual language). One ordering, one look, one set of formatters.
+ *
+ * Canonical order mirrors the Trip Designer form sections (Where → What →
+ * Who → When), so the chips read top-to-bottom like the form:
+ *   location → activity → crew → start → duration
+ * Location appears ONLY when the user has entered one (same rule as every
+ * other chip: empty values are hidden, the row never shows placeholder
+ * pills).
+ *
+ * Include contract:
+ *   - Loaded via `<?!= include('src/components/TripSummaryChips.mjs'); ?>`
+ *     in index-shell.html's <script type="module"> block, BEFORE
+ *     TripDesignerView.mjs + ActiveTripView.mjs (their hero templates
+ *     interpolate CHIP_TEMPLATE at module-eval time).
+ *   - No `import`/`export` statements (GAS include-pipeline convention).
+ *   - Attaches ONE documented global: window.TripSummaryChips (registered
+ *     in scripts/window-namespace-repo-baseline.json).
+ *
+ * API:
+ *   - CHIP_ORDER     — canonical ['location','activity','crew','start','duration']
+ *   - CHIP_TEMPLATE  — static markup: one hidden .trip-chip per key
+ *   - buildChipList(values) — pure: values → ordered [{key,icon,label}]
+ *   - syncChips(container, values) — idempotent hydrate of a container
+ *     holding [data-chip] nodes (reuses nodes, so in-place flash targets
+ *     keep working) and hides the row when every chip is empty.
+ *   - format* helpers — shared display formatters (dates, durations, crew
+ *     size, locations, activity display names).
+ *
+ * Styling: the .trip-chip pill chrome lives in
+ * src/styles/styles/_shared-ui.css (rebuilt into Styles.html via
+ * `npm run sync:styles`).
+ *
+ * Duplication note: this module carries its own tiny formatters (location
+ * coords → 2dp, duration → "4h"/"2d", start → "Aug 10") so it stays
+ * self-contained — the views keep their legacy equivalents for other call
+ * sites. Keep the pairs in sync when one of them changes.
+ */
+(function () {
+  var CHIP_ORDER = ['location', 'activity', 'crew', 'start', 'duration'];
+
+  var ACTIVITY_DISPLAY = {
+    walk: 'walk',
+    hike: 'hike',
+    run: 'trail run',
+    cycle: 'bike ride',
+    custom: 'adventure'
+  };
+
+  // ─── Shared display formatters ─────────────────────────────────────────
+  function formatLocation(value, fallback) {
+    if (!value) return fallback || '';
+    var s = String(value).trim();
+    if (!s) return fallback || '';
+    // Raw lat,lon → shorten to 2 decimal places for display.
+    var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
+    if (coordMatch) {
+      var lat = parseFloat(coordMatch[1]);
+      var lon = parseFloat(coordMatch[2]);
+      if (!isNaN(lat) && !isNaN(lon)) return lat.toFixed(2) + ', ' + lon.toFixed(2);
+    }
+    return s;
+  }
+
+  function formatActivity(activityId, customName) {
+    if (!activityId) return '';
+    if (activityId === 'custom') return (customName && String(customName).trim()) ? String(customName).trim() : ACTIVITY_DISPLAY.custom;
+    return ACTIVITY_DISPLAY[activityId] || String(activityId);
+  }
+
+  function formatCrew(crew) {
+    if (!crew) return '';
+    var ids = String(crew).split(',').filter(function (s) { return s.trim(); });
+    if (!ids.length) return '';
+    return ids.length === 1 ? 'solo' : ids.length + ' people';
+  }
+
+  function formatStart(value) {
+    if (!value) return '';
+    try {
+      var d = new Date(value);
+      if (isNaN(d.getTime())) return String(value);
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return months[d.getMonth()] + ' ' + d.getDate();
+    } catch (_) { return String(value); }
+  }
+
+  function formatDuration(days) {
+    if (typeof days !== 'number' || days <= 0) return '';
+    if (days < 1) return Math.round(days * 24) + 'h';
+    return days + 'd';
+  }
+
+  /** Build the ordered chip list for the present values.
+   *  values: { location, activity, customActivityName, crew, startDate,
+   *            durationDays, activityIcon? }
+   *  Returns [{ key, icon, label }] in canonical order, present values only. */
+  function buildChipList(values) {
+    values = values || {};
+    var out = [];
+    for (var i = 0; i < CHIP_ORDER.length; i++) {
+      var key = CHIP_ORDER[i];
+      var item = null;
+      if (key === 'location') {
+        var loc = formatLocation(values.location);
+        if (loc) item = { key: key, icon: '📍', label: loc };
+      } else if (key === 'activity') {
+        var act = formatActivity(values.activity, values.customActivityName);
+        if (act) item = { key: key, icon: values.activityIcon || '🏔️', label: act };
+      } else if (key === 'crew') {
+        var crew = formatCrew(values.crew);
+        if (crew) item = { key: key, icon: String(values.crew).split(',').filter(function (s) { return s.trim(); }).length > 1 ? '👥' : '👤', label: crew };
+      } else if (key === 'start') {
+        var start = formatStart(values.startDate);
+        if (start) item = { key: key, icon: '📅', label: start };
+      } else if (key === 'duration') {
+        var dur = formatDuration(values.durationDays);
+        if (dur) item = { key: key, icon: '⏱', label: dur };
+      }
+      if (item) out.push(item);
+    }
+    return out;
+  }
+
+  // Static markup — one hidden .trip-chip per canonical key. Surfaces
+  // embed CHIP_TEMPLATE (or an equivalent static row) so syncChips can
+  // hydrate in place without re-creating nodes.
+  var CHIP_TEMPLATE = (function () {
+    var icons = { location: '📍', activity: '🏔️', crew: '👤', start: '📅', duration: '⏱' };
+    var s = '';
+    for (var i = 0; i < CHIP_ORDER.length; i++) {
+      var key = CHIP_ORDER[i];
+      s += '<span class="trip-chip" data-chip="' + key + '" hidden>' +
+        '<span class="trip-chip-ico" aria-hidden="true">' + icons[key] + '</span>' +
+        '<span class="trip-chip-txt"></span>' +
+        '</span>';
+    }
+    return s;
+  })();
+
+  /** Idempotent hydrate: for each canonical key, update the matching
+   *  [data-chip] node in the container (text + icon + hidden), then hide
+   *  the whole row when every chip is empty. Only touches nodes that exist
+   *  (surfaces render CHIP_TEMPLATE, so all five are present). */
+  function syncChips(container, values) {
+    if (!container) return;
+    var list = buildChipList(values);
+    var visible = 0;
+    for (var i = 0; i < CHIP_ORDER.length; i++) {
+      var key = CHIP_ORDER[i];
+      var chip = container.querySelector('[data-chip="' + key + '"]');
+      if (!chip) continue;
+      var item = null;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].key === key) { item = list[j]; break; }
+      }
+      if (item) {
+        var ico = chip.querySelector('.trip-chip-ico');
+        if (ico && ico.textContent !== undefined) ico.textContent = item.icon;
+        var txt = chip.querySelector('.trip-chip-txt');
+        if (txt && txt.textContent !== undefined) txt.textContent = item.label;
+        chip.hidden = false;
+        visible++;
+      } else {
+        chip.hidden = true;
+      }
+    }
+    // Hide the row entirely when nothing is set (no placeholder pills).
+    if (container.style) container.style.display = visible ? '' : 'none';
+  }
+
+  window.TripSummaryChips = {
+    CHIP_ORDER: CHIP_ORDER.slice(),
+    ACTIVITY_DISPLAY: Object.assign({}, ACTIVITY_DISPLAY),
+    CHIP_TEMPLATE: CHIP_TEMPLATE,
+    buildChipList: buildChipList,
+    syncChips: syncChips,
+    formatLocation: formatLocation,
+    formatActivity: formatActivity,
+    formatCrew: formatCrew,
+    formatStart: formatStart,
+    formatDuration: formatDuration
+  };
+})();

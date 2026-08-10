@@ -357,22 +357,11 @@
     }
   }
 
-  /* Meta chips — surface mini-stats below the greeting */
-  .dashboard-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.08));
-    /* D5: reduced from 5px 11px → 4px 9px */
-    padding: 4px 9px;
-    border-radius: 20px;
-    /* D5: reduced from 10.5px → 10px */
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--text-secondary, #94a3b8);
-  }
-
+  /* Meta chips — surface mini-stats below the greeting. PR-N: the pill
+     chrome is now the CANONICAL .trip-chip (TripSummaryChips.mjs /
+     _shared-ui.css) — the same chip language as the Trip Designer and
+     Active Trip heroes. These dashboard-* rules only carry the status
+     semantics + the .ok / .dot / .num modifiers. */
   .dashboard-chip.ok {
     background: rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.1));
     border-color: rgba(16, 185, 129, 0.25);
@@ -394,10 +383,9 @@
     color: var(--palette-cyan, #06b6d4);
   }
 
-  /* B10 — [hidden] override: .dashboard-chip sets display:inline-flex,
-     which overrides the UA's [hidden] { display:none }. Same fix as
-     .dashboard-hero-actions .ul-cta[hidden] above — re-assert hiding so
-     chips that aren't relevant to the current state stay invisible. */
+  /* B10 — [hidden] override: .trip-chip sets display:inline-flex, which
+     would override the UA's [hidden] { display:none } — re-assert hiding
+     so status chips that aren't relevant to the current state stay gone. */
   .dashboard-chip[hidden] {
     display: none !important;
   }

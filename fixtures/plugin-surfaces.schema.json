@@ -62,6 +62,10 @@
         "type": "boolean",
         "description": "When true, the plugin gets a full Preferences hub card tile."
       },
+      "isDeveloper": {
+        "type": "boolean",
+        "description": "Dev-only extension: invisible to non-developers (never shown or counted), shown with a DEV badge to developers, and the effective gate fails closed for non-developers."
+      },
       "location": {
         "type": "string",
         "enum": ["plugin", "settings", "system"],

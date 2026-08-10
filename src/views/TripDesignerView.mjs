@@ -49,6 +49,21 @@
 
 // ─── Templates ─────────────────────────────────────────────────────────────
 
+// Canonical hero-chips row: the shared TripSummaryChips template (location ·
+// activity · crew · start · duration — same order as the form sections
+// Where → What → Who → When). CHIP_TEMPLATE is consumed at module-eval time,
+// so TripSummaryChips.mjs must load BEFORE this view (index-shell include
+// contract). The static fallback keeps the sandbox / a broken include order
+// from crashing the designer (identical markup, so syncChips still works).
+var TD_HERO_CHIPS_MARKUP =
+  (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
+    ? window.TripSummaryChips.CHIP_TEMPLATE
+    : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">🏔️</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>' +
+      '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>';
+
 // Designer card header — title + quick-actions + status strip + presets.
 // The status strip chips carry `data-field` so the mount() can flip
 // `.complete`/`.incomplete` as the form fills. `td-progress` width is set
@@ -64,10 +79,7 @@ var HEADER_TEMPLATE = `
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
       <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips">
-        <span class="td-hero-chip" data-chip="activity" hidden aria-hidden="true"><span class="td-hero-chip-ico">🏔️</span><span class="td-hero-chip-txt"></span></span>
-        <span class="td-hero-chip" data-chip="crew" hidden aria-hidden="true"><span class="td-hero-chip-ico">👤</span><span class="td-hero-chip-txt"></span></span>
-        <span class="td-hero-chip" data-chip="start" hidden aria-hidden="true"><span class="td-hero-chip-ico">📅</span><span class="td-hero-chip-txt"></span></span>
-        <span class="td-hero-chip" data-chip="duration" hidden aria-hidden="true"><span class="td-hero-chip-ico">⏱</span><span class="td-hero-chip-txt"></span></span>
+        ${TD_HERO_CHIPS_MARKUP}
       </div>
     </div>
     <div class="td-hero-ring" id="td-hero-ring" aria-label="Completion progress" title="0 of 5 required fields complete">
@@ -6191,77 +6203,27 @@ function tdRefreshHeroChips(canvasEl, state) {
   if (!canvasEl || !state) return;
   var container = canvasEl.querySelector('#td-hero-chips');
   if (!container) return;
-
-  // ── Activity chip ────────────────────────────────────────────
-  var actChip = container.querySelector('[data-chip="activity"]');
-  if (actChip) {
-    if (state.activity) {
-      var displayName = (ACTIVITY_DISPLAY_NAMES && ACTIVITY_DISPLAY_NAMES[state.activity]) ? ACTIVITY_DISPLAY_NAMES[state.activity] : state.activity;
-      if (state.activity === 'custom' && state.customActivityName) displayName = state.customActivityName;
-      var actTxt = actChip.querySelector('.td-hero-chip-txt');
-      if (actTxt) actTxt.textContent = displayName;
-      actChip.hidden = false;
-    } else {
-      actChip.hidden = true;
-    }
+  // PR-N: delegate to the canonical TripSummaryChips component — ONE
+  // ordering (location → activity → crew → start → duration, matching the
+  // Where → What → Who → When sections), ONE set of formatters, reused by
+  // the Trip Designer, Active Trip and Dashboard. Location shows the
+  // origin when the user has entered one (user request).
+  if (window.TripSummaryChips && typeof window.TripSummaryChips.syncChips === 'function') {
+    window.TripSummaryChips.syncChips(container, {
+      location: state.origin,
+      activity: state.activity,
+      customActivityName: state.customActivityName,
+      crew: state.crew,
+      startDate: state.startDate,
+      durationDays: state.durationDays
+    });
+    return;
   }
-
-  // ── Crew chip ────────────────────────────────────────────────
-  var crewChip = container.querySelector('[data-chip="crew"]');
-  if (crewChip) {
-    if (state.crew) {
-      var crewIds = String(state.crew).split(',').filter(function (s) { return s.trim(); });
-      var crewCount = crewIds.length;
-      var crewLabel = crewCount === 1 ? 'solo' : (crewCount + ' people');
-      var crewIco = crewChip.querySelector('.td-hero-chip-ico');
-      if (crewIco) crewIco.textContent = crewCount === 1 ? '👤' : '👥';
-      var crewTxt = crewChip.querySelector('.td-hero-chip-txt');
-      if (crewTxt) crewTxt.textContent = crewLabel;
-      crewChip.hidden = false;
-    } else {
-      crewChip.hidden = true;
-    }
-  }
-
-  // ── Start chip ───────────────────────────────────────────────
-  var startChip = container.querySelector('[data-chip="start"]');
-  if (startChip) {
-    if (state.startDate) {
-      try {
-        var d = new Date(state.startDate);
-        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        var startLabel = months[d.getMonth()] + ' ' + d.getDate();
-        var startTxt = startChip.querySelector('.td-hero-chip-txt');
-        if (startTxt) startTxt.textContent = startLabel;
-        startChip.hidden = false;
-      } catch (_) { startChip.hidden = true; }
-    } else {
-      startChip.hidden = true;
-    }
-  }
-
-  // ── Duration chip ────────────────────────────────────────────
-  var durChip = container.querySelector('[data-chip="duration"]');
-  if (durChip) {
-    if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
-      var durLabel = state.durationDays < 1
-        ? Math.round(state.durationDays * 24) + 'h'
-        : state.durationDays + 'd';
-      var durTxt = durChip.querySelector('.td-hero-chip-txt');
-      if (durTxt) durTxt.textContent = durLabel;
-      durChip.hidden = false;
-    } else {
-      durChip.hidden = true;
-    }
-  }
-
-  // Hide the whole chip row if every chip is hidden.
-  var anyVisible = false;
-  var chips = container.querySelectorAll('.td-hero-chip');
-  for (var i = 0; i < chips.length; i++) {
-    if (!chips[i].hidden) { anyVisible = true; break; }
-  }
-  container.style.display = anyVisible ? '' : 'none';
+  // Fallback (sandbox without the shared component): hide every chip so
+  // the row never renders empty pill chrome.
+  var fallbackChips = container.querySelectorAll('.trip-chip');
+  for (var f = 0; f < fallbackChips.length; f++) fallbackChips[f].hidden = true;
+  container.style.display = 'none';
 }
 
 // ── Recent-change amber flash (diff-driven) ────────────────────────────
@@ -6310,6 +6272,8 @@ function tdSnapshotField(field, state) {
 }
 
 function tdHeroChipForField(field) {
+  // PR-N: origin maps to the canonical location chip (TripSummaryChips).
+  if (field === 'origin') return 'location';
   return (field === 'activity' || field === 'crew' || field === 'start' || field === 'duration') ? field : null;
 }
 
@@ -6334,7 +6298,8 @@ function tdFlashElementSet(canvasEl, fields, scope) {
       // summary card (the hero chips + preview sentence keep the signal).
       var heroChip = tdHeroChipForField(field);
       if (heroChip) {
-        var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .td-hero-chip-txt');
+        // PR-N: canonical chip markup uses .trip-chip-txt (TripSummaryChips).
+        var txts = canvasEl.querySelectorAll('#td-hero-chips [data-chip="' + heroChip + '"] .trip-chip-txt');
         for (var t = 0; t < txts.length; t++) targets.push(txts[t]);
       }
     }

@@ -409,6 +409,38 @@
   display: none !important;
 }
 
+/* ── Reverse-lookup availability badge ──────────────────────────── */
+/* Shown inside the input card when 📍 My location / 🌍 Pick on map
+   cannot resolve place names (IP Geolocation extension off, or the
+   reverse-lookup API key missing). Warns + deep-links to Preferences. */
+.sl-revgeo-badge {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 7px 9px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(245,158,11,0.10);
+  border: 1px solid rgba(245,158,11,0.28);
+  font-size: 10.5px; line-height: 1.45;
+  color: var(--text-secondary, #94a3b8);
+}
+.sl-revgeo-badge[hidden] { display: none; }
+.sl-revgeo-badge-ico { flex: 0 0 auto; font-size: 12px; }
+.sl-revgeo-badge-txt { flex: 1; min-width: 0; }
+.sl-revgeo-badge-link {
+  flex: 0 0 auto; padding: 3px 8px;
+  border-radius: 999px; border: 1px solid rgba(245,158,11,0.4);
+  background: rgba(245,158,11,0.14);
+  color: #fbbf24; font-size: 10px; font-weight: 800;
+  cursor: pointer; font-family: inherit;
+  transition: all .18s ease; white-space: nowrap;
+}
+.sl-revgeo-badge-link:hover {
+  background: rgba(245,158,11,0.26);
+  border-color: rgba(245,158,11,0.6);
+}
+.sl-revgeo-badge-link:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+
 /* ── Footer actions ─────────────────────────────────────────────── */
 .sl-footer { padding-top: 0; display: flex; flex-direction: column; gap: 6px; }
 .sl-apply {

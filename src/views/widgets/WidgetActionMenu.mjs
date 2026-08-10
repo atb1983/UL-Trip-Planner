@@ -473,14 +473,16 @@
 
     if (!triggerEl || !menuEl) return false;
 
-    // Restore persisted state.
+    // Restore persisted state + sync the toggle label to the ACTUAL state.
     // Note: do NOT set data-widget-state on the slot before calling
     // WidgetRegistry.setWidgetState() — that would cause setWidgetState's
     // oldState === newState guard to early-return, skipping the wrapper
     // mirror + child-hiding logic. Let setWidgetState own the attribute.
     try {
       var state = readState();
+      var needsMini = false;
       if (state[widgetName] === 'mini') {
+        needsMini = true;
         // Notify WidgetRegistry (sets slot attr + wrapper mirror + hides children)
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
@@ -490,9 +492,20 @@
           slotEl.setAttribute('data-widget-state', 'mini');
           if (slotEl.classList) slotEl.classList.add('widget-mini');
         }
-        // Update toggle label
-        var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
-        if (lbl) lbl.textContent = locale === 'es' ? 'Expandir' : 'Expand';
+      }
+      // The card may already be collapsed WITHOUT a td_widget_state entry:
+      // the dashboard's product default renders "Everything else" widgets
+      // mini, and its deferred re-apply sets data-widget-state="mini" on
+      // the slot directly. The menu action must read the LIVE state so a
+      // collapsed card offers "Expand" (not "Collapse") on reload.
+      var liveState = slotEl.getAttribute('data-widget-state') || '';
+      if (!needsMini && liveState === 'mini') needsMini = true;
+      // Update toggle label to match the actual state (locale-aware).
+      var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
+      if (lbl) {
+        lbl.textContent = needsMini
+          ? (locale === 'es' ? 'Expandir' : 'Expand')
+          : (locale === 'es' ? 'Contraer' : 'Collapse');
       }
     } catch (_) {}
 

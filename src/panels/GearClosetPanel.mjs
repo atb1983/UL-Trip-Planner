@@ -15,6 +15,10 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  function _escUrl(s) {
+    return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
+  }
+
   /** Phase 3 (reactive badge system): announce a gear change to keyed
    *  store subscribers (dashboard GearCloset widget re-syncs its counts,
    *  rail 'gear' badges refresh). Called at every gear mutation site. */
@@ -134,15 +138,17 @@
     // ═══════════════════════════════════════════════════════════════
     var html = '<div class="sheet-condensed gc-v2-condensed">';
 
-    // Hero header (mockup .gc-hero)
+    // Hero header (condensed)
     html += '<div class="gc-hero">'
-      + '<div class="gc-hero-ico" aria-hidden="true">📦</div>'
+      + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
       + '<div class="gc-hero-body">'
-      + '<div class="gc-hero-title">Gear Closet</div>'
+      + '<div class="gc-hero-title-row"><div class="gc-hero-title">Gear Closet</div></div>'
       + '<div class="gc-hero-stats">'
-      + '<span class="gc-hero-stat">🎒 <span class="num">' + totalItems + '</span> items</span>'
-      + '<span class="gc-hero-stat">⚖️ <span class="num">' + _fmtWeight(totalWeight) + '</span> total</span>'
-      + '<span class="gc-hero-stat">📦 <span class="num">' + (packWeight / 1000).toFixed(1) + '</span> kg base</span>' + '</div>'
+      + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
+      + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
+      + '<span>📦 <strong class="gc-hero-accent">' + _fmtWeight(packWeight) + '</strong> base</span>'
+      + (wornWeight > 0 ? '<span>👕 <strong class="gc-hero-purple">' + _fmtWeight(wornWeight) + '</strong> worn</span>' : '')
+      + '</div>'
       + '</div>'
       + '</div>';
 
@@ -240,14 +246,23 @@
     // full sheet is a flex column filling the panel height).
     html += '<div class="gc-v2-scroll">';
 
-    // Toolbar — only when the closet has items (the empty state owns its CTAs).
+    // Hero banner with embedded stats & toolbar actions (only when closet has items)
     if (totalItems > 0) {
-      html += '<div class="gc-toolbar">'
-        + '<div class="gc-toolbar-left">'
-        + '<div class="gc-toolbar-title">📦 Gear Closet</div>'
-        + '<div class="gc-toolbar-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
+      html += '<div class="gc-hero gc-hero--full">'
+        + '<div class="gc-hero-ico" aria-hidden="true">🎒</div>'
+        + '<div class="gc-hero-body">'
+        + '<div class="gc-hero-title-row">'
+        + '<div class="gc-hero-title">Gear Closet</div>'
+        + '<div class="gc-hero-sub"><span class="sel-count" id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
         + '</div>'
-        + '<div class="gc-toolbar-right">'
+        + '<div class="gc-hero-stats">'
+        + '<span>🎒 <strong class="gc-hero-accent">' + totalItems + '</strong> items</span>'
+        + '<span>⚖️ <strong class="gc-hero-accent">' + _fmtWeight(totalWeight) + '</strong> total</span>'
+        + '<span>📦 <strong class="gc-hero-accent">' + _fmtWeight(packWeight) + '</strong> base</span>'
+        + '<span>👕 <strong class="gc-hero-purple">' + _fmtWeight(wornWeight) + '</strong> worn</span>'
+        + '</div>'
+        + '</div>'
+        + '<div class="gc-hero-actions">'
         + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
         + '<div class="ov-pos">'
         + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
@@ -268,24 +283,11 @@
         + '<div class="ov-section">'
         + '<button class="ov-toggle gc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="ov-toggle-track on"><span class="ov-toggle-knob"></span></span> Group by</button>'
         + '</div>' + '<div class="ov-divider"></div>'
-        // ONE data entry point: opens the import dialog, which offers both the
-        // CSV file picker AND the pre-populated defaults (Load Data covers both
-        // — the old separate Import CSV / Load Defaults buttons are gone).
         + '<button class="ov-action gc-ov-import" role="menuitem">📥 Import Data</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem">📤 Export Data</button>'
         + '<button class="ov-action gc-ov-refresh" role="menuitem">🔄 Refresh</button>' + '</div>'
         + '</div>'
         + '</div>'
-        + '</div>';
-    }
-
-    if (totalItems > 0) {
-      // Stat tiles
-      html += '<div class="gc-stat-tiles">'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">🎒</div><div class="gc-stat-tile-label">Total Items</div><div class="gc-stat-tile-val">' + totalItems + '</div></div>'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">⚖️</div><div class="gc-stat-tile-label">Total Weight</div><div class="gc-stat-tile-val accent">' + _fmtWeight(totalWeight) + '</div></div>'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">📦</div><div class="gc-stat-tile-label">Base Pack</div><div class="gc-stat-tile-val accent">' + _fmtWeight(packWeight) + '</div></div>'
-        + '<div class="gc-stat-tile"><div class="gc-stat-tile-icon" aria-hidden="true">👕</div><div class="gc-stat-tile-label">Worn Weight</div><div class="gc-stat-tile-val purple">' + _fmtWeight(wornWeight) + '</div></div>'
         + '</div>';
 
       // Search bar
@@ -1048,21 +1050,20 @@
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
     var typeLabel = isW ? 'Worn' : (isC ? 'Consumable' : 'Base Pack');
+    var typeBadgeClass = isW ? 'gc-detail-badge--worn' : (isC ? 'gc-detail-badge--consumable' : 'gc-detail-badge--base');
+    var typeEmoji = isW ? '👕' : (isC ? '⚡' : '🎒');
     var brandStr = item.brand || 'Gear';
+    var catName = item.category || 'Other';
+    var iconHtml = window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category);
     var formattedWeight = itemW >= 1000
       ? (itemW / 1000).toFixed(1) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">kg</span>'
       : Math.round(itemW) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">g</span>';
-    // User-controlled URLs/names are NEVER interpolated into an inline
-    // event handler (single-quote breakout). Route through data attributes;
-    // the delegated document listener below reads them.
-    var imageVal = item.imgUrl
-      ? '<button type="button" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" style="background:none;border:none;padding:0;font:inherit;color:var(--accent,#06b6d4);cursor:pointer;font-weight:700;">View Image</button>'
-      : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>';
 
     // ── Add Gear dialog parity fields ──────────────────────────────────
     // Product link: only http(s) URLs are rendered (never javascript:/data:)
     // and the href/text are escaped (AGENTS.md §3.6).
     var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
+    var hasImg = typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl);
     // Best-for-temp / activity — same pill vocabulary as the dialog. The row
     // is hidden when BOTH carry the dialog default ('any') so a full
     // 'Any Temp / Any Activity' row doesn't add height for every item that
@@ -1081,52 +1082,78 @@
     var descVal = item.desc || item.description || '';
     var notesVal = (item.notes && item.notes !== descVal) ? item.notes : '';
 
+    // Hero Visual Media Banner (when gear photo exists)
+    var mediaBannerHtml = '';
+    if (hasImg) {
+      mediaBannerHtml = '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
+        + '<div class="sp-detail-media-overlay">'
+        + '<div class="sp-detail-media-badges">'
+        + '<span class="sp-detail-media-cat">' + iconHtml + ' ' + _esc(_catLabel(catName)) + '</span>'
+        + '<span class="sp-detail-media-type ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span>'
+        + '</div>'
+        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View Full Image">🔍 View Image</button>'
+        + '</div>'
+        + '</div>';
+    }
+
     var tagsHtml = '';
     if (tagList.length) {
       var tagChips = '';
       for (var tg = 0; tg < tagList.length; tg++) {
         tagChips += '<span class="sp-detail-tag">' + _esc(tagList[tg]) + '</span>';
       }
-      tagsHtml = '<div class="sp-detail-cell pp-mb12"><label>#️⃣ Tags</label><div class="val"><div class="sp-detail-tags">' + tagChips + '</div></div></div>';
+      tagsHtml = '<div class="sp-detail-cell pp-mb12 sp-detail-tags-box"><label>#️⃣ Tags</label><div class="val"><div class="sp-detail-tags">' + tagChips + '</div></div></div>';
+    }
+
+    var productLinkHtml = '';
+    if (urlVal) {
+      productLinkHtml = '<div class="sp-detail-cell pp-mb12 sp-detail-link-box">'
+        + '<label>🔗 Product Link</label>'
+        + '<div class="val">'
+        + '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer" class="sp-detail-ext-link">'
+        + '<span>Open product page</span>'
+        + '<span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
+        + '</a>'
+        + '</div>'
+        + '</div>';
     }
 
     var html = '<div class="sp-detail-wrap">'
-      + '<div class="sp-detail-hero">'
-      + '<div class="sp-detail-ico">' + _catIcon(item.category) + '</div>'
-      + '<div>'
+      + mediaBannerHtml
+      + '<div class="sp-detail-hero' + (hasImg ? ' sp-detail-hero--with-media' : '') + '">'
+      + (!hasImg ? '<div class="sp-detail-ico">' + iconHtml + '</div>' : '')
+      + '<div class="sp-detail-title-group">'
       + '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
-      + '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(item.category || 'Other')) + '</strong></div>'
+      + '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(catName)) + '</strong></div>'
+      + (!hasImg ? '<div class="sp-detail-badges"><span class="sp-detail-type-badge ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span></div>' : '')
       + '</div>'
       + '</div>'
       + '<div class="sp-detail-body">'
       + '<div class="sp-detail-row">'
-      + '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val">' + formattedWeight + '</div></div>'
+      + '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val sp-detail-val-wt">' + formattedWeight + '</div></div>'
       + '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
-      + '</div>'
-      + '<div class="sp-detail-row">'
-      + '<div class="sp-detail-cell"><label>🖼️ Image</label><div class="val">' + imageVal + '</div></div>'
-      + '<div class="sp-detail-cell"><label>🔗 Product Link</label><div class="val">' + (urlVal ? '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer">Open product page ↗</a>' : '<span style="color:var(--text-tertiary,#64748b);font-weight:400;">—</span>') + '</div></div>'
       + '</div>'
       // Best-for-temp + activity — mirrors the Add Gear dialog advanced specs
       + (hasSpec ? '<div class="sp-detail-row">'
         + '<div class="sp-detail-cell"><label>🌡️ Best For Temp</label><div class="val">' + _esc(tempVal || '—') + '</div></div>'
         + '<div class="sp-detail-cell"><label>🏃 Best For Activity</label><div class="val">' + _esc(actVal || '—') + '</div></div>'
         + '</div>' : '')
+      + productLinkHtml
       + tagsHtml
-      + (descVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
-      + (notesVal ? '<div class="sp-detail-cell pp-mb12"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
+      + (descVal ? '<div class="sp-detail-cell pp-mb12 sp-detail-notes-box"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
+      + (notesVal ? '<div class="sp-detail-cell pp-mb12 sp-detail-notes-box"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
       + '<div class="sp-detail-actions">'
       + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--ghost sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'
       + '</div>'
       + '<div class="sp-detail-links">'
       + '<button type="button" class="sp-detail-link" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
       + '<button type="button" class="sp-detail-link" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
-      + '<button type="button" class="sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate Item</button>'
       + '</div>'
       + '</div></div>';
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: _catIcon(item.category), props: { html: html } });
+      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category)), props: { html: html } });
     }
   }
 
