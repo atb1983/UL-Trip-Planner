@@ -1,0 +1,28 @@
+{
+  "name": "trip-dialed-mobile",
+  "productName": "Trip Dialed",
+  "version": "0.1.0",
+  "description": "Capacitor shell for the hosted Trip Dialed web application (iOS + Android). Online-first mobile shell — the hosted web app remains the source of truth for behavior, data, authentication, and releases.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:web": "cd .. && npm run build",
+    "add:ios": "cap add ios",
+    "add:android": "cap add android",
+    "sync": "cap sync",
+    "sync:ios": "cap sync ios",
+    "sync:android": "cap sync android",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android",
+    "test": "node tests/config.tests.js && node tests/origin-policy.tests.js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/android": "^7.0.0"
+  }
+}

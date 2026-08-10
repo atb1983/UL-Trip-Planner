@@ -1491,4 +1491,147 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     margin-bottom: 4px;
   }
+
+  /* ── Mobile bottom tab bar — mobile-app-plan Phase 1 ─────────────────
+     At ≤480px Shell.html reflows the grid so #shell-rail is the last
+     full-width row (grid-template-areas: … "rail"). This block re-lays
+     the rail content horizontally: Dashboard · plugins (scrollable) ·
+     Preferences · ⋯. Copy/subtext stay hidden (icon-only bar — the
+     accessible names come from each tab's aria-label), separators and
+     section labels collapse, and the bar carries the bottom safe-area
+     inset. Placed last in the stylesheet + scoped under
+     #shell.active-new-shell so it wins over the desktop rail rules by
+     source order; labels-mode variants use the extra class to win on
+     specificity. */
+  @media (max-width: 480px) {
+    /* The bar itself: horizontal flex, top border (the left border is a
+       desktop artifact), bottom safe-area inset for the home indicator. */
+    #shell.active-new-shell #shell-rail {
+      flex-direction: row !important;
+      align-items: stretch !important;
+      gap: 2px !important;
+      padding: 0 calc(2px + env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) calc(2px + env(safe-area-inset-left)) !important;
+      border-right: none !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-top: 1px solid color-mix(in srgb, var(--text-secondary, #94a3b8) 12%, transparent) !important;
+      overflow: hidden !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-inner {
+      flex-direction: row !important;
+      align-items: stretch !important;
+      gap: 0 !important;
+    }
+    /* Bar order: Dashboard(1) · plugins(2) · Preferences(3) · ⋯(4). */
+    #shell.active-new-shell #shell-rail .rail-pinned-top { order: 1 !important; flex: 0 0 auto !important; width: auto !important; }
+    #shell.active-new-shell #shell-rail .rail-tablist { flex-direction: row !important; align-items: stretch !important; }
+    #shell.active-new-shell #shell-rail .rail-tablist-scroll {
+      order: 2 !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: stretch !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      width: auto !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      gap: 2px !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-bottom-pinned { order: 3 !important; flex: 0 0 auto !important; width: auto !important; }
+    #shell.active-new-shell #shell-rail .rail-options-row {
+      order: 4 !important;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      min-height: 44px !important;
+      margin: 0 0 0 2px !important;
+      padding: 0 2px !important;
+    }
+    /* Fixed-width icon tiles; rows hug their content instead of stretching. */
+    #shell.active-new-shell #shell-rail .rail-tablist > li,
+    #shell.active-new-shell #shell-rail .rail-tablist-scroll > li {
+      flex: 0 0 auto !important;
+      max-height: none !important;
+      height: 100% !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-tab {
+      width: 52px !important;
+      min-width: 44px !important;
+      height: 100% !important;
+      min-height: 44px !important;
+      max-height: none !important;
+      border-left: none !important;
+      border-radius: 10px !important;
+      padding: 0 !important;
+    }
+    /* Selected state reads as a top accent bar in the horizontal layout. */
+    #shell.active-new-shell #shell-rail .rail-tab[aria-selected="true"] {
+      border-left-color: transparent !important;
+      border-top: 3px solid var(--shell-chroma, var(--accent, #06b6d4)) !important;
+    }
+    /* The Dashboard home pill becomes a plain tile in the bar. */
+    #shell.active-new-shell #shell-rail .rail-tab[data-tab="overview"] {
+      width: 52px !important;
+      min-height: 44px !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      gap: 0 !important;
+      justify-content: center !important;
+      border-radius: 12px !important;
+    }
+    #shell.active-new-shell #shell-rail .rail-tab[data-tab="overview"] .rail-icon-wrap {
+      width: 28px !important;
+      height: 28px !important;
+      flex-basis: 28px !important;
+    }
+    /* Separators + section labels have no place in a bottom bar. */
+    #shell.active-new-shell #shell-rail .rail-separator,
+    #shell.active-new-shell #shell-rail .rail-section-label { display: none !important; }
+    /* Icon-only bar: hide copy/subtext/labels. Accessible names are not
+       lost — every .rail-tab carries aria-label (RailMounts renders it). */
+    #shell.active-new-shell #shell-rail .rail-tab-copy,
+    #shell.active-new-shell #shell-rail .rail-tab-subtext,
+    #shell.active-new-shell #shell-rail .rail-home-copy,
+    #shell.active-new-shell #shell-rail .rail-home-meta,
+    #shell.active-new-shell #shell-rail .rail-home-chevron { display: none !important; }
+    /* Labels mode flattens .rail-icon-wrap via display:contents and pads
+       rows — restore the icon tile + centering for the bar (extra class
+       beats the desktop labels-mode rules on specificity). */
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-tab {
+      justify-content: center !important;
+      gap: 0 !important;
+      min-height: 44px !important;
+      padding: 0 !important;
+      border-radius: 10px !important;
+      border-left: none !important;
+      border-left-color: transparent !important;
+      width: 52px !important;
+      height: 100% !important;
+    }
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-icon-wrap {
+      display: inline-flex !important;
+      width: 28px !important;
+      height: 28px !important;
+      flex-basis: 28px !important;
+    }
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-tablist-scroll > li:not(.rail-section-label):not(.rail-separator),
+    #shell.active-new-shell.sidebar-labels #shell-rail .rail-bottom-pinned .rail-tablist > li:not(.rail-section-label):not(.rail-separator) {
+      flex: 0 0 auto !important;
+      height: 100% !important;
+      min-height: 44px !important;
+      max-height: none !important;
+    }
+    /* Neutralize the ≤768px labels-mode bottom-pinned gutter reservation.
+       The base rule (labels + :not pair) out-specifies the plain bar rule,
+       so the :not pair is repeated here to tie and win by source order. */
+    #shell.active-new-shell #shell-rail .rail-bottom-pinned .rail-tablist-bottom > li:not(.rail-separator):not(.rail-section-label) {
+      width: auto !important;
+      margin-right: 0 !important;
+    }
+    /* ⋯ trigger sized for touch (44px floor). */
+    #shell.active-new-shell #shell-rail .rail-ctx-trigger {
+      width: 44px !important;
+      height: 44px !important;
+      min-height: 44px !important;
+    }
+  }
 </style>

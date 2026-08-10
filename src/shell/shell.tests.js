@@ -3354,6 +3354,71 @@ async function runTests() {
 
   });
 
+  // ─── 26. Mobile shell: bottom tab bar CSS contract (mobile-app-plan Phase 1) ──
+  await tester.group('mobile shell: bottom tab bar CSS contract (mobile-app-plan Phase 1)', (t) => {
+    const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    const railHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+
+    // Phone breakpoint + single-column grid with the rail on the bottom row.
+    t.assert(/@media \(max-width: 480px\)/.test(shellHtml),
+      'Shell.html defines the ≤480px phone breakpoint');
+    t.assert(/grid-template-areas:\s*"topbar"\s*"header"\s*"canvas"\s*"footer"\s*"rail"/.test(shellHtml),
+      'mobile grid places the rail on the bottom row (bottom tab bar)');
+
+    // Desktop sidebar preferences must not be able to hide phone navigation.
+    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.sidebar-disabled #shell-rail\s*\{[\s\S]*display: flex !important/.test(shellHtml),
+      'disabled sidebar is overridden to render as the bottom bar on phones');
+
+    // Rail re-lays horizontally inside the bar; plugin tabs scroll.
+    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.active-new-shell #shell-rail\s*\{[\s\S]*flex-direction: row !important/.test(railHtml),
+      'Rail.html re-lays the rail horizontally for the bottom tab bar');
+    t.assert(/@media \(max-width: 480px\)[\s\S]*rail-tablist-scroll[\s\S]*overflow-x: auto !important/.test(railHtml),
+      'plugin tabs scroll horizontally inside the bar');
+
+    // Safe areas for notched devices.
+    t.assert(/env\(safe-area-inset-top\)/.test(shellHtml) && /env\(safe-area-inset-bottom\)/.test(railHtml),
+      'safe-area insets wired (topbar top, bottom bar bottom)');
+
+    // 44px touch targets for the inspector sheet chrome (audit Phase C).
+    t.assert(/rail-sheet-close\s*\{[\s\S]*min-width: 44px/.test(shellHtml)
+      && /rail-sheet-back\s*\{[\s\S]*min-width: 44px/.test(shellHtml)
+      && /rail-sheet-full\s*\{[\s\S]*min-height: 44px/.test(shellHtml)
+      && /insp-subpanel-close\s*\{[\s\S]*min-width: 44px/.test(shellHtml),
+      'inspector sheet close/back/fullscreen/sub-panel buttons meet the 44px target floor');
+  });
+
+  // ─── 27. InspectorSlot: focus restoration (mobile-shell-audit Phase C) ──
+  await tester.group('InspectorSlot: focus restoration on close', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const doc = buildMockDocument(containers);
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+
+    // (a) open() captures the active element as the restore target.
+    let focusCalls = 0;
+    const trigger = { isConnected: true, focus: function () { focusCalls += 1; } };
+    doc.activeElement = trigger;
+    i.open();
+    t.assert(i._prevFocus === trigger, 'open() captures the trigger element for focus restoration');
+
+    // (b) close() restores focus when the panel had taken it (inside the sheet).
+    containers['shell-inspector'].contains = function (el) { return el === this; };
+    doc.activeElement = containers['shell-inspector'];
+    i.close();
+    t.assert(focusCalls === 1, 'close() restores focus to the trigger when focus was inside the sheet');
+    t.assert(i._prevFocus === null, 'prevFocus is cleared after restore');
+
+    // (c) close() does NOT yank focus when it never left the trigger.
+    let focusCalls2 = 0;
+    const trigger2 = { isConnected: true, focus: function () { focusCalls2 += 1; } };
+    doc.activeElement = trigger2;
+    i.open();
+    i.close();
+    t.assert(focusCalls2 === 0, 'close() skips restoration when focus never left the trigger');
+  });
+
   return tester.report();
 }
 

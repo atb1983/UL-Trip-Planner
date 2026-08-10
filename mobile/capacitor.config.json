@@ -1,0 +1,15 @@
+{
+  "appId": "com.tripdialed.mobile",
+  "appName": "Trip Dialed",
+  "webDir": "../public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {}
+}
