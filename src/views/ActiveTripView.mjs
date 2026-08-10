@@ -1451,9 +1451,11 @@ function atHydrateStepper(canvas) {
   if (!canvas) return;
   // Reset the transition memory when a fresh canvas mounts (navigation
   // away and back) so already-confirmed steps never replay their pop.
+  var freshCanvas = false;
   if (atPrevStepCanvas !== canvas) {
     atPrevStepCanvas = canvas;
     atPrevStepConfirmed = null;
+    freshCanvas = true;
   }
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
@@ -1507,6 +1509,30 @@ function atHydrateStepper(canvas) {
   var next = {};
   for (var j = 0; j < steps.length; j++) next[steps[j].key] = steps[j].badge === '✓';
   atPrevStepConfirmed = next;
+
+  // Handoff UX (doc Task 2): on the FIRST hydrate of a fresh pre-deploy
+  // canvas, gently pulse the active step (Weather) once so the user's eye
+  // lands on the first checklist action immediately after the CREATE TRIP
+  // mode flip. Never on re-hydrates (weather refresh, profile changes) and
+  // never on deployed trips. Reduced-motion users skip the animation.
+  if (freshCanvas && state === 'pre-deploy') {
+    try {
+      var reduceMotion = typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduceMotion) {
+        var activeStep = canvas.querySelector('.ha-step.active');
+        if (activeStep && activeStep.classList &&
+            !activeStep.classList.contains('rm-attention')) {
+          activeStep.classList.add('rm-attention');
+          activeStep.addEventListener('animationend', function (ev) {
+            if (ev.animationName === 'ha-step-attention') {
+              this.classList.remove('rm-attention');
+            }
+          }.bind(activeStep), { once: true });
+        }
+      }
+    } catch (_) { /* animation pulse is cosmetic — never break hydrate */ }
+  }
   atAlignDeployToStep(canvas);
 }
 
@@ -3807,6 +3833,7 @@ if (typeof window !== 'undefined') {
   // NEXT/confirm deploy button — hydrate + wire are exported so tests can
   // drive the state machine (REVIEW N WARNINGS → CONTINUE → START TRIP).
   window.atHydrateDeployBtn = atHydrateDeployBtn;
+  window.atHydrateStepper = atHydrateStepper;
   window.atWireDeployBtn = atWireDeployBtn;
   window.atComputeWeatherScore = atComputeWeatherScore;
   window.atGetDraftMonth = atGetDraftMonth;

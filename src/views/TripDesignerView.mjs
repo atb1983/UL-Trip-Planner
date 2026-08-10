@@ -858,11 +858,24 @@ var    TRIPDESIGNER_TEMPLATE =
               '<button type="button" class="td-sticky-pin" id="td-sticky-pin" aria-pressed="true" aria-label="Keep the Create Trip bar pinned" title="Keep the Create Trip bar pinned" data-i18n-aria-label="designer.sticky.pin" data-i18n-title="designer.sticky.pin">📌</button>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
+          '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">🚀 CREATE TRIP & START PREP</button>' +
+          '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next step: weather review & gear packing checklist</div>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
+        /* Pre-flight breadcrumbs: a compact 3-step indicator above the
+           Trip Summary card so the user sees the forward path (Plan →
+           Weather & Pack → Depart) before clicking CREATE TRIP. Labels are
+           i18n'd; the strip is purely informational (aria-hidden
+           decorations, visible text for sighted users). */
+        '<div class="td-prep-steps" id="td-prep-steps" aria-label="Trip preparation steps">' +
+          '<span class="td-prep-step done"><span class="td-prep-num" aria-hidden="true">1</span><span class="td-prep-lbl" data-i18n="designer.steps.plan">Plan</span></span>' +
+          '<span class="td-prep-arw" aria-hidden="true">→</span>' +
+          '<span class="td-prep-step active"><span class="td-prep-num" aria-hidden="true">2</span><span class="td-prep-lbl" data-i18n="designer.steps.prep">Weather &amp; Pack</span></span>' +
+          '<span class="td-prep-arw" aria-hidden="true">→</span>' +
+          '<span class="td-prep-step"><span class="td-prep-num" aria-hidden="true">3</span><span class="td-prep-lbl" data-i18n="designer.steps.depart">Depart</span></span>' +
+        '</div>' +
         /* Trip Summary, Conditions Preview + Trip Map Preview. The map
            card doubles as the route-details surface when a route is
            applied (saved-route mode) — no separate Route details card
@@ -1939,7 +1952,13 @@ function tdRenderSuggestedPresets(canvasEl) {
     homeOrigin = userLoc.locationName || userLoc.name || 'My Location';
   }
 
-  // Build and append each suggestion chip.
+  // Build and append each suggestion chip. When the chip was actually
+  // personalized from the user's history (top activity / saved routes /
+  // favourite places / personal crew / tuned duration), mark it with a
+  // small ✨ badge + tooltip so the user can tell a history-based
+  // suggestion from a generic archetype (handoff UX doc Task 4).
+  var personalized = !!(history && (history.topActivity || history.topCrew ||
+    (typeof history.avgDuration === 'number' && history.avgDuration > 0)));
   for (var i = 0; i < suggestions.length; i++) {
     var s = suggestions[i];
     var btn = document.createElement('button');
@@ -1957,6 +1976,23 @@ function tdRenderSuggestedPresets(canvasEl) {
     nameSpan.className = 'pn';
     nameSpan.textContent = s.name;
     btn.appendChild(nameSpan);
+
+    if (personalized) {
+      var badgeSpan = document.createElement('span');
+      badgeSpan.className = 'td-preset-sugg-badge';
+      badgeSpan.textContent = '✨';
+      badgeSpan.setAttribute('aria-hidden', 'true');
+      badgeSpan.title = tdResolveBadgeText('designer.preset.suggested.tip',
+        'Suggested based on your most frequent trip settings.');
+      btn.appendChild(badgeSpan);
+      // Screen-reader note (aria-hidden above means the ✨ glyph itself is
+      // skipped — this text carries the meaning).
+      var srNote = document.createElement('span');
+      srNote.className = 'td-preset-sugg-sr';
+      srNote.textContent = tdResolveBadgeText('designer.preset.suggested.sr',
+        'Suggested based on your most frequent trip settings');
+      btn.appendChild(srNote);
+    }
 
     var descSpan = document.createElement('span');
     descSpan.className = 'pd';
@@ -3094,7 +3130,7 @@ function tdWireHeader(canvasEl) {
         typeof window.globalShowToast === 'function') {
       try {
         var deployMsg = tdResolveBadgeText('designer.deploy.toast',
-          'Trip created! Opening your trip — {activity} in {origin}, {days}d')
+          'Trip saved! Review weather conditions and pack gear to get trail-ready — {activity} in {origin}, {days}d')
           .replace('{activity}', state.activity || 'Adventure')
           .replace('{origin}', state.origin || 'the wild')
           .replace('{days}', String(state.durationDays));
