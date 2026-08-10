@@ -1262,6 +1262,15 @@
     position: relative;
 }
 
+/* Stacking fix: .widget cards use backdrop-filter, which creates a stacking
+   context — the open ⋯ menu's own z-index cannot escape the card, so a later
+   sibling card would paint over the dropdown. WidgetActionMenu toggles this
+   class on the SLOT (the grid item) while the menu is open, lifting the whole
+   card above its siblings. Restored on close. */
+[data-widget].wam-open {
+    z-index: 100;
+}
+
 .wam-trigger {
     position: absolute;
     top: 2px;
