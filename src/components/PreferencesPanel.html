@@ -422,7 +422,11 @@
           window.globalLoadPreferencesContent();
         }
       }
-      if (window.globalShowToast) {
+      if (typeof window.globalCelebrateProUpgrade === 'function') {
+        // Celebration replaces the toast: gradient card + benefits +
+        // confetti. Deferred past the soft refresh above.
+        setTimeout(function () { window.globalCelebrateProUpgrade(); }, 120);
+      } else if (window.globalShowToast) {
         var tt2 = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
         window.globalShowToast(
           tt2('preferences.tier.switchedToPro', 'Switched to \u2b50 Pro mode.'),
@@ -1660,6 +1664,143 @@
       return true;
     };
 
+    // ── Pro upgrade celebration ──────────────────────────────────────────
+    // Basic → Pro switches used to be a one-line toast. This celebration
+    // (gradient card + Pro-benefits list + confetti) makes the upgrade feel
+    // earned and points the user at what Pro actually unlocked. Shared by
+    // the modal path, the inspector path, and __phase141DoUpsell. CSS is
+    // injected lazily on first use (same pattern as ensureGconfirmStyles).
+    var TIER_CELEBRATE_CSS =
+      '.tier-cel-overlay{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,0.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:tier-cel-fade .18s ease-out}'
+      + '.tier-cel-card{position:relative;width:min(440px,94vw);max-height:calc(100vh - 48px);overflow:auto;border-radius:22px;padding:30px 26px 24px;text-align:center;color:#fff;background:linear-gradient(160deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);border:1px solid rgba(167,139,250,0.35);box-shadow:0 24px 70px rgba(0,0,0,0.55),0 0 0 1px rgba(167,139,250,0.12),0 0 60px rgba(139,92,246,0.28);animation:tier-cel-pop .32s cubic-bezier(.2,.9,.3,1.2)}'
+      + '.tier-cel-badge{width:72px;height:72px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:34px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#f59e0b,#d97706 45%,#92400e);box-shadow:0 10px 26px rgba(245,158,11,0.45),inset 0 2px 6px rgba(255,255,255,0.35);animation:tier-cel-badge .5s cubic-bezier(.2,.9,.3,1.4)}'
+      + '.tier-cel-title{margin:0 0 6px;font-family:var(--font-heading,Outfit,system-ui,sans-serif);font-size:25px;font-weight:800;letter-spacing:.2px;background:linear-gradient(90deg,#fde68a,#f59e0b,#fbbf24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}'
+      + '.tier-cel-sub{margin:0 auto 18px;max-width:340px;font-size:13.5px;line-height:1.5;color:var(--text-secondary,#cbd5e1)}'
+      + '.tier-cel-benefits{margin:0 0 22px;padding:0;list-style:none;text-align:left}'
+      + '.tier-cel-benefit{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;margin:0 0 8px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);font-size:13.5px;line-height:1.45;color:rgba(255,255,255,0.92)}'
+      + '.tier-cel-benefit-ico{flex:0 0 auto;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);font-size:12px}'
+      + '.tier-cel-actions{display:flex;flex-direction:column;gap:10px}'
+      + '.tier-cel-btn{appearance:none;border:0;border-radius:12px;padding:13px 18px;font:inherit;font-size:14px;font-weight:700;letter-spacing:.3px;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;min-height:44px}'
+      + '.tier-cel-btn:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}'
+      + '.tier-cel-btn:hover{transform:translateY(-1px)}'
+      + '.tier-cel-primary{color:#fff;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 10px 24px rgba(16,185,129,0.35)}'
+      + '.tier-cel-primary:hover{box-shadow:0 14px 30px rgba(16,185,129,0.45)}'
+      + '.tier-cel-ghost{color:#e2e8f0;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14)}'
+      + '.tier-cel-ghost:hover{background:rgba(255,255,255,0.12)}'
+      + '@keyframes tier-cel-fade{from{opacity:0}to{opacity:1}}'
+      + '@keyframes tier-cel-pop{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}'
+      + '@keyframes tier-cel-badge{from{opacity:0;transform:scale(.4) rotate(-14deg)}to{opacity:1;transform:scale(1) rotate(0)}}'
+      + '@media (prefers-reduced-motion:reduce){.tier-cel-overlay,.tier-cel-card,.tier-cel-badge{animation:none}}';
+
+    var __tierCelebrateStylesInjected = false;
+    window.globalCelebrateProUpgrade = function () {
+      try {
+        var doc = (typeof window.globalGetActiveDocument === 'function') ? window.globalGetActiveDocument() : document;
+        // Stacking guard: never open a second celebration on top of one
+        // still on screen (rapid re-trigger after the soft refresh).
+        if (doc.querySelector('.tier-cel-overlay')) return;
+        // Confetti lives in the TOP window's #confetti-container; fire it
+        // there so it covers the whole app even when the active doc is an
+        // iframe (inspector) without that container. Fall back to local.
+        try {
+          var topWin = (typeof window.top === 'object' && window.top !== null && window.top !== window) ? window.top : null;
+          var cf = (topWin && typeof topWin.globalCreateConfetti === 'function')
+            ? topWin.globalCreateConfetti
+            : (typeof window.globalCreateConfetti === 'function' ? window.globalCreateConfetti : null);
+          if (cf) cf();
+        } catch (_) { /* cross-origin iframe — skip top-window confetti */ }
+        if (!__tierCelebrateStylesInjected) {
+          var styleEl = doc.createElement('style');
+          styleEl.setAttribute('data-tier-cel', 'v1');
+          styleEl.textContent = TIER_CELEBRATE_CSS;
+          doc.head.appendChild(styleEl);
+          __tierCelebrateStylesInjected = true;
+        }
+        var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+        var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+        var title = esc(t('preferences.tier.celebrate.title', 'Welcome to Pro mode \uD83D\uDC51'));
+        var sub = esc(t('preferences.tier.celebrate.subtitle', 'You just unlocked everything Trip Dialed has to offer.'));
+        var benefit1 = esc(t('preferences.tier.celebrate.benefit1', 'All extensions enabled \u2014 map, gear, and workspace plugins'));
+        var benefit2 = esc(t('preferences.tier.celebrate.benefit2', 'Smart alerts for storm windows and celestial events'));
+        var benefit3 = esc(t('preferences.tier.celebrate.benefit3', 'Curated trip inspiration and seasonal wildcards'));
+        var explore = esc(t('preferences.tier.celebrate.explore', 'Explore Pro features'));
+        var dismiss = esc(t('preferences.tier.celebrate.dismiss', 'Got it'));
+
+        var prevFocus = doc.activeElement || null;
+        var overlay = doc.createElement('div');
+        overlay.className = 'tier-cel-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-labelledby', 'tier-cel-title');
+        overlay.setAttribute('aria-describedby', 'tier-cel-sub');
+        overlay.innerHTML =
+          '<div class="tier-cel-card">'
+          + '<div class="tier-cel-badge" aria-hidden="true">\uD83D\uDC51</div>'
+          + '<h2 class="tier-cel-title" id="tier-cel-title">' + title + '</h2>'
+          + '<p class="tier-cel-sub" id="tier-cel-sub">' + sub + '</p>'
+          + '<ul class="tier-cel-benefits">'
+          +   '<li class="tier-cel-benefit"><span class="tier-cel-benefit-ico" aria-hidden="true">\u2713</span><span>' + benefit1 + '</span></li>'
+          +   '<li class="tier-cel-benefit"><span class="tier-cel-benefit-ico" aria-hidden="true">\u26A1</span><span>' + benefit2 + '</span></li>'
+          +   '<li class="tier-cel-benefit"><span class="tier-cel-benefit-ico" aria-hidden="true">\u2728</span><span>' + benefit3 + '</span></li>'
+          + '</ul>'
+          + '<div class="tier-cel-actions">'
+          +   '<button type="button" class="tier-cel-btn tier-cel-primary" id="tier-cel-explore">' + explore + '</button>'
+          +   '<button type="button" class="tier-cel-btn tier-cel-ghost" id="tier-cel-dismiss">' + dismiss + '</button>'
+          + '</div>'
+          + '</div>';
+        doc.body.appendChild(overlay);
+
+        var onKey = function (e) {
+          if (e.key === 'Escape' || e.keyCode === 27) { e.preventDefault(); close(); }
+        };
+        var close = function () {
+          try { doc.removeEventListener('keydown', onKey); } catch (_) {}
+          try { overlay.remove(); } catch (_) { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
+          try {
+            // The tier-switch button that had focus may have been destroyed
+            // by the soft refresh; fall back to the plugins nav / pref root.
+            var restoreTarget = null;
+            if (prevFocus && typeof prevFocus.focus === 'function' && prevFocus !== doc.body && !overlay.contains(prevFocus)) {
+              restoreTarget = prevFocus;
+            } else if (prevFocus && (!prevFocus.isConnected || overlay.contains(prevFocus))) {
+              restoreTarget = doc.querySelector('.pref-sidenav [data-section-target="sec-plugins"]') || doc.querySelector('[data-pref-main]');
+            }
+            if (restoreTarget && typeof restoreTarget.focus === 'function') restoreTarget.focus({ preventScroll: true });
+          } catch (_) {}
+        };
+        var exploreBtn = overlay.querySelector('#tier-cel-explore');
+        var dismissBtn = overlay.querySelector('#tier-cel-dismiss');
+        exploreBtn.addEventListener('click', function () {
+          close();
+          // Jump to the Plugins section (where the now-unlocked Pro
+          // extensions are listed). The nav link lives in the pref-root
+          // that was just soft-refreshed, so its handler is bound.
+          var link = doc.querySelector('.pref-sidenav [data-section-target="sec-plugins"]');
+          if (link && typeof link.click === 'function') link.click();
+        });
+        dismissBtn.addEventListener('click', close);
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+        doc.addEventListener('keydown', onKey);
+        overlay.tabIndex = -1;
+        // Focus the dialog, then re-assert a couple of times: the soft
+        // refresh that triggered the celebration may still be resolving
+        // (avatar/count fetches) and its own focus() reset could otherwise
+        // steal focus once it lands. No-ops once the overlay is dismissed.
+        var focusExplore = function () {
+          try {
+            if (!overlay.parentNode) return;
+            var ae = doc.activeElement;
+            if (!overlay.contains(ae)) exploreBtn.focus({ preventScroll: true });
+          } catch (_) {}
+        };
+        requestAnimationFrame(focusExplore);
+        setTimeout(focusExplore, 350);
+        setTimeout(focusExplore, 900);
+      } catch (e) {
+        console.error('[tier-cel] celebration failed:', e && e.message ? e.message : e);
+      }
+    };
+
     // Tier switcher wiring — called on initial mount AND after every soft
     // refresh. Re-queries the pref-root each time because soft refreshes
     // replace the element. Hover handlers use data-tier-active so the
@@ -1721,13 +1862,20 @@
               });
             }
 
-            // Toast feedback so the user gets immediate confirmation
-            // that the tier switch was applied (server sync is best-effort,
-            // but the localStorage + UI update is synchronous).
-            if (typeof globalShowToast === 'function') {
-              var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-              var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
-              globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+            // Feedback: upgrading to Pro gets a full celebration (gradient
+            // card + benefits + confetti); Basic keeps the simple toast.
+            // Deferred past the soft refresh so the celebration's focus
+            // target isn't stolen by the refresh's own focus reset.
+            if (newTier === 'pro') {
+              if (typeof window.globalCelebrateProUpgrade === 'function') {
+                setTimeout(function () { window.globalCelebrateProUpgrade(); }, 120);
+              } else if (typeof globalShowToast === 'function') {
+                var tPro = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+                globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Pro mode.'), 'success');
+              }
+            } else if (typeof globalShowToast === 'function') {
+              var tBasic = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+              globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
             }
             if (typeof window.globalApplyProBadgeToAvatars === 'function') {
               window.globalApplyProBadgeToAvatars();
@@ -6515,10 +6663,20 @@
             });
           }
 
-          if (typeof globalShowToast === 'function') {
-            var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-            var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
-            globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+          // Feedback: upgrading to Pro gets a full celebration (gradient
+          // card + benefits + confetti); Basic keeps the simple toast.
+          // Deferred past the in-place re-render so the celebration's focus
+          // target isn't stolen by the re-render's own focus handling.
+          if (newTier === 'pro') {
+            if (typeof window.globalCelebrateProUpgrade === 'function') {
+              setTimeout(function () { window.globalCelebrateProUpgrade(); }, 120);
+            } else if (typeof globalShowToast === 'function') {
+              var tPro = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+              globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Pro mode.'), 'success');
+            }
+          } else if (typeof globalShowToast === 'function') {
+            var tBasic = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+            globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
           }
           if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars();
           if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
