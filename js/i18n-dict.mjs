@@ -194,6 +194,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.tier.downgrade.desc': 'You have {n} enabled Pro extension(s): {names}. They will be disabled when you switch to Basic. You can re-enable them anytime if you upgrade to Pro again.',
     'preferences.tier.downgrade.confirm': 'Switch to Basic',
     'preferences.tier.downgrade.cancel': 'Keep Pro',
+    // Pro upgrade celebration (basic → pro switch) — shown instead of the
+    // plain toast so the upgrade feels earned and points at what Pro unlocks.
+    'preferences.tier.celebrate.title': 'Welcome to Pro mode 👑',
+    'preferences.tier.celebrate.subtitle': 'You just unlocked everything Trip Dialed has to offer.',
+    'preferences.tier.celebrate.benefit1': 'All extensions enabled — map, gear, and workspace plugins',
+    'preferences.tier.celebrate.benefit2': 'Smart alerts for storm windows and celestial events',
+    'preferences.tier.celebrate.benefit3': 'Curated trip inspiration and seasonal wildcards',
+    'preferences.tier.celebrate.explore': 'Explore Pro features',
+    'preferences.tier.celebrate.dismiss': 'Got it',
     // Phase 104 PR-N — geolocation prompt for home location. 12 new keys
     // (confirmation dialog + 5 toast variants + the tooltip update above).
     // Calibrated against the existing dashboard.* en voice (imperative,
@@ -1402,6 +1411,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.tier.downgrade.desc': 'Tienes {n} extensión(es) Pro habilitada(s): {names}. Se deshabilitarán al cambiar a Basic. Puedes volver a habilitarlas si vuelves a mejorar a Pro.',
     'preferences.tier.downgrade.confirm': 'Cambiar a Basic',
     'preferences.tier.downgrade.cancel': 'Mantener Pro',
+    // Celebración de la mejora a Pro (cambio de basic → pro) — se muestra en
+    // lugar del toast simple para que la mejora se sienta especial y muestre
+    // qué desbloquea Pro.
+    'preferences.tier.celebrate.title': '¡Bienvenido al modo Pro 👑!',
+    'preferences.tier.celebrate.subtitle': 'Acabas de desbloquear todo lo que Trip Dialed tiene para ofrecer.',
+    'preferences.tier.celebrate.benefit1': 'Todas las extensiones activadas — plugins de mapa, equipo y espacio de trabajo',
+    'preferences.tier.celebrate.benefit2': 'Alertas inteligentes de ventanas de tormenta y eventos celestes',
+    'preferences.tier.celebrate.benefit3': 'Inspiración de viajes curada y comodines estacionales',
+    'preferences.tier.celebrate.explore': 'Explorar funciones Pro',
+    'preferences.tier.celebrate.dismiss': 'Entendido',
     // Spanish translations of the 12 Phase 104 PR-N keys above.
     // Calibrated against the existing dashboard.* es voice (informal tú,
     // same formal \u00bf\u00bf construction used in the auth pages' i18n helper).

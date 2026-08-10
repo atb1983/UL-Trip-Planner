@@ -444,6 +444,7 @@
       "__resolveAvatarUrl",
       "getCondensedMarkup",
       "getMarkup",
+      "globalCelebrateProUpgrade",
       "globalGetNotificationPrefs",
       "globalHighlightApiKeyCard",
       "globalLoadPreferencesContent",
