@@ -36,9 +36,9 @@ function buildMockSlot() {
       }
       return null;
     },
-    // Mount now updates all matching binds (count pill + hero badge +
-    // first-event name in both mini-preview and hero) via querySelectorAll.
-    // Without this, the mount crashes on the mock slot (pre-existing).
+    // Mount now updates all matching binds (hero count badge + first-event
+    // name in both mini-preview and hero) via querySelectorAll. Without
+    // this, the mount crashes on the mock slot (pre-existing).
     querySelectorAll(sel) {
       if (sel === '[data-bind="ne-count"]' || sel === '[data-bind="ne-first-event"]') {
         return [{ textContent: '' }];

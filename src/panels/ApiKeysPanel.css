@@ -206,6 +206,10 @@
   flex: 1 1 auto;
   min-height: 42px;
   box-sizing: border-box;
+  /* margin: 0 — neutralize the legacy unscoped `_forms.css`
+     input, select, button { margin-top: 10px } leak (AGENTS.md §4.5/§5.2
+     pattern) which otherwise pushes the field down inside its wrap. */
+  margin: 0;
   padding: 10px 0;
   border: 0;
   outline: 0;
@@ -275,7 +279,12 @@
 .api-cfg-actions {
   display: flex;
   align-items: center;
-  /* TODO list: keep Verify / Copy / Get-key on ONE row, vertically centered. */
+  /* TODO list: keep Verify / Copy / Get-key on ONE row, vertically centered.
+     The inspector sheet is 480px wide, which sits INSIDE the old 520px
+     mobile breakpoint — a wrap there pushed “＋ Get key” onto a second
+     line on every desktop. The row now only wraps at the extra-narrow
+     380px fallback (see below); at 480px the three compact buttons fit
+     on one line even with long translated labels. */
   flex-wrap: nowrap;
   gap: 6px;
 }
@@ -292,6 +301,7 @@
   gap: 5px;
   flex: 0 0 auto;
   width: fit-content; /* belt-and-braces vs the legacy global button{width:100%} */
+  margin: 0; /* neutralize the legacy unscoped `_forms.css` button { margin-top: 25px } leak (AGENTS.md §4.5/§5.2 pattern) */
   min-height: 30px;
   padding: 5px 10px;
   border-radius: var(--radius-sm, 8px);
@@ -420,10 +430,6 @@
     border-bottom-right-radius: var(--radius-sm, 8px);
   }
 
-  .api-cfg-actions {
-    flex-wrap: wrap;
-  }
-
   .api-cfg-btn {
     min-height: 36px;
     padding: 7px 10px;
@@ -432,6 +438,13 @@
 }
 
 @media (max-width: 380px) {
+  /* Extra-narrow fallback: only below 380px may the actions wrap (tiny
+     phones with long translated labels). At 480px inspector width the
+     row stays on one line — see the .api-cfg-actions comment above. */
+  .api-cfg-actions {
+    flex-wrap: wrap;
+  }
+
   .api-cfg-card {
     padding-inline: 8px;
   }

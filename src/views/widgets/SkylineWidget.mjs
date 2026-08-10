@@ -87,119 +87,33 @@
     return Math.sin(Math.PI * (t - riseM) / (setM - riseM));
   }
 
-  // ── Simple moon-phase approximation (0=new, 0.5=full) ──
-  function _approxMoonPhase(date) {
-    // Known new moon: Jan 6, 2000 (JD 2451549.5)
-    var knownNewMoon = new Date(Date.UTC(2000, 0, 6, 18, 14)).getTime();
-    var synMonth = 29.53058867 * 86400000;
-    var diff = date.getTime() - knownNewMoon;
-    var age = ((diff % synMonth) + synMonth) % synMonth;
-    var frac = age / synMonth;
-    var illum = Math.round((1 - Math.cos(2 * Math.PI * frac)) / 2 * 100);
-    var name = 'New Moon';
-    if (frac < 0.125) name = 'New Moon';
-    else if (frac < 0.25) name = 'Waxing Crescent';
-    else if (frac < 0.375) name = 'First Quarter';
-    else if (frac < 0.5) name = 'Waxing Gibbous';
-    else if (frac < 0.625) name = 'Full Moon';
-    else if (frac < 0.75) name = 'Waning Gibbous';
-    else if (frac < 0.875) name = 'Last Quarter';
-    else name = 'Waning Crescent';
-    return { name: name, illum: illum, frac: frac };
-  }
-
   function _readSkyData() {
-    var out = {
-      sunrise: '—',
-      sunset: '—',
-      solarNoon: '—',
-      daylightHrs: '—',
+    // Single source of truth: window.SkyDataService (index-shell loads it in
+    // the services module block). The widget no longer owns any sky
+    // computation — it reads the same canonical payload as SkytimePanel, so
+    // the collapsed and expanded views always agree — even with no home
+    // location (the service falls back to lat-40 astronomical math).
+    var svc = (typeof window !== 'undefined' && window.SkyDataService) || null;
+    if (svc && typeof svc.readSkyData === 'function') {
+      return svc.readSkyData();
+    }
+    // Defensive boot-contract guard (partial shell / widget sandbox).
+    var st = _approxSunTimes(40, new Date());
+    var diffMins = st.sunsetMinutes - st.sunriseMinutes;
+    if (diffMins < 0) diffMins += 24 * 60;
+    var hrs = Math.floor(diffMins / 60);
+    var mins = Math.round(diffMins % 60);
+    return {
+      sunrise: _fmtMinutes(st.sunriseMinutes),
+      sunset: _fmtMinutes(st.sunsetMinutes),
+      solarNoon: _fmtMinutes(Math.round((st.sunriseMinutes + st.sunsetMinutes) / 2)),
+      daylightHrs: hrs + 'h ' + (mins < 10 ? '0' : '') + mins + 'm',
       moonPhase: '—',
       moonEmoji: '🌙',
       moonIllum: 0,
       moonrise: '—',
       moonset: '—'
     };
-
-    try {
-      if (typeof window !== 'undefined') {
-        var svc = window.AstroEventsService;
-        if (svc && typeof svc.getSunTimes === 'function') {
-          var times = svc.getSunTimes();
-          if (times) {
-            if (times.sunrise) out.sunrise = times.sunrise;
-            if (times.sunset) out.sunset = times.sunset;
-            if (times.solarNoon) out.solarNoon = times.solarNoon;
-            if (times.moonPhase) out.moonPhase = times.moonPhase;
-            if (typeof times.moonIllum === 'number') out.moonIllum = times.moonIllum;
-            if (times.moonrise) out.moonrise = times.moonrise;
-            if (times.moonset) out.moonset = times.moonset;
-          }
-        }
-      }
-    } catch (_) {}
-
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_astro_events_v3');
-      if (raw) {
-        var data = JSON.parse(raw);
-        if (data) {
-          if (data.sunrise) out.sunrise = data.sunrise;
-          if (data.sunset) out.sunset = data.sunset;
-          if (data.moonPhase) out.moonPhase = data.moonPhase;
-          if (typeof data.moonIllum === 'number') out.moonIllum = data.moonIllum;
-          if (data.moonrise) out.moonrise = data.moonrise;
-          if (data.moonset) out.moonset = data.moonset;
-        }
-      }
-    } catch (_) {}
-
-    // ── Fallback: compute sun times from home location (no API needed) ──
-    if (out.sunrise === '—' && typeof window !== 'undefined' && window.globalLocationStore) {
-      try {
-        var home = window.globalLocationStore.getHomeLocationFlat();
-        if (home && typeof home.lat === 'number') {
-          var st = _approxSunTimes(home.lat, new Date());
-          if (st.sunriseMinutes != null && st.sunsetMinutes != null) {
-            out.sunrise = _fmtMinutes(st.sunriseMinutes);
-            out.sunset = _fmtMinutes(st.sunsetMinutes);
-            var noonMins = Math.round((st.sunriseMinutes + st.sunsetMinutes) / 2);
-            out.solarNoon = _fmtMinutes(noonMins);
-            var diffMins = st.sunsetMinutes - st.sunriseMinutes;
-            if (diffMins < 0) diffMins += 24 * 60;
-            var hrs = Math.floor(diffMins / 60);
-            var mins = Math.round(diffMins % 60);
-            out.daylightHrs = hrs + 'h ' + (mins < 10 ? '0' : '') + mins + 'm';
-          }
-          // Moon phase from simple sine approximation
-          var phase = _approxMoonPhase(new Date());
-          out.moonPhase = phase.name;
-          out.moonIllum = phase.illum;
-          // Rough moonrise/moonset: new moon rises ~sunrise, full moon rises ~sunset
-          var moonLag = (phase.frac * 24 * 60); // minutes after sunrise the moon rises (0 at new, 720 at full)
-          var riseMins = st.sunriseMinutes + moonLag;
-          var setMins = riseMins + 12 * 60; // moon is up ~12 hours
-          if (riseMins >= 24 * 60) riseMins -= 24 * 60;
-          if (setMins >= 24 * 60) setMins -= 24 * 60;
-          out.moonrise = _fmtMinutes(riseMins);
-          out.moonset = _fmtMinutes(setMins);
-        }
-      } catch (_) {}
-    }
-
-    // Moon emoji from phase name
-    var phaseLower = (out.moonPhase || '').toLowerCase();
-    if (phaseLower.indexOf('new') !== -1) out.moonEmoji = '🌑';
-    else if (phaseLower.indexOf('waxing crescent') !== -1) out.moonEmoji = '🌒';
-    else if (phaseLower.indexOf('first quarter') !== -1) out.moonEmoji = '🌓';
-    else if (phaseLower.indexOf('waxing gibbous') !== -1) out.moonEmoji = '🌔';
-    else if (phaseLower.indexOf('full') !== -1) out.moonEmoji = '🌕';
-    else if (phaseLower.indexOf('waning gibbous') !== -1) out.moonEmoji = '🌖';
-    else if (phaseLower.indexOf('last quarter') !== -1 || phaseLower.indexOf('third quarter') !== -1) out.moonEmoji = '🌗';
-    else if (phaseLower.indexOf('waning crescent') !== -1) out.moonEmoji = '🌘';
-    else out.moonEmoji = '🌙';
-
-    return out;
   }
 
   // ── Integrated sun + moon elevation chart ──────────────────────

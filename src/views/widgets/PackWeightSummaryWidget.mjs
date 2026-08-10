@@ -133,9 +133,12 @@
       metaHtml: '<span class="w-meta accent">' + _fmtKg(baseWt) + '</span>'
     });
 
+    // miniPreview must be a DIRECT child of the .widget wrapper — the
+    // registry hides every other direct child in mini mode, so wrapping it
+    // inside .pw-root made the collapsed card blank.
     var html = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="pw-root">' + h + miniPreview + bodyHtml + '</div>',
+        h + miniPreview + '<div class="pw-root">' + bodyHtml + '</div>',
         'pack-weight-summary-widget',
         { labelledBy: 'pack-weight-widget-title' }
       );

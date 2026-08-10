@@ -109,6 +109,7 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
+    PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
   };
   const sb = {
     console: console,
@@ -170,6 +171,50 @@ async function runTests() {
     t.assert(bd.indexOf('Model adjustment') !== -1, 'renders Model adjustment row');
     t.assert(bd.indexOf('Model adjustment</span> <span class="sv">') !== -1, 'label and value are separated by a space');
     t.assert(bd.indexOf('</span><span class="sv">-') === -1, 'no run-on label/value pairs');
+  });
+
+  await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      pluginKeyAvailability: { computeStatus: function () { return { available: false }; } }
+    });
+    sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Demo data',
+      'badge reads Demo data when the weather key is missing');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('API key') !== -1,
+      'advice steers the user to add an API key');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
+      'demo score still shown behind the honest badge');
+  });
+
+  await tester.group('demo/API-key strategy: no live data without key status → Limited data', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
+    sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] === 'Limited data',
+      'badge reads Limited data when no live weather is available');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') !== -1,
+      'advice calls the score a preview instead of grade copy');
+  });
+
+  await tester.group('demo/API-key strategy: live weather keeps the grade badge', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
+    sb.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () { return { current: { wind: 8, temp: 20, rain: 5, uvi: 2 } }; }
+    };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
+      'live weather keeps the grade badge (not Demo data)');
   });
 
   await tester.group('unmount clears the slot', (t) => {

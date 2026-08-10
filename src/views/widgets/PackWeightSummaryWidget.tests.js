@@ -1,0 +1,173 @@
+/**
+ * PackWeightSummaryWidget.tests.js — dashboard pack weight summary tests.
+ *
+ * Coverage:
+ *   1. Static source check (no imports, window attach, registry register).
+ *   2. Mount renders the card + a collapsed (mini) preview.
+ *   3. Collapse contract: the mini preview is a DIRECT child of the .widget
+ *      wrapper (registry hides every other direct child in mini mode — the
+ *      card rendered blank when collapsed because the preview was wrapped
+ *      inside .pw-root).
+ *   4. Weights: carry / worn / consumables sum + base weight badge.
+ *   5. No items → shows '-- kg' without crashing.
+ *   6. Unmount clears slot.
+ *
+ * Run:    node src/views/widgets/PackWeightSummaryWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PackWeightSummaryWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  const slot = {
+    _innerHTML: '',
+    _textByFingerprint: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    querySelector() { return null; },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const storage = opts.storage || {};
+  const lastApiResult = opts.lastApiResult || null;
+  const win = {
+    localStorage: {
+      getItem(k) { return storage[k] || null; },
+      setItem() {},
+      removeItem() {},
+    },
+    lastApiResult: lastApiResult,
+    console: console,
+    BaseWidget: {
+      header: function (emoji, title, meta, opts2) {
+        opts2 = opts2 || {};
+        const metaHtml = opts2.metaHtml || (meta ? '<span class="w-meta">' + meta + '</span>' : '');
+        return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span>' + metaHtml + '</div>';
+      },
+      container: function (body, extraClass, opts3) {
+        opts3 = opts3 || {};
+        return '<div class="widget ' + (extraClass || '') + '" role="' + (opts3.role || 'region') + '" aria-labelledby="' + (opts3.labelledBy || '') + '">' + body + '</div>';
+      },
+    },
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {},
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('PackWeightSummaryWidget.mjs: static source check', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
+    t.assert(/window\.mountPackWeightSummaryWidget\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountPackWeightSummaryWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('PackWeightSummary'/.test(mjsSrc), 'registry registration');
+  });
+
+  await tester.group('mount renders card with collapsed preview', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryWidget(slot);
+    t.assert(slot._innerHTML.indexOf('pack-weight-summary-widget') !== -1, 'renders widget card');
+    t.assert(slot._innerHTML.indexOf('Pack Weight') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('pw-row') !== -1, 'renders breakdown rows');
+    t.assert(slot._innerHTML.indexOf('pw-scale') !== -1, 'renders UL target scale');
+  });
+
+  await tester.group('collapse contract: mini preview is a direct child of .widget', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryWidget(slot);
+    // The registry keeps only .w-h + .widget-mini-preview direct children in
+    // mini mode; the preview must appear BEFORE the .pw-root body wrapper in
+    // the rendered HTML (it used to be wrapped inside and went blank).
+    t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
+      && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="pw-root"'),
+      'collapsed preview is a direct child of .widget (blank-mini regression)');
+  });
+
+  await tester.group('weights sum carry / worn / consumables', (t) => {
+    const lastApiResult = {
+      totalList: [
+        { name: 'Tent', weight: 1200, weightType: 'carry' },
+        { name: 'Jacket', weight: 400, weightType: 'worn' },
+        { name: 'Fuel', weight: 300, weightType: 'consumable' },
+      ],
+      getPackedItems: function () { return { Tent: true, Jacket: true, Fuel: true }; },
+    };
+    const sb = buildSandbox({ lastApiResult: lastApiResult });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryWidget(slot);
+    t.assert(slot._innerHTML.indexOf('1.9 kg') !== -1, 'total base weight 1.9 kg (1200+400+300 g)');
+    t.assert(slot._innerHTML.indexOf('1.2 kg') !== -1, 'carry row shows 1.2 kg');
+  });
+
+  await tester.group('no items shows dash weight without crashing', (t) => {
+    const sb = buildSandbox({ lastApiResult: null });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryWidget(slot);
+    t.assert(slot._innerHTML.length > 0, 'mount did not throw');
+    t.assert(slot._innerHTML.indexOf('0.0 kg') !== -1, 'shows 0.0 kg when no gear data');
+  });
+
+  await tester.group('unmount clears slot', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPackWeightSummaryWidget(slot);
+    t.assert(slot._innerHTML.length > 0, 'precondition: mounted');
+    sb.sandbox.window.unmountPackWeightSummaryWidget(slot);
+    t.assert(slot._innerHTML === '', 'slot cleared after unmount');
+  });
+
+  return tester.report();
+}
+
+runTests().then((ok) => { process.exitCode = ok ? 0 : 1; });

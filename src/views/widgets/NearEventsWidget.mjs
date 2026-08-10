@@ -78,7 +78,6 @@
     + '@keyframes ne-mini-moon{50%{transform:translateY(-1px);box-shadow:0 0 10px rgba(6,182,212,0.35)}}'
     + '@keyframes ne-mini-planet{50%{transform:rotate(4deg);box-shadow:0 0 10px rgba(59,130,246,0.35)}}'
     + '@keyframes ne-mini-season{50%{transform:translateY(-1px)}}'
-    + '.ne-mini-count{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
     + '.ne-mini-first{font-size:10px;color:var(--text-secondary,#94a3b8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}'
     // Reduced-motion: keep the event cue static when requested.
     // Hero animation reflects the NEAREST event (data-mode set at mount):
@@ -191,9 +190,12 @@
     });
     return '<style>' + NE_CSS + '</style>' + window.BaseWidget.container(
       h +
+      // Collapsed (mini) preview is a teaser for the LEADING event only —
+      // the total "events ahead" count lives in the expanded hero where it
+      // carries its "events ahead" label (user report: the bare number
+      // rendered as "52Total Solar Eclipse" and read as one phrase).
       '<div class="widget-mini-preview ne-mini">' +
         '<span class="ne-mini-visual" data-bind="ne-mini-visual" data-mode="default" aria-hidden="true">🔭</span>' +
-        '<span class="ne-mini-count" data-bind="ne-count">0</span>' +
         '<span class="ne-mini-first" data-bind="ne-first-event">--</span>' +
       '</div>' +
       '<div class="ne-hero" data-mode="default">' +

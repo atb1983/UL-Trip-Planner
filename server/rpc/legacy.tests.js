@@ -26,6 +26,10 @@ const { CREW_METHODS } = require('./crew');
 const { FAVOURITE_METHODS } = require('./favourites');
 const { TRIP_STATE_METHODS } = require('./trip-state');
 const { GEAR_LOGIC_METHODS } = require('./gear-logic');
+// PR-A8 — astro domain handler (getLunarForecastData migrated out of the
+// legacy bridge) participates in the completeness gate like every other
+// domain handler.
+const { ASTRO_METHODS } = require('./astro');
 const {
   LEGACY_RPC_INVENTORY,
   LEGACY_RPC_METHODS,
@@ -41,6 +45,7 @@ async function run() {
     ...FAVOURITE_METHODS,
     ...TRIP_STATE_METHODS,
     ...GEAR_LOGIC_METHODS,
+    ...ASTRO_METHODS,
   ]);
 
   const allowlist = new Set(Object.keys(rpcSchemas));

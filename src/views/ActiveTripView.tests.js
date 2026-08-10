@@ -420,6 +420,112 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'header weather icon populated');
 });
 
+// ─── Group 4-B: hero weather block — rich mockup .trip-weather port ──────────
+// The hero weather element is now the rich block (condition icon + hi/lo
+// temps + one-line summary + warning chips). Assert the template structure
+// AND that live data from __tdWeatherService drives temp/lo/desc/chips.
+
+tester.group('Group 4-B — hero weather block hydrates live data + warning chips', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mt. Whitney, CA',
+    intensity: 'mod',
+    forecastSource: 'live',
+  }));
+  // Live weather seam — same shape __tdWeatherService.getWeatherData
+  // returns (current.temp / feel / wind / uvi / rain / condition + daily low).
+  sandboxWindow.__tdWeatherService = {
+    getWeatherData: function () {
+      return {
+        current: { temp: 18, feel: '14°C', wind: 32, uvi: 9, rain: 5, condition: 'Clouds' },
+        daily: [{ tempMin: -2 }],
+      };
+    },
+  };
+  const writesByBinding = {};
+  const bySel = {};
+  const elementById = {};
+  // Cached selector stub so the #at-hero-wx-warn innerHTML write can be
+  // asserted (Group 4 returns a fresh stub per query, losing the write).
+  function makeSelectorStub(sel) {
+    if (!bySel[sel]) {
+      bySel[sel] = {
+        _sel: sel,
+        set textContent(v) { writesByBinding[sel] = v; },
+        get textContent() { return writesByBinding[sel] || ''; },
+        innerHTML: '', value: '', disabled: false,
+        classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+        addEventListener: function () {},
+        querySelectorAll: function () { return []; },
+      };
+    }
+    return bySel[sel];
+  }
+  function getElementById(id) {
+    if (!elementById[id]) {
+      elementById[id] = {
+        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
+        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+        addEventListener: function () {},
+        querySelector: makeSelectorStub,
+        querySelectorAll: function () { return []; },
+      };
+    }
+    return elementById[id];
+  }
+  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {} };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  const canvas = sandbox.document.getElementById('shell-canvas-fake');
+
+  // Template structure: the hero weather element is the rich block.
+  const hero = sandbox.window.AT_HERO_TEMPLATE;
+  tester.assertContains(hero, 'wx-ico', 'hero weather block has the condition icon slot');
+  tester.assertContains(hero, 'wx-temp', 'hero weather block has the big temp line');
+  tester.assertContains(hero, 'data-bind="at-header-wx-lo"', 'hero weather block has the low-temp binding');
+  tester.assertContains(hero, 'data-bind="at-header-wx-desc"', 'hero weather block has the summary binding');
+  tester.assertContains(hero, 'id="at-hero-wx-warn"', 'hero weather block has the warning-chip container');
+
+  sandbox.window.atHydrateHeaderFromDraft(canvas);
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-temp"]'] || '', '18', 'live high temp hydrated');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'wind 32 km/h', 'summary includes wind');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-desc"]'] || '', 'feels 14°C', 'summary includes feels-like');
+  tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
+  const warnHtml = bySel['#at-hero-wx-warn'] ? bySel['#at-hero-wx-warn'].innerHTML : '';
+  tester.assertContains(warnHtml, 'Wind', 'wind chip rendered from live wind>=30');
+  tester.assertContains(warnHtml, 'UV', 'UV chip rendered from live uvi>=8');
+  tester.assertContains(warnHtml, 'at-trip-wx-chip high', 'wind chip uses the high-severity chip class');
+  tester.assert(!/Rain/.test(warnHtml), 'no rain chip when live rain is below threshold');
+});
+
+// ─── Group 4-C: hero weather block CSS contract (mockup .trip-weather port) ──
+
+tester.group('Group 4-C — hero weather block + score ring CSS contract', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  // The block mirrors the mockup .trip-weather styles (gradient surface,
+  // icon + main column, big Sora temp, lo sub-temp, summary, chip row).
+  tester.assert(/\.ha-wx \{/.test(cssSrc) && /border-radius: 14px;/.test(cssSrc),
+    '.ha-wx is the rich rounded weather block');
+  tester.assert(/\.ha-wx \.wx-ico \{[\s\S]*?font-size: 40px;/.test(cssSrc),
+    'weather icon is the mockup-sized 40px glyph');
+  tester.assert(/\.ha-wx \.wx-temp \{[\s\S]*?font-size: 26px;/.test(cssSrc),
+    'big temp line matches the mockup size');
+  tester.assert(/\.ha-wx \.wx-temp \.lo \{[\s\S]*?font-size: 14px;/.test(cssSrc),
+    'low temp is the smaller sub-temp');
+  tester.assert(/\.ha-wx \.wx-desc \{[\s\S]*?white-space: nowrap;/.test(cssSrc),
+    'summary line stays on one line');
+  tester.assert(/\.ha-wx \.wx-warn \{[\s\S]*?display: flex;/.test(cssSrc),
+    'warning chips render in a flex row');
+  // The score ring stretches to the weather block height and stays round.
+  tester.assert(/\.ha-score \{[\s\S]*?align-self: stretch;[\s\S]*?aspect-ratio: 1;/.test(cssSrc),
+    'score ring stretches to the weather block height');
+  tester.assert(/\.ha-score-val \{[\s\S]*?font-size: 18px;/.test(cssSrc),
+    'score value scales up with the ring');
+  // Row 1 wraps on narrower canvases so the wide block never overflows.
+  tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
+    'hero row 1 wraps at the ≤1080 breakpoint');
+});
+
 // ─── Group 4-B: hero stat badges hydrated from draft (distance/duration) ────
 
 tester.group('Group 4-B — atHydrateHeaderFromDraft populates + hides hero stat badges', function () {
@@ -1741,6 +1847,17 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
     '.deploy-btn neutralizes the legacy margin-top:25px button push');
   tester.assert(/\.ha-deploy-row \{[\s\S]*?align-items: center;/.test(cssSrc),
     '.ha-deploy-row vertically centers the CTA');
+  // User request: the deploy CTA sits UNDER the active stepper step at the
+  // SAME width — .ha-deploy-row mirrors the stepper track (5×1fr step
+  // columns + 4×14px arrow spacers, 2px gaps) and JS places the button at
+  // grid-column index*2+1 via atAlignDeployToStep.
+  tester.assert(/\.ha-deploy-row \{[\s\S]*?display: grid;[\s\S]*?grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr 14px 1fr;/.test(cssSrc),
+    '.ha-deploy-row mirrors the 5-step stepper track as a grid (under-step alignment)');
+  tester.assert(/\.ha-deploy-row \.deploy-btn \{[\s\S]*?width: 100%;[\s\S]*?min-width: 0;/.test(cssSrc),
+    'deploy button fills its grid column = same width as the active step');
+  tester.assert(/atAlignDeployToStep/.test(fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8'))
+    && /btn\.style\.gridColumn = String\(activeIdx \* 2 \+ 1\)/.test(fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8')),
+    'atAlignDeployToStep maps the active step index to grid-column index*2+1');
   // User request: the "Active Trip" canvas title is left-aligned.
   tester.assert(/\.at-canvas-title \{[\s\S]*?text-align: left;/.test(cssSrc),
     '.at-canvas-title is left-aligned');

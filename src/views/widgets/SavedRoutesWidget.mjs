@@ -118,8 +118,17 @@
 
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('🗺️', 'Routes', null, { titleId: 'saved-routes-widget-title', i18nKey: 'widget.title.savedRoutes' });
+    // Collapse preview must be a DIRECT child of the .widget wrapper (the
+    // registry hides every other direct child in mini mode — the empty
+    // state was blank when collapsed because it shipped no preview at all).
+    var miniPreview = '<div class="widget-mini-preview sr-mini-preview">' +
+      '<div class="sr-mp-ico" aria-hidden="true">🗺️</div>' +
+      '<div><div class="sr-mp-count">0 routes</div>' +
+      '<div class="sr-mp-sub">Create your first route</div></div>' +
+    '</div>';
     return '<style>' + SR_CSS + '</style>' + window.BaseWidget.container(
-      '<div class="sr-widget-root">' + h +
+      h + miniPreview +
+      '<div class="sr-widget-root">' +
         '<div class="sr-empty-body">' +
           '<div class="sr-empty-ico" aria-hidden="true">🌍</div>' +
           '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No routes yet. Create your first route to see it here.</p>' +
@@ -150,8 +159,11 @@
 
     var viewAll = '<button type="button" class="sr-view-all" id="sr-view-all" data-i18n="widget.savedRoutes.viewAll">View all routes →</button>';
 
+    // miniPreview is a DIRECT child of the .widget wrapper (registry keeps
+    // header + preview in mini mode); the verbose body stays inside
+    // .sr-widget-root so collapse hides only the summary/cards/footer.
     return '<style>' + SR_CSS + '</style>' + window.BaseWidget.container(
-      '<div class="sr-widget-root">' + h + miniPreview + '<div class="sr-w-body">' + summaryStrip + cardsHtml + viewAll + '</div></div>',
+      h + miniPreview + '<div class="sr-widget-root"><div class="sr-w-body">' + summaryStrip + cardsHtml + viewAll + '</div></div>',
       null,
       { labelledBy: 'saved-routes-widget-title' }
     );

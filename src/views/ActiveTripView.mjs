@@ -65,14 +65,21 @@ function atSaveConfirmState() {
 // flat roadmap chips icon+label+badge (Row 3). No card body, no CTA buttons.
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
-  <!-- Row 1: Icon + Title + Weather pill + Chips + Score ring + Menu -->
+  <!-- Row 1: Icon + Title + Weather block + Chips + Score ring + Menu -->
   <div class="ha-row1">
     <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
     <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
     <div class="ha-spacer"></div>
+    <!-- Rich weather block (mockup .trip-weather port): condition icon +
+         hi/lo temps + summary line + warning chips. Hydrated by
+         atHydrateHeroWeather; click opens the weather briefing. -->
     <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
-      <span aria-hidden="true" data-bind="at-header-wx-icon">☀️</span>
-      <span class="ha-wx-temp"><span data-bind="at-header-wx-temp">--</span>°</span>
+      <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">⛅</span></div>
+      <div class="wx-main">
+        <div class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°C <span class="lo">/ <span data-bind="at-header-wx-lo">--</span>°C</span></div>
+        <div class="wx-desc" data-bind="at-header-wx-desc">Loading weather…</div>
+        <div class="wx-warn" id="at-hero-wx-warn"></div>
+      </div>
     </div>
     <span class="ha-badge live"><span class="dot"></span> Live</span>
     <span class="ha-badge" data-bind="at-hero-chip-day">⏱ Day --</span>
@@ -1485,6 +1492,28 @@ function atHydrateStepper(canvas) {
   var next = {};
   for (var j = 0; j < steps.length; j++) next[steps[j].key] = steps[j].badge === '✓';
   atPrevStepConfirmed = next;
+  atAlignDeployToStep(canvas);
+}
+
+/** Align the deploy CTA under the ACTIVE stepper step at the same width.
+ *  .ha-deploy-row is a grid mirroring the stepper track (5 equal 1fr step
+ *  columns + 4×14px arrow spacers, 2px gaps) — the active .ha-step index
+ *  maps to grid-column index*2+1, so the button is exactly as wide as the
+ *  step it sits under (user request). Falls back to column 1 when no step
+ *  is active (defensive) and is a no-op on the wrapped mobile layout. */
+function atAlignDeployToStep(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-deploy-btn');
+  // style guard: test sandbox stubs have no .style (real DOM always does).
+  if (!btn || !btn.style) return;
+  var stepper = canvas.querySelector('#at-rm-stepper');
+  if (!stepper) return;
+  var steps = stepper.querySelectorAll('.ha-step[data-rm-step]');
+  var activeIdx = 0;
+  for (var i = 0; i < steps.length; i++) {
+    if (steps[i].classList && steps[i].classList.contains('active')) { activeIdx = i; break; }
+  }
+  btn.style.gridColumn = String(activeIdx * 2 + 1);
 }
 
 // ── Mission stepper: wire rm-step click handlers ────────────────────
@@ -1593,6 +1622,9 @@ function atHydrateDeployBtn(canvas) {
       btn.setAttribute('aria-label', 'Start the trip');
     }
   }
+  // Keep the CTA aligned under the active stepper step (same width) even
+  // when this hydrate is called standalone (window.atHydrateDeployBtn).
+  atAlignDeployToStep(canvas);
 }
 
 function atWireDeployBtn(canvas) {
@@ -2813,16 +2845,14 @@ function atHydrateHeaderFromDraft(canvas) {
       if (draft.intensity) pieces.push('⚡ ' + draft.intensity);
       subEl.textContent = pieces.join('  ·  ') || 'Trip deployed · awaiting Day 0';
     }
-    // ── Header weather block ────────────────────────────────────────
-    var intensity = draft.intensity || 'mod';
-    var temp = atDeriveTemp(intensity);
-    var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
-    atSetBind(canvas, 'at-header-wx-icon', wxIcons[intensity] || '⛅');
-    atSetBind(canvas, 'at-header-wx-temp', temp);
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
     if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';
   }
+  // Rich hero weather block (condition icon + hi/lo temps + summary +
+  // warning chips). Uses live weather when available; falls back to the
+  // intensity heuristic otherwise.
+  atHydrateHeroWeather(canvas, draft);
   // Hero row-2 stat badges: distance · duration · elevation. Each badge is
   // shown ONLY when the draft carries a real value (no empty "--" pills);
   // values reuse the designer's canonical formatters (tdFormatDuration /
@@ -2835,6 +2865,164 @@ function atHydrateHeaderFromDraft(canvas) {
         : String(draft.durationDays) + 'd')
     : '');
   atHydrateHeroStat(canvas, 'elevation', ''); // no draft field today — hidden until route data lands
+}
+
+/**
+ * Hero weather block hydration (mockup .trip-weather port).
+ *
+ * Renders the rich trip-weather block in the hero row: a condition icon,
+ * hi/lo temps, a one-line summary ("Partly cloudy · feels 14°C · wind
+ * 32 km/h") and warning chips (🚩 Wind / ❄️ Cold / ☀️ UV / 🌧️ Rain). Uses
+ * the SAME live source as the briefing + focus weather cards
+ * (__tdWeatherService.getWeatherData) so every surface shows the same
+ * numbers; falls back to the intensity heuristic when live data is
+ * unavailable. Also wires the block + chips (briefing open / scroll to
+ * insights) once per element.
+ */
+function atHydrateHeroWeather(canvas, draft) {
+  if (!canvas) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  var intensity = draft.intensity || 'mod';
+  var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
+
+  // Fetch live weather once (same seam as atComputeWeatherScore /
+  // atHydrateWeatherFocusCard).
+  var wData = null;
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var origin = draft.origin || '';
+      var fcSource = draft.forecastSource || 'live';
+      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+    }
+  } catch (_) {}
+  var cur = (wData && wData.current) ? wData.current : null;
+  var hasLive = !!cur;
+
+  var temp = hasLive && cur.temp != null ? Math.round(cur.temp) : atDeriveTemp(intensity);
+  var icon = wxIcons[intensity] || '⛅';
+  var desc = 'Weather data unavailable';
+  var lo = null;
+  var chips = [];
+
+  if (hasLive) {
+    // Icon from the live condition, falling back to the intensity icon.
+    var condIconMap = {
+      clear: '☀️', sunny: '☀️', clouds: '⛅', overcast: '☁️', rain: '🌧️',
+      drizzle: '🌦️', snow: '❄️', thunderstorm: '⛈️', fog: '🌫️', mist: '🌫️',
+      haze: '🌫️', smoke: '🌫️', wind: '🌬️', tornado: '🌪️', dust: '🌪️'
+    };
+    var cond = String(cur.condition || '').toLowerCase();
+    if (condIconMap[cond]) icon = condIconMap[cond];
+
+    // Low: same tempMin chain as the focus weather card, plus days[].actualLow.
+    lo = cur.tempMin != null ? Math.round(cur.tempMin)
+      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null)
+        ? Math.round(wData.daily[0].tempMin) : null);
+    if (lo == null && wData.days && wData.days[0] && wData.days[0].actualLow != null) {
+      lo = Math.round(wData.days[0].actualLow);
+    }
+
+    var feelRaw = cur.feel != null ? parseFloat(String(cur.feel)) : NaN;
+    var feel = isNaN(feelRaw) ? null : Math.round(feelRaw);
+    var wind = cur.wind != null ? Math.round(cur.wind) : null;
+    var parts = [];
+    if (cur.condition) parts.push(cur.condition);
+    if (feel != null) parts.push('feels ' + feel + '°C');
+    if (wind != null) parts.push('wind ' + wind + ' km/h');
+    parts = parts.filter(function (p) { return !!p; });
+    desc = parts.length ? parts.join(' · ') : 'Weather conditions';
+    if (lo == null && temp != null) lo = Math.max(-40, temp - 6);
+
+    // Warning chips (mirror the mockup's Wind / Cold / UV, plus Rain).
+    if (wind != null && wind >= 30) {
+      chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
+    }
+    if (temp != null && temp <= 2) {
+      chips.push({ icon: '❄️', label: 'Cold', severity: 'high', title: 'Multi-day cold snap — pack warm layers' });
+    }
+    if (cur.uvi != null && cur.uvi >= 8) {
+      chips.push({ icon: '☀️', label: 'UV', severity: 'med', title: 'High UV at altitude — use SPF 50+' });
+    }
+    if (cur.rain != null && cur.rain >= 30) {
+      chips.push({ icon: '🌧️', label: 'Rain', severity: 'high', title: 'Rain likely — pack the shell' });
+    }
+  } else {
+    // No live data: keep the intensity-derived preview (icon + temp + a
+    // plausible night low) and a small intensity advisory so the block
+    // never renders empty.
+    lo = temp != null ? Math.max(-40, temp - 6) : null;
+    if (intensity === 'high') {
+      chips.push({ icon: '🚩', label: 'Wind', severity: 'high', title: 'High winds — gust risk on exposed ridges' });
+    }
+  }
+
+  atSetBind(canvas, 'at-header-wx-icon', icon);
+  atSetBind(canvas, 'at-header-wx-temp', temp);
+  atSetBind(canvas, 'at-header-wx-lo', lo);
+  atSetBind(canvas, 'at-header-wx-desc', desc);
+  var warnEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-wx-warn') : null;
+  if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
+    // Chip markup is built from hard-coded strings only — no user input.
+    warnEl.innerHTML = chips.map(function (c) {
+      return '<span class="at-trip-wx-chip ' + c.severity + '" title="' + c.title + '" role="button" tabindex="0" data-wx-chip>' + c.icon + ' ' + c.label + '</span>';
+    }).join('');
+  }
+  atWireHeroWeather(canvas);
+}
+
+/**
+ * Wire the hero weather block interactions once per element:
+ * - click / Enter / Space on the block opens the weather briefing;
+ * - click / Enter / Space on a warning chip scrolls to Insights without
+ *   bubbling to the block (mockup behaviour: chips are tertiary CTAs).
+ * Idempotent via a per-element marker so repeated hydrates don't stack
+ * listeners.
+ */
+function atWireHeroWeather(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  try {
+    var wx = canvas.querySelector('#at-hero-weather');
+    if (!wx || !wx.addEventListener || wx.__atWxWired) return;
+    wx.__atWxWired = true;
+    var openBriefing = function () {
+      if (typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('briefing'); } catch (_) { /* defensive */ }
+      }
+    };
+    wx.addEventListener('click', openBriefing);
+    wx.addEventListener('keydown', function (e) {
+      if (e && (e.key === 'Enter' || e.key === ' ')) {
+        try { if (e.preventDefault) e.preventDefault(); } catch (_) {}
+        openBriefing();
+      }
+    });
+    var chips = (typeof wx.querySelectorAll === 'function') ? wx.querySelectorAll('.at-trip-wx-chip') : [];
+    for (var i = 0; i < chips.length; i++) {
+      (function (chip) {
+        if (!chip.addEventListener) return;
+        var goInsights = function (e) {
+          try { if (e && e.stopPropagation) e.stopPropagation(); } catch (_) {}
+          // Mockup intent: scroll the canvas to the Insights cards. Fall
+          // back to opening the Insights panel when the scroll helper is
+          // not loaded, so the chips are never inert.
+          if (typeof window.globalScrollToInsights === 'function') {
+            try { window.globalScrollToInsights(); } catch (_) { /* defensive */ }
+          } else if (typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel('insights'); } catch (_) { /* defensive */ }
+          }
+        };
+        chip.addEventListener('click', goInsights);
+        chip.addEventListener('keydown', function (e) {
+          if (e && (e.key === 'Enter' || e.key === ' ')) {
+            try { if (e.preventDefault) e.preventDefault(); } catch (_) {}
+            goInsights(e);
+          }
+        });
+      })(chips[i]);
+    }
+  } catch (_) { /* wiring is cosmetic — never block hydration */ }
 }
 
 /**

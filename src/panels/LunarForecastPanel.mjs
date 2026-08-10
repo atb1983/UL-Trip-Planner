@@ -502,17 +502,21 @@ function _fetchLunarLocationData(slotEl) {
   window.cachedRpc('getLunarForecastData', locInfo, 'live', { ttl: 43200 })
     .then(function (data) {
       if (!data || !slotEl.isConnected) return;
-      // data is an array of day entries — find today's entry
+      // PR-A8: the RPC now returns the presenter's object shape
+      // ({ forecast: [...] , location, weatherMode }) — the server-side
+      // LunarPhasePresenter contract (the old legacy bridge never
+      // implemented this method, so the pre-migration array shape was
+      // never actually served). Accept both shapes defensively.
+      var days = Array.isArray(data) ? data : (data.forecast && Array.isArray(data.forecast) ? data.forecast : []);
+      // find today's entry
       var todayStr = new Date().toISOString().slice(0, 10);
       var todayEntry = null;
-      if (Array.isArray(data)) {
-        for (var di = 0; di < data.length; di++) {
-          var entry = data[di];
-          var entryDate = entry.date || entry.timestamp || '';
-          if (String(entryDate).slice(0, 10) === todayStr) {
-            todayEntry = entry;
-            break;
-          }
+      for (var di = 0; di < days.length; di++) {
+        var entry = days[di];
+        var entryDate = entry.date || entry.timestamp || '';
+        if (String(entryDate).slice(0, 10) === todayStr) {
+          todayEntry = entry;
+          break;
         }
       }
       // Update hero card rise/set if we have location-aware times

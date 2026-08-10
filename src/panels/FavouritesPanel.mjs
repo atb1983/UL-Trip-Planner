@@ -1220,7 +1220,6 @@
       sub: 'Search a place, use your current location, or pick on the map — then add the details and save.',
       icon: '⭐',
       hasLocation: false,
-      showEmptyState: false,
       startInEdit: true,
       applyLabel: '💾 Save favourite',
       hint: 'Type a place name or coordinates. Tap 📍 to use your current location.',

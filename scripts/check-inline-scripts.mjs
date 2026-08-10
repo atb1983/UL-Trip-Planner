@@ -20,6 +20,8 @@
  * Skipped paths (always):
  *   - node_modules/, .git/, .kilo/    (not project source)
  *   - public/index.html               (the bundle, redundant + huge)
+ *   - mobile/** generated web-asset copies (cap sync / gradle merge —
+ *     byte-identical bundles to public/index.html, see isGeneratedBundleCopy)
  *
  * Skipped script tags (per tag):
  *   - <script src="..."> with no inline body
@@ -63,6 +65,24 @@ const SKIP_PATHS = new Set([
 ]);
 const SKIP_DIR_NAMES = new Set(['node_modules', '.git', '.kilo']);
 
+// The mobile native projects carry generated copies of the root bundle:
+// `cap sync` copies the web build into mobile/ios/App/App/public and
+// mobile/android/app/src/main/assets/public, and the Gradle build merges it
+// again under app/build/intermediates. These are byte-identical to the
+// already-skipped public/index.html (AGENTS.md §1.2 — generated output is
+// not source), so scanning them is redundant and their inline content
+// (multi-line `export const X = { ... }` object literals inlined from
+// src/utils/Logger.mjs / src/shell/TripDialedBridge.mjs) trips the audit's
+// first-line-only ESM stripping.
+function isGeneratedBundleCopy(file) {
+  const rel = relative(projectRoot, file).replace(/\\/g, '/');
+  // '/build/' is future-proofing for gradle variants that merge assets
+  // outside a .../public/ dir (current mergeDebugAssets/Release paths all
+  // end in /public/index.html, so the first clause already covers them).
+  return rel.startsWith('mobile/')
+    && (rel.includes('/public/index.html') || rel.includes('/build/'));
+}
+
 // ---------------------------------------------------------------------------
 // CLI: figure out which files to check
 // ---------------------------------------------------------------------------
@@ -94,7 +114,7 @@ async function discoverHtmlFiles(root) {
         if (SKIP_DIR_NAMES.has(e.name)) continue;
         await walk(full);
       } else if (e.isFile() && e.name.endsWith('.html')) {
-        if (SKIP_PATHS.has(full)) continue;
+        if (SKIP_PATHS.has(full) || isGeneratedBundleCopy(full)) continue;
         out.push(full);
       }
     }

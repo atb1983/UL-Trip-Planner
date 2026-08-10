@@ -3445,6 +3445,13 @@ async function runTests() {
       && /rail-sheet-full\s*\{[\s\S]*min-height: 44px/.test(shellHtml)
       && /insp-subpanel-close\s*\{[\s\S]*min-width: 44px/.test(shellHtml),
       'inspector sheet close/back/fullscreen/sub-panel buttons meet the 44px target floor');
+
+    // The legacy unscoped `input, select, button { width:100%; padding:20px;
+    // margin-top:10px }` + `button { margin-top:25px }` leaks (_forms.css)
+    // stretch these buttons full-width and shove the actions row downward.
+    // The shared rule must neutralize them (AGENTS.md §5.4 convention).
+    t.assert(/\.rail-sheet-close,\s*\.rail-sheet-full,\s*\.rail-sheet-back\s*\{[\s\S]*?width:\s*auto;[\s\S]*?margin:\s*0;[\s\S]*?flex:\s*0\s+0\s+auto;/.test(shellHtml),
+      'rail-sheet head buttons neutralize the legacy button{width:100%;margin-top:25px} leak (single centered row)');
   });
 
   // ─── 27. InspectorSlot: focus restoration (mobile-shell-audit Phase C) ──

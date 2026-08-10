@@ -640,8 +640,8 @@ async function runTests() {
       'Trip Designer renders the canonical prefixed SetLocationPicker surface');
     t.assert(/globalInitSetLocationPicker\('td-loc'/.test(mjsSrc),
       'Trip Designer initializes the canonical SetLocationPicker');
-    t.assert(/showEmptyState:\s*false/.test(mjsSrc) && /startInEdit:\s*true/.test(mjsSrc),
-      'Trip Designer opens the picker as a blank editable surface (no home status card)');
+    t.assert(/startInEdit:\s*true/.test(mjsSrc) && !/showEmptyState/.test(mjsSrc),
+      'Trip Designer opens the picker as a blank editable surface (no home status card, no empty state — removed)');
     t.assert(/td-picker-gps-btn|td-picker-map-btn/.test(mjsSrc) === false,
       'Trip Designer does not duplicate canonical GPS/map control markup');
     t.assert(/_tdPickerApi\s*=\s*api/.test(mjsSrc),
@@ -4859,6 +4859,46 @@ async function runTests() {
     sbW.sandbox.window.globalUnmountTripDesignerView(sbW.canvas);
     t.assert(sbW.sandbox.window.globalApplyPlugins === origApply,
       'unmount restores the original globalApplyPlugins');
+  });
+
+  await tester.group('Map surfaces hide when the Map plugin is off (route bar + picker + Trip Map Preview)', async (t) => {
+    // User request: with the map plugin disabled the designer must show
+    // nothing map-related — the route bar, picker, and Trip Map Preview
+    // cards (canvas + inspector) all hide, and come back on re-enable.
+    const sb = buildSandbox();
+    sb.win.localStorage.setItem('plugin_map', 'false');
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const routeBar = sb.canvas.querySelector('#td-route-bar');
+    const routePicker = sb.canvas.querySelector('#td-route-picker');
+    const canvasMapCard = sb.canvas.querySelector('#td-canvas-map-card');
+    t.assert(routeBar && routeBar.style.display === 'none',
+      'map off: route bar (Load a route… trigger) hidden at mount');
+    t.assert(routePicker && routePicker.style.display === 'none',
+      'map off: route picker drawer hidden at mount');
+    t.assert(canvasMapCard && canvasMapCard.style.display === 'none',
+      'map off: canvas Trip Map Preview card hidden at mount');
+
+    // Live re-enable (same-tab plugin toggle) restores all.
+    sb.win.localStorage.setItem('plugin_map', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(routeBar && routeBar.style.display !== 'none',
+      'map re-enable: route bar visible again after tdSyncPluginSections');
+    t.assert(routePicker && routePicker.style.display !== 'none',
+      'map re-enable: route picker visible again after tdSyncPluginSections');
+    t.assert(canvasMapCard && canvasMapCard.style.display !== 'none',
+      'map re-enable: canvas Trip Map Preview visible again');
+
+    // And a live toggle back OFF hides them again (non-destructive sync).
+    sb.win.localStorage.setItem('plugin_map', 'false');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
+    t.assert(routeBar && routeBar.style.display === 'none',
+      'map off again: route bar hidden');
+    t.assert(routePicker && routePicker.style.display === 'none',
+      'map off again: route picker hidden');
+    t.assert(canvasMapCard && canvasMapCard.style.display === 'none',
+      'map off again: canvas Trip Map Preview hidden');
   });
 
   await tester.group('Preview cards show empty-state guidance until input arrives (map + conditions)', async (t) => {

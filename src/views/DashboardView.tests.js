@@ -992,22 +992,32 @@ async function runTests() {
       'determineDashboardProfile with draft returns at-dashboard-active (got ' + profileActive + ')');
   });
 
-  // Group 10b — No-trips default widget state (user spec): everything is
-  // mini/collapsed by default EXCEPT Sponsor and Support, which stay
-  // expanded. Persisted td_widget_state entries override this per-widget.
-  await tester.group('no-trips default widget state: mini except Sponsor/Support', (t) => {
+  // Group 10b — Default widget state (user spec): Focus-section widgets
+  // render EXPANDED, "Everything else" widgets render COLLAPSED (mini),
+  // except Sponsor and Support which always start expanded. Persisted
+  // td_widget_state entries override this per-widget.
+  await tester.group('default widget state: Focus expanded, Everything else mini, Sponsor/Support expanded', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
-      const fn = sb.sandbox.window._welcomeDefaultWidgetState;
-      t.assert(typeof fn === 'function', '_welcomeDefaultWidgetState exposed on window');
-      t.assert(fn('Sponsor') === undefined, 'Sponsor stays expanded (no mini default)');
-      t.assert(fn('Support') === undefined, 'Support stays expanded (no mini default)');
-      t.assert(fn('Forecast') === 'mini', 'Forecast defaults to mini');
-      t.assert(fn('NearEvents') === 'mini', 'NearEvents defaults to mini');
-      t.assert(fn('Tips') === 'mini', 'Tips defaults to mini');
-      t.assert(fn('TripHistory') === 'mini', 'other widgets default to mini');
-      t.assert(fn('UnknownWidget') === 'mini', 'unknown widgets default to mini');
+      const fn = sb.sandbox.window._defaultWidgetState;
+      t.assert(typeof fn === 'function', '_defaultWidgetState exposed on window');
+      t.assert(fn('Sponsor', false) === undefined, 'Sponsor stays expanded (no mini default)');
+      t.assert(fn('Support', false) === undefined, 'Support stays expanded (no mini default)');
+      t.assert(fn('Forecast', true) === undefined, 'Forecast (Focus) defaults to expanded');
+      t.assert(fn('NearEvents', true) === undefined, 'NearEvents (Focus) defaults to expanded');
+      t.assert(fn('Tips', true) === undefined, 'Tips (Focus) defaults to expanded');
+      t.assert(fn('UnknownWidget', true) === undefined, 'unknown Focus widget defaults to expanded');
+      t.assert(fn('TripHistory', false) === 'mini', 'TripHistory (Everything else) defaults to mini');
+      t.assert(fn('UnknownWidget', false) === 'mini', 'unknown Everything-else widget defaults to mini');
+      // The re-apply derives the section from the LIVE grid placement, so
+      // the default adapts to every profile (not just the no-trips one).
+      t.assert(/rs\.parentNode === focusGridEl/.test(mjsSrc),
+        '_reapplyMiniState derives section from the slot\'s live grid placement');
+      t.assert(/var focusGridEl = document\.getElementById\('dw-focus-grid'\)/.test(mjsSrc),
+        'the focus-grid lookup is hoisted once before the re-apply loop');
+      t.assert(!/determineDashboardProfile\(\) === 'at-dashboard-welcome'/.test(mjsSrc),
+        'mini default no longer gated to the welcome (no-trips) profile only');
       // The welcome Focus order is pinned explicitly in arrange (not the
       // plugin catalogue order) so a catalogue reorder can never break the
       // user-requested Forecast → NearEvents → Tips sequence.

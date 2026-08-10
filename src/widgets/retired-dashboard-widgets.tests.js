@@ -362,6 +362,30 @@ for (const atWidget of ['CelestialWidget', 'TodayWidget', 'TimerWidget', 'Hydrat
 present(read('src/views/widgets/WidgetRegistry.mjs'), "!child.classList.contains('w-h')", 'WidgetRegistry preserves .w-h headers in mini state');
 present(read('src/views/widgets/WidgetRegistry.mjs'), "!child.classList.contains('widget-mini-preview')", 'WidgetRegistry preserves .widget-mini-preview blocks in mini state');
 
+// ── Dashboard-grid collapse contract (blank-mini regression) ─────────
+// WidgetRegistry.setWidgetState('mini') hides every DIRECT child of the
+// .widget wrapper except .w-h and .widget-mini-preview. Widgets that wrap
+// header + mini preview + body inside a single root div (e.g. .pw-root)
+// had their whole card hidden when collapsed. Every BaseWidget.container()
+// body must start with the header and the collapsed preview must be the
+// NEXT sibling (h + miniPreview, or h + an inline widget-mini-preview div).
+const GRID_MINI_CONTRACT = {
+  'MapWidget.mjs': /BaseWidget\.container\(\s*h\s*\+\s*miniPreview/g,
+  'SavedRoutesWidget.mjs': /BaseWidget\.container\(\s*h\s*\+\s*miniPreview/g,
+  'PackWeightSummaryWidget.mjs': /BaseWidget\.container\(\s*h\s*\+\s*miniPreview/g,
+  'HydrationTrackerWidget.mjs': /BaseWidget\.container\(\s*h\s*\+\s*miniPreview/g,
+  'ElevationProfileWidget.mjs': /BaseWidget\.container\(\s*h\s*\+\s*(miniPreview|'<div class="widget-mini-preview)/g,
+};
+for (const widgetFile of Object.keys(GRID_MINI_CONTRACT)) {
+  const src = read('src/views/widgets/' + widgetFile);
+  const containerCalls = (src.split('BaseWidget.container(').length - 1);
+  const compliant = (src.match(GRID_MINI_CONTRACT[widgetFile]) || []).length;
+  if (containerCalls !== compliant) {
+    throw new Error(widgetFile + ': every BaseWidget.container() body must start with the header followed by the collapsed preview (h + miniPreview) so the mini row stays a direct .widget child — ' + containerCalls + ' container calls, ' + compliant + ' compliant');
+  }
+  present(src, 'class="widget-mini-preview', widgetFile + ' ships a .widget-mini-preview block (collapsed cards render blank without it)');
+}
+
 present(fixture, "tab: 'favourites'", 'locations plugin sidebar surfaces');
 present(fixture, "tab: 'discovery'", 'locations plugin sidebar surfaces');
 present(fixture, "panelId: 'favourites'", 'locations plugin inspector surfaces');

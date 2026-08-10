@@ -162,9 +162,12 @@
 
     var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, { titleId: 'ht-widget-title', i18nKey: 'widget.title.hydration' });
 
+    // miniPreview must be a DIRECT child of the .widget wrapper — the
+    // registry hides every other direct child in mini mode, so wrapping it
+    // inside .ht-root made the collapsed card blank.
     slotEl.innerHTML = '<style>' + CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="ht-root">' + h + miniPreview + bodyHtml + '</div>',
+        h + miniPreview + '<div class="ht-root">' + bodyHtml + '</div>',
         'hydration-tracker-widget',
         { labelledBy: 'ht-widget-title' }
       );

@@ -60,9 +60,20 @@
 
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title', i18nKey: 'widget.title.myLocation' });
+    // Collapse preview must be a DIRECT child of the .widget wrapper — the
+    // registry hides every other direct child in mini mode (the whole card
+    // went blank because the empty state had no preview at all).
+    var miniPreview = '<div class="widget-mini-preview dash-map-mini">'
+      + '<div class="dash-map-mini-ico" aria-hidden="true">📍</div>'
+      + '<div class="dash-map-mini-body">'
+        + '<div class="dash-map-mini-name" data-i18n="widget.map.emptyTitle">No location set</div>'
+        + '<div class="dash-map-mini-coords" data-i18n="widget.map.emptyDesc">Set home base for local info</div>'
+      + '</div>'
+    + '</div>';
     return '<style>' + MAP_CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="dash-map-root">' + h +
+        h + miniPreview +
+        '<div class="dash-map-root">' +
           '<div class="dash-map-empty">' +
             '<div class="dash-map-empty-ico" aria-hidden="true">🌍</div>' +
             '<div class="dash-map-empty-title" data-i18n="widget.map.emptyTitle">No location set</div>' +
@@ -86,9 +97,13 @@
       + '</div>'
     + '</div>';
 
+    // miniPreview is a DIRECT child of the .widget wrapper (registry hides
+    // the other direct children in mini mode); the verbose body stays inside
+    // .dash-map-root so collapse keeps header + mini row only.
     return '<style>' + MAP_CSS + '</style>'
       + window.BaseWidget.container(
-        '<div class="dash-map-root">' + h + miniPreview +
+        h + miniPreview +
+        '<div class="dash-map-root">' +
           '<div class="dash-map-preview" id="dash-map-preview" role="img" aria-label="Map preview of your saved location">' +
             '<div class="dash-map-veil" aria-hidden="true"></div>' +
             '<span class="dash-map-preview-chip" aria-hidden="true">' +

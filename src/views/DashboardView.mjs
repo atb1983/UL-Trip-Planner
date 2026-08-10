@@ -652,19 +652,19 @@ function _registerDashboardProfiles() {
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
-}
-
-// ── No-trips default widget state (product default, user spec) ───────
-// In the welcome (0 trips) profile every widget defaults to mini/collapsed
-// EXCEPT Sponsor and Support, which stay expanded so the revenue/support
-// surfaces are never hidden by default. Per-widget entries in
-// td_widget_state always win; this default only fills gaps for widgets the
-// user has never toggled. Once the user expands/collapses a widget via its
-// ⋯ menu, that choice persists and is respected.
-var DW_DEFAULT_MINI_EXEMPT = { 'Sponsor': true, 'Support': true };
-function _welcomeDefaultWidgetState(widgetName) {
-  return DW_DEFAULT_MINI_EXEMPT[widgetName] ? undefined : 'mini';
-}
+}  // ── Default widget state (product default, user spec) ────────────────
+  // The Focus section renders EXPANDED by default; the "Everything else"
+  // section renders COLLAPSED (mini) — except Sponsor and Support, which
+  // always start expanded so the revenue/support surfaces are never hidden
+  // by default. Per-widget entries in td_widget_state always win; this
+  // default only fills gaps for widgets the user has never toggled. Once
+  // the user expands/collapses a widget via its ⋯ menu, that choice
+  // persists and is respected.
+  var DW_DEFAULT_MINI_EXEMPT = { 'Sponsor': true, 'Support': true };
+  function _defaultWidgetState(widgetName, inFocus) {
+    if (DW_DEFAULT_MINI_EXEMPT[widgetName]) return undefined; // never mini by default
+    return inFocus ? undefined : 'mini';                      // Focus expanded, rest mini
+  }
 
 // Helper: true when the slot has a rendered, visible widget card.
 // Uses the .widget chrome root as the single source of truth for
@@ -1064,8 +1064,11 @@ function globalArrangeDashboardWidgets() {
         try { state = JSON.parse(raw); } catch (_) { state = {}; }
       }
       if (!state || typeof state !== 'object') state = {};
-      var allSlots = document.querySelectorAll('#dw-focus-grid [data-widget], #dw-secondary-grid [data-widget]');
-      for (var ri = 0; ri < allSlots.length; ri++) {
+    var allSlots = document.querySelectorAll('#dw-focus-grid [data-widget], #dw-secondary-grid [data-widget]');
+    // Hoisted once: the default widget state depends on which grid each
+    // slot currently lives in (Focus = expanded, Everything else = mini).
+    var focusGridEl = document.getElementById('dw-focus-grid');
+    for (var ri = 0; ri < allSlots.length; ri++) {
         var rs = allSlots[ri];
         var rn = rs.getAttribute('data-widget');
         if (!rn || !rs.isConnected || rs.style.display === 'none') continue;
@@ -1082,10 +1085,14 @@ function globalArrangeDashboardWidgets() {
         var needsMini;
         if (Object.prototype.hasOwnProperty.call(state, rn)) {
           needsMini = state[rn] === 'mini';
-        } else if (determineDashboardProfile() === 'at-dashboard-welcome') {
-          needsMini = _welcomeDefaultWidgetState(rn) === 'mini';
         } else {
-          needsMini = false;
+          // Product default (user spec): Focus widgets render EXPANDED,
+          // "Everything else" widgets render COLLAPSED (mini) — except
+          // Sponsor/Support, which always start expanded. Section
+          // membership comes from the LIVE grid placement (arrange already
+          // moved each slot into its final grid before this re-applies
+          // state), so the default adapts to every profile.
+          needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
         }
         if (needsMini) {
           var wrapper = rs.querySelector(':scope > .widget');
@@ -1253,9 +1260,10 @@ if (typeof window !== 'undefined') {
   window._syncDashboardEmptyState = _syncDashboardEmptyState;
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
-  // Exposed for tests: no-trips default widget state (mini except
-  // Sponsor/Support) — user spec, see _welcomeDefaultWidgetState above.
-  window._welcomeDefaultWidgetState = _welcomeDefaultWidgetState;
+  // Exposed for tests: dashboard default widget state (Focus expanded,
+  // Everything else mini, Sponsor/Support always expanded) — user spec,
+  // see _defaultWidgetState above.
+  window._defaultWidgetState = _defaultWidgetState;
 }
 
 // UX7: Canvas title default changed from empty to "Overview" — the hero
