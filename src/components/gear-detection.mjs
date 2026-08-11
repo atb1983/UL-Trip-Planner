@@ -23,9 +23,13 @@
  *     inlined into index-shell.html next to gearLogicActions.mjs).
  *   • Attaches `window.globalGearDetection` with a single public method:
  *       detect(name) → null | {
- *         name, brand, category, weightType, bestForTemp, bestForActivity,
- *         tags, weightEstimateGrams, weightLabel, photoUrl, productUrl, query
+ *         name, brand, category, subCategory, weightType, bestForTemp,
+ *         bestForActivity, tags, weightEstimateGrams, weightLabel, photoUrl,
+ *         productUrl, query
  *       }
+ *   • subCategory mirrors the gear dialog's subcategory taxonomy (the
+ *     'Parent>Sub' token second half, e.g. 'Sleep 🛌' → 'Pad'/'Tent'/'Bag'),
+ *     so Auto-Fill can select the exact subcategory, not just the first one.
  *   • Weight sources, in priority order:
  *       1. SUB_WEIGHTS — curated sub-type defaults (grams)
  *       2. GEAR_WEIGHT_ESTIMATES — the canonical fixture inlined by the build
@@ -47,17 +51,17 @@
   // ─────────────────────────────────────────────────────────────────────
   var CATEGORY_RULES = [
     {
-      category: 'Sleep 🛌', weightType: 0, bestForTemp: 'range0_2',
+      category: 'Sleep 🛌', subCategory: 'Bag', weightType: 0, bestForTemp: 'range0_2',
       tags: ['sleep', 'insulation'],
       regex: /sleeping bag|mummy|quilt|down bag|topquilt|underquilt|sleep sack|liner bag/i
     },
     {
-      category: 'Sleep 🛌', weightType: 0,
+      category: 'Sleep 🛌', subCategory: 'Pad', weightType: 0,
       tags: ['sleep', 'pad'],
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
-      category: 'Sleep 🛌', weightType: 0,
+      category: 'Sleep 🛌', subCategory: 'Tent', weightType: 0,
       tags: ['sleep', 'shelter'],
       regex: /tent|tarp|bivy|bivvy|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|shelter|pyramid|\bmid\b|tarptent|tarp tent|footprint|groundsheet|ground sheet|polycro|tyvek|tent pole|stake/i
     },
@@ -71,38 +75,86 @@
       tags: ['essentials', 'carry'],
       regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|pack liner|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
     },
+    // Clothing is split by subcategory (first match wins): Shell / Bottoms /
+    // Socks / Shoes / Gloves / Accessories, with Active Layer as the base
+    // catch-all for generic garments — mirrors the dialog's Clothing subs.
     {
-      category: 'Clothing 🧥', weightType: 1, bestForTemp: 'range8_12',
+      category: 'Clothing 🧥', subCategory: 'Shell', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /jacket|hoodie|fleece|puffy|shirt|pants|sock|baselayer|base layer|midlayer|mid layer|shell|rain|poncho|hat|beanie|glove|windbreaker|softshell|hardshell|shorts|tights|leggings|underwear|boxers|briefs|bra|sun hoody|wind jacket|rain pants|gaiters|balaclava|buff|neck gaiter|mittens|vest|parka|pant|pullover|t-shirt|tee/i
+      regex: /shell|rain jacket|rain shell|rain pants|poncho|windbreaker|softshell|hardshell|parka|gaiters|wind jacket/i
     },
     {
-      category: 'Nutrition 🍳', weightType: 0,
+      category: 'Clothing 🧥', subCategory: 'Bottoms', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /pants|shorts|tights|leggings|\bpant\b/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Socks', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /socks?/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Shoes', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /shoes?|boots?|trail runner|approach shoes?|camp shoes?/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Gloves', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /gloves?|mittens?/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Accessories', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /hat|beanie|balaclava|\bbuff\b|neck gaiter/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee/i
+    },
+    {
+      category: 'Nutrition 🍳', subCategory: 'Stove', weightType: 0,
       tags: ['nutrition', 'kitchen'],
-      regex: /stove|\bpot\b|pan|kettle|mug|cook|windscreen|canister|fuel|cup|spoon|spork|cutlery|bowl|pot stand|igniter|lighter|cozy|pot lifter|jetboil|windmaster|pocket rocket/i
+      regex: /stove|jetboil|windmaster|pocket rocket|canister|fuel|igniter|lighter|windscreen|cozy|pot stand|pot lifter/i
     },
     {
-      category: 'Nutrition 🍳', weightType: 0,
+      category: 'Nutrition 🍳', subCategory: 'Cookware', weightType: 0,
+      tags: ['nutrition', 'kitchen'],
+      regex: /\bpot\b|pan|kettle|mug|cup|spoon|spork|cutlery|bowl|cook/i
+    },
+    {
+      category: 'Nutrition 🍳', subCategory: 'Filter', weightType: 0,
       tags: ['nutrition', 'water'],
-      regex: /bottle|filter|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|katadyn|befree|sawyer squeeze|sawyer mini|sawyer micro|quickdraw|aquatabs|purification|water pouch|water bag/i
+      regex: /filter|katadyn|befree|sawyer squeeze|sawyer mini|sawyer micro|quickdraw|aquatabs|purification/i
     },
     {
-      category: 'Essentials 🧭', weightType: 0,
+      category: 'Nutrition 🍳', subCategory: 'Bottle', weightType: 0,
+      tags: ['nutrition', 'water'],
+      regex: /bottle|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|water pouch|water bag/i
+    },
+    {
+      category: 'Essentials 🧭', subCategory: 'Headlamp', weightType: 0,
       tags: ['essentials', 'power'],
       regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|nitecore|lamp|cable|plug|action cam|gopro/i
     },
     {
-      category: 'Essentials 🧭', weightType: 0,
+      category: 'Essentials 🧭', subCategory: 'Sun Protection', weightType: 0,
       tags: ['essentials', 'safety'],
-      regex: /first aid|med kit|medic|bandage|sunscreen|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|culoclean|lip balm|body glide|sanitizer|tenacious tape/i
+      regex: /sunscreen|lip balm/i
     },
     {
-      category: 'Essentials 🧭', weightType: 0,
+      category: 'Essentials 🧭', subCategory: 'First Aid', weightType: 0,
+      tags: ['essentials', 'safety'],
+      regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|culoclean|body glide|sanitizer|tenacious tape/i
+    },
+    {
+      category: 'Essentials 🧭', subCategory: 'Repair', weightType: 0,
       tags: ['essentials', 'repair'],
       regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner/i
     },
     {
-      category: 'Essentials 🧭', weightType: 0,
+      category: 'Essentials 🧭', subCategory: 'Navigation', weightType: 0,
       tags: ['essentials', 'navigation'],
       regex: /compass|map|gps|navigation|inreach|garmin|zoleo|satellite|beacon|communicator|altimeter|watch|coros|suunto/i
     }
@@ -415,6 +467,7 @@
       name: name,
       brand: brand,
       category: category,
+      subCategory: rule && rule.subCategory ? rule.subCategory : '',
       weightType: rule ? rule.weightType : 0,
       bestForTemp: rule && rule.bestForTemp ? rule.bestForTemp : 'any',
       bestForActivity: 'any',

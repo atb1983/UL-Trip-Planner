@@ -345,6 +345,34 @@ async function run() {
     'fresh-user add invalidates the GearRepository cache so the next fetch is fresh'
   );
 
+  // ── PR: subcategory persists through the dual-store chain ──
+  // add → gear_items DTO carries the token array; the sheets mirror writes
+  // the ';'-joined cell and even ADDS the column to pre-existing sheets.
+  const subAdd = await handler.execute('addGearItemServer', [{
+    name: 'Alpha Merino Hoody', category: 'Clothing 🧥',
+    subcategory: ['Clothing 🧥>Active Layer'], weight: 180,
+  }], 'user-a');
+  assert.equal(subAdd.sheetPersisted, true, 'subcategory add reports the sheets mirror write');
+  const subDto = (await handler.execute('getGearItems', [], 'user-a')).find((i) => i.name === 'Alpha Merino Hoody');
+  assert.deepEqual(subDto.subcategory, ['Clothing 🧥>Active Layer'], 'DTO normalizes subcategory to a token array');
+  let subSheet = sheetsDocs.get('user-a:Master Gear').rows;
+  const subIdx = subSheet[0].map((h) => String(h).toLowerCase()).indexOf('subcategory');
+  assert.notEqual(subIdx, -1, 'mirrored sheet gains a subcategory column');
+  const subRow = subSheet.find((r) => String(r[0]).toLowerCase() === 'alpha merino hoody');
+  assert.equal(subRow[subIdx], 'Clothing 🧥>Active Layer', 'mirrored row stores the subcategory cell');
+
+  // edit updates the subcategory cell and normalizes a plain string input
+  // into the DTO array.
+  await handler.execute('editGearItemServer', ['Alpha Merino Hoody', {
+    name: 'Alpha Merino Hoody', category: 'Clothing 🧥',
+    subcategory: 'Clothing 🧥>Camp Layer',
+  }], 'user-a');
+  subSheet = sheetsDocs.get('user-a:Master Gear').rows;
+  const subRow2 = subSheet.find((r) => String(r[0]).toLowerCase() === 'alpha merino hoody');
+  assert.equal(subRow2[subIdx], 'Clothing 🧥>Camp Layer', 'edit updates the subcategory cell');
+  const subDto2 = (await handler.execute('getGearItems', [], 'user-a')).find((i) => i.name === 'Alpha Merino Hoody');
+  assert.deepEqual(subDto2.subcategory, ['Clothing 🧥>Camp Layer'], 'edit normalizes a string subcategory into the DTO array');
+
   console.log('gear-items.tests.js: all assertions passed');
 }
 

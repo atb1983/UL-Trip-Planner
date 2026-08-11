@@ -1,32 +1,53 @@
 /**
- * TripWeightPicker.mjs — CANONICAL Trip Pack Weight Picker.
+ * TripWeightPicker.mjs — CANONICAL weight picker (trip kg/lb + gear g/oz).
  * =====================================================================
  * Sibling of TripDistancePicker, ported from the "Pack Weight" demo in
- * proposal/trip_start_picker_mockup.html: a 2-column preset grid (5 kg
- * UL Daypack · 10 kg Lightweight · 15 kg Standard · 20 kg Heavy ·
- * 25 kg Expedition · 30 kg Hauler, each with icon + label + sub that
- * re-labels for pounds), a 1–40 kg slider, a kg/lb unit toggle with
- * live conversion, a gradient hero readout, and a Cancel / Confirm
- * footer. Renders inline by design (the host embeds the panel and owns
- * the popover/dialog chrome).
+ * proposal/trip_start_picker_mockup.html: a 2-column preset grid (kg mode),
+ * a slider, a hero readout, and a Cancel / Confirm footer (hideFooter for
+ * inline hosts). Units have no inline toggle — they follow Preferences.
+ *
+ * TWO unit systems (opts.unitSystem, default 'kg'):
+ *   'kg' — trip pack weight: presets 5–30 kg, slider 1–40 kg, kg/lb units,
+ *          API boundary KILOGRAMS (Trip Designer state unit). Presets shown.
+ *   'g'  — gear item weight: NO presets, slider 0–10000 g (configurable
+ *          min/max), g/oz units, API boundary GRAMS (gear closet state).
+ *          Built for the create/edit gear dialog's weight popover so small
+ *          items (a 200 g sleeping pad) are expressible.
  *
  * Component contract (mirrors src/components/TripDistancePicker.mjs):
  *   globalGetTripWeightPickerHtml(opts)          → html string
  *   globalInitTripWeightPicker(prefix, cbs, opts) → instance api
  *   globalDestroyTripWeightPicker(prefix)        → cleanup
  *
- * callbacks: { onChange(kg), onConfirm(kg), onCancel() }
- * opts:      { prefix, label, initial: kg (number), value: kg,
- *              unit: 'kg' | 'lb' (display unit) }
- * api:       { getValue() → kg (number), setValue(kg), destroy() }
- *   The API boundary is numeric KILOGRAMS (the Trip Designer's pack
- *   weight state unit); internally the picker keeps the mockup's
- *   { value, unit } display model and converts on the way out/in.
+ * callbacks: { onChange(internal), onConfirm(internal), onCancel() }
+ *   `internal` is the API-boundary unit (kg in 'kg' mode, grams in 'g' mode).
+ * opts:      { prefix, label, value/initial: internal unit (number),
+ *              unitSystem: 'kg'|'g', unit: display unit ('kg'|'lb' for kg,
+ *              'g'|'oz' for g), min, max, hideFooter, hidePresets,
+ *              hideLabel, showTicks, doc }
+ *   min/max are in the INTERNAL unit and default per system:
+ *   'kg': 1–40 · 'g': 0–10000. `doc` lets iframe hosts point lookups at the
+ *   document that actually mounts the picker (defaults to `document`).
+ *   hideLabel omits the `.twt-label` (hosts whose chrome already titles the
+ *   surface, e.g. the gear dialog's popover header). showTicks renders a
+ *   labeled 5-tick ruler under the slider (endpoints + midpoint labels in
+ *   the display unit) plus a keyboard hint — opt-in so trip pickers keep
+ *   their compact layout.
  *
- * Pure helpers exposed on window for unit tests:
+ * UNITS COME FROM PREFERENCES ONLY (user request): there is no inline
+ * kg/lb or g/oz toggle. The display unit resolves from the user's stored
+ * weight-unit preference (Storage.agm.getWeightUnit, falling back to the
+ * legacy pref_unit key, default 'g') — 'g' system uses g/oz directly, 'kg'
+ * system maps oz→lb / g→kg. An explicit `opts.unit` remains an escape
+ * hatch for callers that must force a unit; omit it to follow Preferences.
+ *
+ * api:       { getValue() → internal, setValue(internal), destroy() }
+ *
+ * Pure helpers exposed on window for unit tests (kg/lb domain):
  *   _tripWeightChips()               → [{ kg, icon, label, subKg, subLb }]
  *   _tripWeightConvert(v, from, to)  → converted number
  *   _tripWeightFormat(kg, unit)      → '12 kg' / '26.5 lb'
+ *   _tripWeightPrefUnit()            → user's preferred weight unit ('g'|'oz')
  *
  * Conventions (AGENTS.md §1.3 / §4.1): NO imports/exports (GAS include
  * pipeline). User-facing strings are fixed en (labels pass via opts).
@@ -38,8 +59,11 @@
   'use strict';
 
   var LB_PER_KG = 2.20462;
+  var OZ_PER_G = 0.035274;
   var DEFAULT_MIN_KG = 1;
   var DEFAULT_MAX_KG = 40;
+  var GEAR_MIN_G = 0;
+  var GEAR_MAX_G = 10000;
   // Local alias for the window helper (functions defined below reference it
   // by bare name; hoisted here so they resolve at call time).
   var _tripWeightConvert;
@@ -66,29 +90,130 @@
   };
   _tripWeightConvert = window._tripWeightConvert;
 
-  /** '12 kg' / '26.5 lb' — the hero + trigger readout format. */
+  /** '12 kg' / '26.5 lb' — the hero + trigger readout format (kg domain). */
   window._tripWeightFormat = function (kg, unit) {
     var val = (unit === 'lb') ? _tripWeightConvert(kg, 'kg', 'lb') : Number(kg);
     return parseFloat(Number(val).toFixed(1)) + ' ' + unit;
   };
 
+  /**
+   * The user's preferred weight unit — single source of truth (Preferences
+   * → Units). Storage.agm.getWeightUnit() is canonical; the legacy flat
+   * pref_unit key (written by UnitsPanel/_unitsApply) is the fallback.
+   * Returns 'g' | 'oz'. Safe when Storage/localStorage are unavailable.
+   */
+  window._tripWeightPrefUnit = function () {
+    try {
+      if (typeof Storage !== 'undefined' && Storage.agm && typeof Storage.agm.getWeightUnit === 'function') {
+        var u = Storage.agm.getWeightUnit();
+        if (u === 'oz' || u === 'g') return u;
+      }
+    } catch (_) { /* fall through to the legacy preference */ }
+    try {
+      var legacy = (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function')
+        ? localStorage.getItem('pref_unit') : null;
+      return legacy === 'oz' ? 'oz' : 'g';
+    } catch (_) { return 'g'; }
+  };
+
+  // ── Unit-system plumbing (private — no new window globals) ────────────
+  // Internal = API boundary (kg in 'kg' mode, grams in 'g' mode). Display =
+  // what the hero/slider/toggle show (kg/lb or g/oz).
+
+  /** Convert an INTERNAL value to its display-unit number. */
+  function _toDisplay(v, unit, unitSystem) {
+    v = Number(v); if (isNaN(v)) v = 0;
+    if (unitSystem === 'g') return (unit === 'oz') ? parseFloat((v * OZ_PER_G).toFixed(2)) : v;
+    return (unit === 'lb') ? _tripWeightConvert(v, 'kg', 'lb') : v;
+  }
+
+  /** Convert a display-unit number back to the INTERNAL unit. */
+  function _toInternal(v, unit, unitSystem) {
+    v = Number(v); if (isNaN(v)) v = 0;
+    if (unitSystem === 'g') return (unit === 'oz') ? parseFloat((v / OZ_PER_G).toFixed(1)) : v;
+    return (unit === 'lb') ? _tripWeightConvert(v, 'lb', 'kg') : v;
+  }
+
+  /** Round a display number for the hero/slider (oz gets 2 decimals). */
+  function _round(v, unitSystem, unit) {
+    return parseFloat(Number(v).toFixed(unitSystem === 'g' && unit === 'oz' ? 2 : 1));
+  }
+
+  function _stepOf(unitSystem, unit) {
+    return (unitSystem === 'g' && unit === 'oz') ? 0.1 : 1;
+  }
+
+  function _resolveOpts(opts) {
+    opts = opts || {};
+    var unitSystem = opts.unitSystem === 'g' ? 'g' : 'kg';
+    var isGear = unitSystem === 'g';
+    // No inline unit toggle (user request): the display unit resolves from
+    // the user's Preferences unit unless the caller forces one explicitly.
+    var prefUnit = window._tripWeightPrefUnit();
+    var unit;
+    if (isGear) {
+      unit = (opts.unit === 'oz' || opts.unit === 'g') ? opts.unit : prefUnit;
+    } else {
+      unit = (opts.unit === 'lb' || opts.unit === 'kg') ? opts.unit : (prefUnit === 'oz' ? 'lb' : 'kg');
+    }
+    var min = opts.min !== undefined ? opts.min : (isGear ? GEAR_MIN_G : DEFAULT_MIN_KG);
+    var max = opts.max !== undefined ? opts.max : (isGear ? GEAR_MAX_G : DEFAULT_MAX_KG);
+    var internal = typeof opts.value === 'number' ? opts.value
+      : (typeof opts.initial === 'number' ? opts.initial : (isGear ? 0 : 10));
+    return { unitSystem: unitSystem, isGear: isGear, unit: unit, min: min, max: max, internal: internal };
+  }
+
   // ── HTML ──────────────────────────────────────────────────────────────
-  // opts: { prefix, label, value (kg), unit }
+  // opts: { prefix, label, value (internal), unit, unitSystem, min, max,
+  //        hideFooter, hidePresets, hideLabel, showTicks }
+
+  /** Format a tick label in the display unit ('0 g', '2.5 kg', '11 lb'). */
+  function _tickLabel(v, unitSystem, unit) {
+    var d = _toDisplay(v, unit, unitSystem);
+    return parseFloat(Number(d).toFixed(1)) + ' ' + unit;
+  }
+
+  /**
+   * Optional labeled 5-tick ruler under the slider: endpoint + midpoint
+   * labels (in the display unit) with minor ticks between, plus a keyboard
+   * hint (the range input natively fine-tunes with arrow keys). Marks the
+   * user's current range so long sliders (gear 0–5 kg) stay scannable.
+   */
+  function _tickRulerHtml(prefix, r, displayMin, displayMax) {
+    var marks = '';
+    // Endpoint labels derive from the actual min/max (display unit), so the
+    // ruler stays correct for any range a host opts into — not just 0–5 kg.
+    var minLabel = _tickLabel(r.min, r.unitSystem, r.unit);
+    var midLabel = _tickLabel((r.min + r.max) / 2, r.unitSystem, r.unit);
+    var maxLabel = _tickLabel(r.max, r.unitSystem, r.unit);
+    for (var i = 0; i < 5; i++) {
+      marks += '<span class="twt-tick" aria-hidden="true">'
+        + '<span class="twt-tick-mark"></span>'
+        + '<span class="twt-tick-lbl">' + (i === 0 ? minLabel : (i === 2 ? midLabel : (i === 4 ? maxLabel : '&nbsp;'))) + '</span>'
+        + '</span>';
+    }
+    return '<div class="twt-ticks" id="' + prefix + '-ticks">' + marks + '</div>'
+      + '<div class="twt-kbd-hint" aria-hidden="true">← → arrow keys fine-tune</div>';
+  }
+
   function globalGetTripWeightPickerHtml(opts) {
     opts = opts || {};
     var prefix = opts.prefix || 'twt';
     var id = function (suffix) { return prefix + '-' + suffix; };
     var label = opts.label || 'Pack Weight';
-    var kg = typeof opts.value === 'number' ? opts.value
-      : (typeof opts.initial === 'number' ? opts.initial : 10);
-    var unit = opts.unit === 'lb' ? 'lb' : 'kg';
-    var minKg = opts.min !== undefined ? opts.min : DEFAULT_MIN_KG;
+    var r = _resolveOpts(opts);
     var hideFooter = !!opts.hideFooter;
-    var displayVal = (unit === 'lb') ? _tripWeightConvert(kg, 'kg', 'lb') : kg;
+    var hideLabel = !!opts.hideLabel;
+    var showTicks = !!opts.showTicks;
+    // Gear mode has no presets; trips can opt out explicitly too.
+    var hidePresets = !!opts.hidePresets || r.isGear;
+    var displayVal = _toDisplay(r.internal, r.unit, r.unitSystem);
+    var displayMin = _toDisplay(r.min, r.unit, r.unitSystem);
+    var displayMax = _toDisplay(r.max, r.unit, r.unitSystem);
 
-    var presets = window._tripWeightChips().map(function (c) {
-      var match = Math.abs(_tripWeightConvert(c.kg, 'kg', unit) - displayVal) < 0.05;
-      var sub = unit === 'lb' ? c.subLb : c.subKg;
+    var presets = hidePresets ? '' : window._tripWeightChips().map(function (c) {
+      var match = Math.abs(_toDisplay(c.kg, r.unit, 'kg') - displayVal) < 0.05;
+      var sub = r.unit === 'lb' ? c.subLb : c.subKg;
       return '<button type="button" class="twt-preset' + (match ? ' active' : '') + '" data-weight="' + c.kg + '" data-unit="kg" aria-pressed="' + (match ? 'true' : 'false') + '">'
         + '<span class="twt-ico" aria-hidden="true">' + c.icon + '</span>'
         + '<span><span class="twt-chip-label">' + c.label + '</span><span class="twt-sub">' + sub + '</span></span>'
@@ -96,17 +221,14 @@
     }).join('');
 
     return '<div class="twt-root" id="' + id('root') + '">'
-      + '<div class="twt-label">' + label + '</div>'
+      + (hideLabel ? '' : '<div class="twt-label">' + label + '</div>')
       + '<div class="twt-display" aria-live="polite">'
-        + '<span class="twt-value" id="' + id('display-val') + '">' + parseFloat(displayVal.toFixed(1)) + '</span>'
-        + '<span class="twt-unit" id="' + id('display-unit') + '">' + unit + '</span>'
+        + '<span class="twt-value" id="' + id('display-val') + '">' + _round(displayVal, r.unitSystem, r.unit) + '</span>'
+        + '<span class="twt-unit" id="' + id('display-unit') + '">' + r.unit + '</span>'
       + '</div>'
-      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + minKg + '" max="' + DEFAULT_MAX_KG + '" step="1" value="' + Math.max(minKg, Math.round(displayVal)) + '" aria-label="Pack weight slider">'
-      + '<div class="twt-presets" role="group" aria-label="Quick pack weight">' + presets + '</div>'
-      + '<div class="twt-unit-toggle">'
-        + '<button type="button" class="twt-unit' + (unit === 'kg' ? ' active' : '') + '" data-unit="kg" aria-pressed="' + (unit === 'kg' ? 'true' : 'false') + '">kg</button>'
-        + '<button type="button" class="twt-unit' + (unit === 'lb' ? ' active' : '') + '" data-unit="lb" aria-pressed="' + (unit === 'lb' ? 'true' : 'false') + '">lb</button>'
-      + '</div>'
+      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + (r.isGear ? 'Item weight slider' : 'Pack weight slider') + '">'
+      + (showTicks ? _tickRulerHtml(prefix, r, displayMin, displayMax) : '')
+      + presets
       + (hideFooter ? '' : '<div class="twt-footer">'
         + '<button type="button" class="twt-cancel" id="' + id('cancel') + '">Cancel</button>'
         + '<button type="button" class="twt-confirm" id="' + id('confirm') + '">Confirm</button>'
@@ -122,36 +244,49 @@
     callbacks = callbacks || {};
     opts = opts || {};
     var id = function (suffix) { return prefix + '-' + suffix; };
-
-    var kg = typeof opts.initial === 'number' ? opts.initial
-      : (typeof opts.value === 'number' ? opts.value : 10);
-    var unit = opts.unit === 'lb' ? 'lb' : 'kg';
-    var minKg = opts.min !== undefined ? opts.min : DEFAULT_MIN_KG;
-    var value = (unit === 'lb') ? _tripWeightConvert(kg, 'kg', 'lb') : kg;
-
-    var root = (typeof document !== 'undefined') ? document.getElementById(id('root')) : null;
+    var r = _resolveOpts(opts);
+    var unitSystem = r.unitSystem, isGear = r.isGear, min = r.min, max = r.max;
+    var unit = r.unit;
+    // Display-space value (converted from the internal initial).
+    var value = _toDisplay(r.internal, unit, unitSystem);
+    // Hosts that mount the picker in a different document (iframe patterns)
+    // pass opts.doc; default is the document the script runs in.
+    var rootDoc = (opts.doc && typeof opts.doc.getElementById === 'function') ? opts.doc : document;
+    var root = (typeof rootDoc !== 'undefined') ? rootDoc.getElementById(id('root')) : null;
     var destroyFns = [];
 
-    function clamp(v) {
-      v = Number(v);
-      if (isNaN(v)) return value;
-      return Math.max(minKg, Math.min(DEFAULT_MAX_KG, v));
+    function internalOf() { return parseFloat(_toInternal(value, unit, unitSystem).toFixed(1)); }
+
+    function clampInternal(v) {
+      v = Number(v); if (isNaN(v)) return internalOf();
+      return Math.max(min, Math.min(max, v));
     }
 
-    function kgOf() { return (unit === 'lb') ? _tripWeightConvert(value, 'lb', 'kg') : value; }
+    function displayBounds() {
+      return {
+        min: _toDisplay(min, unit, unitSystem),
+        max: _toDisplay(max, unit, unitSystem)
+      };
+    }
 
     function syncUI() {
       if (!root) return;
-      var valEl = document.getElementById(id('display-val'));
-      var unitEl = document.getElementById(id('display-unit'));
-      var rangeEl = document.getElementById(id('range'));
-      if (valEl) valEl.textContent = String(parseFloat(value.toFixed(1)));
+      var valEl = rootDoc.getElementById(id('display-val'));
+      var unitEl = rootDoc.getElementById(id('display-unit'));
+      var rangeEl = rootDoc.getElementById(id('range'));
+      if (valEl) valEl.textContent = String(_round(value, unitSystem, unit));
       if (unitEl) unitEl.textContent = unit;
-      if (rangeEl) rangeEl.value = String(Math.round(clamp(value)));
+      if (rangeEl) {
+        var b = displayBounds();
+        rangeEl.min = String(b.min);
+        rangeEl.max = String(b.max);
+        rangeEl.step = String(_stepOf(unitSystem, unit));
+        rangeEl.value = String(_round(Math.max(b.min, Math.min(b.max, value)), unitSystem, unit));
+      }
 
-      var presetBtns = document.querySelectorAll('#' + prefix + '-root .twt-preset');
+      var presetBtns = rootDoc.querySelectorAll('#' + prefix + '-root .twt-preset');
       for (var i = 0; i < presetBtns.length; i++) {
-        var match = Math.abs(_tripWeightConvert(Number(presetBtns[i].getAttribute('data-weight')), 'kg', unit) - value) < 0.05;
+        var match = Math.abs(_toDisplay(Number(presetBtns[i].getAttribute('data-weight')), unit, 'kg') - value) < 0.05;
         presetBtns[i].classList.toggle('active', match);
         presetBtns[i].setAttribute('aria-pressed', match ? 'true' : 'false');
         var sub = presetBtns[i].querySelector('.twt-sub');
@@ -161,20 +296,15 @@
           if (chip) sub.textContent = (unit === 'lb') ? chip.subLb : chip.subKg;
         }
       }
-      var unitBtns = document.querySelectorAll('#' + prefix + '-root .twt-unit');
-      for (var u = 0; u < unitBtns.length; u++) {
-        var on = unitBtns[u].getAttribute('data-unit') === unit;
-        unitBtns[u].classList.toggle('active', on);
-        unitBtns[u].setAttribute('aria-pressed', on ? 'true' : 'false');
-      }
     }
 
-    function set(next, emit) {
-      var clamped = clamp(next);
-      var changed = clamped !== value;
-      value = clamped;
+    /** Set from an INTERNAL value (clamped); emits onChange when changed. */
+    function setInternal(internalVal, emit) {
+      var clamped = clampInternal(internalVal);
+      var changed = clamped !== internalOf();
+      value = _toDisplay(clamped, unit, unitSystem);
       syncUI();
-      if (changed && emit !== false && callbacks.onChange) callbacks.onChange(kgOf());
+      if (changed && emit !== false && callbacks.onChange) callbacks.onChange(internalOf());
     }
 
     function bind() {
@@ -185,43 +315,29 @@
         destroyFns.push(function () { el.removeEventListener(evt, fn); });
       };
 
-      var presetBtns = document.querySelectorAll('#' + prefix + '-root .twt-preset');
+      var presetBtns = rootDoc.querySelectorAll('#' + prefix + '-root .twt-preset');
       for (var i = 0; i < presetBtns.length; i++) {
         (function (btn) {
           on(btn, 'click', function () {
-            set(_tripWeightConvert(Number(btn.getAttribute('data-weight')), 'kg', unit));
+            // Presets are kg-domain; convert to the current display unit.
+            setInternal(Number(btn.getAttribute('data-weight')));
           });
         })(presetBtns[i]);
       }
 
-      var rangeEl = document.getElementById(id('range'));
+      var rangeEl = rootDoc.getElementById(id('range'));
       if (rangeEl) on(rangeEl, 'input', function () {
-        set(Number(rangeEl.value));
+        setInternal(_toInternal(Number(rangeEl.value), unit, unitSystem));
       });
 
-      var unitBtns = document.querySelectorAll('#' + prefix + '-root .twt-unit');
-      for (var u = 0; u < unitBtns.length; u++) {
-        (function (btn) {
-          on(btn, 'click', function () {
-            var newUnit = btn.getAttribute('data-unit');
-            if (newUnit === unit) return;
-            // Convert the current value to the new display unit.
-            value = _tripWeightConvert(value, unit, newUnit);
-            unit = newUnit;
-            syncUI();
-            if (callbacks.onChange) callbacks.onChange(kgOf());
-          });
-        })(unitBtns[u]);
-      }
-
-      var cancelBtn = document.getElementById(id('cancel'));
+      var cancelBtn = rootDoc.getElementById(id('cancel'));
       if (cancelBtn) on(cancelBtn, 'click', function () {
         if (callbacks.onCancel) callbacks.onCancel();
       });
 
-      var confirmBtn = document.getElementById(id('confirm'));
+      var confirmBtn = rootDoc.getElementById(id('confirm'));
       if (confirmBtn) on(confirmBtn, 'click', function () {
-        if (callbacks.onConfirm) callbacks.onConfirm(kgOf());
+        if (callbacks.onConfirm) callbacks.onConfirm(internalOf());
       });
     }
 
@@ -229,14 +345,13 @@
     syncUI();
 
     var api = {
-      getValue: function () { return parseFloat(kgOf().toFixed(1)); },
-      setValue: function (kgIn) {
-        kgIn = Number(kgIn);
-        if (isNaN(kgIn)) return;
-        // The API boundary is KILOGRAMS: clamp in kg before converting to
-        // the display unit so min/max hold regardless of unit.
-        var clampedKg = Math.max(minKg, Math.min(DEFAULT_MAX_KG, kgIn));
-        value = (unit === 'lb') ? _tripWeightConvert(clampedKg, 'kg', 'lb') : clampedKg;
+      getValue: function () { return internalOf(); },
+      setValue: function (internalVal) {
+        internalVal = Number(internalVal);
+        if (isNaN(internalVal)) return;
+        // API boundary is the internal unit: clamp in internal space so
+        // min/max hold regardless of the display unit.
+        value = _toDisplay(clampInternal(internalVal), unit, unitSystem);
         syncUI();
       },
       destroy: function () {

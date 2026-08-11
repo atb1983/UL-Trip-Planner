@@ -436,53 +436,81 @@ async function runTests() {
     t.assert(packedItems['Puffy Jacket'] === undefined, 'old packed flag removed');
   });
 
-  await tester.group('V3 parity: group-header ✚ opens ADD drawer and adds a closet item', (t) => {
+  await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    const optBox = { innerHTML: '', querySelectorAll: function () { return []; } };
-    const titleMock = { textContent: '' };
-    const drawerMock = { setAttribute: function () {} };
-    const srcMock = { innerHTML: '' };
-    const overlay = {
-      hidden: true,
-      querySelector: function (sel) {
-        if (sel === '[data-gp-swap-options]') return optBox;
-        if (sel === '.gp-sd-header h3') return titleMock;
-        if (sel === '.gp-swap-drawer') return drawerMock;
-        if (sel === '.gp-sd-source') return srcMock;
-        if (sel === '.gp-sd-close') return { focus: function () {} };
-        return null;
-      },
+    // Mock the quick-add search box so the mount wires its listeners.
+    const qaInput = {
+      value: '',
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() { this.focused = true; },
+      scrollIntoView() {},
     };
-    slot._els['.gp-swap-overlay'] = overlay;
+    const qaResults = { hidden: true, innerHTML: '' };
+    const qaClear = { hidden: true };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = qaClear;
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
-    // ✚ on the Clothing group → ADD-mode drawer scoped to Clothing.
+    // ✚ on the Clothing group → quick-add focused + prefilled with the
+    // canonical category label, listing clothing closet items to add.
+    // The span is nested INSIDE the group header div ([data-gp-toggle]) in the
+    // real DOM — the stub below mirrors that nesting so the header-toggle
+    // branch is exercised and the group must NOT collapse (regression: the ✚
+    // used to toggle collapse instead of focusing the search).
+    const groupMock = {
+      _klass: '',
+      classList: {
+        toggle(c) {
+          groupMock._klass = groupMock._klass.indexOf(c) !== -1
+            ? groupMock._klass.split(/\s+/).filter((k) => k !== c).join(' ')
+            : (groupMock._klass + ' ' + c).trim();
+          return groupMock._klass.indexOf(c) !== -1;
+        },
+        contains(c) { return groupMock._klass.split(/\s+/).indexOf(c) !== -1; },
+      },
+      querySelector: () => null,
+      getAttribute: function () { return 'Clothing'; },
+    };
+    const headerMock = {
+      closest: function (sel) { return sel === '.gp-group' ? groupMock : null; },
+    };
     const addIcon = {
       closest: function (sel) {
-        if (sel === '.gp-group') return { getAttribute: function () { return 'Clothing'; } };
+        if (sel === '.gp-group') return groupMock;
+        if (sel === '[data-gp-toggle]') return headerMock;
         return null;
       },
     };
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel === '[data-gp-toggle]') return headerMock;
+          if (sel === '[data-gp-pack-cat]') return null;
+          if (sel === '[data-gp-focus-qa]') return addIcon;
+          return null;
+        },
+      },
+    });
+    t.assert(qaInput.value === 'Clothing', 'quick-add prefilled with the canonical category label');
+    t.assert(qaInput.focused === true, 'quick-add input received focus');
+    t.assert(!groupMock.classList.contains('gp-collapsed'), '✚ does not collapse the group header');
+    t.assert(qaResults.hidden === false, 'quick-add results revealed by group ✚');
+    t.assert(qaResults.innerHTML.indexOf('Down jacket') !== -1, 'clothing closet items listed');
+    t.assert(qaResults.innerHTML.indexOf('Trekking poles') === -1, 'non-clothing closet items excluded by the prefill');
+    // Picking a listed item adds it to the pack via the shared add-to-pack
+    // helper (same code path as typing + clicking ＋ Add).
     const addTarget = {
-      closest: function (sel) { return sel === '[data-gp-focus-qa]' ? addIcon : null; },
-    };
-    card.fire('click', { target: addTarget });
-    t.assert(overlay.hidden === false, 'ADD drawer revealed by group ✚');
-    t.assert(titleMock.textContent.indexOf('Add to Clothing') !== -1, 'ADD drawer title names the category');
-    const addOptionsHtml = optBox.innerHTML;
-    t.assert(addOptionsHtml.indexOf('gp-swap-opt') !== -1, 'closet items rendered as add options');
-    // Pick the first Clothing closet item ('Down jacket', 280g, from the
-    // hardcoded closet fallback) → added to the pack, not swapped.
-    const optTarget = {
       closest: function (sel) {
-        if (sel === '[data-gp-swap-opt]') {
+        if (sel === '[data-gp-qa-add]') {
           return {
             getAttribute: function (a) {
-              if (a === 'data-gp-swap-name') return 'Down jacket';
-              if (a === 'data-gp-swap-cat') return 'Clothing';
-              if (a === 'data-gp-swap-wt') return '280';
+              if (a === 'data-gp-qa-add') return 'Down jacket';
+              if (a === 'data-gp-qa-cat') return 'Clothing';
+              if (a === 'data-gp-qa-wt') return '280';
               return null;
             },
           };
@@ -490,15 +518,16 @@ async function runTests() {
         return null;
       },
     };
-    card.fire('click', { target: optTarget });
+    card.fire('click', { target: addTarget });
     const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
-    t.assert(names.indexOf('Down jacket') !== -1, 'chosen closet item added to pack');
+    t.assert(names.indexOf('Down jacket') !== -1, 'chosen closet item added to pack via quick-add');
     const added = sb.sandbox.window.lastApiResult.totalList.find((it) => (it.name || it.item) === 'Down jacket');
     t.assert(added && added.weight === 280, 'added item keeps closet weight');
-    t.assert(names.indexOf('Puffy Jacket') !== -1, 'existing pack items preserved (no swap)');
-    t.assert(overlay.hidden === true, 'ADD drawer closed after picking');
-    const addedPacked = sb.sandbox.window.lastApiResult.packedItems;
-    t.assert(addedPacked && addedPacked['Down jacket'] === true, 'added item marked packed');
+    t.assert(names.indexOf('Puffy Jacket') !== -1, 'existing pack items preserved');
+    // Shared helper's stateful side effect: the item is marked packed in
+    // td_gear_checklist (sandbox localStorage writes through to sb.storage).
+    const checklist = sb.storage['td_gear_checklist'];
+    t.assert(checklist && JSON.parse(checklist)['Down jacket'] === true, 'added item marked packed in td_gear_checklist');
   });
 
   await tester.group('V3 parity: detail popover toggles open on ⓘ', (t) => {

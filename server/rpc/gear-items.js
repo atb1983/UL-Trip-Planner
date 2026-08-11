@@ -70,6 +70,7 @@ function sheetHeaderIndexes(rows) {
     name: find(['item', 'name']),
     brand: find(['brand']),
     category: find(['category']),
+    subcategory: find(['subcategory']),
     description: find(['description', 'desc']),
     imageUrl: find(['imageurl', 'img', 'image']),
     listSubtitle: find(['listsubtitle', 'displayname', 'display']),
@@ -108,6 +109,7 @@ function itemToSheetRow(item, itemName, idx, columnCount) {
   set(idx.name, itemName);
   set(idx.brand, item.brand || '');
   set(idx.category, item.category || '');
+  set(idx.subcategory, Array.isArray(item.subcategory) ? item.subcategory.join(';') : (item.subcategory ? String(item.subcategory) : ''));
   set(idx.description, item.description || item.desc || '');
   set(idx.imageUrl, item.imageUrl || item.imgUrl || '');
   set(idx.listSubtitle, item.listSubtitle || item.displayName || '');
@@ -132,7 +134,7 @@ function itemToSheetRow(item, itemName, idx, columnCount) {
 const MASTER_GEAR_HEADERS = [[
   'brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle',
   'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url',
-  'bestForTemp', 'bestForActivity', 'weight', 'tags',
+  'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory',
 ]];
 
 // Upsert a row for addGearItemServer / editGearItemServer: update the row
@@ -148,8 +150,19 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
   const rows = (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1)
     ? MASTER_GEAR_HEADERS.map((headerRow) => headerRow.slice())
     : doc.rows;
-  const idx = sheetHeaderIndexes(rows);
+  let idx = sheetHeaderIndexes(rows);
   if (idx.name < 0) return { changed: false };
+  // Ensure the 'subcategory' column exists even on sheets created before the
+  // field was introduced, so mirrored rows keep the sub category (the same
+  // findIdxOrCreate pattern GearRepository uses for its own writes). Bail
+  // paths above return before mutating the caller's rows array.
+  if (idx.subcategory < 0) {
+    rows[0].push('subcategory');
+    for (let r = 1; r < rows.length; r += 1) {
+      while (rows[r].length < rows[0].length) rows[r].push('');
+    }
+    idx = sheetHeaderIndexes(rows);
+  }
   const itemName = String((item && (item.name || item.item)) || '').toString().trim();
   const newName = itemName || String(originalName || '').trim();
   const matchKey = String(originalName || newName || '').toLowerCase().trim();
@@ -244,6 +257,11 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
     return {
       brand: item.brand || '',
       category: item.category || '',
+      // Subcategory tokens ('Parent>Sub'; ';'-joined in the sheet cell),
+      // normalized to an array on the item DTO like tags.
+      subcategory: Array.isArray(item.subcategory)
+        ? item.subcategory.map((s) => String(s).trim()).filter(Boolean)
+        : (item.subcategory ? String(item.subcategory).split(/[;,]/).map((s) => s.trim()).filter(Boolean) : []),
       description: item.description || item.desc || '',
       imageUrl: item.imageUrl || item.imgUrl || '',
       listSubtitle: item.listSubtitle || item.displayName || '',

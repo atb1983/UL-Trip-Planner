@@ -995,6 +995,42 @@
   border: 2px solid #fff;
 }
 
+/* Optional labeled 5-tick ruler under the slider (opts.showTicks): marks
+   the range so long sliders (gear 0–5 kg) stay scannable. Endpoint +
+   midpoint labels are in the display unit; minor ticks fill the gaps. */
+.twt-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin: -8px 1px 2px;
+  pointer-events: none;
+}
+.twt-tick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  gap: 3px;
+}
+.twt-tick-mark {
+  width: 1px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.twt-tick-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--td-text-tertiary, #64748b);
+  line-height: 1;
+  white-space: nowrap;
+}
+.twt-kbd-hint {
+  text-align: center;
+  font-size: 10px;
+  color: var(--td-text-tertiary, #64748b);
+  margin-bottom: 10px;
+  opacity: 0.75;
+}
+
 .twt-presets {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1065,32 +1101,9 @@
   display: block;
 }
 
-.twt-unit-toggle {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.twt-unit {
-  flex: 1;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--td-text-secondary, #94a3b8);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.twt-unit:hover { background: rgba(255, 255, 255, 0.1); color: var(--td-text-primary, #f8fafc); }
-.twt-unit.active,
-.twt-unit[aria-pressed="true"] {
-  background: #f59e0b;
-  border-color: #f59e0b;
-  color: #000;
-}
+/* Note: the .twt-unit toggle-button styles were removed (no inline unit
+   toggle — units come from Preferences only, user request 2026-08-11). The
+   .twt-unit rule above styles the display-unit span in the hero readout. */
 
 .twt-footer {
   display: flex;

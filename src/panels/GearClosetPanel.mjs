@@ -77,6 +77,51 @@
   function _catIcon(cat) { var k = String(cat || '').trim(); return CAT_ICONS[k] || '📦'; }
   function _catLabel(cat) { var k = String(cat || '').trim(); return k; }
 
+  // Detail-hero icon resolution: prefer the item's subcategory icon from the
+  // canonical gear taxonomy (window.CONFIG.UNIFIED_GEAR_TAXONOMY — exposed by
+  // Config.mjs for classic-script consumers) and fall back to the detected
+  // name/category emoji when there is no matching subcategory. Stored
+  // subcategory tokens are display-form ('Clothing 🧥>Active Layer' — parent
+  // label > sub label, ';'-joined for multiple), so the lookup matches by
+  // normalized label (emoji + punctuation stripped, lowercased) against the
+  // taxonomy's category/subcategory labels. Returns '' when nothing matches
+  // so the caller can fall through the chain.
+  function _subCatIcon(item) {
+    if (!item) return '';
+    var raw = item.subcategory;
+    var tokens = Array.isArray(raw)
+      ? raw.map(function (s) { return String(s).trim(); }).filter(Boolean)
+      : (typeof raw === 'string' && raw.trim()
+          ? raw.split(';').map(function (s) { return String(s).trim(); }).filter(Boolean)
+          : []);
+    if (!tokens.length) return '';
+    var tax = (typeof window !== 'undefined' && window.CONFIG && window.CONFIG.UNIFIED_GEAR_TAXONOMY)
+      ? window.CONFIG.UNIFIED_GEAR_TAXONOMY : null;
+    if (!tax) return '';
+    var norm = function (s) { return String(s == null ? '' : s).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); };
+    var catKeys = Object.keys(tax);
+    // Scan ALL tokens (not just the first): legacy items can carry several
+    // 'Parent>Sub' tokens, and any one that matches the taxonomy wins.
+    for (var ti = 0; ti < tokens.length; ti++) {
+      var parts = String(tokens[ti]).split('>');
+      if (parts.length < 2) continue;
+      var parentNorm = norm(parts[0]);
+      var subNorm = norm(parts[1]);
+      if (!parentNorm || !subNorm) continue;
+      for (var i = 0; i < catKeys.length; i++) {
+        var cat = tax[catKeys[i]];
+        if (!cat || !cat.subcategories || norm(cat.label) !== parentNorm) continue;
+        var subs = cat.subcategories;
+        var subKeys = Object.keys(subs);
+        for (var j = 0; j < subKeys.length; j++) {
+          var sub = subs[subKeys[j]];
+          if (sub && (norm(sub.label) === subNorm || norm(subKeys[j]) === subNorm)) return sub.icon || '';
+        }
+      }
+    }
+    return '';
+  }
+
   // Best-for-temp / best-for-activity label maps — mirror the Add Gear dialog
   // (GearEditDialog) pill values so the item detail panel shows the SAME
   // vocabulary the form uses.
@@ -257,6 +302,10 @@
         + '</div>'
         + '</div>'
         + '<div class="gc-hero-actions">'
+        + '<div class="gc-view-seg" role="group" aria-label="Gear list view">'
+        + '<button type="button" class="gc-view-btn gc-view-btn--grid" aria-pressed="true" title="Grid view" data-gc-view="grid">▦ <span class="gc-view-lbl">Grid</span></button>'
+        + '<button type="button" class="gc-view-btn gc-view-btn--list" aria-pressed="false" title="List view" data-gc-view="table">☰ <span class="gc-view-lbl">List</span></button>'
+        + '</div>'
         + '<button type="button" class="btn-can btn-can--primary" id="gc-add-item-full">➕ Add Item</button>'
         + '<div class="ov-pos">'
         + '<button class="ov-btn gc-ov-trigger" type="button" title="View, sort &amp; options" aria-haspopup="true" aria-expanded="false">⋯</button>'
@@ -264,7 +313,7 @@
         + '<div class="ov-section"><div class="ov-section-label">View</div>'
         + '<div class="ov-row">'
         + '<button class="ov-chk gc-ov-view-grid" role="menuitemradio" aria-checked="true">▦ Grid</button>'
-        + '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ Table</button>'
+        + '<button class="ov-chk gc-ov-view-table" role="menuitemradio" aria-checked="false">☰ List</button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-section"><div class="ov-section-label">Sort by</div>'
@@ -427,7 +476,7 @@
         + '<div class="kbd-item"><span class="kbd-key">⌘</span> N New Item</div>'
         + '<div class="kbd-item"><span class="kbd-key">⌫</span> Delete</div>'
         + '<div class="kbd-item"><span class="kbd-key">⏎</span> Details</div>'
-        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span> Grid/Table</div>'
+        + '<div class="kbd-item"><span class="kbd-key">G</span>/<span class="kbd-key">T</span> Grid/List</div>'
         + '<div class="kbd-item"><span class="kbd-key">Esc</span> Close</div>'
         + '</div>';
     }
@@ -611,21 +660,31 @@
     // Refresh
     _onAll('.gc-ov-refresh', function () { slotEl._gearFetched = false; mount(slotEl); });
 
-    // ── View toggle (Grid / Table) ──────────────────────────────
+    // ── View toggle (Grid / List) ──────────────────────────────
+    // Two surfaces drive the SAME view state: the visible segmented control
+    // in the hero actions (.gc-view-seg) and the ⋯ popover's Grid/Table
+    // choices. setView() updates both so aria state never drifts, and the
+    // persisted key stays the single source of truth (td_gc_view).
     var gridViewBtn = slotEl.querySelector('.gc-ov-view-grid');
     var tableViewBtn = slotEl.querySelector('.gc-ov-view-table');
+    var segGridBtn = slotEl.querySelector('.gc-view-btn--grid');
+    var segListBtn = slotEl.querySelector('.gc-view-btn--list');
     var gridEl = slotEl.querySelector('#gc-view-grid');
     var tableEl = slotEl.querySelector('#gc-view-table');
-    if (gridViewBtn && tableViewBtn && gridEl && tableEl) {
+    if ((gridViewBtn || segGridBtn) && gridEl && tableEl) {
       function setView(isGrid) {
         gridEl.style.display = isGrid ? 'grid' : 'none';
         tableEl.style.display = isGrid ? 'none' : 'block';
-        gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
-        tableViewBtn.setAttribute('aria-checked', isGrid ? 'false' : 'true');
+        if (gridViewBtn) gridViewBtn.setAttribute('aria-checked', isGrid ? 'true' : 'false');
+        if (tableViewBtn) tableViewBtn.setAttribute('aria-checked', isGrid ? 'false' : 'true');
+        if (segGridBtn) segGridBtn.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+        if (segListBtn) segListBtn.setAttribute('aria-pressed', isGrid ? 'false' : 'true');
         try { window.localStorage.setItem('td_gc_view', isGrid ? 'grid' : 'table'); } catch (_) { }
       }
-      gridViewBtn.addEventListener('click', function () { setView(true); });
-      tableViewBtn.addEventListener('click', function () { setView(false); });
+      if (gridViewBtn) gridViewBtn.addEventListener('click', function () { setView(true); });
+      if (tableViewBtn) tableViewBtn.addEventListener('click', function () { setView(false); });
+      if (segGridBtn) segGridBtn.addEventListener('click', function () { setView(true); });
+      if (segListBtn) segListBtn.addEventListener('click', function () { setView(false); });
       try { if (window.localStorage.getItem('td_gc_view') === 'table') setView(false); } catch (_) { }
     }
 
@@ -1048,7 +1107,10 @@
     var typeEmoji = isW ? '👕' : (isC ? '⚡' : '🎒');
     var brandStr = item.brand || 'Gear';
     var catName = item.category || 'Other';
-    var iconHtml = window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category);
+    // No-photo hero icon: the canonical subcategory icon wins, then the
+    // detected element emoji, then the category emoji (user request — the
+    // subcategory is the richer visual signal than a bare category).
+    var iconHtml = _subCatIcon(item) || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category));
     var formattedWeight = itemW >= 1000
       ? (itemW / 1000).toFixed(1) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">kg</span>'
       : Math.round(itemW) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">g</span>';
@@ -1058,14 +1120,11 @@
     // and the href/text are escaped (AGENTS.md §3.6).
     var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     var hasImg = typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl);
-    // Best-for-temp / activity — same pill vocabulary as the dialog. The row
-    // is hidden when BOTH carry the dialog default ('any') so a full
-    // 'Any Temp / Any Activity' row doesn't add height for every item that
-    // never set a specific spec.
+    // Best-for-temp / activity — same pill vocabulary as the dialog. Each
+    // spec card only renders when the field is set AND differs from the
+    // dialog default ('any') so a bare item shows no empty spec cards.
     var tempVal = item.bestForTemp ? (TEMP_LABELS[item.bestForTemp] || item.bestForTemp) : '';
     var actVal = item.bestForActivity ? (ACT_LABELS[item.bestForActivity] || item.bestForActivity) : '';
-    var hasSpec = !!((item.bestForTemp && item.bestForTemp !== 'any') ||
-      (item.bestForActivity && item.bestForActivity !== 'any'));
     // Tags: stored as an array, or as a ';'/','-separated string (CSV export).
     // Falsy entries are filtered in BOTH shapes so a stray '' never renders
     // an empty chip.
@@ -1076,78 +1135,144 @@
     var descVal = item.desc || item.description || '';
     var notesVal = (item.notes && item.notes !== descVal) ? item.notes : '';
 
-    // Hero Visual Media Banner (when gear photo exists)
-    var mediaBannerHtml = '';
-    if (hasImg) {
-      mediaBannerHtml = '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
+    // ── Mockup-style layout (proposal/gear_item_detail_mockup.html) ──
+    // Header row: category eyebrow + name + ⋯ overflow (all secondary
+    // actions live here, matching the mockup's header-actions). The type
+    // badge appears ONCE in the whole detail — in the weight hero card.
+    var overflowItems = ''
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit Item</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">📤 Export</button>'
+      + '<div class="sp-detail-more-divider" role="separator"></div>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
+      + '<div class="sp-detail-more-divider" role="separator"></div>'
+      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>';
+    // Header: eyebrow (category) + name. NO brand sub line — brand lives only
+    // in the specs Brand card (mockup's header-sub is usage metadata like
+    // "Added 2 days ago", which gear items don't track; a brand sub would
+    // duplicate the specs card).
+    var headerHtml = '<div class="sp-detail-header">'
+      + '<div class="sp-detail-header-meta">'
+      + '<div class="sp-detail-eyebrow">' + iconHtml + ' ' + _esc(_catLabel(catName)) + '</div>'
+      + '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
+      + '</div>'
+      + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="Item options" title="Item options"><span aria-hidden="true">⋯</span></button>'
+      + '<div class="sp-detail-more-menu" role="menu" aria-label="Item options" hidden>' + overflowItems + '</div>'
+      + '</div>';
+
+    // Hero visual: photo banner when present (zoom only — no category/type
+    // badges, both shown elsewhere), else the mockup's gradient hero panel
+    // with the big category icon (no type badge — it lives in the weight
+    // hero card, the single source).
+    var heroHtml = hasImg
+      ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
         + '<div class="sp-detail-media-overlay">'
-        + '<div class="sp-detail-media-badges">'
-        + '<span class="sp-detail-media-cat">' + iconHtml + ' ' + _esc(_catLabel(catName)) + '</span>'
-        + '<span class="sp-detail-media-type ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span>'
-        + '</div>'
         + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="View Full Image">🔍 View Image</button>'
         + '</div>'
+        + '</div>'
+      : '<div class="sp-detail-hero-visual">'
+        + '<div class="sp-detail-hero-ico" aria-hidden="true">' + iconHtml + '</div>'
         + '</div>';
-    }
 
+    // Weight hero card (mockup): ⚖️ tile + big value + type chip. The type
+    // badge renders here and ONLY here — the single source in the detail.
+    var weightHeroHtml = '<div class="sp-detail-weight-hero">'
+      + '<div class="sp-detail-weight-ico" aria-hidden="true">⚖️</div>'
+      + '<div class="sp-detail-weight-info">'
+      + '<div class="sp-detail-weight-label">Weight</div>'
+      + '<div class="sp-detail-weight-val">' + formattedWeight + '</div>'
+      + '</div>'
+      + '<span class="sp-detail-weight-type ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span>'
+      + '</div>';
+
+    // Specs grid (mockup 2-col cards). Cards only render when the field has
+    // a value — a bare item shows no empty Brand/Temp/Activity/Link/Photo.
+    var specCards = '';
+    specCards += '<div class="sp-detail-spec">'
+      + '<div class="sp-spec-ico" aria-hidden="true">🏷️</div>'
+      + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
+      + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
+    if (item.bestForTemp && item.bestForTemp !== 'any') {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🌡️</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Best For Temp</div>'
+        + '<div class="sp-spec-value">' + _esc(tempVal) + '</div></div></div>';
+    }
+    if (item.bestForActivity && item.bestForActivity !== 'any') {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🏃</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Best For Activity</div>'
+        + '<div class="sp-spec-value">' + _esc(actVal) + '</div></div></div>';
+    }
+    specCards += '<div class="sp-detail-spec">'
+      + '<div class="sp-spec-ico" aria-hidden="true">📂</div>'
+      + '<div class="sp-spec-info"><div class="sp-spec-label">Category</div>'
+      + '<div class="sp-spec-value">' + _esc(_catLabel(catName)) + '</div></div></div>';
+    if (urlVal) {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">🔗</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Product Link</div>'
+        + '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer" class="sp-detail-ext-link">'
+        + '<span>Open product page</span><span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
+        + '</a></div></div>';
+    }
+    // Photo card sits to the RIGHT of Product Link in the 2-col grid. It
+    // opens the same image preview the hero zoom button uses (the photo is
+    // still the hero banner; this is a paired spec link, not a duplicate).
+    if (hasImg) {
+      specCards += '<div class="sp-detail-spec">'
+        + '<div class="sp-spec-ico" aria-hidden="true">📷</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">Photo</div>'
+        + '<button type="button" class="sp-detail-photo-link" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '">'
+        + '<span>View photo</span><span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
+        + '</button></div></div>';
+    }
+    var specsHtml = '<div class="sp-detail-section-title">Specifications</div>'
+      + '<div class="sp-detail-specs">' + specCards + '</div>';
+
+    // Tags — mockup colored chips (accent / purple / orange cycling). The
+    // tested sp-detail-tag class is kept on every chip.
     var tagsHtml = '';
     if (tagList.length) {
+      var TAG_PALETTE = ['', ' tag--purple', ' tag--orange'];
       var tagChips = '';
       for (var tg = 0; tg < tagList.length; tg++) {
-        tagChips += '<span class="sp-detail-tag">' + _esc(tagList[tg]) + '</span>';
+        tagChips += '<span class="sp-detail-tag' + TAG_PALETTE[tg % TAG_PALETTE.length] + '">' + _esc(tagList[tg]) + '</span>';
       }
-      tagsHtml = '<div class="sp-detail-cell pp-mb12 sp-detail-tags-box"><label>#️⃣ Tags</label><div class="val"><div class="sp-detail-tags">' + tagChips + '</div></div></div>';
+      tagsHtml = '<div class="sp-detail-section-title">Tags</div>'
+        + '<div class="sp-detail-tags">' + tagChips + '</div>';
     }
 
-    var productLinkHtml = '';
-    if (urlVal) {
-      productLinkHtml = '<div class="sp-detail-cell pp-mb12 sp-detail-link-box">'
-        + '<label>🔗 Product Link</label>'
-        + '<div class="val">'
-        + '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer" class="sp-detail-ext-link">'
-        + '<span>Open product page</span>'
-        + '<span class="sp-detail-ext-ico" aria-hidden="true">↗</span>'
-        + '</a>'
-        + '</div>'
-        + '</div>';
+    // Notes & Specs (desc) + legacy separate notes — mockup notes card.
+    var notesHtml = '';
+    if (descVal) {
+      notesHtml = '<div class="sp-detail-section-title">Notes &amp; Specs</div>'
+        + '<div class="sp-detail-notes-card">' + _esc(descVal) + '</div>';
+    } else if (notesVal) {
+      notesHtml = '<div class="sp-detail-section-title">Notes</div>'
+        + '<div class="sp-detail-notes-card">' + _esc(notesVal) + '</div>';
     }
 
+    // Sticky actions (mockup): Edit (secondary) + Duplicate (primary) pinned
+    // to the bottom of the subpanel. All other actions live in the header ⋯
+    // overflow menu above.
     var html = '<div class="sp-detail-wrap">'
-      + mediaBannerHtml
-      + '<div class="sp-detail-hero' + (hasImg ? ' sp-detail-hero--with-media' : '') + '">'
-      + (!hasImg ? '<div class="sp-detail-ico">' + iconHtml + '</div>' : '')
-      + '<div class="sp-detail-title-group">'
-      + '<div class="sp-detail-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
-      + '<div class="sp-detail-sub">' + _esc(brandStr) + ' · <strong style="color:var(--accent,#06b6d4);">' + _esc(_catLabel(catName)) + '</strong></div>'
-      + (!hasImg ? '<div class="sp-detail-badges"><span class="sp-detail-type-badge ' + typeBadgeClass + '">' + typeEmoji + ' ' + typeLabel + '</span></div>' : '')
-      + '</div>'
-      + '</div>'
-      + '<div class="sp-detail-body">'
-      + '<div class="sp-detail-row">'
-      + '<div class="sp-detail-cell"><label>⚖️ Weight</label><div class="val sp-detail-val-wt">' + formattedWeight + '</div></div>'
-      + '<div class="sp-detail-cell"><label>📋 Type</label><div class="val" style="color:var(--accent,#06b6d4);">' + typeLabel + '</div></div>'
-      + '</div>'
-      // Best-for-temp + activity — mirrors the Add Gear dialog advanced specs
-      + (hasSpec ? '<div class="sp-detail-row">'
-        + '<div class="sp-detail-cell"><label>🌡️ Best For Temp</label><div class="val">' + _esc(tempVal || '—') + '</div></div>'
-        + '<div class="sp-detail-cell"><label>🏃 Best For Activity</label><div class="val">' + _esc(actVal || '—') + '</div></div>'
-        + '</div>' : '')
-      + productLinkHtml
+      + headerHtml
+      + heroHtml
+      + weightHeroHtml
+      + specsHtml
       + tagsHtml
-      + (descVal ? '<div class="sp-detail-cell pp-mb12 sp-detail-notes-box"><label>📝 Notes &amp; Specs</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(descVal) + '</div></div>' : '')
-      + (notesVal ? '<div class="sp-detail-cell pp-mb12 sp-detail-notes-box"><label>📝 Notes</label><div class="val" style="color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5;">' + _esc(notesVal) + '</div></div>' : '')
+      + notesHtml
       + '<div class="sp-detail-actions">'
-      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
-      + '<button type="button" class="sp-btn sp-btn--ghost sp-detail-link" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
-      + '<button type="button" class="sp-btn sp-btn--danger" data-gc-detail="delete" data-gc-idx="' + idx + '">🗑 Delete</button>'
+      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '">✏️ Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--primary" data-gc-detail="duplicate" data-gc-idx="' + idx + '">🔄 Duplicate</button>'
       + '</div>'
-      + '<div class="sp-detail-links">'
-      + '<button type="button" class="sp-detail-link" data-gc-detail="trip" data-gc-idx="' + idx + '">📋 Add to Current Trip</button>'
-      + '<button type="button" class="sp-detail-link" data-gc-detail="optimizer" data-gc-idx="' + idx + '">📊 View in Optimizer</button>'
-      + '</div>'
-      + '</div></div>';
+      + '</div>';
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category)), props: { html: html } });
+      // The subpanel title icon reuses the SAME resolved icon as the hero so
+      // the detail never shows two different glyphs for one item.
+      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: iconHtml, props: { html: html } });
     }
   }
 
@@ -1342,8 +1467,39 @@
     if (typeof document !== 'undefined' && !window._gcDetailDelegated) {
       window._gcDetailDelegated = true;
       document.addEventListener('click', function (e) {
+        // ⋯ overflow toggle (detail header): open/close its menu, and close
+        // any OTHER open detail menu first so only one shows at a time.
+        var moreBtn = e.target && e.target.closest ? e.target.closest('[data-gc-detail-more]') : null;
+        if (moreBtn) {
+          var ownMenu = moreBtn.parentNode ? moreBtn.parentNode.querySelector('.sp-detail-more-menu') : null;
+          document.querySelectorAll('.sp-detail-more-menu').forEach(function (menu) {
+            if (menu !== ownMenu) menu.hidden = true;
+          });
+          if (ownMenu) ownMenu.hidden = !ownMenu.hidden;
+          moreBtn.setAttribute('aria-expanded', ownMenu && !ownMenu.hidden ? 'true' : 'false');
+          return;
+        }
+        // Outside-click close for any open detail overflow menu (also resets
+        // the trigger's aria-expanded so the a11y state never drifts).
+        var openMenu = document.querySelector('.sp-detail-more-menu:not([hidden])');
+        if (openMenu && !(e.target && e.target.closest && e.target.closest('.sp-detail-more-menu'))) {
+          openMenu.hidden = true;
+          var trig = openMenu.parentNode ? openMenu.parentNode.querySelector('[data-gc-detail-more]') : null;
+          if (trig) trig.setAttribute('aria-expanded', 'false');
+        }
+
         var btn = e.target && e.target.closest ? e.target.closest('[data-gc-detail]') : null;
         if (!btn) return;
+        // A menu item click runs its action AND closes its own menu (the
+        // outside-click branch above deliberately skips targets INSIDE the
+        // menu, so we close it here) — keeps the header tidy after Delete's
+        // confirm dialog or any other action that doesn't open an overlay.
+        var itemMenu = btn.closest ? btn.closest('.sp-detail-more-menu') : null;
+        if (itemMenu && !itemMenu.hidden) {
+          itemMenu.hidden = true;
+          var mTrig = itemMenu.parentNode ? itemMenu.parentNode.querySelector('[data-gc-detail-more]') : null;
+          if (mTrig) mTrig.setAttribute('aria-expanded', 'false');
+        }
         var action = btn.getAttribute('data-gc-detail');
         var idx = parseInt(btn.getAttribute('data-gc-idx'), 10);
         if (action === 'edit') { if (window.globalEditGearItemFromDetail) window.globalEditGearItemFromDetail(idx); }
@@ -1351,6 +1507,13 @@
         else if (action === 'trip') { if (window.globalAddGearToTripFromDetail) window.globalAddGearToTripFromDetail(idx); }
         else if (action === 'optimizer') { if (window.globalViewGearInOptimizerFromDetail) window.globalViewGearInOptimizerFromDetail(idx); }
         else if (action === 'duplicate') { if (window.globalDuplicateGearFromDetail) window.globalDuplicateGearFromDetail(idx); }
+        else if (action === 'export') {
+          var items = _readItems();
+          var it = items && items[idx];
+          if (it && typeof window.globalExportGearLibraryToCsv === 'function') {
+            window.globalExportGearLibraryToCsv([it]);
+          }
+        }
         else if (action === 'image') {
           var imgUrl = btn.getAttribute('data-gc-img');
           var imgName = btn.getAttribute('data-gc-img-name') || '';
