@@ -122,6 +122,43 @@
     box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
   }
 
+  .edit-modal-card .category-sub-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    padding-left: 2px;
+  }
+
+  .edit-modal-card .sub-pill {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-tertiary, #64748b);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.2;
+  }
+
+  .edit-modal-card .sub-pill:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .edit-modal-card .sub-pill.active {
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.3);
+    color: var(--accent, #06b6d4);
+    font-weight: 600;
+  }
+
   .edit-modal-card .item-name-row {
     display: flex;
     align-items: center;
@@ -1382,16 +1419,34 @@
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');
 
     // Unified gear categories — mirrors the app-wide canonical set + order
-    // (Clothing, Companion, Sleep, Nutrition, Essentials, Other).
-    // The id carries the emoji suffix so detectRecommendations / prefilled
-    // categories stay self-consistent.
+    // (Clothing, Companion, Sleep, Nutrition, Essentials, Other) with
+    // subcategories from Theme.mjs UNIFIED_GEAR_TAXONOMY.
     const mainCats = [
-      { id: "Clothing 🧥", label: "🧥 Clothing" },
-      { id: "Companion 🐕", label: "🐕 Companion" },
-      { id: "Sleep 🛌", label: "🛌 Sleep" },
-      { id: "Nutrition 🍳", label: "🍳 Nutrition" },
-      { id: "Essentials 🧭", label: "🧭 Essentials" },
-      { id: "Other 📦", label: "📦 Other" }
+      { id: "Clothing 🧥", label: "🧥 Clothing", subs: [
+        { id: "Active Layer", label: "🏃 Active Layer" }, { id: "Camp Layer", label: "⛺ Camp Layer" },
+        { id: "Shell", label: "🛡️ Shell" }, { id: "Bottoms", label: "👖 Bottoms" },
+        { id: "Socks", label: "🧦 Socks" }, { id: "Shoes", label: "👟 Shoes" },
+        { id: "Gloves", label: "🧤 Gloves" }, { id: "Accessories", label: "🧣 Accessories" }
+      ]},
+      { id: "Companion 🐕", label: "🐕 Companion", subs: [
+        { id: "Dog Gear", label: "🐕 Dog Gear" }, { id: "Dog Sleep", label: "🛌 Dog Sleep" }
+      ]},
+      { id: "Sleep 🛌", label: "🛌 Sleep", subs: [
+        { id: "Pad", label: "🛏️ Pad" }, { id: "Tent", label: "⛺ Tent" },
+        { id: "Bag", label: "🛌 Bag" }, { id: "Top", label: "👕 Top" },
+        { id: "Bottoms", label: "👖 Bottoms" }, { id: "Accessories", label: "🧣 Accessories" }
+      ]},
+      { id: "Nutrition 🍳", label: "🍳 Nutrition", subs: [
+        { id: "Stove", label: "🔥 Stove" }, { id: "Cookware", label: "🍳 Cookware" },
+        { id: "Filter", label: "💧 Filter" }, { id: "Bottle", label: "🥤 Bottle" },
+        { id: "Food", label: "🍎 Food" }
+      ]},
+      { id: "Essentials 🧭", label: "🧭 Essentials", subs: [
+        { id: "Navigation", label: "🧭 Navigation" }, { id: "First Aid", label: "🩹 First Aid" },
+        { id: "Headlamp", label: "🔦 Headlamp" }, { id: "Repair", label: "🔧 Repair" },
+        { id: "Sun Protection", label: "🧴 Sun Protection" }
+      ]},
+      { id: "Other 📦", label: "📦 Other", subs: [] }
     ];
     const currentCats = window.globalSplitGearMultiValue(currentCategory);
     const categoryPillsHtml = mainCats.map(c => {
@@ -1399,6 +1454,12 @@
       return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${c.label}</button>`;
     }).join('');
     const initialCategoryValue = currentCats.length > 1 ? currentCategory : currentCategory;
+
+    // Build subcategory row for the first active main category
+    const activeMainCat = mainCats.find(c => currentCats.some(cat => cat === c.id)) || mainCats[0];
+    const subCatsHtml = (activeMainCat && activeMainCat.subs && activeMainCat.subs.length)
+      ? activeMainCat.subs.map(sub => `<button type="button" class="sub-pill" data-sub="${sub.id}" data-parent="${activeMainCat.id}">${sub.label}</button>`).join('')
+      : '';
 
     const bodyHtml = `
       <div class="edit-modal-card">
@@ -1418,6 +1479,9 @@
             <div class="field-label">Categories <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
             <div class="category-pills-row">
               ${categoryPillsHtml}
+            </div>
+            <div class="category-sub-row" id="categorySubRow">
+              ${subCatsHtml}
             </div>
           </div>
 
@@ -1748,8 +1812,31 @@
         if (groupEl) window.globalToggleGearMultiPill(groupEl, catName, catInput);
         window._gearFieldsTouched = true;
         window._gearManualCategory = true;
-        // Category-aware tag suggestions follow the selected pills.
         window.globalRenderEditGearTagSuggestions();
+        // Show subcategories for the active main category
+        const subRow = topDoc.getElementById('categorySubRow');
+        if (!subRow) return;
+        const isNowActive = pill.classList.contains('active');
+        if (isNowActive) {
+          const mainCat = mainCats.find(c => c.id === catName);
+          if (mainCat && mainCat.subs && mainCat.subs.length) {
+            subRow.innerHTML = mainCat.subs.map(sub =>
+              `<button type="button" class="sub-pill" data-sub="${sub.id}" data-parent="${mainCat.id}">${sub.label}</button>`
+            ).join('');
+            subRow.hidden = false;
+          } else {
+            subRow.hidden = true;
+          }
+        } else {
+          subRow.hidden = true;
+        }
+      });
+    });
+
+    topDoc.querySelectorAll('.category-sub-row .sub-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('active');
+        window._gearFieldsTouched = true;
       });
     });
 

@@ -409,6 +409,7 @@ async function runTests() {
     const optionsHtml = overlay.querySelector('[data-gp-swap-options]').innerHTML;
     t.assert(optionsHtml.indexOf('gp-swap-opt') !== -1, 'closet alternatives rendered');
     t.assert(optionsHtml.indexOf('saved') !== -1 || optionsHtml.indexOf('heavier') !== -1, 'weight delta labels rendered');
+
     // Pick the first option (closet fallback: Down jacket, 280g)
     const optTarget = {
       closest: function (sel) {
@@ -518,6 +519,47 @@ async function runTests() {
     t.assert(popMock.hidden === false, 'popover opens on detail click');
     card.fire('click', { target: detTarget });
     t.assert(popMock.hidden === false, 'second click keeps it open (re-assert current row)');
+  });
+
+  await tester.group('V3 parity: group headers render canonical category labels (emoji-suffixed keys normalized)', (t) => {
+    // Gear items carry emoji-suffixed keys ('Clothing 🧥') from the detection
+    // service / dialog; the header must show the canonical label + icon, NOT
+    // the raw key with a fallback 📦 box.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing 🧥', weight: 450 },
+        { name: 'Quilt', category: 'Sleep 🛌', weight: 540 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('<span class="gp-gi">🧥</span>Clothing') !== -1, 'Clothing header shows canonical icon + label (got raw key otherwise)');
+    t.assert(html.indexOf('<span class="gp-gi">🛌</span>Sleep') !== -1, 'Sleep header shows canonical icon + label');
+    t.assert(html.indexOf('>Clothing 🧥<') === -1, 'raw emoji-suffixed key not shown in header');
+    t.assert(html.indexOf('data-gp-cat="Clothing"') !== -1, 'group data-gp-cat normalized to canonical key');
+  });
+
+  await tester.group('V3 parity: legacy category keys keep their raw header label', (t) => {
+    // Non-canonical categories must NOT be first-token normalized into a
+    // misleading merged group. Legacy items only render when badge'd (the
+    // widget shows Clothing/Sleep/Nutrition + auto-flagged gear), so use a
+    // rain shell (auto badge) in a legacy category to force the header out.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra","precipChance":40}' },
+      gear: [
+        { name: 'Rain Shell', category: 'Cook & Hydration', weight: 180 },
+        { name: 'Microspikes', category: 'Clothing 🧥', weight: 220 },
+      ],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1, 'legacy category keeps raw header label');
+    t.assert(html.indexOf('>Cook &amp; Hydration<') !== -1 && html.indexOf('>Clothing<') !== -1, 'legacy + canonical groups both rendered');
+    t.assert(html.indexOf('>Cook<') === -1, 'no misleading first-token merged header');
   });
 
   return tester.report();

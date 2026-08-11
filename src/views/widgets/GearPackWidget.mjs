@@ -265,11 +265,19 @@
     return LAYERS.accessory;
   }
 
-  // ── Category icons ──────────────────────────────────────────────────
-
-  var CAT_ICONS = {
-    Clothing: '🧥', Companion: '🐕', Sleep: '🛌',
-    Nutrition: '🍳', Essentials: '🧭', Other: '📦'
+  // ── Category labels + icons ────────────────────────────────────────
+  // Canonical display labels mirror the app-wide unified gear category set
+  // (GearEditDialog mainCats / gear-detection service). Gear items can carry
+  // the emoji-suffixed key ('Clothing 🧥') OR the bare key ('Clothing'), so
+  // lookups normalize on the first token and fall back to the raw key for
+  // legacy/unknown categories (e.g. 'Sleep System').
+  var CATEGORY_LABELS = {
+    'Clothing':   { label: 'Clothing',   icon: '🧥' },
+    'Companion':  { label: 'Companion',  icon: '🐕' },
+    'Sleep':      { label: 'Sleep',      icon: '🛌' },
+    'Nutrition':  { label: 'Nutrition',  icon: '🍳' },
+    'Essentials': { label: 'Essentials', icon: '🧭' },
+    'Other':      { label: 'Other',      icon: '📦' }
   };
 
   function _getWornState() {
@@ -280,7 +288,16 @@
     return {};
   }
 
-  function _catIcon(cat) { return CAT_ICONS[cat] || '📦'; }
+  function _catKey(cat) { return String(cat || '').trim().split(' ')[0]; }
+  function _catDef(cat) { return CATEGORY_LABELS[_catKey(cat)]; }
+  function _catLabel(cat) {
+    var d = _catDef(cat);
+    return (d && d.label) || String(cat || '');
+  }
+  function _catIcon(cat) {
+    var d = _catDef(cat);
+    return (d && d.icon) || '📦';
+  }
 
   // ── Build HTML ──────────────────────────────────────────────────────
 
@@ -565,13 +582,14 @@
       var allDone = items.length > 0 && catPacked === items.length;
       var totalDisplayCount = items.length + catMissing.length;
 
+      var catLabel = _catLabel(cn);
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '">' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +
-          '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(cn) +
+          '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount">' + totalDisplayCount + ' item' + (totalDisplayCount > 1 ? 's' : '') + '</span></span>' +
           '<div class="gp-gright">' +
             (items.length > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + (allDone ? '&#128230; Unpack all' : '&#128230; Pack all') + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(cn) + '">&#10010;</span>' +
+            '<span class="gp-add-icon" data-gp-focus-qa title="Add item" role="button" aria-label="Add item to ' + _esc(catLabel) + '">&#10010;</span>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -1112,17 +1130,21 @@
       }
     }
 
-    // Categorize
+    // Categorize — normalize ONLY canonical categories so emoji-suffixed item
+    // keys ('Clothing 🧥') and bare missing-item keys ('Clothing') land in the
+    // SAME group (one header, canonical label). Legacy/unknown categories keep
+    // their raw key so distinct groups ('Cook & Hydration' vs 'Cookware') are
+    // never merged under a misleading first-token header.
     var categorized = {};
     for (var fi = 0; fi < filtered.length; fi++) {
       var f = filtered[fi];
-      var cat = f.category || 'Other';
+      var cat = _catDef(f.category) ? _catKey(f.category) : (f.category || 'Other');
       if (!categorized[cat]) categorized[cat] = [];
       categorized[cat].push(f);
     }
 
     for (var mi = 0; mi < missingItems.length; mi++) {
-      var mcat = missingItems[mi].category;
+      var mcat = _catDef(missingItems[mi].category) ? _catKey(missingItems[mi].category) : (missingItems[mi].category || 'Other');
       if (!categorized[mcat]) categorized[mcat] = [];
     }
 
