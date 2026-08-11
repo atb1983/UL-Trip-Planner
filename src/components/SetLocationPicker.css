@@ -479,6 +479,40 @@
   text-align: center; font-style: italic; line-height: 1.5;
 }
 
+/* ── Location info card (Wikipedia thumbnail + summary) ──────────── */
+.sl-location-info {
+  margin-top: 8px;
+  border-radius: var(--radius, 12px);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  overflow: hidden;
+}
+.sl-location-info-inner {
+  display: flex; gap: 12px; padding: 10px;
+}
+.sl-location-info-img {
+  width: 80px; height: 80px; border-radius: 8px; object-fit: cover;
+  background: rgba(0,0,0,0.3); flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.sl-location-info-body {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sl-location-info-title {
+  font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc);
+  font-family: 'Outfit', sans-serif;
+}
+.sl-location-info-summary {
+  font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sl-location-info-link {
+  font-size: 10px; font-weight: 700; color: var(--accent, #06b6d4);
+  text-decoration: none; margin-top: auto;
+}
+.sl-location-info-link:hover { text-decoration: underline; }
+
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 480px) {
   .sl-root { margin: 0 -8px; border-radius: var(--radius-lg, 16px); }

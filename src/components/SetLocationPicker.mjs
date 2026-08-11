@@ -417,6 +417,16 @@
       + '<span class="sl-validation-text" id="' + id('validation-text') + '"></span>'
       + '<span class="sl-validation-coords" id="' + id('validation-coords') + '"></span>'
       + '</div>'
+      + '<div class="sl-location-info" id="' + id('location-info') + '" style="display:none">'
+      + '<div class="sl-location-info-inner">'
+      + '<img class="sl-location-info-img" id="' + id('location-info-img') + '" alt="" loading="lazy"/>'
+      + '<div class="sl-location-info-body">'
+      + '<div class="sl-location-info-title" id="' + id('location-info-title') + '"></div>'
+      + '<div class="sl-location-info-summary" id="' + id('location-info-summary') + '"></div>'
+      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>'
+      + '</div>'
+      + '</div>'
+      + '</div>'
       // Location action buttons sit BELOW the validation row with text
       // labels (user request): the input row stays a tight input + ✓
       // verify control, while 📍 My location / 🌍 Pick on map become two
@@ -562,6 +572,11 @@
     var revgeoBadge = el('revgeo-badge');
     var revgeoBadgeTxt = el('revgeo-badge-txt');
     var revgeoBadgeLink = el('revgeo-badge-link');
+    var locationInfoEl = el('location-info');
+    var locationInfoImg = el('location-info-img');
+    var locationInfoTitle = el('location-info-title');
+    var locationInfoSummary = el('location-info-summary');
+    var locationInfoLink = el('location-info-link');
     // "All →" expand state per chip group (reveals the full list).
     var chipsExpanded = { recent: false, suggested: false };
     var extraEl = el('extra');
@@ -815,6 +830,7 @@
       updateMapPreview(name, lat, lon);
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
       if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: name, lat: lat, lon: lon });
+      if (!_isCoordLikeName(name)) _fetchLocationInfo(name);
     }
 
     function setInvalid(msg) {
@@ -852,6 +868,46 @@
       updateMapPreview(label, lat, lon);
       if (extraEl && revealExtra) extraEl.classList.add('revealed');
       if (typeof callbacks.onResolve === 'function') callbacks.onResolve({ name: label, lat: lat, lon: lon });
+      _hideLocationInfo();
+    }
+
+    function _hideLocationInfo() {
+      if (locationInfoEl) locationInfoEl.style.display = 'none';
+    }
+
+    function _fetchLocationInfo(name) {
+      if (!locationInfoEl || !locationInfoImg || !locationInfoTitle || !locationInfoSummary || !locationInfoLink) return;
+      if (!name || typeof window === 'undefined' || !window.WikiService || typeof window.WikiService.getSummary !== 'function') {
+        _hideLocationInfo();
+        return;
+      }
+      locationInfoEl.style.display = '';
+      locationInfoImg.style.display = 'none';
+      locationInfoTitle.textContent = name;
+      locationInfoSummary.textContent = 'Loading info…';
+      locationInfoLink.href = '#';
+      window.WikiService.getSummary(name).then(function (data) {
+        if (!data || !data.summary) {
+          _hideLocationInfo();
+          return;
+        }
+        if (data.thumbnail) {
+          locationInfoImg.src = data.thumbnail;
+          locationInfoImg.style.display = '';
+          locationInfoImg.onerror = function () { locationInfoImg.style.display = 'none'; };
+        } else {
+          locationInfoImg.style.display = 'none';
+        }
+        locationInfoSummary.textContent = data.summary.length > 180 ? data.summary.substring(0, 180).trim() + '…' : data.summary;
+        if (data.url) {
+          locationInfoLink.href = data.url;
+          locationInfoLink.style.display = '';
+        } else {
+          locationInfoLink.style.display = 'none';
+        }
+      }).catch(function () {
+        _hideLocationInfo();
+      });
     }
 
     function clearAll() {

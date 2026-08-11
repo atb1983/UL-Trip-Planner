@@ -229,9 +229,12 @@ const MOCKUP_MAP = {
       '.gear-item .row-actions .ra-delete:hover': '.gp-ra-delete:hover',
       '.gear-item:hover .row-actions': '.gp-item:hover .gp-row-actions',
       '.gear-item:focus-within .row-actions': '.gp-item:focus-within .gp-row-actions',
-      // ── MUST/AUTO badges ──
+      // ── MUST/RECOMMENDED badges ──
+      // User spec (2026-08): AUTO was deliberately relabeled + recolored to
+      // yellow ✦ RECOMMENDED (.gp-badge-rec) — a documented deviation from
+      // the mockup's cyan ⚡ AUTO.
       '.badge.must': '.gp-badge-must',
-      '.badge.auto': '.gp-badge-auto',
+      '.badge.auto': '.gp-badge-rec',
       // ── Detail popover ──
       '.detail-hover': '.gp-detail-pop',
       '.detail-hover .dt': '.gp-dp-title',
