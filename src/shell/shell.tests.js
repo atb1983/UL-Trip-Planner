@@ -2136,10 +2136,11 @@ async function runTests() {
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
     // P5.0-refresh: DEPLOYED_PINNED_TOP (td-back) + DEPLOYED_TABS (6) +
-    // DEPLOYED_PINNED_BOTTOM (exit-dashboard) = 8 rail tabs total.
-    t.assert(tabRoleMatches.length === 8,
-      `rail renders exactly 8 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'map', 'active', 'journal', 'summary', 'exit-dashboard']) {
+    // DEPLOYED_PINNED_BOTTOM (preferences + exit-dashboard) = 9 rail tabs
+    // total (user request: Preferences reachable from the Active Trip rail).
+    t.assert(tabRoleMatches.length === 9,
+      `rail renders exactly 9 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['td-back', 'briefing', 'gear-checklist', 'map', 'active', 'journal', 'summary', 'preferences', 'exit-dashboard']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
@@ -2204,8 +2205,13 @@ async function runTests() {
       'after mounting, no clicks have happened yet (showLog should be empty)');
     t.assert(container._innerHTML.includes('data-tab="map"'),
       'deployed rail includes the Route Map tab');
-    t.assert(container._innerHTML.includes('data-tab="map"'),
-      'deployed rail includes the Route Map tab');
+    // User request: the deployed (Active Trip) rail also carries the ⋯
+    // options row + a Preferences entry, matching the dashboard sidebar.
+    t.assert(container._innerHTML.includes('rail-options-row')
+      && container._innerHTML.includes('rail-ctx-trigger'),
+      'deployed rail renders the ⋯ customize-sidebar options row');
+    t.assert(container._innerHTML.includes('data-tab="preferences"'),
+      'deployed rail includes the Preferences tab (bottom pinned)');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────

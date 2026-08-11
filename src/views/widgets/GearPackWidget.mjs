@@ -45,6 +45,30 @@
     return null;
   }
 
+  // UX audit Rec 4: read the active-trip confirmation state
+  // (td_active_trip_confirm_state — same key ActiveTripView uses) so the
+  // confirm bar only shows in pre-deploy and hides once confirmed.
+  function _readConfirmState() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+      if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
+    } catch (_) {}
+    return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  }
+
+  // Best-effort persistence fallback when globalFinishPacking isn't wired
+  // yet (isolated context / early boot) — mirrors ActiveTripView's
+  // atSaveConfirmState. Manual merge (ES5-style module, no Object.assign).
+  function _persistConfirm(update) {
+    try {
+      var cur = _readConfirmState();
+      var next = {};
+      for (var k in cur) { if (cur.hasOwnProperty(k)) next[k] = cur[k]; }
+      for (var uk in (update || {})) { if (update.hasOwnProperty(uk)) next[uk] = update[uk]; }
+      window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
+    } catch (_) {}
+  }
+
   function _getGearItems() {
     if (typeof window === 'undefined') return [];
     try {
@@ -355,6 +379,13 @@
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    // UX audit Rec 4: the confirm-packing bar is OPT-IN via props.showConfirm
+    // (ActiveTripView canvas + GearPackFullWidget pass it; the dashboard's
+    // GearPack slot does not — there a "Confirm Gear Packed" CTA would be
+    // context-less). Falls back to a defensive DOM check for legacy mounts.
+    var showConfirm = props.showConfirm === true
+      || (slotEl && typeof slotEl.id === 'string' && slotEl.id === 'slot-gearpack-at')
+      || (slotEl && typeof slotEl.closest === 'function' && !!slotEl.closest('#at-canvas-grid, #at-inspector-panels'));
 
     var draft = _readDraft();
     var wxCtx = _getWeather(draft);
@@ -423,6 +454,26 @@
       '<span><strong>' + mustCount + ' auto-flagged</strong> from forecast conditions. ' +
       '<span class="gp-pin-link" data-gp-action="open-gear-closet">Open Gear Closet</span> &#8594;</span>' +
       '</div>';
+
+    // UX audit Rec 4: explicit finish-packing action. When mounted in the
+    // Active Trip workspace (opt-in), the trip is in pre-deploy, and the
+    // gear checklist isn't confirmed yet, show a sticky confirm bar
+    // (packed/total count + one-tap confirm) so the user can return to the
+    // workspace with the stepper advanced. Hidden when there is no gear to
+    // confirm (0/0) or the checklist is already confirmed. Wire-up in the
+    // card click handler below (data-gp-confirm).
+    var confirmState = _readConfirmState();
+    var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
+    if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
+      body += '<div class="gp-confirm-wrap">' +
+        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1">' +
+          '&#10003; Confirm Gear Packed (' + packedCount + '/' + totalItems + ')' +
+        '</button>' +
+        '<div class="gp-confirm-hint">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
+      '</div>';
+    } else if (showConfirm && confirmState.packedComplete) {
+      body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
+    }
 
     // Card wrapper using focus grid .at-card style (span-2 handled by slot).
     // The `widget` class opts into the shared mini-state contract: the
@@ -535,6 +586,26 @@
         return;
       }
 
+      // UX audit Rec 4: Confirm Gear Packed — routes through the canonical
+      // globalFinishPacking seam (sets packedComplete, persists, updates the
+      // workspace stepper + CTA via globalUpdateTripUI) with a local
+      // fallback for isolated contexts.
+      if (e.target.closest('[data-gp-confirm]')) {
+        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) {}
+        } else {
+          _persistConfirm({ packedComplete: true });
+          try {
+            if (window.globalShowToast) {
+              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+            }
+          } catch (_) {}
+        }
+        // Re-render so the bar flips to the confirmed state.
+        mountGearPackWidget(slotEl, props);
+        return;
+      }
+
       // Tap info
       if (e.target.closest('.gp-tap')) {
         var tItem = e.target.closest('[data-gp-item]');
@@ -630,7 +701,14 @@
       '.gp-pin-row { display:flex; align-items:center; gap:8px; padding:10px 14px; margin-top:14px; background:linear-gradient(135deg,rgba(6,182,212,0.04),transparent 100%); border:1px solid rgba(6,182,212,0.08); border-radius:var(--radius-sm,8px); font-size:10.5px; color:var(--text-secondary); } ' +
       '.gp-pin-ico { font-size:14px; } ' +
       '.gp-pin-link { color:var(--accent); font-weight:600; cursor:pointer; } ' +
-      '.gp-pin-link:hover { text-decoration:underline; } ';
+      '.gp-pin-link:hover { text-decoration:underline; } ' +
+      // UX audit Rec 4: sticky confirm bar (pre-deploy).
+      '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.10),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.25); border-radius:var(--radius,12px); } ' +
+      '.gp-confirm-btn { width:100%; height:40px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 16px rgba(16,185,129,0.25); transition:all .18s ease; } ' +
+      '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 22px rgba(16,185,129,0.4); } ' +
+      '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
+      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11px; font-weight:700; color:var(--success,#34d399); background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.15); border-radius:var(--radius-sm,8px); } ';
 
     document.head.appendChild(style);
   }

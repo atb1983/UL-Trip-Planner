@@ -1025,17 +1025,19 @@ tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', fun
   // chips come from TripSummaryChips as [data-chip] pills (location ·
   // activity · crew · start · duration, designer order), and every chip
   // ships hidden so the row never shows placeholder dashes. The AT-only
-  // extras (intensity · distance · elevation) keep the legacy .ha-stat
-  // data-stat contract.
+  // extras (day · intensity · distance · elevation) keep the legacy
+  // .ha-stat data-stat contract. The Day badge is a chip in this row now
+  // (user request), not a standalone Row-1 pill.
   ['location', 'activity', 'crew', 'start', 'duration'].forEach(function (key) {
     tester.assertContains(hero, 'data-chip="' + key + '"', 'hero has the canonical ' + key + ' chip');
     tester.assertContains(hero, 'data-chip="' + key + '" hidden', key + ' chip starts hidden (no placeholder)');
   });
-  ['intensity', 'distance', 'elevation'].forEach(function (stat) {
+  ['day', 'intensity', 'distance', 'elevation'].forEach(function (stat) {
     tester.assertContains(hero, 'data-stat="' + stat + '"', 'hero has ' + stat + ' extra stat badge');
     tester.assertContains(hero, 'data-stat="' + stat + '" hidden', stat + ' badge starts hidden');
   });
   tester.assertContains(hero, 'trip-chip', 'chips use the shared .trip-chip pill class');
+  tester.assert(!/at-hero-chip-day/.test(hero), 'old standalone Row-1 Day badge is gone (now a chip in row-2)');
   tester.assert(!/data-stat="date"/.test(hero), 'old date stat badge is gone (canonical start chip)');
   tester.assert(!/data-stat="location"/.test(hero), 'old combined location pill is gone');
 });
@@ -1462,8 +1464,45 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
     return [{ icon: '🚩', title: 'High winds', sub: 'x', severity: 'high' }];
   };
   sandbox.window.atHydrateDeployBtn({ querySelector: function () { return btn; } });
-  tester.assert(labels.length > 0 && /REVIEW\s*\d+\s*WARNINGS/.test(labels[labels.length - 1]),
-    'NEXT button label = REVIEW N WARNINGS when advisories are high: got "' + labels[labels.length - 1] + '"');
+  tester.assert(labels.length > 0 && /ACKNOWLEDGE\s*\d+\s*WEATHER\s*WARNINGS/.test(labels[labels.length - 1]),
+    'NEXT button label = ACKNOWLEDGE N WEATHER WARNINGS when advisories are high: got "' + labels[labels.length - 1] + '"');
+});
+// ─── Group 24-D: ACKNOWLEDGE N WEATHER WARNINGS tap confirms + advances ──
+// User request: tapping the review-state deploy button IS the weather
+// acknowledgement — it must confirm the forecast (weatherConfirmed=true)
+// and advance the CTA to the gear-packing step, instead of just scrolling
+// to the advisory panel.
+tester.group('Group 24-D — review-state deploy tap confirms weather and advances to gear', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atWireDeployBtn === 'function', 'atWireDeployBtn exposed on window');
+
+  const clicks = [];
+  const btn = {
+    _wired: null,
+    getAttribute: function (n) { return n === 'data-wired-deploy' ? this._wired : null; },
+    setAttribute: function (n, v) { if (n === 'data-wired-deploy') this._wired = v; },
+    addEventListener: function (type, fn) { if (type === 'click') clicks.push(fn); },
+  };
+  // Fresh, unconfirmed pre-deploy state with a high-severity advisory.
+  // NOTE: the module resolves its confirm helpers from the vm-global scope,
+  // so we drive the REAL flow: empty confirm-state localStorage + a draft
+  // with intensity=high → atDeriveAdvisories yields warnings → the review
+  // branch fires globalConfirmWeather, which persists to AT_CONFIRM_STATE_KEY.
+  // That persisted JSON is the observable contract we assert on.
+  sandbox.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'high', crew: 'solo', durationDays: 2 }));
+  const canvas = { querySelector: function (sel) { if (sel === '#at-deploy-btn') return btn; return null; } };
+  sandbox.window.atWireDeployBtn(canvas);
+  tester.assert(clicks.length >= 1, 'deploy click handler attached');
+  clicks[0]();
+  const persistedRaw = sandbox.window.localStorage.getItem('td_active_trip_confirm_state');
+  tester.assert(!!persistedRaw, 'confirm state persisted after review tap');
+  const persisted = persistedRaw ? JSON.parse(persistedRaw) : null;
+  tester.assertEq(persisted && persisted.weatherConfirmed, true,
+    'review tap persists weatherConfirmed = true (confirms the forecast)');
+  tester.assertEq(persisted && persisted.tripState, 'pre-deploy',
+    'still pre-deploy — the tap advances to gear, it does NOT start the trip');
 });
 // ─── Group 24-C: pre-deploy mount pulses the active Weather step ──────────
 // Handoff UX (doc Task 2): landing in the pre-deploy workspace should
@@ -1494,7 +1533,9 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
     return {
       className: '',
       _badge: '',
+      _attrs: {},
       classList: { contains: function () { return false; }, add: function () {}, remove: function () {} },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
       querySelector: function () { return null; },
     };
   };
@@ -1525,6 +1566,13 @@ tester.group('Group 24-C — pre-deploy fresh-canvas hydrate pulses the active s
   sandbox.window.atHydrateStepper(canvas);
   tester.assert(activeStep.classList._cls['rm-attention'],
     'fresh pre-deploy canvas: active step gets the rm-attention pulse class');
+  // UX audit Rec 3: every step chip gets a hover title + accessible name
+  // advertising its click shortcut (weather → briefing, gear → gear list, …).
+  tester.assert(steps.weather._attrs['title'] === 'Weather briefing (click to view)'
+    && steps.weather._attrs['aria-label'] === 'Weather briefing (click to view)'
+    && steps.gear._attrs['title'] === 'Gear list (click to view)'
+    && steps.start._attrs['title'] === 'Depart (click to start the trip when ready)',
+    'steps carry the affordance title + aria-label (Rec 3)');
   // animationend (ha-step-attention) removes the class.
   activeStep._fireEnd('ha-step-attention');
   tester.assert(!activeStep.classList._cls['rm-attention'],
@@ -1879,6 +1927,184 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
     'secondary grid reordered by persisted order (lunar first)');
   sandbox.window.globalArrangeActiveTripWidgets();
   tester.assert(secSlots[0].id === 'slot-lunar-at', 'second call keeps the same order (idempotent)');
+});
+
+// ─── Group 33-C: atApplyStepWidgetLayout (step-aware Focus/Everything-Else) ─
+// At the GEAR step (pre-deploy, weather confirmed, gear not packed) the
+// Focus grid shows ONLY GearPack; Insights/Score/Pitch are demoted under
+// "Everything Else". Every other step restores them to their canonical
+// Focus positions. Slot ELEMENTS are re-parented between the ov grids.
+
+tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear step', function () {
+  function mkSlot(id, name) {
+    return {
+      id: id, name: name, parentNode: null,
+      getAttribute: function (n) { return n === 'data-widget' ? this.name : null; },
+    };
+  }
+  function mkGrid(id) {
+    const children = [];
+    return {
+      id: id,
+      _children: children,
+      querySelectorAll: function (sel) { return sel === '[data-widget]' ? this._children.slice() : []; },
+      appendChild: function (el) {
+        // appendChild MOVES the node: detach from its previous parent.
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        this._children.push(el);
+      },
+      insertBefore: function (el, ref) {
+        if (el.parentNode) {
+          const i = el.parentNode._children.indexOf(el);
+          if (i !== -1) el.parentNode._children.splice(i, 1);
+        }
+        el.parentNode = this;
+        const ri = ref ? this._children.indexOf(ref) : -1;
+        if (ri === -1) this._children.push(el); else this._children.splice(ri, 0, el);
+      },
+      querySelector: function (sel) {
+        const m = /^#([\w-]+)$/.exec(sel);
+        if (!m) return null;
+        for (let i = 0; i < this._children.length; i++) if (this._children[i].id === m[1]) return this._children[i];
+        return null;
+      },
+    };
+  }
+  const focusGrid = mkGrid('ov-focus-grid');
+  const secGrid = mkGrid('ov-secondary-grid');
+  // Focus template order (AT_FOCUS_TEMPLATE_ORDER) with the 4 pre-deploy
+  // widgets present; GearPack last (span-2).
+  const slotIds = ['slot-insights-at', 'slot-score-at', 'slot-today-at', 'slot-timer-at',
+    'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
+    'slot-debrief-at', 'slot-gearpack-at'];
+  const slots = {};
+  slotIds.forEach(function (id) {
+    const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
+    slots[id] = s;
+    focusGrid.appendChild(s);
+  });
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#ov-focus-grid') return focusGrid;
+      if (sel === '#ov-secondary-grid') return secGrid;
+      const m = /^#([\w-]+)$/.exec(sel);
+      if (!m) return null;
+      if (focusGrid.querySelector(sel)) return focusGrid.querySelector(sel);
+      return secGrid.querySelector(sel);
+    },
+  };
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.__document__ = {
+    getElementById: function (id) { return (id === 'ov-focus-grid') ? focusGrid : (id === 'ov-secondary-grid' ? secGrid : null); },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atApplyStepWidgetLayout === 'function', 'atApplyStepWidgetLayout exported on window');
+  // State is read through atLoadConfirmState (module-level), which reads
+  // localStorage; the module caches it at first derive, so reset the cache
+  // on the sandbox global between scenarios.
+  function setConfirmState(state) {
+    sandboxWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(state));
+    sandbox.tdTripConfirmState = state;
+    sandbox.window.tdTripConfirmState = state;
+  }
+
+  // GEAR STEP: weather confirmed, gear not packed → demote the three.
+  setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  const gearFocusIds = focusGrid._children.map(function (s) { return s.id; });
+  tester.assert(gearFocusIds.indexOf('slot-insights-at') === -1
+    && gearFocusIds.indexOf('slot-score-at') === -1
+    && gearFocusIds.indexOf('slot-pitch-at') === -1
+    && gearFocusIds.indexOf('slot-gearpack-at') !== -1,
+    'gear step: Insights/Score/Pitch leave Focus, GearPack stays');
+  tester.assert(secGrid._children.some(function (s) { return s.id === 'slot-insights-at'; })
+    && secGrid._children.some(function (s) { return s.id === 'slot-score-at'; })
+    && secGrid._children.some(function (s) { return s.id === 'slot-pitch-at'; }),
+    'gear step: Insights/Score/Pitch demoted to Everything Else');
+
+  // DEPART STEP (gear packed): restore to canonical Focus positions.
+  setConfirmState({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  const focusIds = focusGrid._children.map(function (s) { return s.id; });
+  tester.assert(focusIds.indexOf('slot-insights-at') < focusIds.indexOf('slot-score-at')
+    && focusIds.indexOf('slot-score-at') < focusIds.indexOf('slot-pitch-at')
+    && focusIds.indexOf('slot-pitch-at') < focusIds.indexOf('slot-gearpack-at'),
+    'depart step: Insights/Score/Pitch restored to Focus in canonical order');
+  tester.assert(secGrid._children.length === 0, 'depart step: secondary grid emptied');
+
+  // WEATHER STEP (not confirmed): also the default all-in-Focus layout.
+  setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
+  sandbox.window.atApplyStepWidgetLayout(canvas);
+  const focusIds2 = focusGrid._children.map(function (s) { return s.id; });
+  tester.assert(focusIds2.indexOf('slot-insights-at') !== -1 && focusIds2.indexOf('slot-gearpack-at') !== -1,
+    'weather step: pre-deploy widgets stay in Focus');
+});
+
+// ─── Group 33-D: Gear Pack right panel — wrapped cards + rail-tab routing ──
+// The weight/category/legend side cards are wrapped in ONE .at-side-panel
+// (id="at-side-gear-panel") and revealed when the Gear Pack rail tab
+// (gear-checklist) is selected; any other panel hides it again.
+
+tester.group('Group 33-D — Gear Pack right panel wraps the cards + routes from the rail tab', function () {
+  // Template: the 3 gear side elements are wrapped inside ONE gear panel.
+  const sandboxTpl = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const ct = sandboxTpl.window.AT_CANVAS_TEMPLATE;
+  tester.assertContains(ct, 'id="at-side-gear-panel"', 'gear panel wrapper exists');
+  tester.assertContains(ct, 'at-side-panel at-side-gear', 'gear panel carries the .at-side-gear token class');
+  tester.assertContains(ct, 'at-side-title"><span class="emoji">🎒</span> Gear Pack', 'gear panel has a 🎒 Gear Pack head');
+  const gp = ct.indexOf('at-side-gear-panel');
+  const wIdx = ct.indexOf('id="at-side-gear-weight"');
+  const cIdx = ct.indexOf('id="at-side-gear-category"');
+  const lIdx = ct.indexOf('id="at-side-gear-legend"');
+  tester.assert(gp !== -1 && wIdx > gp && cIdx > gp && lIdx > gp && wIdx < cIdx && cIdx < lIdx,
+    'weight/category/legend are wrapped inside the gear panel in order');
+
+  // Routing: gear-checklist reveals the gear panel, hides briefing, mounts
+  // the weight + category widgets; any other panel hides it + restores.
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const gearPanel = { style: { display: 'none' } };
+  const briefPanel = { style: { display: '' } };
+  const mounts = [];
+  sandboxWindow.mountGearWeightWidget = function () { mounts.push('weight'); };
+  sandboxWindow.mountGearCategoryWidget = function () { mounts.push('category'); };
+  const inspector = {
+    innerHTML: '',
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    closest: function () { return null; },
+  };
+  sandboxWindow.__document__ = {
+    getElementById: function (id) {
+      if (id === 'at-canvas-inspector') return inspector;
+      if (id === 'at-side-gear-panel') return gearPanel;
+      if (id === 'at-side-weight-content' || id === 'at-side-category-content') return { innerHTML: '' };
+      if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
+      return null;
+    },
+    querySelector: function (sel) {
+      if (sel === '.at-side-briefing') return briefPanel;
+      return null;
+    },
+    addEventListener: function () {}, body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.globalShowPanel === 'function', 'globalShowPanel exported');
+
+  sandbox.window.globalShowPanel('gear-checklist');
+  tester.assert(gearPanel.style.display === '', 'gear-checklist: gear panel revealed');
+  tester.assert(briefPanel.style.display === 'none', 'gear-checklist: briefing panel hidden while gear is active');
+  tester.assert(mounts.indexOf('weight') !== -1 && mounts.indexOf('category') !== -1,
+    'gear-checklist: weight + category widgets mounted on reveal');
+
+  sandbox.window.globalShowPanel('weather');
+  tester.assert(gearPanel.style.display === 'none', 'other panel: gear panel hidden again');
+  tester.assert(briefPanel.style.display === '', 'other panel: briefing panel restored');
 });
 
 // ─── Group 34: atUpdateCanvasTools (filter pills — dashboard parity) ──

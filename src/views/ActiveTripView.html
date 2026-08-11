@@ -5306,6 +5306,31 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+  /* Gear Pack right panel — the Gear checklist's wrapped side surface
+     (user request): weight + category cards and the legend live inside ONE
+     .at-side-panel with a 🎒 Gear Pack head, revealed by the Gear Pack rail
+     tab. The panel chrome matches the briefing panel (shared .at-side-*),
+     with an emerald chroma wash under the border so it reads as the gear
+     surface. */
+  .at-side-gear {
+    border-top: 3px solid var(--success, #10b981);
+    background:
+      linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(16, 185, 129, 0) 30%),
+      rgba(7, 10, 19, 0.9);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .at-side-gear .at-side-card {
+    /* The wrapped cards no longer carry their own top margin (the panel
+       gap handles spacing); keep the accent top-borders from the template. */
+    margin-top: 0;
+  }
+  .at-side-gear .at-side-legend {
+    /* Legend sits flush with the cards inside the panel (its own margin
+       was tuned for the standalone side column). */
+    margin-top: 0;
+  }
   .at-side-head {
     display: flex;
     align-items: center;
